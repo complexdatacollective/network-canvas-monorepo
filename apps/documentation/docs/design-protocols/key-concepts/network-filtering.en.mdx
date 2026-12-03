@@ -83,6 +83,20 @@ network.
 
 </TipBox>
 
+<AppOnly app="current">
+
+### Filters on stages with several node types
+
+In a schema 9 protocol, filters and their rules work as they did in schema 8, including on stages that show more than one node type. This has some consequences to plan for:
+
+- With **All rules must match**, a node is kept only if it satisfies every rule. A rule about the attribute of one node type cannot match a node of another type, so an `AND` filter on a stage with several node types keeps only nodes of the type that its rules are about.
+- An edge rule keeps both nodes at the ends of each matching edge. A filter cannot choose one end of a [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types) edge, such as only its source.
+- A rule can name a [layout](/en/design-protocols/key-concepts/codebook#layouts) that a protocol from an earlier schema version used, but the rule editor cannot build a new rule on a layout. The codebook lists such rules under **Stages with rules that name it**.
+
+Changes to these rules are tracked in [issue #2725](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2725).
+
+</AppOnly>
+
 ## Network filtering in a side panel
 
 You can also filter the content of Name Generator [side panels](/en/design-protocols/interface-documentation/name-generator-using-forms#side-panels) (where they are used). This feature works exactly the same way as stage level network filtering, except that the results are only applied to the specific side panel you are configuring. Any filtering you set will apply across all [prompts](/en/design-protocols/key-concepts/prompts) for that stage.

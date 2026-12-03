@@ -65,8 +65,6 @@ describe('creating a tie-strength census stage', () => {
     await waitFor(() =>
       expect(stageNameInput()).toHaveValue('Tie-Strength Census #2'),
     );
-    await harness.user.click(screen.getByRole('radio', { name: 'person' }));
-
     await harness.user.click(
       screen.getByRole('button', { name: 'Create new prompt' }),
     );
@@ -76,6 +74,7 @@ describe('creating a tie-strength census stage', () => {
       'How close are they?',
     );
     await harness.user.click(screen.getByRole('radio', { name: 'knows' }));
+    await harness.user.click(screen.getByRole('checkbox', { name: 'person' }));
     await screen.findByText('Ordinal attribute', { selector: 'label' });
     await chooseAttributeById(
       harness.user,
@@ -95,14 +94,14 @@ describe('creating a tie-strength census stage', () => {
     const request = await harness.submit();
     expect(request?.stageDocument).toMatchObject({
       type: 'TieStrengthCensus',
-      label: { 'en-US': 'Person Tie-Strength Census' },
-      subject: { entity: 'node', type: PERSON },
+      label: { 'en-US': 'Tie-Strength Census #2' },
     });
     expect(prompts(request?.stageDocument ?? {})).toEqual([
       {
         id: expect.any(String) as unknown as string,
         text: { 'en-US': 'How close are they?' },
         createEdge: KNOWS,
+        nodeTypes: [PERSON],
         edgeVariable: CLOSENESS,
         negativeLabel: { 'en-US': 'They have never met' },
       },

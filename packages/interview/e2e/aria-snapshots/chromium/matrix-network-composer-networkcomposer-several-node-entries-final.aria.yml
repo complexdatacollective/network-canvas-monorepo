@@ -1,0 +1,25 @@
+- main:
+  - toolbar "Network composer tools":
+    - group "Editing tools":
+      - button "Select"
+      - button "Add a person"
+      - button "Add a place" [expanded] [pressed]
+      - dialog "Add a place":
+        - textbox "Type a name, then press Enter"
+    - separator
+    - group "Layout tools":
+      - button "Automatic layout"
+    - separator
+    - group "History tools":
+      - button "Undo"
+      - button "Redo" [disabled]
+  - application:
+    - button "Alice"
+    - button "Harbour"
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

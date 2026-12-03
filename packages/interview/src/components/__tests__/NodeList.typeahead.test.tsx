@@ -375,7 +375,7 @@ function arabicLabelStore(nodes: NcNode[]) {
           id: testId('stage-1'),
           type: 'NameGenerator',
           label: { ar: 'الأسماء' },
-          subject: { entity: 'node', type: NODE_TYPE },
+          subject: { entity: 'node', types: [NODE_TYPE] },
           form: {
             title: { ar: 'أضف شخصا' },
             fields: [

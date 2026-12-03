@@ -8,6 +8,7 @@ import {
   type Stage,
   stageSchema,
 } from '@codaco/protocol-validation';
+import { validateNetworkAgainstEndpointRules } from '@codaco/protocol-validation/edge-type-rules';
 import {
   NcNetworkSchema,
   entityAttributesProperty,
@@ -17,6 +18,10 @@ import {
 } from '@codaco/shared-consts';
 
 import { generateNetwork } from '../generateNetwork.ts';
+import {
+  getSingleStageNodeType,
+  getStageNodeTypes,
+} from '../generateNetwork/subject.ts';
 import { testId } from './testId.ts';
 
 type Codebook = Parameters<typeof generateNetwork>[0]['codebook'];
@@ -75,7 +80,7 @@ function makeNameGeneratorStage(overrides?: Record<string, unknown>): Stage {
     maxNodesNotice: en(
       'You have completed this task. Click the next arrow to continue.',
     ),
-    subject: { entity: 'node', type: 'node-type-1' },
+    subject: { entity: 'node', types: ['node-type-1'] },
     prompts: [{ id: 'prompt-ng', text: en('Add people') }],
     behaviours: { minNodes: 5, maxNodes: 8 },
     ...overrides,
@@ -95,7 +100,7 @@ function makeRosterStage(overrides?: Record<string, unknown>): Stage {
     maxNodesNotice: en(
       'You have completed this task. Click the next arrow to continue.',
     ),
-    subject: { entity: 'node', type: 'node-type-1' },
+    subject: { entity: 'node', types: ['node-type-1'] },
     dataSource: 'roster-asset',
     prompts: [{ id: 'prompt-ngr', text: en('Pick people') }],
     behaviours: { minNodes: 1, maxNodes: 8 },
@@ -145,17 +150,18 @@ function makeDyadCensusStage(overrides?: Record<string, unknown>): Stage {
     id: 'stage-dc',
     label: en('Dyad Census'),
     type: 'DyadCensus',
-    subject: { entity: 'node', type: 'node-type-1' },
     prompts: [
       {
         id: 'prompt-dc-1',
         text: en('Pair 1'),
         createEdge: 'edge-type-1',
+        nodeTypes: ['node-type-1'],
       },
       {
         id: 'prompt-dc-2',
         text: en('Pair 2'),
         createEdge: 'edge-type-1',
+        nodeTypes: ['node-type-1'],
       },
     ],
     ...overrides,
@@ -169,12 +175,12 @@ function makeTieStrengthCensusStage(
     id: 'stage-tsc',
     label: en('Tie Strength'),
     type: 'TieStrengthCensus',
-    subject: { entity: 'node', type: 'node-type-1' },
     prompts: [
       {
         id: 'prompt-tsc',
         text: en('Strength'),
         createEdge: 'edge-type-1',
+        nodeTypes: ['node-type-1'],
       },
     ],
     ...overrides,
@@ -186,7 +192,7 @@ function makeFamilyPedigreeStage(overrides?: Record<string, unknown>): Stage {
     id: 'stage-fp',
     label: en('Family'),
     type: 'FamilyPedigree',
-    subject: { entity: 'node', type: 'node-type-1' },
+    subject: { entity: 'node', types: ['node-type-1'] },
     prompt: en('Tell us about your family'),
     nodeConfiguration: {
       nameAttribute: 'var-name',
@@ -218,7 +224,7 @@ function makeTypedNameGeneratorStage(id: string, nodeType: string): Stage {
   return makeNameGeneratorStage({
     id: testId(id),
     label: id,
-    subject: { entity: 'node', type: nodeType },
+    subject: { entity: 'node', types: [nodeType] },
     prompts: [{ id: testId(`${id}-prompt`), text: id }],
     behaviours: { minNodes: 2, maxNodes: 2 },
   });
@@ -353,12 +359,16 @@ describe('generateNetwork', () => {
       id: 'stage-sociogram',
       type: 'Sociogram',
       label: 'Support network',
-      subject: { entity: 'node', type: 'node-type-1' },
+      subject: { entity: 'node', types: ['node-type-1'] },
+      layout: 'var-layout',
       prompts: [
+        { id: 'prompt-place', text: 'Place people' },
         {
           id: 'prompt-highlight',
           text: 'Who supports you?',
-          highlight: { allowHighlighting: true, variable: 'highlighted' },
+          highlight: [
+            { id: 'entry', type: 'node-type-1', variable: 'highlighted' },
+          ],
         },
       ],
     } as unknown as Stage;
@@ -374,6 +384,78 @@ describe('generateNetwork', () => {
     for (const node of network.nodes) {
       expect(node[entityAttributesProperty]['var-name']).toBeDefined();
       expect(node[entityAttributesProperty].highlighted).toBe(true);
+    }
+  });
+
+  it("highlight prompts write only their entry's variable", () => {
+    const codebook = makeCodebook({
+      node: {
+        'node-type-1': {
+          name: 'Person',
+          color: 'node-color-seq-1',
+          variables: {
+            'var-name': { name: 'Name', type: 'text' },
+            'trusted': { name: 'Trusted', type: 'boolean' },
+          },
+        },
+        'node-type-2': {
+          name: 'Place',
+          color: 'node-color-seq-2',
+          variables: {
+            'var-name': { name: 'Name', type: 'text' },
+            'visited': { name: 'Visited', type: 'boolean' },
+          },
+        },
+      },
+    });
+    const generatorOf = (type: string) =>
+      makeNameGeneratorStage({
+        id: `stage-ng-${type}`,
+        subject: { entity: 'node', types: [type] },
+        prompts: [{ id: `prompt-${type}`, text: en('Name them') }],
+        behaviours: { minNodes: 2, maxNodes: 2 },
+      });
+    const sociogram = {
+      id: 'stage-sociogram',
+      type: 'Sociogram',
+      label: 'People and places',
+      subject: { entity: 'node', types: ['node-type-1', 'node-type-2'] },
+      layout: 'var-layout',
+      prompts: [
+        { id: 'prompt-place', text: 'Place everyone' },
+        {
+          id: 'prompt-highlight',
+          text: 'Tap who you trust and where you have been',
+          highlight: [
+            { id: 'entry-1', type: 'node-type-1', variable: 'trusted' },
+            { id: 'entry-2', type: 'node-type-2', variable: 'visited' },
+          ],
+        },
+      ],
+    } as unknown as Stage;
+
+    const { network } = generateNetwork({
+      codebook,
+      stages: [
+        generatorOf('node-type-1'),
+        generatorOf('node-type-2'),
+        sociogram,
+      ],
+      seed: 42,
+      config: { sociogramHighlightProbability: 1 },
+    });
+
+    const ofType = (type: string) =>
+      network.nodes.filter((node) => node.type === type);
+    expect(ofType('node-type-1')).toHaveLength(2);
+    expect(ofType('node-type-2')).toHaveLength(2);
+    for (const node of ofType('node-type-1')) {
+      expect(node[entityAttributesProperty].trusted).toBe(true);
+      expect(node[entityAttributesProperty]).not.toHaveProperty('visited');
+    }
+    for (const node of ofType('node-type-2')) {
+      expect(node[entityAttributesProperty].visited).toBe(true);
+      expect(node[entityAttributesProperty]).not.toHaveProperty('trusted');
     }
   });
 
@@ -544,7 +626,7 @@ describe('generateNetwork', () => {
           maxNodesNotice: en(
             'You have completed this task. Click the next arrow to continue.',
           ),
-          subject: { entity: 'node', type: 'node-type-1' },
+          subject: { entity: 'node', types: ['node-type-1'] },
           prompts: [{ id: 'prompt-1', text: en('Add people') }],
           behaviours: { minNodes: 2, maxNodes: 5 },
         } as Stage,
@@ -732,7 +814,7 @@ describe('generateNetwork', () => {
         id: 'stage-ob',
         label: en('Ordinal Bin'),
         type: 'OrdinalBin',
-        subject: { entity: 'node', type: 'node-type-1' },
+        subject: { entity: 'node', types: ['node-type-1'] },
         prompts: [
           {
             id: 'prompt-ob',
@@ -748,7 +830,7 @@ describe('generateNetwork', () => {
         id: 'stage-cb',
         label: en('Categorical Bin'),
         type: 'CategoricalBin',
-        subject: { entity: 'node', type: 'node-type-1' },
+        subject: { entity: 'node', types: ['node-type-1'] },
         prompts: [
           {
             id: 'prompt-cb',
@@ -825,38 +907,17 @@ describe('generateNetwork', () => {
       }
     });
 
-    it('clears the layout variable of an in-progress Sociogram', () => {
-      const codebook = makeCodebook({
-        node: {
-          'node-type-1': {
-            color: 'node-color-seq-1',
-            variables: {
-              'var-name': {
-                name: 'Name',
-                type: 'text',
-              },
-              'var-layout': {
-                name: 'Layout',
-                type: 'layout',
-              },
-            },
-          },
-        },
-      });
+    it('clears the layout of an in-progress Sociogram', () => {
+      const codebook = makeCodebook();
       const stages = [
         makeNameGeneratorStage(),
         {
           id: 'stage-soc',
           label: en('Sociogram'),
           type: 'Sociogram',
-          subject: { entity: 'node', type: 'node-type-1' },
-          prompts: [
-            {
-              id: 'prompt-soc',
-              text: en('Place people'),
-              layout: { layoutVariable: 'var-layout' },
-            },
-          ],
+          subject: { entity: 'node', types: ['node-type-1'] },
+          layout: 'var-layout',
+          prompts: [{ id: 'prompt-soc', text: en('Place people') }],
         } as Stage,
       ];
 
@@ -916,7 +977,7 @@ describe('generateNetwork', () => {
           id: 'stage-soc-draft',
           label: 'Sociogram',
           type: 'Sociogram',
-          subject: { entity: 'node', type: 'node-type-1' },
+          subject: { entity: 'node', types: ['node-type-1'] },
           prompts: [{ id: 'prompt-soc', text: 'Place people' }],
         } as unknown as Stage,
       ];
@@ -941,7 +1002,7 @@ describe('generateNetwork', () => {
           id: 'stage-ob-draft',
           label: 'Ordinal Bin',
           type: 'OrdinalBin',
-          subject: { entity: 'node', type: 'node-type-1' },
+          subject: { entity: 'node', types: ['node-type-1'] },
           prompts: [{ id: 'prompt-ob', text: 'How close?' }],
         } as unknown as Stage,
       ];
@@ -1324,7 +1385,7 @@ describe('generateNetwork', () => {
           type: stageType,
           // Properties used by various stage types — include all so that
           // whichever branch runs has something to work with.
-          subject: { entity: 'node', type: 'node-type-1' },
+          subject: { entity: 'node', types: ['node-type-1'] },
           prompts: [{ id: 'prompt-1', text: 'Test prompt' }],
         } as unknown as Stage;
 
@@ -1693,4 +1754,971 @@ describe('generateNetwork', () => {
       expect(currentStep).toBe(0);
     });
   });
+});
+
+describe('stage node type accessors', () => {
+  it('getStageNodeTypes skips a draft stage with a malformed types value', () => {
+    const drafts: object[] = [
+      { type: 'NameGenerator' },
+      { type: 'NameGenerator', subject: { entity: 'node' } },
+      { type: 'NameGenerator', subject: { entity: 'node', types: [] } },
+      { type: 'NameGenerator', subject: { entity: 'node', types: 'person' } },
+      { type: 'NameGenerator', subject: { entity: 'node', types: ['a', 3] } },
+      { type: 'NameGenerator', subject: { entity: 'node', type: 'person' } },
+      { type: 'AlterEdgeForm', subject: { entity: 'edge', type: 'knows' } },
+    ];
+    for (const draft of drafts) {
+      expect(getStageNodeTypes(draft), JSON.stringify(draft)).toBeUndefined();
+      expect(getSingleStageNodeType(draft)).toBeUndefined();
+    }
+  });
+
+  it('reads the types a stage lists, and the one type of a single-type stage', () => {
+    const one = { subject: { entity: 'node', types: ['person'] } };
+    const two = { subject: { entity: 'node', types: ['person', 'place'] } };
+    expect(getStageNodeTypes(one)).toEqual(['person']);
+    expect(getSingleStageNodeType(one)).toBe('person');
+    expect(getStageNodeTypes(two)).toEqual(['person', 'place']);
+    expect(getSingleStageNodeType(two)).toBeUndefined();
+  });
+});
+
+describe('generateNetwork layouts', () => {
+  const twoTypeCodebook = () =>
+    makeCodebook({
+      node: {
+        'node-type-1': {
+          color: 'node-color-seq-1',
+          variables: { 'var-name': { name: 'Name', type: 'text' } },
+        },
+        'node-type-2': {
+          color: 'node-color-seq-2',
+          variables: { 'var-name-2': { name: 'Place', type: 'text' } },
+        },
+      },
+    });
+
+  it('writes positions for every subject type of a setting Sociogram', () => {
+    const stages = [
+      makeNameGeneratorStage(),
+      makeNameGeneratorStage({
+        id: 'stage-ng-2',
+        subject: { entity: 'node', types: ['node-type-2'] },
+        prompts: [{ id: 'prompt-ng-2', text: en('Add places') }],
+      }),
+      {
+        id: 'stage-soc',
+        label: en('Sociogram'),
+        type: 'Sociogram',
+        subject: { entity: 'node', types: ['node-type-1', 'node-type-2'] },
+        layout: 'layout-map',
+        prompts: [{ id: 'prompt-soc', text: en('Place everyone') }],
+      } as Stage,
+    ];
+
+    const { network } = generateNetwork({
+      codebook: twoTypeCodebook(),
+      stages,
+      seed: 7,
+    });
+
+    for (const type of ['node-type-1', 'node-type-2']) {
+      const ofType = network.nodes.filter((node) => node.type === type);
+      expect(ofType.length).toBeGreaterThan(0);
+      for (const node of ofType) {
+        expect(node[entityAttributesProperty]['layout-map']).toEqual({
+          x: expect.any(Number),
+          y: expect.any(Number),
+        });
+      }
+    }
+  });
+
+  it('an in-progress Sociogram showing two node types leaves some nodes unplaced', () => {
+    const stages = [
+      makeNameGeneratorStage(),
+      makeNameGeneratorStage({
+        id: 'stage-ng-2',
+        subject: { entity: 'node', types: ['node-type-2'] },
+        prompts: [{ id: 'prompt-ng-2', text: en('Add places') }],
+      }),
+      {
+        id: 'stage-soc',
+        label: en('Sociogram'),
+        type: 'Sociogram',
+        subject: { entity: 'node', types: ['node-type-1', 'node-type-2'] },
+        layout: 'layout-map',
+        prompts: [{ id: 'prompt-soc', text: en('Place everyone') }],
+      } as Stage,
+    ];
+
+    const { network } = generateNetwork({
+      codebook: twoTypeCodebook(),
+      stages,
+      seed: 7,
+      inProgressStageIndex: 2,
+    });
+
+    const unplaced = network.nodes.filter(
+      (node) => !('layout-map' in node[entityAttributesProperty]),
+    );
+    expect(unplaced.length).toBe(
+      Math.max(1, Math.floor(network.nodes.length / 2)),
+    );
+  });
+
+  it('an in-progress Sociogram leaves unplaced only nodes of types no earlier stage placed in its layout', () => {
+    const composer: Extract<Stage, { type: 'NetworkComposer' }> = {
+      id: testId('stage-composer'),
+      label: en('Compose'),
+      type: 'NetworkComposer',
+      nodes: [
+        {
+          id: testId('composer-node-1'),
+          subject: { entity: 'node', type: 'node-type-1' },
+          label: en('Person'),
+          quickAdd: asEntityAttributeReference('var-name'),
+        },
+      ],
+      layout: 'layout-map',
+      background: { concentricCircles: 1 },
+      edges: [],
+    };
+    const stages = [
+      composer,
+      makeNameGeneratorStage({
+        id: 'stage-ng-2',
+        subject: { entity: 'node', types: ['node-type-2'] },
+        prompts: [{ id: 'prompt-ng-2', text: en('Add places') }],
+      }),
+      {
+        id: 'stage-soc',
+        label: en('Sociogram'),
+        type: 'Sociogram',
+        subject: { entity: 'node', types: ['node-type-1', 'node-type-2'] },
+        layout: 'layout-map',
+        prompts: [{ id: 'prompt-soc', text: en('Place everyone') }],
+      } as Stage,
+    ];
+
+    const { network } = generateNetwork({
+      codebook: twoTypeCodebook(),
+      stages,
+      seed: 7,
+      inProgressStageIndex: 2,
+    });
+
+    const isPlaced = (node: NcNode) =>
+      'layout-map' in node[entityAttributesProperty];
+    const people = network.nodes.filter((node) => node.type === 'node-type-1');
+    const places = network.nodes.filter((node) => node.type === 'node-type-2');
+    expect(people.length).toBeGreaterThan(0);
+    expect(people.every(isPlaced)).toBe(true);
+    expect(places.filter((node) => !isPlaced(node))).toHaveLength(
+      Math.max(1, Math.floor(places.length / 2)),
+    );
+  });
+
+  it('Composer writes positions on created nodes', () => {
+    const composer: Extract<Stage, { type: 'NetworkComposer' }> = {
+      id: testId('stage-composer'),
+      label: en('Compose'),
+      type: 'NetworkComposer',
+      nodes: [
+        {
+          id: testId('composer-node-1'),
+          subject: { entity: 'node', type: 'node-type-1' },
+          label: en('Person'),
+          quickAdd: asEntityAttributeReference('var-name'),
+        },
+      ],
+      layout: 'layout-composer',
+      background: { concentricCircles: 1 },
+      edges: [],
+    };
+    const stages: Stage[] = [composer];
+
+    const { network } = generateNetwork({
+      codebook: makeCodebook(),
+      stages,
+      seed: 7,
+    });
+
+    expect(network.nodes.length).toBeGreaterThan(0);
+    for (const node of network.nodes) {
+      expect(node[entityAttributesProperty]['layout-composer']).toEqual({
+        x: expect.any(Number),
+        y: expect.any(Number),
+      });
+    }
+  });
+});
+
+describe('Sociogram placement', () => {
+  const codebook = makeCodebook({
+    node: {
+      'node-type-1': {
+        color: 'node-color-seq-1',
+        variables: {
+          'var-name': { name: 'Name', type: 'text' },
+          'var-close': { name: 'Close', type: 'boolean' },
+        },
+      },
+    },
+  });
+  const always = { min: 1, max: 1 };
+  const generator = (id: string, count: number) =>
+    makeNameGeneratorStage({
+      id,
+      prompts: [{ id: `${id}-prompt`, text: en('Add people') }],
+      behaviours: { minNodes: count, maxNodes: count },
+    });
+  const positionPrompt = (id: string) => ({
+    id,
+    text: en('Place people'),
+  });
+  const connectPrompt = (id: string) => ({
+    id,
+    text: en('Link people'),
+    edges: { create: 'edge-type-1' },
+  });
+  const highlightPrompt = (id: string) => ({
+    id,
+    text: en('Tap people you are close to'),
+    highlight: [
+      { id: `${id}-entry`, type: 'node-type-1', variable: 'var-close' },
+    ],
+  });
+  const sociogram = (
+    id: string,
+    prompts: Record<string, unknown>[],
+    behaviours?: Record<string, unknown>,
+    layout = 'var-layout',
+  ) =>
+    ({
+      id,
+      type: 'Sociogram',
+      label: en('Sociogram'),
+      subject: { entity: 'node', types: ['node-type-1'] },
+      layout,
+      background: { concentricCircles: 3 },
+      prompts,
+      ...(behaviours ? { behaviours } : {}),
+    }) as unknown as Stage;
+  const run = (
+    stages: Stage[],
+    inProgressStageIndex?: number,
+    sociogramEdgeProbability = always,
+  ) =>
+    generateNetwork({
+      codebook,
+      stages,
+      seed: 7,
+      ...(inProgressStageIndex === undefined ? {} : { inProgressStageIndex }),
+      config: {
+        sociogramEdgeProbability,
+        sociogramHighlightProbability: 1,
+        censusEdgeProbability: always,
+      },
+    });
+  const generate = (stages: Stage[], inProgressStageIndex?: number) =>
+    run(stages, inProgressStageIndex).network;
+  const isPlacedIn = (layout: string) => (node: NcNode) =>
+    node[entityAttributesProperty][layout] != null;
+  const isPlaced = isPlacedIn('var-layout');
+  const uidsOf = (nodes: NcNode[]) =>
+    new Set(nodes.map((node) => node[entityPrimaryKeyProperty]));
+
+  it('a connect-only Sociogram laid out by hand places everyone and connects them', () => {
+    const network = generate([
+      generator('people', 4),
+      sociogram('links', [connectPrompt('link')]),
+    ]);
+
+    expect(network.nodes.filter(isPlaced)).toHaveLength(4);
+    expect(network.edges).toHaveLength(6);
+  });
+
+  it('a connect-only Sociogram with automatic layout places everyone and connects them', () => {
+    const network = generate([
+      generator('people', 4),
+      sociogram('links', [connectPrompt('link')], { automaticLayout: true }),
+    ]);
+
+    expect(network.nodes.filter(isPlaced)).toHaveLength(4);
+    expect(network.edges).toHaveLength(6);
+  });
+
+  it('a Sociogram laid out by hand whose prompts do not allow positioning places nobody and connects nobody', () => {
+    const network = generate([
+      generator('people', 4),
+      sociogram('links', [
+        { ...connectPrompt('link'), allowPositioning: false },
+        { ...highlightPrompt('close'), allowPositioning: false },
+      ]),
+    ]);
+
+    expect(network.nodes).toHaveLength(4);
+    expect(network.nodes.filter(isPlaced)).toEqual([]);
+    expect(network.edges).toEqual([]);
+  });
+
+  it('a Sociogram places everyone when one of its prompts allows positioning or its layout is automatic', () => {
+    const fixed = { ...connectPrompt('link'), allowPositioning: false };
+    for (const [prompts, behaviours] of [
+      [[fixed, highlightPrompt('close')], undefined],
+      [[fixed], { automaticLayout: true }],
+    ] as const) {
+      const network = generate([
+        generator('people', 4),
+        sociogram('links', [...prompts], behaviours),
+      ]);
+
+      expect(network.nodes.filter(isPlaced)).toHaveLength(4);
+      expect(network.edges).toHaveLength(6);
+    }
+  });
+
+  it('prompts that do not allow positioning connect and highlight only the nodes an earlier stage placed', () => {
+    const network = generate([
+      generator('first', 2),
+      sociogram('place', [positionPrompt('place-prompt')]),
+      generator('second', 2),
+      sociogram('links', [
+        { ...connectPrompt('link'), allowPositioning: false },
+        { ...highlightPrompt('close'), allowPositioning: false },
+      ]),
+    ]);
+
+    const placed = uidsOf(network.nodes.filter(isPlaced));
+    expect(placed.size).toBe(2);
+    expect(network.edges).toHaveLength(1);
+    for (const edge of network.edges) {
+      expect(placed.has(edge.from)).toBe(true);
+      expect(placed.has(edge.to)).toBe(true);
+    }
+    for (const node of network.nodes.filter(isPlaced)) {
+      expect(node[entityAttributesProperty]['var-close']).toBe(true);
+    }
+  });
+
+  it('prompts that connect and highlight also place the nodes no earlier stage placed', () => {
+    const network = generate([
+      generator('first', 2),
+      sociogram('place', [positionPrompt('place-prompt')]),
+      generator('second', 2),
+      sociogram('links', [connectPrompt('link'), highlightPrompt('close')]),
+    ]);
+
+    expect(network.nodes.filter(isPlaced)).toHaveLength(4);
+    expect(network.edges).toHaveLength(6);
+    for (const node of network.nodes) {
+      expect(node[entityAttributesProperty]['var-close']).toBe(true);
+    }
+  });
+
+  it('an in-progress Sociogram that connects and highlights after an earlier stage placed everyone keeps every position', () => {
+    const network = generate(
+      [
+        generator('people', 4),
+        sociogram('place', [positionPrompt('place-prompt')]),
+        sociogram('links', [connectPrompt('link'), highlightPrompt('close')]),
+      ],
+      2,
+    );
+
+    expect(network.nodes.filter(isPlaced)).toHaveLength(4);
+    expect(network.edges).toHaveLength(6);
+  });
+
+  it('an in-progress Sociogram that connects and highlights leaves no edge or highlight of its own on a node it left unplaced', () => {
+    const network = generate(
+      [
+        generator('people', 4),
+        sociogram('links', [connectPrompt('link'), highlightPrompt('close')]),
+      ],
+      1,
+    );
+
+    // The same interview without the highlight prompt: the unplaced nodes keep
+    // the values they were created with.
+    const withoutHighlight = generate(
+      [generator('people', 4), sociogram('links', [connectPrompt('link')])],
+      1,
+    );
+
+    const placed = uidsOf(network.nodes.filter(isPlaced));
+    expect(placed.size).toBe(2);
+    // The two placed nodes keep the edge and the highlights the stage gave them.
+    expect(network.edges).toHaveLength(1);
+    for (const edge of network.edges) {
+      expect(placed.has(edge.from)).toBe(true);
+      expect(placed.has(edge.to)).toBe(true);
+    }
+    for (const node of network.nodes.filter(isPlaced)) {
+      expect(node[entityAttributesProperty]['var-close']).toBe(true);
+    }
+    // Node ids are not seeded, so the unplaced nodes are compared in order.
+    const closeOfUnplaced = (nodes: NcNode[]) =>
+      nodes
+        .filter((node) => !isPlaced(node))
+        .map((node) => node[entityAttributesProperty]['var-close']);
+    const created = closeOfUnplaced(withoutHighlight.nodes);
+    expect(created).toContain(false);
+    expect(closeOfUnplaced(network.nodes)).toEqual(created);
+  });
+
+  it('an in-progress Sociogram keeps the edges an earlier Dyad Census created between nodes it leaves unplaced', () => {
+    const stages = [
+      generator('people', 4),
+      makeDyadCensusStage({
+        prompts: [
+          {
+            id: 'census-prompt',
+            text: en('Do they know each other?'),
+            createEdge: 'edge-type-1',
+            nodeTypes: ['node-type-1'],
+          },
+        ],
+      }),
+      sociogram('links', [
+        positionPrompt('place-prompt'),
+        connectPrompt('link'),
+      ]),
+    ];
+    // The Sociogram connects nobody, so every edge is the census's.
+    const { network, stageMetadata } = run(stages, 2, { min: 0, max: 0 });
+
+    expect(network.nodes.filter(isPlaced)).toHaveLength(2);
+    const answers = (stageMetadata?.[1] ?? []) as unknown[][];
+    const yes = answers.filter((answer) => answer[3] === true);
+    expect(yes).toHaveLength(6);
+    for (const [, a, b] of yes) {
+      expect(
+        network.edges.some(
+          (edge) =>
+            (edge.from === a && edge.to === b) ||
+            (edge.from === b && edge.to === a),
+        ),
+      ).toBe(true);
+    }
+    expect(network.edges).toHaveLength(6);
+  });
+
+  it('an in-progress Sociogram keeps a highlight value written before it on a node it leaves unplaced', () => {
+    const network = generate(
+      [
+        makeNameGeneratorStage({
+          id: 'people',
+          prompts: [
+            {
+              id: 'people-prompt',
+              text: en('Add people you are close to'),
+              additionalAttributes: [
+                { id: 'people-close', variable: 'var-close', value: true },
+              ],
+            },
+          ],
+          behaviours: { minNodes: 2, maxNodes: 2 },
+        }),
+        generator('others', 2),
+        sociogram(
+          'first',
+          [positionPrompt('first-place'), highlightPrompt('first-close')],
+          undefined,
+          'layout-a',
+        ),
+        sociogram(
+          'second',
+          [positionPrompt('second-place'), highlightPrompt('second-close')],
+          undefined,
+          'layout-b',
+        ),
+      ],
+      3,
+    );
+
+    expect(network.nodes.filter(isPlacedIn('layout-b'))).toHaveLength(2);
+    for (const node of network.nodes) {
+      expect(node[entityAttributesProperty]['var-close']).toBe(true);
+    }
+  });
+
+  it('an in-progress Sociogram in Automatic mode leaves nobody unplaced', () => {
+    const network = generate(
+      [
+        generator('people', 4),
+        sociogram(
+          'links',
+          [positionPrompt('place-prompt'), connectPrompt('link')],
+          {
+            automaticLayout: true,
+          },
+        ),
+      ],
+      1,
+    );
+
+    expect(network.nodes.filter(isPlaced)).toHaveLength(4);
+    expect(network.edges).toHaveLength(6);
+  });
+
+  it('an in-progress Sociogram that places nodes after an earlier stage placed them unplaces nobody', () => {
+    const network = generate(
+      [
+        generator('people', 4),
+        sociogram('first', [positionPrompt('first-prompt')]),
+        sociogram('again', [positionPrompt('again-prompt')]),
+      ],
+      2,
+    );
+
+    expect(network.nodes.filter(isPlaced)).toHaveLength(4);
+  });
+});
+
+describe('a Sociogram showing several node types', () => {
+  const codebook = makeCodebook({
+    node: {
+      'node-type-1': {
+        color: 'node-color-seq-1',
+        variables: { 'var-name': { name: 'Name', type: 'text' } },
+      },
+      'node-type-2': {
+        color: 'node-color-seq-2',
+        variables: { 'var-name-2': { name: 'Place', type: 'text' } },
+      },
+    },
+    edge: {
+      'edge-type-1': {
+        color: 'edge-color-seq-1',
+        variables: {},
+        directed: true,
+        endpointRules: [
+          { sourceType: 'node-type-1', targetType: 'node-type-2' },
+        ],
+      },
+    },
+  });
+  const generator = (id: string, type: string) =>
+    makeNameGeneratorStage({
+      id,
+      subject: { entity: 'node', types: [type] },
+      prompts: [{ id: `${id}-prompt`, text: en('Add people') }],
+      behaviours: { minNodes: 3, maxNodes: 3 },
+    });
+  const sociogram: Extract<Stage, { type: 'Sociogram' }> = {
+    id: testId('stage-soc'),
+    label: en('Sociogram'),
+    type: 'Sociogram',
+    subject: { entity: 'node', types: ['node-type-1', 'node-type-2'] },
+    layout: 'layout-map',
+    background: { concentricCircles: 3 },
+    behaviours: { automaticLayout: true },
+    prompts: [
+      {
+        id: testId('prompt-soc'),
+        text: en('Who goes where?'),
+        edges: { create: 'edge-type-1' },
+      },
+    ],
+  };
+
+  it('generated Sociogram edges satisfy endpoint rules', () => {
+    const { network } = generateNetwork({
+      codebook,
+      stages: [
+        generator('people', 'node-type-1'),
+        generator('places', 'node-type-2'),
+        sociogram,
+      ],
+      seed: 7,
+      config: { sociogramEdgeProbability: { min: 1, max: 1 } },
+    });
+
+    // Every allowed ordered pair is joined: three people to three places,
+    // and nothing between two people, two places, or from a place.
+    expect(network.edges).toHaveLength(9);
+    expect(validateNetworkAgainstEndpointRules(network, codebook)).toEqual([]);
+    const typeOf = new Map(
+      network.nodes.map((node) => [node[entityPrimaryKeyProperty], node.type]),
+    );
+    for (const edge of network.edges) {
+      expect([typeOf.get(edge.from), typeOf.get(edge.to)]).toEqual([
+        'node-type-1',
+        'node-type-2',
+      ]);
+    }
+  });
+});
+
+describe('a Network Composer with several node entries', () => {
+  const codebook = makeCodebook({
+    node: {
+      'node-type-1': {
+        color: 'node-color-seq-1',
+        variables: { 'var-name': { name: 'Name', type: 'text' } },
+      },
+      'node-type-2': {
+        color: 'node-color-seq-2',
+        variables: { 'var-name-2': { name: 'Place', type: 'text' } },
+      },
+    },
+    edge: {
+      'edge-type-1': {
+        color: 'edge-color-seq-1',
+        variables: {},
+        directed: true,
+        endpointRules: [
+          { sourceType: 'node-type-1', targetType: 'node-type-2' },
+        ],
+      },
+      'edge-type-2': {
+        color: 'edge-color-seq-2',
+        variables: {},
+        directed: true,
+      },
+    },
+  });
+  const composer = (
+    edgeType: string,
+  ): Extract<Stage, { type: 'NetworkComposer' }> => ({
+    id: testId('stage-composer'),
+    label: en('Compose'),
+    type: 'NetworkComposer',
+    nodes: [
+      {
+        id: testId('composer-node-1'),
+        subject: { entity: 'node', type: 'node-type-1' },
+        label: en('Person'),
+        quickAdd: asEntityAttributeReference('var-name'),
+      },
+      {
+        id: testId('composer-node-2'),
+        subject: { entity: 'node', type: 'node-type-2' },
+        label: en('Place'),
+        quickAdd: asEntityAttributeReference('var-name-2'),
+      },
+    ],
+    layout: 'layout-composer',
+    background: { concentricCircles: 1 },
+    edges: [
+      {
+        id: testId('composer-edge-1'),
+        subject: { entity: 'edge', type: edgeType },
+        label: en('Connection'),
+      },
+    ],
+  });
+  const generate = (edgeType: string) =>
+    generateNetwork({
+      codebook,
+      stages: [composer(edgeType)],
+      seed: 7,
+      config: { networkComposerEdgeProbability: { min: 1, max: 1 } },
+    }).network;
+  const countOf = (network: ReturnType<typeof generate>, type: string) =>
+    network.nodes.filter((node) => node.type === type).length;
+
+  it("getStageNodeTypes reads a draft Composer's entries and skips a malformed one", () => {
+    const draft = {
+      type: 'NetworkComposer',
+      nodes: [
+        { subject: { entity: 'node', type: 'person' } },
+        { subject: { entity: 'node' } },
+        { label: 'no subject' },
+        { subject: { entity: 'node', type: 'place' } },
+      ],
+    };
+    expect(getStageNodeTypes(draft)).toEqual(['person', 'place']);
+    expect(getStageNodeTypes({ type: 'NetworkComposer', nodes: [] })).toBe(
+      undefined,
+    );
+  });
+
+  it('creates nodes of every entry type', () => {
+    const network = generate('edge-type-1');
+    expect(countOf(network, 'node-type-1')).toBeGreaterThan(0);
+    expect(countOf(network, 'node-type-2')).toBeGreaterThan(0);
+  });
+
+  it('keeps the nodes of every entry together within the stage node bounds', () => {
+    for (const seed of [1, 7, 23]) {
+      const { network } = generateNetwork({
+        codebook,
+        stages: [composer('edge-type-1')],
+        seed,
+        config: { nodeCount: { min: 3, max: 3 } },
+      });
+      expect(network.nodes).toHaveLength(3);
+      expect(countOf(network, 'node-type-1')).toBeGreaterThan(0);
+      expect(countOf(network, 'node-type-2')).toBeGreaterThan(0);
+    }
+  });
+
+  it('generated Composer edges satisfy endpoint rules', () => {
+    const network = generate('edge-type-1');
+    expect(network.edges).toHaveLength(
+      countOf(network, 'node-type-1') * countOf(network, 'node-type-2'),
+    );
+    expect(validateNetworkAgainstEndpointRules(network, codebook)).toEqual([]);
+  });
+
+  it('counts a reciprocal Composer pair as two edges', () => {
+    const network = generate('edge-type-2');
+    const nodeCount = network.nodes.length;
+    expect(nodeCount).toBeGreaterThan(1);
+    // Every ordered pair of a directed type is joined, so each pair of nodes
+    // is joined in both directions.
+    expect(network.edges).toHaveLength(nodeCount * (nodeCount - 1));
+    const [edge] = network.edges;
+    expect(
+      network.edges.some(
+        (other) => other.from === edge?.to && other.to === edge?.from,
+      ),
+    ).toBe(true);
+  });
+});
+
+describe('a census showing several node types', () => {
+  const codebook = makeCodebook({
+    node: {
+      'node-type-1': {
+        color: 'node-color-seq-1',
+        variables: { 'var-name': { name: 'Name', type: 'text' } },
+      },
+      'node-type-2': {
+        color: 'node-color-seq-2',
+        variables: { 'var-name-2': { name: 'Place', type: 'text' } },
+      },
+    },
+    edge: {
+      'edge-type-1': {
+        color: 'edge-color-seq-1',
+        variables: {},
+        directed: true,
+        endpointRules: [
+          { sourceType: 'node-type-1', targetType: 'node-type-2' },
+        ],
+      },
+      'edge-type-2': {
+        color: 'edge-color-seq-2',
+        variables: {},
+        directed: true,
+      },
+    },
+  });
+  const generator = (id: string, type: string) =>
+    makeNameGeneratorStage({
+      id,
+      subject: { entity: 'node', types: [type] },
+      prompts: [{ id: `${id}-prompt`, text: en('Add people') }],
+      behaviours: { minNodes: 3, maxNodes: 3 },
+    });
+  const generators = [
+    generator('people', 'node-type-1'),
+    generator('places', 'node-type-2'),
+  ];
+  const typeOf = (network: { nodes: NcNode[] }) =>
+    new Map(
+      network.nodes.map((node) => [node[entityPrimaryKeyProperty], node.type]),
+    );
+  const tuplesOf = (metadata: unknown): unknown[][] =>
+    Array.isArray(metadata) ? metadata.filter(Array.isArray) : [];
+  const pairKey = (from: unknown, to: unknown) =>
+    `${String(from)}>${String(to)}`;
+
+  it('directed census metadata keeps source and target order', () => {
+    const census = makeDyadCensusStage({
+      id: testId('stage-dc'),
+      prompts: [
+        {
+          id: testId('prompt-dc'),
+          text: en('Pair'),
+          createEdge: 'edge-type-2',
+          nodeTypes: ['node-type-1'],
+        },
+      ],
+    });
+    const { stageMetadata, network } = generateNetwork({
+      codebook,
+      stages: [generators[0]!, census],
+      seed: 11,
+      config: { censusEdgeProbability: { min: 0.5, max: 0.5 } },
+    });
+
+    // Three people give three pairs, each asked in both directions.
+    const tuples = tuplesOf(stageMetadata?.[1]);
+    expect(tuples).toHaveLength(6);
+    const asked = new Set(tuples.map(([, from, to]) => pairKey(from, to)));
+    for (const [, from, to] of tuples) {
+      expect(asked.has(pairKey(to, from))).toBe(true);
+    }
+    // Some pair is answered differently in its two directions, so a swap
+    // of source and target would show below.
+    expect(
+      tuples.some(([, from, to, answer]) =>
+        tuples.some(([, f, t, a]) => f === to && t === from && a !== answer),
+      ),
+    ).toBe(true);
+    // A yes names its edge's source first.
+    const edges = new Set(network.edges.map(({ from, to }) => `${from}>${to}`));
+    for (const [, from, to, answer] of tuples) {
+      expect(edges.has(pairKey(from, to))).toBe(answer);
+    }
+    expect(StageMetadataSchema.safeParse(stageMetadata).success).toBe(true);
+  });
+
+  it.each(['DyadCensus', 'TieStrengthCensus'] as const)(
+    'generated census edges satisfy endpoint rules (%s)',
+    (type) => {
+      const make =
+        type === 'DyadCensus'
+          ? makeDyadCensusStage
+          : makeTieStrengthCensusStage;
+      const census = make({
+        id: testId(`stage-${type}`),
+        prompts: [
+          {
+            id: testId(`prompt-${type}`),
+            text: en('Pair'),
+            createEdge: 'edge-type-1',
+            nodeTypes: ['node-type-1', 'node-type-2'],
+            ...(type === 'TieStrengthCensus' && {
+              negativeLabel: en('Not at all'),
+            }),
+          },
+        ],
+      });
+      const { stageMetadata, network } = generateNetwork({
+        codebook,
+        stages: [...generators, census],
+        seed: 7,
+        config: { censusEdgeProbability: { min: 1, max: 1 } },
+      });
+
+      // Every allowed ordered pair is joined: three people to three places,
+      // and nothing between two people, two places, or from a place.
+      expect(network.edges).toHaveLength(9);
+      expect(validateNetworkAgainstEndpointRules(network, codebook)).toEqual(
+        [],
+      );
+      const types = typeOf(network);
+      for (const edge of network.edges) {
+        expect([types.get(edge.from), types.get(edge.to)]).toEqual([
+          'node-type-1',
+          'node-type-2',
+        ]);
+      }
+      for (const [, from, to] of tuplesOf(stageMetadata?.[2])) {
+        expect([types.get(String(from)), types.get(String(to))]).toEqual([
+          'node-type-1',
+          'node-type-2',
+        ]);
+      }
+    },
+  );
+
+  /**
+   * With every type both focal and listed, the focal role changes which node
+   * of each pair the participant sees as focal, not which ordered pairs
+   * exist, so the endpoint rules alone set the direction of every edge.
+   */
+  it('One-to-Many on two node types follows the endpoint rules whatever its focal role', () => {
+    const census = (
+      focalRole: 'target' | undefined,
+    ): Extract<Stage, { type: 'OneToManyDyadCensus' }> => ({
+      id: testId('stage-otm'),
+      label: en('One to many'),
+      type: 'OneToManyDyadCensus',
+      prompts: [
+        {
+          id: testId('prompt-otm'),
+          text: en('Who goes here?'),
+          createEdge: 'edge-type-1',
+          focalTypes: ['node-type-2', 'node-type-1'],
+          listedTypes: ['node-type-2', 'node-type-1'],
+          ...(focalRole === undefined ? {} : { focalRole }),
+        },
+      ],
+    });
+    const generate = (focalRole: 'target' | undefined) =>
+      generateNetwork({
+        codebook,
+        stages: [...generators, census(focalRole)],
+        seed: 3,
+        config: { censusEdgeProbability: { min: 1, max: 1 } },
+      });
+    // Node and edge ids are random, so each edge is named by the positions of
+    // its nodes in the generated node list.
+    const pairs = ({ network }: ReturnType<typeof generate>) => {
+      const position = new Map(
+        network.nodes.map((node, index) => [node._uid, index]),
+      );
+      return network.edges.map((edge) => [
+        position.get(edge.from),
+        position.get(edge.to),
+      ]);
+    };
+    const asTarget = generate('target');
+
+    // Every allowed ordered pair is joined: three people to three places,
+    // and nothing between two people, two places, or from a place.
+    expect(asTarget.network.edges).toHaveLength(9);
+    const types = typeOf(asTarget.network);
+    for (const edge of asTarget.network.edges) {
+      expect([types.get(edge.from), types.get(edge.to)]).toEqual([
+        'node-type-1',
+        'node-type-2',
+      ]);
+    }
+    expect(
+      validateNetworkAgainstEndpointRules(asTarget.network, codebook),
+    ).toEqual([]);
+    expect(pairs(generate(undefined))).toEqual(pairs(asTarget));
+  });
+
+  /**
+   * A One-to-Many prompt asks only about the edges of its focal nodes, at the
+   * end of the edge that the prompt's focal role names, so no other pair gets
+   * an edge.
+   */
+  it.each([
+    [undefined, 'from'],
+    ['target', 'to'],
+  ] as const)(
+    'One-to-Many with focal role %s joins only the pairs of its focal type',
+    (focalRole, focalEnd) => {
+      const { network } = generateNetwork({
+        codebook,
+        stages: [
+          ...generators,
+          {
+            id: testId('stage-otm-focal'),
+            label: en('One to many'),
+            type: 'OneToManyDyadCensus',
+            prompts: [
+              {
+                id: testId('prompt-otm-focal'),
+                text: en('Who does this place send people to?'),
+                createEdge: 'edge-type-2',
+                focalTypes: ['node-type-2'],
+                listedTypes: ['node-type-1', 'node-type-2'],
+                ...(focalRole === undefined ? {} : { focalRole }),
+              },
+            ],
+          },
+        ],
+        seed: 3,
+        config: { censusEdgeProbability: { min: 1, max: 1 } },
+      });
+
+      // Each of three places is joined to three people and two other places.
+      expect(network.edges).toHaveLength(15);
+      const types = typeOf(network);
+      for (const edge of network.edges) {
+        expect(types.get(edge[focalEnd])).toBe('node-type-2');
+      }
+    },
+  );
 });

@@ -3,6 +3,8 @@ import { emptyProtocol } from '../../fixtures/seed.js';
 import { stageSnapshotJson } from '../../helpers/normalize-stage.js';
 import { readStageJson } from '../../helpers/read-store.js';
 import { selectOrCreateNodeType } from '../../pageobjects/editor-sections/entity-types.js';
+import { addPrompt } from '../../pageobjects/editor-sections/prompts.js';
+import { chooseStageLayout } from '../../pageobjects/editor-sections/sociogram-prompts.js';
 import { createAttribute } from '../../pageobjects/editor-sections/variables.js';
 import { StageEditor } from '../../pageobjects/stage-editor.js';
 
@@ -17,27 +19,28 @@ test('creates a valid NetworkComposer stage from scratch', async ({
   await editor.createNew('NetworkComposer');
   await editor.setStageName('Build Your Network');
 
-  // `networkComposerStageEditor` is [stage heading, subject picker, nodes,
-  // connections, background, node layout, skip logic, interviewer guidance].
-  // The subject picker here offers no stage filter: the network is built on
-  // this stage rather than drawn from one built earlier.
-  await selectOrCreateNodeType(architectPage, 'person');
+  // The stage has no subject of its own: its node types are its node entries
+  // ("Node configuration"), each added through a row dialog ("Add a node
+  // type") whose "Node type" picker offers "Create new node type". The entry's
+  // label is left empty, so it is written from the type's name.
+  await addPrompt(
+    editor.field('nodes'),
+    async () => {
+      await selectOrCreateNodeType(architectPage, 'person');
+    },
+    { addButtonLabel: 'Add a node type' },
+  );
 
-  // "Node configuration" holds three pickers at once — the attribute
-  // the quick-add box fills in (`quickAdd`), the one that stores each node's
-  // position (`layoutVariable`) and the one nodes are grouped by
-  // (`convexHullVariable`). No create control sits beside any of them: each
-  // picker's own create row invents what the slot needs. The section is
-  // disabled until the node type is chosen, because every one of them names
-  // that type's attributes.
-  //
-  // The two filled here are a `text` and a `layout` attribute, and both kinds
-  // are finished by a name — so each create row writes the codebook and binds
-  // the result without opening anything. (The grouping slot binds a
-  // `categorical`, which a name cannot finish, so its row would escalate to
-  // the codebook's editor; it is left untouched below.)
-  await createAttribute(editor.field('quickAdd'), 'name');
-  await createAttribute(editor.field('layoutVariable'), 'layout');
+  // Each entry's quick-add attribute is chosen below the list, in a picker
+  // named for the entry's type id, so it is found by its name prefix. A `text`
+  // attribute is finished by its name, so the picker's create row writes the
+  // codebook and binds the result without opening anything. The layout is
+  // the stage's own (`layout`, in "Canvas layout"), created the same way.
+  await createAttribute(
+    architectPage.locator('[data-field-name^="composer-node-quick-add-"]'),
+    'name',
+  );
+  await chooseStageLayout(editor, 'layout');
 
   // The Background section opens on concentric circles for this interface too
   // (a background holding no `image` key is a circles background), so the
@@ -49,10 +52,9 @@ test('creates a valid NetworkComposer stage from scratch', async ({
     .fill('4');
 
   // Deliberately untouched: the grouping attribute is optional per the stage
-  // schema, the "Editable attributes" form is a capability that stays switched
-  // off, and so is everything in the "Edge configuration" section — an empty
-  // one is
-  // dropped on save rather than written as an empty list.
+  // schema, the entry's form stays empty, and so does the "Edge
+  // configuration" section, which is dropped on save rather than written as
+  // an empty list.
   await editor.expectNoIssues();
   await editor.save();
 

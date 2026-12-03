@@ -399,7 +399,7 @@ describe('useSessionMutations — export flow lifecycle', () => {
     await act(async () => {
       await result.current.handleMarkUnfinished(
         { id: 's1', caseId: 'case-1', protocolHash: 'h1' },
-        [],
+        { stages: [], codebook: {} },
       );
     });
 
@@ -762,7 +762,10 @@ describe('useSessionMutations — export flow lifecycle', () => {
 });
 
 describe('useSessionMutations — mark unfinished', () => {
-  const stages: CurrentProtocol['stages'] = [];
+  const protocol: Pick<CurrentProtocol, 'stages' | 'codebook'> = {
+    stages: [],
+    codebook: {},
+  };
 
   afterEach(() => {
     vi.clearAllMocks();
@@ -779,7 +782,7 @@ describe('useSessionMutations — mark unfinished', () => {
           caseId: 'case-1',
           protocolHash: 'h1',
         },
-        stages,
+        protocol,
       );
     });
 
@@ -788,7 +791,7 @@ describe('useSessionMutations — mark unfinished', () => {
         title: renderedMessage('Mark unfinished?'),
       }),
     );
-    expect(markSessionUnfinished).toHaveBeenCalledWith('s1', stages);
+    expect(markSessionUnfinished).toHaveBeenCalledWith('s1', protocol);
     expect(toastAdd).toHaveBeenCalledWith(
       expect.objectContaining({
         title: renderedMessage('Interview marked unfinished'),
@@ -807,7 +810,7 @@ describe('useSessionMutations — mark unfinished', () => {
           caseId: 'case-1',
           protocolHash: 'h1',
         },
-        stages,
+        protocol,
       );
     });
 

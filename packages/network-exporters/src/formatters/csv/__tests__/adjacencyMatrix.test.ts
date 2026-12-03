@@ -1,10 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
-import { ncSourceUUID, ncTargetUUID } from '@codaco/shared-consts';
+import type { Codebook } from '@codaco/protocol-validation';
+import {
+  entityAttributesProperty,
+  entityPrimaryKeyProperty,
+  ncSourceUUID,
+  ncTargetUUID,
+} from '@codaco/shared-consts';
 
+import { testTypeId } from '../../../__tests__/testIds';
 import type { SessionWithResequencedIDs } from '../../../input';
 import { adjacencyMatrixRows } from '../adjacencyMatrix';
-import { mockCodebook, mockExportOptions } from './mockObjects';
+import {
+  mockCodebook,
+  mockExportOptions,
+  mockSessionWithEdges,
+} from './mockObjects';
 
 const mockNetwork = (edges: Record<string, unknown>[]) => ({
   edges,
@@ -73,6 +84,43 @@ describe('adjacencyMatrixRows', () => {
       '10,0,0,0,0,0,0,0,0,1,0\r\n',
     ].join('\r\n');
     expect(rows.join('')).toBe(expected);
+  });
+
+  it('a directed type yields an asymmetric matrix', () => {
+    const edge = (id: string, from: string, to: string, type: string) => ({
+      [entityPrimaryKeyProperty]: id,
+      [entityAttributesProperty]: {},
+      from,
+      to,
+      type,
+    });
+    const directedType = testTypeId('mock-edge-type-2');
+    const undirectedType = testTypeId('mock-edge-type');
+    const directedDefinition = mockCodebook.edge?.[directedType];
+    if (!directedDefinition) throw new Error('Missing edge type');
+    const codebook: Codebook = {
+      ...mockCodebook,
+      edge: {
+        ...mockCodebook.edge,
+        [directedType]: { ...directedDefinition, directed: true },
+      },
+    };
+    const rows = Array.from(
+      adjacencyMatrixRows(
+        mockSessionWithEdges([
+          edge('edge-1', '1', '2', directedType),
+          edge('edge-2', '3', '4', undirectedType),
+        ]),
+        codebook,
+        mockExportOptions,
+      ),
+    );
+    // Rows are sources and columns are targets.
+    expect(rows.join('')).toBe(
+      [',1,2,3,4', '1,0,1,0,0', '2,0,0,0,0', '3,0,0,0,1', '4,0,0,1,0\r\n'].join(
+        '\r\n',
+      ),
+    );
   });
 
   it('neutralizes a formula-injection node id in header and row labels', () => {

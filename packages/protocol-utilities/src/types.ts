@@ -6,11 +6,14 @@ import type {
   ConditionRole,
   EdgeColorReference,
   EdgeCountComparison,
+  EndpointRule,
   FilterOperator,
   FinishMode,
   FinishOutcome,
   LocaleTag,
   LocalizedString,
+  NODE_TYPE_SORT_KEY,
+  NOMINATION_ORDER_SORT_KEY,
   NodeColorReference,
   FramingSetting,
   OrdinalColorReference,
@@ -20,6 +23,11 @@ import type {
   StageType,
   VariableType,
 } from '@codaco/protocol-validation';
+
+/** A stage's subject: the node types it runs, or one edge type. */
+export type StageSubjectInput =
+  | { entity: 'node'; types: string[] }
+  | { entity: 'edge'; type: string };
 
 /**
  * Participant-facing text. A plain string is plain text in the protocol's
@@ -159,6 +167,8 @@ export type EdgeTypeEntry = {
   id: string;
   name: string;
   color: EdgeColorReference;
+  directed?: true;
+  endpointRules?: EndpointRule[];
   variables: Map<string, VariableEntry>;
 };
 
@@ -171,37 +181,55 @@ export type NameGeneratorPromptEntry = {
 export type SociogramPromptEntry = {
   id: string;
   text: TextInput;
-  layout: {
-    layoutVariable: string;
-  };
-  sortOrder?: { property: string; direction: 'asc' | 'desc' }[];
+  sortOrder?: NodeTypeSortRuleEntry[];
   edges?: {
     create?: string;
     display?: string[];
   };
-  highlight?: {
-    allowHighlighting?: boolean;
-    variable?: string;
-  };
+  highlight?: { id: string; type: string; variable: string }[];
+  allowPositioning?: false;
 };
 
-type SortRule = {
+// A Name Generator Roster's sort rule, by a column of its data source.
+type DirectionSortRule = {
   property: string;
   direction: 'asc' | 'desc';
 };
+
+// A sort rule by an attribute: in a direction, or by an order of its values.
+type SortRule =
+  | DirectionSortRule
+  | { property: string; order: (string | number)[] };
+
+// A sort rule on a stage that shows several node types: by an attribute of
+// one node type, by nomination order, or by an order of node types.
+export type NodeTypeSortRuleEntry =
+  | (SortRule & { type: string })
+  | { property: typeof NOMINATION_ORDER_SORT_KEY; direction: 'asc' | 'desc' }
+  | { property: typeof NODE_TYPE_SORT_KEY; order: string[] };
+
+// A rule that names no node type sorts the stage's first node type, unless it
+// sorts by nomination order or by node type (`NOMINATION_ORDER_SORT_KEY`,
+// `NODE_TYPE_SORT_KEY`), which apply to every node.
+export type NodeTypeSortRuleInput = SortRule & { type?: string };
 
 export type DyadCensusPromptEntry = {
   id: string;
   text: TextInput;
   createEdge: string;
+  nodeTypes: string[];
 };
 
 export type OneToManyDyadCensusPromptEntry = {
   id: string;
   text: TextInput;
   createEdge: string;
-  bucketSortOrder?: SortRule[];
-  binSortOrder?: SortRule[];
+  focalTypes: string[];
+  listedTypes: string[];
+  focalRole?: 'target';
+  removeAfterConsideration?: boolean;
+  bucketSortOrder?: NodeTypeSortRuleEntry[];
+  binSortOrder?: NodeTypeSortRuleEntry[];
 };
 
 export type OrdinalBinPromptEntry = {
@@ -228,6 +256,7 @@ export type TieStrengthCensusPromptEntry = {
   id: string;
   text: TextInput;
   createEdge: string;
+  nodeTypes: string[];
   edgeVariable: string;
   negativeLabel: TextInput;
 };
@@ -263,12 +292,15 @@ export type PromptEntry =
 export type PresetEntry = {
   id: string;
   label: TextInput;
-  layoutVariable: string;
+  layout: string;
   edges?: {
     display: { type: string; label: TextInput }[];
   };
   groupVariable?: string;
-  highlight?: { variable: string; label: TextInput }[];
+  highlight?: {
+    label: TextInput;
+    attributes: { type: string; variable: string }[];
+  }[];
   filter?: FilterInput;
 };
 
@@ -291,6 +323,16 @@ export type NetworkComposerFormFieldEntry = {
   label: TextInput;
   hint?: TextInput;
   showValidationHints?: boolean;
+};
+
+// A node type a NetworkComposer stage adds. Mirrors the schema's `nodes[]`
+// entries.
+export type NetworkComposerNodeEntry = {
+  id: string;
+  type: string;
+  label: TextInput;
+  quickAdd: string;
+  form?: { fields: NetworkComposerFormFieldEntry[] };
 };
 
 // A drawable edge type within a NetworkComposer stage. Mirrors the schema's
@@ -339,7 +381,7 @@ export type StageEntry = {
   filter?: FilterInput;
   /** What the stage's text tests to choose its wording, by condition id. */
   conditions?: ConditionsInput;
-  subject?: { entity: 'node'; type: string } | { entity: 'edge'; type: string };
+  subject?: StageSubjectInput;
   form?: FormEntry;
   prompts: PromptEntry[];
   presets: PresetEntry[];
@@ -353,7 +395,6 @@ export type StageEntry = {
     automaticLayout?: boolean;
     freeDraw?: boolean;
     allowRepositioning?: boolean;
-    removeAfterConsideration?: boolean;
     requireCompletePlacement?: boolean;
     minNodes?: number;
     maxNodes?: number;
@@ -374,7 +415,7 @@ export type StageEntry = {
     additionalProperties?: { label: TextInput; variable: string }[];
   };
   sortOptions?: {
-    sortOrder: SortRule[];
+    sortOrder: DirectionSortRule[];
     sortableProperties: { variable: string; label: TextInput }[];
   };
   searchOptions?: {
@@ -404,9 +445,10 @@ export type StageEntry = {
   wording?: Record<string, TextInput>;
   // Geospatial
   mapOptions?: MapOptionsEntry;
+  // Sociogram and NetworkComposer: the layout the stage sets.
+  layout?: string;
   // NetworkComposer
-  layoutVariable?: string;
-  nodeForm?: { fields: NetworkComposerFormFieldEntry[] };
+  networkComposerNodes?: NetworkComposerNodeEntry[];
   networkComposerEdges?: NetworkComposerEdgeEntry[];
   convexHullVariable?: string;
   // FinishSession
@@ -520,7 +562,11 @@ export type EdgeEntry = {
 // --- Input types for builder methods ---
 
 export type InitialNodesSpec = {
-  count: number;
+  // How many nodes to create: one number for a stage that lists one node
+  // type, or a count for each listed type, keyed by its id. A census stage
+  // lists no node types: one number counts nodes of the first node type, and
+  // a count for each type creates nodes of the types it names.
+  count: number | Readonly<Record<string, number>>;
   // Index of the prompt these nodes should be assigned to (0-based) within
   // the owning stage. Resolved at getNetwork() time. Omit for nodes that
   // should sit in the network without belonging to any prompt.
@@ -537,6 +583,9 @@ export type AddNodeTypeInput = {
 export type AddEdgeTypeInput = {
   name?: string;
   color?: EdgeColorReference;
+  directed?: true;
+  /** Node type ids, as `addNodeType` returns them. */
+  endpointRules?: EndpointRule[];
 };
 
 export type AddVariableInput = {
@@ -583,7 +632,7 @@ export type AddStageInput = {
   interviewScript?: string;
   skipLogic?: SkipLogicInput;
   filter?: FilterInput;
-  subject?: { entity: 'node'; type: string } | { entity: 'edge'; type: string };
+  subject?: StageSubjectInput;
   initialNodes?: InitialNodesSpec;
   initialEdges?: [number, number][];
   background?: {
@@ -595,7 +644,6 @@ export type AddStageInput = {
     automaticLayout?: boolean;
     freeDraw?: boolean;
     allowRepositioning?: boolean;
-    removeAfterConsideration?: boolean;
     requireCompletePlacement?: boolean;
     minNodes?: number;
     maxNodes?: number;
@@ -619,7 +667,7 @@ export type AddStageInput = {
     additionalProperties?: { label: TextInput; variable: string }[];
   };
   sortOptions?: {
-    sortOrder?: SortRule[];
+    sortOrder?: DirectionSortRule[];
     sortableProperties?: { variable: string; label: TextInput }[];
   };
   searchOptions?: {
@@ -680,10 +728,35 @@ export type AddStageInput = {
   sourceStageId?: string;
   diseases?: NarrativeDiseaseEntry[];
   showAtRiskStatuses?: boolean;
-  // NetworkComposer (quickAdd above is shared with NameGeneratorQuickAdd)
-  layoutVariable?: string;
-  nodeForm?: { fields: NetworkComposerFormFieldInput[] };
+  // Sociogram and NetworkComposer: an existing layout id, or omit to add one.
+  layout?: string;
+  // NetworkComposer: the node types participants add, each from its own
+  // toolbar button. Omitted, the stage adds nodes of the first node type.
+  nodes?: AddNetworkComposerNodeEntryInput[];
   convexHullVariable?: string;
+};
+
+type CensusStageType =
+  | 'DyadCensus'
+  | 'TieStrengthCensus'
+  | 'OneToManyDyadCensus';
+
+/**
+ * The input `addStage` takes for a stage of type `T`. A census stage has no
+ * subject: each of its prompts names the node types it asks about.
+ */
+export type AddStageInputFor<T extends StageType> = T extends CensusStageType
+  ? Omit<AddStageInput, 'subject'> & { subject?: never }
+  : AddStageInput;
+
+export type AddNetworkComposerNodeEntryInput = {
+  // An existing node type id; the first node type when omitted.
+  type?: string;
+  // The words on the entry's toolbar button; its type's name when omitted.
+  label?: TextInput;
+  // A text attribute of the type; its "name" attribute when omitted.
+  quickAdd?: string;
+  form?: { fields: NetworkComposerFormFieldInput[] };
 };
 
 export type AddNetworkComposerEdgeInput = {
@@ -697,29 +770,55 @@ export type AddNetworkComposerEdgeInput = {
 export type AddPromptInput = {
   text?: TextInput;
   additionalAttributes?: { variable: string; value: boolean }[];
-  sortOrder?: SortRule[];
-  layout?: {
-    layoutVariable?: string;
-  };
+  sortOrder?: NodeTypeSortRuleInput[];
+  // A Sociogram prompt may create edges or highlight nodes, but not both.
   edges?: {
     create?: boolean | string;
     display?: string[];
   };
-  highlight?: {
-    variable?: string | boolean;
-  };
+  // One entry per node type; `type` is the stage's node type when omitted,
+  // and a missing or `true` variable is a new boolean attribute.
+  highlight?: { type?: string; variable?: string | boolean }[];
+  // A Sociogram prompt that highlights or connects nodes lets participants
+  // position nodes unless this is false. Only false is written.
+  allowPositioning?: boolean;
 };
 
 export type AddDyadCensusPromptInput = {
   text?: TextInput;
   createEdge?: boolean | string;
+  /**
+   * The node types whose nodes the prompt pairs up. Absent, the first node
+   * type in the codebook, which is created when the codebook has none.
+   */
+  nodeTypes?: string[];
 };
 
 export type AddOneToManyDyadCensusPromptInput = {
   text?: TextInput;
   createEdge?: boolean | string;
-  bucketSortOrder?: SortRule[];
-  binSortOrder?: SortRule[];
+  /**
+   * The node types whose nodes take turns as the focal node. Absent, the
+   * first node type in the codebook that the edge type connects, in the focal
+   * role, to one of the listed node types; when it connects none, the first
+   * node type in the codebook, which is created when the codebook has none.
+   */
+  focalTypes?: string[];
+  /**
+   * The node types the participant selects from. Absent, the first node type
+   * in the codebook that the edge type connects, in the focal role, to one of
+   * the focal node types; when it connects none, the first node type in the
+   * codebook, which is created when the codebook has none.
+   */
+  listedTypes?: string[];
+  // With a directed edge type, 'target' makes every focal node the target of
+  // the edges the prompt creates. Ignored on an undirected edge type.
+  focalRole?: 'target';
+  // Removes a node from the list once it has taken its turn as the focal
+  // node, where the later turn would ask about the same edge again.
+  removeAfterConsideration?: boolean;
+  bucketSortOrder?: NodeTypeSortRuleInput[];
+  binSortOrder?: NodeTypeSortRuleInput[];
 };
 
 export type AddOrdinalBinPromptInput = {
@@ -743,6 +842,11 @@ export type AddCategoricalBinPromptInput = {
 export type AddTieStrengthCensusPromptInput = {
   text?: TextInput;
   createEdge?: boolean | string;
+  /**
+   * The node types whose nodes the prompt pairs up. Absent, the first node
+   * type in the codebook, which is created when the codebook has none.
+   */
+  nodeTypes?: string[];
   edgeVariable?: string;
   negativeLabel?: TextInput;
 };
@@ -752,14 +856,35 @@ export type AddGeospatialPromptInput = {
   variable?: string;
 };
 
+export type AddLayoutInput = {
+  /** The layout's name; a layout of this name already added is reused. */
+  name?: string;
+  /** A layout id, or omit to derive one from the name. */
+  id?: string;
+};
+
+export type LayoutHandle = { id: string; name: string };
+
 export type AddPresetInput = {
   label?: TextInput;
-  layoutVariable?: string;
+  layout?: string;
   edges?: {
     display?: string[];
   };
   groupVariable?: string | boolean;
-  highlight?: string[] | boolean;
+  /**
+   * `true` gives one entry. An entry without `attributes` has one attribute
+   * for each of the stage's node types; an attribute without `type` is about
+   * the stage's node type in the same position, and one without `variable`
+   * gets a new boolean variable. An entry's label defaults to the name of its
+   * first attribute.
+   */
+  highlight?:
+    | boolean
+    | {
+        label?: TextInput;
+        attributes?: { type?: string; variable?: string }[];
+      }[];
   /** Which part of the network this preset shows; all of it when omitted. */
   filter?: FilterInput;
 };

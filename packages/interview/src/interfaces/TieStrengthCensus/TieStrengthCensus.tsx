@@ -6,6 +6,7 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useMemo,
   useState,
 } from 'react';
 import { useSelector } from 'react-redux';
@@ -23,25 +24,31 @@ import type {
   VariableOptions,
   VariableOptionValue,
 } from '@codaco/protocol-validation';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   type DyadCensusMetadataItem,
   entityAttributesProperty,
   entityPrimaryKeyProperty,
 } from '@codaco/shared-consts';
+import { findEdge } from '@codaco/shared-consts/edge-identity';
 
 import { useTrack } from '../../analytics/useTrack';
 import Pair from '../../components/Pair';
 import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
-import { DynamicValueEntity } from '../../dynamicValues/DynamicValueScope';
+import {
+  DynamicValueEntity,
+  useCensusPromptValues,
+} from '../../dynamicValues/DynamicValueScope';
 import { markdownSource } from '../../dynamicValues/resolveDynamicText';
 import { useValuesUntilExit } from '../../dynamicValues/useValuesUntilExit';
 import useBeforeNext from '../../hooks/useBeforeNext';
+import useCensusPromptNavigation from '../../hooks/useCensusPromptNavigation';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import useStageValidation from '../../hooks/useStageValidation';
 import { useResolveLocalizedString } from '../../localization/ProtocolLocalizationProvider';
-import { getNodePairs } from '../../selectors/dyad-census';
+import { countCensusSteps, getCensusSteps } from '../../selectors/dyad-census';
 import {
   getEdgeColorForType,
   getNetworkEdges,
@@ -52,7 +59,6 @@ import { getCodebook } from '../../store/modules/protocol';
 import {
   addEdge,
   deleteEdge,
-  edgeExists,
   updateEdge,
   updateStageMetadata,
 } from '../../store/modules/session';
@@ -152,7 +158,7 @@ function TieStrengthChoices({
 }
 
 export default function TieStrengthCensus(props: TieStrengthCensusProps) {
-  const { getNavigationHelpers } = props;
+  const { stage, getNavigationHelpers } = props;
   const { moveForward } = getNavigationHelpers();
   const dispatch = useAppDispatch();
   const { currentStep } = useCurrentStep();
@@ -165,22 +171,26 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
   const [isForwards, setIsForwards] = useState(true);
   const [pairIndex, setPairIndex] = useState(0);
 
-  const {
-    promptIndex,
-    prompt: { createEdge, edgeVariable, negativeLabel },
-  } = usePrompts<{
-    createEdge: string;
-    edgeVariable?: string;
-    negativeLabel: LocalizedString;
-  }>();
+  const { promptIndex, prompt } = usePrompts<(typeof stage.prompts)[number]>();
+  const { createEdge, edgeVariable, negativeLabel } = prompt;
 
   const nodes = useStageSelector(getNetworkNodesForType);
   const edges = useStageSelector(getNetworkEdges);
   const edgeColor = useSelector(getEdgeColorForType(createEdge));
   const stageMetadata = useStageSelector(getStageMetadata);
   const codebook = useSelector(getCodebook);
-  const pairs = useStageSelector(getNodePairs);
+  const directed = isDirectedEdgeType(codebook, createEdge);
+  const pairs = useMemo(
+    () => getCensusSteps(codebook, prompt, nodes),
+    [codebook, prompt, nodes],
+  );
   const hasPairs = pairs.length > 0;
+  const { leavePrompt, shownPromptIndices } = useCensusPromptNavigation(
+    stage.prompts,
+    nodes,
+    countCensusSteps,
+  );
+  const promptValues = useCensusPromptValues(stage, prompt);
 
   const edgeVariableDefinition = edgeVariable
     ? codebook.edge?.[createEdge]?.variables?.[edgeVariable]
@@ -208,16 +218,25 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
       : null;
   const [fromNode, toNode] = getNodePair(nodes, pair);
 
+  // Keyed on the ids, as a filtered network gives the same pair a new array
+  // whenever an answer changes it.
   const track = useTrack();
+  const [pairFrom, pairTo] = pair ?? [];
   useEffect(() => {
-    if (pair) {
-      track('pair_shown', { node_a_id: pair[0], node_b_id: pair[1] });
+    if (pairFrom !== undefined && pairTo !== undefined) {
+      track('pair_shown', { node_a_id: pairFrom, node_b_id: pairTo });
     }
-  }, [pair, track]);
+  }, [pairFrom, pairTo, track]);
 
   // Compute edge state directly from Redux
   const existingEdgeId =
-    (pair && edgeExists(edges, pair[0], pair[1], createEdge)) ?? false;
+    (pair &&
+      findEdge(
+        edges,
+        { from: pair[0], to: pair[1], type: createEdge },
+        directed,
+      )?.[entityPrimaryKeyProperty]) ??
+    false;
 
   const edgeVariableValue: string | number | undefined = (() => {
     if (!edgeVariable || !existingEdgeId) return undefined;
@@ -232,7 +251,7 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
   })();
 
   const metadataResponse = pair
-    ? getStageMetadataResponse(stageMetadata, promptIndex, pair)
+    ? getStageMetadataResponse(stageMetadata, promptIndex, pair, directed)
     : { exists: false, value: undefined };
 
   // Scope the answered-state to THIS prompt's edgeVariable. A shared-type edge
@@ -287,19 +306,13 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
     if (direction === 'forwards') {
       setIsForwards(true);
 
-      // Nothing to ask about: leave the stage, skipping any further prompts.
-      if (!hasPairs) {
-        return 'FORCE';
+      if (pairIndex < pairs.length - 1) {
+        setPairIndex((i) => i + 1);
+        return 'MOVED_WITHIN_STAGE';
       }
 
-      const isLastPair = pairIndex === pairs.length - 1;
-      if (isLastPair) {
-        setPairIndex(0);
-        return true;
-      }
-
-      setPairIndex((i) => i + 1);
-      return 'MOVED_WITHIN_STAGE';
+      setPairIndex(0);
+      return leavePrompt('forwards');
     }
 
     if (direction === 'backwards') {
@@ -310,14 +323,10 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
         return 'MOVED_WITHIN_STAGE';
       }
 
-      // pairIndex === 0: step back to the previous prompt's last pair, or
-      // leave the stage from the first prompt.
-      if (promptIndex === 0) {
-        return true;
-      }
-
-      setPairIndex(pairs.length - 1);
-      return true;
+      // Back to the previous prompt's last pair.
+      return leavePrompt('backwards', (steps) =>
+        setPairIndex(Math.max(0, steps - 1)),
+      );
     }
 
     return false;
@@ -362,7 +371,9 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
       }
 
       const existingMetadata = isDyadCensusMetadata(stageMetadata)
-        ? stageMetadata.filter((item) => !matchEntry(promptIndex, pair)(item))
+        ? stageMetadata.filter(
+            (item) => !matchEntry(promptIndex, pair, directed)(item),
+          )
         : [];
 
       dispatch(
@@ -383,7 +394,7 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
         updateStageMetadata({
           currentStep,
           metadata: stageMetadata.filter(
-            (item) => !matchEntry(promptIndex, pair)(item),
+            (item) => !matchEntry(promptIndex, pair, directed)(item),
           ),
         }),
       );
@@ -420,6 +431,7 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
   const fromLabel = useNodeLabel(fromNode);
   const toLabel = useNodeLabel(toNode);
   const pairOnScreen = useValuesUntilExit(`${promptIndex}_${pairIndex}`, {
+    ...promptValues,
     attributes: {
       dyadSource: fromNode?.[entityAttributesProperty],
       dyadTarget: toNode?.[entityAttributesProperty],
@@ -459,6 +471,7 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
                   fromNode={fromNode}
                   toNode={toNode}
                   labelId={pairLabelId}
+                  direction={directed ? 'forward' : undefined}
                 />
               </AnimatePresence>
             </motion.div>
@@ -469,7 +482,10 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
               initial="initial"
               animate="animate"
             >
-              <Prompts id={promptLabelId} />
+              <Prompts
+                id={promptLabelId}
+                shownPromptIndices={shownPromptIndices}
+              />
               <AnimatePresence mode="wait">
                 <motion.div
                   key={`${promptIndex}_${pairIndex}_choice`}

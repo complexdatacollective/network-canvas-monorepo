@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Stage } from '@codaco/protocol-validation';
-import type { NcEdge } from '@codaco/shared-consts';
+import type { Stage, StructuralCodebook } from '@codaco/protocol-validation';
+import {
+  entityAttributesProperty,
+  entityPrimaryKeyProperty,
+  type NcEdge,
+  type NcNode,
+} from '@codaco/shared-consts';
 
 import { generateNetwork } from '../../generateNetwork.ts';
+import { ValueGenerator } from '../../ValueGenerator.ts';
+import { resolveGenerationConfig } from '../config.ts';
+import { UniqueRegistry } from '../constraints/uniqueRegistry.ts';
+import type { GenerationContext } from '../context.ts';
+import { createEdgesForPairs } from '../edges.ts';
 
 /**
  * The generator draws at most one edge of a type between one pair, because the
  * interview does: every interface that creates an edge for a pair asks
- * `edgeExists({ from, to, type })` first, and that lookup runs over the whole
- * session edge list. Edges carry no stage or prompt provenance, so reuse spans
+ * `findEdge` first, and that lookup runs over the whole session edge list. Edges carry no stage or prompt provenance, so reuse spans
  * stages rather than prompts within one.
  */
 
@@ -52,7 +61,7 @@ function threePeople(): Stage {
       en: 'You have completed this task. Click the next arrow to continue.',
     },
     label: 'Name generator',
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     prompts: [{ id: 'p1', text: 'Name people' }],
     behaviours: { minNodes: 3, maxNodes: 3 },
   } as unknown as Stage;
@@ -63,9 +72,13 @@ function dyadCensus(id: string): Stage {
     id,
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', type: 'person' },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 }
@@ -75,12 +88,20 @@ function sociogram(id: string): Stage {
     id,
     type: 'Sociogram',
     label: 'Link them',
-    subject: { entity: 'node', type: 'person' },
-    prompts: [{ id: 'p1', text: 'Who knows who?', edges: { create: 'knows' } }],
+    subject: { entity: 'node', types: ['person'] },
+    layout: 'layout-1',
+    prompts: [
+      { id: 'p0', text: 'Place them' },
+      {
+        id: 'p1',
+        text: 'Who knows who?',
+        edges: { create: 'knows' },
+      },
+    ],
   } as unknown as Stage;
 }
 
-/** Unordered `{ from, to, type }` keys, as `edgeExists` matches them. */
+/** Unordered `{ from, to, type }` keys, as `findEdge` matches an undirected type. */
 function pairKeys(edges: NcEdge[]): string[] {
   return edges.map((edge) =>
     [edge.type, ...[edge.from, edge.to].toSorted()].join('|'),
@@ -159,9 +180,15 @@ describe('edge reuse across stages', () => {
       id: 'stage-composer',
       type: 'NetworkComposer',
       label: 'Compose',
-      subject: { entity: 'node', type: 'person' },
-      quickAdd: 'name',
-      layoutVariable: 'layout',
+      nodes: [
+        {
+          id: 'n1',
+          subject: { entity: 'node', type: 'person' },
+          label: { en: 'Add a person' },
+          quickAdd: 'name',
+        },
+      ],
+      layout: 'layout',
       background: { circles: true },
       edges: [
         {
@@ -189,5 +216,62 @@ describe('edge reuse across stages', () => {
 
     expect(new Set(pairKeys(network.edges)).size).toBe(3);
     expect(network.edges).toHaveLength(3);
+  });
+});
+
+describe('edge reuse and edge direction', () => {
+  const contextFor = (
+    codebookForPair: StructuralCodebook,
+  ): GenerationContext => ({
+    codebook: codebookForPair,
+    valueGen: new ValueGenerator(1),
+    config: resolveGenerationConfig({}),
+    usedRosterUids: new Set(),
+    externalData: undefined,
+    respectSkipLogicAndFiltering: false,
+    uniqueRegistry: new UniqueRegistry(),
+    entityConstraints: { ego: new Map(), node: new Map(), edge: new Map() },
+  });
+
+  const person = (uid: string): NcNode => ({
+    [entityPrimaryKeyProperty]: uid,
+    type: 'person',
+    [entityAttributesProperty]: {},
+  });
+
+  // Drawn from b to a, so the walk meets it the other way round.
+  const reversed: NcEdge = {
+    [entityPrimaryKeyProperty]: 'existing',
+    type: 'knows',
+    from: 'b',
+    to: 'a',
+    [entityAttributesProperty]: {},
+  };
+
+  const walk = (directed: boolean) =>
+    createEdgesForPairs(
+      contextFor({
+        edge: { knows: directed ? { directed: true } : {} },
+      }),
+      [person('a'), person('b')],
+      'knows',
+      1,
+      [reversed],
+    );
+
+  it('reuses the reverse edge of an undirected type', () => {
+    const { created, reused } = walk(false);
+    expect(created).toEqual([]);
+    expect(reused).toEqual([{ indices: [0, 1], edge: reversed }]);
+  });
+
+  // A directed type walks both directions of the pair: the existing edge
+  // answers b to a, and a to b is drawn on its own.
+  it('draws its own edge beside the reverse edge of a directed type', () => {
+    const { created, reused } = walk(true);
+    expect(reused).toEqual([{ indices: [1, 0], edge: reversed }]);
+    expect(created.map(({ edge }) => [edge.from, edge.to])).toEqual([
+      ['a', 'b'],
+    ]);
   });
 });

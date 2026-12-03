@@ -555,6 +555,55 @@ export const migrationNoteMessages = defineMessages({
     description:
       'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Name Generator Roster" is the name Architect gives the interface; use the same name Architect uses for it. "Available to add" is the English text written into the protocol: keep it in English, in quotation marks.',
   },
+  schema9SociogramLayoutSplit: {
+    id: 'protocolValidation.migrationNotes.schema9.sociogramLayoutSplit',
+    defaultMessage:
+      'A Sociogram stage now places its nodes in one layout, which every prompt on the stage uses. A Sociogram whose prompts used different layout attributes is split into consecutive stages, one for each run of prompts that use the same layout attribute. Each new stage has the name and settings of the original, and skip logic that jumped to the original stage now jumps to the first of them.',
+    description:
+      'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Sociogram" is the name Architect gives the interface; use the same name Architect uses for it. A layout is the set of positions that nodes are placed at on a canvas. A layout attribute was the kind of node attribute that stored those positions in older protocols. A prompt is one instruction shown on the stage.',
+  },
+  schema9LayoutsLeaveNodeTypes: {
+    id: 'protocolValidation.migrationNotes.schema9.layoutsLeaveNodeTypes',
+    defaultMessage:
+      'Layouts are no longer attributes of a node type. Each layout attribute becomes a layout with the same name, which any stage that places nodes can use for nodes of every type. Positions already recorded are kept. Where several node types shared one layout attribute, it becomes one layout. Where the name of a layout would be the same as the name of another layout or of a node attribute, or would give an export column the same name as one of theirs, the name of the node type is added to it, followed by a number if that name is also taken.',
+    description:
+      'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. A layout is the set of positions that nodes are placed at on a canvas, such as a Sociogram. A layout attribute was the kind of node attribute that stored those positions in older protocols. An export column is a column in the data files that Network Canvas exports.',
+  },
+  schema9EgoAndEdgeLayouts: {
+    id: 'protocolValidation.migrationNotes.schema9.egoAndEdgeLayouts',
+    defaultMessage:
+      'Layout attributes of edge types and of the ego are removed, because only nodes can have positions and no stage could record one. Skip logic and filter rules that used these attributes are removed too.',
+    description:
+      'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. A layout attribute was the kind of attribute that stored positions on a canvas. The ego is the participant, as described in the protocol. Skip logic and filter rules are rules that decide whether a stage is shown and which people and relationships it shows.',
+  },
+  schema9SociogramTasks: {
+    id: 'protocolValidation.migrationNotes.schema9.sociogramTasks',
+    defaultMessage:
+      'Each prompt of a Sociogram stage now has one task: positioning nodes, highlighting nodes or connecting nodes. A prompt that let participants create edges becomes a connecting task, one that let participants highlight nodes becomes a highlighting task, and any other becomes a positioning task. During a highlighting or connecting task, participants can also position nodes, unless the prompt did not let them position nodes before. A prompt that did not let participants position nodes, highlight nodes or create edges only showed the network. It becomes a positioning task, so participants can now position nodes during it. A highlight that participants could not change is removed, because a Sociogram now shows highlights only while participants highlight nodes. The settings for repositioning nodes and for drawing on the canvas, which the interview did not use on a Sociogram, are removed.',
+    description:
+      'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Sociogram" is the name Architect gives the interface; use the same name Architect uses for it. A prompt is one instruction shown on the stage. A node is a person or thing shown as a circle on the canvas; an edge is a line connecting two nodes. To position a node is to drag it onto the canvas or move it there, which gives it a position. To highlight a node is to mark it by tapping it; to connect two nodes is to tap one and then the other, which creates an edge between them. A prompt has one of three kinds of task, which Architect names Position nodes, Highlight nodes and Connect nodes; a positioning task is one whose task is Position nodes. To show the network is to display the nodes and edges without letting participants change them.',
+  },
+  schema9NarrativeBooleanHighlights: {
+    id: 'protocolValidation.migrationNotes.schema9.narrativeBooleanHighlights',
+    defaultMessage:
+      'A highlight on a Narrative preset can now show only a Boolean attribute, as a highlight on a Sociogram prompt does. A highlight of any other kind of attribute, or of an attribute that is no longer in the codebook, is removed, because the interview cannot show it. Each highlight that remains keeps its label.',
+    description:
+      'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Narrative" and "Sociogram" are the names Architect gives the interfaces; use the same names Architect uses for them. A preset is one of the saved views of a Narrative stage. A highlight marks the nodes whose attribute is true, and has a label that participants read. A Boolean attribute is an attribute whose answer is true or false. A Sociogram prompt can let participants highlight nodes by tapping them, which marks the nodes whose attribute is true.',
+  },
+  schema9OneToManyRemoval: {
+    id: 'protocolValidation.migrationNotes.schema9.oneToManyRemoval',
+    defaultMessage:
+      'On a One-to-Many Dyad Census stage, the setting that removes a node from the list after it has taken its turn as the focal node now belongs to each prompt. Each prompt of an existing stage has the setting that its stage had.',
+    description:
+      'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "One-to-Many Dyad Census" is the name Architect gives the interface; use the same name Architect uses for it. On this stage, nodes take turns as the focal node, which is the node that the participant is asked about, and the other nodes are shown in a list below it. A prompt is one question that the stage asks.',
+  },
+  schema9CensusPromptNodeTypes: {
+    id: 'protocolValidation.migrationNotes.schema9.censusPromptNodeTypes',
+    defaultMessage:
+      'A Dyad Census, Tie-Strength Census or One-to-Many Dyad Census stage no longer has a node type of its own. Instead, each prompt names the node types that it asks about, so the prompts of one stage can ask about different node types. Each prompt of an existing stage asks about the node type that its stage used.',
+    description:
+      'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Dyad Census", "Tie-Strength Census" and "One-to-Many Dyad Census" are the names Architect gives the interfaces; use the same names Architect uses for them. A node type is a kind of node defined in the codebook, such as Person or Place. A prompt is one question that the stage asks.',
+  },
   schema9SingleLineText: {
     id: 'protocolValidation.migrationNotes.schema9.singleLineText',
     defaultMessage:
@@ -699,6 +748,13 @@ const migrationNoteSets: Record<
       },
       migrationNoteMessages.schema9NarrativePresetFilters,
       migrationNoteMessages.schema9RosterPanelTitle,
+      migrationNoteMessages.schema9SociogramLayoutSplit,
+      migrationNoteMessages.schema9LayoutsLeaveNodeTypes,
+      migrationNoteMessages.schema9EgoAndEdgeLayouts,
+      migrationNoteMessages.schema9SociogramTasks,
+      migrationNoteMessages.schema9NarrativeBooleanHighlights,
+      migrationNoteMessages.schema9OneToManyRemoval,
+      migrationNoteMessages.schema9CensusPromptNodeTypes,
       migrationNoteMessages.schema9SingleLineText,
     ],
   },

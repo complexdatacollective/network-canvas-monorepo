@@ -234,9 +234,9 @@ export const seedTemplates = Effect.fnUntraced(function* (
 });
 
 /**
- * Three to eight assets per team, each pinned by one to three referrers, with
- * roughly one in seven left unreferenced and marked for the sweep so garbage
- * collection has something to find.
+ * Three to eight assets per team, each pinned by one to three referrers except
+ * the team's last, which is left unreferenced and marked for the sweep so that
+ * garbage collection always has something to find.
  */
 export const seedAssets = Effect.fnUntraced(function* (
   team: SeedTeam,
@@ -253,7 +253,7 @@ export const seedAssets = Effect.fnUntraced(function* (
   for (let index = 0; index < count; index++) {
     const shape = assetShape(index);
     const hash = sha256Hex(shape.bytes);
-    const unreferenced = index % 7 === 6;
+    const unreferenced = index === count - 1;
 
     // Who pins it, chosen first: the dates below follow from the referrers.
     // A pin on a frozen version was made in the transaction that published

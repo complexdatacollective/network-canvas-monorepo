@@ -40,10 +40,21 @@ export const asConditionDraft = (value: unknown): ConditionDraft => {
   };
 };
 
-/** What a condition's node and edge rules can be asked of, and of what type. */
+/**
+ * What a condition's node and edge rules can be asked of, and of what type.
+ * A node of a stage that shows several node types can be of any of `types`,
+ * so its rules ask about its edges and never test its attributes.
+ */
 export type ConditionSubject =
   | Readonly<{ entity: 'node' | 'edge'; type: string }>
+  | Readonly<{ entity: 'node'; types: readonly string[] }>
   | undefined;
+
+/** Whether node rules can name the one type that `subject` is of. */
+const hasOneType = (
+  subject: ConditionSubject,
+): subject is Readonly<{ entity: 'node' | 'edge'; type: string }> =>
+  subject !== undefined && 'type' in subject;
 
 /**
  * The entities on screen a condition's rules can be about, where its text
@@ -64,12 +75,15 @@ export const conditionAboutChoices = (
 
 /** What a condition's rules may be about, given what it is asked of. */
 export const conditionTargets = (
+  subject: ConditionSubject,
   about: ConditionRole | undefined,
   allowEgoRules: boolean,
 ): RuleTargetType[] => [
   // A node rule compares the node; an edge rule asks about its edges. Asked
   // of an edge, an edge rule compares that edge, and no node is in reach.
-  ...(about === undefined ? [] : about === 'edge' ? [] : ['node' as const]),
+  ...(about === undefined || about === 'edge' || !hasOneType(subject)
+    ? []
+    : ['node' as const]),
   ...(about === undefined ? [] : ['edge' as const]),
   ...(allowEgoRules ? ['ego' as const] : []),
 ];
@@ -88,6 +102,12 @@ export const conditionCodebook = (
   const ego = allowEgoRules ? codebook?.ego : undefined;
   if (subject === undefined || about === undefined) {
     return { ...(ego !== undefined && { ego }) };
+  }
+  if (!hasOneType(subject)) {
+    return {
+      ...(codebook?.edge !== undefined && { edge: codebook.edge }),
+      ...(ego !== undefined && { ego }),
+    };
   }
   if (subject.entity === 'edge') {
     const definition = codebook?.edge?.[subject.type];

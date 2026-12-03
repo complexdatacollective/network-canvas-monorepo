@@ -1,0 +1,16 @@
+- main:
+  - text: From Ada to Cafe
+  - button "Ada"
+  - button "Cafe"
+  - status:
+    - heading "Does this person visit this place?" [level=2]
+  - radiogroup "From Ada to Cafe Does this person visit this place?":
+    - radio "Yes"
+    - radio "No"
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

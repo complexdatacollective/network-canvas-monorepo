@@ -70,6 +70,25 @@ const REVEAL: Readonly<
   // ...and a name generator's minimum and maximum notices.
   NameGenerator: (fields) =>
     withBehaviours(fields, { minNodes: 1, maxNodes: 5 }),
+  // The optional pedigree sections render their fields only once switched on.
+  FamilyPedigree: (fields) => {
+    const current = fields.nodeConfiguration;
+    const nodeConfiguration =
+      typeof current === 'object' && current !== null ? current : {};
+    return {
+      ...fields,
+      nodeConfiguration: {
+        ...nodeConfiguration,
+        relationshipToParticipantAttribute: 'relationship-to-participant',
+      },
+      completeness: { scope: 'parents', enforcement: 'required' },
+      form: {
+        fields: [
+          { variable: 'additional-attribute', prompt: { 'en-US': 'Prompt' } },
+        ],
+      },
+    };
+  },
 };
 
 describe('walkthrough sections', () => {
@@ -80,7 +99,7 @@ describe('walkthrough sections', () => {
   });
 
   it.each(stageTypes.filter((type) => !CHECKED_ELSEWHERE.has(type)))(
-    '%s names only sections its editor renders',
+    '%s names only sections and fields its editor renders',
     async (type) => {
       const walkthrough = await loadWalkthrough(type);
       const stage = fixtureStageOfType.get(type);
@@ -106,6 +125,21 @@ describe('walkthrough sections', () => {
           : [],
       );
       expect(missing).toEqual([]);
+
+      // A step naming a field that its section does not render falls back to
+      // highlighting the whole section, which hides a renamed field.
+      const missingFields = walkthrough.steps.flatMap((step) => {
+        if (step.section === undefined || step.field === undefined) return [];
+        const box = document.querySelector(
+          `[data-section-key="${CSS.escape(step.section)}"]`,
+        );
+        return box?.querySelector(
+          `[data-field-name="${CSS.escape(step.field)}"]`,
+        )
+          ? []
+          : [`"${step.title}" names field "${step.field}"`];
+      });
+      expect(missingFields).toEqual([]);
     },
     20_000,
   );

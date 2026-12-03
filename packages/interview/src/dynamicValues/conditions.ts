@@ -93,11 +93,16 @@ const ruleHolds = (
     const edgeType = rule.options.type;
     // A node not saved yet has no edges.
     const own = id === undefined ? 0 : connectivity.degree(id, edgeType);
-    return compareCount(rule, own, () =>
-      subjects.nodeType === undefined
+    return compareCount(rule, own, () => {
+      // On a stage of several node types the node is compared with the
+      // nodes of its own type.
+      const nodeType =
+        (id === undefined ? undefined : connectivity.typeOf(id)) ??
+        subjects.nodeType;
+      return nodeType === undefined
         ? { min: 0, max: 0 }
-        : connectivity.extremes(subjects.nodeType, edgeType),
-    );
+        : connectivity.extremes(nodeType, edgeType);
+    });
   }
 
   const { options } = rule;

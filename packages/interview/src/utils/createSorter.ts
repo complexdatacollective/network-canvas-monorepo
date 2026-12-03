@@ -13,10 +13,12 @@ import { entityAttributesProperty } from '@codaco/shared-consts';
 // `hierarchy` are designed to drive the sorter in scenarios outside the
 // interview, such as dashboard UI. `property` is widened to `string | string[]`
 // so an already-processed rule (whose property is a resolved path) is a valid
-// input, letting `processProtocolSortRule` be idempotent.
+// input, letting `processProtocolSortRule` be idempotent. `order` is the
+// protocol's custom order of an attribute's values.
 export type LegacyOrProtocolSortRule = {
   property: string | string[];
   direction?: 'asc' | 'desc';
+  order?: (string | number)[];
   type?: SortType;
   hierarchy?: (string | number | boolean)[];
 };
@@ -217,6 +219,57 @@ const hierarchyFunction =
     return 0;
   };
 
+/* The text of a value a custom order can list, or `undefined` for anything
+ * else (a missing value among them). */
+const orderableText = (value: unknown) =>
+  typeof value === 'string' ||
+  typeof value === 'number' ||
+  typeof value === 'boolean'
+    ? String(value)
+    : undefined;
+
+/* The best-ranked position in `ranked` of a scalar value, or of any value in a
+ * categorical selection; `undefined` when none of them is listed. */
+const orderPosition = (value: unknown, ranked: readonly string[]) => {
+  const values: readonly unknown[] = Array.isArray(value) ? value : [value];
+  return values.reduce<number | undefined>((best, each) => {
+    const text = orderableText(each);
+    const index = text === undefined ? -1 : ranked.indexOf(text);
+    if (index === -1) return best;
+    return best === undefined || index < best ? index : best;
+  }, undefined);
+};
+
+/**
+ * Creates a sort function that puts items in the order `hierarchy` lists their
+ * property values, compared as text so that 1 and "1" are the same value.
+ * Items with no listed value come after the others.
+ */
+const orderFunction = ({ property, hierarchy = [] }: ProcessedSortRule) => {
+  const ranked = hierarchy.map(String);
+  return (a: Item, b: Item) => {
+    const first = orderPosition(get(a, property), ranked);
+    const second = orderPosition(get(b, property), ranked);
+    if (first === undefined) return second === undefined ? 0 : 1;
+    if (second === undefined) return -1;
+    return first - second;
+  };
+};
+
+/**
+ * Limits `compare` to items of `nodeType`: they come before every other item,
+ * and the others are not separated by it.
+ */
+const onlyForNodeType =
+  (nodeType: string, compare: SortFns) => (a: Item, b: Item) => {
+    const firstKeyed = a.type === nodeType;
+    const secondKeyed = b.type === nodeType;
+    if (firstKeyed && secondKeyed) return compare(a, b);
+    if (firstKeyed) return -1;
+    if (secondKeyed) return 1;
+    return 0;
+  };
+
 const dateFunction =
   ({ property, direction }: ProcessedSortRule) =>
   (a: Item, b: Item) => {
@@ -256,11 +309,14 @@ type Item = Record<string, unknown>;
  *
  * Returns -1 if a < b, 0 if a === b, and 1 if a > b.
  */
-const getSortFunction = (rule: ProcessedSortRule, collator: Intl.Collator) => {
+const getRuleSortFunction = (
+  rule: ProcessedSortRule,
+  collator: Intl.Collator,
+) => {
   const {
     property,
     direction = 'asc',
-    type, // REQUIRED! number, boolean, string, date, hierarchy, categorical
+    type, // REQUIRED! number, boolean, string, date, hierarchy, categorical, order
   } = rule;
 
   // LIFO/FIFO rule sorted by _createdIndex
@@ -298,11 +354,24 @@ const getSortFunction = (rule: ProcessedSortRule, collator: Intl.Collator) => {
     return categoricalFunction(rule);
   }
 
+  if (type === 'order') {
+    return orderFunction(rule);
+  }
+
   // eslint-disable-next-line no-console
   console.warn(
-    "🤔 Sort rule missing required property 'type', or type was not recognized. Sorting as a string, which may cause incorrect results. Supported types are: number, boolean, string, date, hierarchy, categorical.",
+    "🤔 Sort rule missing required property 'type', or type was not recognized. Sorting as a string, which may cause incorrect results. Supported types are: number, boolean, string, date, hierarchy, categorical, order.",
   );
   return stringFunction(rule, collator);
+};
+
+const getSortFunction = (
+  rule: ProcessedSortRule,
+  collator: Intl.Collator,
+): SortFns => {
+  const { nodeType } = rule;
+  const compare = getRuleSortFunction(rule, collator);
+  return nodeType === undefined ? compare : onlyForNodeType(nodeType, compare);
 };
 
 /**
@@ -338,7 +407,8 @@ type SortType =
   | 'date'
   | 'boolean'
   | 'hierarchy'
-  | 'categorical';
+  | 'categorical'
+  | 'order';
 
 /**
  * Utility helper to map NC variable types to the types supported by the
@@ -360,13 +430,11 @@ type SortType =
  * - "ordinal",
  * - "scalar",
  * - "categorical",
- * - "layout",
  * - "location"
  */
 export const mapNCType = (type?: VariableType) => {
   switch (type) {
     case 'text':
-    case 'layout':
     case 'location':
     case undefined:
       return 'string' as const;
@@ -436,6 +504,17 @@ export const processProtocolSortRule =
         ? (codebookVariables[sortRule.property] ?? null)
         : null;
 
+    if (sortRule.order !== undefined) {
+      return {
+        property:
+          variableDefinition === null
+            ? sortRule.property
+            : propertyWithAttributePath(sortRule),
+        type: 'order',
+        hierarchy: sortRule.order,
+      };
+    }
+
     // Don't modify the rule if there is no variable definition matching the
     // property. Assume string
     if (variableDefinition === null) {
@@ -468,6 +547,9 @@ export type ProcessedSortRule = {
   direction?: Direction;
   type: SortType; // Note: this is *not* the same as NC variable types. See createSorter.
   hierarchy?: (string | number | boolean)[];
+  // Only nodes of this type are separated by the rule; they come before
+  // nodes of any other type, whatever the direction.
+  nodeType?: string;
 };
 
 export default createSorter;

@@ -109,38 +109,92 @@ type JoinedPairProps = {
   connection: Part;
 };
 
+type Shown = {
+  /** Who is shown, as `<place>:<id>`, from the start of the row. */
+  now: (string | null)[];
+  /** Who was shown before them. */
+  before: (string | null)[];
+  /** The element key of each person shown, by their id. */
+  keys: Record<string, string>;
+  /** Whether the last change had the same two people swap places. */
+  swapped: boolean;
+  /** How many times the people shown have changed, to make keys unique. */
+  changes: number;
+};
+
+const placedIds = (people: (Part | null)[]) =>
+  people.map((person, place) => (person ? `${place}:${person.id}` : null));
+
+/** Whether the same two people are shown, each in the other's place. */
+const isSwap = (before: (string | null)[], now: (Part | null)[]) => {
+  const [first, second] = now;
+  return (
+    !!first &&
+    !!second &&
+    first.id !== second.id &&
+    before[0] === `0:${second.id}` &&
+    before[1] === `1:${first.id}`
+  );
+};
+
 /**
  * The header of a JoinedSlides form about connections: two people and the
  * connection between them, in reading order. Each part comes and goes on its
  * own, so a person in the same place in one pair and the next stays while the
  * rest of the pair changes around them. A person who changes place leaves and
  * arrives like anyone else: moving across, they would seem to be the other
- * person taking their place.
+ * person taking their place. The exception is the same two people swapping
+ * places, as the two connections of a reciprocal pair have them: they are
+ * still who they were, so each moves across into the other's place while the
+ * connection, which is another edge, is taken back and drawn again.
  */
 export default function JoinedPair({ from, to, connection }: JoinedPairProps) {
   const change = useHeaderChange();
-  // Who was shown where before this pair, to number only those arriving.
-  const ids = [from, to].map((person, place) =>
-    person ? `${place}:${person.id}` : null,
-  );
-  const [pairs, setPairs] = useState({
+  const people = [from, to];
+  const ids = placedIds(people);
+  const [shown, setShown] = useState<Shown>(() => ({
     now: ids,
-    before: [] as (string | null)[],
-  });
-  if (pairs.now.join(' ') !== ids.join(' ')) {
-    setPairs({ now: ids, before: pairs.now });
+    before: [],
+    swapped: false,
+    changes: 0,
+    keys: Object.fromEntries(
+      people.flatMap((person, place) =>
+        person ? [[person.id, `${place}:${person.id}`]] : [],
+      ),
+    ),
+  }));
+  if (shown.now.join(' ') !== ids.join(' ')) {
+    const changes = shown.changes + 1;
+    const swapped = isSwap(shown.now, people);
+    const keyOf = (person: Part, place: number) => {
+      const kept = shown.keys[person.id];
+      const stays = swapped || shown.now[place] === ids[place];
+      return stays && kept ? kept : `${place}:${person.id}:${changes}`;
+    };
+    setShown({
+      now: ids,
+      before: shown.now,
+      swapped,
+      changes,
+      keys: Object.fromEntries(
+        people.flatMap((person, place) =>
+          person ? [[person.id, keyOf(person, place)]] : [],
+        ),
+      ),
+    });
   }
-  const arriving = ids.filter(
-    (id) => id !== null && !pairs.before.includes(id),
-  );
+  const arriving = shown.swapped
+    ? []
+    : ids.filter((id) => id !== null && !shown.before.includes(id));
 
   const person = (part: Part, place: number) => {
     const id = `${place}:${part.id}`;
     return (
       <motion.div
-        key={id}
+        key={shown.keys[part.id] ?? id}
         // Above the connection, which reaches under their edge.
         className="relative z-1"
+        layout={shown.swapped && !change.reduced ? 'position' : false}
         custom={{ ...change, step: Math.max(0, arriving.indexOf(id)) }}
         variants={pairPersonVariants}
         initial="enter"

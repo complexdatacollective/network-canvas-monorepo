@@ -13,6 +13,7 @@ import type * as DialogModule from '@codaco/fresco-ui/dialogs/Dialog';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
+import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
   FilterRuleSetField,
@@ -25,6 +26,7 @@ import {
   attributeTrigger,
   chooseAttributeById,
   offeredAttributes,
+  unavailableAttributes,
 } from '../../testing/attributePicker.ts';
 import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import type { RuleDraft } from '../rule.ts';
@@ -913,14 +915,14 @@ describe('a choice a stored rule holds that the editor does not offer', () => {
     ).toBeInTheDocument();
   });
 
-  it('says a stored attribute cannot carry a rule, rather than that it is gone', async () => {
+  it('opens a stored layout rule by the layout’s name', async () => {
     const user = userEvent.setup();
     renderRuleList([
       {
         id: testId('rule-a'),
         type: 'node',
-        // `home` is a layout attribute: still in the codebook, and answered
-        // with a point no rule can compare against. The picker is given the
+        // `home` is a layout of the codebook: still there, and answered with
+        // a point no rule can compare against. The picker is given the
         // attributes a rule CAN be built on, so leaving this one out of that
         // list made it indistinguishable from one that had been deleted — and
         // the researcher was sent to the codebook to look for something that
@@ -948,6 +950,40 @@ describe('a choice a stored rule holds that the editor does not offer', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/no longer in the codebook/)).toBeNull();
+  });
+
+  it('opens and saves a stored rule naming a layout its node type does not have', async () => {
+    // No stage of this protocol places people in `home`, so the layout is
+    // not among the person type's attributes. A rule naming it is still a
+    // valid schema 8 rule carried forward, and it opens showing the layout's
+    // name and saves back as it was.
+    const user = userEvent.setup();
+    renderRuleList([
+      {
+        id: testId('rule-a'),
+        type: 'node',
+        options: { type: PERSON, attribute: HOME, operator: 'EXISTS' },
+      },
+    ]);
+
+    await openExistingRule(user);
+
+    const attribute = await waitFor(() => attributeField('Node attribute'));
+    expect(attributeTrigger(attribute)).toHaveAccessibleName(
+      /^Node attribute Home/u,
+    );
+    const operator = await screen.findByRole('combobox', { name: /Operator/ });
+    expect(operator).toHaveValue('EXISTS');
+    expect(screen.queryByText(/no longer in the codebook/)).toBeNull();
+
+    await finishAndClose(user);
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: RULE_EDITOR })).toBeNull(),
+    );
+    expect(probedRuleSet()?.rules?.[0]).toMatchObject({
+      type: 'node',
+      options: { type: PERSON, attribute: HOME, operator: 'EXISTS' },
+    });
   });
 
   it('shows an operator the attribute’s type does not allow, and refuses to offer it again', async () => {
@@ -1641,5 +1677,89 @@ describe('saving a rule', () => {
         options: { type: PERSON, operator: 'NOT_EXISTS' },
       },
     ]);
+  });
+});
+
+describe('a layout in the node attribute picker', () => {
+  const PLACE = testTypeId('place');
+  const SOCIOGRAM = testId('stage/sociogram');
+
+  // A Sociogram places people in `home`, so the layout is one of the
+  // person type's attributes and not one of the place type's.
+  const renderWithSociogram = () => {
+    const sections = ruleSections();
+    render(
+      <RuleEditorHost
+        sections={{
+          ...sections,
+          [sectionId({ kind: 'stageOrder' })]: {
+            stages: ['stage-1', SOCIOGRAM],
+          },
+          [sectionId({ kind: 'stage', stageId: SOCIOGRAM })]: {
+            id: SOCIOGRAM,
+            type: 'Sociogram',
+            label: { en: 'Sociogram' },
+            subject: { entity: 'node', types: [PERSON] },
+            layout: HOME,
+            background: { concentricCircles: 3 },
+            prompts: [
+              {
+                id: testId('prompt'),
+                text: { en: 'Place people' },
+              },
+            ],
+          },
+          [sectionId({ kind: 'codebookNode', typeId: PLACE })]: {
+            name: 'Place',
+            color: 'node-color-seq-3',
+            shape: { default: 'circle' },
+            variables: {
+              [testVariableId('place-name')]: { name: 'Name', type: 'text' },
+            },
+          },
+        }}
+      >
+        <BuilderSection sectionKey="skip-logic" title="Skip logic">
+          <Field
+            name={RULE_SET_FIELD}
+            label="Rules"
+            component={QueryRuleSetField}
+          />
+        </BuilderSection>
+      </RuleEditorHost>,
+    );
+  };
+
+  const nodeAttributeField = async (
+    user: ReturnType<typeof userEvent.setup>,
+    typeName: string,
+  ) => {
+    await openNewRule(user);
+    await user.click(
+      screen.getByRole('radio', {
+        name: 'Node - match a node type or one of its attributes.',
+      }),
+    );
+    await user.click(await screen.findByRole('radio', { name: typeName }));
+    await user.click(await screen.findByRole('option', { name: /Attribute/ }));
+    return waitFor(() => attributeField('Node attribute'));
+  };
+
+  it('lists a layout a stage places the node type in as unavailable', async () => {
+    const user = userEvent.setup();
+    renderWithSociogram();
+    const field = await nodeAttributeField(user, 'Person');
+
+    expect(await unavailableAttributes(user, field)).toContain(HOME);
+    expect(await offeredAttributes(user, field)).not.toContain(HOME);
+  });
+
+  it('leaves the layout out for a node type no stage places in it', async () => {
+    const user = userEvent.setup();
+    renderWithSociogram();
+    const field = await nodeAttributeField(user, 'Place');
+
+    expect(await unavailableAttributes(user, field)).not.toContain(HOME);
+    expect(await offeredAttributes(user, field)).not.toContain(HOME);
   });
 });

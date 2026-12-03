@@ -1,3 +1,4 @@
+import { isEqual } from 'es-toolkit';
 import {
   useEffect,
   useId,
@@ -18,17 +19,20 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription, AlertTitle } from '@codaco/fresco-ui/Alert';
 import { Button } from '@codaco/fresco-ui/Button';
 import Dialog, { type DialogProps } from '@codaco/fresco-ui/dialogs/Dialog';
+import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import ColorPickerField, {
   type ColorSwatchOption,
 } from '@codaco/fresco-ui/form/fields/ColorPicker';
 import IconPicker from '@codaco/fresco-ui/form/fields/IconPicker';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
+import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import { focusFirstError } from '@codaco/fresco-ui/form/utils/focusFirstError';
 import { isInterviewerIconName } from '@codaco/fresco-ui/Icon';
 import Surface from '@codaco/fresco-ui/layout/Surface';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import Section from '@codaco/fresco-ui/Section';
+import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
   type Codebook,
   EdgeColorSequence,
@@ -44,6 +48,9 @@ import {
 } from '@codaco/shared-consts';
 import { canonicalize, type SectionDoc } from '@codaco/studio-sync/apply';
 
+import AllowedConnectionsField, {
+  type ConnectionNodeType,
+} from '../../fields/AllowedConnectionsField.tsx';
 import type { NodeLabelDraft } from '../../fields/NodeLabelField.tsx';
 import NodeShapeField from '../../fields/NodeShapeField.tsx';
 import { useDiscardDraftGuard } from '../../form/discardDraftGuard.ts';
@@ -69,6 +76,17 @@ import {
   mappedShapesIssue,
   readCustomShapes,
 } from '../customShapes.ts';
+import {
+  type ConnectionRow,
+  connectionRows,
+  EDGE_TYPE_RULE_KEYS,
+  incompleteConnectionRows,
+  isDirectedDraft,
+  repeatedConnectionRows,
+  withConnectionRows,
+  withDirection,
+} from '../edgeTypeDraft.ts';
+import type { StageUsingEdgeType } from '../edgeTypeStages.ts';
 import {
   documentForNewEntity,
   documentWithEntityProperties,
@@ -293,6 +311,107 @@ const codebookEntityMessages = defineMessages({
     description:
       'Validation error on the Dynamic label section of the node type editor when an “If” in the label text has no rules. “Edit rules” is the name of the button on each row of an “If”.',
   },
+  connectionsSectionTitle: {
+    id: 'protocolBuilder.codebookEntity.connectionsSectionTitle',
+    defaultMessage: 'Direction and connections',
+    description:
+      'Heading of the group of the edge type editor, read by the researcher who designs the protocol, that sets whether edges of the type have a direction and which node types they may connect.',
+  },
+  directedLabel: {
+    id: 'protocolBuilder.codebookEntity.directedLabel',
+    defaultMessage: 'Directed',
+    description:
+      'Label of the switch in the edge type editor, read by the researcher who designs the protocol, that makes edges of the type go from one node to another, rather than simply join two nodes.',
+  },
+  directedHint: {
+    id: 'protocolBuilder.codebookEntity.directedHint',
+    defaultMessage:
+      'Switch this on when an edge goes from one node to the other, for example "gives advice to". Leave it off when an edge simply joins two nodes, for example "knows".',
+    description:
+      'Guidance under the Directed switch of the edge type editor, read by the researcher who designs the protocol. The quoted examples are sample relationships: translate them into natural phrases in your language.',
+  },
+  directionLockedByPedigree: {
+    id: 'protocolBuilder.codebookEntity.directionLockedByPedigree',
+    defaultMessage:
+      'A Family Pedigree stage uses this edge type, so it must stay undirected.',
+    description:
+      'Shown under the disabled Directed switch of the edge type editor, read by the researcher who designs the protocol, when a Family Pedigree stage uses the edge type, which is undirected. Family Pedigree is the name of a kind of interview stage that draws a family tree.',
+  },
+  directionLockedInStageEdit: {
+    id: 'protocolBuilder.codebookEntity.directionLockedInStageEdit',
+    defaultMessage:
+      'While other stages use this edge type, or the prompts of this stage set a focal role for it, its direction can only be changed from the codebook, not while a stage is being edited.',
+    description:
+      'Shown under the disabled Directed switch of the edge type editor, read by the researcher who designs the protocol, when the editor was opened from inside a stage editor and changing the direction would change other stages that use the edge type, or would remove the focal role that the prompts of the stage being edited set for it. The codebook is the part of the protocol that defines node and edge types. A focal role says which end of each edge the node of a prompt is.',
+  },
+  connectionsLabel: {
+    id: 'protocolBuilder.codebookEntity.connectionsLabel',
+    defaultMessage: 'Allowed connections',
+    description:
+      'Label of the list in the edge type editor, read by the researcher who designs the protocol, of the pairs of node types that edges of the type may connect.',
+  },
+  connectionsHint: {
+    id: 'protocolBuilder.codebookEntity.connectionsHint',
+    defaultMessage:
+      'List the node types that edges of this type may connect. Stages only offer the pairs of nodes listed here.',
+    description:
+      'Guidance under the Allowed connections list of the edge type editor, read by the researcher who designs the protocol. A stage is one step of an interview.',
+  },
+  connectionsIncomplete: {
+    id: 'protocolBuilder.codebookEntity.connectionsIncomplete',
+    defaultMessage:
+      'Choose a node type for both ends of each connection, or remove the connection.',
+    description:
+      'Refusal shown to the researcher who designs the protocol, under the Allowed connections list of the edge type editor, when they save with a row whose node type picker is left empty.',
+  },
+  connectionsRepeated: {
+    id: 'protocolBuilder.codebookEntity.connectionsRepeated',
+    defaultMessage: 'Remove the connections that are listed twice.',
+    description:
+      'Refusal shown to the researcher who designs the protocol, under the Allowed connections list of the edge type editor, when they save with two rows that name the same node types.',
+  },
+  connectionsMerged: {
+    id: 'protocolBuilder.codebookEntity.connectionsMerged',
+    defaultMessage:
+      '{count, plural, one {One connection named the same two node types as an earlier one and was removed.} other {# connections named the same two node types as earlier ones and were removed.}} The first of each pair was kept.',
+    description:
+      'Notice read by the researcher who designs the protocol, under the Allowed connections list of the edge type editor, after they made the edge type undirected. Without a direction, a connection from one node type to another and the connection the other way round are the same, so the later one was removed. count is how many were removed.',
+  },
+  confirmDirectionTitle: {
+    id: 'protocolBuilder.codebookEntity.confirmDirectionTitle',
+    defaultMessage:
+      '{directed, select, true {Make this edge type directed?} other {Make this edge type undirected?}}',
+    description:
+      'Title of the dialog asking the researcher who designs the protocol to confirm switching the Directed setting of an edge type that stages use. directed is true when the edge type would become directed and false otherwise.',
+  },
+  confirmDirectionIntro: {
+    id: 'protocolBuilder.codebookEntity.confirmDirectionIntro',
+    defaultMessage:
+      'These stages use this edge type, and change when you save:',
+    description:
+      'Text before the list of stages in the dialog, read by the researcher who designs the protocol, that confirms switching the Directed setting of an edge type. A stage is one step of an interview.',
+  },
+  confirmDirectionStage: {
+    id: 'protocolBuilder.codebookEntity.confirmDirectionStage',
+    defaultMessage:
+      '{change, select, losesFocalRole {{stage}: edges will have no direction, and the focal role set on its prompts will be removed.} gainsDirection {{stage}: edges will go from one node to the other.} other {{stage}: edges will have no direction.}}',
+    description:
+      'One item of the list of stages in the dialog, read by the researcher who designs the protocol, that confirms switching the Directed setting of an edge type. stage is the stage name typed by the researcher. change says what happens: gainsDirection when edges become directed, losesFocalRole when they become undirected and the stage loses the focal role chosen on its prompts (which end of each edge the prompt’s node is), and otherwise when they become undirected.',
+  },
+  confirmDirectionMerged: {
+    id: 'protocolBuilder.codebookEntity.confirmDirectionMerged',
+    defaultMessage:
+      '{count, plural, one {One allowed connection names the same two node types as an earlier one and will be removed.} other {# allowed connections name the same two node types as earlier ones and will be removed.}} The first of each pair is kept.',
+    description:
+      'Paragraph of the dialog, read by the researcher who designs the protocol, that confirms making an edge type undirected, when some of its allowed connections differ only in which node type comes first. count is how many will be removed.',
+  },
+  confirmDirectionAction: {
+    id: 'protocolBuilder.codebookEntity.confirmDirectionAction',
+    defaultMessage:
+      '{directed, select, true {Make directed} other {Make undirected}}',
+    description:
+      'Confirm button of the dialog, read by the researcher who designs the protocol, that confirms switching the Directed setting of an edge type. directed is true when the edge type would become directed and false otherwise.',
+  },
   failureTitle: {
     id: 'protocolBuilder.codebookEntity.failureTitle',
     defaultMessage: 'Could not save this entity',
@@ -385,7 +504,13 @@ const colorOptions = (
 type EntityFieldErrors = Readonly<
   Partial<
     Record<
-      'name' | 'color' | 'shape' | 'shape.dynamic' | 'icon' | 'dynamicLabel',
+      | 'name'
+      | 'color'
+      | 'shape'
+      | 'shape.dynamic'
+      | 'icon'
+      | 'dynamicLabel'
+      | 'connections',
       string
     >
   >
@@ -557,6 +682,18 @@ const validateFields = (
   if (stringValue(draft.color) === '') {
     errors.color = createMessageError(codebookEntityMessages.colorRequired);
   }
+  if (subject.entity === 'edge') {
+    const rows = connectionRows(draft);
+    if (incompleteConnectionRows(rows).size > 0) {
+      errors.connections = createMessageError(
+        codebookEntityMessages.connectionsIncomplete,
+      );
+    } else if (repeatedConnectionRows(rows, isDirectedDraft(draft)).size > 0) {
+      errors.connections = createMessageError(
+        codebookEntityMessages.connectionsRepeated,
+      );
+    }
+  }
   if (subject.entity === 'node') {
     const shape = isRecord(draft.shape) ? stringValue(draft.shape.default) : '';
     const customShapes = readCustomShapes(draft.customShapes);
@@ -613,6 +750,211 @@ const unavailableImageIssue = (
       });
 };
 
+/**
+ * What an edge type's direction and allowed connections are edited against:
+ * the node types a connection can name, the stages a change of direction
+ * changes, and why the direction cannot be changed here, where it cannot.
+ */
+export type EdgeTypeEditing = Readonly<{
+  nodeTypes: readonly ConnectionNodeType[];
+  stagesUsing: readonly StageUsingEdgeType[];
+  /**
+   * `pedigree`: a Family Pedigree draws the type, which must stay undirected.
+   * `stageEdit`: the editor is part of a stage's edit, which can rewrite no
+   * other stage, and other stages use the type, or the stage's own prompts
+   * set a focal role for it.
+   */
+  directionLocked?: 'pedigree' | 'stageEdit';
+}>;
+
+const directionChange = (
+  stage: StageUsingEdgeType,
+  directed: boolean,
+): 'gainsDirection' | 'losesFocalRole' | 'losesDirection' => {
+  if (directed) return 'gainsDirection';
+  return stage.losesFocalRoles ? 'losesFocalRole' : 'losesDirection';
+};
+
+/**
+ * The Directed switch and the Allowed connections list of an edge type.
+ *
+ * Switching the direction of a type that stages use is asked first, naming
+ * each stage and what happens to it; filter and skip logic rules read no
+ * direction and are not among them. Making a type undirected merges the
+ * connections that become the same pair, keeping the first, and says so.
+ */
+function EdgeTypeConnectionsFields({
+  draft,
+  onChange,
+  errors,
+  disabled,
+  edgeType,
+}: Readonly<{
+  draft: CodebookEntityDraft;
+  onChange(draft: CodebookEntityDraft): void;
+  errors: EntityFieldErrors;
+  disabled: boolean;
+  edgeType: EdgeTypeEditing;
+}>) {
+  const intl = useAppIntl();
+  const { openDialog } = useDialog();
+  const [merged, setMerged] = useState(0);
+  /*
+    The connections as they were before making the type undirected merged
+    some, and what the merge left. Switching back to directed while the list
+    is still what the merge left puts them back: the researcher took back the
+    change that merged them.
+  */
+  const [unmerged, setUnmerged] = useState<
+    Readonly<{ before: ConnectionRow[]; after: ConnectionRow[] }> | undefined
+  >(undefined);
+  const directed = isDirectedDraft(draft);
+  const { stagesUsing, directionLocked } = edgeType;
+
+  const directionSwitched = (next: boolean) => {
+    const switched = withDirection(draft, next);
+    if (
+      next &&
+      unmerged !== undefined &&
+      isEqual(connectionRows(draft), unmerged.after)
+    ) {
+      return {
+        draft: withConnectionRows(switched.draft, unmerged.before),
+        merged: 0,
+      };
+    }
+    return switched;
+  };
+
+  const switchDirection = async (next: boolean) => {
+    const switched = directionSwitched(next);
+    if (stagesUsing.length > 0) {
+      const confirmed = await openDialog({
+        type: 'choice',
+        title: intl.formatMessage(
+          codebookEntityMessages.confirmDirectionTitle,
+          {
+            directed: String(next),
+          },
+        ),
+        description: intl.formatMessage(
+          codebookEntityMessages.confirmDirectionIntro,
+        ),
+        // Making a type directed removes nothing; making it undirected
+        // removes what only a direction gives meaning to.
+        intent: next ? 'default' : 'warning',
+        children: (
+          <>
+            <ul className="mb-4 list-disc ps-6">
+              {stagesUsing.map((stage) => (
+                <li key={stage.id}>
+                  {intl.formatMessage(
+                    codebookEntityMessages.confirmDirectionStage,
+                    {
+                      change: directionChange(stage, next),
+                      stage: (
+                        <span dir="auto" className="text-match-parent">
+                          {stage.name}
+                        </span>
+                      ),
+                    },
+                  )}
+                </li>
+              ))}
+            </ul>
+            {switched.merged > 0 && (
+              <Paragraph>
+                {intl.formatMessage(
+                  codebookEntityMessages.confirmDirectionMerged,
+                  { count: switched.merged },
+                )}
+              </Paragraph>
+            )}
+          </>
+        ),
+        actions: {
+          primary: {
+            label: intl.formatMessage(
+              codebookEntityMessages.confirmDirectionAction,
+              { directed: String(next) },
+            ),
+            value: true,
+          },
+          cancel: {
+            label: intl.formatMessage(commonMessages.cancel),
+            value: false,
+          },
+        },
+      });
+      if (confirmed !== true) return;
+    }
+    setMerged(switched.merged);
+    setUnmerged(
+      switched.merged > 0
+        ? {
+            before: connectionRows(draft),
+            after: connectionRows(switched.draft),
+          }
+        : undefined,
+    );
+    onChange(switched.draft);
+  };
+
+  const lockedHint =
+    directionLocked === 'pedigree'
+      ? codebookEntityMessages.directionLockedByPedigree
+      : directionLocked === 'stageEdit'
+        ? codebookEntityMessages.directionLockedInStageEdit
+        : undefined;
+
+  return (
+    <Section
+      title={intl.formatMessage(codebookEntityMessages.connectionsSectionTitle)}
+    >
+      <UnconnectedField
+        name="edgeDirection"
+        label={intl.formatMessage(codebookEntityMessages.directedLabel)}
+        hint={intl.formatMessage(
+          lockedHint ?? codebookEntityMessages.directedHint,
+        )}
+        component={ToggleField}
+        value={directed}
+        onChange={(value) => void switchDirection(value === true)}
+        disabled={disabled || directionLocked !== undefined}
+        inline
+      />
+      <UnconnectedField
+        name="connections"
+        label={intl.formatMessage(codebookEntityMessages.connectionsLabel)}
+        hint={intl.formatMessage(codebookEntityMessages.connectionsHint)}
+        component={AllowedConnectionsField}
+        isDirected={directed}
+        nodeTypes={edgeType.nodeTypes}
+        showIncomplete={errors.connections !== undefined}
+        value={connectionRows(draft)}
+        onChange={(rows) => {
+          setMerged(0);
+          onChange(withConnectionRows(draft, rows ?? []));
+        }}
+        disabled={disabled}
+        errors={
+          errors.connections === undefined ? undefined : [errors.connections]
+        }
+        showErrors
+      />
+      {merged > 0 && (
+        <Alert variant="info" appearance="soft" density="compact">
+          <AlertDescription>
+            {intl.formatMessage(codebookEntityMessages.connectionsMerged, {
+              count: merged,
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
+    </Section>
+  );
+}
+
 export type CodebookEntityFieldsProps = Readonly<{
   subject: CodebookSubject;
   draft: CodebookEntityDraft;
@@ -625,6 +967,11 @@ export type CodebookEntityFieldsProps = Readonly<{
    * a host with no codebook to write a label against leaves it out.
    */
   nodeLabel?: NodeLabelEditing;
+  /**
+   * Given, an edge type is offered its direction and allowed connections; a
+   * host with no protocol to judge them against leaves it out.
+   */
+  edgeType?: EdgeTypeEditing;
 }>;
 
 /** Controlled entity-property fields, independent of any host or store. */
@@ -635,6 +982,7 @@ function CodebookEntityFields({
   errors = {},
   disabled = false,
   nodeLabel,
+  edgeType,
 }: CodebookEntityFieldsProps) {
   const intl = useAppIntl();
   const NodeLabelField = useNodeLabelField();
@@ -727,6 +1075,16 @@ function CodebookEntityFields({
             showErrors
           />
         </Section>
+      )}
+
+      {subject.entity === 'edge' && edgeType !== undefined && (
+        <EdgeTypeConnectionsFields
+          draft={draft}
+          onChange={onChange}
+          errors={errors}
+          disabled={disabled}
+          edgeType={edgeType}
+        />
       )}
 
       {subject.entity === 'node' && (
@@ -921,6 +1279,8 @@ type CommonEditorProps = Readonly<{
   readOnly?: boolean;
   /** The protocol's codebook, for a node type's own label to be written against. */
   codebook?: Readonly<Codebook>;
+  /** See `CodebookEntityFieldsProps.edgeType`. */
+  edgeType?: EdgeTypeEditing;
   /**
    * Writes the section, and answers with what became of it.
    *
@@ -985,6 +1345,7 @@ function EntityEditor({
   existingEntityNames,
   readOnly = false,
   codebook,
+  edgeType,
   onSubmit,
   onCancel,
   ...modeProps
@@ -1080,9 +1441,13 @@ function EntityEditor({
               // Removing every custom shape leaves the draft without the key,
               // which would otherwise keep the stored shapes; switching
               // Dynamic label off does the same to the stored label.
-              unsetProperties: ['customShapes', DYNAMIC_LABEL].filter(
-                (key) => !Object.hasOwn(submitted, key),
-              ),
+              // An edge type made undirected, or left with no allowed
+              // connections, loses those keys the same way.
+              unsetProperties: [
+                'customShapes',
+                DYNAMIC_LABEL,
+                ...EDGE_TYPE_RULE_KEYS,
+              ].filter((key) => !Object.hasOwn(submitted, key)),
             });
     } catch (error: unknown) {
       // Everything the entity schema refuses past `validateFields` is written
@@ -1177,6 +1542,7 @@ function EntityEditor({
         errors={errors}
         disabled={interactionDisabled}
         {...(nodeLabel === undefined ? {} : { nodeLabel })}
+        {...(edgeType === undefined ? {} : { edgeType })}
       />
     </>
   );

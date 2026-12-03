@@ -4,6 +4,8 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
+import { nodeTypeCapabilityOf } from '@codaco/protocol-validation';
+import { edgeTypeAllowsAnyPair } from '@codaco/protocol-validation/edge-type-rules';
 
 import {
   type EntitySubject,
@@ -11,10 +13,20 @@ import {
   type EntityTypeChangeConfirmation,
 } from '../../fields/EntityTypePickerField.tsx';
 import { REQUIRED } from '../../form/requiredField.ts';
-import { useAskStageHasAnyValue } from '../../form/stageFormHooks.ts';
+import { useStageEditorForm } from '../../form/stageEditorContext.ts';
+import {
+  stageAnswerAt,
+  useAskStageHasAnyValue,
+} from '../../form/stageFormHooks.ts';
+import { useProtocolContext } from '../../state/protocolContext.ts';
 import BuilderSection from '../BuilderSection.tsx';
 import NetworkFilterSection from '../network-filter/NetworkFilterSection.tsx';
 import type { SectionKey } from '../sectionKeys.ts';
+import {
+  presetsDescribeNodeType,
+  promptsDescribeNodeType,
+  promptsNeedingNodeType,
+} from './subjectReset.ts';
 import {
   useResetStageOnSubjectChange,
   useSubjectChangeDiscards,
@@ -32,9 +44,9 @@ const messages = defineMessages({
   },
   nodeDescription: {
     id: 'protocolBuilder.subjectSection.nodeDescription',
-    defaultMessage: 'Choose the node type this stage creates.',
+    defaultMessage: 'Choose the node type that this stage creates.',
     description:
-      'Description of the node-type section. A stage is one step of an interview.',
+      'Description of the node-type section on a stage where the participant adds people or places to the network. A stage is one step of an interview.',
   },
   nodeFieldLabel: {
     id: 'protocolBuilder.subjectSection.nodeFieldLabel',
@@ -45,7 +57,8 @@ const messages = defineMessages({
   nodeFieldHint: {
     id: 'protocolBuilder.subjectSection.nodeFieldHint',
     defaultMessage: 'Select the type of node that this stage will create.',
-    description: 'Guidance under the node-type control.',
+    description:
+      'Guidance under the node-type control on a stage where the participant adds people or places to the network.',
   },
   nodeChangeTitle: {
     id: 'protocolBuilder.subjectSection.nodeChangeTitle',
@@ -84,6 +97,97 @@ const messages = defineMessages({
     defaultMessage: 'Choose the node type',
     description:
       'Button that goes ahead with choosing the first kind of network member a stage works with, throwing away the configuration entered before it.',
+  },
+  nodesDescription: {
+    id: 'protocolBuilder.subjectSection.nodesDescription',
+    defaultMessage: 'Choose the node types that this stage shows.',
+    description:
+      'Description of the node-type section in the stage editor, read by the researcher designing a stage that can show more than one kind of network member, such as people and places together. A stage is one step of an interview.',
+  },
+  nodesFieldLabel: {
+    id: 'protocolBuilder.subjectSection.nodesFieldLabel',
+    defaultMessage: 'Node types',
+    description:
+      'Label of the group of tick boxes in the stage editor where the researcher chooses which kinds of network member a stage shows, on a stage that can show more than one. Plural form of the "Node type" label.',
+  },
+  nodesFieldHint: {
+    id: 'protocolBuilder.subjectSection.nodesFieldHint',
+    defaultMessage:
+      'Select each type of node that this stage shows. The prompts on this stage can sort and highlight each type separately.',
+    description:
+      'Guidance under the control in the stage editor where the researcher chooses which kinds of network member a stage shows, on a stage that can show more than one. Read by the researcher designing the stage. Prompts are the questions or tasks the stage sets the participant.',
+  },
+  narrativeNodesFieldHint: {
+    id: 'protocolBuilder.subjectSection.narrativeNodesFieldHint',
+    defaultMessage:
+      'Select each type of node that this stage shows. Each preset on this stage can highlight each type separately.',
+    description:
+      'Guidance under the control in the stage editor where the researcher chooses which kinds of network member a Narrative stage shows. Read by the researcher designing the stage. A preset is one saved view of the network that the interviewer can switch to; to highlight is to make some people or places stand out in that view.',
+  },
+  nodeRemoveTitle: {
+    id: 'protocolBuilder.subjectSection.nodeRemoveTitle',
+    defaultMessage: 'Remove this node type?',
+    description:
+      'Title of the confirmation raised when a researcher removes one of several kinds of network member a stage shows, and the stage has settings about that kind.',
+  },
+  nodeRemoveDescription: {
+    id: 'protocolBuilder.subjectSection.nodeRemoveDescription',
+    defaultMessage:
+      'Prompts on this stage highlight or sort this node type. Removing it from the stage removes those settings. The settings for the other node types are kept.',
+    description:
+      'Body of the confirmation raised when a researcher removes one of several kinds of network member a stage shows. Prompts are the questions or tasks the stage sets the participant; to highlight is to mark the people or places a participant taps, and to sort is to set the order in which they are listed.',
+  },
+  nodeRemovePresetsDescription: {
+    id: 'protocolBuilder.subjectSection.nodeRemovePresetsDescription',
+    defaultMessage:
+      'Presets on this stage highlight this node type. Removing it from the stage removes those settings. The settings for the other node types are kept.',
+    description:
+      'Body of the confirmation that the researcher sees in the stage editor when they remove one of several kinds of network member a Narrative stage shows. A preset is one saved view of the network that the interviewer can switch to; to highlight is to make some people or places stand out in that view.',
+  },
+  nodeRemoveConfirm: {
+    id: 'protocolBuilder.subjectSection.nodeRemoveConfirm',
+    defaultMessage: 'Remove the node type',
+    description:
+      'Button in the confirmation the researcher sees in the stage editor, which goes ahead with removing one of several kinds of network member a stage shows, along with the settings its prompts have about that kind.',
+  },
+  nodeRemoveLastTitle: {
+    id: 'protocolBuilder.subjectSection.nodeRemoveLastTitle',
+    defaultMessage: 'Remove the last node type?',
+    description:
+      'Title of the confirmation that the researcher sees in the stage editor when they untick the only kind of network member still ticked, on a stage that can show more than one kind and that has already been set up.',
+  },
+  nodeRemoveLastDescription: {
+    id: 'protocolBuilder.subjectSection.nodeRemoveLastDescription',
+    defaultMessage:
+      'This is the only node type that this stage shows. If you remove it, the stage has no node type, and everything else that has been set up on this stage is removed.',
+    description:
+      'Body of the confirmation that the researcher sees in the stage editor when they untick the only kind of network member still ticked on a stage that can show more than one kind. Everything else set up on the stage, such as its prompts, is lost. A stage is one step of an interview.',
+  },
+  nodeRemoveLastConfirm: {
+    id: 'protocolBuilder.subjectSection.nodeRemoveLastConfirm',
+    defaultMessage: 'Remove the last node type',
+    description:
+      'Button in the confirmation that the researcher sees in the stage editor, which goes ahead with unticking the only kind of network member a stage shows and removes everything else set up on the stage.',
+  },
+  nodeRemoveBlockedTitle: {
+    id: 'protocolBuilder.subjectSection.nodeRemoveBlockedTitle',
+    defaultMessage: 'This node type cannot be removed yet',
+    description:
+      'Title of the message shown to the researcher in the stage editor when they try to remove one of several kinds of network member a stage shows, and a prompt of the stage depends on that kind, so the removal is refused.',
+  },
+  nodeRemoveBlockedHighlight: {
+    id: 'protocolBuilder.subjectSection.nodeRemoveBlockedHighlight',
+    defaultMessage:
+      '{count, plural, one {Prompt {prompts} highlights} other {Prompts {prompts} highlight}} only this node type. Choose an attribute to highlight for another node type in {count, plural, one {that prompt} other {those prompts}}, or delete {count, plural, one {it} other {them}}, first.',
+    description:
+      'Shown to the researcher in the stage editor when they try to remove a kind of network member from a stage, and some highlight prompts highlight nodes of that kind only. prompts is a list of prompt numbers, such as "1 and 3"; count is how many there are. To highlight is to mark the people or places a participant taps.',
+  },
+  nodeRemoveBlockedConnect: {
+    id: 'protocolBuilder.subjectSection.nodeRemoveBlockedConnect',
+    defaultMessage:
+      '{count, plural, one {Prompt {prompts} creates} other {Prompts {prompts} create}} edges that cannot join the node types this stage would still show. Choose another edge type in {count, plural, one {that prompt} other {those prompts}}, or delete {count, plural, one {it} other {them}}, first.',
+    description:
+      'Shown to the researcher in the stage editor when they try to remove a kind of network member from a stage, and some prompts create a kind of relationship (an edge) that is only allowed to or from that kind of member. The participant creates these edges by drawing them on a Sociogram. prompts is a list of prompt numbers, such as "1 and 3"; count is how many there are.',
   },
   edgeTitle: {
     id: 'protocolBuilder.subjectSection.edgeTitle',
@@ -227,6 +331,13 @@ export type SubjectSectionProps = Readonly<{
   blockChangeReason?: string;
   /** Shown above the picker: what depends on the subject, when anything does. */
   notice?: ReactNode;
+  /**
+   * The stage's own description of the section and hint under the picker,
+   * saying what the stage does with the type. Without them a node stage says
+   * that it creates nodes of the type. Formatted with no values.
+   */
+  description?: MessageDescriptor;
+  hint?: MessageDescriptor;
 }>;
 
 /**
@@ -296,19 +407,110 @@ export default function SubjectSection({
   filter = false,
   blockChangeReason,
   notice,
+  description,
+  hint,
 }: SubjectSectionProps) {
   const intl = useAppIntl();
   const words = WORDS[entity];
+  const { identity, storeApi, committedFields } = useStageEditorForm();
+  const multiple =
+    entity === 'node' && nodeTypeCapabilityOf(identity.type) === 'several';
   useResetStageOnSubjectChange();
 
   const confirmChange = useSubjectChangeQuestion(words, intl);
+  // Asked only when the stage's prompts or presets say something about the
+  // type, since that is all removing one of several types costs.
+  const confirmRemoval = useCallback(
+    (typeId: string) => {
+      const answerAt = (key: string) =>
+        stageAnswerAt(storeApi.getState(), committedFields, key);
+      const removalDescription = promptsDescribeNodeType(
+        answerAt('prompts'),
+        typeId,
+      )
+        ? messages.nodeRemoveDescription
+        : presetsDescribeNodeType(answerAt('presets'), typeId)
+          ? messages.nodeRemovePresetsDescription
+          : undefined;
+      return removalDescription === undefined
+        ? undefined
+        : {
+            title: intl.formatMessage(messages.nodeRemoveTitle),
+            description: intl.formatMessage(removalDescription),
+            confirmLabel: intl.formatMessage(messages.nodeRemoveConfirm),
+          };
+    },
+    [committedFields, intl, storeApi],
+  );
+  // Unticking the last type resets the stage as a change does, but there is
+  // no other type to change to, so it asks in words of its own.
+  const discardsConfiguration = useSubjectChangeDiscards();
+  const confirmLastRemoval = useCallback(
+    () =>
+      discardsConfiguration()
+        ? {
+            title: intl.formatMessage(messages.nodeRemoveLastTitle),
+            description: intl.formatMessage(messages.nodeRemoveLastDescription),
+            confirmLabel: intl.formatMessage(messages.nodeRemoveLastConfirm),
+          }
+        : undefined,
+    [discardsConfiguration, intl],
+  );
+  // Refused when a prompt could no longer do its task without the type:
+  // pruning would leave a highlight prompt marking nothing, or a prompt that
+  // connects nodes with an edge type that joins none of the types left.
+  const protocolContext = useProtocolContext();
+  const refuseRemoval = useCallback(
+    (typeId: string, remaining: readonly string[]) => {
+      const needing = promptsNeedingNodeType(
+        stageAnswerAt(storeApi.getState(), committedFields, 'prompts'),
+        typeId,
+        remaining,
+        (edgeType, types) =>
+          edgeTypeAllowsAnyPair(protocolContext.codebook, edgeType, types),
+      );
+      const reasons = [
+        [messages.nodeRemoveBlockedHighlight, needing.highlight],
+        [messages.nodeRemoveBlockedConnect, needing.connect],
+      ] as const;
+      const sentences = reasons.flatMap(([message, positions]) =>
+        positions.length === 0
+          ? []
+          : [
+              intl.formatMessage(message, {
+                count: positions.length,
+                prompts: intl.formatList(positions.map(String), {
+                  type: 'conjunction',
+                }),
+              }),
+            ],
+      );
+      return sentences.length === 0
+        ? undefined
+        : {
+            title: intl.formatMessage(messages.nodeRemoveBlockedTitle),
+            description: sentences.join(' '),
+          };
+    },
+    [committedFields, intl, protocolContext, storeApi],
+  );
+  const fieldHint =
+    hint ??
+    (!multiple
+      ? words.fieldHint
+      : identity.type === 'Narrative'
+        ? messages.narrativeNodesFieldHint
+        : messages.nodesFieldHint);
 
   return (
     <>
       <BuilderSection
         sectionKey={words.sectionKey}
         title={intl.formatMessage(words.title)}
-        description={intl.formatMessage(words.description)}
+        description={intl.formatMessage(
+          description ??
+            (multiple ? messages.nodesDescription : words.description),
+        )}
       >
         {notice}
         <Field<typeof EntitySubjectPickerField>
@@ -316,9 +518,14 @@ export default function SubjectSection({
           component={EntitySubjectPickerField}
           entityType={entity}
           confirmChange={confirmChange}
+          {...(multiple
+            ? { multiple, confirmRemoval, confirmLastRemoval, refuseRemoval }
+            : {})}
           {...(blockChangeReason === undefined ? {} : { blockChangeReason })}
-          label={intl.formatMessage(words.fieldLabel)}
-          hint={words.fieldHint && intl.formatMessage(words.fieldHint)}
+          label={intl.formatMessage(
+            multiple ? messages.nodesFieldLabel : words.fieldLabel,
+          )}
+          hint={fieldHint && intl.formatMessage(fieldHint)}
           required={REQUIRED}
         />
       </BuilderSection>

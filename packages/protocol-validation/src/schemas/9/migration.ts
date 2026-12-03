@@ -28,8 +28,14 @@ import {
   migrateNarrativePedigreeStages,
 } from './family-pedigree-migration.ts';
 import { TypeLevelOperators } from './filters/filter.ts';
+import { NOMINATION_ORDER_SORT_KEY } from './filters/sort.ts';
 import { createDefaultFinishSessionStage } from './finish-session-defaults.ts';
 import { combineInformationContent } from './information-content-migration.ts';
+import {
+  moveLayoutVariablesToLayouts,
+  removeEgoAndEdgeLayoutVariables,
+  splitSociogramsByLayout,
+} from './layout-migration.ts';
 import {
   legacyMarkdownAsStandard,
   type TextsWrittenAsStandard,
@@ -580,6 +586,293 @@ const nameOrKey = (definition: unknown, key: string) => {
 const edgeTypesOf = (codebook: unknown): Record<string, unknown> =>
   isRecord(codebook) && isRecord(codebook.edge) ? codebook.edge : {};
 
+// Schema 8 edge types accepted any key, so a hand-edited file could carry the
+// two that make a schema 9 edge type directed or limit what it connects.
+// Every edge type the migration gives is undirected with no rules.
+const removeEdgeDirection = (codebook: unknown) => {
+  for (const definition of Object.values(edgeTypesOf(codebook))) {
+    if (!isRecord(definition)) continue;
+    delete definition.directed;
+    delete definition.endpointRules;
+  }
+};
+
+/**
+ * A schema 9 Network Composer keeps its node types only in its node entries.
+ * The schema 8 stage's node type, quick-add attribute and node form become
+ * its one entry, labelled with the node type's name as the schema 8 toolbar
+ * had no label to give, and the stage subject is removed. The label is
+ * written as plain text, so the localization pass escapes it. Runs after
+ * every step that reads a Composer's schema 8 `subject.type`.
+ */
+const composerNodeEntries = (protocol: unknown) => {
+  if (!isRecord(protocol) || !Array.isArray(protocol.stages)) return;
+  const nodeTypes = isRecord(protocol.codebook) ? protocol.codebook.node : {};
+  for (const stage of protocol.stages) {
+    if (!isRecord(stage) || stage.type !== 'NetworkComposer') continue;
+    const type = isRecord(stage.subject) ? stage.subject.type : undefined;
+    if (typeof type !== 'string') continue;
+    const { quickAdd, nodeForm } = stage;
+    stage.nodes = [
+      {
+        id: createProtocolObjectId(),
+        subject: { entity: 'node', type },
+        label: nameOrKey(
+          isRecord(nodeTypes) ? nodeTypes[type] : undefined,
+          type,
+        ),
+        quickAdd,
+        ...(nodeForm !== undefined && { form: nodeForm }),
+      },
+    ];
+    Reflect.deleteProperty(stage, 'subject');
+    Reflect.deleteProperty(stage, 'quickAdd');
+    Reflect.deleteProperty(stage, 'nodeForm');
+  }
+};
+
+/**
+ * A schema 9 node stage subject lists its node types. Only a stage's own
+ * subject changes; a subject nested inside a stage keeps its single type.
+ */
+const nodeSubjectsToTypeLists = (protocol: unknown) => {
+  const stages = isRecord(protocol) ? protocol.stages : undefined;
+  if (!Array.isArray(stages)) return;
+  for (const stage of stages) {
+    if (!isRecord(stage) || !isRecord(stage.subject)) continue;
+    const { entity, type } = stage.subject;
+    if (entity !== 'node' || typeof type !== 'string') continue;
+    stage.subject = { entity: 'node', types: [type] };
+  }
+};
+
+/**
+ * A schema 8 Sociogram prompt kept `allowPositioning` inside its `layout`,
+ * which `moveLayoutVariablesToLayouts` removes. A prompt that did not let
+ * participants position nodes keeps `allowPositioning: false` on the prompt
+ * itself, for `sociogramPromptInteractions` to keep or remove. A prompt that
+ * allowed positioning, as schema 8 did by default, gets no field.
+ */
+const sociogramAllowPositioningLeavesLayout = (protocol: unknown) => {
+  const stages = isRecord(protocol) ? protocol.stages : undefined;
+  if (!Array.isArray(stages)) return;
+  for (const stage of stages) {
+    if (!isRecord(stage) || stage.type !== 'Sociogram') continue;
+    if (!Array.isArray(stage.prompts)) continue;
+    for (const prompt of stage.prompts) {
+      if (
+        isRecord(prompt) &&
+        isRecord(prompt.layout) &&
+        prompt.layout.allowPositioning === false
+      ) {
+        prompt.allowPositioning = false;
+      }
+    }
+  }
+};
+
+/**
+ * Each schema 9 Sociogram prompt sets one task, which follows from its shape.
+ * A prompt that created edges keeps `edges.create` and the edges it drew, and
+ * is a connect task; else one that let participants highlight gets one
+ * highlight entry for the stage's node type, and is a highlight task; any
+ * other gets neither, and is a position task. A highlight or connect task
+ * keeps `allowPositioning: false`. A position task always lets participants
+ * position nodes, so a prompt that let them neither position, highlight nor
+ * connect, and only showed the network, loses the setting. An `edges` setting
+ * that neither creates nor displays edges is removed, as schema 9 refuses it.
+ * A highlight participants could not change only coloured nodes, which schema
+ * 9 does not do, so it is removed. The Sociogram's `allowRepositioning` and
+ * `freeDraw`, which the interview ignored, are removed. Reads the schema 8
+ * `subject.type`.
+ */
+const sociogramPromptInteractions = (protocol: unknown) => {
+  const stages = isRecord(protocol) ? protocol.stages : undefined;
+  if (!Array.isArray(stages)) return;
+  for (const stage of stages) {
+    if (!isRecord(stage) || stage.type !== 'Sociogram') continue;
+    if (isRecord(stage.behaviours)) {
+      delete stage.behaviours.allowRepositioning;
+      delete stage.behaviours.freeDraw;
+    }
+    const nodeType = isRecord(stage.subject) ? stage.subject.type : undefined;
+    if (!Array.isArray(stage.prompts)) continue;
+    for (const prompt of stage.prompts) {
+      if (!isRecord(prompt)) continue;
+      const { highlight, edges } = prompt;
+      delete prompt.highlight;
+      if (isRecord(edges) && typeof edges.create === 'string') continue;
+      if (isRecord(edges)) {
+        delete edges.create;
+        if (!Array.isArray(edges.display) || edges.display.length === 0) {
+          delete prompt.edges;
+        }
+      }
+      if (
+        isRecord(highlight) &&
+        highlight.allowHighlighting === true &&
+        typeof highlight.variable === 'string' &&
+        typeof nodeType === 'string'
+      ) {
+        prompt.highlight = [
+          {
+            id: createProtocolObjectId(),
+            type: nodeType,
+            variable: highlight.variable,
+          },
+        ];
+      } else {
+        delete prompt.allowPositioning;
+      }
+    }
+  }
+};
+
+/**
+ * A schema 9 sort rule about an attribute names the node type that the
+ * attribute belongs to, which is the schema 8 stage's one node type. A rule
+ * by nomination order applies to every node, so it names no type.
+ */
+const withSortRuleNodeType = (rule: unknown, nodeType: string): unknown => {
+  if (!isRecord(rule)) return rule;
+  const id = createProtocolObjectId();
+  return rule.property === NOMINATION_ORDER_SORT_KEY
+    ? { ...rule, id }
+    : { ...rule, id, type: nodeType };
+};
+
+/**
+ * A schema 9 Sociogram can sort several node types, so each sort rule about
+ * an attribute names the stage's one node type. Reads the schema 8
+ * `subject.type`.
+ */
+const sociogramSortRulesGainNodeType = (protocol: unknown) => {
+  const stages = isRecord(protocol) ? protocol.stages : undefined;
+  if (!Array.isArray(stages)) return;
+  for (const stage of stages) {
+    if (!isRecord(stage) || stage.type !== 'Sociogram') continue;
+    const nodeType = isRecord(stage.subject) ? stage.subject.type : undefined;
+    if (typeof nodeType !== 'string' || !Array.isArray(stage.prompts)) continue;
+    for (const prompt of stage.prompts) {
+      if (!isRecord(prompt) || !Array.isArray(prompt.sortOrder)) continue;
+      prompt.sortOrder = prompt.sortOrder.map((rule: unknown) =>
+        withSortRuleNodeType(rule, nodeType),
+      );
+    }
+  }
+};
+
+const CENSUS_STAGE_TYPES: ReadonlySet<unknown> = new Set([
+  'DyadCensus',
+  'TieStrengthCensus',
+  'OneToManyDyadCensus',
+]);
+
+/**
+ * A schema 9 census stage has no subject: each prompt names the node types
+ * it asks about. Each Dyad Census and Tie Strength Census prompt's node
+ * types are the stage's one node type. Each One-to-Many Dyad Census
+ * prompt's focal and listed node types are that type, and each bucket and
+ * bin sort rule about an attribute names it, because a prompt can sort
+ * several node types. The stage's subject is removed. Reads the schema 8
+ * `subject.type`.
+ */
+const censusPromptsGainNodeTypes = (protocol: unknown) => {
+  const stages = isRecord(protocol) ? protocol.stages : undefined;
+  if (!Array.isArray(stages)) return;
+  for (const stage of stages) {
+    if (!isRecord(stage) || !CENSUS_STAGE_TYPES.has(stage.type)) continue;
+    const nodeType = isRecord(stage.subject) ? stage.subject.type : undefined;
+    Reflect.deleteProperty(stage, 'subject');
+    if (typeof nodeType !== 'string' || !Array.isArray(stage.prompts)) continue;
+    for (const prompt of stage.prompts) {
+      if (!isRecord(prompt)) continue;
+      if (stage.type !== 'OneToManyDyadCensus') {
+        prompt.nodeTypes = [nodeType];
+        continue;
+      }
+      prompt.focalTypes = [nodeType];
+      prompt.listedTypes = [nodeType];
+      for (const key of ['bucketSortOrder', 'binSortOrder'] as const) {
+        const rules = prompt[key];
+        if (!Array.isArray(rules)) continue;
+        prompt[key] = rules.map((rule: unknown) =>
+          withSortRuleNodeType(rule, nodeType),
+        );
+      }
+    }
+  }
+};
+
+/**
+ * A schema 9 One-to-Many Dyad Census decides for each prompt whether a node
+ * that has taken its turn is removed from the list. When the stage's
+ * `behaviours.removeAfterConsideration` is true, each of its prompts gets
+ * `removeAfterConsideration: true`; a prompt that keeps nodes in the list has
+ * no such key. The stage setting is removed, with `behaviours` when nothing
+ * else is left in it.
+ */
+const oneToManyRemovalMovesToPrompts = (protocol: unknown) => {
+  const stages = isRecord(protocol) ? protocol.stages : undefined;
+  if (!Array.isArray(stages)) return;
+  for (const stage of stages) {
+    if (!isRecord(stage) || stage.type !== 'OneToManyDyadCensus') continue;
+    if (!isRecord(stage.behaviours)) continue;
+    const { removeAfterConsideration, ...otherBehaviours } = stage.behaviours;
+    if (removeAfterConsideration === true) {
+      for (const prompt of Array.isArray(stage.prompts) ? stage.prompts : []) {
+        if (isRecord(prompt)) prompt.removeAfterConsideration = true;
+      }
+    }
+    if (Object.keys(otherBehaviours).length === 0) delete stage.behaviours;
+    else stage.behaviours = otherBehaviours;
+  }
+};
+
+/**
+ * A schema 9 Narrative highlight is a switch with a label that lights one
+ * boolean attribute per node type, so each schema 8 highlight becomes an entry
+ * naming the stage's one node type. The interview can light only a boolean
+ * attribute, so a highlight of any other attribute is removed. Reads the
+ * schema 8 `subject.type`; runs after the labels are added and repaired.
+ */
+const narrativeHighlightEntries = (protocol: unknown) => {
+  if (!isRecord(protocol) || !Array.isArray(protocol.stages)) return;
+  const { codebook } = protocol;
+  for (const stage of protocol.stages) {
+    if (!isRecord(stage) || stage.type !== 'Narrative') continue;
+    if (!Array.isArray(stage.presets)) continue;
+    const nodeType = isRecord(stage.subject) ? stage.subject.type : undefined;
+    const variables = subjectVariables(codebook, 'node', stage.subject);
+    for (const preset of stage.presets) {
+      if (!isRecord(preset) || !Array.isArray(preset.highlight)) continue;
+      const entries = preset.highlight.flatMap((highlight: unknown) => {
+        if (!isRecord(highlight) || typeof highlight.variable !== 'string') {
+          return [highlight];
+        }
+        const { variable, ...rest } = highlight;
+        const definition = variables[variable];
+        if (
+          typeof nodeType !== 'string' ||
+          !isRecord(definition) ||
+          definition.type !== 'boolean'
+        ) {
+          return [];
+        }
+        return [
+          {
+            ...rest,
+            attributes: [
+              { id: createProtocolObjectId(), type: nodeType, variable },
+            ],
+          },
+        ];
+      });
+      preset.highlight = entries;
+    }
+  }
+};
+
 /** The attribute definitions of the entity type a stage subject names. */
 const subjectVariables = (
   codebook: unknown,
@@ -1128,6 +1421,7 @@ const migrateDocument = (input: ProtocolDocument<8>) => {
   // Before any stage is added, and before anything reads a stage's name.
   repairStageLabels(migrated);
   if (!encryptionWasOn(experiments)) removeEncryptedMarks(migrated.codebook);
+  removeEdgeDirection(migrated.codebook);
   removeContradictoryPassphraseRules(migrated);
   moveAnonymisationTitlesIntoText(migrated, written);
   removeEncryptedAttributeComparisons(migrated);
@@ -1154,6 +1448,22 @@ const migrateDocument = (input: ProtocolDocument<8>) => {
   repairDiseaseLabels(migrated);
   repairOtherBinText(migrated, localization);
   repairTieStrengthDeclineLabels(migrated, localization);
+  // Before the layout variables leave the codebook, which the split reads.
+  splitSociogramsByLayout(migrated);
+  // Before each prompt's layout settings are removed.
+  sociogramAllowPositioningLeavesLayout(migrated);
+  moveLayoutVariablesToLayouts(migrated);
+  removeEgoAndEdgeLayoutVariables(migrated);
+  sociogramPromptInteractions(migrated);
+  sociogramSortRulesGainNodeType(migrated);
+  censusPromptsGainNodeTypes(migrated);
+  oneToManyRemovalMovesToPrompts(migrated);
+  // After the legend labels are added and repaired.
+  narrativeHighlightEntries(migrated);
+  // After every other step that reads a Composer's `subject.type`.
+  composerNodeEntries(migrated);
+  // After every step that reads a stage's schema 8 `subject.type`.
+  nodeSubjectsToTypeLists(migrated);
   joinSingleLineText(migrated);
 
   // Every site is found before any is rewritten, so the walk reads the
@@ -1233,6 +1543,13 @@ const migrationV8toV9 = createMigration({
   - A Family Pedigree stage's own wording is now part of the stage, so you can change it and translate it like the rest of your protocol: the question asking each person's name and its hint, and, where the family must be complete, the list of what is still needed. It starts with the wording the interview has always shown.
 - A Narrative stage's filter now belongs to each of its presets, so each preset can show a different part of the network. A filter on an existing Narrative stage is copied to every preset of that stage, so the stage shows the same people as before.
 - A Name Generator Roster stage now has a panel title, shown above the list of people participants choose from, so you can change it and translate it like the rest of your protocol. It starts with the heading the interview has always shown there, "Available to add".
+- A Sociogram stage now places its nodes in one layout, which every prompt on the stage uses. A Sociogram whose prompts used different layout attributes is split into consecutive stages, one for each run of prompts that use the same layout attribute. Each new stage has the name and settings of the original, and skip logic that jumped to the original stage now jumps to the first of them.
+- Layouts are no longer attributes of a node type. Each layout attribute becomes a layout with the same name, which any stage that places nodes can use for nodes of every type. Positions already recorded are kept. Where several node types shared one layout attribute, it becomes one layout. Where the name of a layout would be the same as the name of another layout or of a node attribute, or would give an export column the same name as one of theirs, the name of the node type is added to it, followed by a number if that name is also taken.
+- Layout attributes of edge types and of the ego are removed, because only nodes can have positions and no stage could record one. Skip logic and filter rules that used these attributes are removed too.
+- Each prompt of a Sociogram stage now has one task: positioning nodes, highlighting nodes or connecting nodes. A prompt that let participants create edges becomes a connecting task, one that let participants highlight nodes becomes a highlighting task, and any other becomes a positioning task. During a highlighting or connecting task, participants can also position nodes, unless the prompt did not let them position nodes before. A prompt that did not let participants position nodes, highlight nodes or create edges only showed the network. It becomes a positioning task, so participants can now position nodes during it. A highlight that participants could not change is removed, because a Sociogram now shows highlights only while participants highlight nodes. The settings for repositioning nodes and for drawing on the canvas, which the interview did not use on a Sociogram, are removed.
+- A highlight on a Narrative preset can now show only a Boolean attribute, as a highlight on a Sociogram prompt does. A highlight of any other kind of attribute, or of an attribute that is no longer in the codebook, is removed, because the interview cannot show it. Each highlight that remains keeps its label.
+- On a One-to-Many Dyad Census stage, the setting that removes a node from the list after it has taken its turn as the focal node now belongs to each prompt. Each prompt of an existing stage has the setting that its stage had.
+- A Dyad Census, Tie-Strength Census or One-to-Many Dyad Census stage no longer has a node type of its own. Instead, each prompt names the node types that it asks about, so the prompts of one stage can ask about different node types. Each prompt of an existing stage asks about the node type that its stage used.
 - Text that participants read as a single line, such as the name of a stage, a prompt, a form field question and its hint, or the label of an answer, can no longer contain line breaks. Where it did, each line break, together with any spaces around it, is replaced by a single space.`,
   migrate: migrateDocument,
 });

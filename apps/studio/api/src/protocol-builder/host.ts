@@ -25,10 +25,15 @@ import { type InterfaceTextUpdate } from '@codaco/protocol-validation';
 import { Principal } from '@codaco/studio-contract/middleware/authenticated';
 import type { Forbidden } from '@codaco/studio-contract/schema/errors';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
+import {
+  planEdgeTypeDirection,
+  type EdgeTypeDirectionChange,
+} from '@codaco/studio-sync/edge-type-direction';
 import { SYNC_TABLES } from '@codaco/studio-sync/schema';
 import {
   assembledProtocol,
   entityTypeReferences,
+  layoutReferences,
   stageReferences,
   sweepReferences,
   variableReferences,
@@ -170,7 +175,8 @@ export type CreatableSectionKind =
   | 'stage'
   | 'codebookNode'
   | 'codebookEdge'
-  | 'codebookEgo';
+  | 'codebookEgo'
+  | 'codebookLayout';
 
 export type CreateOutcome =
   | {
@@ -355,7 +361,13 @@ export type RefactorOutcome =
       changedSections: ProtocolSectionId[];
     }
   | { status: 'blocked'; blocked: SectionHolder[] }
-  | { status: 'referenced'; remaining: SectionReference[] };
+  | { status: 'referenced'; remaining: SectionReference[] }
+  | {
+      /** Only a refactor that writes properties its caller gave it. */
+      status: 'invalidShape';
+      sectionId: ProtocolSectionId;
+      issues: SectionIssue[];
+    };
 
 /** A write's outcome and the events it logged, for the caller to publish. */
 export type Published<T> = { outcome: T; events: LoggedProtocolEvent[] };
@@ -418,9 +430,11 @@ function createdSectionId(
 ): ProtocolSectionId {
   if (kind === 'codebookEgo') return makeSectionId({ kind: 'codebookEgo' });
   if (id === undefined) throw new Error(`a ${kind} section needs an id`);
-  return kind === 'stage'
-    ? makeSectionId({ kind: 'stage', stageId: id })
-    : makeSectionId({ kind, typeId: id });
+  if (kind === 'stage') return makeSectionId({ kind: 'stage', stageId: id });
+  if (kind === 'codebookLayout') {
+    return makeSectionId({ kind: 'codebookLayout', layoutId: id });
+  }
+  return makeSectionId({ kind, typeId: id });
 }
 
 function codebookSectionId(subject: CodebookSubject): ProtocolSectionId {
@@ -1468,6 +1482,8 @@ type RefactorPlan = {
   owned: ReadonlySet<ProtocolSectionId>;
   /** References the change cannot remove, so it must not be made at all. */
   remaining?: SectionReference[];
+  /** A section the change would leave misshapen, so it is not made. */
+  invalid?: { sectionId: ProtocolSectionId; issues: SectionIssue[] };
 };
 
 /**
@@ -1509,6 +1525,12 @@ const refactor = Effect.fn('protocolBuilder.refactor')(function* (
       if (planned.remaining !== undefined && planned.remaining.length > 0) {
         return unchanged<Published<RefactorOutcome | undefined>>({
           outcome: { status: 'referenced', remaining: planned.remaining },
+          events: [],
+        });
+      }
+      if (planned.invalid !== undefined) {
+        return unchanged<Published<RefactorOutcome | undefined>>({
+          outcome: { status: 'invalidShape', ...planned.invalid },
           events: [],
         });
       }
@@ -1618,6 +1640,48 @@ export function deleteStage(session: ProtocolBuilderSession, stageId: string) {
   );
 }
 
+/**
+ * Removes a codebook layout and the filter rules that name it.
+ *
+ * A stage that stores or shows positions in the layout refuses it, and is
+ * asked for before the sweep, so a Narrative preset is never dropped as a
+ * list entry. The layout is not open in a dialog the way a codebook type is,
+ * so `owned` is empty: an editor holding its section, this connection
+ * included, refuses the change.
+ */
+export function deleteLayout(
+  session: ProtocolBuilderSession,
+  layoutId: string,
+) {
+  return refactor(
+    session,
+    Effect.fnUntraced(function* (head: HeadState) {
+      const target = makeSectionId({ kind: 'codebookLayout', layoutId });
+      if (head.sectionHashes[target] === undefined) return undefined;
+      const documents = yield* headDocuments(session, head);
+      delete documents[target];
+      const { stages } = layoutReferences(
+        assembledProtocol(documents),
+        layoutId,
+      );
+      if (stages.length > 0) {
+        return {
+          writes: new Map<ProtocolSectionId, SectionDoc | undefined>(),
+          owned: new Set<ProtocolSectionId>(),
+          remaining: stages,
+        };
+      }
+      const plan = sweptPlan(
+        documents,
+        [[target, undefined]],
+        (swept) => layoutReferences(assembledProtocol(swept), layoutId).rules,
+      );
+      return { ...plan, owned: new Set<ProtocolSectionId>() };
+    }),
+    ['unset', 'set'],
+  );
+}
+
 export function deleteVariable(
   session: ProtocolBuilderSession,
   input: { subject: CodebookSubject; variableId: string },
@@ -1673,6 +1737,49 @@ export function deleteEntityType(
       );
     }),
     ['unset', 'set'],
+  );
+}
+
+/**
+ * Makes an edge type directed or undirected, with the stage changes that go
+ * with it and the rest of the edge type when the change carries it, in one
+ * revision. The edge type's section is the caller's to change under its lock;
+ * every stage it rewrites has to be free.
+ */
+export function setEdgeTypeDirection(
+  session: ProtocolBuilderSession,
+  change: EdgeTypeDirectionChange,
+) {
+  return refactor(
+    session,
+    Effect.fnUntraced(function* (head: HeadState) {
+      const plan = planEdgeTypeDirection(
+        yield* headDocuments(session, head),
+        change,
+      );
+      if (plan.status === 'notFound') return undefined;
+      if (plan.status === 'referenced') {
+        return {
+          writes: new Map<ProtocolSectionId, SectionDoc | undefined>(),
+          owned: new Set<ProtocolSectionId>(),
+          remaining: plan.remaining,
+        };
+      }
+      if (plan.status === 'invalidShape') {
+        return {
+          writes: new Map<ProtocolSectionId, SectionDoc | undefined>(),
+          owned: new Set<ProtocolSectionId>(),
+          invalid: { sectionId: plan.sectionId, issues: plan.issues },
+        };
+      }
+      return {
+        writes: new Map<ProtocolSectionId, SectionDoc | undefined>(plan.writes),
+        owned: new Set<ProtocolSectionId>([
+          codebookSectionId({ entity: 'edge', type: change.edgeTypeId }),
+        ]),
+      };
+    }),
+    ['set'],
   );
 }
 

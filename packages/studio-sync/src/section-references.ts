@@ -10,13 +10,19 @@
 import {
   collectEntityAttributeReferences,
   collectEntityTypeReferences,
+  collectLayoutReferences,
   collectStageReferences,
+  findRulesNamingLayout,
 } from '@codaco/protocol-validation';
 
 import type { SectionDoc } from './apply.ts';
 import { assembleProtocolSections } from './protocol-document.ts';
 import { sectionShapeIssues } from './section-validation.ts';
-import { sectionId, type ProtocolSectionId } from './taxonomy.ts';
+import {
+  parseSectionId,
+  sectionId,
+  type ProtocolSectionId,
+} from './taxonomy.ts';
 
 type DocumentPath = (string | number)[];
 
@@ -69,6 +75,13 @@ export function sectionReferenceAt(
     }
   }
   if (path[0] === 'codebook') {
+    const layoutId = path[2];
+    if (path[1] === 'layouts' && typeof layoutId === 'string') {
+      return {
+        sectionId: sectionId({ kind: 'codebookLayout', layoutId }),
+        path: path.slice(3),
+      };
+    }
     if (path[1] === 'ego') {
       return {
         sectionId: sectionId({ kind: 'codebookEgo' }),
@@ -96,17 +109,6 @@ export function sectionReferenceAt(
   return { sectionId: sectionId({ kind: 'settings' }), path };
 }
 
-function subjectOfHit(
-  subject: Readonly<{ entity: string; type?: string }> | undefined,
-): CodebookSubject | undefined {
-  if (subject === undefined) return undefined;
-  if (subject.entity === 'ego') return { entity: 'ego' };
-  if (subject.entity !== 'node' && subject.entity !== 'edge') return undefined;
-  return subject.type === undefined
-    ? undefined
-    : { entity: subject.entity, type: subject.type };
-}
-
 function sameSubject(a: CodebookSubject, b: CodebookSubject): boolean {
   if (a.entity !== b.entity) return false;
   return a.entity === 'ego' || b.entity === 'ego' || a.type === b.type;
@@ -126,8 +128,7 @@ export function variableReferences(
   return collectEntityAttributeReferences(protocol)
     .filter((hit) => {
       if (hit.variableId !== variableId) return false;
-      const hitSubject = subjectOfHit(hit.subject);
-      return hitSubject === undefined || sameSubject(hitSubject, subject);
+      return hit.subject === undefined || sameSubject(hit.subject, subject);
     })
     .map((hit) => sectionReferenceAt(hit.path, stageIds));
 }
@@ -149,8 +150,7 @@ export function entityTypeReferences(
     .map((hit) => sectionReferenceAt(hit.path, stageIds));
   const attributes = collectEntityAttributeReferences(protocol)
     .filter((hit) => {
-      const hitSubject = subjectOfHit(hit.subject);
-      return hitSubject !== undefined && sameSubject(hitSubject, subject);
+      return hit.subject !== undefined && sameSubject(hit.subject, subject);
     })
     .map((hit) => sectionReferenceAt(hit.path, stageIds));
   return [...types, ...attributes];
@@ -179,38 +179,89 @@ export function stageReferences(
 }
 
 /**
- * The section document without the reference at `path`, or `undefined` when
- * removing it would mean inventing semantics.
+ * Every reference to one codebook layout, split by what a deletion does with
+ * it.
+ *
+ * `stages` are the stage fields that store or show positions in the layout: a
+ * Sociogram's or Network Composer's `layout` and a Narrative preset's. A stage
+ * without its layout is not one the researcher would recognise, so each of
+ * them refuses the deletion, and a host asks for them before it sweeps
+ * anything: the sweep would otherwise drop a Narrative preset as a list entry.
+ * `rules` are node rules naming the layout, which go with it as a rule naming
+ * a deleted variable does.
+ */
+export function layoutReferences(
+  { protocol, stageIds }: AssembledProtocol,
+  layoutId: string,
+): { stages: SectionReference[]; rules: SectionReference[] } {
+  return {
+    stages: collectLayoutReferences(protocol)
+      .filter((hit) => hit.layoutId === layoutId)
+      .map((hit) => sectionReferenceAt(hit.path, stageIds)),
+    rules: findRulesNamingLayout(protocol, layoutId).map((hit) =>
+      sectionReferenceAt(hit.path, stageIds),
+    ),
+  };
+}
+
+/**
+ * Where in `path` a list entry can be cut out: the innermost list index, and
+ * for a row of a Narrative highlight (`presets.N.highlight.M.attributes.K`)
+ * the highlight's index after it.
+ */
+function removalCuts(path: readonly (string | number)[]): number[] {
+  const [innermost, enclosing] = [...path.entries()]
+    .filter(([, segment]) => typeof segment === 'number')
+    .map(([at]) => at)
+    .toReversed();
+  if (innermost === undefined) return [];
+  const highlightRow =
+    enclosing !== undefined &&
+    innermost === enclosing + 2 &&
+    path[innermost - 1] === 'attributes' &&
+    path[enclosing - 1] === 'highlight' &&
+    typeof path[enclosing - 2] === 'number' &&
+    path[enclosing - 3] === 'presets';
+  return highlightRow ? [innermost, enclosing] : [innermost];
+}
+
+/**
+ * The ways of removing the reference at `path`, from the smallest change to
+ * the largest. Empty when removing it would mean inventing semantics.
  *
  * A reference inside a list — a prompt, a form field, a filter rule, a sort
- * option — is removed by dropping the entry that holds it. A reference that is
- * a property of the section itself, a stage's `subject.type` or a quick-add
- * attribute, has no such entry: there is nothing to remove that leaves a stage
- * the researcher would recognise, so the host says so rather than guessing.
+ * option — is removed by dropping the entry that holds it. A row of a
+ * Narrative highlight's `attributes` can also be removed with its whole
+ * highlight, which the caller takes when the highlight would be left with no
+ * attribute. No other entry goes with the last entry of its own list: the
+ * only rule of a preset's or panel's filter and the only attribute of a
+ * Sociogram highlight task stay, and the host reports them, because dropping
+ * the preset, panel or prompt would lose what the researcher wrote there. A
+ * reference that is a property of the section itself, an edge stage's
+ * `subject.type` or a quick-add attribute, has no such entry: there is
+ * nothing to remove that leaves a stage the researcher would recognise, so
+ * the host says so rather than guessing.
  */
-function withoutReference(
+function referenceRemovals(
   document: SectionDoc,
   path: readonly (string | number)[],
-): SectionDoc | undefined {
-  let cut = -1;
-  for (const [at, segment] of path.entries()) {
-    if (typeof segment === 'number') cut = at;
-  }
-  const index = path[cut];
-  if (typeof index !== 'number') return undefined;
-
-  const next = structuredClone(document) as SectionDoc;
-  let holder: unknown = next;
-  for (const segment of path.slice(0, cut)) {
-    if (Array.isArray(holder) && typeof segment === 'number') {
-      holder = holder[segment];
-      continue;
+): SectionDoc[] {
+  return removalCuts(path).flatMap((cut) => {
+    const index = path[cut];
+    if (typeof index !== 'number') return [];
+    const next = structuredClone(document);
+    let holder: unknown = next;
+    for (const segment of path.slice(0, cut)) {
+      if (Array.isArray(holder) && typeof segment === 'number') {
+        holder = holder[segment];
+        continue;
+      }
+      holder = isRecord(holder) ? holder[segment] : undefined;
     }
-    holder = isRecord(holder) ? holder[segment] : undefined;
-  }
-  if (!Array.isArray(holder)) return undefined;
-  holder.splice(index, 1);
-  return next;
+    if (!Array.isArray(holder)) return [];
+    holder.splice(index, 1);
+    return [next];
+  });
 }
 
 /**
@@ -245,11 +296,17 @@ function removeOneReference(
   remaining: readonly SectionReference[],
 ): boolean {
   for (const reference of inRemovalOrder(remaining)) {
+    // What an edge type names is its endpoint rules. Dropping one would
+    // quietly change which node types the edge type connects, so deleting a
+    // node type that a rule names is refused until the researcher removes it.
+    if (parseSectionId(reference.sectionId).kind === 'codebookEdge') continue;
     const current = documents[reference.sectionId];
     if (current === undefined) continue;
-    const next = withoutReference(current, reference.path);
+    const next = referenceRemovals(current, reference.path).find(
+      (candidate) =>
+        sectionShapeIssues(reference.sectionId, candidate).length === 0,
+    );
     if (next === undefined) continue;
-    if (sectionShapeIssues(reference.sectionId, next).length > 0) continue;
     documents[reference.sectionId] = next;
     rewritten.set(reference.sectionId, next);
     return true;

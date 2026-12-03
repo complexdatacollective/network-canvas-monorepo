@@ -6,6 +6,7 @@ import type {
   LocalizationDeclaration,
 } from '../../localization/localeTag.ts';
 import type { MessageArguments } from '../../localization/messageArguments.ts';
+import { isDirectedEdgeTypeInRawCodebook } from '../../utils/edgeTypeRules.ts';
 import {
   BUTTONS_INTERFACE_TEXT,
   CATEGORICAL_BIN_INTERFACE_TEXT,
@@ -41,6 +42,7 @@ import {
 } from './stage-wording/family-pedigree.ts';
 import { showsAtRiskStatuses } from './stage-wording/narrative-pedigree.ts';
 import {
+  drawsDirectedEdgeType,
   hasEdgeTypes,
   hasGroups,
   hasInspectorForm,
@@ -116,6 +118,28 @@ const codebookEdgeTypes = (codebook: unknown): readonly string[] =>
   isRecord(codebook) && isRecord(codebook.edge)
     ? Object.keys(codebook.edge)
     : [];
+
+const drawsDirectedEdge = (
+  stage: Readonly<Record<string, unknown>>,
+  protocol: ProtocolDocument,
+) =>
+  drawsDirectedEdgeType(stage, (edgeType) =>
+    isDirectedEdgeTypeInRawCodebook(protocol.codebook, edgeType),
+  );
+
+/**
+ * Whether the network can hold two directed edges on one line of the canvas.
+ * Another stage can create edges of a directed type this stage does not draw,
+ * and the canvas shows those as a line too.
+ */
+const showsDirectedLine = (
+  stage: Readonly<Record<string, unknown>>,
+  protocol: ProtocolDocument,
+) =>
+  drawsDirectedEdge(stage, protocol) ||
+  codebookEdgeTypes(protocol.codebook).some((edgeType) =>
+    isDirectedEdgeTypeInRawCodebook(protocol.codebook, edgeType),
+  );
 
 const stagesOf = (
   protocol: ProtocolDocument,
@@ -535,6 +559,10 @@ const INTERFACE_TEXT_GROUPS = {
       overtakenEditNotice: hasInspectorForm,
       groupsHeading: hasGroups,
       drawEdgeTooltip: hasEdgeTypes,
+      reverseDirection: drawsDirectedEdge,
+      edgeDirection: showsDirectedLine,
+      deleteBothTitle: showsDirectedLine,
+      deleteBothDescription: showsDirectedLine,
       connection: (stage, protocol) =>
         leavesEdgeTypesUndrawn(stage, codebookEdgeTypes(protocol.codebook)),
     },

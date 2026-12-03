@@ -44,18 +44,25 @@ const ruleAttribute = ({ property }: ProcessedSortRule) =>
     ? property[1]
     : undefined;
 
+// A rule limited to one node type compares only that type's nodes.
+const ruleCompares = ({ nodeType }: ProcessedSortRule, node: NcNode) =>
+  nodeType === undefined || node.type === nodeType;
+
 /**
- * The plaintext of `attribute` on each node that stores it encrypted, by the
- * node's position, or `undefined` while any of them cannot be read.
+ * The plaintext of `attribute` on each node `rule` compares that stores it
+ * encrypted, by the node's position, or `undefined` while any of them cannot
+ * be read.
  */
 function readablePlaintext(
   nodes: readonly NcNode[],
+  rule: ProcessedSortRule,
   attribute: string,
   variablesForType: VariablesForType,
   outcomeOf: OutcomeOf,
 ): Map<number, string> | undefined {
   const plaintext = new Map<number, string>();
   for (const [index, node] of nodes.entries()) {
+    if (!ruleCompares(rule, node)) continue;
     const stored = readEncryptedAttribute(
       node,
       attribute,
@@ -71,16 +78,24 @@ function readablePlaintext(
 }
 
 /** Every encrypted value that `rules` compare on `nodes`. */
-function comparedEncryptedValues(
+export function comparedEncryptedValues(
   nodes: readonly NcNode[],
   rules: readonly ProcessedSortRule[],
   variablesForType: VariablesForType,
 ): EncryptedValue[] {
-  const attributes = new Set(
-    rules.flatMap((rule) => ruleAttribute(rule) ?? []),
-  );
+  const compared = new Map<string, Set<string>>();
+  for (const rule of rules) {
+    const attribute = ruleAttribute(rule);
+    if (attribute === undefined) continue;
+    const nodeIds = compared.get(attribute) ?? new Set<string>();
+    for (const node of nodes) {
+      if (ruleCompares(rule, node)) nodeIds.add(node[entityPrimaryKeyProperty]);
+    }
+    compared.set(attribute, nodeIds);
+  }
   return nodes.flatMap((node) =>
-    [...attributes].flatMap((attribute) => {
+    [...compared].flatMap(([attribute, nodeIds]) => {
+      if (!nodeIds.has(node[entityPrimaryKeyProperty])) return [];
       const stored = readEncryptedAttribute(
         node,
         attribute,
@@ -95,15 +110,15 @@ function comparedEncryptedValues(
  * The nodes in the order `rules` put them, comparing an encrypted attribute by
  * its plaintext.
  *
- * A rule on an attribute that any of the nodes stores encrypted applies only
- * once every such value has decrypted readable. Until then (while the
+ * A rule on an attribute that any of the nodes it compares stores encrypted
+ * applies only once every such value has decrypted readable. Until then (while the
  * interview is locked or the values decrypt), and for good when one can never
  * be read, the rule is left out, so the nodes keep the order the other rules
  * give them and that order says nothing about the hidden answers. The nodes
  * are returned as stored; their plaintext is only read for the comparison.
  * Text is ordered for `locale`, as `createSorter` orders it.
  */
-function sortNodes<T extends NcNode>(
+export function sortNodes<T extends NcNode>(
   nodes: T[],
   rules: readonly ProcessedSortRule[],
   variablesForType: VariablesForType,
@@ -120,6 +135,7 @@ function sortNodes<T extends NcNode>(
     if (attribute === undefined) return true;
     const plaintext = readablePlaintext(
       nodes,
+      rule,
       attribute,
       variablesForType,
       outcomeOf,
@@ -240,7 +256,20 @@ export function useStepOrder<T extends NcNode>(
 ): T[] | undefined {
   const { sort, settling } = useSorter(nodes, sortRules);
   const sorted = useMemo(() => sort(nodes), [sort, nodes]);
+  return useKeptOrder(nodes, sorted, settling, pass);
+}
 
+/**
+ * `sorted` as it stood when `pass` began, as `useStepOrder` keeps it, with
+ * nodes that arrive later added at the end. `undefined` while `settling`
+ * before the pass has an order.
+ */
+export function useKeptOrder<T extends NcNode>(
+  nodes: T[],
+  sorted: readonly T[],
+  settling: boolean,
+  pass: number,
+): T[] | undefined {
   const [orders, setOrders] = useState<ReadonlyMap<number, readonly string[]>>(
     () => new Map(),
   );

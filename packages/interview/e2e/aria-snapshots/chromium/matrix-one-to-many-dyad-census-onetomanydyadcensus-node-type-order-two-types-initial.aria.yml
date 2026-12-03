@@ -1,0 +1,16 @@
+- main:
+  - status:
+    - heading "Does this person have a relationship with any of the people below?" [level=2]
+  - button "Park"
+  - text: Target nodes
+  - listbox "Target nodes":
+    - option "Library"
+    - option "Carol"
+    - option "Alice"
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

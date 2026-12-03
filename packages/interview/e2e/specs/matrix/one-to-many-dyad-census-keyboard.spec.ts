@@ -19,10 +19,7 @@ async function openCensus(page: Page, protocol: ProtocolFixture) {
   const person = synth.addNodeType({ name: 'Person' });
   const name = person.addVariable({ name: 'name', type: 'text' });
   const friendship = synth.addEdgeType({ name: 'Friendship' });
-  const stage = synth.addStage('OneToManyDyadCensus', {
-    subject: { entity: 'node', type: person.id },
-    behaviours: { removeAfterConsideration: false },
-  });
+  const stage = synth.addStage('OneToManyDyadCensus');
   for (const [id, label] of [
     ['p-carol', 'Carol'],
     ['p-alice', 'Alice'],
@@ -31,7 +28,10 @@ async function openCensus(page: Page, protocol: ProtocolFixture) {
   ] as const) {
     synth.addManualNode(stage.id, person.id, id, { [name.id]: label });
   }
-  stage.addPrompt({ createEdge: friendship.id });
+  stage.addPrompt({
+    createEdge: friendship.id,
+    removeAfterConsideration: false,
+  });
 
   const built = buildSyntheticPayload(synth, {
     protocolName: 'one-to-many-dyad-census-keyboard',

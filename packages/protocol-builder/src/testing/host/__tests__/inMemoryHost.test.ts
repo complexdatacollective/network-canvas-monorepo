@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ProtocolBuilderGroup } from '@codaco/protocol-builder-core/contract';
 import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schemas';
+import { validateProtocol } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { assembleProtocolSections } from '@codaco/studio-sync/protocol-document';
@@ -12,6 +13,7 @@ import { attempt } from '../../../state/attempt.ts';
 import type { ProtocolBuilderAdapter } from '../../../state/context.ts';
 import type { ResourcePromotion } from '../../../state/hooks.ts';
 import {
+  fixtureLayoutId,
   fixtureStageId,
   fixtureTypeId,
   fixtureVariableId,
@@ -427,7 +429,13 @@ describe('the in-memory host', () => {
       prompts: [
         {
           ...prompts[0],
-          sortOrder: [{ id: sortRule, property: '*', direction: 'sideways' }],
+          sortOrder: [
+            {
+              id: sortRule,
+              property: '*',
+              direction: 'sideways',
+            },
+          ],
         },
         ...prompts.slice(1),
       ],
@@ -446,7 +454,7 @@ describe('the in-memory host', () => {
       sectionId: SOCIOGRAM,
       issues: [
         expect.objectContaining({
-          path: ['prompts', 0, 'sortOrder', 0, 'direction'],
+          path: ['prompts', 0, 'sortOrder', 0],
           objectId: sortRule,
         }),
       ],
@@ -712,7 +720,7 @@ describe('the in-memory host', () => {
     expect(refusal?._tag).toBe('ReferencesRemain');
     expect(revealed(refusalData(refusal))).toMatchObject({
       remaining: expect.arrayContaining([
-        { sectionId: QUICK_ADD, path: ['subject', 'type'] },
+        { sectionId: QUICK_ADD, path: ['subject', 'types', 0] },
       ]),
     });
     expect(subject.store.has(PERSON)).toBe(true);
@@ -740,6 +748,347 @@ describe('the in-memory host', () => {
 
     expect(applied.changedSections).toEqual([spare]);
     expect(subject.store.has(spare)).toBe(false);
+  });
+
+  it('refuses deleting a node type an endpoint rule names', async () => {
+    const spare = sectionId({ kind: 'codebookNode', typeId: SPARE });
+    const ruled = sectionId({
+      kind: 'codebookEdge',
+      typeId: testTypeId('ruled'),
+    });
+    const endpointRules = [
+      { sourceType: PERSON_TYPE, targetType: PERSON_TYPE },
+      { sourceType: SPARE, targetType: PERSON_TYPE },
+    ];
+    const subject = createInMemoryHost({
+      sections: {
+        ...sectionsFromProtocol(FIXTURE),
+        [spare]: {
+          name: 'Spare',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          variables: {},
+        },
+        [ruled]: { name: 'Ruled', color: 'edge-color-seq-1', endpointRules },
+      },
+    });
+
+    const { refusal, isSuccess } = await attempt(
+      subject.adapter,
+      'RefactorDeleteEntityType',
+      { protocolId: subject.protocolId, entity: 'node', typeId: SPARE },
+    );
+
+    expect(isSuccess).toBe(false);
+    expect(refusal?._tag).toBe('ReferencesRemain');
+    expect(revealed(refusalData(refusal))).toMatchObject({
+      remaining: [
+        { sectionId: ruled, path: ['endpointRules', 1, 'sourceType'] },
+      ],
+    });
+    expect(subject.store.has(spare)).toBe(true);
+    expect(subject.store.read(ruled).document.endpointRules).toEqual(
+      endpointRules,
+    );
+  });
+
+  describe('setting the direction of an edge type', () => {
+    const KNOWS_TYPE = fixtureTypeId('edge', 'knows');
+    const KNOWS = sectionId({ kind: 'codebookEdge', typeId: KNOWS_TYPE });
+    const FAMILY_EDGE_TYPE = fixtureTypeId('edge', 'family_edge');
+    const RELATIVE_TYPE = fixtureTypeId('node', 'family member');
+    const ONE_TO_MANY = sectionId({
+      kind: 'stage',
+      stageId: fixtureStageId('one-to-many-dyad-census-1'),
+    });
+    const PEDIGREE = sectionId({
+      kind: 'stage',
+      stageId: fixtureStageId('family-pedigree-1'),
+    });
+
+    /** The fixture with `knows` directed, its rules naming one pair both ways, and a focal role. */
+    const directedKnows = () => {
+      const sections = sectionsFromProtocol(FIXTURE);
+      const oneToMany = sections[ONE_TO_MANY];
+      const prompts = Array.isArray(oneToMany?.prompts)
+        ? oneToMany.prompts
+        : [];
+      return createInMemoryHost({
+        sections: {
+          ...sections,
+          [KNOWS]: {
+            ...sections[KNOWS],
+            directed: true,
+            endpointRules: [
+              { sourceType: PERSON_TYPE, targetType: PERSON_TYPE },
+              { sourceType: PERSON_TYPE, targetType: RELATIVE_TYPE },
+              { sourceType: RELATIVE_TYPE, targetType: PERSON_TYPE },
+            ],
+          },
+          [ONE_TO_MANY]: {
+            ...oneToMany,
+            prompts: prompts.map((prompt: unknown) =>
+              typeof prompt === 'object' && prompt !== null
+                ? { ...prompt, focalRole: 'target' }
+                : prompt,
+            ),
+          },
+        },
+      });
+    };
+
+    it('switching to undirected merges the rules and removes the focal role, in one write', async () => {
+      const subject = directedKnows();
+      const applied = await subject.adapter.rpcCall(
+        'RefactorSetEdgeTypeDirection',
+        {
+          protocolId: subject.protocolId,
+          edgeTypeId: KNOWS_TYPE,
+          directed: false,
+        },
+      );
+
+      expect(applied.changedSections).toEqual([KNOWS, ONE_TO_MANY]);
+      const knows = subject.store.read(KNOWS).document;
+      expect(Object.hasOwn(knows, 'directed')).toBe(false);
+      expect(knows.endpointRules).toEqual([
+        { sourceType: PERSON_TYPE, targetType: PERSON_TYPE },
+        { sourceType: PERSON_TYPE, targetType: RELATIVE_TYPE },
+      ]);
+      const prompts = subject.store.read(ONE_TO_MANY).document.prompts;
+      const list = Array.isArray(prompts) ? prompts : [];
+      const onKnows = list.filter((prompt) => prompt.createEdge === KNOWS_TYPE);
+      const onOtherTypes = list.filter(
+        (prompt) => prompt.createEdge !== KNOWS_TYPE,
+      );
+      expect(onKnows.length > 0 && onOtherTypes.length > 0).toBe(true);
+      for (const prompt of onKnows) {
+        expect(Object.hasOwn(prompt, 'focalRole')).toBe(false);
+      }
+      // A prompt on another directed type keeps its focal role.
+      for (const prompt of onOtherTypes) {
+        expect(prompt.focalRole).toBe('target');
+      }
+    });
+
+    it('the edge type written by switching to undirected passes the codebook checks', async () => {
+      const subject = directedKnows();
+      await subject.adapter.rpcCall('RefactorSetEdgeTypeDirection', {
+        protocolId: subject.protocolId,
+        edgeTypeId: KNOWS_TYPE,
+        directed: false,
+      });
+
+      const sections: Record<string, SectionDoc> = {};
+      for (const id of subject.store.sectionIds()) {
+        sections[id] = subject.store.read(id).document;
+      }
+      const result = await validateProtocol(assembleProtocolSections(sections));
+      expect(
+        result.success
+          ? []
+          : result.error.issues.map(
+              ({ path, message }) => `${path.join('.')}: ${message}`,
+            ),
+      ).toEqual([]);
+    });
+
+    it('switching to directed writes only the edge type', async () => {
+      const subject = host();
+      const applied = await subject.adapter.rpcCall(
+        'RefactorSetEdgeTypeDirection',
+        {
+          protocolId: subject.protocolId,
+          edgeTypeId: KNOWS_TYPE,
+          directed: true,
+        },
+      );
+
+      expect(applied.changedSections).toEqual([KNOWS]);
+      expect(subject.store.read(KNOWS).document.directed).toBe(true);
+    });
+
+    it('writes the rest of the edge type the editor saved in the same write', async () => {
+      const subject = host();
+      const stored = subject.store.read(KNOWS).document;
+      const applied = await subject.adapter.rpcCall(
+        'RefactorSetEdgeTypeDirection',
+        {
+          protocolId: subject.protocolId,
+          edgeTypeId: KNOWS_TYPE,
+          directed: true,
+          properties: Redacted.make({
+            ...stored,
+            name: 'Acquainted',
+            endpointRules: [
+              { sourceType: PERSON_TYPE, targetType: RELATIVE_TYPE },
+            ],
+          }),
+        },
+      );
+
+      expect(applied.changedSections).toEqual([KNOWS]);
+      expect(subject.store.read(KNOWS).document).toEqual({
+        ...stored,
+        name: 'Acquainted',
+        directed: true,
+        endpointRules: [{ sourceType: PERSON_TYPE, targetType: RELATIVE_TYPE }],
+      });
+    });
+
+    it('refuses properties the edge type section cannot hold, and writes nothing', async () => {
+      const subject = host();
+      const stored = subject.store.read(KNOWS).document;
+      const { refusal, isSuccess } = await attempt(
+        subject.adapter,
+        'RefactorSetEdgeTypeDirection',
+        {
+          protocolId: subject.protocolId,
+          edgeTypeId: KNOWS_TYPE,
+          directed: true,
+          properties: Redacted.make({ ...stored, name: 42 }),
+        },
+      );
+
+      expect(isSuccess).toBe(false);
+      expect(refusal?._tag).toBe('InvalidShape');
+      expect(subject.store.read(KNOWS).document).toEqual(stored);
+    });
+
+    it('removes the stored endpoint rules when the properties leave them out', async () => {
+      const subject = directedKnows();
+      const { endpointRules: _stored, ...withoutRules } =
+        subject.store.read(KNOWS).document;
+      await subject.adapter.rpcCall('RefactorSetEdgeTypeDirection', {
+        protocolId: subject.protocolId,
+        edgeTypeId: KNOWS_TYPE,
+        directed: false,
+        properties: Redacted.make(withoutRules),
+      });
+
+      expect(
+        Object.hasOwn(subject.store.read(KNOWS).document, 'endpointRules'),
+      ).toBe(false);
+    });
+
+    it('keeps the stored attributes whatever the properties say of them', async () => {
+      const subject = host();
+      const stored = subject.store.read(KNOWS).document;
+      expect(stored.variables).toBeDefined();
+      await subject.adapter.rpcCall('RefactorSetEdgeTypeDirection', {
+        protocolId: subject.protocolId,
+        edgeTypeId: KNOWS_TYPE,
+        directed: true,
+        properties: Redacted.make({ ...stored, variables: {} }),
+      });
+
+      expect(subject.store.read(KNOWS).document.variables).toEqual(
+        stored.variables,
+      );
+    });
+
+    it('refuses making the edge type of a Family Pedigree directed', async () => {
+      const subject = host();
+      const { refusal, isSuccess } = await attempt(
+        subject.adapter,
+        'RefactorSetEdgeTypeDirection',
+        {
+          protocolId: subject.protocolId,
+          edgeTypeId: FAMILY_EDGE_TYPE,
+          directed: true,
+        },
+      );
+
+      expect(isSuccess).toBe(false);
+      expect(refusal?._tag).toBe('ReferencesRemain');
+      expect(revealed(refusalData(refusal))).toMatchObject({
+        remaining: [
+          { sectionId: PEDIGREE, path: ['edgeConfiguration', 'type'] },
+        ],
+      });
+      const family = subject.store.read(
+        sectionId({ kind: 'codebookEdge', typeId: FAMILY_EDGE_TYPE }),
+      ).document;
+      expect(Object.hasOwn(family, 'directed')).toBe(false);
+    });
+  });
+
+  const COMPOSER_WITH_ENTRIES = sectionId({
+    kind: 'stage',
+    stageId: fixtureStageId('network-composer-1'),
+  });
+  const SPARE_NAME = testVariableId('spare_name');
+  const spareEntry = {
+    id: testId('spare-entry'),
+    subject: { entity: 'node', type: SPARE },
+    label: { 'en-US': 'Add a spare' },
+    quickAdd: SPARE_NAME,
+  };
+
+  /** The fixture with a spare node type, and the Composer's node entries replaced by `entries`. */
+  function hostWithComposerEntries(
+    entries: (current: unknown[]) => unknown[],
+  ): InMemoryHost {
+    const sections = sectionsFromProtocol(FIXTURE);
+    const composer = sections[COMPOSER_WITH_ENTRIES];
+    const current = Array.isArray(composer?.nodes) ? composer.nodes : [];
+    return createInMemoryHost({
+      sections: {
+        ...sections,
+        [sectionId({ kind: 'codebookNode', typeId: SPARE })]: {
+          name: 'Spare',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          variables: { [SPARE_NAME]: { name: 'name', type: 'text' } },
+        },
+        [COMPOSER_WITH_ENTRIES]: { ...composer, nodes: entries(current) },
+      },
+    });
+  }
+
+  it('deleting a node type that one of two Composer node entries names removes that entry', async () => {
+    const subject = hostWithComposerEntries((current) => [
+      ...current,
+      spareEntry,
+    ]);
+    const before = subject.store.read(COMPOSER_WITH_ENTRIES).document.nodes;
+
+    const applied = await subject.adapter.rpcCall('RefactorDeleteEntityType', {
+      protocolId: subject.protocolId,
+      entity: 'node',
+      typeId: SPARE,
+    });
+
+    expect(applied.changedSections).toEqual(
+      expect.arrayContaining([COMPOSER_WITH_ENTRIES]),
+    );
+    expect(subject.store.read(COMPOSER_WITH_ENTRIES).document.nodes).toEqual(
+      Array.isArray(before) ? before.slice(0, -1) : [],
+    );
+  });
+
+  it("refuses deleting the node type of a Composer's only node entry", async () => {
+    const subject = hostWithComposerEntries(() => [spareEntry]);
+
+    const { refusal, isSuccess } = await attempt(
+      subject.adapter,
+      'RefactorDeleteEntityType',
+      { protocolId: subject.protocolId, entity: 'node', typeId: SPARE },
+    );
+
+    expect(isSuccess).toBe(false);
+    expect(refusal?._tag).toBe('ReferencesRemain');
+    expect(revealed(refusalData(refusal))).toMatchObject({
+      remaining: expect.arrayContaining([
+        {
+          sectionId: COMPOSER_WITH_ENTRIES,
+          path: ['nodes', 0, 'subject', 'type'],
+        },
+      ]),
+    });
+    expect(subject.store.read(COMPOSER_WITH_ENTRIES).document.nodes).toEqual([
+      spareEntry,
+    ]);
   });
 
   it('hands out a copy of a section document, not the one it stores', async () => {
@@ -1129,6 +1478,489 @@ describe('the in-memory host', () => {
     expect(refusal?._tag).toBe('SectionExists');
     expect(revealed(refusalData(refusal))).toMatchObject({ sectionId: EGO });
     expect(subject.store.read(EGO)).toEqual(before);
+  });
+
+  it('creates a layout under an id of its own, and renames it under its lock', async () => {
+    const subject = host();
+
+    const created = await subject.adapter.rpcCall('Create', {
+      protocolId: subject.protocolId,
+      requestId: nextRequestId(),
+      kind: 'codebookLayout',
+      document: Redacted.make({ name: 'positions' }),
+    });
+    const layoutId = created.sectionId.slice('codebook:layout:'.length);
+    expect(created.sectionId).toBe(
+      sectionId({ kind: 'codebookLayout', layoutId }),
+    );
+
+    const held = await subject.adapter.rpcCall('AcquireLock', {
+      protocolId: subject.protocolId,
+      sectionId: created.sectionId,
+    });
+    await subject.adapter.rpcCall('Submit', {
+      protocolId: subject.protocolId,
+      requestId: nextRequestId(),
+      sectionId: created.sectionId,
+      document: Redacted.make({ name: 'seating' }),
+      revision: held.revision,
+    });
+
+    expect(
+      assembleProtocolSections(sectionsOf(subject)).codebook,
+    ).toMatchObject({ layouts: { [layoutId]: { name: 'seating' } } });
+  });
+
+  const createLayout = async (subject: ReturnType<typeof host>) =>
+    subject.adapter.rpcCall('Create', {
+      protocolId: subject.protocolId,
+      requestId: nextRequestId(),
+      kind: 'codebookLayout',
+      document: Redacted.make({ name: 'positions' }),
+    });
+
+  it('deletes a layout', async () => {
+    const subject = host();
+    const created = await createLayout(subject);
+
+    const deleted = await subject.adapter.rpcCall('Delete', {
+      protocolId: subject.protocolId,
+      sectionId: created.sectionId,
+    });
+
+    expect(deleted.changedSections).toEqual([created.sectionId]);
+    expect(subject.store.has(created.sectionId)).toBe(false);
+    expect(
+      assembleProtocolSections(sectionsOf(subject)).codebook,
+    ).not.toHaveProperty([
+      'layouts',
+      created.sectionId.slice('codebook:layout:'.length),
+    ]);
+  });
+
+  it('refuses to delete a layout an editor holds, and names them', async () => {
+    const subject = host();
+    const created = await createLayout(subject);
+    await subject.asCollaborator(COLLABORATOR).rpcCall('AcquireLock', {
+      protocolId: subject.protocolId,
+      sectionId: created.sectionId,
+    });
+
+    const { refusal, isSuccess } = await attempt(subject.adapter, 'Delete', {
+      protocolId: subject.protocolId,
+      sectionId: created.sectionId,
+    });
+
+    expect(isSuccess).toBe(false);
+    expect(refusal?._tag).toBe('SectionsLocked');
+    expect(revealed(refusalData(refusal))).toMatchObject({
+      blocked: [
+        { sectionId: created.sectionId, holder: { displayName: 'Grace' } },
+      ],
+    });
+    expect(subject.store.has(created.sectionId)).toBe(true);
+  });
+
+  it('refuses to delete a layout the protocol does not have', async () => {
+    const subject = host();
+    const missing = sectionId({
+      kind: 'codebookLayout',
+      layoutId: testVariableId('missing layout'),
+    });
+
+    const { refusal, isSuccess } = await attempt(subject.adapter, 'Delete', {
+      protocolId: subject.protocolId,
+      sectionId: missing,
+    });
+
+    expect(isSuccess).toBe(false);
+    expect(refusal?._tag).toBe('SectionNotFound');
+  });
+
+  const FIXTURE_LAYOUT = sectionId({
+    kind: 'codebookLayout',
+    layoutId: fixtureLayoutId('layout'),
+  });
+  const NARRATIVE = sectionId({
+    kind: 'stage',
+    stageId: fixtureStageId('narrative-1'),
+  });
+  const COMPOSER = sectionId({
+    kind: 'stage',
+    stageId: fixtureStageId('network-composer-1'),
+  });
+
+  /** A skip logic rule on the Information stage asking about one layout. */
+  const skipIfPlacedIn = (subject: InMemoryHost, layoutId: string) => {
+    subject.store.applyAsCollaborator(INFORMATION, {
+      ...subject.store.read(INFORMATION).document,
+      skipLogic: {
+        action: 'SKIP',
+        filter: {
+          join: 'OR',
+          rules: [
+            {
+              id: testId('rule-placed'),
+              type: 'node',
+              options: {
+                type: PERSON_TYPE,
+                attribute: layoutId,
+                operator: 'EXISTS',
+              },
+            },
+            {
+              id: testId('rule-named'),
+              type: 'node',
+              options: {
+                type: PERSON_TYPE,
+                attribute: NAME,
+                operator: 'EXISTS',
+              },
+            },
+          ],
+        },
+      },
+    });
+  };
+
+  const skipRuleIds = (subject: InMemoryHost): unknown[] => {
+    const { skipLogic } = subject.store.read(INFORMATION).document;
+    const filter =
+      typeof skipLogic === 'object' && skipLogic !== null
+        ? Reflect.get(skipLogic, 'filter')
+        : undefined;
+    const rules: unknown =
+      typeof filter === 'object' && filter !== null
+        ? Reflect.get(filter, 'rules')
+        : undefined;
+    return Array.isArray(rules)
+      ? rules.map((rule: unknown) =>
+          typeof rule === 'object' && rule !== null
+            ? Reflect.get(rule, 'id')
+            : undefined,
+        )
+      : [];
+  };
+
+  it('refuses deleting a layout a stage names', async () => {
+    const subject = host();
+
+    const { refusal, isSuccess } = await attempt(subject.adapter, 'Delete', {
+      protocolId: subject.protocolId,
+      sectionId: FIXTURE_LAYOUT,
+    });
+
+    // A Sociogram, a Network Composer and a Narrative preset without a layout
+    // are not stages the researcher would recognise, so none is dropped.
+    expect(isSuccess).toBe(false);
+    expect(refusal?._tag).toBe('ReferencesRemain');
+    expect(revealed(refusalData(refusal))).toMatchObject({
+      remaining: expect.arrayContaining([
+        { sectionId: SOCIOGRAM, path: ['layout'] },
+        { sectionId: COMPOSER, path: ['layout'] },
+        { sectionId: NARRATIVE, path: ['presets', 0, 'layout'] },
+      ]),
+    });
+    expect(subject.store.has(FIXTURE_LAYOUT)).toBe(true);
+    expect(subject.store.read(NARRATIVE).document.presets).toHaveLength(1);
+  });
+
+  it('refuses deleting a layout only one preset of a Narrative names, and keeps both presets', async () => {
+    const subject = host();
+    const created = await createLayout(subject);
+    const layoutId = created.sectionId.slice('codebook:layout:'.length);
+    const narrative = subject.store.read(NARRATIVE).document;
+    const presets: unknown[] = Array.isArray(narrative.presets)
+      ? narrative.presets
+      : [];
+    const [first] = presets;
+    // No Sociogram or Network Composer names the new layout, so the preset is
+    // the one reference refusing it, and one the sweep could drop as an entry
+    // of a list that keeps another.
+    subject.store.applyAsCollaborator(NARRATIVE, {
+      ...narrative,
+      presets: [
+        first,
+        {
+          ...(typeof first === 'object' && first !== null ? first : {}),
+          id: testId('preset-new-layout'),
+          layout: layoutId,
+        },
+      ],
+    });
+
+    const { refusal, isSuccess } = await attempt(subject.adapter, 'Delete', {
+      protocolId: subject.protocolId,
+      sectionId: created.sectionId,
+    });
+
+    expect(isSuccess).toBe(false);
+    expect(refusal?._tag).toBe('ReferencesRemain');
+    expect(revealed(refusalData(refusal))).toMatchObject({
+      remaining: [{ sectionId: NARRATIVE, path: ['presets', 1, 'layout'] }],
+    });
+    expect(subject.store.has(created.sectionId)).toBe(true);
+    expect(subject.store.read(NARRATIVE).document.presets).toHaveLength(2);
+  });
+
+  /**
+   * A boolean on the person type that nothing in the fixture names yet. The
+   * fixture's own `highlighted` is the only attribute of the Sociogram's
+   * highlight task, which a deletion leaves and reports.
+   */
+  const withCloseVariable = (subject: InMemoryHost): string => {
+    const close = testVariableId('close');
+    const person = subject.store.read(PERSON).document;
+    subject.store.applyAsCollaborator(PERSON, {
+      ...person,
+      variables: {
+        ...(typeof person.variables === 'object' && person.variables !== null
+          ? person.variables
+          : {}),
+        [close]: { name: 'close', type: 'boolean' },
+      },
+    });
+    return close;
+  };
+
+  const deleteClose = (subject: InMemoryHost, close: string) =>
+    attempt(subject.adapter, 'RefactorDeleteVariable', {
+      protocolId: subject.protocolId,
+      subject: { entity: 'node', type: PERSON_TYPE },
+      variableId: close,
+    });
+
+  const onlyRuleOn = (attribute: string) => ({
+    rules: [
+      {
+        id: testId('rule-only'),
+        type: 'node',
+        options: { type: PERSON_TYPE, attribute, operator: 'EXISTS' },
+      },
+    ],
+  });
+
+  /** The fixture's Narrative with a second preset filtered by one rule. */
+  const withFilteredPreset = (subject: InMemoryHost, attribute: string) => {
+    const narrative = subject.store.read(NARRATIVE).document;
+    const presets: unknown[] = Array.isArray(narrative.presets)
+      ? narrative.presets
+      : [];
+    const [first] = presets;
+    subject.store.applyAsCollaborator(NARRATIVE, {
+      ...narrative,
+      presets: [
+        first,
+        {
+          ...(typeof first === 'object' && first !== null ? first : {}),
+          id: testId('preset-filtered'),
+          filter: onlyRuleOn(attribute),
+        },
+      ],
+    });
+    return subject.store.read(NARRATIVE).document;
+  };
+
+  it('refuses deleting a variable the only rule of a Narrative preset’s filter names, and keeps both presets', async () => {
+    const subject = host();
+    const close = withCloseVariable(subject);
+    const before = withFilteredPreset(subject, close);
+
+    const { refusal, isSuccess } = await deleteClose(subject, close);
+
+    expect(isSuccess).toBe(false);
+    expect(refusal?._tag).toBe('ReferencesRemain');
+    expect(revealed(refusalData(refusal))).toMatchObject({
+      remaining: [
+        {
+          sectionId: NARRATIVE,
+          path: ['presets', 1, 'filter', 'rules', 0, 'options', 'attribute'],
+        },
+      ],
+    });
+    expect(subject.store.read(NARRATIVE).document).toEqual(before);
+  });
+
+  it('refuses deleting a layout the only rule of a Narrative preset’s filter names, and keeps both presets', async () => {
+    const subject = host();
+    const created = await createLayout(subject);
+    const layoutId = created.sectionId.slice('codebook:layout:'.length);
+    const before = withFilteredPreset(subject, layoutId);
+
+    const { refusal, isSuccess } = await attempt(subject.adapter, 'Delete', {
+      protocolId: subject.protocolId,
+      sectionId: created.sectionId,
+    });
+
+    expect(isSuccess).toBe(false);
+    expect(refusal?._tag).toBe('ReferencesRemain');
+    expect(revealed(refusalData(refusal))).toMatchObject({
+      remaining: [
+        {
+          sectionId: NARRATIVE,
+          path: ['presets', 1, 'filter', 'rules', 0, 'options', 'attribute'],
+        },
+      ],
+    });
+    expect(subject.store.has(created.sectionId)).toBe(true);
+    expect(subject.store.read(NARRATIVE).document).toEqual(before);
+  });
+
+  it('refuses deleting a variable the only rule of a side panel’s filter names, and keeps the panel', async () => {
+    const subject = host();
+    const close = withCloseVariable(subject);
+    subject.store.applyAsCollaborator(NAME_GENERATOR, {
+      ...subject.store.read(NAME_GENERATOR).document,
+      panels: [
+        {
+          id: testId('panel-close'),
+          title: { 'en-US': 'Close people' },
+          dataSource: 'existing',
+          filter: onlyRuleOn(close),
+        },
+      ],
+    });
+    const before = subject.store.read(NAME_GENERATOR).document;
+
+    const { refusal, isSuccess } = await deleteClose(subject, close);
+
+    expect(isSuccess).toBe(false);
+    expect(refusal?._tag).toBe('ReferencesRemain');
+    expect(revealed(refusalData(refusal))).toMatchObject({
+      remaining: [
+        {
+          sectionId: NAME_GENERATOR,
+          path: ['panels', 0, 'filter', 'rules', 0, 'options', 'attribute'],
+        },
+      ],
+    });
+    expect(subject.store.read(NAME_GENERATOR).document).toEqual(before);
+  });
+
+  it('refuses deleting the only attribute of a Sociogram highlight task, and keeps the task', async () => {
+    const subject = host();
+    const highlighted = fixtureVariableId(
+      { entity: 'node', typeName: 'person' },
+      'highlighted',
+    );
+    const before = subject.store.read(SOCIOGRAM).document;
+
+    const { refusal, isSuccess } = await deleteClose(subject, highlighted);
+
+    expect(isSuccess).toBe(false);
+    expect(refusal?._tag).toBe('ReferencesRemain');
+    expect(revealed(refusalData(refusal))).toMatchObject({
+      remaining: [
+        {
+          sectionId: SOCIOGRAM,
+          path: ['prompts', 1, 'highlight', 0, 'variable'],
+        },
+      ],
+    });
+    expect(subject.store.read(SOCIOGRAM).document).toEqual(before);
+  });
+
+  it('deleting the only attribute of a Narrative highlight removes the highlight', async () => {
+    const subject = host();
+    const highlighted = withCloseVariable(subject);
+    const narrative = subject.store.read(NARRATIVE).document;
+    const presets: unknown[] = Array.isArray(narrative.presets)
+      ? narrative.presets
+      : [];
+    const [first] = presets;
+    const preset: Record<string, unknown> =
+      typeof first === 'object' && first !== null ? { ...first } : {};
+    const kept: unknown[] = Array.isArray(preset.highlight)
+      ? preset.highlight
+      : [];
+    subject.store.applyAsCollaborator(NARRATIVE, {
+      ...narrative,
+      presets: [
+        {
+          ...preset,
+          highlight: [
+            {
+              id: testId('highlight-highlighted'),
+              label: { 'en-US': 'Highlighted' },
+              attributes: [
+                {
+                  id: testId('highlight-highlighted-person'),
+                  type: PERSON_TYPE,
+                  variable: highlighted,
+                },
+              ],
+            },
+            ...kept,
+          ],
+        },
+      ],
+    });
+
+    const applied = await subject.adapter.rpcCall('RefactorDeleteVariable', {
+      protocolId: subject.protocolId,
+      subject: { entity: 'node', type: PERSON_TYPE },
+      variableId: highlighted,
+    });
+
+    expect(applied.changedSections).toEqual(
+      expect.arrayContaining([PERSON, NARRATIVE]),
+    );
+    expect(applied.changedSections).not.toContain(SOCIOGRAM);
+    const after = subject.store.read(NARRATIVE).document.presets;
+    expect(Array.isArray(after) ? after[0] : undefined).toMatchObject({
+      highlight: kept,
+    });
+  });
+
+  it('deleting a layout a filter rule names removes the rule', async () => {
+    const subject = host();
+    const created = await createLayout(subject);
+    const layoutId = created.sectionId.slice('codebook:layout:'.length);
+    skipIfPlacedIn(subject, layoutId);
+
+    await subject.adapter.rpcCall('Delete', {
+      protocolId: subject.protocolId,
+      sectionId: created.sectionId,
+    });
+
+    expect(subject.store.has(created.sectionId)).toBe(false);
+    expect(skipRuleIds(subject)).toEqual([testId('rule-named')]);
+  });
+
+  it('refuses a layout named by a stage and by a filter rule, and keeps the rule', async () => {
+    const subject = host();
+    skipIfPlacedIn(subject, fixtureLayoutId('layout'));
+
+    const { refusal, isSuccess } = await attempt(subject.adapter, 'Delete', {
+      protocolId: subject.protocolId,
+      sectionId: FIXTURE_LAYOUT,
+    });
+
+    expect(isSuccess).toBe(false);
+    expect(refusal?._tag).toBe('ReferencesRemain');
+    expect(skipRuleIds(subject)).toEqual([
+      testId('rule-placed'),
+      testId('rule-named'),
+    ]);
+  });
+
+  it('refuses to create a layout whose document is not shaped like one', async () => {
+    const subject = host();
+
+    const { refusal, isSuccess } = await attempt(subject.adapter, 'Create', {
+      protocolId: subject.protocolId,
+      requestId: nextRequestId(),
+      kind: 'codebookLayout',
+      document: Redacted.make({ name: 'positions', type: 'layout' }),
+    });
+
+    expect(isSuccess).toBe(false);
+    expect(refusal?._tag).toBe('InvalidShape');
+    expect(
+      assembleProtocolSections(sectionsOf(subject)).codebook,
+    ).toHaveProperty('layouts', {
+      [fixtureLayoutId('layout')]: { name: 'layout' },
+    });
   });
 
   it('refuses a refactor that would rewrite a section this session is editing', async () => {
@@ -1819,6 +2651,47 @@ describe('codebook sections written with a stage', () => {
       sectionId: INVENTED,
     });
     expect(subject.store.has(INVENTED)).toBe(false);
+    expect(subject.store.read(INFORMATION).document).toEqual(before);
+  });
+
+  const SEATING = sectionId({
+    kind: 'codebookLayout',
+    layoutId: testVariableId('seating layout'),
+  });
+
+  it('writes a new layout in the stage’s revision', async () => {
+    const subject = host();
+
+    const { data: result, isSuccess } = await submitWith(subject, [
+      { sectionId: SEATING, document: Redacted.make({ name: 'seating' }) },
+    ]);
+
+    expect(isSuccess).toBe(true);
+    expect(subject.store.read(SEATING).revision.sequence).toBe(
+      result?.revision.sequence,
+    );
+    expect(subject.store.read(SEATING).document).toEqual({ name: 'seating' });
+  });
+
+  it.each([
+    [
+      'whose id is not a UUID',
+      sectionId({ kind: 'codebookLayout', layoutId: 'seating' }),
+      { name: 'seating' },
+    ],
+    ['whose document is not a layout', SEATING, { name: 7 }],
+  ])('writes nothing for a layout %s', async (_, id, document) => {
+    const subject = host();
+    const before = subject.store.read(INFORMATION).document;
+
+    const { refusal, isSuccess } = await submitWith(subject, [
+      { sectionId: id, document: Redacted.make(document) },
+    ]);
+
+    expect(isSuccess).toBe(false);
+    expect(refusal?._tag).toBe('InvalidShape');
+    expect(revealed(refusalData(refusal))).toMatchObject({ sectionId: id });
+    expect(subject.store.has(id)).toBe(false);
     expect(subject.store.read(INFORMATION).document).toEqual(before);
   });
 

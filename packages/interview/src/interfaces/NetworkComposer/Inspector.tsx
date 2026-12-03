@@ -28,7 +28,10 @@ import FormStoreProvider, {
 import type { FormSubmitHandler } from '@codaco/fresco-ui/form/store/types';
 import isUnanswered from '@codaco/fresco-ui/form/validation/utils/isUnanswered';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
-import type { ComposerForm } from '@codaco/protocol-validation';
+import type {
+  ComposerForm,
+  ResolvedSubject,
+} from '@codaco/protocol-validation';
 import type { entityAttributesProperty, NcNode } from '@codaco/shared-consts';
 
 import { formValuesToAttributePatch } from '../../forms/formValuesToAttributePatch';
@@ -36,7 +39,6 @@ import useProtocolForm from '../../forms/useProtocolForm';
 import { rejectedWriteMessage } from '../../forms/writeSubmissionResult';
 import useBeforeNext from '../../hooks/useBeforeNext';
 import useSavesInOrder from '../../hooks/useSavesInOrder';
-import type { Subject } from '../../selectors/forms';
 import type { AttributePatch } from '../../store/entityAttributePatch';
 import PassphraseNotice, {
   type PassphraseNoticeStatus,
@@ -51,7 +53,7 @@ type Attributes = NcNode[typeof entityAttributesProperty];
 export type InspectorProps = {
   entityId: string;
   form: ComposerForm | undefined;
-  subject: Subject;
+  subject: ResolvedSubject;
   attributes: Attributes;
   /**
    * The attributes whose stored value can never be shown, which are left out
@@ -74,6 +76,14 @@ export type InspectorProps = {
   ) => Promise<void>;
   onDelete: (id: string) => void;
   /**
+   * Turns the edge round. Offered only for a directed edge whose opposite
+   * does not exist; an edit not saved yet is saved, or discarded with the
+   * participant's agreement, first.
+   */
+  onReverse?: (id: string) => void;
+  /** Words of the button that turns a directed edge round. */
+  reverseLabel?: string;
+  /**
    * Holds the selection on this entity while its form is open, so whatever
    * would close the Inspector first saves an edit not saved yet, or asks
    * before discarding one that cannot be saved. Returns the function that
@@ -82,6 +92,11 @@ export type InspectorProps = {
   guardDraft: (entityId: string, confirmLeave: LeaveGuard) => () => void;
   /** The stage's words for leaving an edit an undo or redo overtook. */
   overtakenEditNotice: string;
+  /**
+   * Takes the height of its fields and buttons, in a list of Inspectors that
+   * scrolls as one, rather than filling the drawer and scrolling its fields.
+   */
+  stacked?: boolean;
 };
 
 // How long to wait after the last edit before validating and persisting.
@@ -178,8 +193,16 @@ function AttributeFormInner({
   onSave,
   guardDraft,
   overtakenEditNotice,
-}: Omit<InspectorProps, 'form' | 'onDelete' | 'passphraseStatus'> & {
+  leaveRef,
+  stacked,
+}: Omit<
+  InspectorProps,
+  'form' | 'onDelete' | 'onReverse' | 'reverseLabel' | 'passphraseStatus'
+> & {
   form: ComposerForm;
+  // Set to the form's own leave check, for an action that replaces the
+  // entity the form edits.
+  leaveRef: { current: LeaveGuard | null };
 }) {
   const initialValues = useMemo(
     () =>
@@ -201,6 +224,9 @@ function AttributeFormInner({
     subject,
     currentEntityId: entityId,
     unavailableVariables: unavailable,
+    // A node entry's form is about its own node, whose type is not the
+    // stage's subject (a Network Composer has none).
+    describesOwnNode: subject.entity === 'node',
   });
   const storeApi = useContext(FormStoreContext);
   const { confirm } = useDialog();
@@ -479,18 +505,35 @@ function AttributeFormInner({
   ]);
 
   useBeforeNext(confirmLeave);
+  useEffect(() => {
+    leaveRef.current = confirmLeave;
+    return () => {
+      leaveRef.current = null;
+    };
+  }, [leaveRef, confirmLeave]);
   useEffect(
     () => guardDraft(entityId, confirmLeave),
     [guardDraft, entityId, confirmLeave],
   );
 
   return (
-    <div data-testid="inspector-panel" className="flex min-h-0 flex-1 flex-col">
-      <ScrollArea className="min-h-0 flex-1" viewportClassName="p-4">
-        <FormWithoutProvider onSubmit={noopSubmit}>
-          <div>{fieldComponents}</div>
-        </FormWithoutProvider>
-      </ScrollArea>
+    <div
+      data-testid="inspector-panel"
+      className={stacked ? 'flex flex-col' : 'flex min-h-0 flex-1 flex-col'}
+    >
+      {stacked ? (
+        <div className="p-4">
+          <FormWithoutProvider onSubmit={noopSubmit}>
+            <div>{fieldComponents}</div>
+          </FormWithoutProvider>
+        </div>
+      ) : (
+        <ScrollArea className="min-h-0 flex-1" viewportClassName="p-4">
+          <FormWithoutProvider onSubmit={noopSubmit}>
+            <div>{fieldComponents}</div>
+          </FormWithoutProvider>
+        </ScrollArea>
+      )}
       <AutoPersist onSettled={saveIfValid} pendingSaveRef={pendingSaveRef} />
     </div>
   );
@@ -505,17 +548,26 @@ export default function Inspector({
   passphraseStatus,
   onSave,
   onDelete,
+  onReverse,
+  reverseLabel,
   guardDraft,
   overtakenEditNotice,
+  stacked = false,
 }: InspectorProps) {
   const hasFields = form !== undefined && (form.fields?.length ?? 0) > 0;
+  const leaveRef = useRef<LeaveGuard | null>(null);
+  const reverse = async () => {
+    if (onReverse === undefined) return;
+    const allowed = leaveRef.current?.() ?? true;
+    if (allowed === true || (await allowed)) onReverse(entityId);
+  };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className={stacked ? 'flex flex-col' : 'flex min-h-0 flex-1 flex-col'}>
       {hasFields && passphraseStatus ? (
         <PassphraseNotice
           status={passphraseStatus}
-          className="text-text/60 min-h-0 flex-1"
+          className={stacked ? 'text-text/60' : 'text-text/60 min-h-0 flex-1'}
         />
       ) : hasFields ? (
         <FormStoreProvider>
@@ -528,10 +580,23 @@ export default function Inspector({
             onSave={onSave}
             guardDraft={guardDraft}
             overtakenEditNotice={overtakenEditNotice}
+            leaveRef={leaveRef}
+            stacked={stacked}
           />
         </FormStoreProvider>
       ) : null}
-      <div className="flex shrink-0 items-center border-t border-current/10 p-4">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-current/10 p-4">
+        {onReverse !== undefined && (
+          <Button
+            type="button"
+            variant="text"
+            onClick={() => {
+              void reverse();
+            }}
+          >
+            {reverseLabel}
+          </Button>
+        )}
         <Button
           type="button"
           variant="text"

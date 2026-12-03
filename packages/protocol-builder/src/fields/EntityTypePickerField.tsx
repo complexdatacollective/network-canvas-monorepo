@@ -1,5 +1,14 @@
 import { Pencil, Plus } from 'lucide-react';
-import { type CSSProperties, useCallback, useId, useMemo, useRef } from 'react';
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { v4 as uuid } from 'uuid';
 
 import { commonMessages } from '@codaco/app-i18n/common';
@@ -10,16 +19,19 @@ import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { useDialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
-import Icon from '@codaco/fresco-ui/Icon';
 import Node, {
   NodeColors,
   type NodeColorSequence,
 } from '@codaco/fresco-ui/Node';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+} from '@codaco/fresco-ui/Popover';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   createEntityTypeId,
   type ColorReference,
-  EdgeColorSequence,
   NodeColorSequence as NodeColorReferences,
   type StageSubject,
   resolveNodeShapeReference,
@@ -31,11 +43,11 @@ import CodebookEntityEditorDialog, {
   type CodebookEntityEditorSession,
 } from '../codebook/components/CodebookEntityEditorDialog.tsx';
 import { shapeAssetIds } from '../codebook/customShapes.ts';
+import type { EdgeRulesCodebook } from '../codebook/edgeTypeDraft.ts';
 import { useCodebookSectionDocument } from '../codebook/useCodebookVariableEdits.ts';
 import { useNodeShapeSvgs } from '../codebook/useNodeShapeSvgs.ts';
 import { READ_ONLY_MESSAGE } from '../form/readOnlyRefusal.ts';
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
-import { protocolColor } from '../protocolColor.ts';
 import {
   codebookLabel,
   DEFAULT_EDGE_COLOR,
@@ -43,8 +55,17 @@ import {
   type RuleEntityTarget,
   type RuleEntityTypeOption,
 } from '../rules/ruleCodebook.ts';
+import { draftSubjectNodeTypes } from '../sections/useStageSubject.ts';
 import { useEntityTypes, type EntityTypeSummary } from '../state/hooks.ts';
+import { useProtocolContext } from '../state/protocolContext.ts';
 import { useLatest } from '../state/useLatest.ts';
+import {
+  asEdgeColor,
+  EdgeChip,
+  type EdgeTraits,
+  UNKNOWN_EDGE_TRAITS,
+  useEdgeTraits,
+} from './EdgeTypeChip.tsx';
 
 /**
  * What the researcher is asked before a change that costs them something.
@@ -59,6 +80,12 @@ export type EntityTypeChangeConfirmation = Readonly<{
   confirmLabel: string;
 }>;
 
+/** What the researcher is told when a removal is refused, and why. */
+type EntityTypeRemovalRefusal = Readonly<{
+  title: string;
+  description: string;
+}>;
+
 /**
  * The type a confirmed change would land on.
  *
@@ -71,6 +98,8 @@ export type EntityTypeChangeTarget = Readonly<{
   entityType: RuleEntityTarget;
   typeId: string;
 }>;
+
+type OfferType = (typeId: string, codebook: EdgeRulesCodebook) => boolean;
 
 export type EntityTypePickerFieldProps = CreateFormFieldProps<
   string,
@@ -115,8 +144,34 @@ export type EntityTypePickerFieldProps = CreateFormFieldProps<
      * described: the rule is about what the protocol already collects.
      */
     allowCodebookEditing?: boolean;
+    /**
+     * Whether a type of the codebook is offered here. The type the control
+     * holds is shown whatever this answers, so a choice that no longer fits
+     * is visible rather than silently unselected.
+     *
+     * Judged against the `codebook` it is handed rather than the protocol's
+     * own, because an edge type made from inside this control is judged by
+     * it too, as the editor describes it, before it is saved.
+     */
+    offerType?: OfferType;
+    /**
+     * Why a type of the codebook cannot be chosen here, or `undefined` while
+     * it can be. A type with a reason is still shown, faded, and can be
+     * reached from the keyboard; it shows the reason in a tooltip and gives
+     * it to screen readers, and choosing it does nothing. A type made from
+     * inside this control is not saved while it has a reason.
+     *
+     * Judged against the `codebook` it is handed, for the reason `offerType`
+     * is.
+     */
+    unavailableReason?: UnavailableTypeReason;
   }
 >;
+
+type UnavailableTypeReason = (
+  typeId: string,
+  codebook: EdgeRulesCodebook,
+) => string | undefined;
 
 const asNodeColor = (color: ColorReference): NodeColorSequence =>
   NodeColors.find((candidate) => candidate === color) ?? 'node-color-seq-1';
@@ -134,8 +189,7 @@ const asEntityColor = (
   entityType: RuleEntityTarget,
 ): ColorReference =>
   entityType === 'edge'
-    ? (EdgeColorSequence.find((candidate) => candidate === color) ??
-      DEFAULT_EDGE_COLOR)
+    ? asEdgeColor(color)
     : (NodeColorReferences.find((candidate) => candidate === color) ??
       DEFAULT_NODE_COLOR);
 
@@ -242,6 +296,64 @@ const messages = defineMessages({
       'Shown when the node or edge type a researcher’s choice names has been deleted from the protocol’s codebook, so the choice has to be made again: under the chips when it is the stored choice, and in the message refusing a confirmed change whose target was deleted while the question was open.',
   },
 });
+
+/**
+ * The title of the popup over a type that cannot be chosen. The caller
+ * supplies the reason under it, because only the caller knows what limits the
+ * choice; the title says only what the limit means.
+ */
+const UNAVAILABLE_TITLES = defineMessages({
+  node: {
+    id: 'protocolBuilder.entitySelect.nodeTypeUnavailableTitle',
+    defaultMessage: 'This node type cannot be chosen here',
+    description:
+      'Title of the popup over a node type that is shown faded in a node type picker in Architect, because it cannot be chosen in this place. The reason is shown under the title. A node type is a kind of network member the study records, such as a person or a place.',
+  },
+  edge: {
+    id: 'protocolBuilder.entitySelect.edgeTypeUnavailableTitle',
+    defaultMessage: 'This edge type cannot be chosen here',
+    description:
+      'Title of the popup over an edge type that is shown faded in an edge type picker in Architect, because it cannot be chosen in this place, for example because its allowed connections do not fit the node types on the stage. The reason is shown under the title. An edge type is a kind of relationship between two network members, such as a friendship.',
+  },
+}) satisfies Record<RuleEntityTarget, MessageDescriptor>;
+
+/**
+ * The button in that popup that opens the type's editor, where the researcher
+ * can change what stops the type from being chosen.
+ */
+const UNAVAILABLE_EDIT_LABELS = defineMessages({
+  node: {
+    id: 'protocolBuilder.entitySelect.nodeTypeUnavailableEdit',
+    defaultMessage: 'Edit node type',
+    description:
+      'Button in the popup over a node type that cannot be chosen in a node type picker in Architect. It opens the editor of that node type, where the researcher can change what stops it from being chosen.',
+  },
+  edge: {
+    id: 'protocolBuilder.entitySelect.edgeTypeUnavailableEdit',
+    defaultMessage: 'Edit edge type',
+    description:
+      'Button in the popup over an edge type that cannot be chosen in an edge type picker in Architect. It opens the editor of that edge type, where the researcher can change its allowed connections or its direction.',
+  },
+}) satisfies Record<RuleEntityTarget, MessageDescriptor>;
+
+/**
+ * Read by screen readers after the reason, to say how the keyboard reaches the
+ * button above. Tab from the faded type moves into its popup.
+ */
+const UNAVAILABLE_EDIT_HINTS = defineMessages({
+  node: {
+    id: 'protocolBuilder.entitySelect.nodeTypeUnavailableEditHint',
+    defaultMessage: 'Press Tab to edit this node type.',
+    description:
+      'Read by screen readers on a node type that cannot be chosen in a node type picker in Architect, after the reason. Pressing the Tab key moves to a button that opens the editor of the node type. Tab is the name of the key on the keyboard.',
+  },
+  edge: {
+    id: 'protocolBuilder.entitySelect.edgeTypeUnavailableEditHint',
+    defaultMessage: 'Press Tab to edit this edge type.',
+    description:
+      'Read by screen readers on an edge type that cannot be chosen in an edge type picker in Architect, after the reason. Pressing the Tab key moves to a button that opens the editor of the edge type. Tab is the name of the key on the keyboard.',
+  },
+}) satisfies Record<RuleEntityTarget, MessageDescriptor>;
 
 /**
  * What a change onto a type that has since been deleted is called, written out
@@ -386,113 +498,440 @@ function useConfirmEntityTypeChange(): (
   );
 }
 
-/** Custom properties the edge chip tints itself through. */
-type EdgeChipStyle = CSSProperties & {
-  '--edge-color'?: string;
-  '--icon-tone-primary'?: string;
-  '--icon-tone-secondary'?: string;
-};
+/** A type that cannot be chosen, why, and the way to its editor if any. */
+type Unavailable = Readonly<{
+  title: string;
+  reason: string;
+  /** Offered while the codebook may be edited here. */
+  edit?: Readonly<{ label: string; hint: string; open: () => void }>;
+}>;
 
-function EdgeChip({
-  label,
-  color,
-  selected,
-}: Readonly<{ label: string; color: ColorReference; selected: boolean }>) {
-  const chipStyle: EdgeChipStyle = { '--edge-color': protocolColor(color) };
-  const iconStyle: EdgeChipStyle = {
-    '--icon-tone-primary': protocolColor(color, { dark: true }),
-    '--icon-tone-secondary': protocolColor(color),
+/** How long the pointer rests on a faded type before its popup opens. */
+const POPUP_OPEN_DELAY = 200;
+/**
+ * How long the popup stays after the pointer leaves the type or the popup, so
+ * that the pointer can cross the gap between them.
+ */
+const POPUP_CLOSE_DELAY = 300;
+
+/**
+ * Whether the popup over a type that cannot be chosen is open, from the two
+ * things that hold it open: the pointer over the type or the popup, and focus
+ * on the type's radio or inside the popup. Escape closes it until the pointer
+ * or focus comes back.
+ */
+function useUnavailablePopup() {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
+
+  const hover = (next: boolean) => {
+    clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(
+      () => setHovered(next),
+      next ? POPUP_OPEN_DELAY : POPUP_CLOSE_DELAY,
+    );
+  };
+  const close = () => {
+    clearTimeout(hoverTimer.current);
+    setHovered(false);
+    setFocused(false);
   };
 
-  return (
-    <span
-      className={cx(
-        'bg-surface-2 text-surface-2-contrast relative flex flex-row items-center rounded-full border-4 px-5 py-2.5',
-        selected ? 'border-(--edge-color)' : 'border-transparent',
-      )}
-      style={chipStyle}
-    >
-      <Icon name="links" className="me-2.5 size-6" style={iconStyle} />
-      {/* The researcher's name for the type reads in its own direction. */}
-      <span dir="auto" className="text-match-parent">
-        {label}
-      </span>
-    </span>
-  );
+  return { open: hovered || focused, hover, setFocused, close };
 }
 
 function EntityOption({
   option,
   entityType,
   groupName,
+  multiple = false,
   checked,
   disabled,
   readOnly,
+  description,
+  edgeTraits,
+  unavailable,
+  inputRef,
   onSelect,
 }: Readonly<{
   option: RuleEntityTypeOption;
   entityType: RuleEntityTarget;
-  groupName: string;
+  /** Absent for a chip that is one of several the researcher may tick. */
+  groupName?: string;
+  /** A tick box among several rather than one radio of a group. */
+  multiple?: boolean;
   checked: boolean;
   disabled: boolean;
   readOnly: boolean;
+  /** Shown under the chip, and read as the option's description. */
+  description?: string;
+  /**
+   * What an edge type's pill draws. Its `description` is read only when the
+   * option has no visible `description` of its own, which says the same.
+   */
+  edgeTraits?: EdgeTraits & Readonly<{ description?: string }>;
+  /**
+   * Why this type cannot be chosen. The option stays focusable rather than
+   * `disabled`, so that the keyboard reaches it and its popup.
+   */
+  unavailable?: Unavailable;
+  /** Given the option's input, so that an editor it opened can return there. */
+  inputRef?: (element: HTMLInputElement | null) => void;
   onSelect: () => void;
 }>) {
-  return (
+  const descriptionId = useId();
+  const edgeDescriptionId = useId();
+  const reasonId = useId();
+  const hintId = useId();
+  const popup = useUnavailablePopup();
+  const input = useRef<HTMLInputElement | null>(null);
+  const anchor = useRef<HTMLSpanElement>(null);
+  const popupElement = useRef<HTMLDivElement | null>(null);
+  const editButton = useRef<HTMLButtonElement | null>(null);
+  // Set while focus is put back on the input by the popup itself, so that it
+  // does not open the popup again on its way past.
+  const passingFocus = useRef(false);
+  // Set when Tab asks for the popup's button before the popup is drawn.
+  const focusEditWhenDrawn = useRef(false);
+
+  const edgeDescription =
+    description === undefined ? edgeTraits?.description : undefined;
+  const edit = unavailable?.edit;
+  const describedBy =
+    [
+      description === undefined ? undefined : descriptionId,
+      edgeDescription === undefined ? undefined : edgeDescriptionId,
+      unavailable === undefined ? undefined : reasonId,
+      edit === undefined ? undefined : hintId,
+    ]
+      .filter((id) => id !== undefined)
+      .join(' ') || undefined;
+  const isUnavailable = unavailable !== undefined;
+  const change = () => {
+    if (disabled || readOnly || isUnavailable) return;
+    onSelect();
+  };
+  const setInput = (element: HTMLInputElement | null) => {
+    input.current = element;
+    inputRef?.(element);
+  };
+  const returnFocusToInput = () => {
+    passingFocus.current = true;
+    input.current?.focus();
+  };
+
+  const popupProps = isUnavailable
+    ? {
+        onFocus: () => {
+          if (!passingFocus.current) popup.setFocused(true);
+        },
+        onBlur: (event: FocusEvent<HTMLInputElement>) => {
+          passingFocus.current = false;
+          if (popupElement.current?.contains(event.relatedTarget) === true) {
+            return;
+          }
+          popup.setFocused(false);
+        },
+        onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
+          if (event.key === 'Escape' && popup.open) {
+            // The popup's, not the dialog's around it: Escape closes the
+            // popup first, as it does from inside the popup.
+            event.preventDefault();
+            event.stopPropagation();
+            passingFocus.current = true;
+            popup.close();
+            return;
+          }
+          if (
+            edit === undefined ||
+            event.key !== 'Tab' ||
+            event.shiftKey ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey
+          ) {
+            return;
+          }
+          event.preventDefault();
+          if (popup.open && editButton.current !== null) {
+            editButton.current.focus();
+            return;
+          }
+          focusEditWhenDrawn.current = true;
+          passingFocus.current = false;
+          popup.setFocused(true);
+        },
+      }
+    : {};
+
+  const editKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+    if (event.shiftKey) {
+      // Back to the type the popup belongs to, which keeps it open.
+      event.preventDefault();
+      input.current?.focus();
+      return;
+    }
+    // On past the type: focus goes back to its input and Tab is left to run
+    // from there, so it lands where Tab from the type would have.
+    popup.close();
+    returnFocusToInput();
+  };
+
+  const control = (
     // A native radio inside its own label. The browser then owns the group's
     // roving arrow-key behaviour, the checked state it reports, and the
     // click-the-label affordance — none of which has to be re-implemented for
     // the chip to be the visible control.
     <label
       className={cx(
-        'inline-flex cursor-pointer rounded-full',
+        'inline-flex cursor-pointer',
+        description === undefined
+          ? 'rounded-full'
+          : cx(
+              'max-w-72 flex-col gap-2 rounded',
+              entityType === 'node'
+                ? 'items-center text-center'
+                : 'items-start',
+            ),
         (disabled || readOnly) && 'cursor-default',
+        isUnavailable && 'cursor-not-allowed',
         disabled && 'opacity-50',
         readOnly && 'opacity-70',
       )}
     >
-      <input
-        type="radio"
-        className="peer sr-only"
-        name={groupName}
-        value={option.value}
-        // The type's own name, stated on the control rather than left to be
-        // computed from the chip beside it: the chip is a drawing of a node or
-        // an edge, and what a screen reader recovers from its layers is not
-        // something this option's name should depend on.
-        aria-label={option.label}
-        checked={checked}
-        disabled={disabled}
-        aria-disabled={readOnly || undefined}
-        onChange={() => {
-          if (disabled || readOnly) return;
-          onSelect();
-        }}
-      />
+      {multiple ? (
+        <input
+          ref={setInput}
+          type="checkbox"
+          className="peer sr-only"
+          value={option.value}
+          aria-label={option.label}
+          aria-describedby={describedBy}
+          checked={checked}
+          disabled={disabled}
+          aria-disabled={readOnly || isUnavailable || undefined}
+          onChange={change}
+          {...popupProps}
+        />
+      ) : (
+        <input
+          ref={setInput}
+          type="radio"
+          className="peer sr-only"
+          name={groupName}
+          value={option.value}
+          // The type's own name, stated on the control rather than left to be
+          // computed from the chip beside it: the chip is a drawing of a node
+          // or an edge, and what a screen reader recovers from its layers is
+          // not something this option's name should depend on.
+          aria-label={option.label}
+          aria-describedby={describedBy}
+          checked={checked}
+          disabled={disabled}
+          aria-disabled={readOnly || isUnavailable || undefined}
+          onChange={change}
+          {...popupProps}
+        />
+      )}
       <span className="peer-focus-visible:outline-primary rounded-full peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4">
-        {entityType === 'edge' ? (
-          <EdgeChip
-            label={option.label}
-            color={option.color}
-            selected={checked}
-          />
-        ) : (
-          <Node
-            label={option.label}
-            color={asNodeColor(option.color)}
-            shape={option.shape}
-            size="sm"
-            selected={checked}
-            presentational
-          />
-        )}
+        {/* Faded inside the focus ring, so that the ring keeps its contrast. */}
+        <span className={cx('flex', isUnavailable && 'opacity-50')}>
+          {entityType === 'edge' ? (
+            <EdgeChip
+              label={option.label}
+              color={option.color}
+              selected={checked}
+              traits={edgeTraits ?? UNKNOWN_EDGE_TRAITS}
+            />
+          ) : (
+            <Node
+              label={option.label}
+              color={asNodeColor(option.color)}
+              shape={option.shape}
+              size="sm"
+              selected={checked}
+              presentational
+            />
+          )}
+        </span>
       </span>
+      {description !== undefined && (
+        <span id={descriptionId} className="px-2 text-sm text-current/70">
+          {description}
+        </span>
+      )}
+      {edgeDescription !== undefined && (
+        <span id={edgeDescriptionId} className="sr-only">
+          {edgeDescription}
+        </span>
+      )}
+      {unavailable !== undefined && (
+        <span id={reasonId} className="sr-only">
+          {unavailable.reason}
+        </span>
+      )}
+      {edit !== undefined && (
+        <span id={hintId} className="sr-only">
+          {edit.hint}
+        </span>
+      )}
     </label>
+  );
+
+  // The same elements whether or not the type can be chosen, so that a type
+  // whose reason goes away keeps its radio, and the focus on it.
+  return (
+    <>
+      <span
+        ref={anchor}
+        className="inline-flex rounded-full"
+        {...(isUnavailable
+          ? {
+              onPointerEnter: () => popup.hover(true),
+              onPointerLeave: () => popup.hover(false),
+            }
+          : {})}
+      >
+        {control}
+      </span>
+      {/*
+        A popover rather than a tooltip, because it can hold the button that
+        opens the type's editor. Opened and closed here rather than by a
+        trigger: the type's radio stays the control, and the popup opens on
+        hover and on focus as a tooltip would. Focus stays on the radio until
+        Tab takes it into the popup.
+      */}
+      {unavailable !== undefined && (
+        <Popover
+          open={popup.open}
+          onOpenChange={(open, event) => {
+            if (open) return;
+            if (event.reason === 'escape-key') {
+              const focusWasInside =
+                popupElement.current?.contains(document.activeElement) === true;
+              popup.close();
+              if (focusWasInside) returnFocusToInput();
+            } else if (event.reason === 'outside-press') {
+              // Arrowing onto a native radio dispatches a click on it, which
+              // is a press outside the popup that has just opened.
+              const { target } = event.event;
+              if (
+                target instanceof window.Node &&
+                anchor.current?.contains(target) === true
+              ) {
+                return;
+              }
+              popup.close();
+            }
+          }}
+        >
+          <PopoverContent
+            ref={popupElement}
+            anchor={anchor}
+            side="top"
+            spacing="sm"
+            className="max-w-72 text-sm"
+            initialFocus={false}
+            finalFocus={false}
+            onPointerEnter={() => popup.hover(true)}
+            onPointerLeave={() => popup.hover(false)}
+            onBlur={(event) => {
+              if (
+                event.relatedTarget === input.current ||
+                event.currentTarget.contains(event.relatedTarget)
+              ) {
+                return;
+              }
+              popup.setFocused(false);
+            }}
+          >
+            <PopoverTitle render={<p className="m-0 font-semibold" />}>
+              {unavailable.title}
+            </PopoverTitle>
+            <p className="m-0">{unavailable.reason}</p>
+            {edit !== undefined && (
+              <Button
+                ref={(element: HTMLButtonElement | null) => {
+                  editButton.current = element;
+                  if (element !== null && focusEditWhenDrawn.current) {
+                    focusEditWhenDrawn.current = false;
+                    // After the popup is placed, which is when it can take
+                    // focus.
+                    requestAnimationFrame(() => element.focus());
+                  }
+                }}
+                type="button"
+                color="default"
+                size="sm"
+                icon={<Pencil aria-hidden="true" />}
+                className="mt-3"
+                onKeyDown={editKeyDown}
+                onClick={() => {
+                  popup.close();
+                  edit.open();
+                }}
+              >
+                {edit.label}
+              </Button>
+            )}
+          </PopoverContent>
+        </Popover>
+      )}
+    </>
+  );
+}
+
+/** One type this control can open the editor of, and what its button says. */
+type EditableType = Readonly<{ typeId: string; label: string }>;
+
+/**
+ * The button that opens the editor of one type the control holds.
+ *
+ * Only for a type that is still there to edit. A stored id the codebook no
+ * longer describes is shown as the current choice so the researcher can see
+ * what they have to repair: there is nothing behind it for an editor to open.
+ */
+function EditEntityTypeButton({
+  entityType,
+  typeId,
+  label,
+  buttonRef,
+  onOpen,
+}: Readonly<{
+  entityType: RuleEntityTarget;
+  typeId: string;
+  label: string;
+  buttonRef: (element: HTMLButtonElement | null) => void;
+  onOpen: () => void;
+}>) {
+  const document = useCodebookSectionDocument(
+    useMemo(
+      () => ({ entity: entityType, type: typeId }) as const,
+      [entityType, typeId],
+    ),
+  );
+  if (document === undefined) return null;
+  return (
+    <Button
+      ref={buttonRef}
+      type="button"
+      color="default"
+      icon={<Pencil aria-hidden="true" />}
+      onClick={onOpen}
+    >
+      {label}
+    </Button>
   );
 }
 
 /**
- * Making a node or edge type, and changing the one this control holds.
+ * Making a node or edge type, and changing the ones this control holds.
  *
  * Inside the field rather than beside it, which is Josh's instruction and
  * Architect's own shape (`EntitySelectField` renders its create button and
@@ -516,16 +955,25 @@ function EntityOption({
  */
 function EntityTypeCodebookControls({
   entityType,
-  heldType,
+  editableTypes,
+  allowCreate = true,
   disabled,
   readOnly,
   select,
+  offerType,
+  unavailableReason,
 }: Readonly<{
   entityType: RuleEntityTarget;
-  /** The type the stage holds and the codebook still defines, if any. */
-  heldType?: string;
+  /** The types the control holds, each with an edit button of its own. */
+  editableTypes: readonly EditableType[];
+  /** Whether a new type can be made here. */
+  allowCreate?: boolean;
   disabled: boolean;
   readOnly: boolean;
+  /** See `EntityTypePickerFieldProps`; a type made here is judged by it. */
+  offerType?: OfferType;
+  /** See `EntityTypePickerFieldProps`; a type made here is judged by it. */
+  unavailableReason?: UnavailableTypeReason;
   /** The picker's own pick, with everything it asks before it lets one through. */
   select: (typeId: string) => Promise<void>;
 }>) {
@@ -533,12 +981,7 @@ function EntityTypeCodebookControls({
   const { session, openSession, closeSession, onSessionExited } =
     useDialogSession<CodebookEntityEditorSession>();
   const createTrigger = useRef<HTMLButtonElement>(null);
-  const editTrigger = useRef<HTMLButtonElement>(null);
-  const heldDocument = useCodebookSectionDocument(
-    heldType === undefined
-      ? undefined
-      : ({ entity: entityType, type: heldType } as const),
-  );
+  const editTriggers = useRef(new Map<string, HTMLButtonElement>());
 
   /*
     The triggers go when editing does, because an act nobody may start is not
@@ -548,50 +991,51 @@ function EntityTypeCodebookControls({
     itself once its save is refused. It takes `readOnly` for exactly this, and
     it is the rule the row dialogs already follow.
   */
-  const offerTriggers = !readOnly && !disabled;
+  const offerTriggers =
+    !readOnly && !disabled && (allowCreate || editableTypes.length > 0);
 
   return (
     <>
       {offerTriggers && (
         <div className="flex flex-row flex-wrap items-start gap-3">
-          <Button
-            ref={createTrigger}
-            type="button"
-            color="primary"
-            icon={<Plus aria-hidden="true" />}
-            onClick={() =>
-              openSession({
-                key: uuid(),
-                entity: entityType,
-                typeId: createEntityTypeId(),
-                mode: 'create',
-              })
-            }
-          >
-            {intl.formatMessage(createEntityLabels[entityType])}
-          </Button>
-          {/* Only for a type that is still there to edit. A stored id the
-              codebook no longer describes is shown as the current choice so
-              the researcher can see what they have to repair — there is
-              nothing behind it for an editor to open. */}
-          {heldType !== undefined && heldDocument !== undefined && (
+          {allowCreate && (
             <Button
-              ref={editTrigger}
+              ref={createTrigger}
               type="button"
-              color="default"
-              icon={<Pencil aria-hidden="true" />}
+              color="primary"
+              icon={<Plus aria-hidden="true" />}
               onClick={() =>
                 openSession({
                   key: uuid(),
                   entity: entityType,
-                  typeId: heldType,
-                  mode: 'edit',
+                  typeId: createEntityTypeId(),
+                  mode: 'create',
                 })
               }
             >
-              {intl.formatMessage(editEntityLabels[entityType])}
+              {intl.formatMessage(createEntityLabels[entityType])}
             </Button>
           )}
+          {editableTypes.map(({ typeId, label }) => (
+            <EditEntityTypeButton
+              key={typeId}
+              entityType={entityType}
+              typeId={typeId}
+              label={label}
+              buttonRef={(element) => {
+                if (element === null) editTriggers.current.delete(typeId);
+                else editTriggers.current.set(typeId, element);
+              }}
+              onOpen={() =>
+                openSession({
+                  key: uuid(),
+                  entity: entityType,
+                  typeId,
+                  mode: 'edit',
+                })
+              }
+            />
+          ))}
         </div>
       )}
       {session !== null && (
@@ -602,7 +1046,7 @@ function EntityTypeCodebookControls({
           finalFocus={() =>
             session.mode === 'create'
               ? createTrigger.current
-              : editTrigger.current
+              : (editTriggers.current.get(session.typeId) ?? null)
           }
           readOnly={readOnly}
           // The selection goes through the picker's own `select`, so it is
@@ -611,6 +1055,8 @@ function EntityTypeCodebookControls({
           // the researcher never saw arrive, which is why the editor refuses
           // every way out while its save is in flight.
           onCreated={select}
+          {...(offerType === undefined ? {} : { offerType })}
+          {...(unavailableReason === undefined ? {} : { unavailableReason })}
         />
       )}
     </>
@@ -649,6 +1095,8 @@ export default function EntityTypePickerField({
   confirmChange,
   blockChangeReason,
   allowCodebookEditing = true,
+  offerType,
+  unavailableReason,
   disabled = false,
   'readOnly': readOnlyProp = false,
   className,
@@ -782,16 +1230,62 @@ export default function EntityTypePickerField({
   const shapeSvgs = useNodeShapeSvgs(
     summaries.flatMap((summary) => shapeAssetIds(summary.customShapes)),
   );
-  const codebookOptions = useMemo(
+  const definedOptions = useMemo(
     () =>
       summaries.map((summary) => typeOption(summary, entityType, shapeSvgs)),
     [entityType, shapeSvgs, summaries],
+  );
+  const { codebook } = useProtocolContext();
+  const codebookOptions = useMemo(
+    () =>
+      offerType === undefined
+        ? definedOptions
+        : definedOptions.filter(
+            (option) =>
+              option.value === value || offerType(option.value, codebook),
+          ),
+    [codebook, definedOptions, offerType, value],
   );
 
   const isMissing =
     value !== undefined &&
     value !== '' &&
-    !codebookOptions.some((option) => option.value === value);
+    !definedOptions.some((option) => option.value === value);
+
+  const edgeTraits = useEdgeTraits();
+  const typeEditor = useDialogSession<CodebookEntityEditorSession>();
+  const optionInputs = useRef(new Map<string, HTMLInputElement>());
+  const editUnavailable = allowCodebookEditing && !disabled && !readOnly;
+  const unavailableOf = (
+    option: RuleEntityTypeOption,
+  ): { unavailable?: Unavailable } => {
+    if (isMissing && option.value === value) return {};
+    const reason = unavailableReason?.(option.value, codebook);
+    if (reason === undefined) return {};
+    const title = intl.formatMessage(UNAVAILABLE_TITLES[entityType]);
+    if (!editUnavailable) return { unavailable: { title, reason } };
+    return {
+      unavailable: {
+        title,
+        reason,
+        edit: {
+          label: intl.formatMessage(UNAVAILABLE_EDIT_LABELS[entityType]),
+          hint: intl.formatMessage(UNAVAILABLE_EDIT_HINTS[entityType]),
+          open: () =>
+            typeEditor.openSession({
+              key: uuid(),
+              entity: entityType,
+              typeId: option.value,
+              mode: 'edit',
+            }),
+        },
+      },
+    };
+  };
+  const edgeTraitsOf = (typeId: string): { edgeTraits?: EdgeTraits } =>
+    entityType !== 'edge' || (isMissing && typeId === value)
+      ? {}
+      : { edgeTraits: edgeTraits(typeId) };
 
   const options = useMemo(
     () =>
@@ -854,12 +1348,32 @@ export default function EntityTypePickerField({
                 // so it cannot be chosen again once it has been replaced.
                 disabled={disabled || (isMissing && value === option.value)}
                 readOnly={readOnly}
+                {...edgeTraitsOf(option.value)}
+                {...unavailableOf(option)}
+                inputRef={(element) => {
+                  if (element === null) {
+                    optionInputs.current.delete(option.value);
+                  } else optionInputs.current.set(option.value, element);
+                }}
                 onSelect={() => void select(option.value)}
               />
             ))}
           </div>
         )}
       </fieldset>
+      {typeEditor.session !== null && (
+        <CodebookEntityEditorDialog
+          session={typeEditor.session}
+          onClose={typeEditor.closeSession}
+          onExitComplete={typeEditor.onSessionExited}
+          finalFocus={() =>
+            typeEditor.session === null
+              ? null
+              : (optionInputs.current.get(typeEditor.session.typeId) ?? null)
+          }
+          readOnly={readOnly}
+        />
+      )}
       {isMissing && (
         <p className="text-destructive-ink text-sm">
           {intl.formatMessage(messages.missingType)}
@@ -868,15 +1382,48 @@ export default function EntityTypePickerField({
       {allowCodebookEditing && (
         <EntityTypeCodebookControls
           entityType={entityType}
-          {...(value === undefined || value === '' || isMissing
-            ? {}
-            : { heldType: value })}
+          editableTypes={
+            value === undefined || value === '' || isMissing
+              ? []
+              : [
+                  {
+                    typeId: value,
+                    label: intl.formatMessage(editEntityLabels[entityType]),
+                  },
+                ]
+          }
           disabled={disabled}
           readOnly={readOnly}
           select={select}
+          {...(offerType === undefined ? {} : { offerType })}
+          {...(unavailableReason === undefined ? {} : { unavailableReason })}
         />
       )}
     </div>
+  );
+}
+
+/**
+ * One node type drawn as its chip, for a place that shows a type without
+ * offering it as a choice. Nothing for a type that the codebook does not have.
+ */
+export function NodeTypeChip({
+  typeId,
+  size = 'sm',
+}: Readonly<{ typeId: string; size?: 'xs' | 'sm' }>) {
+  const summaries = useEntityTypes('node');
+  const summary = summaries.find((candidate) => candidate.id === typeId);
+  const shapeSvgs = useNodeShapeSvgs(shapeAssetIds(summary?.customShapes));
+  if (summary === undefined) return null;
+  const option = typeOption(summary, 'node', shapeSvgs);
+  return (
+    <Node
+      label={option.label}
+      color={asNodeColor(option.color)}
+      shape={option.shape}
+      size={size}
+      presentational
+    />
   );
 }
 
@@ -886,7 +1433,7 @@ export default function EntityTypePickerField({
  * An ego subject carries no type, so it has nothing for this control to pick;
  * a stage whose subject is ego says so by having no subject section at all.
  */
-export type EntitySubject = Extract<StageSubject, { type: string }>;
+export type EntitySubject = Exclude<StageSubject, { entity: 'ego' }>;
 
 /**
  * The subject a picked type stands for, or nothing at all.
@@ -897,7 +1444,7 @@ export type EntitySubject = Extract<StageSubject, { type: string }>;
  *
  * A picker that hands back nothing leaves the stage with NO subject, never
  * with a subject whose type is empty. The schema has one spelling for absent —
- * the key is not there — and `{entity: 'node', type: ''}` is a configured
+ * the key is not there — and `{entity: 'node', types: ['']}` is a configured
  * subject pointing at a type that does not exist, which every section reading
  * the subject would believe in.
  */
@@ -907,8 +1454,276 @@ export function entitySubject(
 ): EntitySubject | undefined {
   if (typeId === undefined || typeId === '') return undefined;
   return entityType === 'node'
-    ? { entity: 'node', type: typeId }
+    ? { entity: 'node', types: [typeId] }
     : { entity: 'edge', type: typeId };
+}
+
+/**
+ * The one type a subject names, for a picker of `entityType` that offers one.
+ * A node subject listing several types names none, and neither does a
+ * subject of the other entity.
+ */
+function pickedSubjectType(
+  entityType: EntitySubject['entity'],
+  subject: EntitySubject | undefined,
+): string | undefined {
+  if (entityType === 'edge') {
+    return subject?.entity === 'edge' ? subject.type : undefined;
+  }
+  // The value is the stage draft's, which a draft saved before it was
+  // checked can hold in any shape.
+  const types = draftSubjectNodeTypes(subject);
+  return types?.length === 1 ? types[0] : undefined;
+}
+
+/**
+ * The node types a stage that may show several is about, in the order they
+ * were ticked.
+ *
+ * A tick box per type rather than a radio: adding a type keeps everything
+ * the stage already says about the others, so it asks nothing, and removing
+ * one asks first only when the stage describes that type (`confirmRemoval`).
+ * The first type of a stage that has none is the change a single-type picker
+ * makes, and asks what it asks (`confirmChange`). Removing the last type
+ * costs what that change costs, but asks in words of its own
+ * (`confirmLastRemoval`), since no other type is being chosen.
+ */
+function NodeTypesPicker({
+  id,
+  name,
+  types,
+  onChange,
+  onBlur,
+  onFocus,
+  confirmChange,
+  confirmRemoval,
+  confirmLastRemoval,
+  refuseRemoval,
+  blockChangeReason,
+  offerType,
+  unavailableReason,
+  allowCreate = true,
+  disabled,
+  readOnly: readOnlyProp,
+  className,
+  ariaDescribedBy,
+  ariaInvalid,
+  ariaLabelledBy,
+}: Readonly<{
+  id?: string;
+  name?: string;
+  types: readonly string[];
+  /** See `EntityTypePickerFieldProps`. A ticked type is shown whatever it answers. */
+  offerType?: OfferType;
+  /** See `NodeTypeListPickerFieldProps`. */
+  unavailableReason?: (typeId: string) => string | undefined;
+  /** Whether a new node type can be made here. */
+  allowCreate?: boolean;
+  onChange: (types: readonly string[]) => void;
+  onBlur?: EntitySubjectPickerFieldProps['onBlur'];
+  onFocus?: EntitySubjectPickerFieldProps['onFocus'];
+  confirmChange?: () => EntityTypeChangeConfirmation | undefined;
+  confirmRemoval?: (typeId: string) => EntityTypeChangeConfirmation | undefined;
+  confirmLastRemoval?: () => EntityTypeChangeConfirmation | undefined;
+  refuseRemoval?: (
+    typeId: string,
+    remaining: readonly string[],
+  ) => EntityTypeRemovalRefusal | undefined;
+  blockChangeReason?: string;
+  disabled: boolean;
+  readOnly: boolean;
+  className?: string;
+  ariaDescribedBy?: string;
+  ariaInvalid?: boolean;
+  ariaLabelledBy?: string;
+}>) {
+  const { readOnly: sessionReadOnly } = useStageEditorForm();
+  const intl = useAppIntl();
+  const { confirm, openDialog } = useDialog();
+  const refuseUneditableChange = useRefuseUneditableChange();
+  const readOnly = readOnlyProp || sessionReadOnly;
+  const live = useLatest({ types, readOnly, disabled, blockChangeReason });
+
+  const summaries = useEntityTypes('node');
+  const shapeSvgs = useNodeShapeSvgs(
+    summaries.flatMap((summary) => shapeAssetIds(summary.customShapes)),
+  );
+  const { codebook } = useProtocolContext();
+  const definedOptions = useMemo(
+    () =>
+      summaries
+        .map((summary) => typeOption(summary, 'node', shapeSvgs))
+        .filter(
+          (option) =>
+            offerType === undefined ||
+            types.includes(option.value) ||
+            offerType(option.value, codebook),
+        ),
+    [codebook, offerType, shapeSvgs, summaries, types],
+  );
+  const missing = types.filter(
+    (type) => !definedOptions.some((option) => option.value === type),
+  );
+  const options = [
+    ...definedOptions,
+    ...missing.map((type) => ({
+      value: type,
+      label: intl.formatMessage(messages.missingOptionLabel, { typeId: type }),
+      color: DEFAULT_NODE_COLOR,
+    })),
+  ];
+
+  const refuseBlockedChange = (): boolean => {
+    const { blockChangeReason: reason, types: current } = live();
+    if (reason === undefined || current.length === 0) return false;
+    void openDialog({
+      type: 'acknowledge',
+      intent: 'warning',
+      title: intl.formatMessage(BLOCKED_TITLES.node),
+      description: reason,
+      actions: {
+        primary: {
+          label: intl.formatMessage(commonMessages.continue),
+          value: true,
+        },
+      },
+    });
+    return true;
+  };
+
+  // Asked, and the answer judged, against the stage as it stands when the
+  // question is answered.
+  const askFirst = async (
+    question: EntityTypeChangeConfirmation | undefined,
+  ): Promise<boolean> => {
+    if (question === undefined) return true;
+    const confirmed = await confirm({
+      title: question.title,
+      description: question.description,
+      confirmLabel: question.confirmLabel,
+      intent: 'warning',
+      onConfirm: () => undefined,
+    });
+    if (confirmed !== true) return false;
+    const latest = live();
+    return !refuseUneditableChange(latest.readOnly || latest.disabled);
+  };
+
+  const add = async (typeId: string): Promise<void> => {
+    if (refuseBlockedChange()) return;
+    if (live().types.length === 0 && !(await askFirst(confirmChange?.()))) {
+      return;
+    }
+    const current = live().types;
+    if (!current.includes(typeId)) onChange([...current, typeId]);
+  };
+
+  const refuseNeededType = (typeId: string): boolean => {
+    const current = live().types;
+    if (current.length <= 1) return false;
+    const refusal = refuseRemoval?.(
+      typeId,
+      current.filter((type) => type !== typeId),
+    );
+    if (refusal === undefined) return false;
+    void openDialog({
+      type: 'acknowledge',
+      intent: 'warning',
+      title: refusal.title,
+      description: refusal.description,
+      actions: {
+        primary: {
+          label: intl.formatMessage(commonMessages.continue),
+          value: true,
+        },
+      },
+    });
+    return true;
+  };
+
+  const remove = async (typeId: string): Promise<void> => {
+    if (refuseBlockedChange()) return;
+    if (refuseNeededType(typeId)) return;
+    const question =
+      live().types.length === 1
+        ? confirmLastRemoval?.()
+        : confirmRemoval?.(typeId);
+    if (!(await askFirst(question))) return;
+    onChange(live().types.filter((type) => type !== typeId));
+  };
+
+  return (
+    <div
+      data-name={name}
+      onBlur={onBlur}
+      onFocus={onFocus}
+      className={cx('flex w-full flex-col items-start gap-4', className)}
+    >
+      {/*
+        A `<fieldset>` is `role="group"`, which allows neither `aria-readonly`
+        nor `aria-required`: each tick box carries the read-only state, and
+        the field's required marker and description say the answer is needed.
+      */}
+      <fieldset
+        id={id}
+        aria-label={
+          ariaLabelledBy === undefined ? GROUP_LABELS.node : undefined
+        }
+        aria-labelledby={ariaLabelledBy}
+        aria-describedby={ariaDescribedBy}
+        aria-invalid={ariaInvalid}
+        disabled={disabled}
+        className={cx(
+          'bg-input text-input-contrast flex w-full min-w-0 flex-col items-start rounded border-2 p-4',
+          ariaInvalid === true && 'border-destructive',
+          disabled && 'opacity-50',
+        )}
+      >
+        {options.length === 0 ? (
+          <p className="w-full py-6 text-center text-sm text-current/70 italic">
+            {intl.formatMessage(EMPTY_MESSAGES.node)}
+          </p>
+        ) : (
+          <div className="flex flex-row flex-wrap justify-start gap-3">
+            {options.map((option) => {
+              const checked = types.includes(option.value);
+              const reason = unavailableReason?.(option.value);
+              return (
+                <EntityOption
+                  key={option.value}
+                  option={option}
+                  entityType="node"
+                  multiple
+                  checked={checked}
+                  // A ticked type stays free to untick, whatever its reason.
+                  disabled={disabled || (reason !== undefined && !checked)}
+                  readOnly={readOnly}
+                  {...(reason === undefined ? {} : { description: reason })}
+                  onSelect={() =>
+                    void (checked ? remove(option.value) : add(option.value))
+                  }
+                />
+              );
+            })}
+          </div>
+        )}
+      </fieldset>
+      {missing.length > 0 && (
+        <p className="text-destructive-ink text-sm">
+          {intl.formatMessage(messages.missingType)}
+        </p>
+      )}
+      <EntityTypeCodebookControls
+        entityType="node"
+        editableTypes={[]}
+        allowCreate={allowCreate}
+        disabled={disabled}
+        readOnly={readOnly}
+        {...(offerType === undefined ? {} : { offerType })}
+        select={add}
+      />
+    </div>
+  );
 }
 
 export type EntitySubjectPickerFieldProps = CreateFormFieldProps<
@@ -920,13 +1735,44 @@ export type EntitySubjectPickerFieldProps = CreateFormFieldProps<
     confirmChange?: () => EntityTypeChangeConfirmation | undefined;
     /** See `EntityTypePickerFieldProps`. */
     blockChangeReason?: string;
+    /** See `EntityTypePickerFieldProps`. Not asked of several ticked types. */
+    offerType?: OfferType;
+    /** See `EntityTypePickerFieldProps`. Not asked of several ticked types. */
+    unavailableReason?: UnavailableTypeReason;
+    /**
+     * Several node types may be ticked, for a stage that can show more than
+     * one. Only a node subject lists several.
+     */
+    multiple?: boolean;
+    /**
+     * What to ask before one of several ticked types is removed, or
+     * `undefined` to remove it without asking.
+     */
+    confirmRemoval?: (
+      typeId: string,
+    ) => EntityTypeChangeConfirmation | undefined;
+    /**
+     * What to ask before the last ticked type is removed, which resets the
+     * stage, or `undefined` to remove it without asking.
+     */
+    confirmLastRemoval?: () => EntityTypeChangeConfirmation | undefined;
+    /**
+     * Why one of several ticked types may not be removed, given the types
+     * that would be left, or `undefined` while it may. Asked before
+     * `confirmRemoval`.
+     */
+    refuseRemoval?: (
+      typeId: string,
+      remaining: readonly string[],
+    ) => EntityTypeRemovalRefusal | undefined;
   }
 >;
 
 /**
  * A stage's `subject`, picked from the protocol's own codebook.
  *
- * The schema stores the subject as `{entity, type}` while the picker speaks
+ * The schema stores a node subject as `{entity, types}` and an edge subject
+ * as `{entity, type}`, while the picker speaks
  * bare type ids, and the Fresco form store has no `format`/`parse` seam of its
  * own — so this is where the two are bridged, once, rather than in every
  * section that owns a subject.
@@ -935,14 +1781,95 @@ export function EntitySubjectPickerField({
   value,
   onChange,
   entityType,
+  multiple = false,
+  confirmRemoval,
+  confirmLastRemoval,
+  refuseRemoval,
   ...props
 }: EntitySubjectPickerFieldProps) {
+  if (multiple && entityType === 'node') {
+    return (
+      <NodeTypesPicker
+        {...(props.id === undefined ? {} : { id: props.id })}
+        {...(props.name === undefined ? {} : { name: props.name })}
+        types={draftSubjectNodeTypes(value) ?? []}
+        onChange={(types) =>
+          onChange?.(
+            types.length === 0
+              ? undefined
+              : { entity: 'node', types: [...types] },
+          )
+        }
+        onBlur={props.onBlur}
+        onFocus={props.onFocus}
+        confirmChange={props.confirmChange}
+        confirmRemoval={confirmRemoval}
+        confirmLastRemoval={confirmLastRemoval}
+        refuseRemoval={refuseRemoval}
+        blockChangeReason={props.blockChangeReason}
+        disabled={props.disabled ?? false}
+        readOnly={props.readOnly ?? false}
+        className={props.className}
+        ariaDescribedBy={props['aria-describedby']}
+        ariaInvalid={props['aria-invalid'] === true}
+        ariaLabelledBy={props['aria-labelledby']}
+      />
+    );
+  }
   return (
     <EntityTypePickerField
       {...props}
       entityType={entityType}
-      value={value?.type}
+      value={pickedSubjectType(entityType, value)}
       onChange={(nextType) => onChange?.(entitySubject(entityType, nextType))}
+    />
+  );
+}
+
+export type NodeTypeListPickerFieldProps = CreateFormFieldProps<
+  string[],
+  'div',
+  {
+    /** See `EntityTypePickerFieldProps`. A ticked type is shown whatever it answers. */
+    offerType?: OfferType;
+    /**
+     * Why a type that is offered cannot be ticked, shown under it, or
+     * `undefined` while it can be.
+     */
+    unavailableReason?: (typeId: string) => string | undefined;
+  }
+>;
+
+/**
+ * Several node types, ticked from among those that `offerType` offers, for a
+ * setting that names some of a stage's node types rather than the stage's
+ * subject. No type can be made or edited here, because the types on offer
+ * are the stage's own.
+ */
+export function NodeTypeListPickerField({
+  value,
+  onChange,
+  offerType,
+  unavailableReason,
+  ...props
+}: NodeTypeListPickerFieldProps) {
+  return (
+    <NodeTypesPicker
+      {...(props.id === undefined ? {} : { id: props.id })}
+      {...(props.name === undefined ? {} : { name: props.name })}
+      types={value ?? []}
+      onChange={(types) => onChange?.([...types])}
+      onBlur={props.onBlur}
+      onFocus={props.onFocus}
+      {...(offerType === undefined ? {} : { offerType })}
+      {...(unavailableReason === undefined ? {} : { unavailableReason })}
+      allowCreate={false}
+      disabled={props.disabled ?? false}
+      readOnly={props.readOnly ?? false}
+      className={props.className}
+      ariaDescribedBy={props['aria-describedby']}
+      ariaInvalid={props['aria-invalid'] === true}
+      ariaLabelledBy={props['aria-labelledby']}
     />
   );
 }

@@ -10,8 +10,7 @@
   - toolbar "Presets":
     - group "Preset navigation":
       - button "Previous preset" [disabled]
-      - button "bleakly custody" [expanded]
-      - dialog
+      - button "bleakly custody" [disabled]
       - button "Next preset" [disabled]
   - status
   - toolbar "Layout and drawing tools":

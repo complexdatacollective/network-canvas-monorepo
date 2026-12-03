@@ -27,6 +27,7 @@ import { writeInto } from '../../../__tests__/writeInto.ts';
 import TieStrengthCensusPromptsSection from '../TieStrengthCensusPromptsSection.tsx';
 
 const PERSON = fixtureTypeId('node', 'person');
+const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 const KNOWS = fixtureTypeId('edge', 'knows');
 const CLOSENESS = fixtureVariableId(
   { entity: 'edge', typeName: 'knows' },
@@ -497,6 +498,7 @@ describe('the questions a tie-strength census asks about a pair', () => {
       id: expect.any(String) as unknown as string,
       text: { 'en-US': 'How much trust?' },
       createEdge: KNOWS,
+      nodeTypes: [PERSON],
       edgeVariable: CLOSENESS,
       negativeLabel: { 'en-US': 'Not at all' },
     });
@@ -521,9 +523,7 @@ describe('the questions a tie-strength census asks about a pair', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
 
-    await harness.roundTrip({
-      unowned: ['subject'],
-    });
+    await harness.roundTrip();
   });
 });
 
@@ -532,6 +532,141 @@ describe('the questions a tie-strength census asks about a pair', () => {
  * each is held with the prompt before the prompt is pointed at it, reaching the
  * codebook with the stage's save.
  */
+/**
+ * A Tie-Strength Census asks about the same pairs of nodes as a Dyad Census,
+ * so its prompt dialog shows the same diagram and refuses the same edge types.
+ */
+describe('the pairs that a tie-strength census prompt asks about', () => {
+  /** `knows`, with allowed connections that include no pair of people. */
+  const knowsOnlyBetweenFamilyMembers = (harness: StageEditorHarness) => {
+    const knows = harness.hostCodebook().edge?.[KNOWS];
+    if (knows === undefined) throw new Error('The fixture has no knows type.');
+    return {
+      ...knows,
+      endpointRules: [{ sourceType: FAMILY_MEMBER, targetType: FAMILY_MEMBER }],
+    };
+  };
+
+  it('shows the pairs that the edge type asks about', async () => {
+    const harness = renderStageEditor(openSection());
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Edit prompt' }),
+    );
+    await screen.findByRole('radio', { name: 'knows' });
+
+    const edgeGroup = within(
+      screen.getByRole('region', { name: 'Edge creation' }),
+    );
+    expect(
+      within(
+        edgeGroup.getByRole('list', {
+          name: 'Pairs that the participant is asked about',
+        }),
+      ).getByText('Each pair of nodes of type person is asked about once.'),
+    ).toBeInTheDocument();
+  });
+
+  it('draws the pairs that a prompt asks about in the list of prompts', async () => {
+    renderStageEditor(openSection());
+
+    expect(
+      await screen.findByText(
+        'Each pair of nodes of type person is asked about once.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('knows')).toHaveLength(1);
+    expect(screen.getAllByText('person')).toHaveLength(2);
+  });
+
+  it('refuses an edge type whose allowed connections change to include no pair of the prompt’s node types', async () => {
+    const harness = renderStageEditor(openSection());
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Edit prompt' }),
+    );
+    await screen.findByRole('radio', { name: 'knows' });
+
+    harness.receiveCodebookUpdate({
+      edge: {
+        [KNOWS]: knowsOnlyBetweenFamilyMembers(harness),
+      },
+    });
+    expect(
+      await screen.findByText(
+        'A pair of nodes of type person is not asked about, because the allowed connections of knows do not include this pair of node types.',
+      ),
+    ).toBeInTheDocument();
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText(
+        'The edge type knows cannot connect two nodes of type person, so the participant would not be asked about any pair of nodes. Choose another edge type, change the node types of this prompt, or change the allowed connections of knows.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('shows every edge type in the codebook, and says why one that cannot connect the prompt’s node types cannot be chosen', async () => {
+    const harness = renderStageEditor(openSection());
+    harness.receiveCodebookUpdate({
+      edge: {
+        [KNOWS]: knowsOnlyBetweenFamilyMembers(harness),
+      },
+    });
+
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+
+    expect(
+      await screen.findByRole('radio', { name: 'lives_with' }),
+    ).toHaveAccessibleDescription(
+      'Undirected. Allowed connections: between family member and family member. Its allowed connections do not include an edge between two nodes of type person. Press Tab to edit this edge type.',
+    );
+    expect(screen.getByRole('radio', { name: 'knows' })).toBeInTheDocument();
+  });
+});
+
+const nodeTypesField = () =>
+  within(screen.getByRole('group', { name: 'Node types' }));
+
+describe('the node types of a tie-strength census prompt', () => {
+  it('start as the types of the previous prompt, offered from every node type in the codebook', async () => {
+    const harness = renderStageEditor(openSection());
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+    await screen.findByRole('radio', { name: 'knows' });
+
+    expect(
+      nodeTypesField().getByRole('checkbox', { name: 'person' }),
+    ).toBeChecked();
+    expect(
+      nodeTypesField().getByRole('checkbox', { name: 'family member' }),
+    ).not.toBeChecked();
+  });
+
+  it('cannot include a node type that the edge type cannot connect, and say why', async () => {
+    const harness = renderStageEditor(openSection());
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new prompt' }),
+    );
+    const person = nodeTypesField().getByRole('checkbox', { name: 'person' });
+    // With person ticked, lives_with cannot be chosen, so person is unticked
+    // first.
+    await harness.user.click(person);
+    await harness.user.click(
+      await screen.findByRole('radio', { name: 'lives_with' }),
+    );
+
+    await waitFor(() =>
+      expect(person).toHaveAccessibleDescription(
+        'An edge of type lives_with cannot connect this node type to any node type.',
+      ),
+    );
+    expect(person).toBeDisabled();
+  });
+});
+
 describe('creating a scale from inside a tie-strength prompt', () => {
   /**
    * The scale hangs off the connection, so it is created on the CONNECTION

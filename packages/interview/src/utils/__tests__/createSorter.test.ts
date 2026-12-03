@@ -1388,7 +1388,6 @@ describe('processProtocolSortRule', () => {
         ],
       },
       [SCALE]: { type: 'scalar', name: 'scale' },
-      [LAYOUT]: { type: 'layout', name: 'layout' },
     };
 
     it('ignores fifo (*) rules', () => {
@@ -1741,5 +1740,131 @@ describe('alphabetical order follows the locale it is given', () => {
   it('puts ö after z in Swedish and between a and z in German', () => {
     expect(order('sv')).toEqual(['a', 'z', 'ö']);
     expect(order('de')).toEqual(['a', 'ö', 'z']);
+  });
+});
+
+describe('Order rules', () => {
+  const sortByOrder = (
+    items: Record<string, unknown>[],
+    hierarchy: (string | number)[],
+  ) =>
+    createSorter([{ property: 'value', type: 'order', hierarchy }])(items).map(
+      (item) => item.id,
+    );
+
+  it('puts scalar values in the order listed, then unlisted and missing values', () => {
+    const items = [
+      { id: 'two', value: 2 },
+      { id: 'missing' },
+      { id: 'one', value: 1 },
+      { id: 'null', value: null },
+      { id: 'three', value: 3 },
+    ];
+    expect(sortByOrder(items, [3, 1])).toEqual([
+      'three',
+      'one',
+      'two',
+      'missing',
+      'null',
+    ]);
+  });
+
+  it('compares values as text', () => {
+    const items = [
+      { id: 'number', value: 1 },
+      { id: 'text', value: '2' },
+    ];
+    expect(sortByOrder(items, ['2', '1'])).toEqual(['text', 'number']);
+    expect(sortByOrder(items, [1, 2])).toEqual(['number', 'text']);
+  });
+
+  it('ranks a selection of values by its best-ranked listed value', () => {
+    const items = [
+      { id: 'unlisted', value: ['green'] },
+      { id: 'red', value: ['red'] },
+      { id: 'empty', value: [] },
+      { id: 'red-and-blue', value: ['red', 'green', 'blue'] },
+      { id: 'blue', value: ['blue'] },
+    ];
+    expect(sortByOrder(items, ['blue', 'red'])).toEqual([
+      'red-and-blue',
+      'blue',
+      'red',
+      'unlisted',
+      'empty',
+    ]);
+  });
+});
+
+describe('Rules limited to a node type', () => {
+  const items = [
+    { id: 'zoe', type: 'person', name: 'Zoe' },
+    { id: 'park', type: 'place', name: 'Park' },
+    { id: 'amir', type: 'person', name: 'Amir' },
+    { id: 'cafe', type: 'place', name: 'Cafe' },
+  ];
+
+  it('sorts only the nodes of its type, before every other node, in either direction', () => {
+    const sortedIds = (direction: 'asc' | 'desc') =>
+      createSorter([
+        { property: 'name', type: 'string', direction, nodeType: 'place' },
+      ])(items).map((item) => item.id);
+    expect(sortedIds('asc')).toEqual(['cafe', 'park', 'zoe', 'amir']);
+    expect(sortedIds('desc')).toEqual(['park', 'cafe', 'zoe', 'amir']);
+  });
+
+  it('leaves the other nodes to the later rules', () => {
+    expect(
+      createSorter([
+        {
+          property: 'name',
+          type: 'string',
+          direction: 'asc',
+          nodeType: 'place',
+        },
+        {
+          property: 'name',
+          type: 'string',
+          direction: 'asc',
+          nodeType: 'person',
+        },
+      ])(items).map((item) => item.id),
+    ).toEqual(['cafe', 'park', 'amir', 'zoe']);
+  });
+});
+
+describe('processProtocolSortRule with an order of values', () => {
+  const codebookVariables: EntityDefinition['variables'] = {
+    [CATEGORY]: {
+      type: 'categorical',
+      name: 'category',
+      component: 'CheckboxGroup',
+      options: [
+        { id: testId('order option a'), label: { en: 'A' }, value: 'a' },
+        { id: testId('order option b'), label: { en: 'B' }, value: 'b' },
+      ],
+    },
+  };
+
+  it('sorts by the order the rule gives, not the order of the options', () => {
+    expect(
+      processProtocolSortRule(codebookVariables)({
+        property: CATEGORY,
+        order: ['b', 'a'],
+      }),
+    ).toEqual({
+      property: [entityAttributesProperty, CATEGORY],
+      type: 'order',
+      hierarchy: ['b', 'a'],
+    });
+  });
+
+  it('leaves the property as it is when it is not in the codebook', () => {
+    expect(
+      processProtocolSortRule(codebookVariables)({
+        property: NAME,
+        order: ['b'],
+      }),
+    ).toEqual({ property: NAME, type: 'order', hierarchy: ['b'] });
   });
 });

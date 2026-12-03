@@ -3,7 +3,6 @@
 import {
   Link as EdgeIcon,
   MousePointer2 as SelectIcon,
-  Plus as AddNodeIcon,
   Redo2 as RedoIcon,
   Shapes as GroupsIcon,
   Sparkles as AutoLayoutIcon,
@@ -15,8 +14,6 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
 } from '@codaco/fresco-ui/DropdownMenu';
-import type { ValidationPropsCatalogue } from '@codaco/fresco-ui/form/Field/types';
-import type { ValidationContext } from '@codaco/fresco-ui/form/store/types';
 import {
   SegmentedToolbar,
   ToolbarGroup,
@@ -26,12 +23,11 @@ import {
   ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
 
-import PassphraseNotice from '../Anonymisation/PassphraseNotice';
-import AddNodeInput from './AddNodeInput';
 import GroupPicker, {
   type ActiveGroup,
   type GroupVariable,
 } from './GroupPicker';
+import NodeEntryAddTool, { type NodeEntryTool } from './NodeEntryAddTool';
 import {
   type ComposerStoreApi,
   type ComposerTool,
@@ -52,7 +48,6 @@ type EdgeEntry = {
  */
 export type ComposerToolWords = Readonly<{
   addNamePlaceholder: string;
-  addPerson: string;
   automaticLayout: string;
   drawConnection: string;
   groups: string;
@@ -63,17 +58,9 @@ type ToolPaletteProps = {
   undoStore: UndoStoreApi;
   edges: EdgeEntry[];
   words: ComposerToolWords;
-  /** Codebook variable the quick-add name is written to. */
-  quickAddTargetVariable: string;
-  onAddNode: (name: string) => Promise<boolean>;
-  /**
-   * The name would be stored encrypted and the interview's key is not in
-   * force, so the add-node field opens on an explanation instead.
-   */
-  addNodeLocked: boolean;
-  /** Validation props derived from quickAddTargetVariable's codebook definition. */
-  quickAddValidationProps?: Partial<ValidationPropsCatalogue>;
-  quickAddValidationContext?: ValidationContext;
+  /** The stage's node entries, one add-node button each, in entry order. */
+  nodeEntries: readonly NodeEntryTool[];
+  onAddNode: (entryId: string, name: string) => Promise<boolean>;
   /** Categorical variable configured for convex-hull groups (null = no tool). */
   groupVariable: GroupVariable | null;
   activeGroup: ActiveGroup | null;
@@ -123,11 +110,8 @@ export default function ToolPalette({
   undoStore,
   edges,
   words,
-  quickAddTargetVariable,
+  nodeEntries,
   onAddNode,
-  addNodeLocked,
-  quickAddValidationProps,
-  quickAddValidationContext,
   groupVariable,
   activeGroup,
   onSelectGroup,
@@ -155,7 +139,8 @@ export default function ToolPalette({
     if (!addingName) setActiveTool(tool);
   };
 
-  const addNodeOpen = activeTool.kind === 'addNode';
+  const addingEntryId =
+    activeTool.kind === 'addNode' ? activeTool.entryId : undefined;
 
   const activeEdgeType =
     activeTool.kind === 'edge' ? activeTool.edgeType : undefined;
@@ -196,35 +181,27 @@ export default function ToolPalette({
           onPressedChange={() => chooseTool({ kind: 'select' })}
         />
 
-        {/* Adding a node opens a name field next to this button. Closing the
-            popover returns to select mode. */}
-        <ToolbarPopover
-          open={addNodeOpen}
-          onOpenChange={(open) => {
-            if (addingName) return;
-            setActiveTool(open ? { kind: 'addNode' } : { kind: 'select' });
-          }}
-          trigger={
-            <ToolbarIconButton
-              aria-label={words.addPerson}
-              aria-pressed={activeTool.kind === 'addNode'}
-              icon={<AddNodeIcon />}
-            />
-          }
-        >
-          {addNodeLocked ? (
-            <PassphraseNotice status="locked" className="w-72" />
-          ) : (
-            <AddNodeInput
-              placeholder={words.addNamePlaceholder}
-              targetVariable={quickAddTargetVariable}
-              onCreate={onAddNode}
-              onAddingChange={setAddingName}
-              validationContext={quickAddValidationContext}
-              {...quickAddValidationProps}
-            />
-          )}
-        </ToolbarPopover>
+        {/* Adding a node opens a name field next to its entry's button.
+            Closing the popover returns to select mode. */}
+        {nodeEntries.map((entry) => (
+          <NodeEntryAddTool
+            key={entry.id}
+            entry={entry}
+            showsNodeType={nodeEntries.length > 1}
+            placeholder={words.addNamePlaceholder}
+            open={addingEntryId === entry.id}
+            onOpenChange={(open) => {
+              if (addingName) return;
+              setActiveTool(
+                open
+                  ? { kind: 'addNode', entryId: entry.id }
+                  : { kind: 'select' },
+              );
+            }}
+            onCreate={(name) => onAddNode(entry.id, name)}
+            onAddingChange={setAddingName}
+          />
+        ))}
 
         {/* One edge button opens a menu instead of crowding the toolbar with
             identical link icons. */}

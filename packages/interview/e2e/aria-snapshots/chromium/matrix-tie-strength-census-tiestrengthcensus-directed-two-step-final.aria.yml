@@ -1,0 +1,18 @@
+- main:
+  - text: Ada and Grace
+  - button "Ada"
+  - button "Grace"
+  - status:
+    - heading "How close are these two people?" [level=2]
+  - listbox "Ada and Grace How close are these two people?":
+    - option "Weak"
+    - option "Moderate"
+    - option "Strong"
+    - option "Not close"
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step"
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

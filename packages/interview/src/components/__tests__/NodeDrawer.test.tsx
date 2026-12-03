@@ -41,10 +41,12 @@ vi.mock('../../interfaces/Sociogram/DrawerNode', () => ({
   default: ({
     node,
     selected,
+    disabled,
     onLayoutAnimationComplete,
   }: {
     node: NcNode;
     selected?: boolean;
+    disabled?: boolean;
     onLayoutAnimationComplete?: () => void;
   }) => {
     if (onLayoutAnimationComplete) {
@@ -54,6 +56,7 @@ vi.mock('../../interfaces/Sociogram/DrawerNode', () => ({
       <span
         data-testid={`drawer-node-${node[entityPrimaryKeyProperty]}`}
         data-node-selected={selected || undefined}
+        data-node-disabled={disabled || undefined}
       />
     );
   },
@@ -121,6 +124,40 @@ function renderDrawer(props: Partial<React.ComponentProps<typeof NodeDrawer>>) {
 }
 
 describe('NodeDrawer', () => {
+  it('disables every person when nodesDisabled is set', () => {
+    renderDrawer({
+      nodes: ['a', 'b'].map((id) => ({
+        [entityPrimaryKeyProperty]: id,
+        [entityAttributesProperty]: {},
+        type: PERSON,
+      })),
+      nodesDisabled: true,
+    });
+
+    expect(screen.getByTestId('drawer-node-a')).toHaveAttribute(
+      'data-node-disabled',
+    );
+    expect(screen.getByTestId('drawer-node-b')).toHaveAttribute(
+      'data-node-disabled',
+    );
+  });
+
+  it('disables no one by default', () => {
+    renderDrawer({
+      nodes: [
+        {
+          [entityPrimaryKeyProperty]: 'a',
+          [entityAttributesProperty]: {},
+          type: PERSON,
+        },
+      ],
+    });
+
+    expect(screen.getByTestId('drawer-node-a')).not.toHaveAttribute(
+      'data-node-disabled',
+    );
+  });
+
   it('names how many people are in the drawer without showing a count', () => {
     renderDrawer({
       nodes: ['a', 'b', 'c'].map((id) => ({

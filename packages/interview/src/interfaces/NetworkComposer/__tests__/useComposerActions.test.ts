@@ -23,6 +23,12 @@ const QUICK_ADD_VAR = testVariableId('var-quick-add');
 const LAYOUT_VAR = testVariableId('var-layout');
 const GROUP_VAR = testVariableId('var-group');
 const NODE_TYPE = testTypeId('person');
+// What a person of the stage's only node entry is made from.
+const PERSON = {
+  type: NODE_TYPE,
+  quickAdd: QUICK_ADD_VAR,
+  useEncryption: false,
+};
 const EDGE_TYPE = testTypeId('knows');
 
 const codebook = {
@@ -33,7 +39,6 @@ const codebook = {
       shape: { default: 'circle' as const },
       variables: {
         [QUICK_ADD_VAR]: { name: 'name', type: 'text' },
-        [LAYOUT_VAR]: { name: 'position', type: 'layout' },
         [GROUP_VAR]: {
           name: 'Group',
           type: 'categorical',
@@ -52,12 +57,53 @@ const codebook = {
       variables: {},
     },
   },
+  layouts: { [LAYOUT_VAR]: { name: 'position' } },
   ego: { variables: {} },
+};
+
+const STRENGTH_VAR = testVariableId('var-strength');
+const directedCodebook = {
+  ...codebook,
+  edge: {
+    [EDGE_TYPE]: {
+      ...codebook.edge[EDGE_TYPE],
+      directed: true,
+      variables: { [STRENGTH_VAR]: { name: 'strength', type: 'number' } },
+    },
+  },
+};
+
+const PLACE_TYPE = testTypeId('place');
+// People may visit places, and a place never visits a person.
+const oneWayCodebook = {
+  ...directedCodebook,
+  node: {
+    ...codebook.node,
+    [PLACE_TYPE]: {
+      name: 'Place',
+      color: 'node-color-seq-2',
+      shape: { default: 'square' as const },
+      variables: {},
+    },
+  },
+  edge: {
+    [EDGE_TYPE]: {
+      ...directedCodebook.edge[EDGE_TYPE],
+      endpointRules: [{ sourceType: NODE_TYPE, targetType: PLACE_TYPE }],
+    },
+  },
 };
 
 const stages = [{ id: 'nc1', type: 'NetworkComposer' }];
 
-function makeStore(initialNodes: NcNode[] = [], initialEdges: NcEdge[] = []) {
+function makeStore(
+  initialNodes: NcNode[] = [],
+  initialEdges: NcEdge[] = [],
+  storeCodebook:
+    | typeof codebook
+    | typeof directedCodebook
+    | typeof oneWayCodebook = codebook,
+) {
   return configureStore({
     reducer: { session, protocol, ui },
     preloadedState: {
@@ -74,7 +120,7 @@ function makeStore(initialNodes: NcNode[] = [], initialEdges: NcEdge[] = []) {
         id: 'p',
         hash: 'h',
         schemaVersion: 9,
-        codebook,
+        codebook: storeCodebook,
         stages,
       } as never,
     },
@@ -95,17 +141,15 @@ function makeWrapper(store: ReturnType<typeof makeStore>) {
 
 describe('useComposerActions', () => {
   // 1. createNodeAt adds node with correct attributes; returns the node's pk
-  it('createNodeAt adds a person node with quickAdd and layout attributes; returned id matches the node pk', async () => {
+  it('createNodeAt adds a person node with a quickAdd attribute and a position in the layout; returned id matches the node pk', async () => {
     const store = makeStore();
     const undoStore = createUndoStore();
 
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
-          layoutVariable: LAYOUT_VAR,
-          useEncryption: false,
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -118,7 +162,10 @@ describe('useComposerActions', () => {
 
     let nodeId: string;
     await act(async () => {
-      nodeId = await result.current.createNodeAt('Alex', { x: 0.5, y: 0.5 });
+      nodeId = await result.current.createNodeAt(PERSON, 'Alex', {
+        x: 0.5,
+        y: 0.5,
+      });
     });
 
     const nodes = store.getState().session.network.nodes;
@@ -142,10 +189,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
-          layoutVariable: LAYOUT_VAR,
-          useEncryption: false,
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -157,7 +202,7 @@ describe('useComposerActions', () => {
     );
 
     await act(async () => {
-      await result.current.createNodeAt('Alex', { x: 0.5, y: 0.5 });
+      await result.current.createNodeAt(PERSON, 'Alex', { x: 0.5, y: 0.5 });
     });
 
     expect(store.getState().session.network.nodes).toHaveLength(1);
@@ -193,10 +238,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
-          layoutVariable: LAYOUT_VAR,
-          useEncryption: false,
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -248,10 +291,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
-          layoutVariable: LAYOUT_VAR,
-          useEncryption: false,
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -303,10 +344,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
-          layoutVariable: LAYOUT_VAR,
-          useEncryption: false,
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -353,10 +392,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
-          layoutVariable: LAYOUT_VAR,
-          useEncryption: false,
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -427,10 +464,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
-          layoutVariable: LAYOUT_VAR,
-          useEncryption: false,
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -476,10 +511,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
-          layoutVariable: LAYOUT_VAR,
-          useEncryption: false,
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -543,10 +576,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
-          layoutVariable: LAYOUT_VAR,
-          useEncryption: false,
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -609,10 +640,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
-          layoutVariable: LAYOUT_VAR,
-          useEncryption: false,
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -689,10 +718,8 @@ describe('useComposerActions', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
-          layoutVariable: LAYOUT_VAR,
-          useEncryption: false,
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -771,6 +798,218 @@ describe('useComposerActions', () => {
   });
 });
 
+describe('useComposerActions toggling an edge asked for the other way round', () => {
+  const people = () => [
+    {
+      [entityPrimaryKeyProperty]: 'a',
+      type: NODE_TYPE,
+      [entityAttributesProperty]: {},
+    },
+    {
+      [entityPrimaryKeyProperty]: 'b',
+      type: NODE_TYPE,
+      [entityAttributesProperty]: {},
+    },
+  ];
+
+  const renderActions = (store: ReturnType<typeof makeStore>) =>
+    renderHook(
+      () =>
+        useComposerActions({
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
+          automaticLayoutDefault: false,
+          currentStep: 0,
+          undoStore: createUndoStore(),
+          dispatch: store.dispatch,
+        }),
+      { wrapper: makeWrapper(store) },
+    ).result;
+
+  it('toggleEdge removes an undirected edge asked for in the opposite order', async () => {
+    const store = makeStore(people());
+    const result = renderActions(store);
+
+    await act(async () => {
+      await result.current.toggleEdge('a', 'b', EDGE_TYPE);
+    });
+    expect(store.getState().session.network.edges).toHaveLength(1);
+
+    await act(async () => {
+      await result.current.toggleEdge('b', 'a', EDGE_TYPE);
+    });
+    expect(store.getState().session.network.edges).toEqual([]);
+  });
+
+  it('toggleEdge adds the opposite direction of a directed type', async () => {
+    const store = makeStore(people(), [], directedCodebook);
+    const result = renderActions(store);
+
+    await act(async () => {
+      await result.current.toggleEdge('a', 'b', EDGE_TYPE);
+    });
+    await act(async () => {
+      await result.current.toggleEdge('b', 'a', EDGE_TYPE);
+    });
+    expect(
+      store
+        .getState()
+        .session.network.edges.map(({ from, to }) => ({ from, to })),
+    ).toEqual([
+      { from: 'a', to: 'b' },
+      { from: 'b', to: 'a' },
+    ]);
+  });
+});
+
+describe('useComposerActions reversing a directed edge', () => {
+  const people = () => [
+    {
+      [entityPrimaryKeyProperty]: 'a',
+      type: NODE_TYPE,
+      [entityAttributesProperty]: {},
+    },
+    {
+      [entityPrimaryKeyProperty]: 'b',
+      type: NODE_TYPE,
+      [entityAttributesProperty]: {},
+    },
+  ];
+  const edgeFromAToB = (): NcEdge => ({
+    [entityPrimaryKeyProperty]: 'e1',
+    type: EDGE_TYPE,
+    from: 'a',
+    to: 'b',
+    [entityAttributesProperty]: { [STRENGTH_VAR]: 3 },
+  });
+  const ends = (store: ReturnType<typeof makeStore>) =>
+    store
+      .getState()
+      .session.network.edges.map(
+        ({ from, to, [entityAttributesProperty]: attributes }) => ({
+          from,
+          to,
+          attributes,
+        }),
+      );
+
+  it('reverseEdge undoes as one step', async () => {
+    const store = makeStore(people(), [edgeFromAToB()], directedCodebook);
+    const undoStore = createUndoStore();
+    const { result } = renderHook(
+      () =>
+        useComposerActions({
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
+          automaticLayoutDefault: false,
+          currentStep: 0,
+          undoStore,
+          dispatch: store.dispatch,
+        }),
+      { wrapper: makeWrapper(store) },
+    );
+
+    let reversedId: string | undefined;
+    await act(async () => {
+      reversedId = await result.current.reverseEdge('e1');
+    });
+    expect(ends(store)).toEqual([
+      { from: 'b', to: 'a', attributes: { [STRENGTH_VAR]: 3 } },
+    ]);
+    expect(
+      store.getState().session.network.edges[0]?.[entityPrimaryKeyProperty],
+    ).toBe(reversedId);
+
+    await act(async () => {
+      await undoStore.getState().undo();
+    });
+    expect(ends(store)).toEqual([
+      { from: 'a', to: 'b', attributes: { [STRENGTH_VAR]: 3 } },
+    ]);
+
+    await act(async () => {
+      await undoStore.getState().redo();
+    });
+    expect(ends(store)).toEqual([
+      { from: 'b', to: 'a', attributes: { [STRENGTH_VAR]: 3 } },
+    ]);
+    expect(undoStore.getState().past).toHaveLength(1);
+  });
+
+  it('reverseEdge changes nothing when the opposite edge exists', async () => {
+    const opposite: NcEdge = {
+      [entityPrimaryKeyProperty]: 'e2',
+      type: EDGE_TYPE,
+      from: 'b',
+      to: 'a',
+      [entityAttributesProperty]: {},
+    };
+    const store = makeStore(
+      people(),
+      [edgeFromAToB(), opposite],
+      directedCodebook,
+    );
+    const { result } = renderHook(
+      () =>
+        useComposerActions({
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
+          automaticLayoutDefault: false,
+          currentStep: 0,
+          undoStore: createUndoStore(),
+          dispatch: store.dispatch,
+        }),
+      { wrapper: makeWrapper(store) },
+    );
+
+    let reversedId: string | undefined;
+    await act(async () => {
+      reversedId = await result.current.reverseEdge('e1');
+    });
+    expect(reversedId).toBeUndefined();
+    expect(store.getState().session.network.edges).toHaveLength(2);
+  });
+
+  it('reverseEdge changes nothing when the endpoint rules allow only the current direction', async () => {
+    const personAndPlace = [
+      {
+        [entityPrimaryKeyProperty]: 'a',
+        type: NODE_TYPE,
+        [entityAttributesProperty]: {},
+      },
+      {
+        [entityPrimaryKeyProperty]: 'b',
+        type: PLACE_TYPE,
+        [entityAttributesProperty]: {},
+      },
+    ];
+    const store = makeStore(personAndPlace, [edgeFromAToB()], oneWayCodebook);
+    const undoStore = createUndoStore();
+    const { result } = renderHook(
+      () =>
+        useComposerActions({
+          nodeTypes: [NODE_TYPE, PLACE_TYPE],
+          layoutId: LAYOUT_VAR,
+          automaticLayoutDefault: false,
+          currentStep: 0,
+          undoStore,
+          dispatch: store.dispatch,
+        }),
+      { wrapper: makeWrapper(store) },
+    );
+
+    let reversedId: string | undefined;
+    await act(async () => {
+      reversedId = await result.current.reverseEdge('e1');
+    });
+    expect(reversedId).toBeUndefined();
+    expect(ends(store)).toEqual([
+      { from: 'a', to: 'b', attributes: { [STRENGTH_VAR]: 3 } },
+    ]);
+    expect(undoStore.getState().past).toHaveLength(0);
+  });
+});
+
 describe('useComposerActions deleting while another change is being made', () => {
   const node = (id: string): NcNode => ({
     [entityPrimaryKeyProperty]: id,
@@ -820,10 +1059,8 @@ describe('useComposerActions deleting while another change is being made', () =>
       const { result } = renderHook(
         () =>
           useComposerActions({
-            subjectType: NODE_TYPE,
-            quickAdd: QUICK_ADD_VAR,
-            layoutVariable: LAYOUT_VAR,
-            useEncryption: false,
+            nodeTypes: [NODE_TYPE],
+            layoutId: LAYOUT_VAR,
             automaticLayoutDefault: false,
             currentStep: 0,
             undoStore,
@@ -872,10 +1109,8 @@ describe('useComposerActions reading the network when a change is made', () => {
     const { result } = renderHook(
       () =>
         useComposerActions({
-          subjectType: NODE_TYPE,
-          quickAdd: QUICK_ADD_VAR,
-          layoutVariable: LAYOUT_VAR,
-          useEncryption: false,
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
           automaticLayoutDefault: false,
           currentStep: 0,
           undoStore,
@@ -946,8 +1181,8 @@ describe('useComposerActions reading the network when a change is made', () => {
     let first: Promise<string> = Promise.resolve('');
     let second: Promise<string> = Promise.resolve('');
     act(() => {
-      first = actions().createNodeAt('Alex', nextFree);
-      second = actions().createNodeAt('Sam', nextFree);
+      first = actions().createNodeAt(PERSON, 'Alex', nextFree);
+      second = actions().createNodeAt(PERSON, 'Sam', nextFree);
     });
     await settle(first, second);
 

@@ -303,7 +303,12 @@ const NodeList = memo(
             className={containerClasses}
             animate={animate}
             animationKey={displayAnimationKey}
-            aria-label={ariaLabel ?? 'Item list'}
+            aria-label={
+              ariaLabel ??
+              (collectionProps['aria-labelledby'] === undefined
+                ? 'Item list'
+                : undefined)
+            }
             emptyState={emptyState}
             viewportClassName="p-4"
           >

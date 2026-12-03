@@ -49,7 +49,6 @@
   "interview.interfaceText.validation.unique": "Debe ser una respuesta única.",
   "interview.interfaces.addNamePlaceholder": "Escribe un nombre y pulsa Intro",
   "interview.interfaces.binSelectPlaceHere": "Colocar aquí",
-  "interview.interfaces.composerAddNode": "Añadir un elemento",
   "interview.interfaces.composerAutomaticLayout": "Disposición automática",
   "interview.interfaces.composerDrawEdge": "Dibujar una conexión",
   "interview.interfaces.composerGroups": "Grupos",

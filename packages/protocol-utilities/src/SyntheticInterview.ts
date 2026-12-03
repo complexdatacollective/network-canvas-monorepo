@@ -27,6 +27,8 @@ import {
   isVariableId,
   type MessageArguments,
   messageText,
+  NODE_TYPE_SORT_KEY,
+  NOMINATION_ORDER_SORT_KEY,
   type ProtocolObjectId,
   stageWithoutUnshownWording,
   suppliedStageSettingPaths,
@@ -36,6 +38,12 @@ import {
   type VariableType,
   withoutUnshownInterfaceText,
 } from '@codaco/protocol-validation';
+import {
+  edgeTypeAllowsFocalPair,
+  type FocalRole,
+  getListedNodeTypes,
+  isDirectedEdgeType,
+} from '@codaco/protocol-validation/edge-type-rules';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -99,9 +107,11 @@ import type {
   AddNodeTypeInput,
   AddOneToManyDyadCensusPromptInput,
   AddOrdinalBinPromptInput,
+  AddLayoutInput,
   AddPresetInput,
   AddPromptInput,
   AddStageInput,
+  AddStageInputFor,
   AddTieStrengthCensusPromptInput,
   AddVariableInput,
   AssetBlockInput,
@@ -113,6 +123,8 @@ import type {
   FormFieldInput,
   GeospatialPromptEntry,
   GetSessionInput,
+  InitialNodesSpec,
+  LayoutHandle,
   LocalizationInput,
   NameGeneratorPromptEntry,
   NetworkComposerEdgeEntry,
@@ -120,6 +132,8 @@ import type {
   NetworkComposerFormFieldInput,
   NodeEntry,
   NodeTypeEntry,
+  NodeTypeSortRuleEntry,
+  NodeTypeSortRuleInput,
   OneToManyDyadCensusPromptEntry,
   OrdinalBinPromptEntry,
   PresetEntry,
@@ -127,6 +141,7 @@ import type {
   SkipLogicInput,
   SociogramPromptEntry,
   StageEntry,
+  StageSubjectInput,
   TextInput,
   TieStrengthCensusPromptEntry,
   VariableEntry,
@@ -302,7 +317,7 @@ const DEFAULT_GENDER_IDENTITY_LABELS: Record<
 };
 
 type FamilyPedigreeHandle = StageHandleBase & {
-  /** The person node type id (the stage's `subject.type`). */
+  /** The person node type id (the one type in the stage's `subject.types`). */
   personType: string;
   /** The family edge type id (`edgeConfiguration.type`). */
   edgeType: string;
@@ -367,6 +382,50 @@ type StageHandleMap = {
   FinishSession: FinishSessionHandle;
 };
 
+/**
+ * The one type a stage builder works with: an edge subject's type, or the
+ * node type of a subject that lists exactly one.
+ */
+function subjectTypeOf(subject: StageSubjectInput | undefined): string {
+  if (subject === undefined) throw new Error('This stage has no subject');
+  if (subject.entity === 'edge') return subject.type;
+  const [only, ...rest] = subject.types;
+  if (only === undefined || rest.length > 0) {
+    throw new Error('This stage builder works with exactly one node type');
+  }
+  return only;
+}
+
+/** The node types a node subject lists, in order; none for an edge subject. */
+function nodeTypesOf(subject: StageSubjectInput | undefined): string[] {
+  return subject?.entity === 'node' ? subject.types : [];
+}
+
+/**
+ * How many initial nodes of each type a node stage starts with, in the order
+ * its subject lists them. A single number counts nodes of the stage's one
+ * type.
+ */
+function initialNodeCounts(
+  subject: Extract<StageSubjectInput, { entity: 'node' }>,
+  count: InitialNodesSpec['count'],
+): [string, number][] {
+  if (typeof count === 'number') return [[subjectTypeOf(subject), count]];
+  for (const type of Object.keys(count)) {
+    if (!subject.types.includes(type)) {
+      throw new Error(`The stage does not list node type "${type}"`);
+    }
+  }
+  return subject.types.map((type) => [type, count[type] ?? 0]);
+}
+
+// Census stages name their node types on each prompt.
+const CENSUS_STAGES = new Set<StageType>([
+  'DyadCensus',
+  'TieStrengthCensus',
+  'OneToManyDyadCensus',
+]);
+
 // Stage types that have no subject (node/edge)
 const SUBJECTLESS_STAGES = new Set<StageType>([
   'EgoForm',
@@ -375,6 +434,7 @@ const SUBJECTLESS_STAGES = new Set<StageType>([
   'NarrativePedigree',
   'LanguageChooser',
   'FinishSession',
+  ...CENSUS_STAGES,
 ]);
 
 // Stage types where the subject is an edge, not a node
@@ -519,6 +579,22 @@ const withRowIds = <Row extends object>(
     ),
   }));
 
+// A sort rule that names no node type sorts the stage's first node type,
+// unless it sorts by nomination order or by node type.
+const typedSortRules = (
+  rules: readonly NodeTypeSortRuleInput[],
+  nodeType: string,
+): NodeTypeSortRuleEntry[] =>
+  rules.map((rule): NodeTypeSortRuleEntry => {
+    if (rule.property === NOMINATION_ORDER_SORT_KEY && 'direction' in rule) {
+      return { property: NOMINATION_ORDER_SORT_KEY, direction: rule.direction };
+    }
+    if (rule.property === NODE_TYPE_SORT_KEY && 'order' in rule) {
+      return { property: NODE_TYPE_SORT_KEY, order: rule.order.map(String) };
+    }
+    return { ...rule, type: rule.type ?? nodeType };
+  });
+
 const withFilterRuleIds = <F extends { rules: readonly object[] }>(
   filter: F,
   scope: string,
@@ -535,6 +611,7 @@ export class SyntheticInterview {
   private edges: EdgeEntry[] = [];
   private assets: Record<string, unknown>[] = [];
   private egoVariables = new Map<string, VariableEntry>();
+  private layouts = new Map<string, { name: string }>();
   private nodeTypeCounter = 0;
   private edgeTypeCounter = 0;
   private ordinalPromptCounter = 0;
@@ -620,6 +697,8 @@ export class SyntheticInterview {
       id,
       name: opts?.name ?? `Edge ${this.edgeTypeCounter}`,
       color: opts?.color ?? EDGE_COLORS[colorIndex]!,
+      ...(opts?.directed ? { directed: opts.directed } : {}),
+      ...(opts?.endpointRules ? { endpointRules: opts.endpointRules } : {}),
       variables: new Map(),
     };
 
@@ -752,16 +831,78 @@ export class SyntheticInterview {
     return { id: varId };
   }
 
+  /**
+   * Adds a layout to `codebook.layouts`, or returns the layout already added
+   * under the same name, so stages that each ask for a default layout share
+   * one.
+   */
+  addLayout(opts?: AddLayoutInput): LayoutHandle {
+    const name = opts?.name ?? `layout_${String(this.layouts.size + 1)}`;
+    for (const [id, layout] of this.layouts) {
+      if (layout.name === name) return { id, name };
+    }
+    const id = opts?.id ?? this.variableIdFor('layout', name);
+    this.layouts.set(id, { name });
+    return { id, name };
+  }
+
+  /**
+   * The layouts a node of `nodeType` is given a position in: those a
+   * Sociogram or Network Composer names for the type, and those a Narrative
+   * preset shows it in. A synthetic network stands for an interview whose
+   * earlier stages all ran, so a Narrative shows its nodes placed. A
+   * Sociogram that only reads its layout (prompts that do not allow
+   * positioning, under a manual layout) also gets its nodes placed, so that a
+   * fixture for those prompts has nodes the participant can tap;
+   * `generateNetwork`, which simulates the interview itself, leaves such
+   * nodes unplaced.
+   */
+  private layoutsOfNodeType(nodeType: string): string[] {
+    return [
+      ...new Set(
+        this.stages.flatMap((stage) => {
+          if (
+            stage.subject?.entity !== 'node' ||
+            !stage.subject.types.includes(nodeType)
+          ) {
+            return [];
+          }
+          if (stage.type === 'Narrative') {
+            return stage.presets.map((preset) => preset.layout);
+          }
+          return (stage.type === 'Sociogram' ||
+            stage.type === 'NetworkComposer') &&
+            stage.layout !== undefined
+            ? [stage.layout]
+            : [];
+        }),
+      ),
+    ];
+  }
+
   // --- Stage API ---
 
   addStage<T extends StageType>(
     type: T,
-    opts?: AddStageInput,
+    stageOpts?: AddStageInputFor<T>,
   ): StageHandleMap[T] {
+    const opts: AddStageInput | undefined = stageOpts;
     const stageId = this.nextObjectId('stage');
 
     // Resolve subject based on stage type
     let subject = opts?.subject;
+    if (type === 'NetworkComposer') {
+      if (subject !== undefined) {
+        throw new Error(
+          'A NetworkComposer names its node types in `nodes`, not `subject`',
+        );
+      }
+      const entries = opts?.nodes ?? [{}];
+      subject = {
+        entity: 'node',
+        types: entries.map((node) => node.type ?? this.firstNodeTypeId()),
+      };
+    }
     if (!subject && !SUBJECTLESS_STAGES.has(type)) {
       if (EDGE_SUBJECT_STAGES.has(type)) {
         // Edge-based stages need an edge type subject
@@ -773,25 +914,9 @@ export class SyntheticInterview {
         }
         subject = { entity: 'edge', type: edgeTypeId };
       } else {
-        let nodeTypeId: string;
-        if (this.nodeTypes.size > 0) {
-          nodeTypeId = this.nodeTypes.keys().next().value!;
-        } else {
-          nodeTypeId = this.addNodeType().id;
-        }
-        subject = { entity: 'node', type: nodeTypeId };
+        subject = { entity: 'node', types: [this.firstNodeTypeId()] };
       }
     }
-
-    // OneToManyDyadCensus requires behaviours.removeAfterConsideration
-    const behaviours =
-      type === 'OneToManyDyadCensus'
-        ? {
-            removeAfterConsideration:
-              opts?.behaviours?.removeAfterConsideration ?? false,
-            ...opts?.behaviours,
-          }
-        : opts?.behaviours;
 
     const entry: StageEntry = {
       id: stageId,
@@ -810,7 +935,7 @@ export class SyntheticInterview {
         type === 'NetworkComposer'
           ? (opts?.background ?? { concentricCircles: 4 })
           : opts?.background,
-      behaviours,
+      behaviours: opts?.behaviours,
       initialEdges: opts?.initialEdges ?? [],
       ...(opts?.wording && { wording: opts.wording }),
       ...(type === 'EgoForm' && {
@@ -823,6 +948,11 @@ export class SyntheticInterview {
       }),
     };
 
+    if (type === 'Sociogram') {
+      entry.layout =
+        opts?.layout ?? this.addLayout({ name: 'sociogramLayout' }).id;
+    }
+
     // Handle form fields for NameGenerator (node-based)
     if (
       opts?.form &&
@@ -832,7 +962,7 @@ export class SyntheticInterview {
         type === 'FamilyPedigree')
     ) {
       const fields = opts.form.fields.map((f) =>
-        this.resolveFormField(f, subject.type),
+        this.resolveFormField(f, subjectTypeOf(subject)),
       );
       entry.form = {
         title: opts.form.title ?? 'Add a person',
@@ -867,7 +997,7 @@ export class SyntheticInterview {
       } else {
         // The schema requires a variable ID reference, not a display name —
         // dedupe-resolve to the "name" text variable addNodeType seeds.
-        const ref = this.addVariableToNodeType(subject!.type, {
+        const ref = this.addVariableToNodeType(subjectTypeOf(subject), {
           type: 'text',
           name: 'name',
         });
@@ -916,7 +1046,7 @@ export class SyntheticInterview {
       if (subject?.entity !== 'node') {
         throw new Error('FamilyPedigree stages require a node subject');
       }
-      const personType = subject.type;
+      const personType = subjectTypeOf(subject);
       const personVariable = (
         name: string,
         varOpts: Omit<AddVariableInput, 'name'>,
@@ -1061,39 +1191,36 @@ export class SyntheticInterview {
         throw new Error('NetworkComposer stages require a node subject');
       }
 
-      const nodeTypeId = subject.type;
-
-      // quickAdd is a text variable populated by the inline add field. Mirror
-      // NameGeneratorQuickAdd's default of 'name' (the variable addNodeType
-      // seeds), but accept an explicit ref.
-      if (opts?.quickAdd) {
-        entry.quickAdd = opts.quickAdd;
-      } else {
-        const ref = this.addVariableToNodeType(nodeTypeId, {
-          type: 'text',
-          name: 'name',
-        });
-        entry.quickAdd = ref.id;
-      }
-
-      // layoutVariable stores each node's { x, y } position.
-      if (opts?.layoutVariable) {
-        entry.layoutVariable = opts.layoutVariable;
-      } else {
-        const ref = this.addVariableToNodeType(nodeTypeId, {
-          type: 'layout',
-          name: 'composerLayout',
-        });
-        entry.layoutVariable = ref.id;
-      }
-
-      if (opts?.nodeForm) {
-        entry.nodeForm = {
-          fields: opts.nodeForm.fields.map((f) =>
-            this.resolveNetworkComposerFormField(f, nodeTypeId),
-          ),
+      const inputs = opts?.nodes ?? [{}];
+      entry.networkComposerNodes = subject.types.map((nodeTypeId, index) => {
+        const input = inputs[index] ?? {};
+        // quickAdd is a text variable populated by the inline add field.
+        // Mirror NameGeneratorQuickAdd's default of 'name' (the variable
+        // addNodeType seeds), but accept an explicit ref.
+        const quickAdd =
+          input.quickAdd ??
+          this.addVariableToNodeType(nodeTypeId, {
+            type: 'text',
+            name: 'name',
+          }).id;
+        return {
+          id: this.nextObjectId('composer-node'),
+          type: nodeTypeId,
+          label:
+            input.label ?? this.nodeTypes.get(nodeTypeId)?.name ?? nodeTypeId,
+          quickAdd,
+          ...(input.form && {
+            form: {
+              fields: input.form.fields.map((f) =>
+                this.resolveNetworkComposerFormField(f, nodeTypeId),
+              ),
+            },
+          }),
         };
-      }
+      });
+
+      entry.layout =
+        opts?.layout ?? this.addLayout({ name: 'composerLayout' }).id;
 
       if (opts?.convexHullVariable) {
         entry.convexHullVariable = opts.convexHullVariable;
@@ -1103,13 +1230,20 @@ export class SyntheticInterview {
     }
 
     // Generate initial nodes (only for node-based stages)
-    const initialNodeCount = opts?.initialNodes?.count ?? 0;
     const initialNodePromptIndex = opts?.initialNodes?.promptIndex;
-    if (initialNodeCount > 0 && subject?.entity === 'node') {
-      for (let i = 0; i < initialNodeCount; i++) {
+    const initialNodeTypeCounts =
+      opts?.initialNodes === undefined
+        ? []
+        : CENSUS_STAGES.has(type)
+          ? this.censusInitialNodeCounts(opts.initialNodes.count)
+          : subject?.entity === 'node'
+            ? initialNodeCounts(subject, opts.initialNodes.count)
+            : [];
+    for (const [nodeType, count] of initialNodeTypeCounts) {
+      for (let i = 0; i < count; i++) {
         this.nodes.push({
           uid: this.nextId('node'),
-          type: subject.type,
+          type: nodeType,
           stageId,
           promptIDs: [],
           promptIndices:
@@ -1240,7 +1374,7 @@ export class SyntheticInterview {
               parameters: opts.parameters,
               validation: opts.validation,
             },
-            entry.subject!.type,
+            subjectTypeOf(entry.subject),
           );
           entry.form ??= { title: 'Add a person', fields: [] };
           entry.form.fields.push(field);
@@ -1304,9 +1438,7 @@ export class SyntheticInterview {
       OneToManyDyadCensus: () => ({
         ...base,
         addPrompt: (opts?: AddOneToManyDyadCensusPromptInput) => {
-          entry.prompts.push(
-            this.resolveOneToManyDyadCensusPrompt(opts, entry),
-          );
+          entry.prompts.push(this.resolveOneToManyDyadCensusPrompt(opts));
         },
       }),
 
@@ -1338,7 +1470,7 @@ export class SyntheticInterview {
       TieStrengthCensus: () => ({
         ...base,
         addPrompt: (opts?: AddTieStrengthCensusPromptInput) => {
-          entry.prompts.push(this.resolveTieStrengthCensusPrompt(opts, entry));
+          entry.prompts.push(this.resolveTieStrengthCensusPrompt(opts));
         },
       }),
 
@@ -1355,7 +1487,7 @@ export class SyntheticInterview {
               parameters: opts.parameters,
               validation: opts.validation,
             },
-            entry.subject!.type,
+            subjectTypeOf(entry.subject),
           );
           entry.form ??= { title: 'About this person', fields: [] };
           entry.form.fields.push(field);
@@ -1375,7 +1507,7 @@ export class SyntheticInterview {
               parameters: opts.parameters,
               validation: opts.validation,
             },
-            entry.subject!.type,
+            subjectTypeOf(entry.subject),
           );
           entry.form ??= {
             title: 'Describe this relationship',
@@ -1396,7 +1528,7 @@ export class SyntheticInterview {
         );
         return {
           ...base,
-          personType: entry.subject!.type,
+          personType: subjectTypeOf(entry.subject),
           edgeType: relationship.type,
           name: person.nameAttribute,
           genderIdentity: person.genderIdentity?.attribute,
@@ -1422,7 +1554,7 @@ export class SyntheticInterview {
                 parameters: opts.parameters,
                 validation: opts.validation,
               },
-              entry.subject!.type,
+              subjectTypeOf(entry.subject),
             );
             entry.form ??= { title: 'Add a person', fields: [] };
             entry.form.fields.push(field);
@@ -1463,12 +1595,16 @@ export class SyntheticInterview {
           return { id: edgeTypeId };
         },
         addNodeFormField: (opts: NetworkComposerFormFieldInput) => {
-          const field = this.resolveNetworkComposerFormField(
-            opts,
-            entry.subject!.type,
+          const [node, ...others] = entry.networkComposerNodes ?? [];
+          if (node === undefined || others.length > 0) {
+            throw new Error(
+              'addNodeFormField needs a NetworkComposer with one node entry; give each entry its form in `nodes`',
+            );
+          }
+          node.form ??= { fields: [] };
+          node.form.fields.push(
+            this.resolveNetworkComposerFormField(opts, node.type),
           );
-          entry.nodeForm ??= { fields: [] };
-          entry.nodeForm.fields.push(field);
         },
       }),
     };
@@ -1514,7 +1650,6 @@ export class SyntheticInterview {
       ordinal: 'likertValue',
       categorical: 'Category',
       datetime: 'Date',
-      layout: 'Layout',
       location: 'Location',
     };
     return names[type] ?? 'Value';
@@ -1673,19 +1808,17 @@ export class SyntheticInterview {
     opts: AddPromptInput | undefined,
     entry: StageEntry,
   ): SociogramPromptEntry {
+    const createsEdges =
+      opts?.edges?.create !== undefined && opts.edges.create !== false;
+    if (createsEdges && opts?.highlight !== undefined) {
+      throw new Error(
+        'A Sociogram prompt can highlight nodes or connect them, but not both',
+      );
+    }
     const promptId = this.nextObjectId('prompt');
-    const nodeTypeId = entry.subject!.type;
-
-    // Resolve layout variable
-    let layoutVariable: string | undefined;
-    if (opts?.layout?.layoutVariable) {
-      layoutVariable = opts.layout.layoutVariable;
-    } else {
-      const ref = this.addVariableToNodeType(nodeTypeId, {
-        type: 'layout',
-        name: 'sociogramLayout',
-      });
-      layoutVariable = ref.id;
+    const [nodeTypeId] = nodeTypesOf(entry.subject);
+    if (nodeTypeId === undefined) {
+      throw new Error('A Sociogram needs at least one node type');
     }
 
     // Resolve edges
@@ -1698,44 +1831,43 @@ export class SyntheticInterview {
       } else if (typeof opts.edges.create === 'string') {
         createEdgeType = opts.edges.create;
       }
-      edges = {
-        create: createEdgeType,
-        display: opts.edges.display ?? (createEdgeType ? [createEdgeType] : []),
-      };
+      const display =
+        opts.edges.display ?? (createEdgeType ? [createEdgeType] : []);
+      if (createEdgeType !== undefined || display.length > 0) {
+        edges = {
+          ...(createEdgeType === undefined ? {} : { create: createEdgeType }),
+          display,
+        };
+      }
     }
 
-    // Resolve highlight
-    let highlight: SociogramPromptEntry['highlight'];
-    if (opts?.highlight) {
-      let variable: string;
-      if (opts.highlight.variable === true) {
-        const ref = this.addVariableToNodeType(nodeTypeId, {
-          type: 'boolean',
-          name: 'Highlighted',
-        });
-        variable = ref.id;
-      } else if (typeof opts.highlight.variable === 'string') {
-        variable = opts.highlight.variable;
-      } else {
-        const ref = this.addVariableToNodeType(nodeTypeId, {
-          type: 'boolean',
-          name: 'Highlighted',
-        });
-        variable = ref.id;
-      }
-      highlight = {
-        allowHighlighting: true,
+    const highlight = opts?.highlight?.map((highlightEntry) => {
+      const type = highlightEntry.type ?? nodeTypeId;
+      const variable =
+        typeof highlightEntry.variable === 'string'
+          ? highlightEntry.variable
+          : this.addVariableToNodeType(type, {
+              type: 'boolean',
+              name: 'Highlighted',
+            }).id;
+      return {
+        id: this.nextObjectId('highlight'),
+        type,
         variable,
       };
-    }
+    });
 
     return {
       id: promptId,
       text: opts?.text ?? this.valueGen.generatePromptText('Sociogram'),
-      layout: { layoutVariable },
-      ...(opts?.sortOrder ? { sortOrder: opts.sortOrder } : {}),
-      edges,
-      highlight,
+      ...(opts?.sortOrder
+        ? {
+            sortOrder: typedSortRules(opts.sortOrder, nodeTypeId),
+          }
+        : {}),
+      ...(edges ? { edges } : {}),
+      ...(highlight ? { highlight } : {}),
+      ...(opts?.allowPositioning === false ? { allowPositioning: false } : {}),
     };
   }
 
@@ -1744,24 +1876,19 @@ export class SyntheticInterview {
     entry: StageEntry,
   ): PresetEntry {
     const presetId = this.nextObjectId('preset');
-    const nodeTypeId = entry.subject!.type;
+    const nodeTypes = nodeTypesOf(entry.subject);
 
-    // Resolve layout variable
-    let layoutVariable: string;
-    if (opts?.layoutVariable) {
-      layoutVariable = opts.layoutVariable;
-    } else {
-      const ref = this.addVariableToNodeType(nodeTypeId, {
-        type: 'layout',
-        name: 'narrativeLayout',
-      });
-      layoutVariable = ref.id;
-    }
+    // A preset shows positions a Sociogram set, so it reads the first layout
+    // the interview has before adding one of its own.
+    const layout =
+      opts?.layout ??
+      this.layouts.keys().next().value ??
+      this.addLayout({ name: 'narrativeLayout' }).id;
 
     // Resolve group variable
     let groupVariable: string | undefined;
     if (opts?.groupVariable === true) {
-      const ref = this.addVariableToNodeType(nodeTypeId, {
+      const ref = this.addVariableToNodeType(subjectTypeOf(entry.subject), {
         type: 'categorical',
         name: 'Group',
       });
@@ -1770,22 +1897,39 @@ export class SyntheticInterview {
       groupVariable = opts.groupVariable;
     }
 
-    // Resolve highlight
-    let highlightIds: string[] | undefined;
-    if (opts?.highlight === true) {
-      const ref = this.addVariableToNodeType(nodeTypeId, {
-        type: 'boolean',
-        name: 'Highlighted',
-      });
-      highlightIds = [ref.id];
-    } else if (Array.isArray(opts?.highlight)) {
-      highlightIds = opts.highlight;
-    }
-    const variables = this.nodeTypes.get(nodeTypeId)?.variables;
-    const highlight = highlightIds?.map((variable) => ({
-      variable,
-      label: variables?.get(variable)?.name ?? variable,
-    }));
+    const highlightInput = opts?.highlight === true ? [{}] : opts?.highlight;
+    const highlight = Array.isArray(highlightInput)
+      ? highlightInput.map((highlightEntry) => {
+          const attributes = (
+            highlightEntry.attributes ??
+            nodeTypes.map((type): { type?: string; variable?: string } => ({
+              type,
+            }))
+          ).map((attribute, index) => {
+            const type = attribute.type ?? nodeTypes[index];
+            if (type === undefined) {
+              throw new Error(
+                'A highlight attribute needs a node type of the stage',
+              );
+            }
+            const variable =
+              attribute.variable ??
+              this.addVariableToNodeType(type, {
+                type: 'boolean',
+                name: 'Highlighted',
+              }).id;
+            return { type, variable };
+          });
+          const [first] = attributes;
+          const firstName =
+            first &&
+            this.nodeTypes.get(first.type)?.variables.get(first.variable)?.name;
+          return {
+            label: highlightEntry.label ?? firstName ?? 'Highlighted',
+            attributes,
+          };
+        })
+      : undefined;
 
     // Resolve edges
     let edges: PresetEntry['edges'];
@@ -1801,7 +1945,7 @@ export class SyntheticInterview {
     return {
       id: presetId,
       label: opts?.label ?? this.valueGen.generatePresetLabel(),
-      layoutVariable,
+      layout,
       edges,
       groupVariable,
       highlight,
@@ -1809,9 +1953,45 @@ export class SyntheticInterview {
     };
   }
 
+  /** The first node type in the codebook, created when there is none. */
+  private firstNodeTypeId(): string {
+    const [first] = this.nodeTypes.keys();
+    return first ?? this.addNodeType().id;
+  }
+
+  /**
+   * The initial nodes of a census stage, which lists no node types: a single
+   * count is of the first node type, and a count for each type names the
+   * types.
+   */
+  private censusInitialNodeCounts(
+    count: InitialNodesSpec['count'],
+  ): [string, number][] {
+    if (typeof count === 'number') return [[this.firstNodeTypeId(), count]];
+    return Object.entries(count).map(([type, typeCount]) => {
+      if (!this.nodeTypes.has(type)) {
+        throw new Error(`The codebook has no node type "${type}"`);
+      }
+      return [type, typeCount];
+    });
+  }
+
+  /**
+   * The node types a Dyad Census or Tie Strength Census prompt pairs up: those
+   * it names, or the first node type.
+   */
+  private censusPromptNodeTypes(nodeTypes: string[] | undefined): string[] {
+    const types = nodeTypes ?? [this.firstNodeTypeId()];
+    if (types.length === 0) {
+      throw new Error('A census prompt needs at least one node type');
+    }
+    return types;
+  }
+
   private resolveDyadCensusPrompt(
     opts: AddDyadCensusPromptInput | undefined,
   ): DyadCensusPromptEntry {
+    const nodeTypes = this.censusPromptNodeTypes(opts?.nodeTypes);
     const promptId = this.nextObjectId('prompt');
 
     let createEdge: string;
@@ -1829,13 +2009,15 @@ export class SyntheticInterview {
       id: promptId,
       text: opts?.text ?? this.valueGen.generatePromptText('DyadCensus'),
       createEdge,
+      nodeTypes,
     };
   }
 
   private resolveOneToManyDyadCensusPrompt(
     opts: AddOneToManyDyadCensusPromptInput | undefined,
-    _entry: StageEntry,
   ): OneToManyDyadCensusPromptEntry {
+    const fallbackType = this.firstNodeTypeId();
+    const codebookTypes = [...this.nodeTypes.keys()];
     const promptId = this.nextObjectId('prompt');
 
     // Resolve edge type
@@ -1856,13 +2038,79 @@ export class SyntheticInterview {
           : this.addEdgeType().id;
     }
 
+    const edgeType = this.edgeTypes.get(createEdge);
+    const codebook = {
+      edge: {
+        [createEdge]: {
+          ...(edgeType?.directed ? { directed: edgeType.directed } : {}),
+          ...(edgeType?.endpointRules
+            ? { endpointRules: edgeType.endpointRules }
+            : {}),
+        },
+      },
+    };
+    const focalRole: FocalRole =
+      opts?.focalRole === 'target' && isDirectedEdgeType(codebook, createEdge)
+        ? 'target'
+        : 'source';
+    // A side left unset gets the first node type that the edge type connects
+    // to the other side, so that the prompt is valid. When none connects, it
+    // gets the first node type, and the protocol reports why.
+    const firstOrFallback = ([first]: string[]) => [first ?? fallbackType];
+    const focalTypes =
+      opts?.focalTypes ??
+      firstOrFallback(
+        codebookTypes.filter(
+          (focalType) =>
+            getListedNodeTypes(
+              codebook,
+              createEdge,
+              focalType,
+              opts?.listedTypes ?? codebookTypes,
+              focalRole,
+            ).length > 0,
+        ),
+      );
+    const listedTypes =
+      opts?.listedTypes ??
+      firstOrFallback(
+        codebookTypes.filter((listedType) =>
+          focalTypes.some((focalType) =>
+            edgeTypeAllowsFocalPair(
+              codebook,
+              createEdge,
+              focalType,
+              listedType,
+              focalRole,
+            ),
+          ),
+        ),
+      );
+    const [focalTypeId] = focalTypes;
+    const [listedTypeId] = listedTypes;
+    if (focalTypeId === undefined || listedTypeId === undefined) {
+      throw new Error(
+        'A One-to-Many Dyad Census prompt needs a focal and a listed node type',
+      );
+    }
+
     return {
       id: promptId,
       text:
         opts?.text ?? this.valueGen.generatePromptText('OneToManyDyadCensus'),
       createEdge,
-      bucketSortOrder: opts?.bucketSortOrder,
-      binSortOrder: opts?.binSortOrder,
+      focalTypes,
+      listedTypes,
+      ...(focalRole === 'target' ? { focalRole } : {}),
+      ...(opts?.removeAfterConsideration
+        ? { removeAfterConsideration: true }
+        : {}),
+      ...(opts?.bucketSortOrder
+        ? { bucketSortOrder: typedSortRules(opts.bucketSortOrder, focalTypeId) }
+        : {}),
+      ...(opts?.binSortOrder
+        ? { binSortOrder: typedSortRules(opts.binSortOrder, listedTypeId) }
+        : {}),
     };
   }
 
@@ -1871,7 +2119,7 @@ export class SyntheticInterview {
     entry: StageEntry,
   ): OrdinalBinPromptEntry {
     const promptId = this.nextObjectId('prompt');
-    const nodeTypeId = entry.subject!.type;
+    const nodeTypeId = subjectTypeOf(entry.subject);
 
     // Resolve variable: use provided or auto-create an ordinal variable
     let variable: string;
@@ -1903,7 +2151,7 @@ export class SyntheticInterview {
     entry: StageEntry,
   ): CategoricalBinPromptEntry {
     const promptId = this.nextObjectId('prompt');
-    const nodeTypeId = entry.subject!.type;
+    const nodeTypeId = subjectTypeOf(entry.subject);
 
     // Resolve variable: use provided or auto-create a categorical variable
     let variable: string;
@@ -1939,8 +2187,8 @@ export class SyntheticInterview {
 
   private resolveTieStrengthCensusPrompt(
     opts: AddTieStrengthCensusPromptInput | undefined,
-    _entry: StageEntry,
   ): TieStrengthCensusPromptEntry {
+    const nodeTypes = this.censusPromptNodeTypes(opts?.nodeTypes);
     const promptId = this.nextObjectId('prompt');
 
     // Resolve edge type
@@ -1972,6 +2220,7 @@ export class SyntheticInterview {
       id: promptId,
       text: opts?.text ?? this.valueGen.generatePromptText('TieStrengthCensus'),
       createEdge,
+      nodeTypes,
       edgeVariable,
       negativeLabel: opts?.negativeLabel ?? 'No Relationship',
     };
@@ -1982,7 +2231,7 @@ export class SyntheticInterview {
     entry: StageEntry,
   ): GeospatialPromptEntry {
     const promptId = this.nextObjectId('prompt');
-    const nodeTypeId = entry.subject?.type;
+    const nodeTypeId = entry.subject && subjectTypeOf(entry.subject);
 
     // Resolve the variable to store the location selection
     let variable: string;
@@ -2160,6 +2409,31 @@ export class SyntheticInterview {
               ? ctx.valueGen.neutralForVariable(variable)
               : value;
           if (stored !== undefined) attributes[varId] = stored;
+        }
+      }
+
+      // A generated node has a position in each layout a stage about its type
+      // names (see `layoutsOfNodeType`); a manual one only where the caller
+      // wrote it.
+      const layoutIds = this.layoutsOfNodeType(nodeEntry.type);
+      const writtenLayouts = definedAttributesOf(
+        Object.fromEntries(
+          layoutIds.flatMap((layoutId) =>
+            Object.hasOwn(nodeEntry.explicitAttributes, layoutId)
+              ? [[layoutId, nodeEntry.explicitAttributes[layoutId]]]
+              : [],
+          ),
+        ),
+        omittedAttributeValue,
+      );
+      for (const layoutId of layoutIds) {
+        if (Object.hasOwn(nodeEntry.explicitAttributes, layoutId)) {
+          const written = writtenLayouts[layoutId];
+          if (written !== undefined) attributes[layoutId] = written;
+          continue;
+        }
+        if (!nodeEntry.manual) {
+          attributes[layoutId] = ctx.valueGen.layoutPosition(index);
         }
       }
 
@@ -2429,10 +2703,9 @@ export class SyntheticInterview {
 
     for (const stage of this.stages) {
       if (stage.type === 'NetworkComposer') {
-        const nodeType = stage.subject?.type;
-        if (nodeType !== undefined) {
-          for (const field of stage.nodeForm?.fields ?? []) {
-            fields.push({ entity: 'node', type: nodeType, ...field });
+        for (const node of stage.networkComposerNodes ?? []) {
+          for (const field of node.form?.fields ?? []) {
+            fields.push({ entity: 'node', type: node.type, ...field });
           }
         }
 
@@ -2448,7 +2721,7 @@ export class SyntheticInterview {
         for (const field of stage.form.fields) {
           addOrdinaryField(
             stage.subject.entity,
-            stage.subject.type,
+            subjectTypeOf(stage.subject),
             field.variable,
           );
         }
@@ -2806,6 +3079,8 @@ export class SyntheticInterview {
       const edgeEntry: Record<string, unknown> = {
         name: entry.name,
         color: entry.color,
+        ...(entry.directed ? { directed: entry.directed } : {}),
+        ...(entry.endpointRules ? { endpointRules: entry.endpointRules } : {}),
       };
       // Serialize edge type variables if any exist
       if (entry.variables.size > 0) {
@@ -2828,7 +3103,10 @@ export class SyntheticInterview {
       ego = { variables };
     }
 
-    return { node, edge, ego };
+    const layouts =
+      this.layouts.size > 0 ? Object.fromEntries(this.layouts) : undefined;
+
+    return { node, edge, ego, ...(layouts && { layouts }) };
   }
 
   private buildPrompt(prompt: PromptEntry): Record<string, unknown> {
@@ -3049,8 +3327,13 @@ export class SyntheticInterview {
       );
     }
 
-    if (stage.subject) {
+    // A Network Composer names its node types in its node entries.
+    if (stage.subject && stage.type !== 'NetworkComposer') {
       config.subject = stage.subject;
+    }
+
+    if (stage.type === 'Sociogram' && stage.layout) {
+      config.layout = stage.layout;
     }
 
     if (stage.form) {
@@ -3112,6 +3395,10 @@ export class SyntheticInterview {
             (highlight) => ({
               ...highlight,
               label: this.localized(highlight.label),
+              attributes: withRowIds(
+                highlight.attributes,
+                `${highlight.id}/attributes`,
+              ),
             }),
           ),
       }));
@@ -3157,7 +3444,7 @@ export class SyntheticInterview {
     }
 
     // NameGeneratorQuickAdd
-    if (stage.quickAdd) {
+    if (stage.quickAdd && stage.type !== 'NetworkComposer') {
       config.quickAdd = stage.quickAdd;
     }
 
@@ -3286,17 +3573,22 @@ export class SyntheticInterview {
         stage.narrativePedigreeShowAtRiskStatuses ?? false;
     }
 
-    // NetworkComposer (quickAdd is serialized by the shared block above)
+    // NetworkComposer
     if (stage.type === 'NetworkComposer') {
-      if (stage.layoutVariable) config.layoutVariable = stage.layoutVariable;
-      if (stage.nodeForm) {
-        config.nodeForm = {
-          fields: withRowIds(
-            stage.nodeForm.fields,
-            `${stage.id}/nodeForm/fields`,
-          ).map((field) => this.buildComposerField(field)),
-        };
-      }
+      if (stage.layout) config.layout = stage.layout;
+      config.nodes = (stage.networkComposerNodes ?? []).map((node) => ({
+        id: node.id,
+        subject: { entity: 'node', type: node.type },
+        label: this.localized(node.label),
+        quickAdd: node.quickAdd,
+        ...(node.form && {
+          form: {
+            fields: withRowIds(node.form.fields, `${node.id}/form/fields`).map(
+              (field) => this.buildComposerField(field),
+            ),
+          },
+        }),
+      }));
       if (stage.convexHullVariable)
         config.convexHullVariable = stage.convexHullVariable;
       if (stage.networkComposerEdges) {

@@ -30,6 +30,12 @@ import { createUndoStore } from '../useUndoStore';
 const QUICK_ADD_VAR = testVariableId('var-quick-add');
 const LAYOUT_VAR = testVariableId('var-layout');
 const NODE_TYPE = testTypeId('person');
+// What a person of the stage's only node entry is made from.
+const PERSON = {
+  type: NODE_TYPE,
+  quickAdd: QUICK_ADD_VAR,
+  useEncryption: true,
+};
 const PASSPHRASE = 'composer passphrase';
 
 const variables: Record<string, Variable> = {
@@ -39,16 +45,21 @@ const variables: Record<string, Variable> = {
     component: 'Text',
     encrypted: true,
   },
-  [LAYOUT_VAR]: { name: 'position', type: 'layout' },
 };
 
 const stage: StageProps<'NetworkComposer'>['stage'] = {
   id: testId('nc1'),
   type: 'NetworkComposer',
   label: { en: 'Network Composer' },
-  subject: { entity: 'node', type: NODE_TYPE },
-  layoutVariable: asEntityAttributeReference(LAYOUT_VAR),
-  quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+  layout: LAYOUT_VAR,
+  nodes: [
+    {
+      id: testId('node-entry'),
+      subject: { entity: 'node', type: NODE_TYPE },
+      label: { en: 'Person' },
+      quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+    },
+  ],
   background: { concentricCircles: 4, skewedTowardCenter: true },
 };
 
@@ -86,10 +97,8 @@ function renderActions(store: Store) {
   const { result } = renderHook(
     () =>
       useComposerActions({
-        subjectType: NODE_TYPE,
-        quickAdd: QUICK_ADD_VAR,
-        layoutVariable: LAYOUT_VAR,
-        useEncryption: true,
+        nodeTypes: [NODE_TYPE],
+        layoutId: LAYOUT_VAR,
         automaticLayoutDefault: false,
         currentStep: 0,
         undoStore,
@@ -133,7 +142,10 @@ describe('useComposerActions with an encrypted quick-add variable', () => {
 
     let id = '';
     await act(async () => {
-      id = await result.current.createNodeAt('Alex', { x: 0.5, y: 0.5 });
+      id = await result.current.createNodeAt(PERSON, 'Alex', {
+        x: 0.5,
+        y: 0.5,
+      });
     });
 
     const node = getNode(store, id);
@@ -151,7 +163,10 @@ describe('useComposerActions with an encrypted quick-add variable', () => {
 
     let id = '';
     await act(async () => {
-      id = await result.current.createNodeAt('Alex', { x: 0.5, y: 0.5 });
+      id = await result.current.createNodeAt(PERSON, 'Alex', {
+        x: 0.5,
+        y: 0.5,
+      });
     });
     await act(async () => {
       await undoStore.getState().undo();
@@ -173,7 +188,10 @@ describe('useComposerActions with an encrypted quick-add variable', () => {
 
     let id = '';
     await act(async () => {
-      id = await result.current.createNodeAt('Alex', { x: 0.5, y: 0.5 });
+      id = await result.current.createNodeAt(PERSON, 'Alex', {
+        x: 0.5,
+        y: 0.5,
+      });
     });
     await act(async () => {
       await result.current.deleteNodeById(id);
@@ -192,8 +210,12 @@ describe('useComposerActions with an encrypted quick-add variable', () => {
 
     const ids: string[] = [];
     await act(async () => {
-      ids.push(await result.current.createNodeAt('Alex', { x: 0.2, y: 0.2 }));
-      ids.push(await result.current.createNodeAt('Sam', { x: 0.8, y: 0.8 }));
+      ids.push(
+        await result.current.createNodeAt(PERSON, 'Alex', { x: 0.2, y: 0.2 }),
+      );
+      ids.push(
+        await result.current.createNodeAt(PERSON, 'Sam', { x: 0.8, y: 0.8 }),
+      );
     });
     await act(async () => {
       await result.current.deleteNodesById(ids);
@@ -212,7 +234,10 @@ describe('useComposerActions with an encrypted quick-add variable', () => {
 
     let id = '';
     await act(async () => {
-      id = await result.current.createNodeAt('Alex', { x: 0.5, y: 0.5 });
+      id = await result.current.createNodeAt(PERSON, 'Alex', {
+        x: 0.5,
+        y: 0.5,
+      });
     });
     await act(async () => {
       await result.current.updateNodeAttributes(id, {
@@ -239,7 +264,10 @@ describe('useComposerActions with an encrypted quick-add variable', () => {
 
     let id = '';
     await act(async () => {
-      id = await result.current.createNodeAt('Alex', { x: 0.5, y: 0.5 });
+      id = await result.current.createNodeAt(PERSON, 'Alex', {
+        x: 0.5,
+        y: 0.5,
+      });
     });
     await act(async () => {
       await result.current.updateNodeAttributes(
@@ -271,7 +299,10 @@ describe('useComposerActions with an encrypted quick-add variable', () => {
 
     let id = '';
     await act(async () => {
-      id = await result.current.createNodeAt('Alex', { x: 0.5, y: 0.5 });
+      id = await result.current.createNodeAt(PERSON, 'Alex', {
+        x: 0.5,
+        y: 0.5,
+      });
       await result.current.updateNodeAttributes(id, {
         set: {},
         unset: [QUICK_ADD_VAR],
@@ -306,7 +337,7 @@ describe('useComposerActions while the interview is locked', () => {
 
     await act(async () => {
       await expect(
-        result.current.createNodeAt('Alex', { x: 0.5, y: 0.5 }),
+        result.current.createNodeAt(PERSON, 'Alex', { x: 0.5, y: 0.5 }),
       ).rejects.toMatchObject({ name: 'PassphraseRequiredError' });
     });
 

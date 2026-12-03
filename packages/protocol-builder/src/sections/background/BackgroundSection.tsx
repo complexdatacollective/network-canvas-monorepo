@@ -95,6 +95,13 @@ const messages = defineMessages({
     description:
       'Label of the box holding how many rings are drawn behind the nodes.',
   },
+  backgroundCirclesHint: {
+    id: 'protocolBuilder.networkCanvas.backgroundCirclesHint',
+    defaultMessage:
+      'How many rings to draw behind the nodes. Enter 0 for a background with no rings.',
+    description:
+      'Guidance beside the number-of-circles box in the Background section of a Sociogram stage in Architect, read by the researcher. The rings are drawn one inside another behind the nodes; zero is allowed.',
+  },
   backgroundCirclesWholeNumber: {
     id: 'protocolBuilder.networkCanvas.backgroundCirclesWholeNumber',
     defaultMessage:
@@ -284,8 +291,10 @@ export default function BackgroundSection() {
             component={IntegerFieldControl}
             className="w-36"
             label={intl.formatMessage(messages.backgroundCirclesLabel)}
+            hint={intl.formatMessage(messages.backgroundCirclesHint)}
             required={REQUIRED}
             {...circlesValidation}
+            inline
           />
           <Field<typeof SkewToggleField>
             name={SKEW_FIELD}

@@ -15,20 +15,26 @@ const stage = {
   id: createProtocolObjectId(),
   label: { en: 'Compose' },
   type: 'NetworkComposer',
-  subject: { entity: 'node', type: testTypeId('person') },
-  quickAdd: testVariableId('name'),
-  layoutVariable: testVariableId('layoutPosition'),
+  layout: testVariableId('layoutPosition'),
   background: { concentricCircles: 4 },
-  nodeForm: {
-    fields: [
-      {
-        id: createProtocolObjectId(),
-        variable: testVariableId('age'),
-        component: 'Number',
-        label: { en: 'Age?' },
+  nodes: [
+    {
+      id: createProtocolObjectId(),
+      subject: { entity: 'node', type: testTypeId('person') },
+      label: { en: 'Add a person' },
+      quickAdd: testVariableId('name'),
+      form: {
+        fields: [
+          {
+            id: createProtocolObjectId(),
+            variable: testVariableId('age'),
+            component: 'Number',
+            label: { en: 'Age?' },
+          },
+        ],
       },
-    ],
-  },
+    },
+  ],
   edges: [
     {
       id: createProtocolObjectId(),
@@ -59,7 +65,9 @@ describe('NetworkComposer editor output validates', () => {
     ).toBe(true);
   });
 
-  it('rejects a stage with duplicate edge subject types', () => {
+  // The protocol schema refuses two edge entries of one type, because only it
+  // can name the type from the codebook.
+  it('leaves duplicate edge subject types to the protocol schema', () => {
     expect(
       networkComposerStage.safeParse({
         ...stage,
@@ -76,6 +84,6 @@ describe('NetworkComposer editor output validates', () => {
           },
         ],
       }).success,
-    ).toBe(false);
+    ).toBe(true);
   });
 });

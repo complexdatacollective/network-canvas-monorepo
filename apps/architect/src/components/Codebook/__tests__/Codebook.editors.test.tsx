@@ -185,4 +185,60 @@ describe('the codebook’s editors', () => {
       ).toContain('shoe_size'),
     );
   });
+
+  it('an edge type entry shows Directed and its rules in words', () => {
+    const PROFESSIONAL = templateTypeId(
+      developmentProtocol,
+      'edge',
+      'professional',
+    );
+    const FRIEND = templateTypeId(developmentProtocol, 'edge', 'friend');
+    const VENUE = templateTypeId(developmentProtocol, 'node', 'venue');
+    renderCodebook({}, (protocol) => {
+      const professional = protocol.codebook.edge?.[PROFESSIONAL];
+      const friend = protocol.codebook.edge?.[FRIEND];
+      if (!professional || !friend) throw new Error('no edge types');
+      professional.directed = true;
+      professional.endpointRules = [
+        { sourceType: PERSON, targetType: VENUE },
+        { sourceType: PERSON, targetType: PERSON },
+      ];
+      friend.endpointRules = [{ sourceType: PERSON, targetType: VENUE }];
+    });
+
+    const entry = (name: string) => {
+      const section = screen
+        .getByRole('heading', { name: `${name} edge type` })
+        .closest('section');
+      if (!(section instanceof HTMLElement)) throw new Error(`no ${name}`);
+      return section;
+    };
+    const professional = entry('professional');
+    expect(within(professional).getByText('Directed')).toBeInTheDocument();
+    // Each rule is drawn as two badges joined by an arrow or a line, which
+    // screen readers skip in favour of the rule read as a sentence.
+    expect(within(professional).getByText('person to venue')).toHaveClass(
+      'sr-only',
+    );
+    expect(within(professional).getByText('person to person')).toHaveClass(
+      'sr-only',
+    );
+
+    const friend = entry('friend');
+    expect(within(friend).getByText('Undirected')).toBeInTheDocument();
+    expect(
+      within(friend).getByText('between person and venue'),
+    ).toBeInTheDocument();
+
+    // The development protocol's own rule.
+    const visits = entry('visits');
+    expect(within(visits).getByText('Directed')).toBeInTheDocument();
+    expect(within(visits).getByText('person to venue')).toBeInTheDocument();
+
+    const familyEdge = entry('family_edge');
+    expect(within(familyEdge).getByText('Undirected')).toBeInTheDocument();
+    expect(
+      within(familyEdge).getByText('Any two node types'),
+    ).toBeInTheDocument();
+  });
 });

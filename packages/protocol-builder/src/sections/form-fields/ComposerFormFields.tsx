@@ -82,7 +82,6 @@ import {
   RowList,
   RowListItem,
   rowId,
-  rowsOf,
   rowTemplate,
   type RowAsideProps,
   type RowEditorProps,
@@ -93,7 +92,6 @@ import {
   type RowValues,
 } from '../../form/rowDialog.tsx';
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
-import { useStageValue } from '../../form/stageFormHooks.ts';
 import {
   asLocalizedString,
   localizedFromText,
@@ -166,8 +164,8 @@ const NO_RENDERED_VARIABLES: ReadonlySet<string> = new Set();
  *
  * The stage being edited is skipped whole: its saved copy is superseded by the
  * draft, whose forms the caller already accounts for, and within one composer
- * no two forms share a subject — the node form's is a node type and each edge
- * entry's type is unique.
+ * no two forms share a subject: each node entry's node type and each edge
+ * entry's edge type is unique.
  */
 const composerRenderedElsewhere = (
   stages: readonly Readonly<Stage>[],
@@ -182,13 +180,12 @@ const composerRenderedElsewhere = (
     if (stage.type !== 'NetworkComposer' || stage.id === editedStageId) {
       continue;
     }
-    if (
-      subject.entity === 'node' &&
-      stage.subject.type === subject.type &&
-      stage.nodeForm !== undefined
-    ) {
-      for (const field of stage.nodeForm.fields ?? []) {
-        rendered.add(field.variable);
+    if (subject.entity === 'node') {
+      for (const entry of stage.nodes) {
+        if (entry.subject.type !== subject.type) continue;
+        for (const field of entry.form?.fields ?? []) {
+          rendered.add(field.variable);
+        }
       }
     }
     if (subject.entity !== 'edge') continue;
@@ -294,41 +291,6 @@ export type ComposerFormFieldsProps = Readonly<{
 }>;
 
 /**
- * The fields of one form a network composer shows, bound to a path of the
- * stage document.
- *
- * A composer's node form has a place of its own there — `nodeForm.fields` —
- * so it is an ordinary field of the stage form, validated and saved with it.
- */
-export function ComposerFormFieldsField({
-  name,
-  ...props
-}: ComposerFormFieldsProps & Readonly<{ name: string }>) {
-  const held = useStageValue(name);
-  const rows = useMemo(() => rowsOf(held), [held]);
-
-  return (
-    <ComposerFormRows {...props} name={name} rows={rows}>
-      <Field<typeof ArrayField<RowValues>>
-        name={name}
-        component={ArrayField}
-        label={props.label}
-        labelHidden={props.labelHidden}
-        hint={props.hint}
-        getId={rowId}
-        addButtonLabel={props.addButtonLabel}
-        itemLabel={messages.fieldNoun}
-        emptyStateMessage={props.emptyStateMessage}
-        itemComponent={RowListItem}
-        editorComponent={RowDialog}
-        itemTemplate={rowTemplate()}
-        sortable
-      />
-    </ComposerFormRows>
-  );
-}
-
-/**
  * The same list, driven by a value the caller holds.
  *
  * Each connection type's form has no path of its own that a field could own:
@@ -340,12 +302,15 @@ export function ComposerFormFieldsField({
  */
 export function ComposerFormFieldsControl({
   name,
+  entity,
   value,
   onChange,
   ...props
 }: ComposerFormFieldsProps &
   Readonly<{
     name: string;
+    /** Whether the form is a node entry's or a connection type's. */
+    entity: 'node' | 'edge';
     value: readonly RowValues[];
     onChange: (next: RowValues[]) => void;
   }>) {
@@ -355,7 +320,12 @@ export function ComposerFormFieldsControl({
   const { readOnly } = useStageEditorForm();
 
   return (
-    <FormOfItsOwnContext value="edge">
+    <FormOfItsOwnContext
+      value={{
+        entity,
+        type: props.subject?.entity === entity ? props.subject.type : undefined,
+      }}
+    >
       <ComposerFormRows {...props} name={name} rows={value}>
         <UnconnectedField<typeof ArrayField<RowValues>>
           name={name}

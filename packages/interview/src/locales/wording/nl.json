@@ -49,7 +49,6 @@
   "interview.interfaceText.validation.unique": "Moet uniek zijn.",
   "interview.interfaces.addNamePlaceholder": "Typ een naam en druk op Enter",
   "interview.interfaces.binSelectPlaceHere": "Hier plaatsen",
-  "interview.interfaces.composerAddNode": "Knooppunt toevoegen",
   "interview.interfaces.composerAutomaticLayout": "Automatische lay-out",
   "interview.interfaces.composerDrawEdge": "Relatie tekenen",
   "interview.interfaces.composerGroups": "Groepen",

@@ -6,6 +6,7 @@ import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { sharedWording } from '../../../sections/supplied-wording/sharedWording.tsx';
 import {
+  fixtureLayoutId,
   fixtureStageId,
   fixtureTypeId,
   fixtureVariableId,
@@ -15,6 +16,7 @@ import { testId, testTypeId } from '../../../testing/testId.ts';
 import { mountedAs } from '../../__tests__/formEditorHarness.tsx';
 import { networkComposerStageEditor } from '../NetworkComposerStageEditor.ts';
 import { composerConnections } from '../sections/composerConnections.tsx';
+import { composerLayout } from '../sections/composerLayout.tsx';
 import { composerNodes } from '../sections/composerNodes.tsx';
 
 /**
@@ -28,6 +30,7 @@ export const composerEditor = mountedAs(
   networkComposerStageEditor.NetworkComposer,
 );
 
+const Layout = composerLayout();
 const Nodes = composerNodes();
 const Connections = composerConnections();
 const Wording = sharedWording('NetworkComposer');
@@ -35,6 +38,7 @@ const Wording = sharedWording('NetworkComposer');
 /** Every section a network composer composes that is not one of the shared six. */
 const composerSections = (
   <>
+    <Layout />
     <Nodes />
     <Connections />
     <Wording />
@@ -80,11 +84,29 @@ export const edgesOf = (
   stage: Record<string, unknown>,
 ): Record<string, unknown>[] => rowsOf(stage.edges);
 
-/** The node form's fields of a saved stage, read the same way. */
+/** The node entries of a saved stage, read the same way. */
+export const nodeEntriesOf = (
+  stage: Record<string, unknown>,
+): Record<string, unknown>[] => rowsOf(stage.nodes);
+
+/** The first node entry's form fields of a saved stage, read the same way. */
 export const nodeFormFieldsOf = (
   stage: Record<string, unknown>,
-): Record<string, unknown>[] =>
-  isRecord(stage.nodeForm) ? rowsOf(stage.nodeForm.fields) : [];
+): Record<string, unknown>[] => {
+  const entry = nodeEntriesOf(stage)[0];
+  return entry !== undefined && isRecord(entry.form)
+    ? rowsOf(entry.form.fields)
+    : [];
+};
+
+/** The fixture's person node entry, with whatever a case needs. */
+export const personEntry = (fields: SectionDoc = {}) => ({
+  id: testId('person-entry'),
+  subject: { entity: 'node', type: PERSON },
+  label: { 'en-US': 'Person' },
+  quickAdd: personVariable('composerName'),
+  ...fields,
+});
 
 /** One connection entry's own fields. */
 export const edgeFormFieldsOf = (
@@ -99,9 +121,8 @@ export const composerHolding = (fields: SectionDoc) => ({
     type: 'NetworkComposer' as const,
     fields: {
       label: { 'en-US': 'Network Composer' },
-      subject: { entity: 'node', type: PERSON },
-      quickAdd: personVariable('composerName'),
-      layoutVariable: personVariable('layout'),
+      nodes: [personEntry()],
+      layout: fixtureLayoutId('layout'),
       background: { concentricCircles: 4 },
       ...fields,
     },
@@ -248,19 +269,29 @@ export const highlightInASociogram = (
   // cannot watch its own claim arrive — a picker goes on offering the value it
   // is holding, whatever the filters say — can watch a second one instead.
   const marking = prompts.findIndex(
-    (prompt) =>
-      isRecord(prompt) &&
-      isRecord(prompt.highlight) &&
-      prompt.highlight.allowHighlighting === true,
+    (prompt) => isRecord(prompt) && Array.isArray(prompt.highlight),
   );
   const held = prompts[marking];
   if (!isRecord(held)) {
     throw new Error('the fixture sociogram has no marking prompt');
   }
+  const [entry] = Array.isArray(held.highlight) ? held.highlight : [];
+  if (!isRecord(entry)) {
+    throw new Error('the fixture marking prompt has no highlight entry');
+  }
   const marked = variableIds.map((variableId, index) => ({
     ...held,
     id: index === 0 ? held.id : testId(`sociogram-marking-${String(index)}`),
-    highlight: { allowHighlighting: true, variable: variableId },
+    highlight: [
+      {
+        ...entry,
+        id:
+          index === 0
+            ? entry.id
+            : testId(`sociogram-highlight-${String(index)}`),
+        variable: variableId,
+      },
+    ],
   }));
   const updated: SectionDoc = {
     ...stage,
@@ -334,7 +365,7 @@ export const addEdgeType = (
 
 /**
  * ANOTHER network composer in the protocol, asking about the same node type
- * with controls of its own.
+ * (or the node types given) with controls of its own.
  *
  * A composer field's control lives on the stage, so a second composer is the
  * only way an attribute can be rendered by a control this editor cannot see —
@@ -345,6 +376,7 @@ export const addEdgeType = (
 export const composerInAnotherStage = (
   harness: StageEditorHarness,
   fields: readonly Record<string, unknown>[],
+  nodeTypes?: readonly [string],
 ): void => {
   const composer = harness.protocolSections()[COMPOSER_SECTION];
   const order = harness.protocolSections()[STAGE_ORDER_SECTION];
@@ -358,7 +390,16 @@ export const composerInAnotherStage = (
     id,
     label: { 'en-US': 'Second composer' },
     edges: [],
-    nodeForm: { fields: [...fields] },
+    // One node entry, of the given type or of the person type, asking `fields`.
+    nodes: [
+      personEntry({
+        id: testId('network-composer-2-entry'),
+        ...(nodeTypes?.[0] === undefined
+          ? {}
+          : { subject: { entity: 'node', type: nodeTypes[0] } }),
+        form: { fields: [...fields] },
+      }),
+    ],
   };
   act(() => {
     harness.host.store.applyAsCollaborator(

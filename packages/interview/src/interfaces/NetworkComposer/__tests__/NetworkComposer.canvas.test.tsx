@@ -4,6 +4,8 @@ import { type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+
 import { testId, testTypeId, testVariableId } from '../../../__tests__/testIds';
 
 vi.mock('../../../hooks/useAssetUrl', () => ({
@@ -79,9 +81,15 @@ const stage = {
   id: testId('nc1'),
   type: 'NetworkComposer' as const,
   label: { en: 'Network Composer' },
-  subject: { entity: 'node' as const, type: NODE_TYPE },
-  layoutVariable: asEntityAttributeReference(LAYOUT_VAR),
-  quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+  layout: LAYOUT_VAR,
+  nodes: [
+    {
+      id: testId('node-entry'),
+      subject: { entity: 'node' as const, type: NODE_TYPE },
+      label: { en: 'Person' },
+      quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+    },
+  ],
   edges: [
     {
       id: testId('edge-config'),
@@ -103,10 +111,6 @@ const codebook = {
           name: 'name',
           type: 'text' as const,
         },
-        [LAYOUT_VAR]: {
-          name: 'position',
-          type: 'layout' as const,
-        },
       },
     },
   },
@@ -117,6 +121,7 @@ const codebook = {
       variables: {},
     },
   },
+  layouts: { [LAYOUT_VAR]: { name: 'position' } },
   ego: { variables: {} },
 };
 
@@ -185,9 +190,11 @@ function renderInterface(stageOverride: typeof stage = stage) {
                 onStepChange={() => undefined}
               >
                 <StageMetadataContext.Provider value={registerBeforeNext}>
-                  <TestProtocolLocalization>
-                    {children}
-                  </TestProtocolLocalization>
+                  <DialogProvider>
+                    <TestProtocolLocalization>
+                      {children}
+                    </TestProtocolLocalization>
+                  </DialogProvider>
                 </StageMetadataContext.Provider>
               </CurrentStepProvider>
             </ContractProvider>

@@ -14,6 +14,7 @@ import {
   SectionExists,
   SectionNotFound,
   SectionsLocked,
+  SetEdgeTypeDirectionError,
   WriteError,
 } from './errors.ts';
 import {
@@ -36,6 +37,7 @@ import {
   SectionAtRevisionSchema,
   SectionChangeResultSchema,
   SectionListSchema,
+  SetEdgeTypeDirectionInputSchema,
   StageResourceInputSchema,
   StagedResourceSchema,
   SubmitInputSchema,
@@ -176,6 +178,9 @@ export class ProtocolBuilderGroup extends RpcGroup.make(
    * dialog is the researcher deciding the thing is gone. The order pointer is
    * not such a dependency — it is how the protocol holds the stage, and this
    * call rewrites it.
+   *
+   * It also removes a codebook layout, refusing while an editor holds the
+   * layout's section.
    */
   Rpc.make('Delete', {
     payload: DeleteSectionInputSchema,
@@ -198,6 +203,22 @@ export class ProtocolBuilderGroup extends RpcGroup.make(
     payload: DeleteEntityTypeInputSchema,
     success: SectionChangeResultSchema,
     error: RefactorError,
+  }),
+
+  /**
+   * Makes an edge type directed or undirected, with the stage changes that
+   * go with it, as one write. Making it undirected merges the endpoint rules
+   * that then name the same pair of node types, keeping the first, and
+   * removes the focal role from the One-to-Many census prompts that create
+   * it. Making the edge type of a Family Pedigree directed is refused with
+   * `ReferencesRemain`, naming the stages. The edge type's other properties,
+   * given, are written in the same change, and an edge type they leave
+   * misshapen is refused with `InvalidShape`.
+   */
+  Rpc.make('RefactorSetEdgeTypeDirection', {
+    payload: SetEdgeTypeDirectionInputSchema,
+    success: SectionChangeResultSchema,
+    error: SetEdgeTypeDirectionError,
   }),
 
   /**

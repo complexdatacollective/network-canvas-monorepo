@@ -407,6 +407,11 @@ function buildHandlers(
       yield* inProtocol(input);
       yield* inSection(input.sectionId);
       const ref = parseSectionId(input.sectionId);
+      if (ref.kind === 'codebookLayout') {
+        return yield* refactorAnswer(
+          store.deleteLayout(ref.layoutId, yield* callerPrincipal),
+        );
+      }
       if (ref.kind !== 'stage') {
         return yield* new SectionNotFound({ sectionId: input.sectionId });
       }
@@ -435,6 +440,27 @@ function buildHandlers(
           yield* callerPrincipal,
         ),
       );
+    }),
+
+    RefactorSetEdgeTypeDirection: Effect.fnUntraced(function* (input) {
+      yield* inProtocol(input);
+      const { protocolId: _protocolId, properties, ...change } = input;
+      const outcome = store.setEdgeTypeDirection(
+        {
+          ...change,
+          ...(properties === undefined
+            ? {}
+            : { properties: Redacted.value(properties) }),
+        },
+        yield* callerPrincipal,
+      );
+      if (outcome.status === 'invalidShape') {
+        return yield* new InvalidShape({
+          sectionId: outcome.sectionId,
+          issues: outcome.issues,
+        });
+      }
+      return yield* refactorAnswer(outcome);
     }),
 
     ResourcesList: Effect.fnUntraced(function* (input) {

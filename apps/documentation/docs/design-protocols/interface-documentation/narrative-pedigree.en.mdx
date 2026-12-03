@@ -27,6 +27,12 @@ Choose the Family Pedigree stage whose family this stage draws in **Source stage
 
 Every condition maps an attribute of the source stage's person type, so choosing a different source removes every condition, after a confirmation. While a Narrative Pedigree reads a Family Pedigree, that Family Pedigree's person type cannot be changed. Point the Narrative Pedigree at another source, or remove it, first.
 
+<AppOnly app="current">
+
+In a schema 9 protocol, a Family Pedigree stage has exactly one node type, so a Narrative Pedigree stage draws people of that single node type.
+
+</AppOnly>
+
 The stage draws the participant and everyone connected to them through the source stage's relationships: partners (current or not), parents of every kind, children, and their relatives in turn. Someone of the same person type who is not connected to the participant through those relationships is left out, even if another stage added them or tied them to the participant with a different kind of connection.
 
 ### Disease mappings

@@ -11,6 +11,7 @@ import {
 import type { ReactNode } from 'react';
 
 import { backOut, segment } from '@codaco/art/illustration/motion';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import { Hull } from './NarrativeScenes';
 import {
@@ -34,8 +35,9 @@ import { CANVAS, CanvasNode, Circles, Edge } from './SociogramScenes';
 const TEXT = {
   placeholder: 'Type a name, then press Enter',
   quickAdd: 'Quick add attribute: name',
-  layout: 'Layout attribute: position',
-  edgeTypes: ['Friends', 'Family'],
+  layout: 'Layout: position',
+  edgeTypes: ['Friends', 'Advice'],
+  addButtons: ['Add a friend', 'Add a place'],
   groups: ['Family', 'Work'],
   tools: [
     'Select and move',
@@ -59,7 +61,7 @@ const TEXT = {
 const WIDTH = STAGE.right - STAGE.x;
 const HEIGHT = STAGE.bottom - STAGE.y;
 
-/** A position as the layout attribute stores it: 0 to 1 across the canvas. */
+/** A position as the layout stores it: 0 to 1 across the canvas. */
 const normalised = ([x, y]: Point) =>
   [
     ((x - STAGE.x) / WIDTH).toFixed(2),
@@ -86,6 +88,7 @@ const at = (label: string, dx = 0): Point => {
 /** Network positions shifted left, clear of the inspector. */
 const SHIFT = -80;
 
+/** The palette of a stage with one node type. */
 const TOOLS = [
   { key: 'select', icon: MousePointer2 },
   { key: 'add', icon: Plus },
@@ -95,10 +98,38 @@ const TOOLS = [
   { key: 'undo', icon: Undo2 },
   { key: 'redo', icon: Redo2 },
 ] as const;
-type Tool = (typeof TOOLS)[number]['key'];
+
+/**
+ * The palette of a stage with two node types: an add button for each, and no
+ * groups, which need a stage with one node type. As in the interview, each add
+ * button is drawn as a node of its type, in that type's color and shape, with
+ * a + over it, so the two buttons can be told apart.
+ */
+const TWO_TYPE_TOOLS = [
+  { key: 'select', icon: MousePointer2 },
+  {
+    key: 'add',
+    icon: Plus,
+    node: { shape: 'circle', fill: 'fill-neon-coral' },
+  },
+  {
+    key: 'addPlace',
+    icon: Plus,
+    node: { shape: 'square', fill: 'fill-slate-blue' },
+  },
+  { key: 'edge', icon: Link },
+  { key: 'layout', icon: Sparkles },
+  { key: 'undo', icon: Undo2 },
+  { key: 'redo', icon: Redo2 },
+] as const;
+
+type Tools = typeof TOOLS | typeof TWO_TYPE_TOOLS;
+type Tool = Tools[number]['key'];
 
 const TOOL_GAP = 42;
 const GROUP_GAP = 16;
+/** How many tools sit above the separator, which is the same in both palettes. */
+const FIRST_GROUP = 4;
 const PALETTE = {
   x: STAGE.x + 14,
   width: 50,
@@ -117,25 +148,33 @@ const gridCell = (i: number): Point => [
 ];
 
 /** The middle of a tool's button on the palette. */
-const toolAt = (tool: Tool): Point => {
-  const i = TOOLS.findIndex((entry) => entry.key === tool);
+const toolAt = (tool: Tool, tools: Tools = TOOLS): Point => {
+  const i = tools.findIndex((entry) => entry.key === tool);
   return [
     PALETTE.x + PALETTE.width / 2,
-    PALETTE.top + 6 + TOOL_GAP / 2 + i * TOOL_GAP + (i >= 4 ? GROUP_GAP : 0),
+    PALETTE.top +
+      6 +
+      TOOL_GAP / 2 +
+      i * TOOL_GAP +
+      (i >= FIRST_GROUP ? GROUP_GAP : 0),
   ];
 };
 
 /**
- * The floating tool palette down the left of the canvas: select, add, draw
- * edge and groups, then automatic layout and undo and redo. The tool in use
+ * The floating tool palette down the left of the canvas: select, an add
+ * button for each node type, draw edge and groups, then automatic layout and
+ * undo and redo. The tool in use
  * is filled, in its edge type's or group's color while it has one.
  */
 function Palette({
+  tools = TOOLS,
   active = [],
   tint,
   dimmed = [],
   pressed,
 }: {
+  /** The tools of a stage with one node type, or of one with two. */
+  tools?: Tools;
   active?: readonly Tool[];
   /** The fill of an active edge or groups tool. */
   tint?: string;
@@ -144,7 +183,7 @@ function Palette({
   /** A tool being pressed: its fill grows in as `k` runs from 0 to 1. */
   pressed?: Readonly<{ tool: Tool; k: number }>;
 }) {
-  const separator = PALETTE.top + 6 + TOOL_GAP * 4 + GROUP_GAP / 2;
+  const separator = PALETTE.top + 6 + TOOL_GAP * FIRST_GROUP + GROUP_GAP / 2;
   return (
     <g>
       <rect
@@ -164,8 +203,10 @@ function Palette({
         className="stroke-white/20"
         strokeWidth={2}
       />
-      {TOOLS.map(({ key, icon: Glyph }) => {
-        const [x, y] = toolAt(key);
+      {tools.map((tool) => {
+        const { key, icon: Glyph } = tool;
+        const node = 'node' in tool ? tool.node : undefined;
+        const [x, y] = toolAt(key, tools);
         const grow = pressed?.tool === key ? backOut(pressed.k) : 1;
         const on = active.includes(key) && grow > 0;
         const colored =
@@ -180,15 +221,47 @@ function Palette({
                 className={colored ? tint : 'fill-white'}
               />
             ) : null}
-            <Glyph
-              x={x - 11}
-              y={y - 11}
-              width={22}
-              height={22}
-              strokeWidth={2.4}
-              className={on && !colored ? 'text-navy-taupe' : 'text-white'}
-              opacity={dimmed.includes(key) ? 0.35 : 1}
-            />
+            {node === undefined ? (
+              <Glyph
+                x={x - 11}
+                y={y - 11}
+                width={22}
+                height={22}
+                strokeWidth={2.4}
+                className={on && !colored ? 'text-navy-taupe' : 'text-white'}
+                opacity={dimmed.includes(key) ? 0.35 : 1}
+              />
+            ) : (
+              <>
+                {node.shape === 'circle' ? (
+                  <circle
+                    cx={x}
+                    cy={y}
+                    r={13}
+                    className={cx(node.fill, 'stroke-white/90')}
+                    strokeWidth={2}
+                  />
+                ) : (
+                  <rect
+                    x={x - 12}
+                    y={y - 12}
+                    width={24}
+                    height={24}
+                    rx={4}
+                    className={cx(node.fill, 'stroke-white/90')}
+                    strokeWidth={2}
+                  />
+                )}
+                <Glyph
+                  x={x - 8}
+                  y={y - 8}
+                  width={16}
+                  height={16}
+                  strokeWidth={3}
+                  className="text-white"
+                />
+              </>
+            )}
           </g>
         );
       })}
@@ -600,10 +673,11 @@ export const NetworkComposerToolsScene = defineScene(9.6, ({ t }) => {
 });
 
 /**
- * Shows a network composer where the interviewer opens the name box with the
- * add node tool and types three names, and each name is saved to the quick add
- * attribute and becomes a node on the next free spot of the grid while the name
- * box stays open.
+ * Shows a network composer with two node types, where each add node button
+ * shows the button label of its node type. The interviewer opens the name box
+ * with the first button and types three names. Each name is saved to the quick
+ * add attribute and becomes a node on the next free spot of the grid while the
+ * name box stays open.
  */
 export const NetworkComposerAddScene = defineScene(5.6, ({ t }) => {
   const names = [
@@ -640,11 +714,24 @@ export const NetworkComposerAddScene = defineScene(5.6, ({ t }) => {
             k={backOut(segment(t, n.added, 0.35))}
           />
         ))}
-        <Palette active={[t >= 0.5 ? 'add' : 'select']} />
+        <Palette
+          tools={TWO_TYPE_TOOLS}
+          active={[t >= 0.5 ? 'add' : 'select']}
+        />
         <NameField
           k={t >= 0.5 ? 1 : 0}
           text={typing ? typed(t, typing.label, typing.typing) : ''}
         />
+        {(['add', 'addPlace'] as const).map((tool, i) => (
+          <Chip
+            key={tool}
+            x={PALETTE_RIGHT + 80}
+            y={toolAt(tool, TWO_TYPE_TOOLS)[1]}
+            text={TEXT.addButtons[i] ?? ''}
+            size={13}
+            k={backOut(segment(t, 0.2, 0.35)) * (t < 0.5 ? 1 : 0)}
+          />
+        ))}
         <Chip
           x={PALETTE_RIGHT + 137}
           y={toolAt('add')[1] + 46}
@@ -662,8 +749,7 @@ export const NetworkComposerAddScene = defineScene(5.6, ({ t }) => {
 
 /**
  * Shows a network composer where the interviewer drags two nodes to new places,
- * and the layout attribute shows each node's new position as x and y
- * coordinates.
+ * and the layout shows each node's new position as x and y coordinates.
  */
 export const NetworkComposerPositionsScene = defineScene(5.2, ({ t }) => {
   const sam = smooth(segment(t, 0.8, 1.0));
@@ -984,7 +1070,8 @@ export const NetworkComposerEdgeInspectorScene = defineScene(4.6, ({ t }) => {
 /**
  * Shows a network composer where the interviewer picks Friends from the draw
  * edge menu, taps pairs of nodes to connect them, taps one pair again to remove
- * its edge, and then picks Family to draw an edge of another type.
+ * its edge, and then picks Advice, a directed type, to draw an edge from the
+ * first node tapped to the second, with an arrowhead at the second.
  */
 export const NetworkComposerEdgesScene = defineScene(7.2, ({ t }) => {
   const menu = (t >= 0.5 && t < 1.0) || (t >= 4.8 && t < 5.3) ? 1 : 0;
@@ -1010,6 +1097,7 @@ export const NetworkComposerEdgesScene = defineScene(7.2, ({ t }) => {
           to={at(NAMES.kai)}
           type={2}
           k={smooth(segment(t, 6.3, 0.3))}
+          arrowAtTo={smooth(segment(t, 6.5, 0.3))}
         />
         {PEOPLE.map((p) => (
           <CanvasNode

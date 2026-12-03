@@ -54,8 +54,8 @@ Every text that participants read can be translated. This includes:
 - the labels of response options, and the labels at each end of a slider
 - the text of Information stages, including the descriptions of their images, audio and video
 - the text of other interfaces, such as the explanation on an [Anonymisation](/en/design-protocols/interface-documentation/anonymisation) stage
-- the labels of the attributes and edge types that a [Narrative](/en/design-protocols/interface-documentation/narrative) preset highlights and draws (see [Labels in a Narrative stage's legend](#labels-in-a-narrative-stages-legend))
-- the labels of the edge types that a [Network Composer](/en/design-protocols/interface-documentation/network-composer) stage allows participants to draw (see [Labels for Network Composer edge types](#labels-for-network-composer-edge-types))
+- the labels of the highlights and edge types of a [Narrative](/en/design-protocols/interface-documentation/narrative) preset (see [Labels in a Narrative stage's legend](#labels-in-a-narrative-stages-legend))
+- the labels of the edge types that a [Network Composer](/en/design-protocols/interface-documentation/network-composer) stage allows participants to draw, and the button labels of its node types (see [Labels for Network Composer edge types](#labels-for-network-composer-edge-types))
 - the wording that a stage shows around its content, such as the Finish Screen's button, a Name Generator's minimum and maximum notices, or the tooltips of a Network Composer's tools (see [Stage wording](#stage-wording))
 - the buttons and messages shared by every stage, such as Back, Continue and the messages shown when an answer is not valid, and the words every stage of one kind shows alike, such as a Family Pedigree's zoom buttons (see [Interview text](#interview-text))
 
@@ -260,11 +260,13 @@ A protocol with only one language shows no language menus.
 
 ### Labels in a Narrative stage's legend
 
-A [Narrative](/en/design-protocols/interface-documentation/narrative) preset can highlight nodes that have one or more true-or-false attributes, and draw one or more edge types. During the interview, the preset switcher lists these attributes and edge types by label. In the Narrative stage editor, each attribute and edge type ticked under **Node highlighting** and **Connections** has a **Label for "…"** field, which starts as the attribute's or edge type's name and has a language menu like any other text. Every highlighted attribute and drawn edge type requires a label.
+A [Narrative](/en/design-protocols/interface-documentation/narrative) preset can have one or more highlights, and can draw one or more edge types. During the interview, the preset switcher lists these highlights and edge types by label. In the Narrative stage editor, each highlight that you add with **Add a highlight** has a **Highlight label** field, which you fill in yourself. Each edge type that you choose under **Displayed edges** has a label field, which starts as the edge type's name. Both fields have a language menu, like any other translatable string. Every highlight and every drawn edge type requires a label.
 
 ### Labels for Network Composer edge types
 
 Each edge type that a [Network Composer](/en/design-protocols/interface-documentation/network-composer) stage allows participants to draw has a label, by which participants choose the edge type in the stage's toolbar and which titles the form for that kind of edge. The label is written in the stage editor beneath the edge type. If left empty, it starts as the edge type's name, and it has a language menu like any other text.
+
+Each node type entry of a Network Composer stage also has a **Button label**, which is the label of the stage's **Add Node** button for that node type. It starts as the node type's name, and it has a language menu like any other translatable string.
 
 ## Words Network Canvas supplies
 

@@ -14,10 +14,7 @@ import CaptureStory, {
 const build = () => {
   const si = new SyntheticInterview(1);
   const nt = si.addNodeType({ name: 'Person' });
-  const layoutVar = nt.addVariable({
-    type: 'layout',
-    name: 'Narrative Layout',
-  });
+  const layoutVar = si.addLayout({ name: 'Narrative_Layout' });
   const closeVar = nt.addVariable({ type: 'boolean', name: 'Close Friend' });
   const communityVar = nt.addVariable({
     type: 'categorical',
@@ -28,15 +25,15 @@ const build = () => {
       { label: 'School', value: 'school' },
     ],
   });
-  const friendshipEt = si.addEdgeType({ name: 'Friendship' });
+  const adviceEt = si.addEdgeType({ name: 'Asks for advice', directed: true });
 
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
   si.addStage('Narrative', { initialNodes: { count: 8 } }).addPreset({
     label: 'Social Network',
-    layoutVariable: layoutVar.id,
-    edges: { display: [friendshipEt.id] },
+    layout: layoutVar.id,
+    edges: { display: [adviceEt.id] },
     groupVariable: communityVar.id,
-    highlight: [closeVar.id],
+    highlight: [{ attributes: [{ variable: closeVar.id }] }],
   });
   const closeValues = [true, false, true, null, true, false, true, false];
   closeValues.forEach((v, i) => {
@@ -62,6 +59,7 @@ const build = () => {
   si.addEdges(
     [
       [0, 1],
+      [1, 0],
       [0, 2],
       [1, 2],
       [2, 4],
@@ -69,7 +67,7 @@ const build = () => {
       [4, 5],
       [6, 7],
     ],
-    friendshipEt.id,
+    adviceEt.id,
   );
   si.addInformationStage({ title: 'Complete', text: 'After the main stage.' });
   return si;

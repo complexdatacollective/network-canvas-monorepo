@@ -48,8 +48,6 @@ This interface is the lowest-burden method of collecting alter-alter edges, and 
 
 > Avoid: Using this interface with a large number of alters, which will still result in many screens. There is one screen per focal node, so the number of screens grows in line with the number of alters. If you have many alters, consider other methods to collect edges, such as the [Sociogram](https://documentation.networkcanvas.com/design-protocols/interface-documentation/sociogram).
 
-<!-- include: node-type -->
-
 <!-- include: filter-network -->
 
 ## Write the prompts
@@ -58,22 +56,31 @@ This interface is the lowest-burden method of collecting alter-alter edges, and 
 
 Each prompt asks about one kind of relationship. Each prompt cycles through every focal node, before advancing to the next prompt.
 
-The **Created edge type** controls what is created by nominating an alter.
+Under **Edges created by this prompt**, choose the **Created edge type**. Each edge type shows whether it is directed and which node types it can connect.
+
+When the edge type is directed, choose which end of each edge the focal node is at: **The source** or **The target**. The focal node is the alter that the participant is asked about, and the listed nodes are the alters that the participant can select.
+
+Choose the **Focal node types** and the **Listed node types** from the node types in the codebook. Each prompt has its own node types. Only alters of a focal node type take a turn as the focal node, and only alters of a listed node type appear in the list. A node type that the edge type cannot connect to any node type at the other end cannot be chosen, and the reason is shown next to it. A new prompt starts with the node types of the prompt before it. If the codebook has only one node type, the first prompt starts with that type at both ends.
+
+A summary above the prompt text says which alters are shown, which alters are listed, and which way each edge goes.
+
+**Order of focal nodes** sets the order in which the focal nodes are shown, and **Order of the list** sets the order of the alters in the list. Each contains one list of sort rules that covers every node type. The **Attribute** picker groups the attributes by node type, and a rule about an attribute applies only to alters of that type. To set the order of the node types themselves, choose **Node type**: all the alters of the first type then come before the alters of the next. The rules apply in the order that they are listed, so put the **Node type** rule first if you want it to decide the order of the types.
+
+When a prompt has more than one focal node type, piped text in that prompt can show only the focal node's label, because the focal node can be of any of those types. When the prompts of the stage have more than one node type between them, the conditions in a prompt's text can test only edges and the ego.
 
 Read more about [prompts](https://documentation.networkcanvas.com/design-protocols/key-concepts/prompts).
 
-## Behavior
+## Ask about each pair once or twice
 
-<!-- section: node-availability -->
-<!-- field: behaviours.removeAfterConsideration -->
+<!-- section: prompts -->
 <!-- scene: one-to-many-remove -->
 
-**Removal behavior** decides whether an alter stays in the list after it has been the focal node.
+A prompt shows **Repeated pairs** when the same pair of alters can come up twice: once when the first alter is the focal node, and again when the second alter is the focal node. This happens only when the edge type is undirected and the node types of both alters are focal node types and listed node types. With a directed edge type, the two turns of a pair ask about edges in opposite directions, so the prompt does not show the setting.
 
-- **Remove them from the list** asks about every pair only once. Each turn has a shorter list, and the last alter never takes a turn of its own.
-- **Keep them in the list** shows every other alter on every turn. Each pair comes up twice, once from each side, and edges already made show as selected.
+- **Ask about each pair once** removes an alter from the list after it has been the focal node. Each turn has a shorter list, and an alter whose list would be empty does not take a turn.
+- **Ask about each pair twice** shows every alter on every turn. Each pair comes up twice, and the answers that the participant gave earlier are already selected.
 
-New stages start with **Remove them from the list**.
+New prompts start with **Ask about each pair once**.
 
 <!-- include: skip-logic -->
 

@@ -1,8 +1,8 @@
+import type { ResolvedSubject } from '../schemas/9/common/subjects.ts';
 import type {
   Codebook,
   EntityDefinition,
   FilterRule,
-  StageSubject,
   Variable,
 } from '../schemas/9/schema.ts';
 
@@ -11,7 +11,7 @@ import type {
  */
 export const entityExists = (
   codebook: Codebook,
-  subject: StageSubject,
+  subject: ResolvedSubject,
 ): boolean => {
   if (subject.entity === 'ego') {
     return codebook.ego !== undefined;
@@ -33,7 +33,7 @@ export const entityExists = (
  */
 export const getVariablesForSubject = (
   codebook: Codebook,
-  subject: StageSubject,
+  subject: ResolvedSubject,
 ): Record<string, Variable> => {
   if (subject.entity === 'ego') {
     return codebook.ego?.variables || {};
@@ -55,7 +55,7 @@ export const getVariablesForSubject = (
  */
 export const variableExists = (
   codebook: Codebook,
-  subject: StageSubject,
+  subject: ResolvedSubject,
   variableName: string,
 ): boolean => {
   const variables = getVariablesForSubject(codebook, subject);
@@ -67,7 +67,7 @@ export const variableExists = (
  */
 export const variableHasType = (
   codebook: Codebook,
-  subject: StageSubject,
+  subject: ResolvedSubject,
   variableName: string,
   expectedType: string,
 ): boolean => {
@@ -114,14 +114,6 @@ export const findDuplicateName = (names: string[]): string | null =>
   findDuplicate(names, (name) => name);
 
 /**
- * The first exactly-repeated value in an array — for IDENTIFIERS (codebook
- * keys, type ids), where two spellings are two different things and no folding
- * may be applied.
- */
-export const findDuplicateValue = (values: string[]): string | null =>
-  findDuplicate(values, (value) => value);
-
-/**
  * Get all entity names from codebook for duplicate checking
  */
 export const getAllEntityNames = (codebook: Codebook): string[] => {
@@ -159,7 +151,7 @@ export const filterRuleEntityExists = (
     return codebook.ego !== undefined;
   }
 
-  return Boolean(codebook[rule.type]?.[rule.options.type || '']);
+  return Object.hasOwn(codebook[rule.type] ?? {}, rule.options.type ?? '');
 };
 
 /**
@@ -172,11 +164,24 @@ export const filterRuleAttributeExists = (
   if (!('attribute' in rule.options) || !rule.options.attribute) return true; // No attribute to check
 
   if (rule.type === 'ego') {
-    return Boolean(codebook.ego?.variables?.[rule.options.attribute]);
+    return Object.hasOwn(codebook.ego?.variables ?? {}, rule.options.attribute);
   }
 
-  const entity = codebook[rule.type]?.[rule.options.type || ''];
-  return Boolean(entity?.variables?.[rule.options.attribute]);
+  // A node rule may name a layout, which a node of any type can hold a
+  // position in.
+  if (
+    rule.type === 'node' &&
+    Object.hasOwn(codebook.layouts ?? {}, rule.options.attribute)
+  ) {
+    return true;
+  }
+
+  const entityTypes = codebook[rule.type] ?? {};
+  const typeId = rule.options.type ?? '';
+  const entity = Object.hasOwn(entityTypes, typeId)
+    ? entityTypes[typeId]
+    : undefined;
+  return Object.hasOwn(entity?.variables ?? {}, rule.options.attribute);
 };
 
 /**
@@ -212,7 +217,7 @@ export const getFilterRuleVariableType = (
  */
 export const createValidationMessage = (
   baseMessage: string,
-  context?: { subject?: StageSubject; variable?: string; entity?: string },
+  context?: { subject?: ResolvedSubject; variable?: string; entity?: string },
 ) => {
   let message = baseMessage;
 

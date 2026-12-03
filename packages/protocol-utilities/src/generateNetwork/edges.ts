@@ -1,11 +1,16 @@
 import { v4 as uuid } from 'uuid';
 
 import {
+  getEligibleOrderedPairs,
+  isDirectedEdgeType,
+} from '@codaco/protocol-validation/edge-type-rules';
+import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   type NcEdge,
   type NcNode,
 } from '@codaco/shared-consts';
+import { findEdge } from '@codaco/shared-consts/edge-identity';
 
 import { generateAttributesForEntity } from './attributes.ts';
 import type { GenerationContext } from './context.ts';
@@ -18,29 +23,6 @@ export function getEdgesOfType(edges: NcEdge[], edgeType: string): NcEdge[] {
   return edges.filter((e) => e.type === edgeType);
 }
 
-/**
- * The edge of `edgeType` already joining `a` and `b`, whichever way round it
- * was drawn.
- *
- * Mirrors the interview's own `edgeExists`, which matches `{ from, to, type }`
- * in either direction over the whole session edge list. Edges live on one
- * shared graph and carry no stage or prompt provenance, so this lookup spans
- * the run rather than the stage that created the edge.
- */
-function findEdgeForPair(
-  edges: NcEdge[],
-  a: NcEdge['from'],
-  b: NcEdge['to'],
-  edgeType: string,
-): NcEdge | undefined {
-  return edges.find(
-    (edge) =>
-      edge.type === edgeType &&
-      ((edge.from === a && edge.to === b) ||
-        (edge.from === b && edge.to === a)),
-  );
-}
-
 /** A pair the walk settled, and the edge that joins it. */
 export type PairEdge = {
   /** The pair's positions in the `nodes` array the walk was given. */
@@ -49,16 +31,25 @@ export type PairEdge = {
 };
 
 /**
- * Considers every unordered pair of nodes, creating an edge of `edgeType` with
- * the given per-pair `probability`.
+ * Considers every pair of nodes the edge type's rules allow, creating an edge
+ * of `edgeType` with the given per-pair `probability`. An undirected type
+ * walks each unordered pair once; a directed type walks each ordered pair, so
+ * the two directions of one pair are drawn apart and may both be created.
  *
  * A pair `existingEdges` already joins with an edge of the type is reused
  * rather than drawn again, because that is what the interview does: every
- * interface that creates an edge for a pair looks it up with `edgeExists`
- * first, and adds one only where there is none. Pairs left unconnected are
+ * interface that creates an edge for a pair looks it up with `findEdge` first,
+ * and adds one only where there is none. The lookup reads the type's direction
+ * from the codebook, so an undirected type reuses an edge drawn either way
+ * round and a directed type only one drawn from the first node to the second.
+ * Edges live on one shared graph and carry no stage or prompt provenance, so
+ * the lookup spans the run rather than the stage that created the edge. Pairs left unconnected are
  * returned as `negativeIndices` so census stages can record explicit "no"
  * responses; reused pairs are returned apart from both, since they are neither
  * a new edge nor a negative answer.
+ *
+ * `asksAbout` limits the walk to the pairs that a stage asks about, such as
+ * those of a One-to-Many prompt's focal nodes.
  */
 export function createEdgesForPairs(
   ctx: GenerationContext,
@@ -66,6 +57,7 @@ export function createEdgesForPairs(
   edgeType: string,
   probability: number,
   existingEdges: NcEdge[],
+  asksAbout: (source: NcNode, target: NcNode) => boolean = () => true,
 ): {
   created: PairEdge[];
   reused: PairEdge[];
@@ -74,50 +66,61 @@ export function createEdgesForPairs(
   const created: PairEdge[] = [];
   const reused: PairEdge[] = [];
   const negativeIndices: [number, number][] = [];
+  const directed = isDirectedEdgeType(ctx.codebook, edgeType);
 
-  for (let i = 0; i < nodes.length; i++) {
-    for (let j = i + 1; j < nodes.length; j++) {
-      const from = nodes[i]![entityPrimaryKeyProperty];
-      const to = nodes[j]![entityPrimaryKeyProperty];
+  const indexOf = new Map(nodes.map((node, index) => [node, index]));
+  for (const [source, target] of getEligibleOrderedPairs(
+    ctx.codebook,
+    edgeType,
+    nodes,
+  )) {
+    if (!asksAbout(source, target)) continue;
+    const i = indexOf.get(source)!;
+    const j = indexOf.get(target)!;
+    const from = source[entityPrimaryKeyProperty];
+    const to = target[entityPrimaryKeyProperty];
 
-      // Tested above the roll, so a reused pair consumes no probability draw,
-      // generates no attributes, and reaches no `unique` claim — leaving
-      // nothing to unwind.
-      //
-      // Deliberately not the runtime's whole behaviour: a participant
-      // answering "no" for a pair that already has an edge deletes it
-      // (DyadCensus, TieStrengthCensus, and `toggleEdge` by construction).
-      // Reproducing that would let a stage twelve steps later silently erase
-      // an earlier stage's answer, leaving that stage's own metadata
-      // contradicting the graph. The pair is instead treated as the
-      // pre-selected "Yes" the runtime shows for an existing edge, and is not
-      // rolled at all.
-      const existing = findEdgeForPair(existingEdges, from, to, edgeType);
-      if (existing) {
-        reused.push({ indices: [i, j], edge: existing });
-        continue;
-      }
+    // Tested above the roll, so a reused pair consumes no probability draw,
+    // generates no attributes, and reaches no `unique` claim — leaving
+    // nothing to unwind.
+    //
+    // Deliberately not the runtime's whole behaviour: a participant
+    // answering "no" for a pair that already has an edge deletes it
+    // (DyadCensus, TieStrengthCensus, and `toggleEdge` by construction).
+    // Reproducing that would let a stage twelve steps later silently erase
+    // an earlier stage's answer, leaving that stage's own metadata
+    // contradicting the graph. The pair is instead treated as the
+    // pre-selected "Yes" the runtime shows for an existing edge, and is not
+    // rolled at all.
+    const existing = findEdge(
+      existingEdges,
+      { from, to, type: edgeType },
+      directed,
+    );
+    if (existing) {
+      reused.push({ indices: [i, j], edge: existing });
+      continue;
+    }
 
-      if (ctx.valueGen.randomFloat(0, 1) < probability) {
-        const attrs = generateAttributesForEntity(
-          ctx,
-          { entity: 'edge', type: edgeType },
-          created.length,
-        );
+    if (ctx.valueGen.randomFloat(0, 1) < probability) {
+      const attrs = generateAttributesForEntity(
+        ctx,
+        { entity: 'edge', type: edgeType },
+        created.length,
+      );
 
-        created.push({
-          indices: [i, j],
-          edge: {
-            [entityPrimaryKeyProperty]: uuid(),
-            type: edgeType,
-            from,
-            to,
-            [entityAttributesProperty]: attrs,
-          },
-        });
-      } else {
-        negativeIndices.push([i, j]);
-      }
+      created.push({
+        indices: [i, j],
+        edge: {
+          [entityPrimaryKeyProperty]: uuid(),
+          type: edgeType,
+          from,
+          to,
+          [entityAttributesProperty]: attrs,
+        },
+      });
+    } else {
+      negativeIndices.push([i, j]);
     }
   }
 

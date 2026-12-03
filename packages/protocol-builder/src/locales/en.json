@@ -35,6 +35,54 @@
     "defaultMessage": "Add a custom shape",
     "description": "Title of the dialog where a researcher chooses or imports an SVG image and names it, to add it as a custom node shape. A custom shape is an SVG image the researcher added to draw nodes of one node type."
   },
+  "protocolBuilder.allowedConnections.add": {
+    "defaultMessage": "Add connection",
+    "description": "Button under the Allowed connections list of the edge type editor that adds a row of two node type pickers. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.allowedConnections.and": {
+    "defaultMessage": "and",
+    "description": "Label of the second node type picker in one row of the Allowed connections list of an undirected edge type, in the edge type editor, read by the researcher who designs the protocol. Read with the first label as \"Between [node type] and [node type]\"."
+  },
+  "protocolBuilder.allowedConnections.between": {
+    "defaultMessage": "Between",
+    "description": "Label of the first node type picker in one row of the Allowed connections list of an undirected edge type, in the edge type editor, read by the researcher who designs the protocol. Read with the second label as \"Between [node type] and [node type]\"."
+  },
+  "protocolBuilder.allowedConnections.chooseNodeType": {
+    "defaultMessage": "Choose a node type",
+    "description": "Placeholder of a node type picker in the Allowed connections list of the edge type editor, read by the researcher who designs the protocol and shown until they choose a node type."
+  },
+  "protocolBuilder.allowedConnections.connectionNoun": {
+    "defaultMessage": "connection",
+    "description": "Noun for one row of the Allowed connections list of the edge type editor. Interpolated mid-sentence into things said about a row, so it is lower case and singular."
+  },
+  "protocolBuilder.allowedConnections.from": {
+    "defaultMessage": "From",
+    "description": "Label of the first node type picker in one row of the Allowed connections list of a directed edge type, in the edge type editor, read by the researcher who designs the protocol. Edges of this type start at a node of the type chosen here."
+  },
+  "protocolBuilder.allowedConnections.incomplete": {
+    "defaultMessage": "Choose a node type for both ends of this connection.",
+    "description": "Error under one row of the Allowed connections list of the edge type editor, shown after a save was refused because the row has a node type picker left empty. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.allowedConnections.none": {
+    "defaultMessage": "No connections are listed, so edges of this type may connect nodes of any types.",
+    "description": "Shown in place of the Allowed connections list of the edge type editor when it has no rows. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.allowedConnections.repeated": {
+    "defaultMessage": "{directed, select, true {This connection is already listed.} other {This connection is already listed. For an undirected edge type, the order of the two node types does not matter.}}",
+    "description": "Error under one row of the Allowed connections list of the edge type editor, when the row names the same node types as an earlier row. Read by the researcher who designs the protocol. directed is true for a directed edge type and false otherwise."
+  },
+  "protocolBuilder.allowedConnections.to": {
+    "defaultMessage": "To",
+    "description": "Label of the second node type picker in one row of the Allowed connections list of a directed edge type, in the edge type editor, read by the researcher who designs the protocol. Edges of this type end at a node of the type chosen here."
+  },
+  "protocolBuilder.alterForm.subjectDescription": {
+    "defaultMessage": "Choose the node type that this stage asks about.",
+    "description": "Description of the node-type section of the Per Alter Form stage editor, read by the researcher who designs the protocol. The Per Alter Form stage is one step of an interview, where the participant answers the same questions about each person or place in their network."
+  },
+  "protocolBuilder.alterForm.subjectHint": {
+    "defaultMessage": "Select the type of node that the participant will answer questions about.",
+    "description": "Guidance under the node-type control of the Per Alter Form stage editor, read by the researcher who designs the protocol. The Per Alter Form stage is one step of an interview, where the participant answers the same questions about each person or place in their network."
+  },
   "protocolBuilder.alterLimits.clearConfirm": {
     "defaultMessage": "Clear limits",
     "description": "Action that confirms switching the nomination limits off and discarding them."
@@ -333,7 +381,7 @@
   },
   "protocolBuilder.attributeUnavailable.formCannotCollect": {
     "defaultMessage": "A form cannot collect {typeName} attributes.",
-    "description": "Shown under an attribute in the list of a form field’s attribute control, when the attribute is a kind that no form control can ask for, such as one that records a position on a canvas or a map. typeName is the translated name of that kind, such as Layout or Location, as the codebook editor names it."
+    "description": "Shown under an attribute in the list of a form field’s attribute control, when the attribute is a kind that no form control can ask for, such as one that records a position on a map. typeName is the translated name of that kind, such as Location, as the codebook editor names it."
   },
   "protocolBuilder.attributeUnavailable.interfaceOwned": {
     "defaultMessage": "{count, plural, =0 {Another stage sets this attribute for its own use, so it cannot be used here.} one {The {stageLabels} stage sets this attribute for its own use, so it cannot be used here.} other {The stages {stageLabels} set this attribute for their own use, so it cannot be used here.}}",
@@ -454,6 +502,14 @@
   "protocolBuilder.categoricalBin.otherValidationDescription": {
     "defaultMessage": "Enable validation of the other attribute.",
     "description": "Description of the nested section holding the rules the typed answer to the follow-up “other” bin has to satisfy. Said of the other attribute rather than of “the attribute”, because the prompt above it binds a second one."
+  },
+  "protocolBuilder.categoricalBin.subjectDescription": {
+    "defaultMessage": "Choose the node type that this stage sorts into categories.",
+    "description": "Description of the node-type section of the Categorical Bin stage editor, read by the researcher who designs the protocol. The Categorical Bin stage is one step of an interview, where the participant sorts people or places from their network into categories."
+  },
+  "protocolBuilder.categoricalBin.subjectHint": {
+    "defaultMessage": "Select the type of node that the participant will sort into categories.",
+    "description": "Guidance under the node-type control of the Categorical Bin stage editor, read by the researcher who designs the protocol. The Categorical Bin stage is one step of an interview, where the participant sorts people or places from their network into categories."
   },
   "protocolBuilder.censusPrompts.affirmativeRequired": {
     "defaultMessage": "Choose the type of connection an affirmative answer creates.",
@@ -615,17 +671,89 @@
     "defaultMessage": "Enter your prompt...",
     "description": "Placeholder shown in the empty box where a researcher writes a Categorical Bin prompt. The trailing dots are an ellipsis written as three full stops."
   },
-  "protocolBuilder.censusPrompts.dyadGuidance": {
-    "defaultMessage": "The participant sees two nodes side by side and answers yes or no, so write the question about that pair and phrase it so that yes and no are both sensible answers. To show the two nodes’ labels in the question, insert “First node: label” and “Second node: label” with the syringe button in the toolbar.",
-    "description": "Guidance shown above the box where a researcher writes a Dyad Census prompt, saying what the participant is looking at while they answer it. A node is one entity in the network, which may not be a person. The two quoted names are entries in the menu that the toolbar’s syringe button opens (its tooltip is “Inject piped text from interview metadata or a network attribute”), and must match those entries’ own translations."
+  "protocolBuilder.censusPrompts.dyadConnectionDescription": {
+    "defaultMessage": "Choose the edge type that is created when the participant answers yes, and the types of the nodes that the participant is asked about. Together they decide which pairs of nodes the participant is asked about.",
+    "description": "Description of the group in the Dyad Census prompt dialog where the researcher chooses the edge type that the prompt creates and the node types that it asks about."
+  },
+  "protocolBuilder.censusPrompts.dyadConnectionTitle": {
+    "defaultMessage": "Edges created by this prompt",
+    "description": "Heading of the group in the Dyad Census prompt dialog where the researcher chooses the edge type that the prompt creates and the node types that it asks about, and sees which pairs of nodes the participant is asked about."
+  },
+  "protocolBuilder.censusPrompts.dyadDescribePairBothDirections": {
+    "defaultMessage": "{sameType, select, true {Each pair of nodes of type {first}} other {Each pair of a node of type {first} and a node of type {second}}} is asked about twice, once for each direction of the edge.",
+    "description": "Read by a screen reader for one row of the diagram of a Dyad Census or Tie-Strength Census prompt with a directed edge type that is asked about in both directions. sameType is true when the two node types are the same type. first and second are node type names."
+  },
+  "protocolBuilder.censusPrompts.dyadDescribePairNone": {
+    "defaultMessage": "{sameType, select, true {A pair of nodes of type {first}} other {A pair of a node of type {first} and a node of type {second}}} is not asked about, because the allowed connections of {edgeType} do not include this pair of node types.",
+    "description": "Read by a screen reader for one row of the diagram of a Dyad Census or Tie-Strength Census prompt, when the participant is never asked about a pair of nodes of these types. sameType is true when the two node types are the same type. first and second are node type names, and edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.dyadDescribePairOnce": {
+    "defaultMessage": "{sameType, select, true {Each pair of nodes of type {first}} other {Each pair of a node of type {first} and a node of type {second}}} is asked about once.",
+    "description": "Read by a screen reader for one row of the diagram of a Dyad Census or Tie-Strength Census prompt with an undirected edge type. sameType is true when the two node types are the same type. first and second are node type names."
+  },
+  "protocolBuilder.censusPrompts.dyadDescribePairOneDirection": {
+    "defaultMessage": "Each pair of a node of type {source} and a node of type {target} is asked about once, about an edge from the node of type {source} to the node of type {target}.",
+    "description": "Read by a screen reader for one row of the diagram of a Dyad Census or Tie-Strength Census prompt with a directed edge type that is asked about in one direction only. source and target are node type names."
+  },
+  "protocolBuilder.censusPrompts.dyadDirectedQuestionGuidance": {
+    "defaultMessage": "Write a question about an edge from the first node to the second node that can be answered with yes or no. To show the labels of the two nodes in the question, insert “First node: label” and “Second node: label” with the syringe button in the toolbar.",
+    "description": "Guidance under the box where a researcher writes a Dyad Census prompt whose edge type is directed. The two quoted names are entries in the menu that the toolbar’s syringe button opens (its tooltip is “Inject piped text from interview metadata or a network attribute”), and must match those entries’ own translations."
+  },
+  "protocolBuilder.censusPrompts.dyadEdgeTypeUnusable": {
+    "defaultMessage": "{count, plural, =1 {The edge type {edgeType} cannot connect two nodes of type {nodeType}, so the participant would not be asked about any pair of nodes.} other {The edge type {edgeType} cannot connect any two of the node types of this prompt, so the participant would not be asked about any pair of nodes.}} Choose another edge type, change the node types of this prompt, or change the allowed connections of {edgeType}.",
+    "description": "Error under the edge type picker in the prompt dialog of a Dyad Census or a Tie-Strength Census, when the prompt is saved with an edge type whose allowed connections include no pair of the node types ticked for the prompt. count is how many node types are ticked; nodeType is the name of the only ticked node type when count is 1. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  },
+  "protocolBuilder.censusPrompts.dyadPairBothDirections": {
+    "defaultMessage": "Two questions about each pair, one for each direction",
+    "description": "Shown beside a pair of node types in the diagram of a Dyad Census or Tie-Strength Census prompt whose edge type is directed: the participant is asked about an edge from the first node to the second, and then about an edge from the second node to the first."
+  },
+  "protocolBuilder.censusPrompts.dyadPairNone": {
+    "defaultMessage": "Not asked. The allowed connections of {edgeType} do not include this pair of node types.",
+    "description": "Shown beside a pair of node types in the diagram of a Dyad Census or Tie-Strength Census prompt, when the participant is never asked about a pair of nodes of these types. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  },
+  "protocolBuilder.censusPrompts.dyadPairOnce": {
+    "defaultMessage": "One question about each pair",
+    "description": "Shown beside a pair of node types in the diagram of a Dyad Census or Tie-Strength Census prompt whose edge type is undirected: the participant is asked once about each pair of nodes of these types."
+  },
+  "protocolBuilder.censusPrompts.dyadPairOneDirection": {
+    "defaultMessage": "One question about each pair, in the direction of the arrow",
+    "description": "Shown beside a pair of node types in the diagram of a Dyad Census or Tie-Strength Census prompt whose edge type is directed, when its allowed connections permit an edge in only one direction between these types. The arrow is drawn on the line between the two node types."
+  },
+  "protocolBuilder.censusPrompts.dyadPairsHintOneType": {
+    "defaultMessage": "The row below shows a pair of nodes of type {nodeType}, and how many questions the participant answers about each pair of nodes of this type.",
+    "description": "Guidance under the heading of the diagram in the prompt dialog of a Dyad Census or a Tie-Strength Census, when the prompt asks about one node type. nodeType is the name of that node type."
+  },
+  "protocolBuilder.censusPrompts.dyadPairsHintSeveralTypes": {
+    "defaultMessage": "Each row shows two of the node types of this prompt, and how many questions the participant answers about each pair of nodes of those types.",
+    "description": "Guidance under the heading of the diagram in the prompt dialog of a Dyad Census or a Tie-Strength Census, when the prompt asks about several node types. The diagram has one row for each pair of node types, including a node type paired with itself."
+  },
+  "protocolBuilder.censusPrompts.dyadPairsLabel": {
+    "defaultMessage": "Pairs that the participant is asked about",
+    "description": "Heading of the diagram in the prompt dialog of a Dyad Census or a Tie-Strength Census that shows which pairs of nodes the participant is asked about, and how many questions each pair gets."
   },
   "protocolBuilder.censusPrompts.dyadPlaceholder": {
     "defaultMessage": "Enter text for the prompt here...",
     "description": "Placeholder shown in the empty box where a researcher writes a Dyad Census prompt. The trailing dots are an ellipsis written as three full stops."
   },
-  "protocolBuilder.censusPrompts.dyadPromptTextDescription": {
-    "defaultMessage": "Write the participant prompt and select the edge type created by an affirmative response.",
-    "description": "Said under the title of a Dyad Census prompt’s own dialog, which holds its question and the kind of connection an affirmative answer records."
+  "protocolBuilder.censusPrompts.dyadQuestionGuidance": {
+    "defaultMessage": "Write a question about the two nodes that can be answered with yes or no. To show the labels of the two nodes in the question, insert “First node: label” and “Second node: label” with the syringe button in the toolbar.",
+    "description": "Guidance under the box where a researcher writes a Dyad Census prompt whose edge type is undirected, or before an edge type is chosen. The two quoted names are entries in the menu that the toolbar’s syringe button opens (its tooltip is “Inject piped text from interview metadata or a network attribute”), and must match those entries’ own translations."
+  },
+  "protocolBuilder.censusPrompts.dyadSummaryAllowedDirections": {
+    "defaultMessage": "The participant is shown two nodes at a time, with an arrow from the first node to the second node, and answers yes or no. A pair of nodes is shown once for each direction that the allowed connections of {edgeType} include, as shown under “Pairs that the participant is asked about”. When both directions are included, the two questions come one after the other. A yes creates an edge of type {edgeType} from the first node to the second node.",
+    "description": "Guidance under the box where a researcher writes a Dyad Census prompt, when the edge type is directed and its allowed connections include only some pairs of the prompt’s node types, or only one direction of a pair. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation. The quoted words are the heading of the diagram of pairs in the same dialog, and must match its translation."
+  },
+  "protocolBuilder.censusPrompts.dyadSummaryBothDirections": {
+    "defaultMessage": "The participant is shown two nodes at a time, with an arrow from the first node to the second node, and answers yes or no. Each pair of nodes is shown twice, once in each direction, and the two questions come one after the other. A yes creates an edge of type {edgeType} from the first node to the second node.",
+    "description": "Guidance under the box where a researcher writes a Dyad Census prompt, when the edge type is directed and can connect every pair of the prompt’s node types in both directions. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.dyadSummaryOnce": {
+    "defaultMessage": "The participant is shown two nodes at a time and answers yes or no. Each pair of nodes is shown once. A yes creates an edge of type {edgeType} between the two nodes.",
+    "description": "Guidance under the box where a researcher writes a Dyad Census prompt, when the edge type is undirected and can connect every pair of the prompt’s node types. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.dyadSummaryOnceIfAllowed": {
+    "defaultMessage": "The participant is shown two nodes at a time and answers yes or no. A pair of nodes is shown once if the allowed connections of {edgeType} include its two node types, as shown under “Pairs that the participant is asked about”. A yes creates an edge of type {edgeType} between the two nodes.",
+    "description": "Guidance under the box where a researcher writes a Dyad Census prompt, when the edge type is undirected and its allowed connections include only some pairs of the prompt’s node types. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation. The quoted words are the heading of the diagram of pairs in the same dialog, and must match its translation."
   },
   "protocolBuilder.censusPrompts.edgeGoneRefusal": {
     "defaultMessage": "The connection type this prompt records is no longer in the codebook. Choose another one.",
@@ -635,25 +763,177 @@
     "defaultMessage": "Created edge type",
     "description": "Label of the control that picks which kind of connection between two people this prompt records."
   },
-  "protocolBuilder.censusPrompts.oneToManyAskedOrderDescription": {
-    "defaultMessage": "Order focal nodes before they are presented for evaluation.",
-    "description": "Description of the group holding the rules that order the people the participant is asked about, one at a time."
+  "protocolBuilder.censusPrompts.nodeTypeCannotConnectAny": {
+    "defaultMessage": "An edge of type {edgeType} cannot connect this node type to any node type.",
+    "description": "Shown under a node type that cannot be ticked in the prompt dialog of a Dyad Census or a Tie-Strength Census, because the allowed connections of the chosen edge type never include it. edgeType is the name of the edge type."
   },
-  "protocolBuilder.censusPrompts.oneToManyChoiceOrderDescription": {
-    "defaultMessage": "Order target nodes after they are placed in the bin.",
-    "description": "Description of the group holding the rules that order the people the participant picks from for whoever they were asked about."
+  "protocolBuilder.censusPrompts.nodeTypeCannotConnectChosen": {
+    "defaultMessage": "An edge of type {edgeType} cannot connect this node type to itself or to any of the chosen node types.",
+    "description": "Shown under a node type that cannot be ticked in the prompt dialog of a Dyad Census or a Tie-Strength Census, because the chosen edge type cannot connect two nodes of this type, or a node of this type and a node of any of the ticked types. edgeType is the name of the edge type."
   },
-  "protocolBuilder.censusPrompts.oneToManyGuidance": {
-    "defaultMessage": "The participant sees one node alongside the other nodes and selects each of the others that the question applies to, so write the question about that one node and the other nodes as a group rather than about a single pair. To show that node’s label in the question, insert “Node label” with the syringe button in the toolbar.",
-    "description": "Guidance shown above the box where a researcher writes a One-to-Many Dyad Census prompt, saying what the participant is looking at while they answer it. A node is one entity in the network, which may not be a person. The quoted name is an entry in the menu that the toolbar’s syringe button opens (its tooltip is “Inject piped text from interview metadata or a network attribute”), and must match that entry’s own translation."
+  "protocolBuilder.censusPrompts.nodeTypesHint": {
+    "defaultMessage": "The participant is asked about each pair of nodes of the types that you choose.",
+    "description": "Guidance under the label of the list of node types in the prompt dialog of a Dyad Census or a Tie-Strength Census."
+  },
+  "protocolBuilder.censusPrompts.nodeTypesLabel": {
+    "defaultMessage": "Node types",
+    "description": "Label of the list of node types that the researcher ticks in the prompt dialog of a Dyad Census or a Tie-Strength Census. The participant is asked about pairs of nodes of the ticked types."
+  },
+  "protocolBuilder.censusPrompts.nodeTypesRequired": {
+    "defaultMessage": "Choose at least one node type.",
+    "description": "Error under the list of node types in the prompt dialog of a Dyad Census or a Tie-Strength Census when none is ticked."
+  },
+  "protocolBuilder.censusPrompts.oneToManyAddSortRule": {
+    "defaultMessage": "Add a sort rule",
+    "description": "Button that adds one sort rule to a list of sort rules in the One-to-Many Dyad Census prompt dialog."
+  },
+  "protocolBuilder.censusPrompts.oneToManyCannotConnect": {
+    "defaultMessage": "An edge of type {edgeType} cannot connect this node type to any node type.",
+    "description": "Shown under a node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the allowed connections of the undirected edge type never include it. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyCannotGoFrom": {
+    "defaultMessage": "An edge of type {edgeType} cannot go from this node type to any node type.",
+    "description": "Shown under a node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the allowed connections of the directed edge type never start at it. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyCannotGoTo": {
+    "defaultMessage": "An edge of type {edgeType} cannot go to this node type from any node type.",
+    "description": "Shown under a node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the allowed connections of the directed edge type never end at it. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyConnectionDescription": {
+    "defaultMessage": "Choose the edge type that this prompt creates, and the types of the nodes that it connects.",
+    "description": "Description of the group in the One-to-Many Dyad Census prompt dialog where the researcher chooses the edge type that the prompt creates and the node types at each end of the edges."
+  },
+  "protocolBuilder.censusPrompts.oneToManyConnectionTitle": {
+    "defaultMessage": "Edges created by this prompt",
+    "description": "Heading of the group in the One-to-Many Dyad Census prompt dialog where the researcher chooses the edge type that the prompt creates and the node types at each end of the edges."
+  },
+  "protocolBuilder.censusPrompts.oneToManyEdgeTypeConnectsNoTypes": {
+    "defaultMessage": "The edge type {edgeType} cannot connect any two node types in the codebook. Choose another edge type, or change the allowed connections of {edgeType}.",
+    "description": "Error under the edge type picker in the One-to-Many Dyad Census prompt dialog when the allowed connections of the chosen edge type include no pair of the node types in the codebook. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  },
+  "protocolBuilder.censusPrompts.oneToManyEdgeTypeUnusable": {
+    "defaultMessage": "The edge type {edgeType} cannot connect a node of any of the focal node types to a node of any of the listed node types. Choose another edge type, change the node types of this prompt, or change the allowed connections of {edgeType}.",
+    "description": "Error under the edge type picker in the One-to-Many Dyad Census prompt dialog when the chosen edge type cannot connect any of the ticked focal node types to any of the ticked listed node types, so the participant would select nothing. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  },
+  "protocolBuilder.censusPrompts.oneToManyEdgesFromFocal": {
+    "defaultMessage": "Edges of type {edgeType} go from the focal node to the listed nodes.{focalCount, plural, =0 {} one { The focal node is of type {focalTypes}.} other { The focal node is of one of the types {focalTypes}.}}{listedCount, plural, =0 {} one { The listed nodes are of type {listedTypes}.} other { The listed nodes are of the types {listedTypes}.}}",
+    "description": "Read by a screen reader in place of the diagram of a One-to-Many Dyad Census prompt, when the focal node is the source of a directed edge type. focalTypes and listedTypes are lists of the names of the node types at each end, and focalCount and listedCount are how many names each list has. A sentence about an end that has no node types is left out, so keep the space at the start of each sentence inside its plural branch, or leave it out for a language that does not put spaces between sentences. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyEdgesToFocal": {
+    "defaultMessage": "Edges of type {edgeType} go from the listed nodes to the focal node.{listedCount, plural, =0 {} one { The listed nodes are of type {listedTypes}.} other { The listed nodes are of the types {listedTypes}.}}{focalCount, plural, =0 {} one { The focal node is of type {focalTypes}.} other { The focal node is of one of the types {focalTypes}.}}",
+    "description": "Read by a screen reader in place of the diagram of a One-to-Many Dyad Census prompt, when the focal node is the target of a directed edge type. focalTypes and listedTypes are lists of the names of the node types at each end, and focalCount and listedCount are how many names each list has. A sentence about an end that has no node types is left out, so keep the space at the start of each sentence inside its plural branch, or leave it out for a language that does not put spaces between sentences. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyEdgesUndirected": {
+    "defaultMessage": "Edges of type {edgeType} connect the focal node with the listed nodes.{focalCount, plural, =0 {} one { The focal node is of type {focalTypes}.} other { The focal node is of one of the types {focalTypes}.}}{listedCount, plural, =0 {} one { The listed nodes are of type {listedTypes}.} other { The listed nodes are of the types {listedTypes}.}}",
+    "description": "Read by a screen reader in place of the diagram of a One-to-Many Dyad Census prompt, when the edge type is undirected. focalTypes and listedTypes are lists of the names of the node types at each end, and focalCount and listedCount are how many names each list has. A sentence about an end that has no node types is left out, so keep the space at the start of each sentence inside its plural branch, or leave it out for a language that does not put spaces between sentences. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyFocalOrderDescription": {
+    "defaultMessage": "Set the order in which the focal nodes are shown.",
+    "description": "Description of the optional group that contains the rules for the order in which the focal nodes of a One-to-Many Dyad Census prompt are shown."
+  },
+  "protocolBuilder.censusPrompts.oneToManyFocalOrderHint": {
+    "defaultMessage": "Add one or more rules to set the order in which the focal nodes are shown. The asterisk property sorts nodes by the order in which they were created.",
+    "description": "Guidance under the list of sort rules that order the focal nodes of a One-to-Many Dyad Census prompt. The asterisk is the wildcard option offered in the rule’s own property picker."
+  },
+  "protocolBuilder.censusPrompts.oneToManyFocalOrderLabel": {
+    "defaultMessage": "Sort rules for focal nodes",
+    "description": "Label of the list of sort rules that order the focal nodes of a One-to-Many Dyad Census prompt."
+  },
+  "protocolBuilder.censusPrompts.oneToManyFocalOrderTitle": {
+    "defaultMessage": "Order of focal nodes",
+    "description": "Heading of the optional group in the One-to-Many Dyad Census prompt dialog that contains the rules for the order in which the focal nodes are shown."
+  },
+  "protocolBuilder.censusPrompts.oneToManyFocalTypesHint": {
+    "defaultMessage": "{count, plural, one {Nodes of this type are shown one at a time.} other {Nodes of these types are shown one at a time.}}",
+    "description": "Guidance under the label of the focal end of the diagram in the One-to-Many Dyad Census prompt dialog. count is the number of node types in the codebook."
+  },
+  "protocolBuilder.censusPrompts.oneToManyFocalTypesLabel": {
+    "defaultMessage": "{count, plural, one {Focal node type} other {Focal node types}}",
+    "description": "Label of the focal end of the diagram in the One-to-Many Dyad Census prompt dialog. When the codebook has several node types, it labels a list of node types that the researcher ticks. count is the number of node types in the codebook."
+  },
+  "protocolBuilder.censusPrompts.oneToManyFocalTypesRequired": {
+    "defaultMessage": "Choose at least one focal node type.",
+    "description": "Error under the list of focal node types in the One-to-Many Dyad Census prompt dialog when none is ticked."
+  },
+  "protocolBuilder.censusPrompts.oneToManyFocalTypesWithoutPartner": {
+    "defaultMessage": "{count, plural, one {An edge of type {edgeType} cannot connect the focal node type {nodeTypes} to any of the listed node types. Remove it, or choose another listed node type.} other {An edge of type {edgeType} cannot connect the focal node types {nodeTypes} to any of the listed node types. Remove them, or choose other listed node types.}}",
+    "description": "Error under the focal node types in the One-to-Many Dyad Census prompt dialog when a ticked type cannot be connected to any ticked listed type. nodeTypes is the name of one node type, or a list of names; count is how many there are. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyListOrderDescription": {
+    "defaultMessage": "Set the order of the nodes in the list that the participant selects from.",
+    "description": "Description of the optional group that contains the rules for the order of the listed nodes of a One-to-Many Dyad Census prompt."
+  },
+  "protocolBuilder.censusPrompts.oneToManyListOrderHint": {
+    "defaultMessage": "Add one or more rules to set the order of the nodes in the list. The asterisk property sorts nodes by the order in which they were created.",
+    "description": "Guidance under the list of sort rules that order the listed nodes of a One-to-Many Dyad Census prompt. The asterisk is the wildcard option offered in the rule’s own property picker."
+  },
+  "protocolBuilder.censusPrompts.oneToManyListOrderLabel": {
+    "defaultMessage": "Sort rules for the list",
+    "description": "Label of the list of sort rules that order the listed nodes of a One-to-Many Dyad Census prompt."
+  },
+  "protocolBuilder.censusPrompts.oneToManyListOrderTitle": {
+    "defaultMessage": "Order of the list",
+    "description": "Heading of the optional group in the One-to-Many Dyad Census prompt dialog that contains the rules for the order of the nodes in the list that the participant selects from."
+  },
+  "protocolBuilder.censusPrompts.oneToManyListedTypesHint": {
+    "defaultMessage": "{count, plural, one {The participant selects nodes of this type from a list.} other {The participant selects nodes of these types from a list.}}",
+    "description": "Guidance under the label of the listed end of the diagram in the One-to-Many Dyad Census prompt dialog. count is the number of node types in the codebook."
+  },
+  "protocolBuilder.censusPrompts.oneToManyListedTypesLabel": {
+    "defaultMessage": "{count, plural, one {Listed node type} other {Listed node types}}",
+    "description": "Label of the listed end of the diagram in the One-to-Many Dyad Census prompt dialog. When the codebook has several node types, it labels a list of node types that the researcher ticks. count is the number of node types in the codebook."
+  },
+  "protocolBuilder.censusPrompts.oneToManyListedTypesRequired": {
+    "defaultMessage": "Choose at least one listed node type.",
+    "description": "Error under the list of listed node types in the One-to-Many Dyad Census prompt dialog when none is ticked."
+  },
+  "protocolBuilder.censusPrompts.oneToManyListedTypesWithoutPartner": {
+    "defaultMessage": "{count, plural, one {An edge of type {edgeType} cannot connect the listed node type {nodeTypes} to any of the focal node types. Remove it, or choose another focal node type.} other {An edge of type {edgeType} cannot connect the listed node types {nodeTypes} to any of the focal node types. Remove them, or choose other focal node types.}}",
+    "description": "Error under the listed node types in the One-to-Many Dyad Census prompt dialog when a ticked type cannot be connected to any ticked focal type. nodeTypes is the name of one node type, or a list of names; count is how many there are. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyNoChosenFocalPartner": {
+    "defaultMessage": "An edge of type {edgeType} cannot connect this node type to any of the chosen focal node types.",
+    "description": "Shown under a listed node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the edge type cannot connect it to any of the focal node types that are ticked. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyNoChosenListedPartner": {
+    "defaultMessage": "An edge of type {edgeType} cannot connect this node type to any of the chosen listed node types.",
+    "description": "Shown under a focal node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the edge type cannot connect it to any of the listed node types that are ticked. edgeType is the name of the edge type."
   },
   "protocolBuilder.censusPrompts.oneToManyPlaceholder": {
     "defaultMessage": "Enter text for the prompt here...",
     "description": "Placeholder shown in the empty box where a researcher writes a One-to-Many Dyad Census prompt. The trailing dots are an ellipsis written as three full stops."
   },
-  "protocolBuilder.censusPrompts.oneToManyPromptTextDescription": {
-    "defaultMessage": "Write the participant prompt and select the edge type created for chosen nodes.",
-    "description": "Description of the group holding a One-to-Many Dyad Census prompt’s question and the kind of connection selecting someone records."
+  "protocolBuilder.censusPrompts.oneToManyRoleHint": {
+    "defaultMessage": "Each edge of type {edgeType} goes from a source node to a target node. The focal node is the node that is shown, and the listed nodes are the nodes that the participant selects from.",
+    "description": "Guidance under the control that decides which end of a directed edge is the focal node, in the One-to-Many Dyad Census prompt dialog. edgeType is the name of the chosen edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManyRoleLabel": {
+    "defaultMessage": "Which end of each edge is the focal node?",
+    "description": "Label of the two-answer control in the One-to-Many Dyad Census prompt dialog, shown only when the chosen edge type is directed. The focal node is the node that is shown to the participant, one at a time. The two answers are “The source” and “The target”."
+  },
+  "protocolBuilder.censusPrompts.oneToManyRoleSource": {
+    "defaultMessage": "The source",
+    "description": "Answer to “Which end of each edge is the focal node?” in the One-to-Many Dyad Census prompt dialog. With this answer, each edge goes from the focal node to a node that the participant selects."
+  },
+  "protocolBuilder.censusPrompts.oneToManyRoleTarget": {
+    "defaultMessage": "The target",
+    "description": "Answer to “Which end of each edge is the focal node?” in the One-to-Many Dyad Census prompt dialog. With this answer, each edge goes from a node that the participant selects to the focal node."
+  },
+  "protocolBuilder.censusPrompts.oneToManyRoleTypes": {
+    "defaultMessage": "Focal node types: {focalTypes}. Listed node types: {listedTypes}.",
+    "description": "Shown under each answer to “Which end of each edge is the focal node?” in the One-to-Many Dyad Census prompt dialog. It names the node types that can be focal and the node types that can be listed with that answer. focalTypes and listedTypes are lists of node type names."
+  },
+  "protocolBuilder.censusPrompts.oneToManySummaryFromFocal": {
+    "defaultMessage": "{focalCount, plural, one {Each node of type {focalTypes} is shown in turn.} other {Each node of the types {focalTypes} is shown in turn.}} {listedCount, plural, one {The participant selects nodes of type {listedTypes} from a list.} other {The participant selects nodes of the types {listedTypes} from a list.}} Each selection creates an edge of type {edgeType} from the node that is shown to the selected node.",
+    "description": "Summary shown above the prompt text in the One-to-Many Dyad Census prompt dialog when the edge type is directed and the focal node is its source. focalTypes and listedTypes are lists of node type names; focalCount and listedCount are how many names each list has. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManySummaryToFocal": {
+    "defaultMessage": "{focalCount, plural, one {Each node of type {focalTypes} is shown in turn.} other {Each node of the types {focalTypes} is shown in turn.}} {listedCount, plural, one {The participant selects nodes of type {listedTypes} from a list.} other {The participant selects nodes of the types {listedTypes} from a list.}} Each selection creates an edge of type {edgeType} from the selected node to the node that is shown.",
+    "description": "Summary shown above the prompt text in the One-to-Many Dyad Census prompt dialog when the edge type is directed and the focal node is its target. focalTypes and listedTypes are lists of node type names; focalCount and listedCount are how many names each list has. edgeType is the name of the edge type."
+  },
+  "protocolBuilder.censusPrompts.oneToManySummaryUndirected": {
+    "defaultMessage": "{focalCount, plural, one {Each node of type {focalTypes} is shown in turn.} other {Each node of the types {focalTypes} is shown in turn.}} {listedCount, plural, one {The participant selects nodes of type {listedTypes} from a list.} other {The participant selects nodes of the types {listedTypes} from a list.}} Each selection creates an edge of type {edgeType} between the node that is shown and the selected node.",
+    "description": "Summary shown above the prompt text in the One-to-Many Dyad Census prompt dialog when the edge type is undirected. focalTypes and listedTypes are lists of node type names; focalCount and listedCount are how many names each list has. edgeType is the name of the edge type."
   },
   "protocolBuilder.censusPrompts.ordinalBinColorDescription": {
     "defaultMessage": "Choose the gradient used to distinguish ordinal options.",
@@ -895,6 +1175,10 @@
     "defaultMessage": "This attribute cannot be collected with that input control.",
     "description": "Refusal shown on the input-control dropdown when the control chosen cannot collect the kind of answer this attribute holds."
   },
+  "protocolBuilder.codebookEditing.variableNameTakenByLayout": {
+    "defaultMessage": "The codebook already has a layout called \"{name}\"",
+    "description": "Refusal shown when a researcher names a node attribute (a codebook variable) what a layout in the codebook is already called. A layout is a named set of positions that a researcher places nodes in on a canvas. name is what they typed."
+  },
   "protocolBuilder.codebookEntity.addEgoAttributes": {
     "defaultMessage": "Add ego attributes",
     "description": "Button that adds the ego definition to a codebook that has none. The ego is the interview participant themselves."
@@ -939,6 +1223,50 @@
     "defaultMessage": "Type color",
     "description": "Heading of the group of the edge type editor holding the colour this type is drawn in."
   },
+  "protocolBuilder.codebookEntity.confirmDirectionAction": {
+    "defaultMessage": "{directed, select, true {Make directed} other {Make undirected}}",
+    "description": "Confirm button of the dialog, read by the researcher who designs the protocol, that confirms switching the Directed setting of an edge type. directed is true when the edge type would become directed and false otherwise."
+  },
+  "protocolBuilder.codebookEntity.confirmDirectionIntro": {
+    "defaultMessage": "These stages use this edge type, and change when you save:",
+    "description": "Text before the list of stages in the dialog, read by the researcher who designs the protocol, that confirms switching the Directed setting of an edge type. A stage is one step of an interview."
+  },
+  "protocolBuilder.codebookEntity.confirmDirectionMerged": {
+    "defaultMessage": "{count, plural, one {One allowed connection names the same two node types as an earlier one and will be removed.} other {# allowed connections name the same two node types as earlier ones and will be removed.}} The first of each pair is kept.",
+    "description": "Paragraph of the dialog, read by the researcher who designs the protocol, that confirms making an edge type undirected, when some of its allowed connections differ only in which node type comes first. count is how many will be removed."
+  },
+  "protocolBuilder.codebookEntity.confirmDirectionStage": {
+    "defaultMessage": "{change, select, losesFocalRole {{stage}: edges will have no direction, and the focal role set on its prompts will be removed.} gainsDirection {{stage}: edges will go from one node to the other.} other {{stage}: edges will have no direction.}}",
+    "description": "One item of the list of stages in the dialog, read by the researcher who designs the protocol, that confirms switching the Directed setting of an edge type. stage is the stage name typed by the researcher. change says what happens: gainsDirection when edges become directed, losesFocalRole when they become undirected and the stage loses the focal role chosen on its prompts (which end of each edge the prompt’s node is), and otherwise when they become undirected."
+  },
+  "protocolBuilder.codebookEntity.confirmDirectionTitle": {
+    "defaultMessage": "{directed, select, true {Make this edge type directed?} other {Make this edge type undirected?}}",
+    "description": "Title of the dialog asking the researcher who designs the protocol to confirm switching the Directed setting of an edge type that stages use. directed is true when the edge type would become directed and false otherwise."
+  },
+  "protocolBuilder.codebookEntity.connectionsHint": {
+    "defaultMessage": "List the node types that edges of this type may connect. Stages only offer the pairs of nodes listed here.",
+    "description": "Guidance under the Allowed connections list of the edge type editor, read by the researcher who designs the protocol. A stage is one step of an interview."
+  },
+  "protocolBuilder.codebookEntity.connectionsIncomplete": {
+    "defaultMessage": "Choose a node type for both ends of each connection, or remove the connection.",
+    "description": "Refusal shown to the researcher who designs the protocol, under the Allowed connections list of the edge type editor, when they save with a row whose node type picker is left empty."
+  },
+  "protocolBuilder.codebookEntity.connectionsLabel": {
+    "defaultMessage": "Allowed connections",
+    "description": "Label of the list in the edge type editor, read by the researcher who designs the protocol, of the pairs of node types that edges of the type may connect."
+  },
+  "protocolBuilder.codebookEntity.connectionsMerged": {
+    "defaultMessage": "{count, plural, one {One connection named the same two node types as an earlier one and was removed.} other {# connections named the same two node types as earlier ones and were removed.}} The first of each pair was kept.",
+    "description": "Notice read by the researcher who designs the protocol, under the Allowed connections list of the edge type editor, after they made the edge type undirected. Without a direction, a connection from one node type to another and the connection the other way round are the same, so the later one was removed. count is how many were removed."
+  },
+  "protocolBuilder.codebookEntity.connectionsRepeated": {
+    "defaultMessage": "Remove the connections that are listed twice.",
+    "description": "Refusal shown to the researcher who designs the protocol, under the Allowed connections list of the edge type editor, when they save with two rows that name the same node types."
+  },
+  "protocolBuilder.codebookEntity.connectionsSectionTitle": {
+    "defaultMessage": "Direction and connections",
+    "description": "Heading of the group of the edge type editor, read by the researcher who designs the protocol, that sets whether edges of the type have a direction and which node types they may connect."
+  },
   "protocolBuilder.codebookEntity.createAttribute": {
     "defaultMessage": "Create attribute",
     "description": "Visible label of the button that adds a new attribute (a codebook variable) to the entity this card is about."
@@ -950,6 +1278,22 @@
   "protocolBuilder.codebookEntity.createNodeType": {
     "defaultMessage": "Create node type",
     "description": "Button that adds a new node type to the codebook. A node is a member of the interview network."
+  },
+  "protocolBuilder.codebookEntity.directedHint": {
+    "defaultMessage": "Switch this on when an edge goes from one node to the other, for example \"gives advice to\". Leave it off when an edge simply joins two nodes, for example \"knows\".",
+    "description": "Guidance under the Directed switch of the edge type editor, read by the researcher who designs the protocol. The quoted examples are sample relationships: translate them into natural phrases in your language."
+  },
+  "protocolBuilder.codebookEntity.directedLabel": {
+    "defaultMessage": "Directed",
+    "description": "Label of the switch in the edge type editor, read by the researcher who designs the protocol, that makes edges of the type go from one node to another, rather than simply join two nodes."
+  },
+  "protocolBuilder.codebookEntity.directionLockedByPedigree": {
+    "defaultMessage": "A Family Pedigree stage uses this edge type, so it must stay undirected.",
+    "description": "Shown under the disabled Directed switch of the edge type editor, read by the researcher who designs the protocol, when a Family Pedigree stage uses the edge type, which is undirected. Family Pedigree is the name of a kind of interview stage that draws a family tree."
+  },
+  "protocolBuilder.codebookEntity.directionLockedInStageEdit": {
+    "defaultMessage": "While other stages use this edge type, or the prompts of this stage set a focal role for it, its direction can only be changed from the codebook, not while a stage is being edited.",
+    "description": "Shown under the disabled Directed switch of the edge type editor, read by the researcher who designs the protocol, when the editor was opened from inside a stage editor and changing the direction would change other stages that use the edge type, or would remove the focal role that the prompts of the stage being edited set for it. The codebook is the part of the protocol that defines node and edge types. A focal role says which end of each edge the node of a prompt is."
   },
   "protocolBuilder.codebookEntity.dynamicLabel": {
     "defaultMessage": "Dynamic label",
@@ -1335,10 +1679,6 @@
     "defaultMessage": "Attribute type",
     "description": "Label of the field choosing what kind of answer this attribute records."
   },
-  "protocolBuilder.codebookVariable.typeLayout": {
-    "defaultMessage": "Layout",
-    "description": "Choice offered for what an attribute records: where a network member sits on a canvas the participant arranges."
-  },
   "protocolBuilder.codebookVariable.typeLocation": {
     "defaultMessage": "Location",
     "description": "Choice offered for what an attribute records: a place on a map."
@@ -1366,6 +1706,22 @@
   "protocolBuilder.codebookVariable.unnamedBooleanAnswer": {
     "defaultMessage": "Write what this answer says, or clear both to offer Yes and No.",
     "description": "Refusal shown under one of the two answers of a yes/no attribute when it has been left blank while the other is written. Clearing both is a real answer: an attribute that names neither is offered to the participant as Yes and No."
+  },
+  "protocolBuilder.compoundFailure.createdTypeUnavailable": {
+    "defaultMessage": "This edge type cannot be chosen here. {reason} Nothing was saved.",
+    "description": "Refusal shown in the edge type editor, read by the researcher who designs the protocol, when they create an edge type from a place in a stage editor that cannot use it. reason is a complete sentence, already translated, that explains why the edge type cannot be chosen there, for example because its allowed connections do not include the node types of the prompt."
+  },
+  "protocolBuilder.compoundFailure.edgeTypeBoundToPedigree": {
+    "defaultMessage": "A Family Pedigree stage uses this edge type, so it must stay undirected. Nothing was saved.",
+    "description": "Refusal shown in the edge type editor, read by the researcher who designs the protocol, when they tried to make an edge type directed while a Family Pedigree stage uses it. Family Pedigree is the name of a kind of interview stage that draws a family tree; directed and undirected say whether edges of the type go from one node to another."
+  },
+  "protocolBuilder.compoundFailure.endpointRulesLeaveOneToManyTypesUnworkable": {
+    "defaultMessage": "{count, plural, one {With these settings, a prompt on the stage {stages} would have a focal node type that this edge type cannot connect to any of the listed node types, or a listed node type that it cannot connect to any of the focal node types. Nothing was saved. Change the focal or listed node types of that prompt first, or allow the connections that it needs.} other {With these settings, a prompt on each of the stages {stages} would have a focal node type that this edge type cannot connect to any of the listed node types, or a listed node type that it cannot connect to any of the focal node types. Nothing was saved. Change the focal or listed node types of those prompts first, or allow the connections that they need.}}",
+    "description": "Refusal shown in the edge type editor when the allowed connections or the direction that the researcher set for an edge type would leave a One-to-Many Dyad Census prompt with a focal node type whose nodes could be asked about nobody, or with a listed node type whose nodes would never be listed. Read by the researcher who designs the protocol. The focal node is the node that the participant is asked about at that moment, and the listed nodes are the nodes that the participant chooses from. stages is the names of the stages, typed by the researcher, in quotation marks and joined as a list; count is how many there are."
+  },
+  "protocolBuilder.compoundFailure.endpointRulesLeaveStageWithoutWork": {
+    "defaultMessage": "{count, plural, one {With these allowed connections, the stage {stages} would have no two nodes it could connect. Nothing was saved. Add a connection between node types that stage uses.} other {With these allowed connections, the stages {stages} would have no two nodes they could connect. Nothing was saved. Add a connection between node types those stages use.}}",
+    "description": "Refusal shown in the edge type editor when the allowed connections the researcher listed for an edge type leave stages that create edges of the type with no pair of node types they may connect. Read by the researcher who designs the protocol. stages is the names of those stages, typed by the researcher, in quotation marks and joined as a list; count is how many there are."
   },
   "protocolBuilder.compoundFailure.heldBy": {
     "defaultMessage": "{holder} is currently editing a section needed for this change.",
@@ -1735,6 +2091,18 @@
     "defaultMessage": "Yes",
     "description": "Label of the version of a piece of text shown when a yes-or-no attribute is yes."
   },
+  "protocolBuilder.edgeTypeConnections.unavailableOneNodeType": {
+    "defaultMessage": "Its allowed connections do not include an edge between two nodes of type {nodeType}.",
+    "description": "Why an edge type cannot be chosen in an edge type picker in Architect, on a stage that shows one node type. Shown in a tooltip over the faded edge type, and read by screen readers. nodeType is the name of that node type. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  },
+  "protocolBuilder.edgeTypeConnections.unavailableSeveralNodeTypes": {
+    "defaultMessage": "Its allowed connections do not include an edge between any two of the node types on this stage, which are {nodeTypes}.",
+    "description": "Why an edge type cannot be chosen in an edge type picker in Architect, on a stage that shows several node types. Shown in a tooltip over the faded edge type, and read by screen readers. nodeTypes is the list of their names. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  },
+  "protocolBuilder.edgeTypeConnections.unavailableSeveralPromptNodeTypes": {
+    "defaultMessage": "Its allowed connections do not include an edge between any two of the node types of this prompt, which are {nodeTypes}.",
+    "description": "Why an edge type cannot be chosen in the edge type picker of a Dyad Census or Tie-Strength Census prompt in Architect, when the prompt has several node types. Shown in a tooltip over the faded edge type, and read by screen readers. nodeTypes is the list of their names. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  },
   "protocolBuilder.editCustomShapes.add": {
     "defaultMessage": "Add custom shape",
     "description": "Button below the list of custom node shapes that opens the dialog for adding another one."
@@ -1791,6 +2159,42 @@
     "defaultMessage": "No edge types currently defined",
     "description": "Shown in place of the chips when a researcher is asked to choose an edge type and the protocol’s codebook defines none. An edge type is a kind of relationship between two network members, such as a friendship."
   },
+  "protocolBuilder.entitySelect.edgeTypeDirectedAnyPair": {
+    "defaultMessage": "Directed. Connects any two node types.",
+    "description": "Read by screen readers after the name of an edge type in an edge type picker in Architect, when the edge type is directed and has no allowed connections. Directed means that each edge goes from a source node to a target node. Read by the researcher designing the stage."
+  },
+  "protocolBuilder.entitySelect.edgeTypeDirectedPair": {
+    "defaultMessage": "{source} to {target}",
+    "description": "One allowed connection of a directed edge type, read by screen readers in an edge type picker in Architect. source and target are node type names typed by the researcher, for example “Person to Organisation”: edges of this type go from a node of the first type to a node of the second."
+  },
+  "protocolBuilder.entitySelect.edgeTypeDirectedPairs": {
+    "defaultMessage": "Directed. Allowed connections: {pairs}.",
+    "description": "Read by screen readers after the name of a directed edge type in an edge type picker in Architect. pairs is the list of the pairs of node types that the edge type may connect, each written as “Person to Organisation”. Allowed connections is the name of a section in the edge type editor, and must match its translation. Read by the researcher designing the stage."
+  },
+  "protocolBuilder.entitySelect.edgeTypeUnavailableEdit": {
+    "defaultMessage": "Edit edge type",
+    "description": "Button in the popup over an edge type that cannot be chosen in an edge type picker in Architect. It opens the editor of that edge type, where the researcher can change its allowed connections or its direction."
+  },
+  "protocolBuilder.entitySelect.edgeTypeUnavailableEditHint": {
+    "defaultMessage": "Press Tab to edit this edge type.",
+    "description": "Read by screen readers on an edge type that cannot be chosen in an edge type picker in Architect, after the reason. Pressing the Tab key moves to a button that opens the editor of the edge type. Tab is the name of the key on the keyboard."
+  },
+  "protocolBuilder.entitySelect.edgeTypeUnavailableTitle": {
+    "defaultMessage": "This edge type cannot be chosen here",
+    "description": "Title of the popup over an edge type that is shown faded in an edge type picker in Architect, because it cannot be chosen in this place, for example because its allowed connections do not fit the node types on the stage. The reason is shown under the title. An edge type is a kind of relationship between two network members, such as a friendship."
+  },
+  "protocolBuilder.entitySelect.edgeTypeUndirectedAnyPair": {
+    "defaultMessage": "Undirected. Connects any two node types.",
+    "description": "Read by screen readers after the name of an edge type in an edge type picker in Architect, when the edge type is undirected and has no allowed connections. Undirected means that its edges have no direction. Read by the researcher designing the stage."
+  },
+  "protocolBuilder.entitySelect.edgeTypeUndirectedPair": {
+    "defaultMessage": "between {first} and {second}",
+    "description": "One allowed connection of an undirected edge type, read by screen readers in an edge type picker in Architect. first and second are node type names typed by the researcher, for example “between Person and Organisation”."
+  },
+  "protocolBuilder.entitySelect.edgeTypeUndirectedPairs": {
+    "defaultMessage": "Undirected. Allowed connections: {pairs}.",
+    "description": "Read by screen readers after the name of an undirected edge type in an edge type picker in Architect. pairs is the list of the pairs of node types that the edge type may connect, each written as “between Person and Organisation”. Allowed connections is the name of a section in the edge type editor, and must match its translation. Read by the researcher designing the stage."
+  },
   "protocolBuilder.entitySelect.missingOptionLabel": {
     "defaultMessage": "{typeId} — this type is no longer in the codebook",
     "description": "Name of the one chip standing for a node or edge type the protocol’s codebook no longer defines. typeId is the raw stored identifier of that type — there is no name left to show, because the definition it would have come from has been deleted. The codebook is the protocol’s definition of the node types, edge types and attributes a study records."
@@ -1819,9 +2223,25 @@
     "defaultMessage": "No node types currently defined",
     "description": "Shown in place of the chips when a researcher is asked to choose a node type and the protocol’s codebook defines none. A node type is a kind of network member the study records, such as a person or a place."
   },
-  "protocolBuilder.exportColumn.reservedLayout": {
-    "defaultMessage": "A layout attribute named “{name}” would be exported to a column called “{column}”, but the export already has a built-in column called “{reservedColumn}”. Choose a different name.",
-    "description": "Refusal shown when a layout attribute, which is exported as several position columns named after it, would write one of them to a column the export always writes itself. name is the attribute; column is the position column; reservedColumn is the built-in column it matches. The export is the file a researcher analyses after the interviews and a column is one field in it. Names and columns are the researcher’s own text and are not translated."
+  "protocolBuilder.entitySelect.nodeTypeUnavailableEdit": {
+    "defaultMessage": "Edit node type",
+    "description": "Button in the popup over a node type that cannot be chosen in a node type picker in Architect. It opens the editor of that node type, where the researcher can change what stops it from being chosen."
+  },
+  "protocolBuilder.entitySelect.nodeTypeUnavailableEditHint": {
+    "defaultMessage": "Press Tab to edit this node type.",
+    "description": "Read by screen readers on a node type that cannot be chosen in a node type picker in Architect, after the reason. Pressing the Tab key moves to a button that opens the editor of the node type. Tab is the name of the key on the keyboard."
+  },
+  "protocolBuilder.entitySelect.nodeTypeUnavailableTitle": {
+    "defaultMessage": "This node type cannot be chosen here",
+    "description": "Title of the popup over a node type that is shown faded in a node type picker in Architect, because it cannot be chosen in this place. The reason is shown under the title. A node type is a kind of network member the study records, such as a person or a place."
+  },
+  "protocolBuilder.exportColumn.codebookLayoutWithName": {
+    "defaultMessage": "The export already has a column called “{siblingColumn}” for the positions in the layout “{siblingName}”. Choose a different name.",
+    "description": "Refusal shown when the name typed for a node attribute is the name of one of the position columns a layout is exported to, such as “seating_x” for the layout “seating”. A layout is a named set of positions that a researcher places nodes in on a canvas. siblingColumn is that column; siblingName is the layout. The export is the file a researcher analyses after the interviews and a column is one field in it. Names and columns are the researcher’s own text and are not translated."
+  },
+  "protocolBuilder.exportColumn.codebookLayoutWithOption": {
+    "defaultMessage": "Option “{value}” of “{name}” would be exported to a column called “{column}”, but the export already has a column called “{siblingColumn}” for the positions in the layout “{siblingName}”. Change the option value or the attribute name.",
+    "description": "Refusal shown when an option of a categorical node attribute would be exported to the same column as one of the position columns of a layout. A layout is a named set of positions that a researcher places nodes in on a canvas. name and value are the attribute and the option being saved; column is where it would be written; siblingName is the layout; siblingColumn is its position column. The export is the file a researcher analyses after the interviews and a column is one field in it. Names, values and columns are the researcher’s own text and are not translated."
   },
   "protocolBuilder.exportColumn.reservedName": {
     "defaultMessage": "The export already has a built-in column called “{reservedColumn}”, so an attribute cannot be named “{column}”. Choose a different name.",
@@ -1831,22 +2251,6 @@
     "defaultMessage": "Option “{value}” of “{name}” would be exported to a column called “{column}”, but the export already has a built-in column called “{reservedColumn}”. Change the option value or the attribute name.",
     "description": "Refusal shown when an option of a categorical attribute would be exported to a column the export always writes itself. name is the attribute; value is the option; column is where it would be written; reservedColumn is the built-in column it matches. The export is the file a researcher analyses after the interviews and a column is one field in it. Names, values and columns are the researcher’s own text and are not translated."
   },
-  "protocolBuilder.exportColumn.siblingLayoutWithLayout": {
-    "defaultMessage": "A layout attribute named “{name}” would be exported to a column called “{column}”, but the export already has a column called “{siblingColumn}” for the position of the layout attribute “{siblingName}”. Choose a different name.",
-    "description": "Refusal shown when a position column of one layout attribute would be the same as a position column of another. name is the layout attribute being saved; column is its position column; siblingName is the other layout attribute; siblingColumn is its position column. The export is the file a researcher analyses after the interviews and a column is one field in it. Names and columns are the researcher’s own text and are not translated."
-  },
-  "protocolBuilder.exportColumn.siblingLayoutWithName": {
-    "defaultMessage": "A layout attribute named “{name}” would be exported to a column called “{column}”, but the attribute “{siblingName}” already has a column called “{siblingColumn}”. Choose a different name.",
-    "description": "Refusal shown when a layout attribute, which is exported as several position columns named after it, would write one of them to a column another attribute already writes. name is the layout attribute; column is the position column; siblingName is the other attribute; siblingColumn is its column. The export is the file a researcher analyses after the interviews and a column is one field in it. Names and columns are the researcher’s own text and are not translated."
-  },
-  "protocolBuilder.exportColumn.siblingLayoutWithOption": {
-    "defaultMessage": "A layout attribute named “{name}” would be exported to a column called “{column}”, but the export already has a column called “{siblingColumn}” for option “{siblingValue}” of the attribute “{siblingName}”. Choose a different name.",
-    "description": "Refusal shown when a position column of a layout attribute would be the same as the column an option of a categorical attribute is exported to. name is the layout attribute; column is the position column; siblingName and siblingValue are the categorical attribute and its option; siblingColumn is the option’s column. The export is the file a researcher analyses after the interviews and a column is one field in it. Names, values and columns are the researcher’s own text and are not translated."
-  },
-  "protocolBuilder.exportColumn.siblingNameWithLayout": {
-    "defaultMessage": "The export already has a column called “{siblingColumn}” for the position of the layout attribute “{siblingName}”. Choose a different name.",
-    "description": "Refusal shown when the name typed for an attribute is the name of one of the position columns a layout attribute is exported to, such as “position_x”. siblingColumn is that column; siblingName is the layout attribute. The export is the file a researcher analyses after the interviews and a column is one field in it. Names and columns are the researcher’s own text and are not translated."
-  },
   "protocolBuilder.exportColumn.siblingNameWithName": {
     "defaultMessage": "The export already has a column called “{siblingColumn}” for the attribute “{siblingName}”. Choose a different name.",
     "description": "Refusal shown when the name typed for an attribute is the name of a column another attribute already writes. siblingColumn is that column; siblingName is the other attribute. The export is the file a researcher analyses after the interviews and a column is one field in it. Names and columns are the researcher’s own text and are not translated."
@@ -1854,10 +2258,6 @@
   "protocolBuilder.exportColumn.siblingNameWithOption": {
     "defaultMessage": "The export already has a column called “{siblingColumn}” for option “{siblingValue}” of the attribute “{siblingName}”. Choose a different name.",
     "description": "Refusal shown when the name typed for an attribute is the name of the column an option of a categorical attribute is exported to, such as “foo_bar” for option “bar” of “foo”. siblingColumn is that column; siblingValue is the option; siblingName is the categorical attribute. The export is the file a researcher analyses after the interviews and a column is one field in it. Names, values and columns are the researcher’s own text and are not translated."
-  },
-  "protocolBuilder.exportColumn.siblingOptionWithLayout": {
-    "defaultMessage": "Option “{value}” of “{name}” would be exported to a column called “{column}”, but the export already has a column called “{siblingColumn}” for the position of the layout attribute “{siblingName}”. Change the option value or the attribute name.",
-    "description": "Refusal shown when an option of a categorical attribute would be exported to the same column as a position of a layout attribute. name and value are the option being saved; column is where it would be written; siblingName is the layout attribute; siblingColumn is its position column. The export is the file a researcher analyses after the interviews and a column is one field in it. Names, values and columns are the researcher’s own text and are not translated."
   },
   "protocolBuilder.exportColumn.siblingOptionWithName": {
     "defaultMessage": "Option “{value}” of “{name}” would be exported to a column called “{column}”, but the attribute “{siblingName}” already has a column called “{siblingColumn}”. Change the option value or the attribute name.",
@@ -1867,9 +2267,13 @@
     "defaultMessage": "Option “{value}” of “{name}” would be exported to a column called “{column}”, but the export already has a column called “{siblingColumn}” for option “{siblingValue}” of the attribute “{siblingName}”. Change the option value or the attribute name.",
     "description": "Refusal shown when an option of one categorical attribute would be exported to the same column as an option of another, which happens when two names and values run together the same way. name and value are the option being saved; column is where it would be written; siblingName and siblingValue are the other option; siblingColumn is its column. The export is the file a researcher analyses after the interviews and a column is one field in it. Names, values and columns are the researcher’s own text and are not translated."
   },
-  "protocolBuilder.exportColumn.writtenLayout": {
-    "defaultMessage": "In the export, the position column “{column}” of the layout attribute “{name}” and the column “{siblingColumn}” of the attribute “{siblingName}” would become the same column, “{writtenColumn}”. Choose a different name.",
-    "description": "Refusal shown when a layout attribute, which is exported as several position columns named after it, would write one of them to a column that differs from a column another attribute already writes, but the export would write both as the same column name. The export changes some characters in a column name: GraphML files replace spaces and most punctuation with “_”, and CSV files put an apostrophe before a name that starts with =, +, - or @. name is the layout attribute; column is the position column; siblingName is the other attribute; siblingColumn is its column; writtenColumn is the column name both would be written as. The export is the file a researcher analyses after the interviews and a column is one field in it. Names and columns are the researcher’s own text and are not translated."
+  "protocolBuilder.exportColumn.writtenCodebookLayoutName": {
+    "defaultMessage": "In the export, the name “{column}” and the position column “{siblingColumn}” of the layout “{siblingName}” would become the same column, “{writtenColumn}”. Choose a different name.",
+    "description": "Refusal shown when the name typed for a node attribute differs from a position column of a layout, but the export would write both as the same column name. A layout is a named set of positions that a researcher places nodes in on a canvas. The export changes some characters in a column name: GraphML files replace spaces and most punctuation with “_”, and CSV files put an apostrophe before a name that starts with =, +, - or @. column is the name typed; siblingColumn is the position column; siblingName is the layout; writtenColumn is the column name both would be written as. The export is the file a researcher analyses after the interviews and a column is one field in it. Names and columns are the researcher’s own text and are not translated."
+  },
+  "protocolBuilder.exportColumn.writtenCodebookLayoutOption": {
+    "defaultMessage": "In the export, the column “{column}” for option “{value}” of “{name}” and the position column “{siblingColumn}” of the layout “{siblingName}” would become the same column, “{writtenColumn}”. Change the option value or the attribute name.",
+    "description": "Refusal shown when an option of a categorical node attribute would be exported to a column that differs from a position column of a layout, but the export would write both as the same column name. A layout is a named set of positions that a researcher places nodes in on a canvas. The export changes some characters in a column name: GraphML files replace spaces and most punctuation with “_”, and CSV files put an apostrophe before a name that starts with =, +, - or @. name is the categorical attribute; value is the option; column is where it would be written; siblingName is the layout; siblingColumn is its position column; writtenColumn is the column name both would be written as. The export is the file a researcher analyses after the interviews and a column is one field in it. Names, values and columns are the researcher’s own text and are not translated."
   },
   "protocolBuilder.exportColumn.writtenName": {
     "defaultMessage": "In the export, the name “{column}” and the column “{siblingColumn}” of the attribute “{siblingName}” would become the same column, “{writtenColumn}”. Choose a different name.",
@@ -2547,6 +2951,14 @@
     "defaultMessage": "Streets",
     "description": "Name of one basemap: a detailed street map with road and place names."
   },
+  "protocolBuilder.geospatial.subjectDescription": {
+    "defaultMessage": "Choose the node type that this stage places on the map.",
+    "description": "Description of the node-type section of the Geospatial stage editor, read by the researcher who designs the protocol. The Geospatial stage is one step of an interview, where the participant chooses a location on a map for each person or place in their network."
+  },
+  "protocolBuilder.geospatial.subjectHint": {
+    "defaultMessage": "Select the type of node for which the participant will choose a location on the map.",
+    "description": "Guidance under the node-type control of the Geospatial stage editor, read by the researcher who designs the protocol. The Geospatial stage is one step of an interview, where the participant chooses a location on a map for each person or place in their network."
+  },
   "protocolBuilder.geospatial.tokenHint": {
     "defaultMessage": "This interface requires an API key from Mapbox. For more information about Mapbox and retrieving an API key, read our <ExternalLink> documentation </ExternalLink> on the interface.",
     "description": "Guidance under the Mapbox API key control. Mapbox is the third-party map provider and stays untranslated. The <ExternalLink> tags wrap the words that become a link to this interface’s documentation, so a translator moves them with the phrase they mark."
@@ -2738,6 +3150,70 @@
   "protocolBuilder.languageChooser.singleLanguage": {
     "defaultMessage": "This protocol is written in one language, so participants will see it as their only choice.",
     "description": "Shown under the list of languages when the protocol has only one language, so this stage offers participants a single option."
+  },
+  "protocolBuilder.layoutPicker.columnTaken": {
+    "defaultMessage": "the export would write its positions to the column “{column}”, which is already used",
+    "description": "Reason given on the switched-off create row of the layout list when one of the position columns that the export writes for a layout, named after it, is already a column of the export. column is that column name and is not translated. The export is the file a researcher analyses after the interviews. Written as a clause rather than a sentence."
+  },
+  "protocolBuilder.layoutPicker.createRow": {
+    "defaultMessage": "Create “{attributeName}”",
+    "description": "First row of the layout list, offering to add a layout under the name the researcher has typed into the search box. attributeName is what they typed and is not translated."
+  },
+  "protocolBuilder.layoutPicker.createRowBusy": {
+    "defaultMessage": "Creating “{attributeName}”…",
+    "description": "The first row of the layout list while the layout the researcher asked for is being added to the codebook. attributeName is the name they typed and is not translated."
+  },
+  "protocolBuilder.layoutPicker.createRowInvalidName": {
+    "defaultMessage": "A layout cannot be named “{attributeName}”",
+    "description": "First row of the layout list, switched off because the name typed into the search box cannot be used. A second line below it gives the reason. attributeName is what the researcher typed and is not translated."
+  },
+  "protocolBuilder.layoutPicker.createRowNew": {
+    "defaultMessage": "New layout",
+    "description": "Second line of the row that creates a layout. A layout is a named set of positions that a researcher places nodes in on a canvas."
+  },
+  "protocolBuilder.layoutPicker.createdUnassigned": {
+    "defaultMessage": "“{variableName}” was added to the codebook, but it has not been selected here.",
+    "description": "Notice under the layout control, shown when the layout the researcher named was added to the codebook but was not selected here. variableName is the name they typed and is not translated."
+  },
+  "protocolBuilder.layoutPicker.emptyState": {
+    "defaultMessage": "The codebook has no layouts yet.",
+    "description": "Shown in the layout control when the codebook has no layouts. A layout is a named set of positions that a researcher places nodes in on a canvas."
+  },
+  "protocolBuilder.layoutPicker.firstLayout": {
+    "defaultMessage": "The codebook has no layouts yet. Type a name above to create the first one.",
+    "description": "Shown in the layout list when the codebook has no layouts and the researcher may create one by typing its name in the search box above."
+  },
+  "protocolBuilder.layoutPicker.missingLayout": {
+    "defaultMessage": "This layout is not in the codebook. Choose another one.",
+    "description": "Shown under the layout control when the layout that the stored choice names is not in the codebook, for example because it was deleted."
+  },
+  "protocolBuilder.layoutPicker.missingOptionLabel": {
+    "defaultMessage": "{attributeId} — this layout is not in the codebook",
+    "description": "Name of the option standing for a stored layout that the codebook no longer has. attributeId is the raw stored identifier."
+  },
+  "protocolBuilder.layoutPicker.nameTaken": {
+    "defaultMessage": "the codebook already has a layout called that",
+    "description": "Reason given on the switched-off create row of the layout list, on the line under “A layout cannot be named “positions””, when another layout has the name typed. A layout is a named set of positions that a researcher places nodes in on a canvas. Written as a clause rather than a sentence."
+  },
+  "protocolBuilder.layoutPicker.nameTakenByAttribute": {
+    "defaultMessage": "the node type “{nodeType}” already has an attribute called that",
+    "description": "Reason given on the switched-off create row of the layout list when an attribute of a node type has the name typed. nodeType is the name of that node type and is the researcher’s own text, not translated. Written as a clause rather than a sentence."
+  },
+  "protocolBuilder.layoutPicker.noMatches": {
+    "defaultMessage": "No layouts match “{query}”.",
+    "description": "Shown in the layout list when no layout matches what the researcher typed in the search box. query is what they typed and is not translated."
+  },
+  "protocolBuilder.layoutPicker.placeholder": {
+    "defaultMessage": "Select a layout",
+    "description": "Shown inside the layout control while no layout has been chosen. Pressing the control opens a list of the layouts in the codebook. A layout is a named set of positions that a researcher places nodes in on a canvas."
+  },
+  "protocolBuilder.layoutPicker.searchOnlyPlaceholder": {
+    "defaultMessage": "Find a layout…",
+    "description": "Placeholder in the search box at the top of the layout list, where only existing layouts can be chosen."
+  },
+  "protocolBuilder.layoutPicker.searchPlaceholder": {
+    "defaultMessage": "Find or create a layout…",
+    "description": "Placeholder in the search box at the top of the layout list, where a new layout can be created by typing its name."
   },
   "protocolBuilder.localization.defaultLanguage": {
     "defaultMessage": "Default",
@@ -3059,6 +3535,10 @@
     "defaultMessage": "Sex assigned at birth",
     "description": "Name of the placeholder, inserted into a message, that shows the sex a person is recorded as having at birth."
   },
+  "protocolBuilder.localizedMessage.placeholderSource": {
+    "defaultMessage": "Source node’s name",
+    "description": "Name of the placeholder, inserted into a message about a directed edge, that shows the label of the node that the edge starts at (its source)."
+  },
   "protocolBuilder.localizedMessage.placeholderStandIn": {
     "defaultMessage": "Stand-in parent’s label",
     "description": "Name of the placeholder, inserted into a message, that shows the label of an unnamed parent who stands in for a parent not yet added, such as “Parent of Sam”."
@@ -3066,6 +3546,10 @@
   "protocolBuilder.localizedMessage.placeholderSubject": {
     "defaultMessage": "Node type",
     "description": "Name of the placeholder, inserted into a message, that shows the name of the kind of node the stage is about, as the codebook names it (such as Person)."
+  },
+  "protocolBuilder.localizedMessage.placeholderTarget": {
+    "defaultMessage": "Target node’s name",
+    "description": "Name of the placeholder, inserted into a message about a directed edge, that shows the label of the node that the edge points to (its target)."
   },
   "protocolBuilder.localizedMessage.placeholderTerm": {
     "defaultMessage": "Relationship word",
@@ -3195,6 +3679,10 @@
     "defaultMessage": "Field {position, number}",
     "description": "Names one field of a form where a text is listed without its translation, used when the field records no attribute the codebook names. position is the field’s place in the form, counting from one."
   },
+  "protocolBuilder.localizedTextNames.highlightLabel": {
+    "defaultMessage": "Label for “{attributes}”",
+    "description": "Names the label of one highlight of a narrative preset where it is listed without its translation, such as in the translation table and the printable summary that the researcher reads. attributes lists the names, from the protocol’s codebook, of the true-or-false attributes the highlight reads, one for each node type it covers; the names are not translated."
+  },
   "protocolBuilder.localizedTextNames.interfaceTextGroup": {
     "defaultMessage": "{group, select, navigation {Interview navigation} interviewer {Interviewer controls} buttons {Buttons} messages {Messages} search {Search} passphrase {Passphrase} forms {Forms} validation {Validation messages} familyTreeView {Family tree view} familyPedigree {Family Pedigree} narrativePedigree {Narrative Pedigree} categoricalBin {Categorical Bin} quickAdd {Name Generator (quick add)} networkComposer {Network Composer} narrative {Narrative} geospatial {Geospatial} other {{group}}}",
     "description": "Names a group of the words the interview itself shows, such as its buttons and messages, where they are listed for translation. group is which: those for moving through the interview and leaving it, those only an interviewer uses (leaving a review, showing a hidden screen), the labels of its buttons, its error messages, those of a search box, those shown when answers are protected by a passphrase, those shown with forms, or the messages that say an answer breaks one of its rules. The rest are named for the kind of stage whose every stage shows them: familyTreeView is the controls for viewing a family tree, shared by the Family Pedigree and Narrative Pedigree stages; the others are the stage types Family Pedigree, Narrative Pedigree, Categorical Bin, Name Generator (quick add), Network Composer, Narrative and Geospatial, named as the stage type menu names them."
@@ -3202,10 +3690,6 @@
   "protocolBuilder.localizedTextNames.interfaceTextHint.addNamePlaceholder": {
     "defaultMessage": "Placeholder in the box where the interviewer types a new node’s name, shown until they start typing.",
     "description": "Hint under the setting holding the name box placeholder, among the words every Network Composer stage shares, in the Customize built-in wording section of its stage editor. It tells the researcher where the interviewer sees this text and what it is for. The interviewer, not the participant, uses this stage."
-  },
-  "protocolBuilder.localizedTextNames.interfaceTextHint.addNodeTooltip": {
-    "defaultMessage": "Tooltip for the tool that adds a node to the canvas.",
-    "description": "Hint under the setting holding the add node tooltip, among the words every Network Composer stage shares, in the Customize built-in wording section of its stage editor. It tells the researcher where the interviewer sees this text and what it is for. The interviewer, not the participant, uses this stage."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.automaticLayoutTooltip": {
     "defaultMessage": "Tooltip for the automatic layout tool.",
@@ -3235,6 +3719,14 @@
     "defaultMessage": "Title shown when the interviewer selects an edge of a type this stage does not draw, such as one from an earlier stage.",
     "description": "Hint under the setting holding the connection label, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
+  "protocolBuilder.localizedTextNames.interfaceTextHint.deleteBothDescription": {
+    "defaultMessage": "Explanation under the question asked before both edges of a selected line are deleted. It names the two nodes the line joins.",
+    "description": "Hint under the setting holding the delete both explanation, among the words every Network Composer stage shares, in the Customize built-in wording section of its stage editor. It tells the researcher where the participant sees this text and what it is for."
+  },
+  "protocolBuilder.localizedTextNames.interfaceTextHint.deleteBothTitle": {
+    "defaultMessage": "Question asked before both edges of a selected line are deleted, when the line shows two edges pointing in opposite directions.",
+    "description": "Hint under the setting holding the delete both question, among the words every Network Composer stage shares, in the Customize built-in wording section of its stage editor. It tells the researcher where the participant sees this text and what it is for."
+  },
   "protocolBuilder.localizedTextNames.interfaceTextHint.disconnectHint": {
     "defaultMessage": "Instruction shown on the family tree while the disconnect tool is in use.",
     "description": "Hint under the setting holding the disconnect hint, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
@@ -3250,6 +3742,10 @@
   "protocolBuilder.localizedTextNames.interfaceTextHint.drawEdgeTooltip": {
     "defaultMessage": "Tooltip for the tool that draws an edge between two nodes. Only used when a canvas has edge types.",
     "description": "Hint under the setting holding the draw edge tooltip, among the words every Network Composer stage shares, in the Customize built-in wording section of its stage editor. It tells the researcher where the interviewer sees this text and what it is for. The interviewer, not the participant, uses this stage."
+  },
+  "protocolBuilder.localizedTextNames.interfaceTextHint.edgeDirection": {
+    "defaultMessage": "Heading of each part of the panel of a selected line that shows two edges pointing in opposite directions. It names the node the edge starts at and the node it points to.",
+    "description": "Hint under the setting holding the edge direction heading, among the words every Network Composer stage shares, in the Customize built-in wording section of its stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.framingChoiceDescription": {
     "defaultMessage": "Explanation under the question about which words to use. Only used when participants choose the words.",
@@ -3327,6 +3823,10 @@
     "defaultMessage": "Tooltip for the button that removes all drawings. Only used when a stage allows drawing.",
     "description": "Hint under the setting holding the reset annotations tooltip, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
+  "protocolBuilder.localizedTextNames.interfaceTextHint.reverseDirection": {
+    "defaultMessage": "Button in the panel of a selected edge that turns the edge round, so that it points the other way. Only used when an edge type on the canvas is directed.",
+    "description": "Hint under the setting holding the reverse direction button, among the words every Network Composer stage shares, in the Customize built-in wording section of its stage editor. It tells the researcher where the participant sees this text and what it is for."
+  },
   "protocolBuilder.localizedTextNames.interfaceTextHint.searchFailed": {
     "defaultMessage": "Shown when a map search could not run. It does not mean the place does not exist.",
     "description": "Hint under the setting holding the search failed message, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
@@ -3368,7 +3868,7 @@
     "description": "Hint under the setting holding the zoom out explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextName": {
-    "defaultMessage": "{key, select, exitInterview {Exit button} exitInterviewDescription {Exit explanation} stageError {Screen error message} itemUnavailable {Missing item message} back {Back button} continue {Continue button} cancel {Cancel button} done {Done button} delete {Delete button} yes {Yes answer} no {No answer} save {Save button} dontKnow {Don’t know answer} pauseLayout {Pause layout button} resumeLayout {Resume layout button} error {Error message} externalDataError {External data error message} searchLabel {Search field} searchNoMatch {No results message} passphrase {Passphrase field} choosePassphraseHelp {Passphrase advice} passphraseIncorrect {Wrong passphrase message} protectedAnswersLocked {Locked answers message} protectedAnswersNotSaved {Unsaved answers message} answerUnavailable {Unavailable answer label} answerUnavailableKept {Earlier answer message} confirmPassphrase {Confirm passphrase field} passphraseAccepted {Passphrase accepted message} discardChangesTitle {Discard question} discardChangesDescription {Discard explanation} required {Required answer message} minLength {Too short message} maxLength {Too long message} minValue {Too small message} maxValue {Too large message} minDate {Too early message} maxDate {Too late message} minSelected {Too few chosen message} maxSelected {Too many chosen message} unique {Repeated answer message} differentFrom {Must differ message} sameAs {Must match message} greaterThan {Must be greater message} lessThan {Must be less message} greaterThanOrEqual {Must be at least message} lessThanOrEqual {Must be at most message} copy {Copy button} copied {Copied message} loading {Loading message} unnamed {Unnamed label} exitFailed {Exit failed message} exitReview {Exit review button} exitReviewTitle {Exit review question} exitReviewDescription {Exit review explanation} hiddenScreen {Hidden screen label} outsidePath {Outside path label} showScreenTitle {Show screen question} hiddenScreenDescription {Hidden screen explanation} outsidePathDescription {Outside path explanation} showScreen {Show screen button} passwordPlaceholder {Passphrase field hint} zoomOut {Zoom out button} zoomOutDescription {Zoom out explanation} zoomIn {Zoom in button} zoomInDescription {Zoom in explanation} showWholeFamily {Whole family button} showWholeFamilyDescription {Whole family explanation} pointerToolDescription {Select tool explanation} connectToolDescription {Connect tool explanation} disconnectToolDescription {Disconnect tool explanation} framingControlDescription {Relationship words explanation} undo {Undo button} undoDescription {Undo explanation} redo {Redo button} redoDescription {Redo explanation} skip {Skip button} trackerAllDetails {All details checklist item} placeHere {Place here label} connection {Connection label} addNamePlaceholder {Name box placeholder} pointerTool {Pointer tool button} connectTool {Connect tool button} connectHint {Connect hint} disconnectTool {Disconnect tool button} disconnectHint {Disconnect hint} framingControlLabel {Wording control button} framingChoiceTitle {Wording question} framingChoiceDescription {Wording question explanation} quickAddHint {Quick-add hint} overtakenEditNotice {Warning about an overtaken edit} groupsHeading {Groups tool button} addNodeTooltip {Add node tooltip} automaticLayoutTooltip {Automatic layout tooltip} drawEdgeTooltip {Draw edge tooltip} toggleDrawing {Toggle drawing tooltip} toggleFreezing {Toggle freezing annotations tooltip} resetAnnotations {Reset annotations tooltip} keyHeading {Key heading} hasCondition {Has condition key entry} willDevelop {Will develop key entry} carries {Carries key entry} mayDevelop {May develop key entry} mayCarry {May carry key entry} notKnown {Not known key entry} clearFocus {Clear focus tooltip} offlineNotice {Offline message} mapUnavailable {Map unavailable message} searchFailed {Search failed message} other {{key}}}",
+    "defaultMessage": "{key, select, exitInterview {Exit button} exitInterviewDescription {Exit explanation} stageError {Screen error message} itemUnavailable {Missing item message} back {Back button} continue {Continue button} cancel {Cancel button} done {Done button} delete {Delete button} yes {Yes answer} no {No answer} save {Save button} dontKnow {Don’t know answer} pauseLayout {Pause layout button} resumeLayout {Resume layout button} error {Error message} externalDataError {External data error message} searchLabel {Search field} searchNoMatch {No results message} passphrase {Passphrase field} choosePassphraseHelp {Passphrase advice} passphraseIncorrect {Wrong passphrase message} protectedAnswersLocked {Locked answers message} protectedAnswersNotSaved {Unsaved answers message} answerUnavailable {Unavailable answer label} answerUnavailableKept {Earlier answer message} confirmPassphrase {Confirm passphrase field} passphraseAccepted {Passphrase accepted message} discardChangesTitle {Discard question} discardChangesDescription {Discard explanation} required {Required answer message} minLength {Too short message} maxLength {Too long message} minValue {Too small message} maxValue {Too large message} minDate {Too early message} maxDate {Too late message} minSelected {Too few chosen message} maxSelected {Too many chosen message} unique {Repeated answer message} differentFrom {Must differ message} sameAs {Must match message} greaterThan {Must be greater message} lessThan {Must be less message} greaterThanOrEqual {Must be at least message} lessThanOrEqual {Must be at most message} copy {Copy button} copied {Copied message} loading {Loading message} unnamed {Unnamed label} exitFailed {Exit failed message} exitReview {Exit review button} exitReviewTitle {Exit review question} exitReviewDescription {Exit review explanation} hiddenScreen {Hidden screen label} outsidePath {Outside path label} showScreenTitle {Show screen question} hiddenScreenDescription {Hidden screen explanation} outsidePathDescription {Outside path explanation} showScreen {Show screen button} passwordPlaceholder {Passphrase field hint} zoomOut {Zoom out button} zoomOutDescription {Zoom out explanation} zoomIn {Zoom in button} zoomInDescription {Zoom in explanation} showWholeFamily {Whole family button} showWholeFamilyDescription {Whole family explanation} pointerToolDescription {Select tool explanation} connectToolDescription {Connect tool explanation} disconnectToolDescription {Disconnect tool explanation} framingControlDescription {Relationship words explanation} undo {Undo button} undoDescription {Undo explanation} redo {Redo button} redoDescription {Redo explanation} skip {Skip button} trackerAllDetails {All details checklist item} placeHere {Place here label} connection {Connection label} addNamePlaceholder {Name box placeholder} pointerTool {Pointer tool button} connectTool {Connect tool button} connectHint {Connect hint} disconnectTool {Disconnect tool button} disconnectHint {Disconnect hint} framingControlLabel {Wording control button} framingChoiceTitle {Wording question} framingChoiceDescription {Wording question explanation} quickAddHint {Quick-add hint} overtakenEditNotice {Warning about an overtaken edit} groupsHeading {Groups tool button} automaticLayoutTooltip {Automatic layout tooltip} drawEdgeTooltip {Draw edge tooltip} reverseDirection {Reverse direction button} edgeDirection {Edge direction heading} deleteBothTitle {Delete both question} deleteBothDescription {Delete both explanation} toggleDrawing {Toggle drawing tooltip} toggleFreezing {Toggle freezing annotations tooltip} resetAnnotations {Reset annotations tooltip} keyHeading {Key heading} hasCondition {Has condition key entry} willDevelop {Will develop key entry} carries {Carries key entry} mayDevelop {May develop key entry} mayCarry {May carry key entry} notKnown {Not known key entry} clearFocus {Clear focus tooltip} offlineNotice {Offline message} mapUnavailable {Map unavailable message} searchFailed {Search failed message} other {{key}}}",
     "description": "Names one of the words the interview itself shows, where it is listed for translation: a button, a field label or a message, by what it is for. key says which."
   },
   "protocolBuilder.localizedTextNames.itemPosition": {
@@ -3819,6 +4319,10 @@
     "defaultMessage": "Start with automatic layout switched on",
     "description": "Label of the switch deciding whether a network composer opens with its automatic layout running. The participant can switch it the other way during the interview."
   },
+  "protocolBuilder.networkCanvas.backgroundCirclesHint": {
+    "defaultMessage": "How many rings to draw behind the nodes. Enter 0 for a background with no rings.",
+    "description": "Guidance beside the number-of-circles box in the Background section of a Sociogram stage in Architect, read by the researcher. The rings are drawn one inside another behind the nodes; zero is allowed."
+  },
   "protocolBuilder.networkCanvas.backgroundCirclesLabel": {
     "defaultMessage": "Number of concentric circles",
     "description": "Label of the box holding how many rings are drawn behind the nodes."
@@ -3883,9 +4387,9 @@
     "defaultMessage": "Narrative behaviors",
     "description": "Heading of the section granting or withholding what the participant may do to the canvas. Also names the section in the editor outline and to assistive technology."
   },
-  "protocolBuilder.networkCanvas.composerCreateLayoutLabel": {
-    "defaultMessage": "Create a new position attribute",
-    "description": "Button that creates an attribute holding a position in the codebook and uses it for this stage."
+  "protocolBuilder.networkCanvas.composerConnectionsWithoutPair": {
+    "defaultMessage": "No pair of the node types on this stage can be joined by these connection types: {connections}. Add a node type that they can join, or remove them.",
+    "description": "Warning shown on a network composer when some of its connection types cannot join any pair of the stage’s node types. connections is a list of connection type names."
   },
   "protocolBuilder.networkCanvas.composerEdgeAddLabel": {
     "defaultMessage": "Add a connection type",
@@ -3951,25 +4455,133 @@
     "defaultMessage": "No connection type chosen",
     "description": "How a row of a network composer’s connection list reads before a kind of connection has been chosen for it."
   },
-  "protocolBuilder.networkCanvas.composerLayoutEmpty": {
-    "defaultMessage": "This type has no position attributes yet. Create one to store where the participant puts each node.",
-    "description": "Shown in place of the position-attribute list when the node type this stage builds has no attribute that can hold a position."
+  "protocolBuilder.networkCanvas.composerHullNeedsOneNodeType": {
+    "defaultMessage": "Groups are available only when participants add one type of node on this stage.",
+    "description": "Shown in place of the grouping attribute picker of a network composer while the stage has no node type or more than one."
+  },
+  "protocolBuilder.networkCanvas.composerLayoutDescription": {
+    "defaultMessage": "Choose where node positions are stored, whether the automatic layout is on when the stage opens, and how nodes are grouped.",
+    "description": "Description of the canvas layout section of a network composer."
   },
   "protocolBuilder.networkCanvas.composerLayoutLabel": {
-    "defaultMessage": "Create or select an attribute to store node coordinates",
-    "description": "Label of the control choosing which codebook attribute stores where each node sits on a composer canvas."
+    "defaultMessage": "Layout",
+    "description": "Label of the control choosing the layout of the codebook that stores where each node sits on a composer canvas. A layout is a named set of positions."
   },
-  "protocolBuilder.networkCanvas.composerNodeDescription": {
-    "defaultMessage": "Configure attribute mappings, layout behavior, group hulls, and editable node attributes.",
-    "description": "Description of the node section of a network composer. A node is one member of the network the participant is building."
+  "protocolBuilder.networkCanvas.composerLayoutTitle": {
+    "defaultMessage": "Canvas layout",
+    "description": "Heading of the section of a network composer deciding where node positions are stored, whether the automatic layout runs when the stage opens, and how nodes are grouped. Also names the section in the editor outline and to assistive technology."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntriesAddLabel": {
+    "defaultMessage": "Add a node type",
+    "description": "Button that adds a node type to the list of node types that a participant can add on a network composer canvas."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntriesDescription": {
+    "defaultMessage": "Choose the types of node that participants can add, the words on the button that adds each one, and the attributes that are collected for each.",
+    "description": "Description of the node section of a network composer. A node is one member of the network the participant is building. Each type of node has its own add button on the canvas."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntriesEmptyState": {
+    "defaultMessage": "No node types yet. Add the first type of node that participants can add.",
+    "description": "Shown in place of the list of node types on a network composer while it contains none."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntriesLabel": {
+    "defaultMessage": "Node types that participants can add",
+    "description": "Label of the list of node types that a participant can add on a network composer canvas."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntriesListDescription": {
+    "defaultMessage": "Each node type gets its own add button on the canvas, in the order of this list.",
+    "description": "Description under the list of node types that a participant can add on a network composer canvas."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntriesQuickAddProblem": {
+    "defaultMessage": "Fix the quick-add attribute of each node type before saving this stage.",
+    "description": "Error on the list of node types of a network composer while the quick-add attribute of one of them is missing or cannot be used. The problem itself is shown under that node type’s quick-add attribute picker."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntriesTitle": {
+    "defaultMessage": "Node types",
+    "description": "Heading of the list of node types that a participant can add on a network composer canvas. Also names the group to assistive technology."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntryAddTitle": {
+    "defaultMessage": "Add a node type",
+    "description": "Title of the dialog that adds a node type that a participant can add on a network composer canvas."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntryDetailsTitle": {
+    "defaultMessage": "Adding nodes of type {typeName}",
+    "description": "Heading of the group of settings for adding nodes of one node type on a network composer: the attribute filled in when a node is added, and the attributes collected about it. typeName is the researcher-facing name of that node type."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntryDuplicate": {
+    "defaultMessage": "This stage already has an add button for this node type.",
+    "description": "Error shown when a node type row of a network composer names a node type that another row already names."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntryEditTitle": {
+    "defaultMessage": "Edit node type",
+    "description": "Title of the dialog that edits one node type that a participant can add on a network composer canvas."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntryLabelHint": {
+    "defaultMessage": "Participants read these words on the add button. If you leave this empty, the name of the node type is used.",
+    "description": "Guidance under the field for the words on the add button of one node type on a network composer."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntryLabelLabel": {
+    "defaultMessage": "Button label",
+    "description": "Label of the field for the words that participants read on the add button of one node type on a network composer."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntryMissingType": {
+    "defaultMessage": "{nodeTypeId} — this node type is no longer in the codebook",
+    "description": "How a row of the list of node types on a network composer reads when the node type it names has been deleted from the codebook. nodeTypeId is the stored identifier of that node type."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntryNoun": {
+    "defaultMessage": "node type",
+    "description": "What one row of the list of node types on a network composer is called, in lowercase, inside messages such as \"Delete this node type?\"."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntryRemovalRefusedDescription": {
+    "defaultMessage": "No pair of the node types left on this stage could be joined by these connection types: {connections}. Remove those connection types first.",
+    "description": "Body of the dialog shown in the network composer stage editor when a researcher deletes a node type that a connection type on the stage still needs. connections is a list of connection type names."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntryRemovalRefusedTitle": {
+    "defaultMessage": "This node type cannot be removed",
+    "description": "Title of the dialog shown in the network composer stage editor when a researcher deletes a node type that a connection type on the stage still needs."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntryRetypeRefused": {
+    "defaultMessage": "This node type cannot be changed, because no pair of the node types on this stage could then be joined by these connection types: {connections}. Remove those connection types first.",
+    "description": "Error shown when changing the node type of one row of a network composer would leave connection types that no pair of the stage’s node types may be joined by. connections is a list of connection type names."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntryTypeHint": {
+    "defaultMessage": "Types that already have an add button on this stage are not listed.",
+    "description": "Guidance under the control choosing the node type of one add button on a network composer."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntryTypeLabel": {
+    "defaultMessage": "Node type",
+    "description": "Label of the control choosing which codebook node type one add button on a network composer creates."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntryTypeRequired": {
+    "defaultMessage": "Choose a node type.",
+    "description": "Error shown when a node type row of a network composer is saved without a node type."
+  },
+  "protocolBuilder.networkCanvas.composerNodeEntryUnnamedPreview": {
+    "defaultMessage": "No node type chosen",
+    "description": "How a row of the list of node types on a network composer reads before a node type has been chosen for it."
+  },
+  "protocolBuilder.networkCanvas.composerNodeFormLabel": {
+    "defaultMessage": "Editable attributes of {typeName} nodes",
+    "description": "Label of the list of questions asked about a selected node of one node type on a network composer. typeName is the researcher-facing name of that node type."
   },
   "protocolBuilder.networkCanvas.composerNodeTitle": {
     "defaultMessage": "Node configuration",
-    "description": "Heading of the section deciding how a participant adds members to the network on a composer canvas, where those members are remembered, and how they are grouped. Also names the section in the editor outline and to assistive technology."
+    "description": "Heading of the section deciding which kinds of member a participant can add to the network on a composer canvas, and what is asked about each. Also names the section in the editor outline and to assistive technology."
   },
-  "protocolBuilder.networkCanvas.composerNodeWaitingDescription": {
-    "defaultMessage": "Choose what this stage works with before configuring how its nodes behave.",
-    "description": "Description of the node section while the stage has no node type yet, so nothing here can be configured. A stage is one step of an interview."
+  "protocolBuilder.networkCanvas.composerQuickAddRequired": {
+    "defaultMessage": "Choose the attribute that the quick-add field fills in.",
+    "description": "Error shown under the quick-add attribute picker of one node type on a network composer while no attribute is chosen."
+  },
+  "protocolBuilder.networkCanvas.composerQuickAddValidationTitle": {
+    "defaultMessage": "Validation for {typeName}",
+    "description": "Title of the section, under the quick-add attribute of one node type on a network composer stage editor, that sets the rules its answers must follow. Shown to researchers when the stage has more than one node type. typeName is the name of the node type."
+  },
+  "protocolBuilder.networkCanvas.configurePromptDescription": {
+    "defaultMessage": "Set up what this prompt asks the participant to do, and how it behaves.",
+    "description": "Description of the Configure prompt group in the prompt dialog of a Sociogram stage in Architect's stage editor. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.networkCanvas.configurePromptTitle": {
+    "defaultMessage": "Configure prompt",
+    "description": "Heading of the first group in the prompt dialog of a Sociogram stage in Architect's stage editor. It contains the prompt text, the task and the switch that lets participants reposition nodes. Configure is a verb. A prompt is one task that the participant is set during the stage. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.networkCanvas.connectionTypesSectionDescription": {
     "defaultMessage": "Select the edge types participants can create on the canvas. Each selected type gets its own set of editable attributes below.",
@@ -4026,6 +4638,14 @@
   "protocolBuilder.networkCanvas.fieldParametersLabel": {
     "defaultMessage": "What this field accepts",
     "description": "Label of the group of settings the chosen input control takes — the two ends of a scale, the window a date must fall in."
+  },
+  "protocolBuilder.networkCanvas.firstUseDescription": {
+    "defaultMessage": "Some of the nodes that this stage shows are not placed in this layout by any earlier stage, and the first prompt of this stage does not let participants position nodes. Nodes that are not placed cannot be nominated or connected. Let participants position nodes during the first prompt, or choose Automatic mode under Layout.",
+    "description": "Text of the warning in the prompts section of a sociogram stage. A layout is a named set of node positions. To position nodes is to drag them onto the canvas and move them; a prompt allows it in the Position nodes task, or in another task when the switch \"Allow nodes to be repositioned\" is on. Automatic mode is a choice in the Layout section of the same stage, which places nodes without the participant. It appears in the prompts section of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+  },
+  "protocolBuilder.networkCanvas.firstUseTitle": {
+    "defaultMessage": "Nodes are not placed before this task",
+    "description": "Title of the warning in the prompts section of a sociogram stage. It is shown when some of the node types of this stage are not placed in its layout by any earlier stage in the interview, the stage does not place nodes automatically, and its first prompt does not let participants position nodes. It appears in Architect's stage editor, and the researcher reads it."
   },
   "protocolBuilder.networkCanvas.formFieldAddTitle": {
     "defaultMessage": "Add a form field",
@@ -4131,6 +4751,10 @@
     "defaultMessage": "Group hulls",
     "description": "Heading of the sub-section of a network composer holding the attribute the participant groups members of the network by. Also names the group to assistive technology."
   },
+  "protocolBuilder.networkCanvas.groupHullsUnavailableDescription": {
+    "defaultMessage": "Draw shaded outlines around groups of nodes that share a value of a categorical attribute.",
+    "description": "Researcher-facing description of the group-hulls sub-section of a network composer stage editor in Architect, shown in place of the full description when participants can add more than one type of node on the stage. Groups are then not available, so the sentence that asks the researcher to choose the grouping attribute is left out."
+  },
   "protocolBuilder.networkCanvas.hullEmpty": {
     "defaultMessage": "This type has no attributes with a fixed set of values, so there is nothing to group nodes by.",
     "description": "Shown under the grouping-attribute control when the node type that this stage builds has no attributes at all in the codebook."
@@ -4140,16 +4764,16 @@
     "description": "Label of the control choosing which codebook attribute the participant groups nodes by on a composer canvas."
   },
   "protocolBuilder.networkCanvas.layoutModeAutomaticDescription": {
-    "defaultMessage": "Positions nodes when the stage first opens by simulating physical forces such as attraction and repulsion. The participant can pause and resume the simulation, and reposition nodes by hand while it is paused.",
-    "description": "Says what the participant sees in automatic layout mode. A stage is one step of an interview; the simulation runs on the canvas while the participant watches."
+    "defaultMessage": "Positions nodes when the stage first opens by simulating physical forces such as attraction and repulsion. The participant can pause and resume the simulation. While it is paused, they can also move nodes during any prompt that lets them position nodes.",
+    "description": "Says what the participant sees in automatic layout mode. A stage is one step of an interview; the simulation runs on the canvas while the participant watches. A prompt lets the participant position nodes in the Position nodes task, and in the other tasks unless the researcher turns that off. It appears under the Automatic mode card in the Layout section of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
   "protocolBuilder.networkCanvas.layoutModeAutomaticLabel": {
     "defaultMessage": "Automatic mode",
     "description": "Name of the choice where the stage arranges the nodes itself before the participant touches them. Offered as one of two cards; the sentence under it is layoutModeAutomaticDescription."
   },
   "protocolBuilder.networkCanvas.layoutModeHint": {
-    "defaultMessage": "How the stage arranges nodes before the participant moves any of them.",
-    "description": "Guidance under the layout-mode control."
+    "defaultMessage": "Choose between a participant-driven layout (\"manual mode\") or an automatic layout based on physical forces (\"automatic mode\") depending on the needs of your study.",
+    "description": "Guidance under the layout-mode control of a sociogram stage, read by the researcher designing the stage. The control has two options, Manual mode and Automatic mode. In manual mode the participant drags nodes into place; in automatic mode the stage arranges nodes with a simulation of physical forces that pull connected nodes together and push the others apart."
   },
   "protocolBuilder.networkCanvas.layoutModeLabel": {
     "defaultMessage": "Layout mode",
@@ -4175,22 +4799,6 @@
     "defaultMessage": "Create new node attribute",
     "description": "Button that adds a question to the form a network composer shows for a selected node."
   },
-  "protocolBuilder.networkCanvas.nodeFormClearConfirm": {
-    "defaultMessage": "Delete the form",
-    "description": "Button that confirms switching off the form a network composer shows for a selected node."
-  },
-  "protocolBuilder.networkCanvas.nodeFormClearDescription": {
-    "defaultMessage": "Every field you have added to it will be removed, and the panel that opens when a participant selects a node will have nothing in it.",
-    "description": "Description of the confirmation shown before switching off the form a network composer shows for a selected node."
-  },
-  "protocolBuilder.networkCanvas.nodeFormClearTitle": {
-    "defaultMessage": "This will delete the node form",
-    "description": "Title of the confirmation shown before switching off the form a network composer shows for a selected node."
-  },
-  "protocolBuilder.networkCanvas.nodeFormDescription": {
-    "defaultMessage": "The attributes shown in the side panel when a node is selected, so they can be edited during the interview. Each attribute is paired with the input control used to collect it.",
-    "description": "Description of the node-attributes section of a network composer."
-  },
   "protocolBuilder.networkCanvas.nodeFormEmptyState": {
     "defaultMessage": "No node attributes yet. Create one to ask the participant something about each node.",
     "description": "Shown in place of the list of questions about each node while it holds none."
@@ -4199,25 +4807,29 @@
     "defaultMessage": "The participant answers these in the panel that opens when they select a node. Drag to reorder them.",
     "description": "Guidance under the list of questions asked about each node of a network composer."
   },
-  "protocolBuilder.networkCanvas.nodeFormTitle": {
-    "defaultMessage": "Editable attributes",
-    "description": "Heading of the section holding the questions a network composer asks about each node the participant has added. Also names the section in the editor outline and to assistive technology."
-  },
-  "protocolBuilder.networkCanvas.nodeLayoutDescription": {
-    "defaultMessage": "Choose how nodes are arranged when this stage opens.",
-    "description": "Description of the node-layout section. A stage is one step of an interview."
-  },
-  "protocolBuilder.networkCanvas.nodeLayoutTitle": {
-    "defaultMessage": "Node layout",
-    "description": "Heading of the section deciding how a canvas arranges its nodes when the stage opens. Also names the section in the editor outline and to assistive technology."
-  },
   "protocolBuilder.networkCanvas.nodePositionsSectionDescription": {
-    "defaultMessage": "Stores each node's position on the canvas. Reusing the same attribute across stages preserves positions as the participant moves between tasks.",
-    "description": "Description of the node-positions sub-section of a network composer. A stage is one step of an interview, so reusing one attribute carries the participant’s placements from one step to the next."
+    "defaultMessage": "Stores each node's position on the canvas in a layout. Choosing the same layout in other stages keeps positions as the participant moves between tasks.",
+    "description": "Description of the node-positions sub-section of a network composer. A layout is a named set of positions in the codebook. A stage is one step of an interview, so choosing one layout in several stages carries the participant’s placements from one step to the next."
   },
   "protocolBuilder.networkCanvas.nodePositionsSectionTitle": {
     "defaultMessage": "Node positions",
     "description": "Heading of the sub-section of a network composer holding the attribute that stores where each member of the network sits on the canvas. Also names the group to assistive technology."
+  },
+  "protocolBuilder.networkCanvas.nominationDescription": {
+    "defaultMessage": "Participants nominate a node by tapping it, and tapping it again removes the nomination. If this stage shows several node types, you can turn on nomination for some types and leave it off for others.",
+    "description": "Description of the Nomination configuration group in the prompt dialog of a Sociogram stage in Architect's stage editor. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.networkCanvas.nominationHint": {
+    "defaultMessage": "Turn on each node type that participants can nominate, and choose the Boolean attribute that records the nomination.",
+    "description": "Guidance under the list of node types in the Nomination configuration group of a Sociogram prompt dialog in Architect's stage editor. Boolean is the name of the kind of attribute that records a true or false answer. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.networkCanvas.nominationLabel": {
+    "defaultMessage": "Node types",
+    "description": "Label of the list of node types in the Nomination configuration group of a Sociogram prompt dialog in Architect's stage editor. Each node type has a switch that turns nomination on for it. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.networkCanvas.nominationTitle": {
+    "defaultMessage": "Nomination configuration",
+    "description": "Heading of the group in the prompt dialog of a Sociogram stage in Architect's stage editor that is shown for the Nominate nodes task. It chooses which node types participants can nominate, and the Boolean attribute that records the nomination for each type. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.networkCanvas.presetConnectionsDescription": {
     "defaultMessage": "Select the edge types shown in this visualization preset.",
@@ -4226,10 +4838,6 @@
   "protocolBuilder.networkCanvas.presetConnectionsTitle": {
     "defaultMessage": "Displayed edges",
     "description": "Heading of the group inside the preset dialog deciding which kinds of relationship are drawn between the nodes. An edge is a connection between two members of the network."
-  },
-  "protocolBuilder.networkCanvas.presetCreateLayoutLabel": {
-    "defaultMessage": "Create a new position attribute",
-    "description": "Button beside the preset position-attribute picker that adds a layout attribute to the codebook without leaving the stage. Also the title of the dialog it opens."
   },
   "protocolBuilder.networkCanvas.presetDisplayEdgesHint": {
     "defaultMessage": "Leave every type unticked to show no connections at all.",
@@ -4291,6 +4899,10 @@
     "defaultMessage": "Grouping attribute",
     "description": "Label of the picker naming the codebook attribute a preset groups nodes by. A categorical attribute holds one or more of a fixed set of values."
   },
+  "protocolBuilder.networkCanvas.presetGroupNeedsOneType": {
+    "defaultMessage": "Groups need one node type. This stage shows several node types, so its presets cannot group nodes.",
+    "description": "Shown in place of the grouping-attribute picker in the dialog for one narrative preset, when the stage shows more than one node type. Groups are outlines drawn around nodes that share a value of one attribute of one node type. Read by the researcher designing the stage."
+  },
   "protocolBuilder.networkCanvas.presetGroupingDescription": {
     "defaultMessage": "Draw convex hulls around nodes that share a categorical attribute.",
     "description": "Description of the preset node-grouping group."
@@ -4299,25 +4911,73 @@
     "defaultMessage": "Node grouping",
     "description": "Heading of the group inside the preset dialog deciding which nodes are drawn inside a shared outline."
   },
-  "protocolBuilder.networkCanvas.presetHighlightDescription": {
-    "defaultMessage": "Highlight nodes whose selected boolean attributes are true.",
-    "description": "Description of the preset highlighted-nodes group."
+  "protocolBuilder.networkCanvas.presetHighlightAdd": {
+    "defaultMessage": "Add a highlight",
+    "description": "Button in the dialog for one narrative preset that adds one more highlight to the preset. A highlight is one way the interviewer can make some nodes stand out during the interview. Read by the researcher designing the stage."
   },
-  "protocolBuilder.networkCanvas.presetHighlightLabel": {
-    "defaultMessage": "Highlight attributes",
-    "description": "Label of the tick list choosing which true-or-false codebook attributes make a node stand out."
+  "protocolBuilder.networkCanvas.presetHighlightAttribute": {
+    "defaultMessage": "Attribute",
+    "description": "Label of the picker for the true-or-false codebook attribute that one highlight reads, in the dialog for one narrative preset in the stage editor, on a stage that shows one node type. Read by the researcher designing the stage."
+  },
+  "protocolBuilder.networkCanvas.presetHighlightAttributeClear": {
+    "defaultMessage": "Do not highlight {nodeType}",
+    "description": "Button under the attribute picker of one highlight in a narrative preset, on a stage that shows several node types. It empties the picker, so nodes of that type do not stand out for this highlight. nodeType is the name of the node type in the codebook, which is not translated. Read by the researcher designing the stage."
+  },
+  "protocolBuilder.networkCanvas.presetHighlightAttributeEmpty": {
+    "defaultMessage": "This type has no boolean attributes, so there is nothing to highlight by.",
+    "description": "Shown in place of the attribute picker of one highlight in a narrative preset when the node type has no true-or-false attribute in the codebook. \"This type\" is that node type. Read by the researcher designing the stage."
+  },
+  "protocolBuilder.networkCanvas.presetHighlightAttributeForType": {
+    "defaultMessage": "Attribute for {nodeType}",
+    "description": "Label of the picker for the true-or-false codebook attribute that one highlight of a narrative preset reads on nodes of one type, on a stage that shows several node types. nodeType is the name of the node type in the codebook, which is not translated. Read by the researcher designing the stage."
+  },
+  "protocolBuilder.networkCanvas.presetHighlightAttributeHintSeveral": {
+    "defaultMessage": "Optional. Leave this empty if nodes of this type should not stand out for this highlight.",
+    "description": "Guidance under the picker for the attribute that one highlight of a narrative preset reads on nodes of one type, on a stage that shows several node types. Read by the researcher designing the stage."
+  },
+  "protocolBuilder.networkCanvas.presetHighlightAttributeRequired": {
+    "defaultMessage": "Choose the attribute for this highlight.",
+    "description": "Shown under the attribute picker of one highlight in the dialog for one narrative preset, when the researcher saves the preset without choosing an attribute."
+  },
+  "protocolBuilder.networkCanvas.presetHighlightAttributeRequiredSeveral": {
+    "defaultMessage": "Choose an attribute for at least one node type, or remove this highlight.",
+    "description": "Shown under the first attribute picker of one highlight in the dialog for one narrative preset, on a stage that shows several node types, when the researcher saves the preset with no attribute chosen for that highlight."
+  },
+  "protocolBuilder.networkCanvas.presetHighlightDescriptionSeveral": {
+    "defaultMessage": "Add a highlight for each set of boolean attributes that the interviewer can use to make nodes stand out. Choose an attribute for each node type that the highlight covers. Nodes stand out while the attribute for their type is true.",
+    "description": "Description of the node-highlighting group in the dialog for one narrative preset, on a stage that shows several node types. One highlight names one true-or-false attribute of each node type, so one switch in the interview makes nodes of every type stand out. Read by the researcher designing the stage."
+  },
+  "protocolBuilder.networkCanvas.presetHighlightEmptyState": {
+    "defaultMessage": "This preset has no highlights.",
+    "description": "Shown in place of the list of highlights in the dialog for one narrative preset while the preset has none. Not a problem to fix: a preset may highlight nothing. Read by the researcher designing the stage."
+  },
+  "protocolBuilder.networkCanvas.presetHighlightEntriesDescription": {
+    "defaultMessage": "Add a highlight for each boolean attribute that the interviewer can use to make nodes stand out. Nodes stand out while their attribute is true.",
+    "description": "Description of the node-highlighting group in the dialog for one narrative preset, on a stage that shows one node type. Read by the researcher designing the stage. A boolean attribute is a true-or-false codebook variable; the interviewer is the person running the interview."
+  },
+  "protocolBuilder.networkCanvas.presetHighlightEntriesLabel": {
+    "defaultMessage": "Highlights",
+    "description": "Label of the list of highlights in the dialog for one narrative preset. A highlight is one way the interviewer can make some nodes stand out during the interview. Read by the researcher designing the stage."
+  },
+  "protocolBuilder.networkCanvas.presetHighlightEntryLegend": {
+    "defaultMessage": "Highlight {number}",
+    "description": "Heading of the group of controls for one highlight in the dialog for one narrative preset. number is the position of the highlight in the list, starting at 1. Read by the researcher designing the stage."
+  },
+  "protocolBuilder.networkCanvas.presetHighlightEntryRemove": {
+    "defaultMessage": "Remove highlight {number}",
+    "description": "Button in the dialog for one narrative preset that removes one highlight from the preset. number is the position of the highlight in the list, starting at 1. Read by the researcher designing the stage."
   },
   "protocolBuilder.networkCanvas.presetHighlightLegendHint": {
-    "defaultMessage": "Shown during the interview, in the list of attributes this preset can highlight.",
-    "description": "Guidance under the text box naming one highlighted attribute, saying where the label appears."
+    "defaultMessage": "Shown during the interview, in the list of highlights this preset offers.",
+    "description": "Guidance under the text box for the name of one highlight in the dialog for one narrative preset in the stage editor, saying where the name appears. Read by the researcher designing the stage."
   },
   "protocolBuilder.networkCanvas.presetHighlightLegendLabel": {
-    "defaultMessage": "Label for “{attribute}”",
-    "description": "Label of the text box naming one highlighted attribute in the interview. attribute is the attribute’s name in the protocol’s codebook, which is not translated."
+    "defaultMessage": "Highlight label",
+    "description": "Label of the text box for the name of one highlight in the dialog for one narrative preset. The name is shown during the interview. Read by the researcher designing the stage."
   },
   "protocolBuilder.networkCanvas.presetHighlightLegendRequired": {
-    "defaultMessage": "Enter a label for this attribute.",
-    "description": "Shown when the label of a highlighted attribute is left empty."
+    "defaultMessage": "Enter a label for this highlight.",
+    "description": "Shown under the text box for the name of one highlight in the dialog for one narrative preset, when the researcher saves the preset with that box empty."
   },
   "protocolBuilder.networkCanvas.presetHighlightTitle": {
     "defaultMessage": "Node highlighting",
@@ -4327,21 +4987,17 @@
     "defaultMessage": "Preset identity",
     "description": "Heading of the group inside the preset dialog holding what this saved view is called."
   },
-  "protocolBuilder.networkCanvas.presetLayoutEmpty": {
-    "defaultMessage": "This type has no position attributes yet. Create one to lay this preset out.",
-    "description": "Shown in place of the preset position-attribute picker when the node type this stage is about has no layout attribute in the codebook. \"This type\" is that node type."
-  },
   "protocolBuilder.networkCanvas.presetLayoutHint": {
-    "defaultMessage": "Select an attribute to use to position the nodes for this preset.",
-    "description": "Guidance under the preset position-attribute picker."
+    "defaultMessage": "Select the layout this preset shows. Nodes appear where they were placed on an earlier stage that uses this layout.",
+    "description": "Guidance under the preset layout control. A stage is one step of an interview; a sociogram or network composer stage is where nodes are placed in a layout."
   },
   "protocolBuilder.networkCanvas.presetLayoutLabel": {
-    "defaultMessage": "Layout attribute",
-    "description": "Label of the picker naming the codebook attribute a preset reads each node’s position from. A layout attribute holds a pair of coordinates."
+    "defaultMessage": "Layout",
+    "description": "Label of the control choosing the layout that a preset shows nodes in. A layout is a named set of node positions in the codebook, set on a sociogram or network composer stage."
   },
   "protocolBuilder.networkCanvas.presetLayoutRequired": {
-    "defaultMessage": "Choose the attribute this preset positions nodes with.",
-    "description": "Refusal shown under the preset position-attribute picker when the researcher saves a preset without choosing one."
+    "defaultMessage": "Choose the layout this preset shows.",
+    "description": "Refusal shown under the preset layout control when the researcher saves a preset without choosing a layout."
   },
   "protocolBuilder.networkCanvas.presetNameHint": {
     "defaultMessage": "The preset label will used to quickly identify the preset from within the narrative interface. It will be visible to the participant.",
@@ -4366,10 +5022,6 @@
   "protocolBuilder.networkCanvas.presetPositionsTitle": {
     "defaultMessage": "Node layout",
     "description": "Heading of the group inside the preset dialog deciding where this saved view puts each node."
-  },
-  "protocolBuilder.networkCanvas.presetUnavailableHighlightAttribute": {
-    "defaultMessage": "{attributeId} — this attribute is not available here",
-    "description": "Name of the tick-list choice standing for an attribute a preset still highlights by and the list can no longer offer — it may have been deleted from the protocol’s codebook, or changed to a kind of attribute that is not true-or-false. Worded for what the list knows: it is handed the true-or-false attributes and a stored choice, and cannot tell those two cases apart. attributeId is the raw stored identifier, which is not translated."
   },
   "protocolBuilder.networkCanvas.presetUnnamedPreview": {
     "defaultMessage": "Unnamed preset",
@@ -4415,93 +5067,77 @@
     "defaultMessage": "Choose what this stage works with before building its presets.",
     "description": "Shown in place of the presets description while the researcher has not yet chosen which node type the stage is about, so every picker inside a preset would have nothing to offer."
   },
+  "protocolBuilder.networkCanvas.promptAlsoDisplaysDescription": {
+    "defaultMessage": "{count, plural, one {Also displays edges of type {edgeTypes}.} other {Also displays edges of these types: {edgeTypes}.}}",
+    "description": "Read by screen readers in the collapsed row of a prompt in the prompt list of a Sociogram stage in Architect's stage editor, after the sentence that names the edge type that the prompt creates. edgeTypes is the list of the names of the other edge types whose edges are drawn while the prompt is shown, and count is the number of those edge types. The subject of the sentence is the prompt."
+  },
+  "protocolBuilder.networkCanvas.promptAlsoDisplaysLabel": {
+    "defaultMessage": "Also displays",
+    "description": "Shown in the collapsed row of a prompt in the prompt list of a Sociogram stage in Architect's stage editor, after the edge type that the prompt creates and before the pills of the other edge types whose edges are drawn while the prompt is shown. Displays is a verb, and its subject is the prompt. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.networkCanvas.promptCreateEdgeHint": {
+    "defaultMessage": "Select the type of edge that will be created on this prompt.",
+    "description": "Guidance under the Edge type to create picker in the prompt dialog of a Sociogram stage in Architect's stage editor. Read by the researcher who designs the protocol."
+  },
   "protocolBuilder.networkCanvas.promptCreateEdgeLabel": {
-    "defaultMessage": "Created edge type",
-    "description": "Label of the picker naming which kind of relationship tapping two nodes draws."
+    "defaultMessage": "Edge type to create",
+    "description": "Label of the picker in the Edges group of a Sociogram prompt dialog in Architect's stage editor. It chooses the type of edge that is created when the participant taps two nodes during a Connect nodes task. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.networkCanvas.promptCreateEdgeRequired": {
     "defaultMessage": "Choose the kind of connection this prompt creates.",
     "description": "Refusal shown under the connection-type-created picker when the researcher saves a prompt that draws connections without saying which kind."
   },
-  "protocolBuilder.networkCanvas.promptCreateHighlightLabel": {
-    "defaultMessage": "Create a new Boolean attribute",
-    "description": "Button beside the attribute-marked picker that adds a boolean attribute to the codebook without leaving the stage. Also the title of the dialog it opens."
+  "protocolBuilder.networkCanvas.promptCreatesDescription": {
+    "defaultMessage": "Creates edges of type {edgeType}.",
+    "description": "Read by screen readers in the collapsed row of a prompt in the prompt list of a Sociogram stage in Architect's stage editor. edgeType is the name of the edge type that the prompt creates when the participant taps two nodes. The subject of the sentence is the prompt."
   },
-  "protocolBuilder.networkCanvas.promptCreateLayoutLabel": {
-    "defaultMessage": "Create a new position attribute",
-    "description": "Button beside the prompt position-attribute picker that adds a layout attribute to the codebook without leaving the stage. Also the title of the dialog it opens."
+  "protocolBuilder.networkCanvas.promptCreatesLabel": {
+    "defaultMessage": "Creates",
+    "description": "Shown in the collapsed row of a prompt in the prompt list of a Sociogram stage in Architect's stage editor, before the pill of the edge type that the prompt creates when the participant taps two nodes. Creates is a verb, and its subject is the prompt. Read by the researcher who designs the protocol."
   },
-  "protocolBuilder.networkCanvas.promptCreatedEdgeAlwaysShown": {
-    "defaultMessage": "The kind of connection this prompt creates is always shown, so it cannot be unticked.",
-    "description": "Notice above the connection-types tick list explaining why one entry is ticked and cannot be changed: drawing a connection the participant cannot see is not something a researcher can have meant."
+  "protocolBuilder.networkCanvas.promptDisplayEdgesHint": {
+    "defaultMessage": "Select all edges that should be displayed on this prompt. Edge types that can be created here are always shown.",
+    "description": "Guidance under the Edges to display tick list in the prompt dialog of a Sociogram stage in Architect's stage editor. The type of edge that a Connect nodes task creates is always ticked and cannot be unticked. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.networkCanvas.promptDisplayEdgesLabel": {
-    "defaultMessage": "Edge types",
-    "description": "Label of the tick list choosing which edge types are drawn while one sociogram prompt is on screen."
+    "defaultMessage": "Edges to display",
+    "description": "Label of the tick list in the Edges group of a Sociogram prompt dialog in Architect's stage editor. It chooses which edge types are drawn while this prompt is shown. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.networkCanvas.promptDisplaysDescription": {
+    "defaultMessage": "{count, plural, one {Displays edges of type {edgeTypes}.} other {Displays edges of these types: {edgeTypes}.}}",
+    "description": "Read by screen readers in the collapsed row of a prompt in the prompt list of a Sociogram stage in Architect's stage editor. edgeTypes is the list of the names of the edge types whose edges are drawn while the prompt is shown, and count is the number of those edge types. The subject of the sentence is the prompt."
+  },
+  "protocolBuilder.networkCanvas.promptDisplaysLabel": {
+    "defaultMessage": "Displays",
+    "description": "Shown in the collapsed row of a prompt in the prompt list of a Sociogram stage in Architect's stage editor, before the pills of the edge types whose edges are drawn while the prompt is shown. Displays is a verb, and its subject is the prompt. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.networkCanvas.promptEdgesDescription": {
-    "defaultMessage": "Choose the edge types shown on this prompt.",
-    "description": "Description of the connections-shown group."
+    "defaultMessage": "Configure how edges are displayed or created on this prompt.",
+    "description": "Description of the Edges group in the prompt dialog of a Sociogram stage in Architect's stage editor. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.networkCanvas.promptEdgesTitle": {
-    "defaultMessage": "Displayed edges",
-    "description": "Heading of the group inside the sociogram prompt dialog deciding which kinds of relationship are drawn while this prompt is on screen."
+    "defaultMessage": "Edges",
+    "description": "Heading of the group in the prompt dialog of a Sociogram stage in Architect's stage editor that chooses which edges are shown during this prompt and which type of edge it creates. An edge is a connection between two nodes. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.networkCanvas.promptEmptyPreview": {
     "defaultMessage": "Empty prompt",
     "description": "Stands in for a prompt’s text in the collapsed row of the sociogram prompt list while the researcher has not written any yet."
   },
-  "protocolBuilder.networkCanvas.promptHighlightEmpty": {
-    "defaultMessage": "This type has no Boolean attributes yet. Create one to record which nodes the participant marks.",
-    "description": "Shown under the attribute-marked picker when the node type that this stage is about has no attributes at all in the codebook. \"This type\" is that node type. Boolean is the name of the kind of attribute that records a true or false answer, as the codebook editor names it."
-  },
-  "protocolBuilder.networkCanvas.promptHighlightHint": {
-    "defaultMessage": "Select the attribute toggled when a participant taps a node.",
-    "description": "Guidance under the attribute-marked picker."
-  },
-  "protocolBuilder.networkCanvas.promptHighlightLabel": {
-    "defaultMessage": "Boolean attribute",
-    "description": "Label of the picker naming which true-or-false codebook attribute tapping a node turns on and off."
-  },
-  "protocolBuilder.networkCanvas.promptHighlightRequired": {
-    "defaultMessage": "Choose the attribute tapping a node turns on and off.",
-    "description": "Refusal shown under the attribute-marked picker when the researcher saves a prompt that marks nodes without saying which attribute it marks."
-  },
-  "protocolBuilder.networkCanvas.promptLayoutEmpty": {
-    "defaultMessage": "This type has no position attributes yet. Create one to store what the participant places.",
-    "description": "Shown in place of the prompt position-attribute picker when the node type this stage is about has no layout attribute in the codebook. \"This type\" is that node type."
-  },
-  "protocolBuilder.networkCanvas.promptLayoutHint": {
-    "defaultMessage": "Create or select an attribute that stores node coordinates.",
-    "description": "Guidance under the prompt position-attribute picker."
-  },
-  "protocolBuilder.networkCanvas.promptLayoutLabel": {
-    "defaultMessage": "Layout attribute",
-    "description": "Label of the picker naming the codebook attribute one sociogram prompt stores each node’s position in. A layout attribute holds a pair of coordinates."
-  },
-  "protocolBuilder.networkCanvas.promptLayoutRequired": {
-    "defaultMessage": "Choose the attribute this prompt stores positions in.",
-    "description": "Refusal shown under the prompt position-attribute picker when the researcher saves a prompt without choosing one."
-  },
   "protocolBuilder.networkCanvas.promptMissingEdgeType": {
     "defaultMessage": "{edgeTypeId} — this edge type is no longer in the codebook",
     "description": "Name of the tick-list choice standing for an edge type a stage still names — a sociogram prompt displays it, a network composer draws it, a narrative preset draws it — and the protocol’s codebook no longer defines. edgeTypeId is the raw stored identifier: there is no name left to show, because the definition it would have come from has been deleted. An edge type is a kind of relationship between two network members."
   },
-  "protocolBuilder.networkCanvas.promptPositionsDescription": {
-    "defaultMessage": "Store node positions and configure the initial order of unplaced nodes.",
-    "description": "Description of the prompt node-positions group."
-  },
-  "protocolBuilder.networkCanvas.promptPositionsTitle": {
-    "defaultMessage": "Node layout",
-    "description": "Heading of the group inside the sociogram prompt dialog deciding where the participant’s placements are kept."
+  "protocolBuilder.networkCanvas.promptNominationRequired": {
+    "defaultMessage": "Turn on nomination for at least one node type.",
+    "description": "Error shown under the nomination settings of a Sociogram prompt in Architect's stage editor when the researcher saves a Nominate nodes prompt with nomination turned off for every node type. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.networkCanvas.promptSortAddLabel": {
     "defaultMessage": "Add new sort rule",
     "description": "Button that adds one more sort rule. Whole rather than a generic \"Add\", because a stage editor shows several lists at once and they would otherwise be indistinguishable to anyone navigating by a list of buttons."
   },
   "protocolBuilder.networkCanvas.promptSortDescription": {
-    "defaultMessage": "Control the order of the stack participants use to position nodes.",
-    "description": "Description of the sort-unplaced-nodes group."
+    "defaultMessage": "Configure the initial order of unplaced nodes.",
+    "description": "Description of the group inside the sociogram prompt dialog that decides the order of the nodes the participant has not placed yet."
   },
   "protocolBuilder.networkCanvas.promptSortEmptyState": {
     "defaultMessage": "No rules yet, so nodes are handed over in the order they were added.",
@@ -4509,11 +5145,15 @@
   },
   "protocolBuilder.networkCanvas.promptSortLabel": {
     "defaultMessage": "Sort rules",
-    "description": "Label of the ordered list of rules deciding which unplaced node the participant is handed next. Each rule is one attribute and a direction."
+    "description": "Label of the ordered list of rules deciding which unplaced node the participant is handed next. Each rule sorts by an attribute, the order of nomination or the node type."
   },
   "protocolBuilder.networkCanvas.promptSortTitle": {
     "defaultMessage": "Sort unplaced nodes",
-    "description": "Heading of the optional group inside the sociogram prompt dialog holding the rules that order the nodes the participant has not placed yet."
+    "description": "Heading, with a switch that opens and closes it, of the optional group in the prompt dialog of a Sociogram stage in Architect's stage editor that contains the rules deciding the order of the nodes that the participant has not placed yet. Sort is a verb. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.networkCanvas.promptTextHint": {
+    "defaultMessage": "Provide instructions to the participant about how to complete this task.",
+    "description": "Guidance under the prompt text box in the prompt dialog of a Sociogram stage in Architect's stage editor. The participant reads the prompt text during the interview. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.networkCanvas.promptTextLabel": {
     "defaultMessage": "Prompt text",
@@ -4527,14 +5167,6 @@
     "defaultMessage": "Write the question this prompt asks.",
     "description": "Refusal shown under the prompt-text box when the researcher saves a prompt with nothing written in it."
   },
-  "protocolBuilder.networkCanvas.promptTextSectionDescription": {
-    "defaultMessage": "Write the instruction or question participants see for this task.",
-    "description": "Description of the participant-prompt group."
-  },
-  "protocolBuilder.networkCanvas.promptTextTitle": {
-    "defaultMessage": "Participant prompt",
-    "description": "Heading of the group inside the sociogram prompt dialog holding the words the participant reads. A prompt is one task the participant is set."
-  },
   "protocolBuilder.networkCanvas.quickAddEmpty": {
     "defaultMessage": "This type has no Text attributes yet. Create one to store what is typed in the quick-add box.",
     "description": "Shown under the quick-add attribute control when the node type that this stage builds has no attributes at all in the codebook. Text is the name of the kind of attribute that records typed text, as the codebook editor names it."
@@ -4546,10 +5178,6 @@
   "protocolBuilder.networkCanvas.quickAddSectionDescription": {
     "defaultMessage": "The attribute populated by the inline quick-add field when a node is added from the toolbar — typically a name or label.",
     "description": "Description of the quick-add sub-section of a network composer. The quick-add field is the box the participant types into on the canvas toolbar to add a member to the network."
-  },
-  "protocolBuilder.networkCanvas.quickAddSectionTitle": {
-    "defaultMessage": "Quick add attribute",
-    "description": "Heading of the sub-section of a network composer holding the attribute the participant fills in as they add a member to the network. Also names the group to assistive technology."
   },
   "protocolBuilder.networkCanvas.repositioningHint": {
     "defaultMessage": "Allow nodes to be repositioned",
@@ -4575,37 +5203,53 @@
     "defaultMessage": "The “{attributeName}” attribute cannot be asked for with this input control. Choose another control, or record this field in a different attribute.",
     "description": "Refusal shown when a network composer form field is saved with an input control that cannot collect the kind of answer its attribute holds — because a collaborator changed that attribute while this field was open. attributeName is the researcher-facing name of the codebook attribute. Both ways out are offered because an attribute can be changed to a kind no control at all can ask for."
   },
-  "protocolBuilder.networkCanvas.tapBehaviourLabel": {
-    "defaultMessage": "Interaction type",
-    "description": "Label of the control choosing between the two things tapping a node can do."
+  "protocolBuilder.networkCanvas.taskAllowPositioningHint": {
+    "defaultMessage": "With this enabled, participants can drag nodes to reposition them on this prompt.",
+    "description": "Guidance under the switch that lets the participant reposition nodes during a nomination or connection task of a sociogram prompt. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
-  "protocolBuilder.networkCanvas.tapCreateEdgeDescription": {
-    "defaultMessage": "Clicking or tapping a node allows the participant to create an edge.",
-    "description": "Says what the participant does to draw a connection. A connection is an edge."
+  "protocolBuilder.networkCanvas.taskAllowPositioningLabel": {
+    "defaultMessage": "Allow nodes to be repositioned",
+    "description": "Label of the switch shown under the Nominate nodes and Connect nodes tasks of a sociogram prompt. When it is on, the participant can also drag nodes to new positions during that task; when it is off, they can only tap nodes. It is on by default. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
-  "protocolBuilder.networkCanvas.tapCreateEdgeLabel": {
-    "defaultMessage": "Edge creation",
-    "description": "Name of the choice where tapping two nodes draws a relationship between them. Offered as one of three cards; the sentence under it is tapCreateEdgeDescription."
+  "protocolBuilder.networkCanvas.taskConnectDescription": {
+    "defaultMessage": "Participants tap two nodes to create or remove an edge between them.",
+    "description": "Says what the participant does in the connecting task. An edge is a connection between two nodes. It is the sentence under the Connect nodes option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
-  "protocolBuilder.networkCanvas.tapDescription": {
-    "defaultMessage": "Choose whether tapping a node toggles an attribute or creates an edge.",
-    "description": "Description of the tapping-a-node group."
+  "protocolBuilder.networkCanvas.taskConnectLabel": {
+    "defaultMessage": "Connect nodes",
+    "description": "Name of the sociogram task in which the participant taps two nodes to create an edge between them. The sentence under it is taskConnectDescription. It is an option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
-  "protocolBuilder.networkCanvas.tapHighlightDescription": {
-    "defaultMessage": "Clicking or tapping a node toggles a boolean attribute between true and false.",
-    "description": "Says what marking a node does to the attribute behind it."
+  "protocolBuilder.networkCanvas.taskHint": {
+    "defaultMessage": "Choose the primary task for this prompt. This will determine how the participant can interact with the nodes that are shown.",
+    "description": "Guidance under the Task type control in the prompt dialog of a Sociogram stage in Architect's stage editor. Read by the researcher who designs the protocol."
   },
-  "protocolBuilder.networkCanvas.tapHighlightLabel": {
-    "defaultMessage": "Attribute toggling",
-    "description": "Name of the choice where tapping a node turns a true-or-false attribute on and off. Offered as one of three cards; the sentence under it is tapHighlightDescription."
+  "protocolBuilder.networkCanvas.taskLabel": {
+    "defaultMessage": "Task type",
+    "description": "Label of the control that chooses one of the three tasks a sociogram prompt can set: positioning nodes, nominating nodes, or connecting nodes. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
-  "protocolBuilder.networkCanvas.tapTitle": {
-    "defaultMessage": "Node interaction",
-    "description": "Heading of the group inside the sociogram prompt dialog deciding what the participant tapping a node does."
+  "protocolBuilder.networkCanvas.taskLayoutDescription": {
+    "defaultMessage": "Participants drag nodes onto the canvas and move them. Positions are stored in the layout of this stage.",
+    "description": "Says what the participant does in the positioning task. A layout is a named set of node positions in the codebook; the stage chooses one. It is the sentence under the Position nodes option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+  },
+  "protocolBuilder.networkCanvas.taskLayoutLabel": {
+    "defaultMessage": "Position nodes",
+    "description": "Name of the sociogram task in which the participant places nodes on the canvas and moves them. The sentence under it is taskLayoutDescription. It is an option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+  },
+  "protocolBuilder.networkCanvas.taskNominateDescription": {
+    "defaultMessage": "Participants tap a node to nominate it. Each tap switches a Boolean attribute between true and false.",
+    "description": "Says what the participant does in the nomination task. Boolean is the name of the kind of attribute that records a true or false answer, as the codebook editor names it. It is the sentence under the Nominate nodes option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+  },
+  "protocolBuilder.networkCanvas.taskNominateLabel": {
+    "defaultMessage": "Nominate nodes",
+    "description": "Name of the sociogram task in which the participant taps a node to nominate it, which switches a Boolean attribute of the node between true and false. The sentence under it is taskNominateDescription. It is an option of the task control in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
+  },
+  "protocolBuilder.networkCanvas.taskRequired": {
+    "defaultMessage": "Choose the task that this prompt sets.",
+    "description": "Refusal shown under the task control when the researcher saves a sociogram prompt without choosing a task. It appears in the prompt dialog of a Sociogram stage in Architect's stage editor, and the researcher reads it."
   },
   "protocolBuilder.networkCanvas.tickListEmptyState": {
     "defaultMessage": "Nothing to choose from yet. Create what this list offers in the codebook first.",
-    "description": "Shown in place of a canvas tick list whose choices all come from the protocol’s codebook and whose codebook holds none of them yet — no edge types for the stage’s subject, or no yes/no attributes to highlight by. One sentence for all three lists, so it names neither, and the codebook is the part of the protocol where types and attributes are defined."
+    "description": "Shown in place of a canvas tick list whose choices all come from the protocol’s codebook and whose codebook holds none of them yet — no edge types for the stage’s subject. Shown in the stage editor of a sociogram prompt and of a narrative preset, and read by the researcher designing the stage. One sentence for both lists, so it names neither, and the codebook is the part of the protocol where types are defined."
   },
   "protocolBuilder.networkFilter.clearConfirm": {
     "defaultMessage": "Clear filter",
@@ -4803,6 +5447,26 @@
     "defaultMessage": "Edit custom shapes",
     "description": "Button below the node shape picker, shown once the node type has custom shapes, which opens the dialog for renaming and deleting them."
   },
+  "protocolBuilder.nominationField.attributeEmpty": {
+    "defaultMessage": "This node type has no Boolean attributes yet. Create one to record which nodes the participant nominates.",
+    "description": "Shown under the attribute picker on one row of the nomination settings of a Sociogram prompt in Architect, when the node type of that row has no Boolean attributes. Boolean is the name of the kind of attribute that records a true or false answer. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.nominationField.attributeLabel": {
+    "defaultMessage": "Boolean attribute for {nodeType}",
+    "description": "Label of the attribute picker on one row of the nomination settings of a Sociogram prompt in Architect, shown when nomination is turned on for that node type. The chosen attribute records which nodes the participant nominates. Boolean is the name of the kind of attribute that records a true or false answer. {nodeType} is the name that the researcher gave the node type. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.nominationField.attributeRequired": {
+    "defaultMessage": "Choose a Boolean attribute for each node type that has nomination turned on.",
+    "description": "Error shown under the nomination settings of a Sociogram prompt in Architect when the researcher saves the prompt while nomination is turned on for a node type that has no attribute chosen. Boolean is the name of the kind of attribute that records a true or false answer. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.nominationField.createAttribute": {
+    "defaultMessage": "Create a new Boolean attribute",
+    "description": "Title of the dialog that adds a Boolean attribute to the codebook from the nomination settings of a Sociogram prompt in Architect. Boolean is the name of the kind of attribute that records a true or false answer. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.nominationField.noNodeTypes": {
+    "defaultMessage": "Choose the node types that this stage shows before you configure nomination.",
+    "description": "Shown in place of the nomination settings of a Sociogram prompt in Architect while the stage does not show any node type yet. Read by the researcher who designs the protocol."
+  },
   "protocolBuilder.operators.contains": {
     "defaultMessage": "contains",
     "description": "Researcher-facing name for the rule operator that matches an attribute whose text answer matches a regular expression. Read as a whole phrase before the pattern being compared against."
@@ -4922,6 +5586,14 @@
   "protocolBuilder.option.valuePlaceholder": {
     "defaultMessage": "Enter a value...",
     "description": "Placeholder in the empty field holding what this option is stored and exported as."
+  },
+  "protocolBuilder.ordinalBin.subjectDescription": {
+    "defaultMessage": "Choose the node type that this stage places on an ordinal scale.",
+    "description": "Description of the node-type section of the Ordinal Bin stage editor, read by the researcher who designs the protocol. The Ordinal Bin stage is one step of an interview, where the participant places people or places from their network on an ordered scale, such as how often they see each person. An ordinal scale is an ordered set of answers."
+  },
+  "protocolBuilder.ordinalBin.subjectHint": {
+    "defaultMessage": "Select the type of node that the participant will place on an ordinal scale.",
+    "description": "Guidance under the node-type control of the Ordinal Bin stage editor, read by the researcher who designs the protocol. The Ordinal Bin stage is one step of an interview, where the participant places people or places from their network on an ordered scale, such as how often they see each person. An ordinal scale is an ordered set of answers."
   },
   "protocolBuilder.pageContent.contentDescription": {
     "defaultMessage": "Create the content that participants will see on this stage.",
@@ -5482,6 +6154,10 @@
   "protocolBuilder.pedigree.relationshipTypeChangeTitle": {
     "defaultMessage": "Change the relationship edge type?",
     "description": "Title of the confirmation shown before a researcher changes the edge type a Family Pedigree records relationships as, when relationship attributes are already chosen."
+  },
+  "protocolBuilder.pedigree.relationshipTypeDirected": {
+    "defaultMessage": "This edge type is directed. Family relationships have no direction, so a Family Pedigree stage needs an undirected edge type.",
+    "description": "Why an edge type cannot be chosen as the relationship edge type of a Family Pedigree stage. Shown in a tooltip over the faded edge type, and read by screen readers. Directed means that each edge goes from a source node to a target node; undirected means that its edges have no direction."
   },
   "protocolBuilder.pedigree.relationshipTypeHint": {
     "defaultMessage": "Every partnership and parent–child relationship the participant draws is recorded as an edge of this type.",
@@ -6379,25 +7055,21 @@
     "defaultMessage": "Select a node type above to configure this section.",
     "description": "Shown in place of the quick-add section’s description while the researcher has not yet chosen which node type the stage is about, so there are no attributes to choose from. The node type is chosen in the section above this one."
   },
-  "protocolBuilder.removeAfterConsideration.description": {
-    "defaultMessage": "Choose whether a focal node remains available after it has been considered.",
-    "description": "Description of the section named above."
+  "protocolBuilder.removeAfterConsideration.askOnceLabel": {
+    "defaultMessage": "Ask about each pair once. A node that has been shown is no longer listed.",
+    "description": "The answer that asks about each pair of nodes once: after a node has been shown, it is removed from the list that the participant selects from."
   },
-  "protocolBuilder.removeAfterConsideration.fieldLabel": {
-    "defaultMessage": "Removal behavior",
-    "description": "Label of the two-answer control that decides what becomes of a person the participant has already been asked about."
+  "protocolBuilder.removeAfterConsideration.askTwiceLabel": {
+    "defaultMessage": "Ask about each pair twice. The answers that the participant gave earlier are already selected.",
+    "description": "The answer that asks about each pair of nodes twice: a node that has been shown stays in the list, and when the pair comes up again, the participant sees the answer that they gave the first time."
   },
-  "protocolBuilder.removeAfterConsideration.keepLabel": {
-    "defaultMessage": "Keep them in the list",
-    "description": "The answer that leaves a person in the list the participant chooses from after they have been asked about, so an answer can be revisited."
+  "protocolBuilder.removeAfterConsideration.repeatedPairsHint": {
+    "defaultMessage": "With these settings, each pair of nodes comes up twice: once when the first node of the pair is shown, and again when the second node is shown.",
+    "description": "Guidance under the control that decides whether a pair of nodes is asked about once or twice, in the One-to-Many Dyad Census prompt dialog. Read by the researcher designing the stage. The control is shown only when the edge type is undirected and the same node types can be shown and listed."
   },
-  "protocolBuilder.removeAfterConsideration.removeLabel": {
-    "defaultMessage": "Remove them from the list",
-    "description": "The answer that takes a person out of the list the participant chooses from once they have been asked about."
-  },
-  "protocolBuilder.removeAfterConsideration.title": {
-    "defaultMessage": "Node availability",
-    "description": "Names this section of the stage editor, in the editor’s outline and to assistive technology. A node is one member of the network the participant is building; this section decides whether one they have already been asked about stays available to be asked about again."
+  "protocolBuilder.removeAfterConsideration.repeatedPairsLabel": {
+    "defaultMessage": "Repeated pairs",
+    "description": "Label of the two-answer control in the One-to-Many Dyad Census prompt dialog that decides whether the participant is asked about a pair of nodes once or twice, and the name of the same setting in the printable protocol summary. A pair comes up twice when each of its two nodes can be the node that is shown and can also be listed."
   },
   "protocolBuilder.resourceBrowser.emptyState": {
     "defaultMessage": "There are no resources to choose from yet.",
@@ -6869,7 +7541,7 @@
   },
   "protocolBuilder.ruleCodebook.attributeNotForRules": {
     "defaultMessage": "This attribute cannot be used in a rule. Choose another one.",
-    "description": "Shown beside an attribute that is still in the protocol’s codebook but cannot carry a rule, such as one answered with a map position: in the list of attributes a rule can be about, and under the control when a stored rule names it."
+    "description": "Shown beside an attribute that is still in the protocol’s codebook but cannot carry a rule, such as a layout, which stores node positions on a canvas: in the list of attributes a rule can be about, and under the control when a stored rule names it."
   },
   "protocolBuilder.ruleCodebook.operatorNoLongerOffered": {
     "defaultMessage": "{operator} (no longer offered)",
@@ -7959,6 +8631,22 @@
     "defaultMessage": "\"{attributeName}\" is no longer the kind of attribute this control can use, because its type was changed somewhere else. Choose another attribute.",
     "description": "Refusal shown under an attribute control when the attribute it holds still exists but has been given a different type, so the interface can no longer write or read it. attributeName is the codebook name of the attribute, which is not translated."
   },
+  "protocolBuilder.sociogram.layoutDescription": {
+    "defaultMessage": "Choose where this stage stores node positions, and how nodes are arranged when this stage opens.",
+    "description": "Description of the sociogram stage section choosing its layout and its layout mode. A stage is one step of an interview. A layout is a named set of node positions in the codebook."
+  },
+  "protocolBuilder.sociogram.layoutHint": {
+    "defaultMessage": "This attribute will store each node's spatial position on the screen as an x/y coordinate. You can re-use this attribute throughout your interview to keep the same node positions, or you can create different layouts for different scenarios.",
+    "description": "Guidance under the layout control of the sociogram stage, read by the researcher designing the stage. The attribute is the layout that the control chooses: a named set of node positions. Choosing the same layout on several stages of an interview keeps the positions that the participant gave the nodes; choosing different layouts lets the stages arrange the nodes differently."
+  },
+  "protocolBuilder.sociogram.layoutLabel": {
+    "defaultMessage": "Layout attribute",
+    "description": "Label of the control choosing the layout of the codebook that this sociogram stage stores node positions in."
+  },
+  "protocolBuilder.sociogram.layoutTitle": {
+    "defaultMessage": "Layout",
+    "description": "Heading of the sociogram stage section choosing the layout that stores where the participant places each node, and how the stage arranges nodes when it opens. A layout is a named set of positions in the codebook. Also names the section in the editor outline and to assistive technology."
+  },
   "protocolBuilder.sortOptions.attributeColumn": {
     "defaultMessage": "Attribute",
     "description": "Heading of the column of either roster-order list holding which attribute of the data file a row is about."
@@ -8027,6 +8715,10 @@
     "defaultMessage": "Ascending",
     "description": "Direction offered for one sort rule: lowest or earliest first."
   },
+  "protocolBuilder.sortOrder.attributeLabel": {
+    "defaultMessage": "Attribute",
+    "description": "Visible text and accessible name of the control in one sort rule that chooses what the rule sorts by: an attribute of a node type, the order of nomination, or the node type."
+  },
   "protocolBuilder.sortOrder.descending": {
     "defaultMessage": "Descending",
     "description": "Direction offered for one sort rule: highest or latest first."
@@ -8034,6 +8726,10 @@
   "protocolBuilder.sortOrder.directionLabel": {
     "defaultMessage": "Direction",
     "description": "Visible text and accessible name of the column of a sort rule that chooses whether it sorts ascending or descending."
+  },
+  "protocolBuilder.sortOrder.incompleteRule": {
+    "defaultMessage": "Choose an attribute and a direction for every sort rule.",
+    "description": "Shown above a list of sort rules when the researcher tries to save with a rule that has no attribute, or that sorts in a direction and has no direction chosen."
   },
   "protocolBuilder.sortOrder.missingProperty": {
     "defaultMessage": "{property} — this attribute is no longer in the codebook",
@@ -8043,21 +8739,37 @@
     "defaultMessage": "This rule points at an attribute no longer in the codebook. Choose another or delete the rule.",
     "description": "Shown above a prompt’s sort rules when one of them names an attribute that has been deleted from the codebook — the protocol’s definition of what an interview records. Names both ways out, because the rule looks complete and is not."
   },
+  "protocolBuilder.sortOrder.noValues": {
+    "defaultMessage": "This attribute has no options to put in order.",
+    "description": "Shown in place of the reorderable list in a sort rule when the chosen categorical or ordinal attribute has no options in the codebook."
+  },
+  "protocolBuilder.sortOrder.nodeType": {
+    "defaultMessage": "Node type",
+    "description": "A choice in the Attribute control of a sort rule, offered on a stage that shows several node types. It sorts nodes by their node type, in an order that the researcher chooses."
+  },
+  "protocolBuilder.sortOrder.nodeTypeOrderLabel": {
+    "defaultMessage": "Order of node types",
+    "description": "Visible text and accessible name of the reorderable list in a sort rule that puts the node types of a stage in order. Nodes of the first type in the list come first."
+  },
+  "protocolBuilder.sortOrder.nodeTypeRuleHint": {
+    "defaultMessage": "Rules apply in the order that they are listed. A rule about an attribute puts nodes of its node type before nodes of every other type, so put a Node type rule first if you want it to decide the order of the types.",
+    "description": "Hint under a list of sort rules that covers several node types, in a stage editor in Architect. Node type is the name of the choice in the Attribute picker that sorts nodes by their node type, and must match its translation. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.sortOrder.nominationOrder": {
+    "defaultMessage": "Order of nomination",
+    "description": "A choice in the Attribute control of a sort rule. It sorts nodes by the order in which the participant added them, rather than by an attribute."
+  },
   "protocolBuilder.sortOrder.originalOrder": {
     "defaultMessage": "*",
     "description": "The choice a sort rule offers for \"leave these in the order they already have\" — the order network members were placed in, or the order a data file lists them in. Written as an asterisk because that is the value the protocol stores and the shorthand researchers already read in Architect; a language that has a better one-character shorthand may use it."
   },
-  "protocolBuilder.sortOrder.propertyLabel": {
-    "defaultMessage": "Property",
-    "description": "Visible text and accessible name of the column of a sort rule that chooses what the rule sorts by — an attribute of the node, or one of the orders the interview itself can supply."
+  "protocolBuilder.sortOrder.reorderValue": {
+    "defaultMessage": "Reorder “{value}” ({position} of {count})",
+    "description": "Accessible name of the drag handle beside one entry of the reorderable list in a sort rule. value is the option label or node type name of the entry. position and count are numbers."
   },
-  "protocolBuilder.sortOrder.unsortableProperty": {
-    "defaultMessage": "{property} — this attribute cannot be used to sort",
-    "description": "Label of the only choice left standing for a sort rule that names an attribute nothing can be put in order by — a node’s position on the canvas, say. property is the attribute’s name as the codebook gives it. Rendered inside a plain dropdown option, which can carry no styling, so the explanation is part of the label."
-  },
-  "protocolBuilder.sortOrder.unsortablePropertyRefusal": {
-    "defaultMessage": "This rule points at an attribute that cannot be used to sort. Choose another or delete the rule.",
-    "description": "Shown above a prompt’s sort rules when one of them names an attribute that is still in the codebook but holds nothing one network member can be put ahead of another by. Names both ways out, because the rule looks complete and is not."
+  "protocolBuilder.sortOrder.valueOrderLabel": {
+    "defaultMessage": "Order of values",
+    "description": "Visible text and accessible name of the reorderable list in a sort rule that puts the options of a categorical or ordinal attribute in order. Nodes with the first option in the list come first."
   },
   "protocolBuilder.stageEdit.addFailed": {
     "defaultMessage": "This stage could not be added. Wait a moment and try again.",
@@ -8183,6 +8895,10 @@
     "defaultMessage": "Edge setup",
     "description": "Heading of the section where a researcher says which kind of relationship this step of the interview is about. An edge is a connection between two members of the network."
   },
+  "protocolBuilder.subjectSection.narrativeNodesFieldHint": {
+    "defaultMessage": "Select each type of node that this stage shows. Each preset on this stage can highlight each type separately.",
+    "description": "Guidance under the control in the stage editor where the researcher chooses which kinds of network member a Narrative stage shows. Read by the researcher designing the stage. A preset is one saved view of the network that the interviewer can switch to; to highlight is to make some people or places stand out in that view."
+  },
   "protocolBuilder.subjectSection.nodeChangeConfirm": {
     "defaultMessage": "Change the node type",
     "description": "Button that goes ahead with changing the kind of network member a stage works with, throwing away the configuration that described the previous one."
@@ -8196,12 +8912,12 @@
     "description": "Title of the confirmation raised when a researcher picks a different kind of network member for a stage that is already configured for the one it has."
   },
   "protocolBuilder.subjectSection.nodeDescription": {
-    "defaultMessage": "Choose the node type this stage creates.",
-    "description": "Description of the node-type section. A stage is one step of an interview."
+    "defaultMessage": "Choose the node type that this stage creates.",
+    "description": "Description of the node-type section on a stage where the participant adds people or places to the network. A stage is one step of an interview."
   },
   "protocolBuilder.subjectSection.nodeFieldHint": {
     "defaultMessage": "Select the type of node that this stage will create.",
-    "description": "Guidance under the node-type control."
+    "description": "Guidance under the node-type control on a stage where the participant adds people or places to the network."
   },
   "protocolBuilder.subjectSection.nodeFieldLabel": {
     "defaultMessage": "Node type",
@@ -8219,9 +8935,73 @@
     "defaultMessage": "Choose the node type?",
     "description": "Title of the confirmation raised when a researcher picks the first kind of network member for a stage that has none yet, but that has already been configured. A stage is one step of an interview."
   },
+  "protocolBuilder.subjectSection.nodeRemoveBlockedConnect": {
+    "defaultMessage": "{count, plural, one {Prompt {prompts} creates} other {Prompts {prompts} create}} edges that cannot join the node types this stage would still show. Choose another edge type in {count, plural, one {that prompt} other {those prompts}}, or delete {count, plural, one {it} other {them}}, first.",
+    "description": "Shown to the researcher in the stage editor when they try to remove a kind of network member from a stage, and some prompts create a kind of relationship (an edge) that is only allowed to or from that kind of member. The participant creates these edges by drawing them on a Sociogram. prompts is a list of prompt numbers, such as \"1 and 3\"; count is how many there are."
+  },
+  "protocolBuilder.subjectSection.nodeRemoveBlockedHighlight": {
+    "defaultMessage": "{count, plural, one {Prompt {prompts} highlights} other {Prompts {prompts} highlight}} only this node type. Choose an attribute to highlight for another node type in {count, plural, one {that prompt} other {those prompts}}, or delete {count, plural, one {it} other {them}}, first.",
+    "description": "Shown to the researcher in the stage editor when they try to remove a kind of network member from a stage, and some highlight prompts highlight nodes of that kind only. prompts is a list of prompt numbers, such as \"1 and 3\"; count is how many there are. To highlight is to mark the people or places a participant taps."
+  },
+  "protocolBuilder.subjectSection.nodeRemoveBlockedTitle": {
+    "defaultMessage": "This node type cannot be removed yet",
+    "description": "Title of the message shown to the researcher in the stage editor when they try to remove one of several kinds of network member a stage shows, and a prompt of the stage depends on that kind, so the removal is refused."
+  },
+  "protocolBuilder.subjectSection.nodeRemoveConfirm": {
+    "defaultMessage": "Remove the node type",
+    "description": "Button in the confirmation the researcher sees in the stage editor, which goes ahead with removing one of several kinds of network member a stage shows, along with the settings its prompts have about that kind."
+  },
+  "protocolBuilder.subjectSection.nodeRemoveDescription": {
+    "defaultMessage": "Prompts on this stage highlight or sort this node type. Removing it from the stage removes those settings. The settings for the other node types are kept.",
+    "description": "Body of the confirmation raised when a researcher removes one of several kinds of network member a stage shows. Prompts are the questions or tasks the stage sets the participant; to highlight is to mark the people or places a participant taps, and to sort is to set the order in which they are listed."
+  },
+  "protocolBuilder.subjectSection.nodeRemoveLastConfirm": {
+    "defaultMessage": "Remove the last node type",
+    "description": "Button in the confirmation that the researcher sees in the stage editor, which goes ahead with unticking the only kind of network member a stage shows and removes everything else set up on the stage."
+  },
+  "protocolBuilder.subjectSection.nodeRemoveLastDescription": {
+    "defaultMessage": "This is the only node type that this stage shows. If you remove it, the stage has no node type, and everything else that has been set up on this stage is removed.",
+    "description": "Body of the confirmation that the researcher sees in the stage editor when they untick the only kind of network member still ticked on a stage that can show more than one kind. Everything else set up on the stage, such as its prompts, is lost. A stage is one step of an interview."
+  },
+  "protocolBuilder.subjectSection.nodeRemoveLastTitle": {
+    "defaultMessage": "Remove the last node type?",
+    "description": "Title of the confirmation that the researcher sees in the stage editor when they untick the only kind of network member still ticked, on a stage that can show more than one kind and that has already been set up."
+  },
+  "protocolBuilder.subjectSection.nodeRemovePresetsDescription": {
+    "defaultMessage": "Presets on this stage highlight this node type. Removing it from the stage removes those settings. The settings for the other node types are kept.",
+    "description": "Body of the confirmation that the researcher sees in the stage editor when they remove one of several kinds of network member a Narrative stage shows. A preset is one saved view of the network that the interviewer can switch to; to highlight is to make some people or places stand out in that view."
+  },
+  "protocolBuilder.subjectSection.nodeRemoveTitle": {
+    "defaultMessage": "Remove this node type?",
+    "description": "Title of the confirmation raised when a researcher removes one of several kinds of network member a stage shows, and the stage has settings about that kind."
+  },
   "protocolBuilder.subjectSection.nodeTitle": {
     "defaultMessage": "Node setup",
     "description": "Heading of the section where a researcher says which kind of network member this step of the interview is about. A node is one member of the network a participant describes."
+  },
+  "protocolBuilder.subjectSection.nodesDescription": {
+    "defaultMessage": "Choose the node types that this stage shows.",
+    "description": "Description of the node-type section in the stage editor, read by the researcher designing a stage that can show more than one kind of network member, such as people and places together. A stage is one step of an interview."
+  },
+  "protocolBuilder.subjectSection.nodesFieldHint": {
+    "defaultMessage": "Select each type of node that this stage shows. The prompts on this stage can sort and highlight each type separately.",
+    "description": "Guidance under the control in the stage editor where the researcher chooses which kinds of network member a stage shows, on a stage that can show more than one. Read by the researcher designing the stage. Prompts are the questions or tasks the stage sets the participant."
+  },
+  "protocolBuilder.subjectSection.nodesFieldLabel": {
+    "defaultMessage": "Node types",
+    "description": "Label of the group of tick boxes in the stage editor where the researcher chooses which kinds of network member a stage shows, on a stage that can show more than one. Plural form of the \"Node type\" label."
+  },
+  "protocolBuilder.unreachableLayout.description": {
+    "defaultMessage": "No stage places {count, plural, one {{nodeTypes} nodes} other {nodes of the types {nodeTypes}}} in the layout “{layout}”, so they are shown here only if a roster gives them positions in this layout. Add a Sociogram or a Network Composer that places them in this layout, or choose another layout.",
+    "description": "Text of the warning in the stage editor of Architect, read by the researcher, shown under the layout chosen for a preset of a Narrative stage when some of the node types of that Narrative stage are not placed in the layout by any stage. nodeTypes is the list of those node type names, already joined; count is how many there are; layout is the name of the layout. A Sociogram and a Network Composer are stage types in which participants place nodes. A roster is a data file of nodes that can give them positions."
+  },
+  "protocolBuilder.unreachableLayout.sociogramDescription": {
+    "defaultMessage": "No stage places {count, plural, one {{nodeTypes} nodes} other {nodes of the types {nodeTypes}}} in the layout “{layout}”, so they are shown here only if a roster gives them positions in this layout. Let participants position nodes during a prompt of this stage, choose Automatic mode under Layout mode, or add an earlier stage that places them in this layout.",
+    "description": "Text of the warning in the Layout section of a Sociogram stage in the stage editor of Architect, read by the researcher. It is shown when the stage is in Manual mode, none of its prompts lets participants position nodes, and some of the node types of this stage are not placed in the layout chosen for it by any stage. nodeTypes is the list of those node type names, already joined; count is how many there are; layout is the name of the layout. To position nodes is to drag them onto the canvas and move them. Automatic mode is a choice of the Layout mode control under this warning, which places nodes without the participant. A roster is a data file of nodes that can give them positions."
+  },
+  "protocolBuilder.unreachableLayout.title": {
+    "defaultMessage": "No stage places some nodes in this layout",
+    "description": "Title of the warning in the stage editor of Architect, read by the researcher, shown under the layout chosen for a stage that shows positions without placing nodes: a Narrative preset, or a Sociogram stage in Manual mode whose prompts do not let participants position nodes. It says that no stage places nodes of some node types in that layout, so those nodes have positions there only if a roster supplies them."
   },
   "protocolBuilder.variableParameters.afterHint": {
     "defaultMessage": "How far forward from the anchor the participant can choose. Left empty, {days, number} days.",
@@ -8386,6 +9166,10 @@
   "protocolBuilder.variablePicker.nameTaken": {
     "defaultMessage": "this type already has an attribute called that",
     "description": "Reason given on the switched-off create row of the attribute list, on the line under “An attribute cannot be named “age””. Written as a clause rather than a sentence."
+  },
+  "protocolBuilder.variablePicker.nameTakenByLayout": {
+    "defaultMessage": "the codebook already has a layout called that",
+    "description": "Reason given on the switched-off create row of the attribute list, on the line under “An attribute cannot be named “positions””, when a layout in the codebook already has the name typed. A layout is a named set of positions that a researcher places nodes in on a canvas. Written as a clause rather than a sentence."
   },
   "protocolBuilder.variablePicker.noMatches": {
     "defaultMessage": "No attributes match “{query}”.",

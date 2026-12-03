@@ -12,6 +12,8 @@ import {
   type FramingSetting,
   type LocalizedString,
   type Panel,
+  type Stage as ProtocolStage,
+  type StageSubject,
   stageDynamicValueContext,
   suppliedStageSettingApplies,
 } from '@codaco/protocol-validation';
@@ -19,7 +21,9 @@ import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
 import DualLink from '../DualLink';
 import EntityBadge from '../EntityBadge';
+import LayoutName from '../LayoutName';
 import MiniTable from '../MiniTable';
+import PrintedPage from '../PrintedPage';
 import type { FilterType } from '../Rules';
 import SummaryContext from '../SummaryContext';
 import {
@@ -31,6 +35,7 @@ import {
 import Anonymisation from './Anonymisation';
 import Behaviours from './Behaviours';
 import ComposerEdges from './ComposerEdges';
+import ComposerNodes from './ComposerNodes';
 import DataSource from './DataSource';
 import FamilyPedigree, {
   type FamilyPedigreeCompleteness,
@@ -114,6 +119,13 @@ const WORDING_PRINTED_ELSEWHERE: ReadonlySet<string> = new Set([
   'LanguageChooser',
 ]);
 
+/** The types a stage's subject names: a node subject's list, or its edge type. */
+const subjectTypes = (subject: StageSubject): string[] => {
+  if (subject.entity === 'node') return subject.types;
+  if (subject.entity === 'edge') return [subject.type];
+  return [];
+};
+
 /**
  * The settings of a stage the summary prints. Every stage type holds its own
  * subset, so each is optional; the summary prints those the stage holds.
@@ -121,7 +133,7 @@ const WORDING_PRINTED_ELSEWHERE: ReadonlySet<string> = new Set([
  * the path the stage editor's rules give it.
  */
 export type StageConfiguration = {
-  subject?: { type: string; entity: string };
+  subject?: StageSubject;
   filter?: FilterType;
   skipLogic?: Record<string, unknown>;
   introductionPanel?: { title: LocalizedString; text?: LocalizedString };
@@ -132,13 +144,24 @@ export type StageConfiguration = {
   prompts?: PromptType[];
   form?: { title?: LocalizedString; fields?: FormFieldType[] };
   behaviours?: Record<string, unknown>;
+  layout?: Extract<
+    ProtocolStage,
+    { type: 'Sociogram' | 'NetworkComposer' }
+  >['layout'];
   presets?: {
     id: string;
     label: LocalizedString;
-    layoutVariable?: string;
+    layout?: Extract<
+      ProtocolStage,
+      { type: 'Narrative' }
+    >['presets'][number]['layout'];
     groupVariable?: string;
     edges?: { display?: { type: string; label: LocalizedString }[] };
-    highlight?: { variable: string; label: LocalizedString }[];
+    highlight?: {
+      id: string;
+      label: LocalizedString;
+      attributes: { id: string; type: string; variable: string }[];
+    }[];
   }[];
   title?: LocalizedString;
   interviewScript?: string;
@@ -185,6 +208,13 @@ export type StageConfiguration = {
     targetFeatureProperty?: string;
   };
   edges?: { subject: { type: string }; label: LocalizedString }[];
+  nodes?: {
+    id: string;
+    subject: { entity: 'node'; type: string };
+    label: LocalizedString;
+    quickAdd: string;
+    form?: { fields?: { variable: string }[] };
+  }[];
 } & Readonly<Record<string, unknown>>;
 
 type StageProps = {
@@ -236,6 +266,7 @@ const StageContent = ({
     form,
     behaviours,
     presets,
+    layout,
     title,
     interviewScript,
     // FinishSession
@@ -280,11 +311,7 @@ const StageContent = ({
         }
       : null;
   return (
-    <div
-      // oxlint-disable-next-line tailwindcss/no-unknown-classes -- print stylesheet + e2e selector hook
-      className="page-break-marker flex break-before-page flex-col gap-6"
-      id={`stage-${id}`}
-    >
+    <PrintedPage id={`stage-${id}`}>
       <div className="flex items-center">
         <div className="me-5 flex-1">
           <div
@@ -299,6 +326,7 @@ const StageContent = ({
           </div>
           {(multilingual ||
             subject ||
+            layout !== undefined ||
             edgeType ||
             !isEmpty(stageVariables)) && (
             <MiniTable
@@ -321,17 +349,29 @@ const StageContent = ({
                   ? [
                       [
                         intl.formatMessage(summaryMessages.subject),
-                        <EntityBadge
-                          key="subject"
-                          small
-                          iconSize="tiny"
-                          type={subject.type}
-                          entity={subject.entity}
-                          link
-                        />,
+                        <React.Fragment key="subject">
+                          {subjectTypes(subject).map((subjectType) => (
+                            <EntityBadge
+                              key={subjectType}
+                              small
+                              iconSize="tiny"
+                              type={subjectType}
+                              entity={subject.entity}
+                              link
+                            />
+                          ))}
+                        </React.Fragment>,
                       ],
                     ]
                   : []),
+                ...(layout === undefined
+                  ? []
+                  : [
+                      [
+                        intl.formatMessage(summaryMessages.layout),
+                        <LayoutName key="layout" id={layout} />,
+                      ],
+                    ]),
                 ...(edgeType
                   ? [
                       [
@@ -400,14 +440,20 @@ const StageContent = ({
       <RosterPanel panelTitle={panelTitle ?? null} />
       <QuickAdd quickAdd={quickAdd ?? null} />
       <Panels panels={panels ?? null} />
-      <Prompts prompts={prompts ?? null} />
+      <Prompts prompts={prompts ?? null} stageType={type} />
       <Form form={form ?? null} />
       <Behaviours behaviours={behaviours ?? null} />
       {!WORDING_AFTER_CANVAS.has(type) &&
         !WORDING_PRINTED_ELSEWHERE.has(type) && <StageWording stage={stage} />}
-      <Presets presets={presets ?? null} />
+      <Presets
+        presets={presets ?? null}
+        nodeTypes={subject?.entity === 'node' ? subject.types : []}
+      />
       {type === 'NetworkComposer' && (
-        <ComposerEdges edges={configuration.edges ?? null} />
+        <>
+          <ComposerNodes nodes={configuration.nodes ?? null} />
+          <ComposerEdges edges={configuration.edges ?? null} />
+        </>
       )}
       <PageHeading heading={title ?? null} />
       {type === 'Information' && <PageContent content={content ?? null} />}
@@ -419,7 +465,9 @@ const StageContent = ({
         nodeIsEgoVariable={nodeIsEgoVariable}
       />
       <FamilyPedigree
-        personType={subject?.type ?? null}
+        personType={
+          subject?.entity === 'node' ? (subject.types[0] ?? null) : null
+        }
         prompt={pedigreePrompt}
         nodeConfiguration={nodeConfiguration ?? null}
         edgeConfiguration={edgeConfiguration ?? null}
@@ -453,7 +501,7 @@ const StageContent = ({
         />
       )}
       <InterviewScript interviewScript={interviewScript ?? null} />
-    </div>
+    </PrintedPage>
   );
 };
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>

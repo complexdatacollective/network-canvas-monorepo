@@ -7,10 +7,10 @@ import {
 import { withUniqueObjectIds } from '../../../utils/protocolObjectIds.ts';
 import {
   FormSchema,
-  NodeStageSubjectSchema,
   nameGeneratorPromptSchema,
   panelsSchema,
 } from '../common/index.ts';
+import { nodeStageSubjectFor } from '../common/subjects.ts';
 import { localizedMessage, nonBlankText } from '../localized-string.ts';
 import { SUBJECT_ARGUMENTS } from '../stage-wording/subject.ts';
 import { baseStageSchema } from './base.ts';
@@ -75,7 +75,7 @@ export const nameGeneratorStage = withUniqueObjectIds(
   baseStageSchema.extend({
     type: z.literal('NameGenerator'),
     form: FormSchema,
-    subject: NodeStageSubjectSchema,
+    subject: nodeStageSubjectFor('NameGenerator'),
     panels: panelsSchema,
     prompts: z.array(nameGeneratorPromptSchema).min(1),
     behaviours: nameGeneratorBehavioursSchema,

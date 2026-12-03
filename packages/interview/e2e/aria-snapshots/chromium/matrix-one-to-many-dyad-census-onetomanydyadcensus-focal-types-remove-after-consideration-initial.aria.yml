@@ -1,0 +1,15 @@
+- main:
+  - status:
+    - heading "Which of these is this person linked to?" [level=2]
+  - button "Alice"
+  - text: Target nodes
+  - listbox "Target nodes":
+    - option "Park"
+    - option "Bob"
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

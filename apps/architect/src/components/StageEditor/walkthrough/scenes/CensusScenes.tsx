@@ -34,8 +34,8 @@ const TEXT = {
   focalQuestionAna: 'Which of these people does Ana know?',
   oneToManyColumns: ['from', 'to', 'type'],
   tapped: 'Tapped',
-  removeMode: 'Remove them from the list',
-  keepMode: 'Keep them in the list',
+  removeMode: 'Ask about each pair once',
+  keepMode: 'Ask about each pair twice',
 } as const;
 
 /* ------------------------------------------------- tie-strength census */
@@ -356,10 +356,10 @@ export const OneToManyIntroScene = defineScene(6.4, ({ t }) => {
 });
 
 /**
- * Shows the two removal behaviors of a one to many dyad census side by side
- * over three turns: with Remove them from the list, each turn's list is
- * shorter, and with Keep them in the list, every other alter is listed on every
- * turn.
+ * Shows the two repeated pairs settings of a one to many dyad census side by
+ * side over three turns: with Ask about each pair once, each turn's list is
+ * shorter, and with Ask about each pair twice, every other alter is listed on
+ * every turn.
  */
 export const OneToManyRemoveScene = defineScene(
   6.0,

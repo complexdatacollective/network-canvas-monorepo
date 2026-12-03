@@ -1,13 +1,13 @@
 'use client';
-
 import { Toggle } from '@base-ui/react/toggle';
 import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 
+import { commonMessages } from '@codaco/app-i18n/common';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import type { ValidationContext } from '@codaco/fresco-ui/form/store/types';
+import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
 import { reduced, springs } from '@codaco/fresco-ui/motion';
 import Node from '@codaco/fresco-ui/Node';
@@ -15,33 +15,35 @@ import type { ActivationSource } from '@codaco/fresco-ui/Node';
 import OptionLabel from '@codaco/fresco-ui/OptionLabel';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
-import type { ComposerForm } from '@codaco/protocol-validation';
+import type {
+  ComposerForm,
+  ResolvedSubject,
+  Variable,
+} from '@codaco/protocol-validation';
+import {
+  edgeTypeAllowsEndpoints,
+  isDirectedEdgeType,
+} from '@codaco/protocol-validation/edge-type-rules';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   isNetworkComposerStageMetadata,
+  type NcEdge,
   type NcNode,
 } from '@codaco/shared-consts';
+import { findEdge } from '@codaco/shared-consts/edge-identity';
 
+import { isRuledOutForConnection } from '../../canvas/connectEndpoints';
 import ConvexHullLayer from '../../canvas/ConvexHullLayer';
 import StageBackground from '../../canvas/StageBackground';
 import { useAutoLayout } from '../../canvas/useAutoLayout';
 import { createCanvasStore } from '../../canvas/useCanvasStore';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
-import { useVariableLabels } from '../../forms/buildVariableLabels';
-import { useValidationNetwork } from '../../forms/useValidationNetwork';
 import { rejectedWriteMessage } from '../../forms/writeSubmissionResult';
 import { useNodeMeasurement } from '../../hooks/useNodeMeasurement';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import { runtimeMessages } from '../../i18n/runtimeMessages';
 import { useResolveLocalizedString } from '../../localization/ProtocolLocalizationProvider';
-import {
-  getValidationContext,
-  selectValidationMetadataForVariable,
-  type Subject,
-  validationPropsFor,
-} from '../../selectors/forms';
-import { getCodebookVariablesForSubjectType } from '../../selectors/protocol';
 import {
   getNetworkEdges,
   getNetworkNodesForType,
@@ -52,6 +54,7 @@ import { useAppDispatch } from '../../store/store';
 import { useInterviewToast } from '../../toast/useInterviewToast';
 import type { StageProps } from '../../types';
 import type { PassphraseNoticeStatus } from '../Anonymisation/PassphraseNotice';
+import { useNodeLabel } from '../Anonymisation/useNodeLabel';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
 import { useProtectedFormValues } from '../Anonymisation/useProtectedFormValues';
 import { interfaceMessages } from '../messages';
@@ -60,6 +63,7 @@ import ComposerDrawer from './ComposerDrawer';
 import { nextGridPosition } from './gridPlacement';
 import type { ActiveGroup, GroupVariable } from './GroupPicker';
 import Inspector from './Inspector';
+import type { NodeEntryTool } from './NodeEntryAddTool';
 import ToolPalette, { type ComposerToolWords } from './ToolPalette';
 import { useComposerActions } from './useComposerActions';
 import { useComposerStore, createComposerStore } from './useComposerStore';
@@ -77,29 +81,48 @@ const hasGroupValue = (raw: unknown, value: string): boolean => {
   );
 };
 
-type DrawerEditor = {
-  kind: 'node' | 'edge';
+// One entity the drawer edits. A reciprocal line has two, one per direction,
+// each under a heading naming its direction.
+type EditorSection = {
   entityId: string;
-  title: string;
-  form: ComposerForm | undefined;
-  subject: Subject;
+  heading?: string;
   attributes: NcNode[typeof entityAttributesProperty];
   unavailable?: readonly string[];
   passphraseStatus?: PassphraseNoticeStatus;
+  // A directed edge whose opposite does not exist can be turned round.
+  reversible?: boolean;
 };
 
-const NO_ATTRIBUTES: DrawerEditor['attributes'] = {};
+type DrawerEditor = {
+  kind: 'node' | 'edge';
+  title: string;
+  form: ComposerForm | undefined;
+  subject: Extract<ResolvedSubject, { entity: 'node' | 'edge' }>;
+  sections: readonly EditorSection[];
+};
+
+const NO_ATTRIBUTES: EditorSection['attributes'] = {};
+const NO_VARIABLES: Record<string, Variable> = {};
+
+const sameSection = (a: EditorSection, b: EditorSection) =>
+  a.entityId === b.entityId &&
+  a.heading === b.heading &&
+  a.attributes === b.attributes &&
+  a.unavailable === b.unavailable &&
+  a.passphraseStatus === b.passphraseStatus &&
+  a.reversible === b.reversible;
 
 const sameEditor = (a: DrawerEditor, b: DrawerEditor) =>
   a.kind === b.kind &&
-  a.entityId === b.entityId &&
   a.title === b.title &&
   a.form === b.form &&
   a.subject.entity === b.subject.entity &&
   a.subject.type === b.subject.type &&
-  a.attributes === b.attributes &&
-  a.unavailable === b.unavailable &&
-  a.passphraseStatus === b.passphraseStatus;
+  a.sections.length === b.sections.length &&
+  a.sections.every((section, index) => {
+    const other = b.sections[index];
+    return other !== undefined && sameSection(section, other);
+  });
 
 const NetworkComposer = (stageProps: NetworkComposerProps) => {
   const intl = useAppIntl();
@@ -107,6 +130,7 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
   const dispatch = useAppDispatch();
   const { currentStep } = useCurrentStep();
   const shouldReduceMotion = usePrefersReducedMotion();
+  const { confirm } = useDialog();
   const resolve = useResolveLocalizedString();
   // The words every Network Composer shows alike, which the protocol holds
   // as interface text (`interface-text-entries.ts`).
@@ -114,7 +138,6 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
     addNamePlaceholder: intl.formatMessage(
       interfaceMessages.addNamePlaceholder,
     ),
-    addPerson: intl.formatMessage(interfaceMessages.composerAddNode),
     automaticLayout: intl.formatMessage(
       interfaceMessages.composerAutomaticLayout,
     ),
@@ -122,7 +145,7 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
     groups: intl.formatMessage(interfaceMessages.composerGroups),
   };
 
-  const layoutVariable = stage.layoutVariable;
+  const layoutId = stage.layout;
 
   // Background Configuration
   const stageBackground = stage.background;
@@ -186,67 +209,37 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
 
   const codebook = useSelector(getCodebook);
 
-  // Derive the quick-add target variable's validation props directly from its
-  // codebook definition — AddNodeInput renders its own input and only ever
-  // needs `.validation`, so this skips component resolution entirely (see
-  // selectValidationMetadataForVariable). A variable with no validation rules
-  // renders a genuinely optional field, and an empty submission is a no-op
-  // (the pre-existing behaviour, unrelated to codebook validation — no
-  // runtime fallback to required). Mirrors QuickNodeForm's rewired quick-add.
-  const stageVariables = useStageSelector(getCodebookVariablesForSubjectType);
-  const quickAddValidationMetadata = selectValidationMetadataForVariable(
-    stageVariables,
-    stage.quickAdd,
+  const nodeVariablesOf = useCallback(
+    (type: string) => codebook?.node?.[type]?.variables ?? {},
+    [codebook],
   );
-  const quickAddValidationProps = quickAddValidationMetadata
-    ? validationPropsFor(quickAddValidationMetadata)
-    : {};
-
-  // Context-dependent rules (unique, sameAs, differentFrom,
-  // greaterThanVariable, etc.) resolve against the live network and this
-  // stage's subject — mirror useProtocolForm's ValidationContext. Quick-add
-  // only ever creates a new node, so currentEntityId is omitted: there is no
-  // entity yet to scope `unique` exclusions or sibling comparisons to.
-  // ...and a comparison rule on the quick-add variable names its TARGET, which
-  // is one of the node attributes the drawer collects. Those carry the
-  // researcher's authored captions, and the participant has read them there, so
-  // the popover words its errors exactly as the drawer does rather than falling
-  // back to a label-free sentence for the same rule on the same variable. The
-  // quick-add variable itself has nothing authored on this stage — no prompts
-  // array exists — and the codebook entity-type name is a researcher
-  // identifier, so it is deliberately absent.
-  const nodeFormVariableLabels = useVariableLabels(
-    stage.nodeForm?.fields ?? [],
+  const nodeTypes = useMemo(
+    () => stage.nodes.map((entry) => entry.subject.type),
+    [stage.nodes],
   );
-  const baseValidationContext = useStageSelector(getValidationContext);
-  // A new person, so the rules read only the others' stored answers.
-  const { context: quickAddValidationNetwork } = useValidationNetwork(
-    baseValidationContext,
-    baseValidationContext.stageSubject,
-    [stage.quickAdd],
-    undefined,
-  );
-  const quickAddValidationContext: ValidationContext | undefined =
-    baseValidationContext.stageSubject
-      ? {
-          codebook: baseValidationContext.codebook,
-          ...quickAddValidationNetwork,
-          stageSubject: baseValidationContext.stageSubject,
-          variableLabels: nodeFormVariableLabels,
-        }
-      : undefined;
 
   // Names added here, and values edited in the drawer, are stored encrypted
   // when their variables are marked encrypted, which needs the interview's
   // key to be in force.
-  const quickAddEncrypted = !!stageVariables[stage.quickAdd]?.encrypted;
-  const writesEncrypted =
-    quickAddEncrypted ||
-    (stage.nodeForm?.fields ?? []).some(
-      (field) => !!stageVariables[field.variable]?.encrypted,
-    );
+  const quickAddEncrypted = (entry: (typeof stage.nodes)[number]) =>
+    !!nodeVariablesOf(entry.subject.type)[entry.quickAdd]?.encrypted;
+  const writesEncrypted = stage.nodes.some(
+    (entry) =>
+      quickAddEncrypted(entry) ||
+      (entry.form?.fields ?? []).some(
+        (field) =>
+          !!nodeVariablesOf(entry.subject.type)[field.variable]?.encrypted,
+      ),
+  );
   const { unlocked, requirePassphrase } = usePassphrase();
-  const addNodeLocked = quickAddEncrypted && !unlocked;
+  const nodeEntryTools: NodeEntryTool[] = stage.nodes.map((entry) => ({
+    id: entry.id,
+    type: entry.subject.type,
+    label: resolve(entry.label).text,
+    quickAdd: entry.quickAdd,
+    form: entry.form,
+    locked: quickAddEncrypted(entry) && !unlocked,
+  }));
   const { showToast } = useInterviewToast();
 
   useEffect(() => {
@@ -258,10 +251,8 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
   const [undoStore] = useState(() => createUndoStore());
 
   const actions = useComposerActions({
-    subjectType: stage.subject.type,
-    quickAdd: stage.quickAdd,
-    layoutVariable: stage.layoutVariable,
-    useEncryption: quickAddEncrypted,
+    nodeTypes,
+    layoutId: stage.layout,
     automaticLayoutDefault,
     currentStep,
     undoStore,
@@ -274,21 +265,106 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
     composerStore,
     (s) => s.selectedNodeIds,
   );
-  const selectedEdgeId = useComposerStore(
+  const selectedEdgeIds = useComposerStore(
     composerStore,
-    (s) => s.selectedEdgeId,
+    (s) => s.selectedEdgeIds,
   );
   const currentTool = useComposerStore(composerStore, (s) => s.activeTool);
+  const pendingEdgeSource = useComposerStore(
+    composerStore,
+    (s) => s.pendingEdgeSource,
+  );
+
+  // With an edge type chosen, a person its endpoint rules leave nobody to
+  // join to (or, once a first person is chosen, who cannot be joined to
+  // them) is disabled.
+  const isNodeDisabled = useCallback(
+    (node: NcNode) => {
+      if (currentTool.kind !== 'edge' || codebook === undefined) return false;
+      return isRuledOutForConnection({
+        codebook,
+        edgeType: currentTool.edgeType,
+        node,
+        source:
+          pendingEdgeSource === null
+            ? undefined
+            : nodes.find(
+                (n) => n[entityPrimaryKeyProperty] === pendingEdgeSource,
+              ),
+        candidates: nodes,
+      });
+    },
+    [currentTool, codebook, pendingEdgeSource, nodes],
+  );
+
+  // The edges of the selected line as they are now: one, or both edges of a
+  // reciprocal pair.
+  const selectedEdges = useMemo(
+    () =>
+      selectedEdgeIds.flatMap(
+        (id) => edges.find((e) => e[entityPrimaryKeyProperty] === id) ?? [],
+      ),
+    [selectedEdgeIds, edges],
+  );
+  const [selectedEdge, partnerEdge] = selectedEdges;
+  const nodeById = (id: string) =>
+    storedNodes.find((n) => n[entityPrimaryKeyProperty] === id);
+  // The two people a reciprocal line joins, which its sections and the
+  // confirmation of deleting both of its edges name.
+  const lineStart =
+    selectedEdge !== undefined ? nodeById(selectedEdge.from) : undefined;
+  const lineEnd =
+    selectedEdge !== undefined ? nodeById(selectedEdge.to) : undefined;
+  const lineStartLabel = useNodeLabel(lineStart) ?? '';
+  const lineEndLabel = useNodeLabel(lineEnd) ?? '';
+
+  // A line with both edges of a reciprocal pair is deleted whole only once the
+  // participant agrees, as the line alone does not show that it is two.
+  const deleteSelectedEdges = useCallback(
+    async (ids: readonly string[]) => {
+      if (ids.length > 1) {
+        let agreed = false;
+        await confirm({
+          title: intl.formatMessage(interfaceMessages.composerDeleteBothTitle),
+          description: intl.formatMessage(
+            interfaceMessages.composerDeleteBothDescription,
+            { first: lineStartLabel, second: lineEndLabel },
+          ),
+          confirmLabel: intl.formatMessage(commonMessages.delete),
+          intent: 'destructive',
+          onConfirm: () => {
+            agreed = true;
+          },
+        });
+        if (!agreed) return;
+        deleteEntities(ids, () => actions.deleteEdgesById(ids));
+      } else {
+        const [id] = ids;
+        if (id === undefined) return;
+        deleteEntities([id], () => actions.deleteEdgeById(id));
+      }
+      composerStore.getState().deselectDeleted();
+    },
+    [
+      confirm,
+      intl,
+      lineStartLabel,
+      lineEndLabel,
+      deleteEntities,
+      actions,
+      composerStore,
+    ],
+  );
 
   // Sync node positions from Redux into the canvas store.
   // In automatic mode, only initialise new nodes — the simulation owns positions.
   useEffect(() => {
     if (layoutMode === 'AUTOMATIC') {
-      canvasStore.getState().syncNewFromNodes(nodes, layoutVariable);
+      canvasStore.getState().syncNewFromNodes(nodes, layoutId);
     } else {
-      canvasStore.getState().syncFromNodes(nodes, layoutVariable);
+      canvasStore.getState().syncFromNodes(nodes, layoutId);
     }
-  }, [nodes, layoutVariable, canvasStore, layoutMode]);
+  }, [nodes, layoutId, canvasStore, layoutMode]);
 
   // Measure the rendered node size off-screen so the auto-layout collision radius
   // tracks the live --theme-root-size scaling (mirrors the Sociogram).
@@ -298,7 +374,12 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
 
   // The categorical variable configured for convex-hull groups, with its
   // options; null when unset, missing from the codebook, or not categorical.
-  const nodeVariables = codebook?.node?.[stage.subject.type]?.variables ?? {};
+  // Groups are offered only on a stage with one node entry.
+  const [soleEntry, ...otherEntries] = stage.nodes;
+  const nodeVariables =
+    soleEntry !== undefined && otherEntries.length === 0
+      ? nodeVariablesOf(soleEntry.subject.type)
+      : {};
   const hullVariableId = stage.convexHullVariable;
   const hullVariable =
     hullVariableId !== undefined ? nodeVariables[hullVariableId] : undefined;
@@ -326,7 +407,7 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
     edges,
     store: canvasStore,
     nodeRadius: nodeWidth / 2,
-    layoutVariable,
+    layoutId,
     groupVariable: groupVariable?.id ?? '',
     persist: true,
     dispatch,
@@ -352,9 +433,20 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
   // Nodes are added by name from the tool palette (not by tapping the canvas),
   // each landing on the next free grid cell from the top-left.
   const handleAddNode = useCallback(
-    async (name: string) => {
+    async (entryId: string, name: string) => {
+      const entry = stage.nodes.find((candidate) => candidate.id === entryId);
+      if (entry === undefined) return false;
       try {
-        await actions.createNodeAt(name, nextGridPosition);
+        await actions.createNodeAt(
+          {
+            type: entry.subject.type,
+            quickAdd: entry.quickAdd,
+            useEncryption: !!nodeVariablesOf(entry.subject.type)[entry.quickAdd]
+              ?.encrypted,
+          },
+          name,
+          nextGridPosition,
+        );
         return true;
       } catch (error) {
         showToast({
@@ -365,7 +457,7 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
         return false;
       }
     },
-    [actions, showToast, intl],
+    [actions, showToast, intl, stage.nodes, nodeVariablesOf],
   );
 
   const handleBackgroundTap = useCallback(() => {
@@ -387,7 +479,7 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
       if (activationSource !== 'keyboard') rootRef.current?.focus();
       const {
         activeTool,
-        pendingEdgeSource,
+        pendingEdgeSource: armedSource,
         setPendingEdgeSource,
         selectOnlyNode,
         toggleNodeInSelection,
@@ -418,20 +510,20 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
 
       const { edgeType } = activeTool;
 
-      if (pendingEdgeSource === null) {
+      if (armedSource === null) {
         // Arm: the first node tapped enters the linking state.
         setPendingEdgeSource(tappedId);
         return;
       }
 
-      if (pendingEdgeSource === tappedId) {
+      if (armedSource === tappedId) {
         // Cancel: tapping the same node clears the pending source.
         setPendingEdgeSource(null);
         return;
       }
 
       // Complete: tap on a different node — toggle the edge undo-aware.
-      const source = pendingEdgeSource;
+      const source = armedSource;
       setPendingEdgeSource(null);
       await actions.toggleEdge(source, tappedId, edgeType);
     },
@@ -439,11 +531,11 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
   );
 
   const handleEdgeTap = useCallback(
-    (edgeId: string) => {
+    (edgeIds: readonly string[]) => {
       rootRef.current?.focus();
       const { activeTool, selectEdge } = composerStore.getState();
       if (activeTool.kind !== 'select') return;
-      selectEdge(edgeId);
+      selectEdge(edgeIds);
     },
     [composerStore],
   );
@@ -484,20 +576,19 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
       if (isDelete) {
         const {
           selectedNodeIds: nodeIds,
-          selectedEdgeId: edgeId,
+          selectedEdgeIds: edgeIds,
           deselectDeleted,
         } = composerStore.getState();
         if (nodeIds.size > 0) {
           const ids = [...nodeIds];
           deleteEntities(ids, () => actions.deleteNodesById(ids));
           deselectDeleted();
-        } else if (edgeId !== null) {
-          deleteEntities([edgeId], () => actions.deleteEdgeById(edgeId));
-          deselectDeleted();
+        } else if (edgeIds.length > 0) {
+          void deleteSelectedEdges(edgeIds);
         }
       }
     },
-    [composerStore, undoStore, actions, deleteEntities],
+    [composerStore, undoStore, actions, deleteEntities, deleteSelectedEdges],
   );
 
   const handleToggleAutomaticLayout = useCallback(() => {
@@ -622,34 +713,65 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
         ) ?? null)
       : null;
 
+  // The selected person's node entry: the one naming its type.
+  const selectedNodeEntry =
+    selectedNode !== null
+      ? stage.nodes.find((entry) => entry.subject.type === selectedNode.type)
+      : undefined;
+
   // The drawer shows and edits plaintext, and its title is the quick-add
   // name, so both are read through the passphrase.
   const drawerFields = useMemo(
-    () => [...(stage.nodeForm?.fields ?? []), { variable: stage.quickAdd }],
-    [stage.nodeForm, stage.quickAdd],
+    () =>
+      selectedNodeEntry === undefined
+        ? []
+        : [
+            ...(selectedNodeEntry.form?.fields ?? []),
+            { variable: selectedNodeEntry.quickAdd },
+          ],
+    [selectedNodeEntry],
   );
   const selectedNodeValues = useProtectedFormValues(
     selectedNode,
     drawerFields,
-    stageVariables,
+    selectedNode !== null ? nodeVariablesOf(selectedNode.type) : NO_VARIABLES,
   );
   const selectedNodePassphraseStatus: PassphraseNoticeStatus | undefined =
     selectedNodeValues.status === 'ready'
       ? undefined
       : selectedNodeValues.status;
 
-  const selectedEdge =
-    selectedEdgeId !== null
-      ? (edges.find((e) => e[entityPrimaryKeyProperty] === selectedEdgeId) ??
-        null)
-      : null;
-
   const selectedEdgeFormEntry =
-    selectedEdge !== null
+    selectedEdge !== undefined
       ? ((stage.edges ?? []).find(
           (ed) => ed.subject.type === selectedEdge.type,
         ) ?? null)
       : null;
+
+  // A directed edge the stage draws can be turned round when the edge the
+  // other way round does not exist and the endpoint rules allow it.
+  const isReversible = (edge: NcEdge) => {
+    if (codebook === undefined || selectedEdgeFormEntry === null) return false;
+    if (!isDirectedEdgeType(codebook, edge.type)) return false;
+    if (
+      findEdge(edges, { from: edge.to, to: edge.from, type: edge.type }, true)
+    )
+      return false;
+    const from = nodeById(edge.from);
+    const to = nodeById(edge.to);
+    return (
+      from !== undefined &&
+      to !== undefined &&
+      edgeTypeAllowsEndpoints(codebook, edge.type, to.type, from.type)
+    );
+  };
+  const directionHeading = (edge: NcEdge) =>
+    intl.formatMessage(
+      interfaceMessages.composerEdgeDirection,
+      edge.from === selectedEdge?.from
+        ? { source: lineStartLabel, target: lineEndLabel }
+        : { source: lineEndLabel, target: lineStartLabel },
+    );
 
   // The drawer opens for any single node or edge selection — even when there is
   // no form to edit (it then shows an empty state).
@@ -658,34 +780,45 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
       const ready =
         selectedNodeValues.status === 'ready' ? selectedNodeValues : undefined;
       const attributes = ready?.values ?? NO_ATTRIBUTES;
-      const rawName = attributes[stage.quickAdd];
-      const title = ready?.unavailable.includes(stage.quickAdd)
-        ? intl.formatMessage(runtimeMessages.answerUnavailable)
-        : typeof rawName === 'string' && rawName.trim() !== ''
-          ? rawName
-          : intl.formatMessage(runtimeMessages.unnamed);
+      const quickAdd = selectedNodeEntry?.quickAdd;
+      const rawName = quickAdd !== undefined ? attributes[quickAdd] : undefined;
+      const title =
+        quickAdd !== undefined && ready?.unavailable.includes(quickAdd)
+          ? intl.formatMessage(runtimeMessages.answerUnavailable)
+          : typeof rawName === 'string' && rawName.trim() !== ''
+            ? rawName
+            : intl.formatMessage(runtimeMessages.unnamed);
       return {
         kind: 'node',
-        entityId: selectedNode[entityPrimaryKeyProperty],
         title,
-        form: stage.nodeForm,
-        subject: stage.subject,
-        attributes,
-        unavailable: ready?.unavailable,
-        passphraseStatus: selectedNodePassphraseStatus,
+        form: selectedNodeEntry?.form,
+        subject: { entity: 'node' as const, type: selectedNode.type },
+        sections: [
+          {
+            entityId: selectedNode[entityPrimaryKeyProperty],
+            attributes,
+            unavailable: ready?.unavailable,
+            passphraseStatus: selectedNodePassphraseStatus,
+          },
+        ],
       };
     }
-    if (selectedEdge !== null) {
+    if (selectedEdge !== undefined) {
       return {
         kind: 'edge',
-        entityId: selectedEdge[entityPrimaryKeyProperty],
         // An edge an earlier stage drew, of a type this stage does not draw.
         title: selectedEdgeFormEntry
           ? resolve(selectedEdgeFormEntry.label).text
           : intl.formatMessage(runtimeMessages.connection),
         form: selectedEdgeFormEntry?.form,
         subject: { entity: 'edge', type: selectedEdge.type },
-        attributes: selectedEdge[entityAttributesProperty],
+        sections: selectedEdges.map((edge) => ({
+          entityId: edge[entityPrimaryKeyProperty],
+          heading:
+            partnerEdge === undefined ? undefined : directionHeading(edge),
+          attributes: edge[entityAttributesProperty],
+          reversible: isReversible(edge),
+        })),
       };
     }
     return null;
@@ -702,6 +835,53 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
     setLastEditor(currentEditor);
   }
   const editor = currentEditor ?? lastEditor;
+
+  const renderInspector = (
+    shown: DrawerEditor,
+    section: EditorSection,
+    stacked: boolean,
+  ) => (
+    <Inspector
+      key={section.entityId}
+      stacked={stacked}
+      entityId={section.entityId}
+      form={shown.form}
+      subject={shown.subject}
+      attributes={section.attributes}
+      unavailable={section.unavailable}
+      passphraseStatus={section.passphraseStatus}
+      onSave={(id, data) =>
+        shown.kind === 'node'
+          ? actions.updateNodeAttributes(id, data, `node-attr:${id}`)
+          : actions.updateEdgeAttributes(id, data, `edge-attr:${id}`)
+      }
+      onDelete={(id) => {
+        composerStore.getState().deleteFromSelection([id], () => {
+          if (shown.kind === 'node') {
+            deleteEntities([id], () => actions.deleteNodeById(id));
+          } else {
+            deleteEntities([id], () => actions.deleteEdgeById(id));
+          }
+        });
+      }}
+      onReverse={
+        section.reversible
+          ? (id) => {
+              void actions.reverseEdge(id, (reversedId) =>
+                composerStore.getState().selectEdge([reversedId]),
+              );
+            }
+          : undefined
+      }
+      reverseLabel={intl.formatMessage(
+        interfaceMessages.composerReverseDirection,
+      )}
+      guardDraft={composerStore.getState().guardDraft}
+      overtakenEditNotice={intl.formatMessage(
+        interfaceMessages.overtakenEditNotice,
+      )}
+    />
+  );
 
   return (
     // tabIndex makes the div focusable so keydown events reach it.
@@ -722,11 +902,8 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
         undoStore={undoStore}
         edges={edgeEntries}
         words={toolWords}
-        quickAddTargetVariable={stage.quickAdd}
+        nodeEntries={nodeEntryTools}
         onAddNode={handleAddNode}
-        addNodeLocked={addNodeLocked}
-        quickAddValidationProps={quickAddValidationProps}
-        quickAddValidationContext={quickAddValidationContext}
         groupVariable={groupVariable}
         activeGroup={activeGroup}
         onSelectGroup={handleSelectGroup}
@@ -830,6 +1007,7 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
           void handleNodeTap(nodeId, modifiers, source);
         }}
         onEdgeTap={handleEdgeTap}
+        isNodeDisabled={isNodeDisabled}
         onNodeDragEnd={handleNodeDragEnd}
       />
       <ComposerDrawer
@@ -837,33 +1015,28 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
         onClose={() => composerStore.getState().clearSelection()}
         title={editor?.title ?? ''}
       >
-        {editor !== null && (
-          <Inspector
-            key={editor.entityId}
-            entityId={editor.entityId}
-            form={editor.form}
-            subject={editor.subject}
-            attributes={editor.attributes}
-            unavailable={editor.unavailable}
-            passphraseStatus={editor.passphraseStatus}
-            onSave={(id, data) =>
-              editor.kind === 'node'
-                ? actions.updateNodeAttributes(id, data, `node-attr:${id}`)
-                : actions.updateEdgeAttributes(id, data, `edge-attr:${id}`)
-            }
-            onDelete={(id) => {
-              if (editor.kind === 'node') {
-                deleteEntities([id], () => actions.deleteNodeById(id));
-              } else {
-                deleteEntities([id], () => actions.deleteEdgeById(id));
-              }
-              composerStore.getState().deselectDeleted();
-            }}
-            guardDraft={composerStore.getState().guardDraft}
-            overtakenEditNotice={intl.formatMessage(
-              interfaceMessages.overtakenEditNotice,
-            )}
-          />
+        {editor !== null && editor.sections.length > 1 ? (
+          // Both edges of a reciprocal line, one after the other in one
+          // scrolling list, each with its own fields and its own buttons.
+          <ScrollArea className="min-h-0 flex-1">
+            {editor.sections.map((section) => (
+              <section
+                key={section.entityId}
+                aria-label={section.heading}
+                className="border-b border-current/10 last:border-b-0"
+              >
+                {/* Beneath the drawer title (an h2), at the size of a label. */}
+                <h3 className="font-heading px-4 pt-4 text-base leading-snug font-bold">
+                  {section.heading}
+                </h3>
+                {renderInspector(editor, section, true)}
+              </section>
+            ))}
+          </ScrollArea>
+        ) : (
+          editor?.sections.map((section) =>
+            renderInspector(editor, section, false),
+          )
         )}
       </ComposerDrawer>
     </div>

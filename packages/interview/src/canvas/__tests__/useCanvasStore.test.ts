@@ -124,4 +124,19 @@ describe('useCanvasStore syncFromNodes', () => {
 
     expect([...store.getState().positions.keys()]).toEqual(['placed']);
   });
+
+  it('keeps a selected node while it is in the list, and deselects it once removed', () => {
+    const store = createCanvasStore();
+    store.getState().setCanvasDimensions(DIMS);
+    const first = nodeWith('first', { x: 0.25, y: 0.5 });
+    const second = nodeWith('second', { x: 0.75, y: 0.5 });
+    store.getState().syncNewFromNodes([first, second], LAYOUT);
+    store.getState().selectNode('first');
+
+    store.getState().syncNewFromNodes([first, second], LAYOUT);
+    expect(store.getState().selectedNodeId).toBe('first');
+
+    store.getState().syncNewFromNodes([second], LAYOUT);
+    expect(store.getState().selectedNodeId).toBeNull();
+  });
 });

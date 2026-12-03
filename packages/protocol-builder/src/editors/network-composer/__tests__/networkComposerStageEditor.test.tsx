@@ -7,12 +7,13 @@ import {
   chooseAttributeById,
 } from '../../../testing/attributePicker.ts';
 import {
+  fixtureLayoutId,
   fixtureTypeId,
   fixtureVariableId,
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testId } from '../../../testing/testId.ts';
+import { testId, testTypeId } from '../../../testing/testId.ts';
 import {
   expectOpenedAsANewStage,
   NEW_STAGE_POSITION,
@@ -72,8 +73,8 @@ describe('the network composer stage editor', () => {
   });
 
   /**
-   * Automatic layout is a switch inside the node configuration, as released
-   * Architect had it — not the shared two-card layout-mode picker.
+   * Automatic layout is a switch inside the canvas layout section, as released
+   * Architect had it inside its node configuration — not the shared two-card layout-mode picker.
    *
    * The shared cards are written for a stage that is GIVEN its nodes: manual
    * mode leaves every one of them in a bucket at the foot of the canvas, and
@@ -82,7 +83,7 @@ describe('the network composer stage editor', () => {
    * layout switch of their own — so the setting decides only how the stage
    * opens, which is what the switch's own words say.
    */
-  it('offers automatic layout as a switch inside the node configuration', async () => {
+  it('offers automatic layout as a switch inside the canvas layout', async () => {
     openFixture();
 
     const group = within(
@@ -116,7 +117,7 @@ describe('the network composer stage editor', () => {
   });
 
   /**
-   * A composer's own minimum: a name, the type the participant builds with,
+   * A composer's own minimum: a name, a node type the participant adds,
    * somewhere to put what they type when they add one, somewhere to remember
    * where they put it, and something behind the canvas.
    */
@@ -126,19 +127,14 @@ describe('the network composer stage editor', () => {
     const name = await screen.findByRole('textbox', { name: 'Stage name' });
     await harness.user.clear(name);
     await harness.user.type(name, 'Build');
-    await harness.user.click(screen.getByRole('radio', { name: 'person' }));
-    await screen.findByText(
-      'Create or select an attribute for the quick-add form',
-      { selector: 'label' },
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Add a node type' }),
     );
-    // The field offers nothing until the subject has been chosen and its
-    // attributes have arrived, so the choice waits for that rather than for the label.
+    const dialog = within(await screen.findByRole('dialog'));
+    await harness.user.click(dialog.getByRole('radio', { name: 'person' }));
+    await harness.user.click(dialog.getByRole('button', { name: 'Add' }));
     await waitFor(() =>
-      expect(
-        screen.queryByText(
-          'This type has no free-text attributes available, so there is nothing for the quick-add box to fill in.',
-        ),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     await chooseAttributeById(
       harness.user,
@@ -147,8 +143,8 @@ describe('the network composer stage editor', () => {
     );
     await chooseAttributeById(
       harness.user,
-      attributeField('Create or select an attribute to store node coordinates'),
-      personVariable('layout'),
+      attributeField('Layout'),
+      fixtureLayoutId('layout'),
     );
     expect(
       screen.getByRole('spinbutton', { name: 'Number of concentric circles' }),
@@ -157,9 +153,16 @@ describe('the network composer stage editor', () => {
     const saved = await harness.submit();
     expect(saved?.stageDocument).toMatchObject({
       label: { 'en-US': 'Build' },
-      subject: { entity: 'node', type: PERSON },
-      quickAdd: personVariable('composerName'),
-      layoutVariable: personVariable('layout'),
+      nodes: [
+        {
+          id: expect.any(String) as unknown as string,
+          subject: { entity: 'node', type: PERSON },
+          // Labelled with the type's name until the researcher words it.
+          label: { 'en-US': 'person' },
+          quickAdd: personVariable('composerName'),
+        },
+      ],
+      layout: fixtureLayoutId('layout'),
       background: { concentricCircles: 4 },
       behaviours: { automaticLayout: true },
     });
@@ -176,8 +179,7 @@ describe('the network composer stage editor', () => {
     // in the window — so a stage with nowhere to remember positions is one
     // that arrived that way, which a half-written draft or an import does.
     const composer = loadFixtureStage('network-composer-1');
-    const { layoutVariable: _layoutVariable, ...withoutPositions } =
-      composer.fields;
+    const { layout: _layout, ...withoutPositions } = composer.fields;
     const harness = renderStageEditor({
       stage: {
         id: composer.id,
@@ -194,6 +196,54 @@ describe('the network composer stage editor', () => {
         .outline()
         .filter((section) => section.state === 'Has a problem')
         .map((section) => section.title),
-    ).toEqual(['Node configuration']);
+    ).toEqual(['Canvas layout']);
+  });
+  /**
+   * A type the researcher named is shown in the direction of its own name. A
+   * type the codebook no longer has is shown as interface wording that starts
+   * with the stored id, and that wording follows the interface's direction:
+   * taking the direction from the id would lay a right-to-left translation out
+   * left to right.
+   */
+  it('gives only a type name its own direction, not the message for a missing type', async () => {
+    const composer = loadFixtureStage('network-composer-1');
+    const missingNode = testTypeId('missing-node-type');
+    const missingEdge = testTypeId('missing-edge-type');
+    const harness = renderStageEditor({
+      stage: {
+        id: composer.id,
+        type: 'NetworkComposer',
+        fields: {
+          ...composer.fields,
+          nodes: [
+            {
+              id: testId('named-entry'),
+              subject: { entity: 'node', type: PERSON },
+              label: { 'en-US': 'Named' },
+            },
+            {
+              id: testId('dangling-entry'),
+              subject: { entity: 'node', type: missingNode },
+              label: { 'en-US': 'Dangling' },
+            },
+          ],
+          edges: [{ subject: { entity: 'edge', type: missingEdge } }],
+        },
+      },
+      editor: composerEditor,
+    });
+    await harness.opened();
+
+    expect(await screen.findByText('person')).toHaveAttribute('dir', 'auto');
+    expect(
+      await screen.findByText(
+        `${missingNode} — this node type is no longer in the codebook`,
+      ),
+    ).not.toHaveAttribute('dir');
+    expect(
+      await screen.findByText(
+        `${missingEdge} — this edge type is no longer in the codebook`,
+      ),
+    ).not.toHaveAttribute('dir');
   });
 });

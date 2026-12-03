@@ -13,6 +13,7 @@
   "exports": {
     "./apply": "./src/apply.ts",
     "./client": "./src/client.ts",
+    "./edge-type-direction": "./src/edge-type-direction.ts",
     "./jobs": "./src/jobs.ts",
     "./protocol-document": "./src/protocol-document.ts",
     "./server": "./src/server.ts",

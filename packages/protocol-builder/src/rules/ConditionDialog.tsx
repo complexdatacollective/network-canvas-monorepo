@@ -140,8 +140,8 @@ function ConditionFields({
     [codebook, subject, about, allowEgoRules],
   );
   const targets = useMemo(
-    () => conditionTargets(about, allowEgoRules),
-    [about, allowEgoRules],
+    () => conditionTargets(subject, about, allowEgoRules),
+    [subject, about, allowEgoRules],
   );
   return (
     <>
@@ -206,7 +206,7 @@ export default function ConditionDialog({
       const message = ruleSetValidationMessage(
         values[RULES_FIELD],
         conditionCodebook(codebook, subject, about, allowEgoRules),
-        conditionTargets(about, allowEgoRules),
+        conditionTargets(subject, about, allowEgoRules),
         { intl },
       );
       return message === undefined

@@ -23,7 +23,10 @@ import {
   type StageFormDraft,
 } from '../../stageDocument.ts';
 import { useOnResearcherChange } from '../researcherChange.ts';
+import { draftSubjectNodeTypes } from '../useStageSubject.ts';
 import {
+  fitPresetsToNodeTypes,
+  fitPromptsToNodeTypes,
   SUBJECT_INDEPENDENT_FIELDS,
   subjectDependentPaths,
   subjectDependentResets,
@@ -161,7 +164,75 @@ export function useResetStageOnSubjectChange(): void {
     useStageEditorForm();
   const clearStageValue = useClearStageValue();
 
-  useOnResearcherChange('subject', (subject) => {
+  /**
+   * Writes `value` at `key` into the form: the key itself, and each registered
+   * or parked field beneath it under the name that field registered.
+   *
+   * A section registers the LEAVES of a container it configures
+   * (`behaviours.automaticLayout`, not `behaviours`), and the store
+   * keys fields by exact name. Writing the container alone parks a dormant
+   * value that never reaches those controls, so each nested value is written
+   * under the name its own field registered.
+   */
+  const writeStageValue = (
+    key: string,
+    value: FieldValue,
+    values: Readonly<Record<string, unknown>>,
+  ) => {
+    storeApi.getState().setFieldValue(key, value);
+    const { fields, dormantValues } = storeApi.getState();
+    for (const name of new Set([...fields.keys(), ...dormantValues.keys()])) {
+      if (!name.startsWith(`${key}.`) && !name.startsWith(`${key}[`)) {
+        continue;
+      }
+      storeApi.getState().setFieldValue(name, asFieldValue(get(values, name)));
+    }
+  };
+
+  useOnResearcherChange('subject', (subject, previous) => {
+    // A stage that keeps one of the types it showed and gains or loses others
+    // still describes the types it keeps: only what is about a removed type
+    // goes, and a Narrative preset stops grouping once the stage shows several
+    // types.
+    const before = draftSubjectNodeTypes(previous);
+    const after = draftSubjectNodeTypes(subject);
+    if (
+      before !== undefined &&
+      after !== undefined &&
+      after.some((type) => before.includes(type))
+    ) {
+      const removed = before.filter((type) => !after.includes(type));
+      const fitted = [
+        {
+          key: 'prompts',
+          value: fitPromptsToNodeTypes(
+            stageAnswerAt(storeApi.getState(), committedFields, 'prompts'),
+            removed,
+            after,
+          ),
+        },
+        {
+          key: 'presets',
+          value: fitPresetsToNodeTypes(
+            stageAnswerAt(storeApi.getState(), committedFields, 'presets'),
+            removed,
+            after,
+          ),
+        },
+      ].flatMap(({ key, value }) =>
+        value === undefined ? [] : [{ key, value }],
+      );
+      applyOwnCommands([
+        { op: 'set', key: 'subject', value: subject },
+        ...fitted.map(({ key, value }): Command => ({ op: 'set', key, value })),
+      ]);
+      for (const { key, value } of fitted) {
+        clearStageValue(key);
+        writeStageValue(key, value, { [key]: value });
+      }
+      return;
+    }
+
     const template = getInterfaceTemplate(identity.type);
     const resets = subjectDependentResets(
       heldStageKeys(storeApi, committedFields),
@@ -197,26 +268,7 @@ export function useResetStageOnSubjectChange(): void {
       // already said that. Writing `undefined` over it again would say nothing
       // the clear has not.
       if (reset.value === undefined) continue;
-
-      storeApi.getState().setFieldValue(reset.key, reset.value);
-
-      // A section registers the LEAVES of a container it configures
-      // (`behaviours.removeAfterConsideration`, not `behaviours`), and the
-      // store keys fields by exact name. Writing the container alone parks a
-      // dormant value that never reaches those controls, so each nested
-      // default is written under the name its own field registered.
-      const { fields, dormantValues } = storeApi.getState();
-      for (const name of new Set([...fields.keys(), ...dormantValues.keys()])) {
-        if (
-          !name.startsWith(`${reset.key}.`) &&
-          !name.startsWith(`${reset.key}[`)
-        ) {
-          continue;
-        }
-        storeApi
-          .getState()
-          .setFieldValue(name, asFieldValue(get(resetValues, name)));
-      }
+      writeStageValue(reset.key, reset.value, resetValues);
     }
   });
 }

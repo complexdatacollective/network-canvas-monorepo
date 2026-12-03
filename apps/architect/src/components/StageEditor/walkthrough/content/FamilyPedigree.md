@@ -112,6 +112,8 @@ Pick the **Relationship edge type** used to save every partnership and parent-ch
 - **Gestational carrier**: whether a parent carried the pregnancy.
 - **Current partner**: whether a partnership is current or has ended.
 
+The edge type must be undirected. If the edge type only allows some node types at each end, it must allow the stage's node type at both ends, because every relationship in the family pedigree connects two people of that type.
+
 Changing the edge type clears these attributes from the stage, because they depend on the edge type.
 
 ## Configure wording

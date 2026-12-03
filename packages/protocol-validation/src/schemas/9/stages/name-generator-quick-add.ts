@@ -1,11 +1,8 @@
 import { z } from 'zod';
 
 import { withUniqueObjectIds } from '../../../utils/protocolObjectIds.ts';
-import {
-  NodeStageSubjectSchema,
-  nameGeneratorPromptSchema,
-  panelsSchema,
-} from '../common/index.ts';
+import { nameGeneratorPromptSchema, panelsSchema } from '../common/index.ts';
+import { nodeStageSubjectFor } from '../common/subjects.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
 import { localizedMessage, nonBlankText } from '../localized-string.ts';
 import { SUBJECT_ARGUMENTS } from '../stage-wording/subject.ts';
@@ -22,7 +19,7 @@ export const nameGeneratorQuickAddStage = withUniqueObjectIds(
       subject: 'stageSubject',
       usage: 'validatedAttribute',
     }),
-    subject: NodeStageSubjectSchema,
+    subject: nodeStageSubjectFor('NameGeneratorQuickAdd'),
     panels: panelsSchema,
     prompts: z.array(nameGeneratorPromptSchema).min(1),
     behaviours: nameGeneratorBehavioursSchema,

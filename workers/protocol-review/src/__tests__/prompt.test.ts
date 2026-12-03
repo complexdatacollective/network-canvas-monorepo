@@ -33,6 +33,199 @@ describe('the protocol reference', () => {
       'every stage after the first FinishSession must itself be a FinishSession',
     );
   });
+
+  // packages/protocol-validation/src/schemas/9/common/prompts.ts
+  // (sociogramPromptSchema): a Sociogram prompt's task follows from its
+  // fields, a highlight or connect task may turn positioning off, and
+  // highlight rows name their node type.
+  it('describes Sociogram tasks without a task field, with allowPositioning and typed highlight rows', () => {
+    expect(PROTOCOL_REFERENCE).not.toMatch(/"task": "/u);
+    expect(PROTOCOL_REFERENCE).toContain('has no "task" field');
+    expect(PROTOCOL_REFERENCE).toContain(
+      'A prompt can have "highlight" or "edges.create", but not both.',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'during a highlight or connect task unless the prompt has "allowPositioning": false',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'never put "allowPositioning": false on a position task',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      '"highlight": [{ "id", "type": <nodeTypeId>',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      '{ "id", "property": "@type", "order": [stage node types',
+    );
+    expect(PROTOCOL_REFERENCE).not.toMatch(/NodeTypeOrder|nodeTypeOrder/u);
+    expect(PROTOCOL_REFERENCE).not.toMatch(/allowHighlighting/u);
+  });
+
+  // packages/protocol-validation/src/schemas/9/common/subjects.ts: a node
+  // subject lists its node types.
+  it('describes a node subject as a list of node types', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      '"subject": { "entity": "node", "types": [<nodeTypeId>',
+    );
+    expect(PROTOCOL_REFERENCE).not.toMatch(
+      /"subject": \{ "entity": "node", "type": <nodeTypeId> \}: one/u,
+    );
+    // The wording before several node types, which named one type.
+    expect(PROTOCOL_REFERENCE).not.toContain(
+      '"subject": { "entity": "node", "type": <nodeTypeId> }; an AlterEdgeForm',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'one node type, except on Sociogram and Narrative, which may list several',
+    );
+  });
+
+  // packages/protocol-validation/src/schemas/9/common/prompts.ts: a census
+  // stage has no subject, and each prompt names its own node types.
+  it('puts the node types of a census on each prompt', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      'DyadCensus, OneToManyDyadCensus and TieStrengthCensus have no subject either: each prompt names its own node types',
+    );
+    expect(PROTOCOL_REFERENCE).toContain('"nodeTypes": [<nodeTypeId>, …]');
+  });
+
+  // packages/protocol-validation/src/schemas/9/schema.ts: "allows no
+  // connection between the node types this stage shows" (and "adds").
+  it('states that an edge type a stage creates must allow a pair of its node types', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      "Every edge type a stage creates must allow at least one pair of the stage's node types.",
+    );
+  });
+
+  // packages/protocol-validation/src/utils/edgeTypeRules.ts
+  // (getEligibleOrderedPairs): a directed type walks each ordered pair, an
+  // undirected type each unordered pair once.
+  it('states that a census asks each direction of a directed type on its own screen', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      'for a directed type two screens per pair, one for each direction',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'like DyadCensus, each direction of a directed type is its own screen',
+    );
+  });
+
+  // packages/protocol-validation/src/schemas/9/schema.ts: "is undirected, so
+  // its edges have no target and the focal node cannot be the target".
+  it('limits the focal role to a directed type', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      '"focalRole"?: "target" (only for a directed type; it applies to every focal node type of the prompt',
+    );
+  });
+
+  // packages/protocol-validation/src/schemas/9/common/prompts.ts: the removal
+  // setting belongs to each One-to-Many prompt, not to its stage.
+  it('puts the One-to-Many removal setting on each prompt', () => {
+    expect(PROTOCOL_REFERENCE).toContain('"removeAfterConsideration"?: true');
+    expect(PROTOCOL_REFERENCE).not.toContain(
+      '"behaviours": { "removeAfterConsideration"',
+    );
+  });
+
+  // packages/protocol-validation/src/schemas/9/dynamic-values.ts
+  // (dynamicValueLabelOnlyRolesAt) limits a census prompt's text by its own
+  // node types, and schema.ts limits conditions by the stage's node types
+  // (getStageNodeTypes).
+  it('limits text and conditions about a pair on a census with several node types to the label', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      "On a census prompt with several node types (on a OneToManyDyadCensus, several focal node types), text about the pair or the focal node may use only the node's label, never its attributes.",
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'On a census stage whose prompts have several node types between them, conditions cannot test the attributes of the pair or the focal node.',
+    );
+  });
+
+  // packages/protocol-validation/src/schemas/9/schema.ts: "highlights node
+  // type ... more than once" and "A preset can draw groups only on a stage
+  // that shows one node type"; stages/narrative.ts gives each preset its own
+  // filter and the stage none.
+  it('describes the per-type limits of Sociogram highlights and Narrative presets', () => {
+    expect(PROTOCOL_REFERENCE).toContain('at most one row per stage node type');
+    expect(PROTOCOL_REFERENCE).toContain(
+      '"groupVariable"? (only with one node type)',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'A Narrative has no stage filter: each preset may have one.',
+    );
+  });
+
+  // packages/protocol-validation/src/schemas/9/schema.ts: "Network Composer
+  // node entries list node type ... more than once" and "A Family Pedigree
+  // needs an undirected edge type".
+  it('describes the Network Composer node entries and the Family Pedigree edge type', () => {
+    expect(PROTOCOL_REFERENCE).toContain('(no two entries name the same type)');
+    expect(PROTOCOL_REFERENCE).toContain(
+      "A FamilyPedigree's edge type must be undirected.",
+    );
+  });
+
+  // packages/network-query/src/filter.ts: an AND join passes the network
+  // through each rule in turn, so a node rule about one type drops the others.
+  it('describes how a filter treats several node types and edge direction', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      'on a stage with several node types an AND filter keeps only the type its rules are about',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'An "edge" rule keeps both ends of a matching edge, whatever its direction.',
+    );
+    expect(PROTOCOL_REFERENCE).not.toContain(
+      '"node" rules test the stage\'s own node type',
+    );
+  });
+
+  // packages/protocol-validation/src/schemas/9/schema.ts: only a prompt on a
+  // directed edge type may set the focal role.
+  it('describes the One-to-Many focal role', () => {
+    expect(PROTOCOL_REFERENCE).toContain('"focalRole"?: "target"');
+    expect(PROTOCOL_REFERENCE).toContain('"focalTypes": [<nodeTypeId>');
+    expect(PROTOCOL_REFERENCE).toContain('"listedTypes": [<nodeTypeId>');
+  });
+
+  // packages/protocol-validation/src/schemas/9/codebook/definitions.ts and
+  // codebook.ts: endpointRules has at least one rule, names existing node
+  // types and repeats no pair (unordered for an undirected type).
+  it('describes edge direction and allowed connections as validation enforces them', () => {
+    expect(PROTOCOL_REFERENCE).toContain('"directed"?: true');
+    expect(PROTOCOL_REFERENCE).toContain('"endpointRules"?');
+    expect(PROTOCOL_REFERENCE).toContain(
+      '"endpointRules", when present, has at least one rule',
+    );
+    expect(PROTOCOL_REFERENCE).toContain('no pair appears twice');
+    expect(PROTOCOL_REFERENCE).toContain(
+      'for an undirected type, A-B and B-A are the same pair',
+    );
+    expect(PROTOCOL_REFERENCE).toContain('Omit it to allow any pair');
+  });
+
+  // packages/protocol-validation/src/schemas/9/codebook/codebook.ts
+  // (findLayoutNameProblems) and packages/shared-consts/src/export-columns.ts
+  // (findLayoutExportColumnConflicts, LAYOUT_SUFFIXES, reservedExportColumns):
+  // every column a layout writes, screen-space ones included, in CSV and
+  // GraphML, is compared without case with the other layouts, the node
+  // variables and the built-in node columns.
+  it('states the layout naming rule including the export columns', () => {
+    for (const column of [
+      '<name>_x and <name>_y',
+      '<name>_X and <name>_Y',
+      '<name>_screenSpaceX and <name>_screenSpaceY',
+    ]) {
+      expect(PROTOCOL_REFERENCE).toContain(column);
+    }
+    expect(PROTOCOL_REFERENCE).toContain(
+      'a column that the export writes for every node, such as nodeID, networkCanvasUUID, label or networkCanvasType',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'Names and columns are compared without regard to case.',
+    );
+  });
+
+  it('is version 8', () => {
+    expect(PROTOCOL_REFERENCE).toMatch(
+      /^# Protocol reference \(schema 9\), v8\n/u,
+    );
+  });
 });
 
 describe('the review message', () => {

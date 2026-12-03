@@ -30,9 +30,11 @@ import type {
   RegisterBeforeNext,
   StageProps,
 } from '../../../types';
+import { navigateAsShell } from '../../__tests__/navigateAsShell';
 import { TestInterviewAssets } from '../../__tests__/TestInterviewAssets';
 import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import DyadCensus from '../DyadCensus';
+import { isDyadCensusMetadata } from '../helpers';
 
 const NODE_TYPE = testTypeId('person');
 const EDGE_TYPE = testTypeId('friend');
@@ -41,17 +43,18 @@ const twoPromptStage = {
   id: testId('dc1'),
   type: 'DyadCensus',
   label: { en: 'Dyad Census' },
-  subject: { entity: 'node', type: NODE_TYPE },
   prompts: [
     {
       id: testId('p1'),
       text: { en: 'Are they friends (q1)?' },
       createEdge: EDGE_TYPE,
+      nodeTypes: [NODE_TYPE],
     },
     {
       id: testId('p2'),
       text: { en: 'Are they friends (q2)?' },
       createEdge: EDGE_TYPE,
+      nodeTypes: [NODE_TYPE],
     },
   ],
 };
@@ -60,12 +63,12 @@ const onePromptStage = {
   id: testId('dc1'),
   type: 'DyadCensus',
   label: { en: 'Dyad Census' },
-  subject: { entity: 'node', type: NODE_TYPE },
   prompts: [
     {
       id: testId('p1'),
       text: { en: 'Are they friends?' },
       createEdge: EDGE_TYPE,
+      nodeTypes: [NODE_TYPE],
     },
   ],
 };
@@ -89,6 +92,89 @@ const codebook = {
   ego: { variables: {} },
 };
 
+const directedCodebook = {
+  ...codebook,
+  edge: { [EDGE_TYPE]: { ...codebook.edge[EDGE_TYPE], directed: true } },
+};
+
+// The pair (n1, n2) joined by an edge drawn the other way, as an earlier
+// Sociogram may have drawn it.
+const reverseEdge: NcEdge = {
+  [entityPrimaryKeyProperty]: 'e-n2-n1',
+  type: EDGE_TYPE,
+  from: 'n2',
+  to: 'n1',
+  [entityAttributesProperty]: {},
+};
+
+const VENUE_TYPE = testTypeId('venue');
+
+// People may visit venues, and nothing else.
+const visitsCodebook = {
+  ...codebook,
+  node: {
+    ...codebook.node,
+    [VENUE_TYPE]: {
+      name: 'Venue',
+      color: 'node-color-seq-2',
+      shape: { default: 'square' },
+      variables: {},
+    },
+  },
+  edge: {
+    [EDGE_TYPE]: {
+      ...codebook.edge[EDGE_TYPE],
+      directed: true,
+      endpointRules: [{ sourceType: NODE_TYPE, targetType: VENUE_TYPE }],
+    },
+  },
+};
+
+const twoTypeStage = {
+  ...onePromptStage,
+  prompts: onePromptStage.prompts.map((prompt) => ({
+    ...prompt,
+    nodeTypes: [NODE_TYPE, VENUE_TYPE],
+  })),
+};
+
+const VISITS_TYPE = testTypeId('visits');
+
+// People may know each other (the undirected type) and may visit venues.
+const knowsAndVisitsCodebook = {
+  ...codebook,
+  node: visitsCodebook.node,
+  edge: {
+    ...codebook.edge,
+    [VISITS_TYPE]: {
+      name: 'Visits',
+      color: 'edge-color-seq-2',
+      variables: {},
+      directed: true,
+      endpointRules: [{ sourceType: NODE_TYPE, targetType: VENUE_TYPE }],
+    },
+  },
+};
+
+// A stage of people and venues with a prompt for each edge type, in order.
+const censusStage = (edgeTypes: string[]): typeof onePromptStage => ({
+  ...twoTypeStage,
+  prompts: edgeTypes.map((createEdge, index) => ({
+    id: testId(`p${index + 1}`),
+    text: { en: `Question ${index + 1}` },
+    createEdge,
+    nodeTypes: [NODE_TYPE, VENUE_TYPE],
+  })),
+});
+
+const forwardEdge: NcEdge = {
+  [entityPrimaryKeyProperty]: 'e-n1-n2',
+  type: EDGE_TYPE,
+  from: 'n1',
+  to: 'n2',
+  [entityAttributesProperty]: {},
+};
+
 const makeNodes = () => [
   {
     [entityPrimaryKeyProperty]: 'n1',
@@ -107,13 +193,15 @@ function renderInterface(
   edges: NcEdge[] = [],
   skipAnimations = false,
   nodes = makeNodes(),
+  stageCodebook: object = codebook,
+  promptIndex = 0,
 ) {
   const store = configureStore({
     reducer: { session, protocol, ui },
     preloadedState: {
       session: {
         id: 's',
-        promptIndex: 0,
+        promptIndex,
         network: {
           nodes,
           edges,
@@ -125,7 +213,7 @@ function renderInterface(
         hash: 'h',
         schemaVersion: 9,
         localization: { defaultLocale: 'en', locales: ['en'] },
-        codebook,
+        codebook: stageCodebook,
         stages: [stage],
       } as never,
     },
@@ -210,11 +298,15 @@ function renderInterface(
   const yesButton = () => screen.getByRole('radio', { name: 'Yes' });
   const noButton = () => screen.getByRole('radio', { name: 'No' });
 
+  const shell = (direction: 'forwards' | 'backwards') =>
+    navigateAsShell(handlers.values(), store, stage.prompts.length, direction);
+
   return {
     store,
     waitForFirstPair,
     runValidation,
     runNavigation,
+    shell,
     yesButton,
     noButton,
     moveForward,
@@ -222,6 +314,36 @@ function renderInterface(
 }
 
 describe('DyadCensus interface', () => {
+  it('pre-selects Yes for an undirected edge stored from the second node to the first', async () => {
+    const { store, waitForFirstPair, yesButton } = renderInterface(
+      onePromptStage,
+      [reverseEdge],
+    );
+    await waitForFirstPair();
+    await waitFor(() =>
+      expect(yesButton().getAttribute('aria-checked')).toBe('true'),
+    );
+
+    fireEvent.click(yesButton());
+    await waitFor(() =>
+      expect(yesButton().getAttribute('aria-checked')).toBe('true'),
+    );
+    expect(store.getState().session.network.edges).toEqual([reverseEdge]);
+  });
+
+  it('does not pre-select for a directed type when only the reverse edge exists', async () => {
+    const { waitForFirstPair, yesButton, noButton } = renderInterface(
+      onePromptStage,
+      [reverseEdge],
+      false,
+      makeNodes(),
+      directedCodebook,
+    );
+    await waitForFirstPair();
+    expect(yesButton().getAttribute('aria-checked')).toBe('false');
+    expect(noButton().getAttribute('aria-checked')).toBe('false');
+  });
+
   it('blocks stepping forwards on an unanswered pair but allows a direct jump', async () => {
     const { waitForFirstPair, runValidation } = renderInterface(onePromptStage);
     await waitForFirstPair();
@@ -344,5 +466,239 @@ describe('DyadCensus interface', () => {
     expect(await runValidation('forwards')).toBe(true);
     // Skips the remaining prompts as well as this one.
     expect(await runNavigation('forwards')).toEqual(['FORCE']);
+  });
+});
+
+describe('DyadCensus with a directed edge type', () => {
+  const directed = (edges: NcEdge[] = []) =>
+    renderInterface(onePromptStage, edges, true, makeNodes(), directedCodebook);
+
+  it('asks each pair in both directions, back to back', async () => {
+    const { waitForFirstPair, runNavigation, yesButton } = directed();
+    await waitForFirstPair();
+    expect(screen.getByText(/^From .+ to .+$/)).toBeTruthy();
+
+    fireEvent.click(yesButton());
+    expect(await runNavigation('forwards')).toEqual(['MOVED_WITHIN_STAGE']);
+    await waitFor(() =>
+      expect(yesButton().getAttribute('aria-checked')).toBe('false'),
+    );
+    fireEvent.click(yesButton());
+    // The second direction was the last step.
+    expect(await runNavigation('forwards')).toEqual([true]);
+  });
+
+  it("answering No to the second direction leaves the first direction's edge", async () => {
+    const { store, waitForFirstPair, runNavigation, yesButton, noButton } =
+      directed();
+    await waitForFirstPair();
+
+    fireEvent.click(yesButton());
+    await runNavigation('forwards');
+    await waitFor(() =>
+      expect(noButton().getAttribute('aria-checked')).toBe('false'),
+    );
+    fireEvent.click(noButton());
+
+    await waitFor(() =>
+      expect(store.getState().session.stageMetadata?.[0]).toContainEqual([
+        0,
+        'n2',
+        'n1',
+        false,
+      ]),
+    );
+    const edges = store.getState().session.network.edges;
+    expect(edges.map(({ from, to }) => [from, to])).toEqual([['n1', 'n2']]);
+    expect(store.getState().session.stageMetadata?.[0]).toContainEqual([
+      0,
+      'n1',
+      'n2',
+      true,
+    ]);
+  });
+
+  it("going back from the second direction shows the first direction's own answer", async () => {
+    const { store, waitForFirstPair, runNavigation, yesButton, noButton } =
+      directed();
+    await waitForFirstPair();
+
+    fireEvent.click(noButton());
+    await runNavigation('forwards');
+    await waitFor(() =>
+      expect(yesButton().getAttribute('aria-checked')).toBe('false'),
+    );
+    fireEvent.click(yesButton());
+
+    expect(await runNavigation('backwards')).toEqual(['MOVED_WITHIN_STAGE']);
+    await waitFor(() =>
+      expect(noButton().getAttribute('aria-checked')).toBe('true'),
+    );
+    expect(yesButton().getAttribute('aria-checked')).toBe('false');
+    // Each direction keeps its own record.
+    expect(store.getState().session.stageMetadata?.[0]).toEqual([
+      [0, 'n1', 'n2', false],
+      [0, 'n2', 'n1', true],
+    ]);
+  });
+
+  it('an existing direction shows as answered yes', async () => {
+    const { waitForFirstPair, runNavigation, yesButton, noButton } = directed([
+      forwardEdge,
+    ]);
+    await waitForFirstPair();
+    expect(yesButton().getAttribute('aria-checked')).toBe('true');
+
+    await runNavigation('forwards');
+    await waitFor(() =>
+      expect(yesButton().getAttribute('aria-checked')).toBe('false'),
+    );
+    expect(noButton().getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('a direction the rules forbid is skipped', async () => {
+    const nodes = [
+      {
+        [entityPrimaryKeyProperty]: 'v1',
+        type: VENUE_TYPE,
+        [entityAttributesProperty]: {},
+      },
+      {
+        [entityPrimaryKeyProperty]: 'n1',
+        type: NODE_TYPE,
+        [entityAttributesProperty]: {},
+      },
+      {
+        [entityPrimaryKeyProperty]: 'n2',
+        type: NODE_TYPE,
+        [entityAttributesProperty]: {},
+      },
+    ];
+    const { store, waitForFirstPair, runNavigation, noButton } =
+      renderInterface(twoTypeStage, [], true, nodes, visitsCodebook);
+    await waitForFirstPair();
+
+    // Only person to venue is asked: n1 to v1, then n2 to v1, and never a
+    // venue to a person or a person to a person.
+    fireEvent.click(noButton());
+    expect(await runNavigation('forwards')).toEqual(['MOVED_WITHIN_STAGE']);
+    await waitFor(() =>
+      expect(noButton().getAttribute('aria-checked')).toBe('false'),
+    );
+    fireEvent.click(noButton());
+    expect(await runNavigation('forwards')).toEqual([true]);
+    expect(store.getState().session.stageMetadata?.[0]).toEqual([
+      [0, 'n1', 'v1', false],
+      [0, 'n2', 'v1', false],
+    ]);
+  });
+});
+
+// Nobody has named a venue, so a Visits prompt has nothing to ask.
+describe('DyadCensus with a prompt that has nothing to ask', () => {
+  const people = [
+    ...makeNodes(),
+    {
+      [entityPrimaryKeyProperty]: 'n3',
+      type: NODE_TYPE,
+      [entityAttributesProperty]: {},
+    },
+  ];
+  it('passes a prompt with nothing to ask in both directions', async () => {
+    const { store, waitForFirstPair, shell, yesButton, noButton } =
+      renderInterface(
+        censusStage([EDGE_TYPE, VISITS_TYPE, EDGE_TYPE]),
+        [],
+        true,
+        people,
+        knowsAndVisitsCodebook,
+      );
+    // Answers the pair on screen, then waits for the next pair to show
+    // unanswered when the stage stays on the same prompt.
+    const answerAndGoOn = async (button: () => HTMLElement) => {
+      const before = store.getState().session.promptIndex;
+      fireEvent.click(button());
+      const where = await shell('forwards');
+      if (typeof where === 'object' && where.promptIndex === before) {
+        await waitFor(() =>
+          expect(noButton().getAttribute('aria-checked')).toBe('false'),
+        );
+      }
+      return where;
+    };
+    await waitForFirstPair();
+    expect(screen.getByText('Question 1')).toBeTruthy();
+
+    // Question 1 asks about three pairs.
+    expect(await answerAndGoOn(noButton)).toEqual({ promptIndex: 0 });
+    expect(await answerAndGoOn(noButton)).toEqual({ promptIndex: 0 });
+    expect(await answerAndGoOn(yesButton)).toEqual({ promptIndex: 2 });
+    await waitFor(() => expect(screen.getByText('Question 3')).toBeTruthy());
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+
+    // Back from the first pair of Question 3 is the last pair of Question 1,
+    // the one answered Yes.
+    expect(await shell('backwards')).toEqual({ promptIndex: 0 });
+    await waitFor(() => expect(screen.getByText('Question 1')).toBeTruthy());
+    await waitFor(() =>
+      expect(yesButton().getAttribute('aria-checked')).toBe('true'),
+    );
+
+    expect(await shell('forwards')).toEqual({ promptIndex: 2 });
+    await waitFor(() => expect(screen.getByText('Question 3')).toBeTruthy());
+    expect(await answerAndGoOn(noButton)).toEqual({ promptIndex: 2 });
+    expect(await answerAndGoOn(noButton)).toEqual({ promptIndex: 2 });
+    expect(await answerAndGoOn(noButton)).toBe('left the stage');
+
+    const metadata = store.getState().session.stageMetadata?.[0];
+    expect(
+      isDyadCensusMetadata(metadata)
+        ? new Set(metadata.map(([promptIndex]) => promptIndex))
+        : undefined,
+    ).toEqual(new Set([0, 2]));
+  });
+
+  it('opens on the first prompt that has something to ask', async () => {
+    const { store, waitForFirstPair, shell } = renderInterface(
+      censusStage([VISITS_TYPE, EDGE_TYPE]),
+      [],
+      true,
+      makeNodes(),
+      knowsAndVisitsCodebook,
+    );
+    await waitForFirstPair();
+    expect(store.getState().session.promptIndex).toBe(1);
+    expect(screen.getByText('Question 2')).toBeTruthy();
+
+    // Nothing before it has anything to ask either.
+    expect(await shell('backwards')).toBe('left the stage');
+  });
+
+  it('opening on a last prompt with nothing to ask moves back to the nearest one that has', async () => {
+    const { store, waitForFirstPair } = renderInterface(
+      censusStage([EDGE_TYPE, VISITS_TYPE]),
+      [],
+      true,
+      makeNodes(),
+      knowsAndVisitsCodebook,
+      1,
+    );
+    await waitForFirstPair();
+    expect(store.getState().session.promptIndex).toBe(0);
+    expect(screen.getByText('Question 1')).toBeTruthy();
+  });
+
+  it('leaves the stage when no later prompt has anything to ask', async () => {
+    const { waitForFirstPair, shell, noButton } = renderInterface(
+      censusStage([EDGE_TYPE, VISITS_TYPE, VISITS_TYPE]),
+      [],
+      true,
+      makeNodes(),
+      knowsAndVisitsCodebook,
+    );
+    await waitForFirstPair();
+
+    fireEvent.click(noButton());
+    expect(await shell('forwards')).toBe('left the stage');
   });
 });

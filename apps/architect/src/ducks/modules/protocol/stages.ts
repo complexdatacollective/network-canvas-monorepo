@@ -12,6 +12,10 @@ import prune from '~/utils/prune';
 
 import { commitStage } from './commitStage';
 import { deleteStage } from './deleteStage';
+import {
+  setEdgeTypeDirection,
+  setEdgeTypeDirectionInStages,
+} from './setEdgeTypeDirection';
 
 type StagesState = Stage[];
 
@@ -243,6 +247,9 @@ const stagesSlice = createSlice({
         }
 
         return state.filter((stage) => stage.id !== stageId);
+      })
+      .addCase(setEdgeTypeDirection, (state, action) => {
+        setEdgeTypeDirectionInStages(state, action.payload);
       })
       // The ONLY way a stage is created or edited. It always saves the whole
       // stage (overwrite, not merge), because a key the form no longer carries

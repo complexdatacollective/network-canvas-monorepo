@@ -7,8 +7,7 @@
   - toolbar "Presets":
     - group "Preset navigation":
       - button "Previous preset" [disabled]
-      - button "Social View" [expanded]
-      - dialog
+      - button "Social View" [disabled]
       - button "Next preset" [disabled]
   - status
   - navigation:

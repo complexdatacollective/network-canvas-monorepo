@@ -254,7 +254,7 @@ describe('findValidationContradictions — local checks', () => {
   it('ignores variables with no validation and non-numeric rule values', () => {
     expect(
       findValidationContradictions({
-        a: { name: 'layout', type: 'layout' },
+        a: { name: 'place', type: 'location' },
         b: {
           name: 'age',
           type: 'number',
@@ -3024,7 +3024,7 @@ describe('R2 — reference target type must equal the source type', () => {
       };
     };
     // Merge rather than replace: the base protocol's stages reference
-    // existing person variables (e.g. the Sociogram's layout variable), and
+    // existing person variables (e.g. the name generator form's name field), and
     // severing those references would fail the parse for unrelated reasons.
     protocol.codebook.node.person.variables = {
       ...protocol.codebook.node.person.variables,
@@ -4781,16 +4781,32 @@ describe('findValidationContradictions — Twenty-first-wave Finding 1: componen
     id: 'nc1',
     label: localized('Build the network'),
     type: 'NetworkComposer',
-    subject: { entity: 'node', type: 'person' },
-    quickAdd: 'name',
-    layoutVariable: 'layoutPosition',
+    nodes: [
+      {
+        id: testId('personEntry'),
+        subject: { entity: 'node' as const, type: 'person' },
+        label: localized('Person'),
+        quickAdd: 'name',
+        form: {
+          fields: [
+            {
+              id: 'field-1',
+              variable: 'boolA',
+              component,
+              label: localized('A?'),
+            },
+            {
+              id: 'field-2',
+              variable: 'boolB',
+              component,
+              label: localized('B?'),
+            },
+          ],
+        },
+      },
+    ],
+    layout: 'layoutPosition',
     background: { concentricCircles: 4 },
-    nodeForm: {
-      fields: [
-        { id: 'field-1', variable: 'boolA', component, label: localized('A?') },
-        { id: 'field-2', variable: 'boolB', component, label: localized('B?') },
-      ],
-    },
   });
 
   // The reviewer's exact report: componentless codebook variables, rendered
@@ -4946,32 +4962,38 @@ describe('findValidationContradictions — Twenty-first-wave Finding 1: componen
           id: 'nc1',
           label: localized('Build the network'),
           type: 'NetworkComposer',
-          subject: { entity: 'node', type: 'person' },
-          quickAdd: 'name',
-          layoutVariable: 'layoutPosition',
+          nodes: [
+            {
+              id: testId('personEntry'),
+              subject: { entity: 'node' as const, type: 'person' },
+              label: localized('Person'),
+              quickAdd: 'name',
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'boolA',
+                    component: 'Boolean',
+                    label: localized('A?'),
+                  },
+                  {
+                    id: 'field-2',
+                    variable: 'boolB',
+                    component: 'Boolean',
+                    label: localized('B?'),
+                  },
+                  {
+                    id: 'field-3',
+                    variable: 'boolC',
+                    component: 'Boolean',
+                    label: localized('C?'),
+                  },
+                ],
+              },
+            },
+          ],
+          layout: 'layoutPosition',
           background: { concentricCircles: 4 },
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'boolA',
-                component: 'Boolean',
-                label: localized('A?'),
-              },
-              {
-                id: 'field-2',
-                variable: 'boolB',
-                component: 'Boolean',
-                label: localized('B?'),
-              },
-              {
-                id: 'field-3',
-                variable: 'boolC',
-                component: 'Boolean',
-                label: localized('C?'),
-              },
-            ],
-          },
         },
       ],
     };

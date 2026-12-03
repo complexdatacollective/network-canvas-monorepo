@@ -15,6 +15,7 @@ import {
   type DynamicValueSiteContext,
   dynamicValueContextFor,
   dynamicValueRolesAt,
+  resolveSubjectValue,
   stageDynamicValueContext,
 } from '@codaco/protocol-validation';
 
@@ -24,12 +25,18 @@ import {
   useStageEditorForm,
 } from '../form/stageEditorContext.ts';
 import { useStageValue } from '../form/stageFormHooks.ts';
+import { useStableIdList } from '../sections/canvas/rowValues.ts';
+import {
+  draftCensusNodeTypes,
+  draftComposerNodeTypes,
+  draftSubjectNodeTypes,
+} from '../sections/useStageSubject.ts';
 import { stageFieldsOf } from '../stageDocument.ts';
 import {
   useProtocolContext,
   useProtocolReading,
 } from '../state/protocolContext.ts';
-import { conditionIdsNamedBy } from './conditionText.ts';
+import { type ConditionSubject, conditionIdsNamedBy } from './conditionText.ts';
 import { dynamicValueNamesUsedIn } from './dynamicValueCatalog.ts';
 
 /** Where a stage's conditions live in the stage document. */
@@ -46,24 +53,41 @@ export type DynamicValueConditions = Readonly<{
   set: (conditions: Readonly<Record<string, unknown>>) => void;
   codebook: Readonly<Codebook> | undefined;
   /**
-   * The node or edge type every entity the text is shown with is of, or
-   * undefined where it is shown with none (rules are then about the
-   * participant alone).
+   * The node or edge type every entity the text is shown with is of, the
+   * node types it can be of on a stage that shows several, or undefined
+   * where it is shown with none (rules are then about the participant alone).
    */
-  subject: Readonly<{ entity: 'node' | 'edge'; type: string }> | undefined;
+  subject: ConditionSubject;
   /** Whether a rule may compare one of the participant's attributes. */
   allowEgoRules: boolean;
 }>;
 
+/**
+ * What the stage's conditions are asked of, as the stage's check sees it:
+ * its subject, a Network Composer's node entries' types, or the node types
+ * of a census stage's prompts.
+ */
 const subjectOf = (
   value: unknown,
-): DynamicValueConditions['subject'] | undefined =>
-  isRecord(value) &&
-  (value.entity === 'node' || value.entity === 'edge') &&
-  typeof value.type === 'string' &&
-  value.type !== ''
-    ? { entity: value.entity, type: value.type }
-    : undefined;
+  nodes: unknown,
+  censusNodeTypes: readonly string[] | undefined,
+): ConditionSubject => {
+  const subject = resolveSubjectValue(value);
+  if (subject !== undefined) {
+    return subject.entity !== 'ego' && subject.type !== ''
+      ? subject
+      : undefined;
+  }
+  const types =
+    draftSubjectNodeTypes(value) ??
+    draftComposerNodeTypes(nodes) ??
+    censusNodeTypes;
+  if (types === undefined || types.length === 0) return undefined;
+  const [only] = types;
+  return types.length === 1 && only !== undefined
+    ? { entity: 'node', type: only }
+    : { entity: 'node', types };
+};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -95,12 +119,17 @@ const withValueAt = (
 
 /**
  * Inside a form that describes an entity of its own rather than the stage's
- * subject (a Network Composer connection type's form), that entity. No stage
- * text can name its type's attributes unambiguously, so its captions show what needs none: the
- * participant, today's date and, for an edge, the labels of the two nodes it
- * joins.
+ * subject (a Network Composer node entry's or connection type's form), that
+ * entity and its type, while one is chosen. A node entry's form can show its
+ * node's label and the attributes of the entry's type. No stage text can
+ * name a connection type's attributes unambiguously, so a connection form's
+ * captions show what needs none: the participant, today's date and the
+ * labels of the two nodes it joins.
  */
-export const FormOfItsOwnContext = createContext<'node' | 'edge' | null>(null);
+export const FormOfItsOwnContext = createContext<Readonly<{
+  entity: 'node' | 'edge';
+  type: string | undefined;
+}> | null>(null);
 
 /**
  * Registers the stage's conditions with the stage form, so a condition a
@@ -138,44 +167,49 @@ export type DynamicValueSiteState = Readonly<{
  * What text at one place in the open stage can show: its context (the roles
  * on screen there and their attributes) and the stage's conditions.
  *
- * A form field's caption sits in a row dialog, whose row may not be in the
- * stage yet: the row is placed where it is (found by its id) or at the end,
- * so the fields before it are the ones the participant has answered.
- * `fieldPath` is where the caption sits in that row.
+ * Text in a row dialog belongs to a row that may not be in the stage yet:
+ * the row is placed where it is (found by its id) or at the end. Placed, a
+ * form field's caption follows the fields that the participant has answered
+ * before it, and a census prompt's text shows the attributes of the node
+ * types that the prompt asks about. `fieldPath` is where a form field's
+ * caption sits in its row.
  */
 export function useDynamicValueSite(
   requested: DynamicValueSite,
   fieldPath: readonly string[] = [],
 ): DynamicValueSiteState {
   const ownEntity = useContext(FormOfItsOwnContext);
-  const ownForm = requested === 'formField' && ownEntity !== null;
+  const ownForm = requested === 'formField' ? ownEntity : null;
+  const ownEdgeForm = ownForm?.entity === 'edge';
   // A form of its own is not among the stage's rows, so its captions are
   // placed as text about the stage, with the roles its form adds.
-  const site: DynamicValueSite = ownForm ? 'stageText' : requested;
+  const site: DynamicValueSite = ownForm !== null ? 'stageText' : requested;
   const { identity, storeApi } = useStageEditorForm();
   const { codebook } = useProtocolContext();
   const codebookRead = useProtocolReading().status === 'read';
   const row = useContext(EditedRowContext);
   const subject = useStageValue('subject');
+  const nodes = useStageValue('nodes');
   // A bin stage's prompt shows the node it is placing only in select mode.
   const behaviours = useStageValue('behaviours');
+  const prompts = useStageValue('prompts');
   const rawConditions = useStageValue(CONDITIONS_PATH);
-  const listRoot =
-    site === 'formField' && row !== null ? row.listPath[0] : undefined;
+  const listRoot = row === null ? undefined : row.listPath[0];
   const listRootValue = useStageValue(listRoot);
 
   // Worked out on every render rather than memoized: the dialog's row is
   // read live (`row.read`), and which field it asks about can change without
   // anything a dependency list could see.
-  const context = (() => {
+  const placed = (() => {
     let stage: Record<string, unknown> = {
       type: identity.type,
       subject,
       behaviours,
+      prompts,
       conditions: rawConditions,
     };
     let sitePath: (string | number)[] = [];
-    if (site === 'formField' && row !== null && listRoot !== undefined) {
+    if (row !== null && listRoot !== undefined) {
       const listPath = row.listPath.map(segment);
       let list: unknown = listRootValue;
       for (const key of listPath.slice(1)) {
@@ -195,14 +229,36 @@ export function useDynamicValueSite(
         ...stage,
         [listRoot]: withValueAt(listRootValue, listPath.slice(1), fields),
       };
-      sitePath = [...listPath, index, ...fieldPath];
+      sitePath = [
+        ...listPath,
+        index,
+        ...(site === 'formField' ? fieldPath : []),
+      ];
+    }
+    return { stage, sitePath };
+  })();
+  const context = (() => {
+    const { stage, sitePath } = placed;
+    if (ownForm?.entity === 'node' && ownForm.type !== undefined) {
+      // Placed as the stage's check places it: a field of a form whose own
+      // subject is the entry's node type.
+      return dynamicValueContextFor({
+        codebook,
+        stage: {
+          ...stage,
+          nodes,
+          ownForm: { subject: { entity: 'node', type: ownForm.type } },
+        },
+        sitePath: ['ownForm', 'fields', 0, ...fieldPath],
+        site: 'formField',
+      });
     }
     const atSite = dynamicValueContextFor({ codebook, stage, sitePath, site });
-    if (!ownForm || ownEntity === null) return atSite;
+    if (ownForm === null) return atSite;
     return {
       ...atSite,
       roles: dynamicValueRolesAt({ type: identity.type }, 'formField', {
-        entity: ownEntity,
+        entity: ownForm.entity,
         isStageSubject: false,
       }),
     };
@@ -219,16 +275,34 @@ export function useDynamicValueSite(
     },
     [storeApi],
   );
+  // A census prompt being written counts among the stage's prompts, so its
+  // node types are among what the stage's conditions are asked of before it
+  // is saved.
+  const censusNodeTypes = useStableIdList(
+    draftCensusNodeTypes(identity.type, placed.stage.prompts),
+  );
   const conditions = useMemo(
     (): DynamicValueConditions => ({
       values: isRecord(rawConditions) ? rawConditions : {},
       set: setConditions,
       codebook,
-      // A form of its own describes its own entity, not the stage's.
-      subject: ownForm ? undefined : subjectOf(subject),
+      // A connection type's form describes its own edge, of which the
+      // stage's conditions know nothing; a node entry's form describes one
+      // of the stage's nodes.
+      subject: ownEdgeForm
+        ? undefined
+        : subjectOf(subject, nodes, censusNodeTypes),
       allowEgoRules: true,
     }),
-    [rawConditions, setConditions, codebook, ownForm, subject],
+    [
+      rawConditions,
+      setConditions,
+      codebook,
+      ownEdgeForm,
+      subject,
+      nodes,
+      censusNodeTypes,
+    ],
   );
 
   return { context, conditions, codebookRead };
@@ -248,7 +322,12 @@ export function useStageDynamicValues(): Readonly<{
   const { identity } = useStageEditorForm();
   const { codebook } = useProtocolContext();
   const subject = useStageValue('subject');
+  // A Network Composer's node entries: their forms add the node they ask about.
+  const nodes = useStageValue('nodes');
   const behaviours = useStageValue('behaviours');
+  // A census stage's prompts: the nodes that its text is about are of their
+  // node types.
+  const prompts = useStageValue('prompts');
   const rawConditions = useStageValue(CONDITIONS_PATH);
   return useMemo(
     () => ({
@@ -257,18 +336,32 @@ export function useStageDynamicValues(): Readonly<{
         stage: {
           type: identity.type,
           subject,
+          nodes,
           behaviours,
+          prompts,
           conditions: rawConditions,
         },
       }),
       conditions: {
         values: isRecord(rawConditions) ? rawConditions : {},
         codebook,
-        subject: subjectOf(subject),
+        subject: subjectOf(
+          subject,
+          nodes,
+          draftCensusNodeTypes(identity.type, prompts),
+        ),
         allowEgoRules: true,
       },
     }),
-    [identity.type, subject, behaviours, codebook, rawConditions],
+    [
+      identity.type,
+      subject,
+      nodes,
+      behaviours,
+      prompts,
+      codebook,
+      rawConditions,
+    ],
   );
 }
 

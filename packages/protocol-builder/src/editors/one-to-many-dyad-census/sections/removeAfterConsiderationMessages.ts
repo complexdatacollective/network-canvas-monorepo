@@ -1,39 +1,36 @@
 import { defineMessages } from '@codaco/app-i18n/messages';
 
 /**
- * The words for a One-to-Many Dyad Census's one behaviour: whether a person
- * the participant has been asked about stays in the list. The stage editor
- * and the printable protocol summary both name it.
+ * The words for a One-to-Many Dyad Census prompt's removal setting, which
+ * decides whether a pair of nodes that comes up twice is asked about once or
+ * twice. The prompt dialog and the printable protocol summary both name it.
  */
 export const removeAfterConsiderationMessages = defineMessages({
-  title: {
-    id: 'protocolBuilder.removeAfterConsideration.title',
-    defaultMessage: 'Node availability',
-    description:
-      'Names this section of the stage editor, in the editor’s outline and to assistive technology. A node is one member of the network the participant is building; this section decides whether one they have already been asked about stays available to be asked about again.',
-  },
-  description: {
-    id: 'protocolBuilder.removeAfterConsideration.description',
-    defaultMessage:
-      'Choose whether a focal node remains available after it has been considered.',
-    description: 'Description of the section named above.',
-  },
   fieldLabel: {
-    id: 'protocolBuilder.removeAfterConsideration.fieldLabel',
-    defaultMessage: 'Removal behavior',
+    id: 'protocolBuilder.removeAfterConsideration.repeatedPairsLabel',
+    defaultMessage: 'Repeated pairs',
     description:
-      'Label of the two-answer control that decides what becomes of a person the participant has already been asked about.',
+      'Label of the two-answer control in the One-to-Many Dyad Census prompt dialog that decides whether the participant is asked about a pair of nodes once or twice, and the name of the same setting in the printable protocol summary. A pair comes up twice when each of its two nodes can be the node that is shown and can also be listed.',
+  },
+  hint: {
+    id: 'protocolBuilder.removeAfterConsideration.repeatedPairsHint',
+    defaultMessage:
+      'With these settings, each pair of nodes comes up twice: once when the first node of the pair is shown, and again when the second node is shown.',
+    description:
+      'Guidance under the control that decides whether a pair of nodes is asked about once or twice, in the One-to-Many Dyad Census prompt dialog. Read by the researcher designing the stage. The control is shown only when the edge type is undirected and the same node types can be shown and listed.',
   },
   removeLabel: {
-    id: 'protocolBuilder.removeAfterConsideration.removeLabel',
-    defaultMessage: 'Remove them from the list',
+    id: 'protocolBuilder.removeAfterConsideration.askOnceLabel',
+    defaultMessage:
+      'Ask about each pair once. A node that has been shown is no longer listed.',
     description:
-      'The answer that takes a person out of the list the participant chooses from once they have been asked about.',
+      'The answer that asks about each pair of nodes once: after a node has been shown, it is removed from the list that the participant selects from.',
   },
   keepLabel: {
-    id: 'protocolBuilder.removeAfterConsideration.keepLabel',
-    defaultMessage: 'Keep them in the list',
+    id: 'protocolBuilder.removeAfterConsideration.askTwiceLabel',
+    defaultMessage:
+      'Ask about each pair twice. The answers that the participant gave earlier are already selected.',
     description:
-      'The answer that leaves a person in the list the participant chooses from after they have been asked about, so an answer can be revisited.',
+      'The answer that asks about each pair of nodes twice: a node that has been shown stays in the list, and when the pair comes up again, the participant sees the answer that they gave the first time.',
   },
 });

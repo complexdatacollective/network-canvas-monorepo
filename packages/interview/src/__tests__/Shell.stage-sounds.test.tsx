@@ -82,13 +82,13 @@ const oneToManyCensus = {
   id: testId('one-to-many'),
   type: 'OneToManyDyadCensus',
   label: { en: 'Who knows whom' },
-  subject: { entity: 'node', type: PERSON },
-  behaviours: { removeAfterConsideration: false },
   prompts: [
     {
       id: testId('otm-p1'),
       text: { en: 'Who do they know?' },
       createEdge: KNOWS,
+      focalTypes: [PERSON],
+      listedTypes: [PERSON],
     },
   ],
 };
@@ -97,12 +97,12 @@ const dyadCensus = {
   id: testId('dyad'),
   type: 'DyadCensus',
   label: { en: 'Pairs' },
-  subject: { entity: 'node', type: PERSON },
   prompts: [
     {
       id: testId('dyad-p1'),
       text: { en: 'Do they know each other?' },
       createEdge: KNOWS,
+      nodeTypes: [PERSON],
     },
   ],
 };
@@ -111,14 +111,14 @@ const sociogram = {
   id: testId('sociogram'),
   type: 'Sociogram',
   label: { en: 'Place people' },
-  subject: { entity: 'node', type: PERSON },
+  subject: { entity: 'node', types: [PERSON] },
+  layout: LAYOUT,
   background: { concentricCircles: 4 },
   prompts: [
     {
       id: testId('socio-p1'),
       text: { en: 'Place the people' },
-      layout: { layoutVariable: LAYOUT },
-      edges: { create: KNOWS, display: [KNOWS] },
+      edges: { display: [KNOWS] },
     },
   ],
 };
@@ -134,7 +134,7 @@ const nameGenerator = {
   id: testId('name-generator'),
   type: 'NameGeneratorQuickAdd',
   label: { en: 'Name people' },
-  subject: { entity: 'node', type: PERSON },
+  subject: { entity: 'node', types: [PERSON] },
   quickAdd: asEntityAttributeReference(NAME),
   addNamePlaceholder: { en: 'Type a name, then press Enter' },
   panels: [
@@ -183,7 +183,7 @@ const ordinalBin = {
   id: testId('ordinal'),
   type: 'OrdinalBin',
   label: { en: 'Rank people' },
-  subject: { entity: 'node', type: PERSON },
+  subject: { entity: 'node', types: [PERSON] },
   prompts: [
     {
       id: testId('ord-p1'),
@@ -198,7 +198,7 @@ const categoricalBin = {
   id: testId('categorical'),
   type: 'CategoricalBin',
   label: { en: 'Group people' },
-  subject: { entity: 'node', type: PERSON },
+  subject: { entity: 'node', types: [PERSON] },
   prompts: [
     {
       id: testId('cat-p1'),
@@ -269,6 +269,7 @@ function payloadWith(
       schemaVersion: 9,
       localization: { defaultLocale: 'en', locales: ['en'] },
       codebook: {
+        layouts: { [LAYOUT]: { name: 'layout' } },
         ego: {
           variables: {
             [NICKNAME]: {
@@ -303,7 +304,6 @@ function payloadWith(
             shape: { default: 'circle' },
             variables: {
               [NAME]: { name: 'name', type: 'text' },
-              [LAYOUT]: { name: 'layout', type: 'layout' },
               [RANK]: {
                 name: 'rank',
                 type: 'ordinal',

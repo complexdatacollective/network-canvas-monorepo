@@ -1,0 +1,16 @@
+- main:
+  - application "Placement area":
+    - button "Ash"
+    - button "Cafe"
+  - button "0 unplaced Expand drawer"
+  - text: Drop here to remove
+  - button "Hide instructions" [expanded]
+  - status:
+    - heading "Tap the people you trust and the places you like best." [level=4]
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

@@ -21,7 +21,7 @@ type ProtocolStage = {
   label?: Partial<Record<string, string>>;
   filter?: unknown;
   form?: Fields;
-  nodeForm?: Fields;
+  nodes?: { form?: Fields }[];
   convexHullVariable?: string;
   prompts?: { highlight?: unknown; edges?: { create?: string } }[];
   presets?: unknown[];
@@ -131,7 +131,8 @@ const costOf = (s: ProtocolStage, n: number): Omit<StageCost, 'label'> => {
       );
       // putting each person in a group is one more answer about them
       const perPerson =
-        (s.nodeForm?.fields?.length ?? 0) + (s.convexHullVariable ? 1 : 0);
+        (s.nodes?.[0]?.form?.fields?.length ?? 0) +
+        (s.convexHullVariable ? 1 : 0);
       screens += 1;
       itemsPerPerson += perPerson;
       answers += n * (1 + perPerson) + tieAnswers;

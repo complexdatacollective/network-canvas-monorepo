@@ -1,7 +1,7 @@
 'use client';
 
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useEffectEvent, useId, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 
 import { AppMessage } from '@codaco/app-i18n/react';
@@ -10,33 +10,39 @@ import { messages as validationMessages } from '@codaco/fresco-ui/form/validatio
 import { useShouldSkipAnimations } from '@codaco/fresco-ui/hooks/useSafeAnimate';
 import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
 import { springs } from '@codaco/fresco-ui/motion';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   type DyadCensusMetadataItem,
   entityAttributesProperty,
   entityPrimaryKeyProperty,
 } from '@codaco/shared-consts';
+import { findEdge } from '@codaco/shared-consts/edge-identity';
 
 import { useTrack } from '../../analytics/useTrack';
 import Pair from '../../components/Pair';
 import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
-import { DynamicValueEntity } from '../../dynamicValues/DynamicValueScope';
+import {
+  DynamicValueEntity,
+  useCensusPromptValues,
+} from '../../dynamicValues/DynamicValueScope';
 import { useValuesUntilExit } from '../../dynamicValues/useValuesUntilExit';
 import useBeforeNext from '../../hooks/useBeforeNext';
+import useCensusPromptNavigation from '../../hooks/useCensusPromptNavigation';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import useStageValidation from '../../hooks/useStageValidation';
-import { getNodePairs } from '../../selectors/dyad-census';
+import { countCensusSteps, getCensusSteps } from '../../selectors/dyad-census';
 import {
   getEdgeColorForType,
   getNetworkEdges,
   getNetworkNodesForType,
   getStageMetadata,
 } from '../../selectors/session';
+import { getCodebook } from '../../store/modules/protocol';
 import {
   addEdge,
   deleteEdge,
-  edgeExists,
   updateStageMetadata,
 } from '../../store/modules/session';
 import { useAppDispatch } from '../../store/store';
@@ -75,17 +81,26 @@ export default function DyadCensus(props: DyadCensusProps) {
   const [isForwards, setIsForwards] = useState(true);
   const [pairIndex, setPairIndex] = useState(0);
 
-  const {
-    promptIndex,
-    prompt: { createEdge },
-  } = usePrompts<(typeof stage.prompts)[number]>();
+  const { promptIndex, prompt } = usePrompts<(typeof stage.prompts)[number]>();
+  const { createEdge } = prompt;
 
   const nodes = useStageSelector(getNetworkNodesForType);
   const edges = useStageSelector(getNetworkEdges);
   const edgeColor = useSelector(getEdgeColorForType(createEdge));
+  const codebook = useSelector(getCodebook);
   const stageMetadata = useStageSelector(getStageMetadata);
-  const pairs = useStageSelector(getNodePairs);
+  const directed = isDirectedEdgeType(codebook, createEdge);
+  const pairs = useMemo(
+    () => getCensusSteps(codebook, prompt, nodes),
+    [codebook, prompt, nodes],
+  );
   const hasPairs = pairs.length > 0;
+  const { leavePrompt, shownPromptIndices } = useCensusPromptNavigation(
+    stage.prompts,
+    nodes,
+    countCensusSteps,
+  );
+  const promptValues = useCensusPromptValues(stage, prompt);
 
   const pair =
     pairIndex >= 0 && pairIndex < pairs.length
@@ -97,9 +112,15 @@ export default function DyadCensus(props: DyadCensusProps) {
   // graph (keyed by {from,to,type}), so a sibling prompt sharing this
   // createEdge type may have already created it.
   const existingEdgeId =
-    (pair && edgeExists(edges, pair[0], pair[1], createEdge)) ?? false;
+    (pair &&
+      findEdge(
+        edges,
+        { from: pair[0], to: pair[1], type: createEdge },
+        directed,
+      )?.[entityPrimaryKeyProperty]) ??
+    false;
   const metadataResponse = pair
-    ? getStageMetadataResponse(stageMetadata, promptIndex, pair)
+    ? getStageMetadataResponse(stageMetadata, promptIndex, pair, directed)
     : { exists: false, value: undefined };
 
   // What to DISPLAY reflects the shared graph (the single source of truth): if
@@ -134,12 +155,15 @@ export default function DyadCensus(props: DyadCensusProps) {
     setIsChanged(false);
   }
 
+  // Keyed on the ids, as a filtered network gives the same pair a new array
+  // whenever an answer changes it.
   const track = useTrack();
+  const [pairFrom, pairTo] = pair ?? [];
   useEffect(() => {
-    if (pair) {
-      track('pair_shown', { node_a_id: pair[0], node_b_id: pair[1] });
+    if (pairFrom !== undefined && pairTo !== undefined) {
+      track('pair_shown', { node_a_id: pairFrom, node_b_id: pairTo });
     }
-  }, [pair, track]);
+  }, [pairFrom, pairTo, track]);
 
   // Validation
   useStageValidation({
@@ -167,19 +191,13 @@ export default function DyadCensus(props: DyadCensusProps) {
     if (direction === 'forwards') {
       setIsForwards(true);
 
-      // Nothing to ask about: leave the stage, skipping any further prompts.
-      if (!hasPairs) {
-        return 'FORCE';
+      if (pairIndex < pairs.length - 1) {
+        setPairIndex((i) => i + 1);
+        return 'MOVED_WITHIN_STAGE';
       }
 
-      const isLastPair = pairIndex === pairs.length - 1;
-      if (isLastPair) {
-        setPairIndex(0);
-        return true;
-      }
-
-      setPairIndex((i) => i + 1);
-      return 'MOVED_WITHIN_STAGE';
+      setPairIndex(0);
+      return leavePrompt('forwards');
     }
 
     if (direction === 'backwards') {
@@ -190,14 +208,10 @@ export default function DyadCensus(props: DyadCensusProps) {
         return 'MOVED_WITHIN_STAGE';
       }
 
-      // pairIndex === 0: step back to the previous prompt's last pair, or
-      // leave the stage from the first prompt.
-      if (promptIndex === 0) {
-        return true;
-      }
-
-      setPairIndex(pairs.length - 1);
-      return true;
+      // Back to the previous prompt's last pair.
+      return leavePrompt('backwards', (steps) =>
+        setPairIndex(Math.max(0, steps - 1)),
+      );
     }
 
     return false;
@@ -253,7 +267,9 @@ export default function DyadCensus(props: DyadCensusProps) {
       // Record a per-prompt positive answer so this prompt is independently
       // answered, symmetric with the 'No' path below.
       const existingMetadata = isDyadCensusMetadata(stageMetadata)
-        ? stageMetadata.filter((item) => !matchEntry(promptIndex, pair)(item))
+        ? stageMetadata.filter(
+            (item) => !matchEntry(promptIndex, pair, directed)(item),
+          )
         : [];
 
       const entry: DyadCensusMetadataItem = [
@@ -277,7 +293,9 @@ export default function DyadCensus(props: DyadCensusProps) {
     }
 
     const existingMetadata = isDyadCensusMetadata(stageMetadata)
-      ? stageMetadata.filter((item) => !matchEntry(promptIndex, pair)(item))
+      ? stageMetadata.filter(
+          (item) => !matchEntry(promptIndex, pair, directed)(item),
+        )
       : [];
 
     const entry: DyadCensusMetadataItem = [
@@ -298,6 +316,7 @@ export default function DyadCensus(props: DyadCensusProps) {
   const fromLabel = useNodeLabel(fromNode);
   const toLabel = useNodeLabel(toNode);
   const pairOnScreen = useValuesUntilExit(`${promptIndex}_${pairIndex}`, {
+    ...promptValues,
     attributes: {
       dyadSource: fromNode?.[entityAttributesProperty],
       dyadTarget: toNode?.[entityAttributesProperty],
@@ -341,6 +360,7 @@ export default function DyadCensus(props: DyadCensusProps) {
                   hasEdge={displayedEdge}
                   animateForwards={isForwards}
                   labelId={pairLabelId}
+                  direction={directed ? 'forward' : undefined}
                 />
               </AnimatePresence>
             </motion.div>
@@ -351,7 +371,10 @@ export default function DyadCensus(props: DyadCensusProps) {
               initial="initial"
               animate="animate"
             >
-              <Prompts id={promptLabelId} />
+              <Prompts
+                id={promptLabelId}
+                shownPromptIndices={shownPromptIndices}
+              />
               <AnimatePresence mode="wait">
                 <motion.div
                   key={`${promptIndex}_${pairIndex}_choice`}

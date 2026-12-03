@@ -19,7 +19,7 @@ import path from 'node:path';
 import { unzipSync } from 'fflate';
 
 import { runPipelineWithData } from '@codaco/interviewer/src/lib/export/exportPipelineRunner.ts';
-import { hashProtocol } from '@codaco/protocol-validation';
+import { getLayoutUsage, hashProtocol } from '@codaco/protocol-validation';
 
 import { prepareProtocol } from '../src/prepareProtocol.ts';
 import {
@@ -77,6 +77,12 @@ const run = await runPipelineWithData({
         hash,
         name: protocol.name ?? name,
         codebook: protocol.codebook,
+        layoutNodeTypes: Object.fromEntries(
+          Object.entries(getLayoutUsage(protocol)).map(([layoutId, usage]) => [
+            layoutId,
+            usage.nodeTypes,
+          ]),
+        ),
       },
     },
   },

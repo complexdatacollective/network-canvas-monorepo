@@ -29,7 +29,10 @@ import {
   SectionsLocked,
 } from '@codaco/protocol-builder-core/contract/errors';
 import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schemas';
-import { createEntityTypeId } from '@codaco/protocol-validation';
+import {
+  createEntityTypeId,
+  createVariableId,
+} from '@codaco/protocol-validation';
 import {
   sectionId as makeSectionId,
   parseSectionId,
@@ -48,13 +51,16 @@ import {
   authorizeCaller,
   create,
   deleteEntityType,
+  deleteLayout,
   deleteStage,
   deleteVariable,
   headSection,
   listSectionIds,
   readSection,
   releaseLock,
+  setEdgeTypeDirection,
   submit,
+  type CreatableSectionKind,
   type ProtocolBuilderSession,
   type RefactorOutcome,
 } from './host.ts';
@@ -78,6 +84,17 @@ import {
 } from './session.ts';
 import type { WriteOperation, WriteReceipt } from './writeReceipts.ts';
 import { readWriteReceipt } from './writeReceipts.ts';
+
+/**
+ * A layout's id is a variable id, since layouts and attributes share one
+ * namespace; an entity type's is a type id.
+ */
+const mintIdFor = (kind: CreatableSectionKind): (() => string) =>
+  kind === 'stage'
+    ? randomUUID
+    : kind === 'codebookLayout'
+      ? createVariableId
+      : createEntityTypeId;
 
 /**
  * How long an open watch goes on delivering to a caller removed from the team
@@ -131,11 +148,27 @@ const applied = (outcome: RefactorOutcome | undefined) => {
   if (outcome.status === 'referenced') {
     return Effect.fail(new ReferencesRemain({ remaining: outcome.remaining }));
   }
+  if (outcome.status === 'invalidShape') {
+    return Effect.die(
+      new Error('a refactor that writes nothing it was given refused a shape'),
+    );
+  }
   return Effect.succeed({
     revision: outcome.revision,
     changedSections: outcome.changedSections,
   });
 };
+
+/** `applied`, for the one refactor that also writes properties it was given. */
+const appliedWithProperties = (outcome: RefactorOutcome | undefined) =>
+  outcome?.status === 'invalidShape'
+    ? Effect.fail(
+        new InvalidShape({
+          sectionId: outcome.sectionId,
+          issues: outcome.issues,
+        }),
+      )
+    : applied(outcome);
 
 const onTheWire = (entry: LoggedProtocolEvent): ProtocolEvent =>
   entry.cursor === undefined || entry.event.type === 'presence'
@@ -568,7 +601,7 @@ export const ProtocolBuilderHandlers: Layer.Layer<
                       promoted: planned.data.promoted,
                       staged: promote,
                     }),
-                mintId: kind === 'stage' ? randomUUID : createEntityTypeId,
+                mintId: mintIdFor(kind),
               }),
             );
             yield* events.publish(session, result.events);
@@ -614,14 +647,16 @@ export const ProtocolBuilderHandlers: Layer.Layer<
       }) {
         const session = yield* openSession(protocolId);
         const ref = parseSectionId(sectionId);
-        if (ref.kind !== 'stage') {
+        if (ref.kind !== 'stage' && ref.kind !== 'codebookLayout') {
           return yield* new SectionNotFound({ sectionId });
         }
         return yield* Effect.uninterruptible(
           Effect.gen(function* () {
             const result = yield* command(
               protocolId,
-              deleteStage(session, ref.stageId),
+              ref.kind === 'stage'
+                ? deleteStage(session, ref.stageId)
+                : deleteLayout(session, ref.layoutId),
             );
             yield* events.publish(session, result.events);
             const outcome = result.outcome;
@@ -635,6 +670,11 @@ export const ProtocolBuilderHandlers: Layer.Layer<
               return yield* new ReferencesRemain({
                 remaining: outcome.remaining,
               });
+            }
+            if (outcome.status === 'invalidShape') {
+              return yield* Effect.die(
+                new Error('a deletion writes nothing it was given'),
+              );
             }
             return {
               revision: outcome.revision,
@@ -671,6 +711,28 @@ export const ProtocolBuilderHandlers: Layer.Layer<
           ),
         );
         return yield* applied(result.outcome);
+      }),
+
+      RefactorSetEdgeTypeDirection: Effect.fn(
+        'protocolBuilder.RefactorSetEdgeTypeDirection',
+      )(function* (input) {
+        const { protocolId, properties, ...change } = input;
+        const session = yield* openSession(protocolId);
+        const result = yield* Effect.uninterruptible(
+          Effect.tap(
+            command(
+              protocolId,
+              setEdgeTypeDirection(session, {
+                ...change,
+                ...(properties === undefined
+                  ? {}
+                  : { properties: Redacted.value(properties) }),
+              }),
+            ),
+            (committed) => events.publish(session, committed.events),
+          ),
+        );
+        return yield* appliedWithProperties(result.outcome);
       }),
 
       ResourcesList: Effect.fn('protocolBuilder.ResourcesList')(function* ({

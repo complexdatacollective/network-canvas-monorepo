@@ -4,6 +4,7 @@ import { enIntl as intl, readMessage } from '../../testing/i18n.ts';
 import { testId } from '../../testing/testId.ts';
 import {
   exportColumnRefusals,
+  layoutNameRefusal,
   type ScopedVariable,
   type VariableNameScope,
   variableNameRefusal,
@@ -19,7 +20,8 @@ import {
 const scopeOf = (
   variables: readonly ScopedVariable[],
   entity: VariableNameScope['entity'] = 'node',
-): VariableNameScope => ({ entity, variables });
+  layouts: VariableNameScope['layouts'] = [],
+): VariableNameScope => ({ entity, variables, layouts });
 
 const SCOPE = scopeOf([
   { id: 'v-age', name: 'age', type: 'number' },
@@ -159,14 +161,9 @@ describe('the rule for an attribute name', () => {
       );
     });
 
-    it('judges a new name as one column, unless it says what it will be', () => {
+    it('judges a new name as one column', () => {
       const scope = scopeOf([{ id: 'v-x', name: 'pos_x', type: 'text' }]);
       expect(variableNameRefusal('pos', { intl, scope })).toBe(undefined);
-      expect(
-        variableNameRefusal('pos', { intl, scope, type: 'layout' }),
-      ).toMatch(
-        /A layout attribute named “pos” would be exported to a column called “pos_x”/,
-      );
     });
 
     it('judges a rename as the attribute it renames, options and all', () => {
@@ -197,16 +194,21 @@ const CLOSE = testId('option/closeness/1');
 describe('the attributes of one type as the rule reads them', () => {
   it('carries each attribute with its record id and the parts its columns depend on', () => {
     expect(
-      variableNameScope('edge', {
-        'v-a': {
-          name: 'closeness',
-          type: 'ordinal',
-          options: [{ id: CLOSE, label: { en: 'Close' }, value: 1 }],
+      variableNameScope(
+        'edge',
+        {
+          'v-a': {
+            name: 'closeness',
+            type: 'ordinal',
+            options: [{ id: CLOSE, label: { en: 'Close' }, value: 1 }],
+          },
+          'v-b': { name: 'note', type: 'text' },
         },
-        'v-b': { name: 'note', type: 'text' },
-      }),
+        { 'l-seating': { name: 'seating' } },
+      ),
     ).toEqual({
       entity: 'edge',
+      layouts: [],
       variables: [
         {
           id: 'v-a',
@@ -218,17 +220,103 @@ describe('the attributes of one type as the rule reads them', () => {
       ],
     });
   });
+
+  it('carries the codebook layouts for a node type', () => {
+    expect(
+      variableNameScope('node', {}, { 'l-seating': { name: 'seating' } }),
+    ).toEqual({
+      entity: 'node',
+      variables: [],
+      layouts: [{ name: 'seating' }],
+    });
+  });
+});
+
+describe('the rule for a node attribute name beside the codebook layouts', () => {
+  const scope = scopeOf(
+    [{ id: 'v-age', name: 'age', type: 'number' }],
+    'node',
+    [{ name: 'seating' }],
+  );
+
+  it('refuses a node variable named like a layout', () => {
+    expect(variableNameRefusal('Seating', { intl, scope })).toBe(
+      'the codebook already has a layout called that',
+    );
+    // A layout gives no edge or ego attribute a column, nor takes its name.
+    expect(
+      variableNameRefusal('seating', {
+        intl,
+        scope: variableNameScope(
+          'edge',
+          {},
+          { 'l-seating': { name: 'seating' } },
+        ),
+      }),
+    ).toBe(undefined);
+  });
+
+  it('refuses a node variable whose export column equals a layout\u2019s', () => {
+    expect(variableNameRefusal('seating_x', { intl, scope })).toBe(
+      'The export already has a column called “seating_x” for the positions in the layout “seating”. Choose a different name.',
+    );
+    expect(variableNameRefusal('seating x', { intl, scope })).toBe(
+      'In the export, the name “seating x” and the position column “seating_X” of the layout “seating” would become the same column, “seating_x”. Choose a different name.',
+    );
+    expect(variableNameRefusal('seating_z', { intl, scope })).toBe(undefined);
+  });
+
+  it('refuses an option whose column equals a layout\u2019s, for a node attribute only', () => {
+    const optionOf = (entity: 'node' | 'edge', layout: string) =>
+      exportColumnRefusals({
+        entity,
+        candidate: {
+          name: 'seat',
+          type: 'categorical',
+          options: [{ value: 'ing_x' }],
+        },
+        siblings: [],
+        layouts: [{ name: layout }],
+      }).map(({ message }) => readMessage(message));
+
+    expect(optionOf('node', 'seat_ing')).toEqual([
+      'Option “ing_x” of “seat” would be exported to a column called “seat_ing_x”, but the export already has a column called “seat_ing_x” for the positions in the layout “seat_ing”. Change the option value or the attribute name.',
+    ]);
+    expect(optionOf('node', 'seating')).toEqual([]);
+    expect(optionOf('edge', 'seat_ing')).toEqual([]);
+  });
+
+  // GraphML writes a space in a column as an underscore, so these meet a
+  // layout's position column only as written.
+  it('says which of the attribute\u2019s columns meets a layout\u2019s once written, for a node attribute only', () => {
+    const refusalsOf = (
+      entity: 'node' | 'edge',
+      candidate: Parameters<typeof exportColumnRefusals>[0]['candidate'],
+      layout: string,
+    ) =>
+      exportColumnRefusals({
+        entity,
+        candidate,
+        siblings: [],
+        layouts: [{ name: layout }],
+      }).map(({ message }) => readMessage(message));
+    const option = {
+      name: 'a b',
+      type: 'categorical',
+      options: [{ value: 'c_x' }],
+    } as const;
+
+    expect(refusalsOf('node', option, 'a_b_c')).toEqual([
+      'In the export, the column “a b_c_x” for option “c_x” of “a b” and the position column “a_b_c_X” of the layout “a_b_c” would become the same column, “a_b_c_x”. Change the option value or the attribute name.',
+    ]);
+    expect(refusalsOf('edge', option, 'a_b_c')).toEqual([]);
+  });
 });
 
 /**
  * Every direction two export columns can meet in, asked of the rule directly:
  * what the attribute being saved writes against what another attribute — or the
  * export itself — already writes.
- *
- * Two layout attributes cannot meet as the same text, and nor can a layout
- * attribute and a built-in column: no position suffix ends the way another one
- * does, and no built-in column ends in one. Those sentences exist so the lookup
- * is total.
  */
 describe('the export columns an attribute would write', () => {
   const refusals = (
@@ -236,7 +324,7 @@ describe('the export columns an attribute would write', () => {
     siblings: Parameters<typeof exportColumnRefusals>[0]['siblings'],
     entity: 'ego' | 'node' | 'edge' = 'node',
   ) =>
-    exportColumnRefusals({ entity, candidate, siblings }).map(
+    exportColumnRefusals({ entity, candidate, siblings, layouts: [] }).map(
       ({ origin, message }) => ({
         origin: origin.kind,
         text: readMessage(message),
@@ -265,27 +353,6 @@ describe('the export columns an attribute would write', () => {
     ]);
   });
 
-  it('refuses a name where another layout attribute writes a position', () => {
-    expect(
-      refusals({ name: 'pos_x', type: 'text' }, [
-        { name: 'pos', type: 'layout' },
-      ]),
-    ).toEqual([
-      {
-        origin: 'name',
-        text: 'The export already has a column called “pos_x” for the position of the layout attribute “pos”. Choose a different name.',
-      },
-    ]);
-    // Every position column the layout writes, in any case.
-    for (const name of ['pos_Y', 'pos_screenSpaceX']) {
-      expect(
-        refusals({ name, type: 'text' }, [{ name: 'pos', type: 'layout' }]).map(
-          ({ origin }) => origin,
-        ),
-      ).toEqual(['name']);
-    }
-  });
-
   it('refuses an option written where another attribute already is', () => {
     expect(
       refusals(
@@ -310,46 +377,6 @@ describe('the export columns an attribute would write', () => {
       {
         origin: 'option',
         text: 'Option “c” of “a_b” would be exported to a column called “a_b_c”, but the export already has a column called “a_b_c” for option “b_c” of the attribute “a”. Change the option value or the attribute name.',
-      },
-    ]);
-  });
-
-  it('refuses an option written where a layout attribute writes a position', () => {
-    expect(
-      refusals(
-        { name: 'a', type: 'categorical', options: [{ value: 'b_x' }] },
-        [{ name: 'a_b', type: 'layout' }],
-      ),
-    ).toEqual([
-      {
-        origin: 'option',
-        text: 'Option “b_x” of “a” would be exported to a column called “a_b_x”, but the export already has a column called “a_b_x” for the position of the layout attribute “a_b”. Change the option value or the attribute name.',
-      },
-    ]);
-  });
-
-  it('refuses a layout position written where another attribute already is', () => {
-    expect(
-      refusals({ name: 'pos', type: 'layout' }, [
-        { name: 'pos_x', type: 'text' },
-      ]),
-    ).toEqual([
-      {
-        origin: 'layout',
-        text: 'A layout attribute named “pos” would be exported to a column called “pos_x”, but the attribute “pos_x” already has a column called “pos_x”. Choose a different name.',
-      },
-    ]);
-  });
-
-  it('refuses a layout position written where an option already is', () => {
-    expect(
-      refusals({ name: 'a_b', type: 'layout' }, [
-        { name: 'a', type: 'categorical', options: [{ value: 'b_x' }] },
-      ]),
-    ).toEqual([
-      {
-        origin: 'layout',
-        text: 'A layout attribute named “a_b” would be exported to a column called “a_b_x”, but the export already has a column called “a_b_x” for option “b_x” of the attribute “a”. Choose a different name.',
       },
     ]);
   });
@@ -455,24 +482,50 @@ describe('the export columns an attribute would write', () => {
     ]);
   });
 
-  it('refuses a layout position GraphML writes as another layout attribute’s', () => {
-    const [first, ...rest] = refusals({ name: 'a b', type: 'layout' }, [
-      { name: 'a_b', type: 'layout' },
-    ]);
-    expect(first).toEqual({
-      origin: 'layout',
-      text: 'In the export, the position column “a b_X” of the layout attribute “a b” and the column “a_b_X” of the attribute “a_b” would become the same column, “a_b_X”. Choose a different name.',
-    });
-    expect(rest.map(({ origin }) => origin)).toEqual([
-      'layout',
-      'layout',
-      'layout',
-    ]);
-  });
-
   it('leaves two attributes of the same name to the duplicate-name check', () => {
     expect(
       refusals({ name: 'Foo', type: 'text' }, [{ name: 'foo', type: 'text' }]),
     ).toEqual([]);
+  });
+});
+
+describe('the rule for a layout name', () => {
+  const nodeTypes = {
+    person: {
+      name: 'Person',
+      variables: {
+        'v-name': { name: 'name', type: 'text' as const },
+        'v-map-x': { name: 'map_x', type: 'number' as const },
+      },
+    },
+  };
+  const layouts = { 'layout-home': { name: 'Home' } };
+  const refusal = (typed: string) =>
+    layoutNameRefusal(typed, { layouts, nodeTypes, intl });
+
+  it('takes a name nothing else holds', () => {
+    expect(refusal('Neighbourhood')).toBe(undefined);
+  });
+
+  it('refuses the name of another layout, whatever its case', () => {
+    expect(refusal('HOME')).toBe(
+      'the codebook already has a layout called that',
+    );
+  });
+
+  it('refuses the name of a node type’s attribute', () => {
+    expect(refusal('name')).toBe(
+      'the node type “Person” already has an attribute called that',
+    );
+  });
+
+  it('refuses a name with a control character', () => {
+    expect(refusal('home\tmap')).toBe(CONTROL);
+  });
+
+  it('refuses a name whose position columns an attribute already uses', () => {
+    expect(refusal('map')).toBe(
+      'the export would write its positions to the column “map_x”, which is already used',
+    );
   });
 });

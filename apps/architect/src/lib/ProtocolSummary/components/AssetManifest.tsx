@@ -7,6 +7,7 @@ import Heading from '@codaco/fresco-ui/typography/Heading';
 import { formatAssetType } from '~/components/Assets/assetMetadataMessages';
 
 import Asset from './Asset';
+import PrintedPage from './PrintedPage';
 import SummaryContext from './SummaryContext';
 const messages = defineMessages({
   resourceLibrary: {
@@ -35,8 +36,7 @@ const AssetManifest = () => {
     return null;
   }
   return (
-    // oxlint-disable-next-line tailwindcss/no-unknown-classes -- print stylesheet + e2e selector hook
-    <div className="page-break-marker flex break-before-page flex-col gap-6 [&_h2]:capitalize">
+    <PrintedPage className="[&_h2]:capitalize">
       <Heading level="h1">
         {intl.formatMessage(messages.resourceLibrary)}
       </Heading>
@@ -49,7 +49,7 @@ const AssetManifest = () => {
             ))}
           </div>
         ))}
-    </div>
+    </PrintedPage>
   );
 };
 export default AssetManifest;

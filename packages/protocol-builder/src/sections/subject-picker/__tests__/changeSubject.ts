@@ -20,3 +20,20 @@ export const changeSubjectTo = async (
   await user.click(screen.getByRole('radio', { name: typeLabel }));
   await user.click(await screen.findByRole('button', { name: confirmLabel }));
 };
+
+/**
+ * The researcher replaces the only type of a stage that can show several:
+ * removing the last type is what resets the stage, so it is confirmed, and the
+ * new type is then ticked on a stage with nothing left to lose.
+ */
+export const replaceOnlyNodeTypeWith = async (
+  user: ReturnType<typeof userEvent.setup>,
+  currentLabel: string,
+  typeLabel: string,
+): Promise<void> => {
+  await user.click(screen.getByRole('checkbox', { name: currentLabel }));
+  await user.click(
+    await screen.findByRole('button', { name: 'Remove the last node type' }),
+  );
+  await user.click(await screen.findByRole('checkbox', { name: typeLabel }));
+};

@@ -1,0 +1,17 @@
+- main:
+  - application "Placement area"
+  - button "4 unplaced Collapse drawer" [expanded]
+  - button "Park"
+  - button "Cafe"
+  - button "Alice"
+  - button "Dave"
+  - button "Hide instructions" [expanded]
+  - status:
+    - heading "Venues first, then people." [level=4]
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

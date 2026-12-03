@@ -6,6 +6,7 @@ import {
   type RefCallback,
   useCallback,
   useEffect,
+  useId,
   useRef,
 } from 'react';
 
@@ -29,6 +30,10 @@ import EdgeLayer from './EdgeLayer';
 import type { CanvasNodeDragEnd } from './useCanvasDrag';
 import type { CanvasStoreApi } from './useCanvasStore';
 
+// Interview chrome is English only, as the interview has no runtime catalog
+// for it, so the description is marked lang="en" rather than translated.
+const NOT_SELECTABLE = 'You cannot select this for the current question.';
+
 /**
  * How far apart, in normalized canvas space, the people dropped together are
  * placed.
@@ -40,10 +45,8 @@ export type NodeToggle = 'edge' | 'highlight' | null;
 
 /**
  * Mirrors what activating a node actually does. An edge prompt toggles the
- * pending source, a highlight prompt toggles the attribute, and a display-only
- * prompt — one that sets `highlight.variable` for colour but leaves
- * `allowHighlighting` off — toggles nothing, so its nodes are not selectable
- * at all.
+ * pending source, a highlight prompt toggles the attribute, and any other
+ * prompt toggles nothing, so its nodes are not selectable at all.
  */
 export function nodeSelectedForToggle(
   toggle: NodeToggle,
@@ -69,17 +72,21 @@ type CanvasProps = {
   edges: NcEdge[];
   store: CanvasStoreApi;
   selectedNodeId: string | null;
-  highlightAttribute?: string;
-  onNodeSelect?: (nodeId: string, details: NodeActivationDetails) => void;
   /**
-   * Which interaction, if any, makes a node a toggle for this prompt. A
-   * display-only highlight still colours nodes but cannot be operated, so it
-   * must not be announced as something that can be pressed.
+   * The boolean attribute that marks a node as highlighted, by node type. A
+   * node whose type has no entry is never highlighted.
    */
+  highlightAttributes?: Readonly<Record<string, string>>;
+  /** A dimmed node cannot be activated; `allowRepositioning` decides whether it can be moved. */
+  isNodeDimmed?: (node: NcNode) => boolean;
+  onNodeSelect?: (nodeId: string, details: NodeActivationDetails) => void;
+  /** Which interaction, if any, makes a node a toggle for this prompt. */
   nodeToggle?: NodeToggle;
   onNodeDragEnd?: CanvasNodeDragEnd;
   /** Places a node dropped from outside; says whether it took it. */
   onDrop?: (nodeId: string, position: { x: number; y: number }) => DropOutcome;
+  /** False refuses nodes dropped from outside the canvas. */
+  allowDrop?: boolean;
   allowRepositioning?: boolean;
   disabled?: boolean;
   simulation?: {
@@ -104,11 +111,13 @@ export default function Canvas({
   edges,
   store,
   selectedNodeId,
-  highlightAttribute,
+  highlightAttributes,
+  isNodeDimmed,
   onNodeSelect,
   nodeToggle = null,
   onNodeDragEnd,
   onDrop,
+  allowDrop = true,
   allowRepositioning = true,
   disabled = false,
   simulation = null,
@@ -117,6 +126,7 @@ export default function Canvas({
 }: CanvasProps) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const lastPointerPosRef = useRef<{ x: number; y: number } | null>(null);
+  const dimmedDescriptionId = useId();
 
   // Track canvas dimensions so the store can compute boundary margins
   useEffect(() => {
@@ -183,7 +193,7 @@ export default function Canvas({
     announcedName: 'Placement area',
     dropFeedback: 'drop-node' satisfies DropSound,
     onDrop: handleDrop,
-    disabled,
+    disabled: disabled || !allowDrop,
   });
 
   // Extract the stable ref function to avoid recreating merged ref on every render
@@ -223,14 +233,16 @@ export default function Canvas({
       {underlays}
 
       {/* Edge layer */}
-      <EdgeLayer edges={edges} store={store} />
+      <EdgeLayer edges={edges} nodes={nodes} store={store} />
 
       {/* Nodes */}
       {nodes.map((node) => {
         const nodeId = node[entityPrimaryKeyProperty];
-        const highlighted = highlightAttribute
-          ? !!node[entityAttributesProperty][highlightAttribute]
-          : false;
+        const highlightAttribute = highlightAttributes?.[node.type];
+        const highlighted =
+          highlightAttribute === undefined
+            ? false
+            : !!node[entityAttributesProperty][highlightAttribute];
         return (
           <CanvasNode
             key={nodeId}
@@ -238,9 +250,9 @@ export default function Canvas({
             canvasRef={canvasRef}
             store={store}
             onDragEnd={onNodeDragEnd}
-            // Activation is only wired when it does something: a display-only
-            // prompt's nodes are not toggles, take no pointer cursor, and
-            // announce no pressed state.
+            // Activation is only wired when it does something: on a prompt
+            // that toggles nothing, nodes are not toggles, take no pointer
+            // cursor, and announce no pressed state.
             onSelect={nodeToggle ? onNodeSelect : undefined}
             selected={nodeSelectedForToggle(nodeToggle, {
               highlighted,
@@ -248,6 +260,8 @@ export default function Canvas({
             })}
             linking={selectedNodeId === nodeId}
             highlighted={highlighted}
+            dimmed={isNodeDimmed?.(node) ?? false}
+            dimmedDescriptionId={dimmedDescriptionId}
             disabled={disabled}
             allowRepositioning={allowRepositioning}
             simulation={simulation}
@@ -256,6 +270,12 @@ export default function Canvas({
           />
         );
       })}
+
+      {isNodeDimmed && (
+        <span id={dimmedDescriptionId} hidden lang="en">
+          {NOT_SELECTABLE}
+        </span>
+      )}
 
       {/* Foreground (annotations/drawing) */}
       {foreground}

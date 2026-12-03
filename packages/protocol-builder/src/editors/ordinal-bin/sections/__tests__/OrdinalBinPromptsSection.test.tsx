@@ -198,7 +198,7 @@ describe('the questions an ordinal bin asks', () => {
         type: 'OrdinalBin',
         fields: {
           label: { 'en-US': 'Ordinal Bin' },
-          subject: { entity: 'node', type: PERSON },
+          subject: { entity: 'node', types: [PERSON] },
           prompts: [
             {
               id: testId('ordinal-bin-legacy-prompt-1'),
@@ -304,7 +304,7 @@ describe('the questions an ordinal bin asks', () => {
       }),
     );
     await harness.user.selectOptions(
-      await screen.findByRole('combobox', { name: 'Property' }),
+      await screen.findByRole('combobox', { name: 'Attribute' }),
       'age',
     );
     await harness.user.selectOptions(
@@ -331,6 +331,46 @@ describe('the questions an ordinal bin asks', () => {
     // has no document key of its own to insert against.
     expect(prompts(request?.stageDocument ?? {})).toHaveLength(1);
   });
+
+  it('saves a rule that puts the options of an ordinal attribute in order', async () => {
+    const harness = renderStageEditor(openSection());
+
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Edit prompt' }),
+    );
+    await harness.user.click(
+      await screen.findByRole('switch', { name: 'Bucket order' }),
+    );
+    const bucketOrder = await screen.findByRole('region', {
+      name: 'Bucket order',
+    });
+    await harness.user.click(
+      within(bucketOrder).getByRole('button', {
+        name: 'Add new bucket sort rule',
+      }),
+    );
+    await harness.user.selectOptions(
+      within(bucketOrder).getByRole('combobox', { name: 'Attribute' }),
+      'contactFreq',
+    );
+    within(within(bucketOrder).getByRole('list', { name: 'Order of values' }))
+      .getByRole('button', { name: 'Reorder “Rarely” (3 of 3)' })
+      .focus();
+    await harness.user.keyboard('{ArrowUp}');
+    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
+    const request = await harness.submit();
+    expect(prompts(request?.stageDocument ?? {})[0]?.bucketSortOrder).toEqual([
+      {
+        id: expect.any(String),
+        property: personVariable('contactFreq'),
+        order: [3, 1, 2],
+      },
+    ]);
+  });
 });
 
 /**
@@ -354,7 +394,7 @@ describe('an ordinal bin prompt whose scale is not an ordinal attribute', () => 
         type: 'OrdinalBin',
         fields: {
           label: { 'en-US': 'Ordinal Bin' },
-          subject: { entity: 'node', type: PERSON },
+          subject: { entity: 'node', types: [PERSON] },
           prompts: [
             {
               id: testId('prompt-a'),
