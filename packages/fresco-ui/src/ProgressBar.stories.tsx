@@ -56,10 +56,10 @@ const meta: Meta<typeof ProgressBar> = {
     },
     tone: {
       control: 'select',
-      options: ['neutral', 'info'],
+      options: ['neutral', 'info', 'success'],
       description: 'How an unfinished bar is drawn',
       table: {
-        type: { summary: "'neutral' | 'info'" },
+        type: { summary: "'neutral' | 'info' | 'success'" },
         defaultValue: { summary: "'neutral'" },
       },
     },

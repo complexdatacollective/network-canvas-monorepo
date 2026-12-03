@@ -27,7 +27,7 @@ import { commonMessages } from '@codaco/app-i18n/common';
 import { AppMessage } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
+import Surface, { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
 import { springs } from '@codaco/fresco-ui/motion';
 import LocaleSwitcher from '@codaco/fresco-ui/navigation/LocaleSwitcher';
 import { usePortalContainer } from '@codaco/fresco-ui/PortalContainer';
@@ -89,14 +89,17 @@ const containerVariants = {
  * The bar's controls share its length. When a small screen and an enlarged
  * text size leave too little of it, they give up length together, down to a
  * touch-target floor, rather than push one another out of the bar. The
- * progress bar only grows, so by then it has already given way.
+ * progress bar only grows, so by then it has already given way. The floor is
+ * 44px, except on a screen under 400px along the bar (a phone on its side, for
+ * a rail), where every control showing at once would not fit at that size; there
+ * it is the 24px minimum target size of WCAG 2.2 AA.
  */
 const barControlVariants = cva({
   base: 'shrink',
   variants: {
     orientation: {
-      vertical: 'min-h-11',
-      horizontal: 'min-w-11',
+      vertical: 'min-h-11 [@media(max-height:400px)]:min-h-[24px]',
+      horizontal: 'min-w-11 [@media(max-width:400px)]:min-w-[24px]',
     },
   },
   defaultVariants: {
@@ -233,9 +236,12 @@ const progressHairlineVariants = cva({
   },
 });
 
-// Back and Next share one pill, so they read as a pair.
+// Back and Next share one pill, a surface of its own, so they read as a pair.
+// The button that opens the list of screens, when there is one, sits between
+// them. Next's fill is a step lighter than the pill. The pill does not clip,
+// so the glow on Next stays whole.
 const backNextPillVariants = cva({
-  base: 'flex items-center gap-1 rounded-full bg-[color-mix(in_oklab,var(--scoped-bg),currentColor_8%)] p-1',
+  base: 'flex items-center gap-1 overflow-visible rounded-full p-1',
   variants: {
     orientation: {
       vertical: 'flex-col',
@@ -542,26 +548,13 @@ const Navigation = ({
           orientation={orientation}
           className={barControlVariants({ orientation })}
         />
-        <AnimatePresence mode="popLayout">
-          {stageNavigationEnabled && (
-            <NavigationButton
-              entering={barEntering}
-              layoutDependency={barLayout}
-              key="stages"
-              option
-              wrapperClassName={barControlVariants({ orientation })}
-              onClick={() => setMenuOpen(true)}
-              icon={<List />}
-              aria-haspopup="dialog"
-              aria-expanded={menuOpen}
-              // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
-              aria-label="Go to another screen"
-              lang="en"
-            />
-          )}
-        </AnimatePresence>
         <div aria-hidden className="grow" />
-        <div className={backNextPillVariants({ orientation })}>
+        <Surface
+          noContainer
+          spacing="none"
+          shadow="none"
+          className={backNextPillVariants({ orientation })}
+        >
           <NavigationButton
             entering={barEntering}
             layoutDependency={barLayout}
@@ -574,9 +567,32 @@ const Navigation = ({
             buttonRef={backButtonRef}
             data-testid="previous-button"
           />
+          <AnimatePresence mode="popLayout">
+            {stageNavigationEnabled && (
+              <NavigationButton
+                entering={barEntering}
+                layoutDependency={barLayout}
+                key="stages"
+                option
+                // Unfilled, as it sits in the pill between Back and Next.
+                variant="text"
+                wrapperClassName={barControlVariants({ orientation })}
+                onClick={() => setMenuOpen(true)}
+                icon={<List />}
+                aria-haspopup="dialog"
+                aria-expanded={menuOpen}
+                // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+                aria-label="Go to another screen"
+                lang="en"
+              />
+            )}
+          </AnimatePresence>
           <NavigationButton
             entering={barEntering}
             layoutDependency={barLayout}
+            // Filled, so Next stands out from Back; green once the
+            // participant can continue.
+            variant="default"
             className={cx(
               pulseNext &&
                 'bg-success ui-enabled:hover:bg-success outline-success',
@@ -594,7 +610,7 @@ const Navigation = ({
             buttonRef={forwardButtonRef}
             data-testid="next-button"
           />
-        </div>
+        </Surface>
         <div className={progressHairlineVariants({ orientation })}>
           <ProgressBar
             percentProgress={progress}

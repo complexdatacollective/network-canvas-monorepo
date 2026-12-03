@@ -1127,11 +1127,11 @@ const LANGUAGE_BUTTON = 'Interview language';
 // measured in the wrong place while the stages change would send every
 // control flying back. Also returns the furthest Back moved, which should be
 // nowhere too: the space between the options and Back and Next takes up the
-// button's room.
-const followLanguageArrival = async (nav: HTMLElement) => {
+// button's room. Back is measured against `backStart`, its place before the
+// change, so a jump during the change itself is counted.
+const followLanguageArrival = async (nav: HTMLElement, backStart: DOMRect) => {
   let exitMoved = 0;
   let backMoved = 0;
-  let backStart: DOMRect | undefined;
   let framesWithButton = 0;
   for (let frame = 0; frame < 240 && framesWithButton < 12; frame++) {
     await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -1140,7 +1140,6 @@ const followLanguageArrival = async (nav: HTMLElement) => {
     const back = within(nav)
       .getByRole('button', { name: 'Previous Step' })
       .getBoundingClientRect();
-    backStart ??= back;
     backMoved = Math.max(
       backMoved,
       Math.hypot(back.x - backStart.x, back.y - backStart.y),
@@ -1181,8 +1180,11 @@ const languageButtonStory = (
 
     // On the next screen the language button grows in after Text size, and
     // neither the buttons before it nor Back and Next move.
+    const backStart = within(nav)
+      .getByRole('button', { name: 'Previous Step' })
+      .getBoundingClientRect();
     await userEvent.click(canvas.getByRole('button', { name: 'Next Step' }));
-    const arrival = await followLanguageArrival(nav);
+    const arrival = await followLanguageArrival(nav, backStart);
     await expect(arrival.sawButton).toBe(true);
     await expect(arrival.exitMoved).toBeLessThan(0.5);
     await expect(arrival.backMoved).toBeLessThan(0.5);

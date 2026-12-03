@@ -10,8 +10,8 @@
   - button "Finish"
   - navigation:
     - button "Text size"
-    - progressbar "Progress indicator": x
     - button "Previous Step"
     - button "Next Step" [disabled]
+    - progressbar "Progress indicator": x
     - status
   - region "Interview notifications"

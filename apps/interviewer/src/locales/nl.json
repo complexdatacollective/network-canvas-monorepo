@@ -298,7 +298,7 @@
   "interviewer.settingsDialog.installationID": "Installatie-ID",
   "interviewer.settingsDialog.interview": "Interview",
   "interviewer.settingsDialog.language": "Taal",
-  "interviewer.settingsDialog.letParticipantsMoveBetweenStagesByTapping": "Laat deelnemers tijdens een interview tussen fasen wisselen door op de voortgangsbalk te tikken, waarmee een fasemenu wordt geopend.",
+  "interviewer.settingsDialog.letParticipantsMoveBetweenStagesByTapping": "Laat deelnemers tijdens een interview tussen fasen wisselen door op de lijstknop tussen de pijlen te tikken, waarmee een fasemenu wordt geopend.",
   "interviewer.settingsDialog.networkCanvasInterviewer": "Network Canvas Interviewer",
   "interviewer.settingsDialog.networkDataResponsesCaseIDsProtocolContents": "Netwerkgegevens, antwoorden, case-ID’s, protocolinhoud en bronbestanden verlaten dit apparaat nooit. De gebruiksanalyse bevat bovendien geen informatie waarmee gebruikers te identificeren zijn.",
   "interviewer.settingsDialog.noParticipantDataIsEverCollected": "Er worden nooit gegevens van deelnemers verzameld.",
