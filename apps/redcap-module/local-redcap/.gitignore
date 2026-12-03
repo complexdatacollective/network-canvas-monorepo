@@ -1,0 +1,5 @@
+# REDCap's source is licensed and must never be committed.
+src/
+# Credentials for this machine, and the setup scripts' state.
+.env
+state/

@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#00b38f" />
+    <title>Network Canvas Architect</title>
+
+    <!--
+      Initial boot loader. This must render on the first paint, BEFORE the app
+      bundle (React, the fresco-ui Spinner) has downloaded, so it is plain
+      inline HTML + CSS — no components are available yet.
+
+      The spinner is a hand-inlined equivalent of @codaco/fresco-ui/Spinner: four
+      two-tone half-circle petals arranged around a centre, with the same rotate +
+      scale "breathing" and per-petal light<->dark colour split. The geometry
+      mirrors packages/fresco-ui/src/Spinner.tsx. The petal colours read the brand
+      colour variables (sea-serpent, mustard, neon-coral, sea-green), which the
+      render-blocking tailwind.css link above defines before first paint.
+
+      Background is hardcoded to #edf2f8 — the platinum app background
+      (--color-background) and the PWA manifest background_color — because the
+      Tailwind token stylesheet that defines --color-background is not yet parsed
+      at first paint. main.tsx removes this loader once React has mounted.
+    -->
+    <style>
+      #boot-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: #edf2f8;
+        opacity: 1;
+        transition: opacity 400ms cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      #boot-loader.boot-loader--hidden {
+        opacity: 0;
+      }
+
+      .boot-loader__sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        padding: 0;
+        border: 0;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+
+      /* circle-size mirrors the fresco-ui Spinner `lg` preset: 1.25 x 1rem. */
+      .boot-spinner {
+        --circle-size: 1.25rem;
+        position: relative;
+        width: calc(var(--circle-size) * 3);
+        height: calc(var(--circle-size) * 3);
+        margin: var(--circle-size);
+        transform: rotate(45deg);
+        animation: boot-spinner-rotate 1.8s ease-in-out infinite;
+        will-change: transform;
+        backface-visibility: hidden;
+      }
+
+      /* Rotation and scale run on separate elements so their keyframe timing
+         matches the independent Motion animations in fresco-ui Spinner. */
+      .boot-spinner__scale {
+        position: absolute;
+        inset: 0;
+        transform: scale(1);
+        animation: boot-spinner-scale 1.8s ease-in-out infinite;
+        will-change: transform;
+      }
+
+      .boot-petal {
+        position: absolute;
+      }
+
+      .boot-half {
+        width: calc(var(--circle-size) * 2);
+        height: var(--circle-size);
+        border-radius: calc(var(--circle-size) * 2) calc(var(--circle-size) * 2)
+          0 0;
+      }
+
+      /* The upper half-circle splits outward and shifts light<->dark, matching the
+         fresco-ui Spinner's per-petal merge/split motion. */
+      .boot-half--top {
+        background-color: var(--spinner-color-dark);
+        transform: translateX(50%);
+        animation:
+          boot-petal-split 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite,
+          boot-petal-color 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+
+      .boot-half--bottom {
+        position: relative;
+        top: -1px;
+        background-color: var(--spinner-color-light);
+        transform: rotate(180deg);
+      }
+
+      /* Petal 1 — sea-serpent (blue). */
+      .boot-petal--1 {
+        --spinner-color-light: oklch(var(--sea-serpent));
+        --spinner-color-dark: oklch(var(--sea-serpent--dark));
+        top: calc(var(--circle-size) * -1);
+        left: 0;
+      }
+
+      /* Petal 2 — mustard (yellow). */
+      .boot-petal--2 {
+        --spinner-color-light: oklch(var(--mustard));
+        --spinner-color-dark: oklch(var(--mustard--dark));
+        top: 0;
+        left: calc(var(--circle-size) * 2);
+        transform: rotate(90deg);
+      }
+
+      /* Petal 3 — neon-coral (red). */
+      .boot-petal--3 {
+        --spinner-color-light: oklch(var(--neon-coral));
+        --spinner-color-dark: oklch(var(--neon-coral--dark));
+        top: var(--circle-size);
+        left: calc(var(--circle-size) * -1);
+        transform: rotate(-90deg);
+      }
+
+      /* Petal 4 — sea-green (teal). */
+      .boot-petal--4 {
+        --spinner-color-light: oklch(var(--sea-green));
+        --spinner-color-dark: oklch(var(--sea-green--dark));
+        top: calc(var(--circle-size) * 2);
+        left: var(--circle-size);
+        transform: rotate(-180deg);
+      }
+
+      @keyframes boot-spinner-rotate {
+        0% {
+          transform: rotate(45deg);
+        }
+        57%,
+        100% {
+          transform: rotate(405deg);
+        }
+      }
+
+      @keyframes boot-spinner-scale {
+        0% {
+          transform: scale(1);
+        }
+        20% {
+          transform: scale(0.8);
+        }
+        57%,
+        100% {
+          transform: scale(1);
+        }
+      }
+
+      @keyframes boot-petal-split {
+        0%,
+        100% {
+          transform: translateX(50%);
+        }
+        50% {
+          transform: translateX(0%);
+        }
+      }
+
+      @keyframes boot-petal-color {
+        0%,
+        100% {
+          background-color: var(--spinner-color-dark);
+        }
+        50% {
+          background-color: var(--spinner-color-light);
+        }
+      }
+
+      /* Reduced motion follows the operating system until the app's
+         AnimationProvider mounts and then that provider's setting, which it
+         puts on <html> as data-reduced-motion when it overrides the system. */
+      /* No spin, no split, and no fade-out — the loader hides instantly. */
+      :root[data-reduced-motion='always'] .boot-spinner,
+      :root[data-reduced-motion='always'] .boot-spinner__scale,
+      :root[data-reduced-motion='always'] .boot-half--top {
+        animation: none;
+      }
+      :root[data-reduced-motion='always'] #boot-loader {
+        transition: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        :root:not([data-reduced-motion='never']) .boot-spinner,
+        :root:not([data-reduced-motion='never']) .boot-spinner__scale,
+        :root:not([data-reduced-motion='never']) .boot-half--top {
+          animation: none;
+        }
+        :root:not([data-reduced-motion='never']) #boot-loader {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" className="root"></div>
+    <div id="boot-loader" role="status" aria-live="polite">
+      <div class="boot-spinner" aria-hidden="true">
+        <div class="boot-spinner__scale">
+          <div class="boot-petal boot-petal--1">
+            <div class="boot-half boot-half--top"></div>
+            <div class="boot-half boot-half--bottom"></div>
+          </div>
+          <div class="boot-petal boot-petal--2">
+            <div class="boot-half boot-half--top"></div>
+            <div class="boot-half boot-half--bottom"></div>
+          </div>
+          <div class="boot-petal boot-petal--3">
+            <div class="boot-half boot-half--top"></div>
+            <div class="boot-half boot-half--bottom"></div>
+          </div>
+          <div class="boot-petal boot-petal--4">
+            <div class="boot-half boot-half--top"></div>
+            <div class="boot-half boot-half--bottom"></div>
+          </div>
+        </div>
+      </div>
+      <!-- The proper name is language-neutral before the module downloads.
+           Startup replaces it with the existing localized loading message. -->
+      <span id="boot-loader-message" class="boot-loader__sr-only"
+        >Architect</span
+      >
+    </div>
+    <script type="module" src="./src/bridge.ts"></script>
+  </body>
+</html>
