@@ -350,6 +350,38 @@ trait ResourceTrait
         ];
     }
 
+    /** The published versions that are kept: [{doc, version, at, current}], oldest first. */
+    private function resKeptVersions($pid)
+    {
+        $current = $this->resJson($pid, 'protocol-current');
+        $out = [];
+        foreach ($this->resJson($pid, 'nc-versions') ?: [] as $v) {
+            $out[] = [
+                'doc' => (int)$v['doc'],
+                'version' => (int)($v['version'] ?? 0),
+                'at' => (string)($v['at'] ?? ''),
+                'current' => $current && (int)$current['doc'] === (int)$v['doc'],
+            ];
+        }
+        return $out;
+    }
+
+    /** One kept version's protocol.json, as resPayload gives it, without API keys or resources. */
+    private function resVersionPayload($pid, $doc, $t0)
+    {
+        if (!in_array($doc, array_column($this->resKeptVersions($pid), 'doc'), true)) return ['error' => 'That version of the protocol is not kept.'];
+        $v = $this->resReadVersion($doc);
+        if (!$v) return ['error' => 'The protocol version could not be read.'];
+        return [
+            'name' => $v['name'],
+            'id' => $v['id'] ?? "redcap:$pid:$doc",
+            'protocol' => $this->secOpenProtocol($pid, $v['protocol'], 'none'),
+            'names' => $v['names'] ?? null,
+            'assets' => (object)[],
+            'ms' => (int)round((microtime(true) - $t0) * 1000),
+        ];
+    }
+
     /* ---------------------------------------------- pages/resource.php */
 
     public function resServe()

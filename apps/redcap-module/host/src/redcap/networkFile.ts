@@ -6,6 +6,8 @@ import type { InterviewExportInput } from '@codaco/network-exporters/input';
 
 export type NetworkFile = {
   finish?: { outcome?: string } | null;
+  /** The hash of the protocol version that the interview used (absent in files of earlier versions of the module). */
+  progress?: { protocolHash?: string } | null;
   session: {
     id: string;
     startTime: string;

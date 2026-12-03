@@ -26,6 +26,8 @@
     "architect-compare",
     "architect-names",
     "export-protocol",
+    "export-versions",
+    "export-version",
     "export-records",
     "architect-have"
   ],

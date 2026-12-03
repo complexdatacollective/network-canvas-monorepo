@@ -21,7 +21,10 @@ import type {
   InterviewExportInput,
   ProtocolExportInput,
 } from '@codaco/network-exporters/input';
-import { hashProtocol } from '@codaco/protocol-validation';
+import {
+  CURRENT_SCHEMA_VERSION,
+  hashProtocol,
+} from '@codaco/protocol-validation';
 
 import { type ProtocolPayload, preparePayload } from '../prepareProtocol';
 import {
@@ -205,37 +208,23 @@ function blankSentinel(
   return out;
 }
 
-async function run(
-  ctx: Ctx,
-  opts: {
-    source: 'fields' | 'file';
-    supplement: boolean;
-    /**
-     * The selected interviews: a record, and in a longitudinal project its
-     * unique event name. The server returns only these, with the record ID
-     * hashed if this user's export rights require it.
-     */
-    interviews: { record: string; event?: string }[];
-    exportCSV: boolean;
-    exportGraphML: boolean;
-    useScreenLayoutCoordinates: boolean;
-    screenLayoutWidth: number;
-    screenLayoutHeight: number;
-  },
-) {
-  const t0 = performance.now();
-  // protocol.json only: the export needs the codebook, not the resources.
-  const proto = await ajax<ProtocolPayload>('export-protocol', {});
-  const { protocol, names } = await preparePayload(proto);
-  const plan = buildPlan(protocol, { hostInstrument: ctx.host, names });
-  const data = await ajax<{ rows: Row[]; files: Record<string, NetworkFile> }>(
-    'export-records',
-    {
-      interviews: opts.interviews,
-      source: opts.source,
-    },
-  );
+/** A version of the protocol as the exporter reads it. */
+type ExportVersion = {
+  hash: string;
+  plan: ReturnType<typeof buildPlan>;
+  input: ProtocolExportInput;
+  /** Variables left out because REDCap withholds their fields from this user. */
+  withheld: string[];
+  /** The protocol is in the current schema, so the interview's hash is the same as this one. */
+  hashesMatch: boolean;
+};
 
+async function exportVersion(
+  ctx: Ctx,
+  payload: ProtocolPayload,
+): Promise<ExportVersion> {
+  const { protocol, names } = await preparePayload(payload);
+  const plan = buildPlan(protocol, { hostInstrument: ctx.host, names });
   // Variables whose fields REDCap withholds from this user leave the codebook,
   // so their columns are left out, as REDCap's own export leaves them out.
   const removed = new Set(ctx.removedFields);
@@ -265,8 +254,86 @@ async function run(
     }
   }
   const hash = hashProtocol(protocol);
+  const source: unknown = JSON.parse(payload.protocol);
+  const schemaVersion =
+    typeof source === 'object' && source !== null && 'schemaVersion' in source
+      ? source.schemaVersion
+      : undefined;
+  return {
+    hash,
+    plan,
+    input: { hash, name: protocol.name ?? payload.name, codebook },
+    withheld,
+    hashesMatch: schemaVersion === CURRENT_SCHEMA_VERSION,
+  };
+}
+
+/** The kept versions of the protocol other than the current one, by hash. */
+async function keptVersions(ctx: Ctx): Promise<Map<string, ExportVersion>> {
+  const { versions } = await ajax<{
+    versions: { doc: number; current: boolean }[];
+  }>('export-versions', {});
+  const out = new Map<string, ExportVersion>();
+  for (const v of versions) {
+    if (v.current) continue;
+    const version = await exportVersion(
+      ctx,
+      await ajax<ProtocolPayload>('export-version', { doc: v.doc }),
+    );
+    out.set(version.hash, version);
+  }
+  return out;
+}
+
+async function run(
+  ctx: Ctx,
+  opts: {
+    source: 'fields' | 'file';
+    supplement: boolean;
+    /**
+     * The selected interviews: a record, and in a longitudinal project its
+     * unique event name. The server returns only these, with the record ID
+     * hashed if this user's export rights require it.
+     */
+    interviews: { record: string; event?: string }[];
+    exportCSV: boolean;
+    exportGraphML: boolean;
+    useScreenLayoutCoordinates: boolean;
+    screenLayoutWidth: number;
+    screenLayoutHeight: number;
+  },
+) {
+  const t0 = performance.now();
+  // protocol.json only: the export needs the codebook, not the resources.
+  const proto = await ajax<ProtocolPayload>('export-protocol', {});
+  const current = await exportVersion(ctx, proto);
+  const { plan } = current;
+  const data = await ajax<{ rows: Row[]; files: Record<string, NetworkFile> }>(
+    'export-records',
+    {
+      interviews: opts.interviews,
+      source: opts.source,
+    },
+  );
   const protocols: Record<string, ProtocolExportInput> = {
-    [hash]: { hash, name: protocol.name ?? proto.name, codebook },
+    [current.hash]: current.input,
+  };
+  const withheld = new Set(current.withheld);
+  // A network file names the version of the protocol that its interview
+  // used. An earlier version is found among the kept ones by its hash, so
+  // that the interview is exported with the codebook that it was made with.
+  // A protocol in an earlier schema is migrated at every load with new IDs,
+  // so its hashes cannot be matched.
+  let kept: Promise<Map<string, ExportVersion>> | null = null;
+  let unidentified = false;
+  const versionOf = async (hash: string | undefined) => {
+    if (!hash || hash === current.hash) return current;
+    if (!current.hashesMatch) {
+      unidentified = true;
+      return current;
+    }
+    kept ??= keptVersions(ctx);
+    return (await kept).get(hash) ?? null;
   };
 
   // One interview per record, or per record and event (wave) in a
@@ -289,6 +356,17 @@ async function run(
     if (opts.source === 'file' && !file) {
       warnings.push(`record ${key}: no network file; left out`);
       continue;
+    }
+    let version = current;
+    if (file) {
+      const found = await versionOf(file.progress?.protocolHash ?? undefined);
+      if (found) version = found;
+      else
+        warnings.push(
+          `record ${key}: the version of the protocol that the interview used is no longer kept, so the interview is exported with the current version`,
+        );
+      protocols[version.hash] ??= version.input;
+      for (const w of version.withheld) withheld.add(w);
     }
     let network: InterviewExportInput['network'];
     if (file) {
@@ -323,10 +401,15 @@ async function run(
       startTime: started ? new Date(started) : NO_DATE,
       finishTime: finished ? new Date(finished) : null,
       network,
-      protocolHash: hash,
+      protocolHash: version.hash,
       finishOutcome: isFinishOutcome(outcome) ? outcome : null,
     });
   }
+
+  if (unidentified)
+    warnings.push(
+      'the protocol is in an earlier schema version, so the version of the protocol that each interview used cannot be identified: the interviews are exported with the current version',
+    );
 
   const exported = await runPipelineWithData({
     data: { sessions, protocols },
@@ -372,10 +455,11 @@ async function run(
     ),
     exportWarnings: exported.result.warnings,
     warnings,
-    withheld,
+    withheld: [...withheld],
     sessions: sessions.map((s) => ({
       record: s.participantIdentifier,
       id: s.id,
+      protocolHash: s.protocolHash,
       nodes: s.network.nodes.length,
       edges: s.network.edges.length,
     })),

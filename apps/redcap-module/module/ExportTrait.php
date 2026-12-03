@@ -121,6 +121,10 @@ trait ExportTrait
         $t0 = microtime(true);
         // The codebook is what the export needs: API keys are withheld (SecretTrait.php).
         if ($action === 'export-protocol') return $this->protocolPayload($pid, $t0, 'none');
+        // The kept versions of the protocol, for network files that an
+        // earlier version wrote (the browser matches them by hash).
+        if ($action === 'export-versions') return ['versions' => $this->resKeptVersions($pid)];
+        if ($action === 'export-version') return $this->resVersionPayload($pid, (int)($payload['doc'] ?? 0), $t0);
         if ($action !== 'export-records') return ['error' => 'Unknown action'];
 
         $Proj = new \Project($pid);
