@@ -13,7 +13,7 @@ import type { InterfaceScenarios } from './types.js';
  * DyadCensus configuration matrix.
  *
  * Notes on deviations from the plan, pinned to observed behaviour:
- * - Every scenario that relies on subject nodes sets `seedNetwork: true`. The
+ * - Every scenario that relies on seeded nodes sets `seedNetwork: true`. The
  *   synthetic-payload adapter strips `network.nodes`/`edges` unless
  *   `seedNetwork` is set (synthetic-payload.ts:147-149), so `initialNodes`
  *   /`addManualNode` only materialise when the network is seeded. Without it a
@@ -45,12 +45,11 @@ export const dyadCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const nodeType = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         synth
           .addStage('DyadCensus', {
             label: 'DYAD SENTINEL',
             interviewScript: 'SCRIPT SENTINEL',
-            subject: { entity: 'node', types: [nodeType.id] },
             initialNodes: { count: 3 },
           })
           .addPrompt({ text: 'Do they **know** each other?' });
@@ -93,11 +92,10 @@ export const dyadCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const nodeType = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friend = synth.addEdgeType({ name: 'Friend' });
         synth
           .addStage('DyadCensus', {
-            subject: { entity: 'node', types: [nodeType.id] },
             initialNodes: { count: 2 },
           })
           .addPrompt({
@@ -143,12 +141,11 @@ export const dyadCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const nodeType = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friend = synth.addEdgeType({ name: 'Friend' });
         synth.addInformationStage({ title: 'Before the stage' });
         synth
           .addStage('DyadCensus', {
-            subject: { entity: 'node', types: [nodeType.id] },
             initialNodes: { count: 3 },
           })
           .addPrompt({
@@ -215,11 +212,10 @@ export const dyadCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const nodeType = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         synth.addInformationStage({ title: 'Before the stage' });
         synth
           .addStage('DyadCensus', {
-            subject: { entity: 'node', types: [nodeType.id] },
             initialNodes: { count: 4 },
           })
           .addPrompt({ text: 'Do they know each other?' });
@@ -230,7 +226,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         const dc = new DyadCensusFixture(page);
         await dc.waitForFirstPair();
 
-        // 4 subject nodes -> 4*3/2 = 6 unordered pairs.
+        // 4 nodes -> 4*3/2 = 6 unordered pairs.
         for (let i = 0; i < 6; i++) {
           const labels = await dc.getPairLabels();
           await dc.selectNo();
@@ -265,9 +261,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         const personName = person.addVariable({ type: 'text', name: 'name' });
         const place = synth.addNodeType({ name: 'Place' });
         const placeName = place.addVariable({ type: 'text', name: 'name' });
-        const stage = synth.addStage('DyadCensus', {
-          subject: { entity: 'node', types: [person.id] },
-        });
+        const stage = synth.addStage('DyadCensus');
         stage.addPrompt({
           text: 'Do they know each other?',
           nodeTypes: [person.id],
@@ -329,7 +323,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const nodeType = synth.addNodeType({
+        synth.addNodeType({
           name: 'Person',
           color: 'node-color-seq-2',
         });
@@ -342,7 +336,6 @@ export const dyadCensusScenarios: InterfaceScenarios = {
           color: 'edge-color-seq-5',
         });
         const stage = synth.addStage('DyadCensus', {
-          subject: { entity: 'node', types: [nodeType.id] },
           initialNodes: { count: 3 },
         });
         stage.addPrompt({
@@ -425,10 +418,9 @@ export const dyadCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const nodeType = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const knows = synth.addEdgeType({ name: 'Knows' });
         const stage = synth.addStage('DyadCensus', {
-          subject: { entity: 'node', types: [nodeType.id] },
           initialNodes: { count: 3 },
         });
         // Both prompts share the same createEdge type.
@@ -486,18 +478,17 @@ export const dyadCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const nodeType = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         synth.addInformationStage({ title: 'Before the stage' });
         synth
           .addStage('DyadCensus', {
-            subject: { entity: 'node', types: [nodeType.id] },
             initialNodes: { count: 1 },
           })
           .addPrompt({ text: 'Do they know each other?' });
         synth.addInformationStage({ title: 'After the stage' });
         return synth;
       },
-      // A single subject node yields zero unordered pairs, so navigation
+      // A single node yields zero unordered pairs, so navigation
       // passes the census (step 1) in both directions without ever rendering
       // a pair or a radio.
       run: async ({ page, interview }) => {
@@ -525,9 +516,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         const synth = new SyntheticInterview();
         const nodeType = synth.addNodeType({ name: 'Person' });
         const personName = nodeType.addVariable({ name: 'name', type: 'text' });
-        const stage = synth.addStage('DyadCensus', {
-          subject: { entity: 'node', types: [nodeType.id] },
-        });
+        const stage = synth.addStage('DyadCensus');
         const first = dynamicValueNameFor({
           kind: 'attribute',
           role: 'dyadSource',
@@ -571,9 +560,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         const synth = new SyntheticInterview();
         const nodeType = synth.addNodeType({ name: 'Person' });
         const personName = nodeType.addVariable({ name: 'name', type: 'text' });
-        const stage = synth.addStage('DyadCensus', {
-          subject: { entity: 'node', types: [nodeType.id] },
-        });
+        const stage = synth.addStage('DyadCensus');
         // One "If" about the second person's answer, one about how many
         // edges the first person has.
         const secondIsSam = createConditionId();
@@ -643,9 +630,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         const person = synth.addNodeType({ name: 'Person' });
         const name = person.addVariable({ type: 'text', name: 'name' });
         const admires = synth.addEdgeType({ name: 'Admires', directed: true });
-        const stage = synth.addStage('DyadCensus', {
-          subject: { entity: 'node', types: [person.id] },
-        });
+        const stage = synth.addStage('DyadCensus');
         stage.addPrompt({
           text: 'Does the first person admire the second?',
           createEdge: admires.id,
@@ -702,12 +687,11 @@ export const dyadCensusScenarios: InterfaceScenarios = {
           directed: true,
           endpointRules: [{ sourceType: person.id, targetType: place.id }],
         });
-        const stage = synth.addStage('DyadCensus', {
-          subject: { entity: 'node', types: [person.id, place.id] },
-        });
+        const stage = synth.addStage('DyadCensus');
         stage.addPrompt({
           text: 'Does this person visit this place?',
           createEdge: visits.id,
+          nodeTypes: [person.id, place.id],
         });
         synth.addManualNode(stage.id, person.id, 'p-ada', {
           [personName.id]: 'Ada',

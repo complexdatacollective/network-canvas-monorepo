@@ -563,7 +563,9 @@ export type EdgeEntry = {
 
 export type InitialNodesSpec = {
   // How many nodes to create: one number for a stage that lists one node
-  // type, or a count for each listed type, keyed by its id.
+  // type, or a count for each listed type, keyed by its id. A census stage
+  // lists no node types: one number counts nodes of the first node type, and
+  // a count for each type creates nodes of the types it names.
   count: number | Readonly<Record<string, number>>;
   // Index of the prompt these nodes should be assigned to (0-based) within
   // the owning stage. Resolved at getNetwork() time. Omit for nodes that
@@ -630,9 +632,6 @@ export type AddStageInput = {
   interviewScript?: string;
   skipLogic?: SkipLogicInput;
   filter?: FilterInput;
-  // A census stage has no subject in the protocol: the node types named here
-  // are those its prompts ask about when a prompt does not name its own, and
-  // those its `initialNodes` are of.
   subject?: StageSubjectInput;
   initialNodes?: InitialNodesSpec;
   initialEdges?: [number, number][];
@@ -737,6 +736,19 @@ export type AddStageInput = {
   convexHullVariable?: string;
 };
 
+type CensusStageType =
+  | 'DyadCensus'
+  | 'TieStrengthCensus'
+  | 'OneToManyDyadCensus';
+
+/**
+ * The input `addStage` takes for a stage of type `T`. A census stage has no
+ * subject: each of its prompts names the node types it asks about.
+ */
+export type AddStageInputFor<T extends StageType> = T extends CensusStageType
+  ? Omit<AddStageInput, 'subject'> & { subject?: never }
+  : AddStageInput;
+
 export type AddNetworkComposerNodeEntryInput = {
   // An existing node type id; the first node type when omitted.
   type?: string;
@@ -775,21 +787,29 @@ export type AddPromptInput = {
 export type AddDyadCensusPromptInput = {
   text?: TextInput;
   createEdge?: boolean | string;
-  // The node types whose nodes the prompt pairs up. Absent, the node types
-  // the stage's `subject` names.
+  /**
+   * The node types whose nodes the prompt pairs up. Absent, the first node
+   * type in the codebook, which is created when the codebook has none.
+   */
   nodeTypes?: string[];
 };
 
 export type AddOneToManyDyadCensusPromptInput = {
   text?: TextInput;
   createEdge?: boolean | string;
-  // The node types whose nodes take turns as the focal node. Absent, every
-  // node type the stage's `subject` names that the edge type connects, in the
-  // focal role, to one of the listed node types.
+  /**
+   * The node types whose nodes take turns as the focal node. Absent, the
+   * first node type in the codebook that the edge type connects, in the focal
+   * role, to one of the listed node types; when it connects none, the first
+   * node type in the codebook, which is created when the codebook has none.
+   */
   focalTypes?: string[];
-  // The node types the participant selects from. Absent, every node type the
-  // stage's `subject` names that the edge type connects, in the focal role,
-  // to one of the focal node types.
+  /**
+   * The node types the participant selects from. Absent, the first node type
+   * in the codebook that the edge type connects, in the focal role, to one of
+   * the focal node types; when it connects none, the first node type in the
+   * codebook, which is created when the codebook has none.
+   */
   listedTypes?: string[];
   // With a directed edge type, 'target' makes every focal node the target of
   // the edges the prompt creates. Ignored on an undirected edge type.
@@ -822,8 +842,10 @@ export type AddCategoricalBinPromptInput = {
 export type AddTieStrengthCensusPromptInput = {
   text?: TextInput;
   createEdge?: boolean | string;
-  // The node types whose nodes the prompt pairs up. Absent, the node types
-  // the stage's `subject` names.
+  /**
+   * The node types whose nodes the prompt pairs up. Absent, the first node
+   * type in the codebook, which is created when the codebook has none.
+   */
   nodeTypes?: string[];
   edgeVariable?: string;
   negativeLabel?: TextInput;

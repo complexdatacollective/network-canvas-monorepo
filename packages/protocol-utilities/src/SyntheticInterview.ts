@@ -111,6 +111,7 @@ import type {
   AddPresetInput,
   AddPromptInput,
   AddStageInput,
+  AddStageInputFor,
   AddTieStrengthCensusPromptInput,
   AddVariableInput,
   AssetBlockInput,
@@ -418,6 +419,13 @@ function initialNodeCounts(
   return subject.types.map((type) => [type, count[type] ?? 0]);
 }
 
+// Census stages name their node types on each prompt.
+const CENSUS_STAGES = new Set<StageType>([
+  'DyadCensus',
+  'TieStrengthCensus',
+  'OneToManyDyadCensus',
+]);
+
 // Stage types that have no subject (node/edge)
 const SUBJECTLESS_STAGES = new Set<StageType>([
   'EgoForm',
@@ -426,15 +434,7 @@ const SUBJECTLESS_STAGES = new Set<StageType>([
   'NarrativePedigree',
   'LanguageChooser',
   'FinishSession',
-]);
-
-// Stage types whose builder takes a subject that their protocol stage does
-// not have: the node types the builder works with are written elsewhere.
-const STAGES_WITHOUT_SUBJECT_CONFIG = new Set<StageType>([
-  'NetworkComposer',
-  'DyadCensus',
-  'TieStrengthCensus',
-  'OneToManyDyadCensus',
+  ...CENSUS_STAGES,
 ]);
 
 // Stage types where the subject is an edge, not a node
@@ -884,8 +884,9 @@ export class SyntheticInterview {
 
   addStage<T extends StageType>(
     type: T,
-    opts?: AddStageInput,
+    stageOpts?: AddStageInputFor<T>,
   ): StageHandleMap[T] {
+    const opts: AddStageInput | undefined = stageOpts;
     const stageId = this.nextObjectId('stage');
 
     // Resolve subject based on stage type
@@ -896,14 +897,10 @@ export class SyntheticInterview {
           'A NetworkComposer names its node types in `nodes`, not `subject`',
         );
       }
-      const defaultType = () =>
-        this.nodeTypes.size > 0
-          ? this.nodeTypes.keys().next().value!
-          : this.addNodeType().id;
       const entries = opts?.nodes ?? [{}];
       subject = {
         entity: 'node',
-        types: entries.map((node) => node.type ?? defaultType()),
+        types: entries.map((node) => node.type ?? this.firstNodeTypeId()),
       };
     }
     if (!subject && !SUBJECTLESS_STAGES.has(type)) {
@@ -917,13 +914,7 @@ export class SyntheticInterview {
         }
         subject = { entity: 'edge', type: edgeTypeId };
       } else {
-        let nodeTypeId: string;
-        if (this.nodeTypes.size > 0) {
-          nodeTypeId = this.nodeTypes.keys().next().value!;
-        } else {
-          nodeTypeId = this.addNodeType().id;
-        }
-        subject = { entity: 'node', types: [nodeTypeId] };
+        subject = { entity: 'node', types: [this.firstNodeTypeId()] };
       }
     }
 
@@ -1240,24 +1231,27 @@ export class SyntheticInterview {
 
     // Generate initial nodes (only for node-based stages)
     const initialNodePromptIndex = opts?.initialNodes?.promptIndex;
-    if (opts?.initialNodes !== undefined && subject?.entity === 'node') {
-      for (const [nodeType, count] of initialNodeCounts(
-        subject,
-        opts.initialNodes.count,
-      )) {
-        for (let i = 0; i < count; i++) {
-          this.nodes.push({
-            uid: this.nextId('node'),
-            type: nodeType,
-            stageId,
-            promptIDs: [],
-            promptIndices:
-              initialNodePromptIndex !== undefined
-                ? [initialNodePromptIndex]
-                : undefined,
-            explicitAttributes: {},
-          });
-        }
+    const initialNodeTypeCounts =
+      opts?.initialNodes === undefined
+        ? []
+        : CENSUS_STAGES.has(type)
+          ? this.censusInitialNodeCounts(opts.initialNodes.count)
+          : subject?.entity === 'node'
+            ? initialNodeCounts(subject, opts.initialNodes.count)
+            : [];
+    for (const [nodeType, count] of initialNodeTypeCounts) {
+      for (let i = 0; i < count; i++) {
+        this.nodes.push({
+          uid: this.nextId('node'),
+          type: nodeType,
+          stageId,
+          promptIDs: [],
+          promptIndices:
+            initialNodePromptIndex !== undefined
+              ? [initialNodePromptIndex]
+              : undefined,
+          explicitAttributes: {},
+        });
       }
     }
 
@@ -1437,16 +1431,14 @@ export class SyntheticInterview {
       DyadCensus: () => ({
         ...base,
         addPrompt: (opts?: AddDyadCensusPromptInput) => {
-          entry.prompts.push(this.resolveDyadCensusPrompt(opts, entry));
+          entry.prompts.push(this.resolveDyadCensusPrompt(opts));
         },
       }),
 
       OneToManyDyadCensus: () => ({
         ...base,
         addPrompt: (opts?: AddOneToManyDyadCensusPromptInput) => {
-          entry.prompts.push(
-            this.resolveOneToManyDyadCensusPrompt(opts, entry),
-          );
+          entry.prompts.push(this.resolveOneToManyDyadCensusPrompt(opts));
         },
       }),
 
@@ -1478,7 +1470,7 @@ export class SyntheticInterview {
       TieStrengthCensus: () => ({
         ...base,
         addPrompt: (opts?: AddTieStrengthCensusPromptInput) => {
-          entry.prompts.push(this.resolveTieStrengthCensusPrompt(opts, entry));
+          entry.prompts.push(this.resolveTieStrengthCensusPrompt(opts));
         },
       }),
 
@@ -1961,15 +1953,35 @@ export class SyntheticInterview {
     };
   }
 
+  /** The first node type in the codebook, created when there is none. */
+  private firstNodeTypeId(): string {
+    const [first] = this.nodeTypes.keys();
+    return first ?? this.addNodeType().id;
+  }
+
+  /**
+   * The initial nodes of a census stage, which lists no node types: a single
+   * count is of the first node type, and a count for each type names the
+   * types.
+   */
+  private censusInitialNodeCounts(
+    count: InitialNodesSpec['count'],
+  ): [string, number][] {
+    if (typeof count === 'number') return [[this.firstNodeTypeId(), count]];
+    return Object.entries(count).map(([type, typeCount]) => {
+      if (!this.nodeTypes.has(type)) {
+        throw new Error(`The codebook has no node type "${type}"`);
+      }
+      return [type, typeCount];
+    });
+  }
+
   /**
    * The node types a Dyad Census or Tie Strength Census prompt pairs up: those
-   * it names, or the stage's.
+   * it names, or the first node type.
    */
-  private censusPromptNodeTypes(
-    nodeTypes: string[] | undefined,
-    entry: StageEntry,
-  ): string[] {
-    const types = nodeTypes ?? nodeTypesOf(entry.subject);
+  private censusPromptNodeTypes(nodeTypes: string[] | undefined): string[] {
+    const types = nodeTypes ?? [this.firstNodeTypeId()];
     if (types.length === 0) {
       throw new Error('A census prompt needs at least one node type');
     }
@@ -1978,10 +1990,9 @@ export class SyntheticInterview {
 
   private resolveDyadCensusPrompt(
     opts: AddDyadCensusPromptInput | undefined,
-    entry: StageEntry,
   ): DyadCensusPromptEntry {
+    const nodeTypes = this.censusPromptNodeTypes(opts?.nodeTypes);
     const promptId = this.nextObjectId('prompt');
-    const nodeTypes = this.censusPromptNodeTypes(opts?.nodeTypes, entry);
 
     let createEdge: string;
     if (typeof opts?.createEdge === 'string') {
@@ -2004,13 +2015,10 @@ export class SyntheticInterview {
 
   private resolveOneToManyDyadCensusPrompt(
     opts: AddOneToManyDyadCensusPromptInput | undefined,
-    entry: StageEntry,
   ): OneToManyDyadCensusPromptEntry {
+    const fallbackType = this.firstNodeTypeId();
+    const codebookTypes = [...this.nodeTypes.keys()];
     const promptId = this.nextObjectId('prompt');
-    const stageTypes = nodeTypesOf(entry.subject);
-    if (stageTypes.length === 0) {
-      throw new Error('A One-to-Many Dyad Census needs at least one node type');
-    }
 
     // Resolve edge type
     let createEdge: string;
@@ -2045,29 +2053,28 @@ export class SyntheticInterview {
       opts?.focalRole === 'target' && isDirectedEdgeType(codebook, createEdge)
         ? 'target'
         : 'source';
-    // A side left unset gets the stage's node types that the edge type
-    // connects to the other side, so that the prompt is valid. When none
-    // connect, every stage type is given, and the protocol reports why.
-    const orStageTypes = (types: string[]) =>
-      types.length > 0 ? types : stageTypes;
+    // A side left unset gets the first node type that the edge type connects
+    // to the other side, so that the prompt is valid. When none connects, it
+    // gets the first node type, and the protocol reports why.
+    const firstOrFallback = ([first]: string[]) => [first ?? fallbackType];
     const focalTypes =
       opts?.focalTypes ??
-      orStageTypes(
-        stageTypes.filter(
+      firstOrFallback(
+        codebookTypes.filter(
           (focalType) =>
             getListedNodeTypes(
               codebook,
               createEdge,
               focalType,
-              opts?.listedTypes ?? stageTypes,
+              opts?.listedTypes ?? codebookTypes,
               focalRole,
             ).length > 0,
         ),
       );
     const listedTypes =
       opts?.listedTypes ??
-      orStageTypes(
-        stageTypes.filter((listedType) =>
+      firstOrFallback(
+        codebookTypes.filter((listedType) =>
           focalTypes.some((focalType) =>
             edgeTypeAllowsFocalPair(
               codebook,
@@ -2180,10 +2187,9 @@ export class SyntheticInterview {
 
   private resolveTieStrengthCensusPrompt(
     opts: AddTieStrengthCensusPromptInput | undefined,
-    entry: StageEntry,
   ): TieStrengthCensusPromptEntry {
+    const nodeTypes = this.censusPromptNodeTypes(opts?.nodeTypes);
     const promptId = this.nextObjectId('prompt');
-    const nodeTypes = this.censusPromptNodeTypes(opts?.nodeTypes, entry);
 
     // Resolve edge type
     let createEdge: string;
@@ -3321,9 +3327,8 @@ export class SyntheticInterview {
       );
     }
 
-    // A Network Composer names its node types in its node entries, and each
-    // census prompt names its own.
-    if (stage.subject && !STAGES_WITHOUT_SUBJECT_CONFIG.has(stage.type)) {
+    // A Network Composer names its node types in its node entries.
+    if (stage.subject && stage.type !== 'NetworkComposer') {
       config.subject = stage.subject;
     }
 

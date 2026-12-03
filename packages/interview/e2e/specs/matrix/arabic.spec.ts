@@ -223,16 +223,16 @@ function arabicInterview() {
   stages.push({ name: 'Sociogram', shows: 'ضع الأشخاص على الخريطة' });
 
   synth
-    .addStage('DyadCensus', { subject })
+    .addStage('DyadCensus')
     .addPrompt({ text: 'هل يعرف أحدهما الآخر؟', createEdge: friendship.id });
   stages.push({ name: 'DyadCensus', shows: 'هل يعرف أحدهما الآخر؟' });
 
   synth
-    .addStage('OneToManyDyadCensus', { subject })
+    .addStage('OneToManyDyadCensus')
     .addPrompt({ text: 'من يعرف هذا الشخص؟', createEdge: friendship.id });
   stages.push({ name: 'OneToManyDyadCensus', shows: 'من يعرف هذا الشخص؟' });
 
-  synth.addStage('TieStrengthCensus', { subject }).addPrompt({
+  synth.addStage('TieStrengthCensus').addPrompt({
     text: 'ما مدى قوة صداقتهما؟',
     createEdge: friendship.id,
     edgeVariable: strength.id,

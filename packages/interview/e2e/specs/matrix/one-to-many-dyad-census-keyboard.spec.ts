@@ -19,9 +19,7 @@ async function openCensus(page: Page, protocol: ProtocolFixture) {
   const person = synth.addNodeType({ name: 'Person' });
   const name = person.addVariable({ name: 'name', type: 'text' });
   const friendship = synth.addEdgeType({ name: 'Friendship' });
-  const stage = synth.addStage('OneToManyDyadCensus', {
-    subject: { entity: 'node', types: [person.id] },
-  });
+  const stage = synth.addStage('OneToManyDyadCensus');
   for (const [id, label] of [
     ['p-carol', 'Carol'],
     ['p-alice', 'Alice'],

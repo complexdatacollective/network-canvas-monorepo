@@ -13,7 +13,7 @@ import CaptureStory, {
  */
 const build = () => {
   const si = new SyntheticInterview(1);
-  const nt = si.addNodeType({ name: 'Person' });
+  si.addNodeType({ name: 'Person' });
   const et = si.addEdgeType({ name: 'Asks for advice', directed: true });
   const strengthVar = et.addVariable({
     name: 'Frequency',
@@ -29,7 +29,6 @@ const build = () => {
   const stage = si.addStage('TieStrengthCensus', {
     label: 'Rate Relationships',
     initialNodes: { count: 4 },
-    subject: { entity: 'node', types: [nt.id] },
   });
   stage.addPrompt({
     text: 'How often does the first person go to the second for advice?',

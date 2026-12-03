@@ -20,10 +20,16 @@ layouts, and stages that show several node types.
   `layout` for all of its prompts, each Narrative preset names the layout that
   it shows, and a Network Composer names the layout that it sets.
 - A stage's node subject is now `{ entity: 'node', types: [...] }`. The
-  Sociogram, Narrative, Dyad Census, One-to-Many Dyad Census and Tie-Strength
-  Census accept several node types; other stages accept one. A Network
-  Composer has no subject, and lists the node types that participants can add
-  in `nodes` entries.
+  Sociogram and Narrative accept several node types; other stages accept one.
+  A Network Composer has no subject, and lists the node types that
+  participants can add in `nodes` entries.
+- A Dyad Census, Tie-Strength Census or One-to-Many Dyad Census stage has no
+  subject. Each Dyad Census and Tie-Strength Census prompt lists the node
+  types that it asks about in `nodeTypes`, so the prompts of one stage can
+  ask about different node types. In `@codaco/protocol-utilities`,
+  `SyntheticInterview.addStage` no longer accepts `subject` for these stages.
+  When a prompt given to it names no node types, it uses the first node type
+  in the codebook.
 - Every Sociogram prompt lets participants position nodes, and can also let
   them highlight nodes (`highlight`) or connect them (`edges.create`), but
   not both. Highlight attributes name their node type. A Sociogram or
@@ -36,7 +42,7 @@ layouts, and stages that show several node types.
 - A One-to-Many Dyad Census prompt names its connection explicitly.
   `focalTypes` lists the node types whose nodes take turns as the focal node,
   and `listedTypes` lists the node types that the participant selects from;
-  each list has at least one of the stage's node types. On a directed type,
+  each list has at least one node type. On a directed type,
   `focalRole: 'target'` makes every focal node the target of the edges that
   the prompt asks about, and without it every focal node is the source. An
   undirected type has no ends, so the setting changes nothing there.
@@ -52,7 +58,8 @@ layouts, and stages that show several node types.
   `behaviours.removeAfterConsideration` to each prompt's
   `removeAfterConsideration`, which is absent when nodes stay in the list.
   Migration from schema 8 copies the stage's setting into each prompt.
-- Migration from schema 8 turns subjects into one-element lists, layout
+- Migration from schema 8 turns subjects into one-element lists (on a census
+  stage, into each prompt's node types), layout
   variables into layouts, a Sociogram prompt's edge creation or highlighting
   into `edges.create` or `highlight` (splitting a Sociogram whose prompts used
   different layout variables into consecutive stages), and

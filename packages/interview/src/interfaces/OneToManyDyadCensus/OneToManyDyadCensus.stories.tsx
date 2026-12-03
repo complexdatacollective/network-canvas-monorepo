@@ -16,7 +16,7 @@ type StoryArgs = {
 
 function buildInterview(args: StoryArgs) {
   const si = new SyntheticInterview(42);
-  const nt = si.addNodeType({ name: 'Person' });
+  si.addNodeType({ name: 'Person' });
   const et = si.addEdgeType({ name: 'Friendship' });
 
   si.addInformationStage({
@@ -27,7 +27,6 @@ function buildInterview(args: StoryArgs) {
   const stage = si.addStage('OneToManyDyadCensus', {
     label: 'One-to-Many Dyad Census',
     initialNodes: { count: args.initialNodeCount },
-    subject: { entity: 'node', types: [nt.id] },
   });
 
   for (let i = 0; i < args.promptCount; i++) {
@@ -169,10 +168,6 @@ function buildDirected({ severalTypes }: { severalTypes: boolean }) {
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
   const stage = si.addStage('OneToManyDyadCensus', {
     label: 'One-to-Many Dyad Census',
-    subject: {
-      entity: 'node',
-      types: severalTypes ? [person.id, place.id] : [person.id],
-    },
   });
   si.addManualNode(stage.id, person.id, 'ada', { [personName]: 'Ada' });
   si.addManualNode(stage.id, person.id, 'grace', { [personName]: 'Grace' });

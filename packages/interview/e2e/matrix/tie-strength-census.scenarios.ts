@@ -61,7 +61,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const person = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         friendship.addVariable({
           id: STRENGTH,
@@ -73,7 +73,6 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
           label: 'Rate Relationships (menu)',
           interviewScript: 'Internal note: use a warm tone.',
           initialNodes: { count: 3 },
-          subject: { entity: 'node', types: [person.id] },
         });
         stage.addPrompt({
           text: 'How close are these two people?',
@@ -157,7 +156,6 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         const censusStage = synth.addStage('TieStrengthCensus', {
           label: 'Rate Relationships',
           initialNodes: { count: 3 },
-          subject: { entity: 'node', types: [person.id] },
         });
         censusStage.addPrompt({
           text: 'How close are these two people?',
@@ -237,7 +235,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const person = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         friendship.addVariable({
           id: STRENGTH,
@@ -262,7 +260,6 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         const stage = synth.addStage('TieStrengthCensus', {
           label: 'Rate Relationships',
           initialNodes: { count: 3 },
-          subject: { entity: 'node', types: [person.id] },
         });
         stage.addPrompt({
           text: 'Prompt A text',
@@ -352,7 +349,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const person = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         friendship.addVariable({
           id: STRENGTH,
@@ -363,7 +360,6 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         const stage = synth.addStage('TieStrengthCensus', {
           label: 'Rate Relationships',
           initialNodes: { count: 3 },
-          subject: { entity: 'node', types: [person.id] },
         });
         stage.addPrompt({
           text: 'How close are these two people?',
@@ -400,7 +396,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const person = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         friendship.addVariable({
           id: STRENGTH,
@@ -411,7 +407,6 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         const stage = synth.addStage('TieStrengthCensus', {
           label: 'Rate Relationships',
           initialNodes: { count: 3 },
-          subject: { entity: 'node', types: [person.id] },
         });
         stage.addPrompt({
           text: 'How close are these two people?',
@@ -469,7 +464,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const person = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         friendship.addVariable({
           id: STRENGTH,
@@ -480,7 +475,6 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         const stage = synth.addStage('TieStrengthCensus', {
           label: 'Rate Relationships',
           initialNodes: { count: 3 },
-          subject: { entity: 'node', types: [person.id] },
         });
         stage.addPrompt({
           text: 'How close are these two people?',
@@ -547,7 +541,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
       build: () => {
         const synth = new SyntheticInterview();
         synth.addInformationStage({ title: 'Before the stage' });
-        const person = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         friendship.addVariable({
           id: STRENGTH,
@@ -569,7 +563,6 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         const stage = synth.addStage('TieStrengthCensus', {
           label: 'Rate Relationships',
           initialNodes: { count: 3 },
-          subject: { entity: 'node', types: [person.id] },
         });
         stage.addPrompt({
           text: 'Rate friendship strength',
@@ -713,7 +706,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const person = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friendship = synth.addEdgeType({
           name: 'Friendship',
           color: 'edge-color-seq-3',
@@ -727,7 +720,6 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         const stage = synth.addStage('TieStrengthCensus', {
           label: 'Rate Relationships',
           initialNodes: { count: 3 },
-          subject: { entity: 'node', types: [person.id] },
         });
         stage.addPrompt({
           text: 'How close are these two people?',
@@ -757,7 +749,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const person = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friendship = synth.addEdgeType({ name: 'Friendship' });
         friendship.addVariable({
           id: STRENGTH,
@@ -769,7 +761,6 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
           label: 'Census menu label',
           interviewScript: 'Never rendered in the interview DOM.',
           initialNodes: { count: 3 },
-          subject: { entity: 'node', types: [person.id] },
         });
         stage.addPrompt({
           text: 'How close are these two people?',
@@ -821,7 +812,6 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         });
         const stage = synth.addStage('TieStrengthCensus', {
           label: 'Rate Relationships',
-          subject: { entity: 'node', types: [person.id] },
         });
         stage.addPrompt({
           text: 'How strongly does the first person advise the second?',
@@ -902,11 +892,11 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         });
         const stage = synth.addStage('TieStrengthCensus', {
           label: 'Rate Relationships',
-          subject: { entity: 'node', types: [person.id, place.id] },
         });
         stage.addPrompt({
           text: 'How often does this person visit this place?',
           createEdge: visits.id,
+          nodeTypes: [person.id, place.id],
           edgeVariable: STRENGTH,
           negativeLabel: 'Never',
         });

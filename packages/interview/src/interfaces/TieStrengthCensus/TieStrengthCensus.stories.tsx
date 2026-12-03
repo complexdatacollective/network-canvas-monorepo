@@ -52,7 +52,7 @@ const promptConfigs = [
 function buildInterview(args: StoryArgs) {
   const si = new SyntheticInterview();
 
-  const nt = si.addNodeType({ name: 'Person' });
+  si.addNodeType({ name: 'Person' });
 
   // Create edge types and variables for each prompt
   const edgeConfigs = promptConfigs.slice(0, args.promptCount).map((config) => {
@@ -73,7 +73,6 @@ function buildInterview(args: StoryArgs) {
   const stage = si.addStage('TieStrengthCensus', {
     label: 'Rate Relationships',
     initialNodes: { count: args.initialNodeCount },
-    subject: { entity: 'node', types: [nt.id] },
   });
 
   // Add prompts
@@ -198,10 +197,6 @@ function buildDirected({ severalTypes }: { severalTypes: boolean }) {
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
   const stage = si.addStage('TieStrengthCensus', {
     label: 'Rate Relationships',
-    subject: {
-      entity: 'node',
-      types: severalTypes ? [person.id, place.id] : [person.id],
-    },
   });
   si.addManualNode(stage.id, person.id, 'ada', { [personName]: 'Ada' });
   si.addManualNode(stage.id, person.id, 'grace', { [personName]: 'Grace' });
@@ -213,6 +208,7 @@ function buildDirected({ severalTypes }: { severalTypes: boolean }) {
       ? 'How often does this person visit this place?'
       : 'How much does the first person admire the second?',
     createEdge: edge.id,
+    nodeTypes: severalTypes ? [person.id, place.id] : [person.id],
     edgeVariable: strength.id,
     negativeLabel: 'Not at all',
   });

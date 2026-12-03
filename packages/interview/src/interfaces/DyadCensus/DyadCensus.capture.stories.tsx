@@ -13,14 +13,13 @@ import CaptureStory, {
  */
 const build = () => {
   const si = new SyntheticInterview(1);
-  const nt = si.addNodeType({ name: 'Person' });
+  si.addNodeType({ name: 'Person' });
   const et = si.addEdgeType({ name: 'Asks for advice', directed: true });
 
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
   const stage = si.addStage('DyadCensus', {
     label: 'Dyad Census',
     initialNodes: { count: 4 },
-    subject: { entity: 'node', types: [nt.id] },
   });
   stage.addPrompt({
     text: 'Does the first person go to the second for advice?',

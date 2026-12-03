@@ -15,7 +15,7 @@ type StoryArgs = {
 function buildInterview(args: StoryArgs) {
   const interview = new SyntheticInterview();
 
-  const nodeType = interview.addNodeType({ name: 'Person' });
+  interview.addNodeType({ name: 'Person' });
 
   interview.addInformationStage({
     title: 'Welcome',
@@ -25,7 +25,6 @@ function buildInterview(args: StoryArgs) {
   const stage = interview.addStage('DyadCensus', {
     label: 'Dyad Census',
     initialNodes: { count: args.initialNodeCount },
-    subject: { entity: 'node', types: [nodeType.id] },
   });
 
   for (let i = 0; i < args.promptCount; i++) {
@@ -127,13 +126,7 @@ function buildDirected({ severalTypes }: { severalTypes: boolean }) {
     : si.addEdgeType({ name: 'Admires', directed: true });
 
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
-  const stage = si.addStage('DyadCensus', {
-    label: 'Dyad Census',
-    subject: {
-      entity: 'node',
-      types: severalTypes ? [person.id, place.id] : [person.id],
-    },
-  });
+  const stage = si.addStage('DyadCensus', { label: 'Dyad Census' });
   si.addManualNode(stage.id, person.id, 'ada', { [personName]: 'Ada' });
   si.addManualNode(stage.id, person.id, 'grace', { [personName]: 'Grace' });
   if (severalTypes) {
@@ -144,6 +137,7 @@ function buildDirected({ severalTypes }: { severalTypes: boolean }) {
       ? 'Does this person visit this place?'
       : 'Does the first person admire the second?',
     createEdge: edge.id,
+    nodeTypes: severalTypes ? [person.id, place.id] : [person.id],
   });
   si.addInformationStage({ title: 'Complete', text: 'After the main stage.' });
   return si;
@@ -231,23 +225,24 @@ function buildPromptWithNothingToAsk() {
   const worksWith = si.addEdgeType({ name: 'Works with' });
 
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
-  const stage = si.addStage('DyadCensus', {
-    label: 'Dyad Census',
-    subject: { entity: 'node', types: [person.id, place.id] },
-  });
+  const stage = si.addStage('DyadCensus', { label: 'Dyad Census' });
+  const nodeTypes = [person.id, place.id];
   si.addManualNode(stage.id, person.id, 'ada', { [personName]: 'Ada' });
   si.addManualNode(stage.id, person.id, 'grace', { [personName]: 'Grace' });
   stage.addPrompt({
     text: 'Do these two people know each other?',
     createEdge: knows.id,
+    nodeTypes,
   });
   stage.addPrompt({
     text: 'Does this person visit this place?',
     createEdge: visits.id,
+    nodeTypes,
   });
   stage.addPrompt({
     text: 'Do these two people work together?',
     createEdge: worksWith.id,
+    nodeTypes,
   });
   si.addInformationStage({ title: 'Complete', text: 'After the main stage.' });
   return si;

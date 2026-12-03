@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import {
   collectProtocolObjectIds,
@@ -31,7 +31,11 @@ import {
   DEFAULT_SYNTHETIC_SEED,
   SyntheticInterview,
 } from '../SyntheticInterview.ts';
-import type { FilterInput } from '../types.ts';
+import type {
+  AddStageInputFor,
+  FilterInput,
+  StageSubjectInput,
+} from '../types.ts';
 
 const anObjectId = expect.toSatisfy(isProtocolObjectId);
 
@@ -1236,26 +1240,86 @@ describe('SyntheticInterview', () => {
   });
 
   describe('census prompt node types', () => {
-    it("puts the stage's subject types on each prompt and leaves the stage without a subject", () => {
+    it('takes no stage subject for a census stage', () => {
+      expectTypeOf<{ subject: StageSubjectInput }>().toExtend<
+        AddStageInputFor<'Sociogram'>
+      >();
+      for (const census of [
+        'DyadCensus',
+        'TieStrengthCensus',
+        'OneToManyDyadCensus',
+      ] as const) {
+        expectTypeOf<{ subject: StageSubjectInput }>().not.toExtend<
+          AddStageInputFor<typeof census>
+        >();
+      }
+    });
+
+    it('defaults a prompt to the first node type and leaves the stage without a subject', () => {
       const si = new SyntheticInterview();
       const person = si.addNodeType({ name: 'Person' });
       const place = si.addNodeType({ name: 'Place' });
-      const stage = si.addStage('DyadCensus', {
-        subject: { entity: 'node', types: [person.id] },
-        initialNodes: { count: 3 },
-      });
-      stage.addPrompt();
-      stage.addPrompt({ nodeTypes: [person.id, place.id] });
+      const dyad = si.addStage('DyadCensus', { initialNodes: { count: 3 } });
+      dyad.addPrompt();
+      dyad.addPrompt({ nodeTypes: [place.id, person.id] });
+      const tieStrength = si.addStage('TieStrengthCensus');
+      tieStrength.addPrompt();
+      tieStrength.addPrompt({ nodeTypes: [place.id] });
 
-      const [stageConfig] = si.getProtocol().stages;
-      if (stageConfig?.type !== 'DyadCensus') {
-        throw new Error('expected a DyadCensus stage');
+      const [dyadConfig, tieStrengthConfig] = si.getProtocol().stages;
+      if (
+        dyadConfig?.type !== 'DyadCensus' ||
+        tieStrengthConfig?.type !== 'TieStrengthCensus'
+      ) {
+        throw new Error('expected a DyadCensus and a TieStrengthCensus stage');
       }
-      expect('subject' in stageConfig).toBe(false);
-      expect(stageConfig.prompts.map((prompt) => prompt.nodeTypes)).toEqual([
+      expect('subject' in dyadConfig).toBe(false);
+      expect('subject' in tieStrengthConfig).toBe(false);
+      expect(dyadConfig.prompts.map((prompt) => prompt.nodeTypes)).toEqual([
         [person.id],
-        [person.id, place.id],
+        [place.id, person.id],
       ]);
+      expect(
+        tieStrengthConfig.prompts.map((prompt) => prompt.nodeTypes),
+      ).toEqual([[person.id], [place.id]]);
+      expectValid(si);
+    });
+
+    it('creates a node type for a prompt when the codebook has none', () => {
+      const si = new SyntheticInterview();
+      si.addStage('DyadCensus').addPrompt();
+      si.addStage('OneToManyDyadCensus').addPrompt();
+
+      const protocol = si.getProtocol();
+      const nodeTypeIds = Object.keys(protocol.codebook.node ?? {});
+      expect(nodeTypeIds).toHaveLength(1);
+      expect(protocol.stages.slice(0, 2)).toMatchObject([
+        { prompts: [{ nodeTypes: nodeTypeIds }] },
+        { prompts: [{ focalTypes: nodeTypeIds, listedTypes: nodeTypeIds }] },
+      ]);
+      expectValid(si);
+    });
+
+    it('creates initial nodes of the first node type, or of the types a count names', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const place = si.addNodeType({ name: 'Place' });
+      si.addStage('DyadCensus', { initialNodes: { count: 2 } });
+      si.addStage('TieStrengthCensus', {
+        initialNodes: { count: { [place.id]: 1, [person.id]: 1 } },
+      });
+
+      expect(si.getNetwork().nodes.map(({ type }) => type)).toEqual([
+        person.id,
+        person.id,
+        place.id,
+        person.id,
+      ]);
+      expect(() =>
+        si.addStage('OneToManyDyadCensus', {
+          initialNodes: { count: { unknown: 1 } },
+        }),
+      ).toThrow('The codebook has no node type "unknown"');
     });
   });
 
@@ -2129,12 +2193,12 @@ describe('e2e-matrix builder extensions', () => {
     const place = synth.addNodeType({ name: 'Place' });
     const visits = synth.addEdgeType({ name: 'Visits', directed: true });
     const census = synth.addStage('OneToManyDyadCensus', {
-      subject: { entity: 'node', types: [place.id, person.id] },
       initialNodes: { count: { [person.id]: 2, [place.id]: 1 } },
     });
     census.addPrompt({
       createEdge: visits.id,
       focalTypes: [place.id],
+      listedTypes: [place.id, person.id],
       focalRole: 'target',
       bucketSortOrder: [{ property: 'name', direction: 'asc' }],
       binSortOrder: [
@@ -2181,9 +2245,7 @@ describe('e2e-matrix builder extensions', () => {
       directed: true,
       endpointRules: [{ sourceType: person.id, targetType: place.id }],
     });
-    const census = synth.addStage('OneToManyDyadCensus', {
-      subject: { entity: 'node', types: [person.id, place.id] },
-    });
+    const census = synth.addStage('OneToManyDyadCensus');
     census.addPrompt({ createEdge: visits.id });
     census.addPrompt({ createEdge: visits.id, focalRole: 'target' });
     census.addPrompt({ createEdge: visits.id, listedTypes: [place.id] });
@@ -2205,11 +2267,9 @@ describe('e2e-matrix builder extensions', () => {
 
   it('gives a One-to-Many prompt a focal role only when its edge type is directed', () => {
     const synth = new SyntheticInterview();
-    const person = synth.addNodeType({ name: 'Person' });
+    synth.addNodeType({ name: 'Person' });
     const knows = synth.addEdgeType({ name: 'Knows' });
-    const census = synth.addStage('OneToManyDyadCensus', {
-      subject: { entity: 'node', types: [person.id] },
-    });
+    const census = synth.addStage('OneToManyDyadCensus');
     census.addPrompt({ createEdge: knows.id, focalRole: 'target' });
     const stage = synth.getProtocol().stages[0] as {
       prompts: Record<string, unknown>[];
