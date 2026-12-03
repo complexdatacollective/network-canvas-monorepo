@@ -772,6 +772,20 @@ HTML;
             // A finished interview is never saved or finished again, so its
             // answers and finish time stay as they were at the finish.
             if (($stored['host']['nc_status'] ?? '') === '2') return ['error' => 'This interview is already finished.', 'finished' => true];
+            // A window that was opened for a record that has since been
+            // deleted (and perhaps created again with the same record ID), or
+            // whose interview was started again, is refused like a window
+            // that another writer overtook: the record must still exist, and
+            // the session must be the record's. Every record gets its session
+            // at its first load, before any save (assignSessionId), and a
+            // record created again has none until it is loaded.
+            $snapshot = json_decode($payload['snapshot'] ?? 'null', true);
+            $incoming = is_array($snapshot) ? (string)($snapshot['id'] ?? '') : '';
+            $current = (string)($stored['host']['nc_session_id'] ?? '');
+            if (!\Records::recordExists($pid, $record, null, true) || $current === '' || $incoming !== $current) {
+                $this->log('Network Canvas save refused', ['record' => $record, 'writer' => $writer, 'reason' => 'other-session']);
+                return ['conflict' => true, 'revision' => $stored['revision'], 'ms' => $this->ms($t0)];
+            }
             $verdict = $this->checkWriter($stored, $writer, $seq, $base);
             if ($verdict === 'conflict') {
                 $this->log('Network Canvas save refused', ['record' => $record, 'writer' => $writer, 'base' => $base, 'current' => $stored['revision']]);

@@ -216,9 +216,11 @@ async function load(adapter: HostAdapter): Promise<Loaded> {
     // interview starts again (an open product question).
     const now = new Date().toISOString();
     session = {
-      // A record without a saved interview: the session that the record
-      // names (see LoadedProgress.sessionId).
-      id: (!server.progress && server.sessionId) || crypto.randomUUID(),
+      // The session that the record names (see LoadedProgress.sessionId):
+      // the server accepts saves only for it. An interview that starts again
+      // (its saved progress is for another version of the protocol) keeps
+      // the record's session ID.
+      id: server.sessionId || crypto.randomUUID(),
       startTime: now,
       finishTime: null,
       exportTime: null,

@@ -5,7 +5,11 @@
 //   (journal:not-saved-yet);
 // - recreated: the record is deleted and created again with the same record
 //   ID before the interview is opened again; the copy belongs to the deleted
-//   record and is not recovered (server:other-record).
+//   record and is not recovered (server:other-record);
+// - live: the interview stays open while its record is deleted (and, in a
+//   second case, created again with the same record ID); then its saves
+//   reach REDCap again. The save is refused as a conflict, so the tab asks
+//   to reload, and the record is not written.
 //
 //   npx tsx scripts/recovery-protocol.ts <dir>/recovery.netcanvas
 //   python3 -I scripts/setup_demo.py <dir>/recovery.netcanvas <state> --title "NC tmp – recovery"
@@ -67,14 +71,19 @@ async function launch(id) {
   return frame;
 }
 
-/** An interview whose saves all fail: only the browser's copy has it. */
-async function unsavedInterview(id) {
+/**
+ * Opens an interview whose saves all fail, and adds two people: only the
+ * browser's copy has them. The tab stays open; restoreSaves() lets its
+ * saves reach REDCap again.
+ */
+async function openUnsaved(id) {
   await createRecord(id);
   await page.goto(formUrl(id));
   await page.waitForSelector('#nc-launch-btn');
   // Every save fails, as it would offline.
   await page.evaluate(() => {
     const realFetch = window.fetch;
+    window.ncRealFetch = realFetch;
     window.fetch = (url, options) =>
       options?.body instanceof FormData &&
       options.body.get('action') === 'save-progress'
@@ -93,8 +102,47 @@ async function unsavedInterview(id) {
     await window.NC_SYNC.journal?.settled();
     return window.NC_SYNC.revision;
   });
+  return { frame, revision };
+}
+const restoreSaves = () =>
+  page.evaluate(() => {
+    window.fetch = window.ncRealFetch;
+  });
+
+/** As openUnsaved, then the tab is closed. */
+async function unsavedInterview(id) {
+  const { revision } = await openUnsaved(id);
   await page.goto('about:blank');
   return revision;
+}
+
+const deleteRecord = (id) =>
+  api(project, { 'content': 'record', 'action': 'delete', 'records[0]': id });
+const sessionOf = async (id) =>
+  (await record(project, id)).find((r) => !r.redcap_repeat_instrument)
+    ?.nc_session_id;
+
+/**
+ * The open tab saves after its record was deleted (and created again):
+ * whether the tab reports a conflict, and what the record contains.
+ */
+async function liveSave(id, { recreate }) {
+  const { frame, revision } = await openUnsaved(id);
+  await deleteRecord(id);
+  if (recreate) await createRecord(id);
+  await restoreSaves();
+  await frame.evaluate(() => window.NC_SAVE_NOW().catch(() => {}));
+  const conflict = await frame.evaluate(() => window.NC_SYNC.conflict);
+  const exists = (await record(project, id)).length > 0;
+  const result = {
+    revision,
+    conflict,
+    exists,
+    saved: await people(id),
+    session: await sessionOf(id),
+  };
+  await page.goto('about:blank');
+  return result;
 }
 
 /** Opens the interview again: how it resumed, and the people it shows. */
@@ -144,11 +192,7 @@ try {
     (await unsavedInterview(recreated)) === 0,
     'recreated: nothing reached REDCap',
   );
-  await api(project, {
-    'content': 'record',
-    'action': 'delete',
-    'records[0]': recreated,
-  });
+  await deleteRecord(recreated);
   await createRecord(recreated);
   const d = await reopen(recreated);
   check(
@@ -161,6 +205,26 @@ try {
     'recreated: the new record contains none of its people',
     JSON.stringify(d.saved),
   );
+
+  // Live tabs: the record is deleted and created again, or only deleted.
+  const live = await liveSave(`L${stamp}`, { recreate: true });
+  console.log('live, recreated', JSON.stringify(live));
+  check(
+    live.conflict,
+    'live, recreated: the stale tab’s save is refused as a conflict',
+  );
+  check(
+    live.saved.length === 0 && !live.session,
+    'live, recreated: the new record is not written',
+    JSON.stringify(live),
+  );
+  const gone = await liveSave(`G${stamp}`, { recreate: false });
+  console.log('live, deleted', JSON.stringify(gone));
+  check(
+    gone.conflict,
+    'live, deleted: the stale tab’s save is refused as a conflict',
+  );
+  check(!gone.exists, 'live, deleted: the record is not created again');
 } finally {
   await context.close();
   fs.rmSync(profile, { recursive: true, force: true });
