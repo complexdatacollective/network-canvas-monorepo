@@ -34,6 +34,11 @@ export type LoadedProgress = {
   journalKey?: string;
   /** Longitudinal projects only: this wave, and the latest earlier finished one. */
   wave?: WaveInfo | null;
+  /**
+   * A finished interview (status 2): when it finished (ISO 8601) and the
+   * finish stage that ended it, as the record has them.
+   */
+  finished?: { finishTime: string | null; stageId: string | null } | null;
 };
 
 /** A wave of a longitudinal study: a REDCap event where the interview runs. */

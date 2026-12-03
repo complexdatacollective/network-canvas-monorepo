@@ -290,6 +290,30 @@ export class SavePoints {
   }
 }
 
+/**
+ * The session to open, and the finish stage that ended it. A finished
+ * interview opens in its completed state, which the interview takes from the
+ * session's finish time. An interview finished by an earlier version of the
+ * module has a session without one, so it comes from the record. A finished
+ * interview is never opened as an unfinished one, so it is never finished
+ * again.
+ */
+export function completedState(
+  session: SessionSnapshot,
+  server: Pick<LoadedProgress, 'status' | 'finished'>,
+): { session: SessionSnapshot; finishStageId: string | null } {
+  if (server.status !== '2') return { session, finishStageId: null };
+  return {
+    session: session.finishTime
+      ? session
+      : {
+          ...session,
+          finishTime: server.finished?.finishTime ?? session.lastUpdated,
+        },
+    finishStageId: server.finished?.stageId ?? null,
+  };
+}
+
 export type JournalDecision =
   | { use: 'server'; reason: string }
   | { use: 'journal'; entry: JournalEntry; reason: string };

@@ -121,6 +121,8 @@ window.NC_REDCAP_HOST = {
         // Longitudinal: this wave, and the latest earlier wave with a
         // finished interview.
         wave: res.wave || null,
+        // A finished interview: when it finished, and its finish stage.
+        finished: res.finished || null,
       };
     });
   },

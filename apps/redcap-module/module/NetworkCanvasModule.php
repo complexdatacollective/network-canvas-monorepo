@@ -531,7 +531,7 @@ HTML;
     private function storedInterview($pid, $record, $event)
     {
         $host = $this->getHostValues($pid, $record, $event);
-        $out = ['host' => $host, 'progress' => null, 'revision' => 0, 'writer' => null, 'seq' => 0];
+        $out = ['host' => $host, 'progress' => null, 'revision' => 0, 'writer' => null, 'seq' => 0, 'finish' => null];
         $sessionId = (string)($host['nc_session_id'] ?? '');
         $docId = (string)($host['nc_network'] ?? '');
         if ($docId !== '') {
@@ -557,6 +557,7 @@ HTML;
             }
             // A network file written at the finish by an earlier version of
             // the module has no `progress`.
+            if (isset($data->finish) && is_object($data->finish)) $out['finish'] = $data->finish;
         }
         return $out;
     }
@@ -673,6 +674,13 @@ HTML;
             'seq' => $stored['seq'],
             'journalKey' => $this->journalKey($pid, $record, $event),
             'hostValues' => $stored['host'],
+            // A finished interview opens in its completed state, at the
+            // finish stage that ended it (an interview finished by an earlier
+            // version has no finish time in its session).
+            'finished' => ($stored['host']['nc_status'] ?? '') === '2' ? [
+                'finishTime' => ($ts = strtotime((string)($stored['host']['nc_finished'] ?? ''))) ? date('c', $ts) : null,
+                'stageId' => isset($stored['finish']->stageId) && is_string($stored['finish']->stageId) ? $stored['finish']->stageId : null,
+            ] : null,
             // Longitudinal only: which wave this is, and the latest earlier
             // wave with a finished interview (null otherwise).
             'wave' => $this->waveInfo($pid, $record, $event),
@@ -724,6 +732,9 @@ HTML;
         return $this->withLock($pid, $record, function () use ($pid, $record, $event, $host, $mode, $user_id, $payload, $finished, $writer, $seq, $base, $t0) {
             $stored = $this->storedInterview($pid, $record, $event);
             if (isset($stored['error'])) return ['error' => $stored['error']];
+            // A finished interview is never saved or finished again, so its
+            // answers and finish time stay as they were at the finish.
+            if (($stored['host']['nc_status'] ?? '') === '2') return ['error' => 'This interview is already finished.', 'finished' => true];
             $verdict = $this->checkWriter($stored, $writer, $seq, $base);
             if ($verdict === 'conflict') {
                 $this->log('Network Canvas save refused', ['record' => $record, 'writer' => $writer, 'base' => $base, 'current' => $stored['revision']]);

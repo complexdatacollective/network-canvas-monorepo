@@ -31,6 +31,7 @@ import { openJournal } from './journal';
 import { prepareProtocol, preparePayload } from './prepareProtocol';
 import {
   chooseCopy,
+  completedState,
   type JournalDecision,
   ProgressSync,
   SavePoints,
@@ -242,11 +243,16 @@ async function load(adapter: HostAdapter): Promise<Loaded> {
       };
     }
   }
+  const completed = completedState(session, server);
   adapter.mark?.('protocol-ready');
   return {
     payload: {
       protocol: withExitWording(protocol, adapter),
-      session: { ...session, localeOptions },
+      session: {
+        ...completed.session,
+        finishStageId: completed.finishStageId,
+        localeOptions,
+      },
     },
     assets: new Map(assets.map(({ id: assetId, data }) => [assetId, data])),
     assetUrls,
@@ -405,7 +411,12 @@ export default function App() {
         step: stepRef.current,
         protocolHash: l.payload.protocol.hash,
         finish,
-        snapshot,
+        // The interview leaves the finish time to the host: it is kept in
+        // the session, from which a finished interview opens completed.
+        snapshot: {
+          ...snapshot,
+          finishTime: snapshot.finishTime ?? new Date().toISOString(),
+        },
         rows,
         counts,
         warnings,
