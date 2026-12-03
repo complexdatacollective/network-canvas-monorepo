@@ -1,4 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode, useMemo, useState, type ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
@@ -151,7 +157,7 @@ describe('Collection', () => {
       const cherry = markup.match(/<div[^>]*>Cherry<\/div>/)?.[0] ?? '';
       const apple = markup.match(/<div[^>]*>Apple<\/div>/)?.[0] ?? '';
       expect(cherry).toContain('aria-selected="true"');
-      expect(apple).not.toContain('aria-selected');
+      expect(apple).toContain('aria-selected="false"');
     });
 
     // The animated renderer's `AnimatePresence` is mounted with
@@ -504,6 +510,30 @@ describe('Collection', () => {
 
         expect(onSelectionChange).toHaveBeenLastCalledWith(new Set(['2', '3']));
       });
+
+      it.each([' ', 'Enter'])(
+        'selects an item once for a press of %j, however long the key is held',
+        (key) => {
+          const onSelectionChange = vi.fn();
+          render(
+            <ControlledCollection
+              selectionMode="multiple"
+              onSelectionChange={onSelectionChange}
+            />,
+          );
+          const item = screen.getByTestId('item-2');
+          act(() => item.focus());
+
+          // A held key repeats its keydown until it is released.
+          fireEvent.keyDown(item, { key });
+          fireEvent.keyDown(item, { key, repeat: true });
+          fireEvent.keyDown(item, { key, repeat: true });
+          fireEvent.keyUp(item, { key });
+
+          expect(onSelectionChange).toHaveBeenCalledOnce();
+          expect(onSelectionChange).toHaveBeenCalledWith(new Set(['2']));
+        },
+      );
 
       it('reports every key to a controlled caller on Ctrl+A', async () => {
         const user = userEvent.setup();

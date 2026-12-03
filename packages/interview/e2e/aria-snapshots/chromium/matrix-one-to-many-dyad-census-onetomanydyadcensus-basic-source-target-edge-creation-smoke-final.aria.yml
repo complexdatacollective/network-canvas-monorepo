@@ -7,7 +7,7 @@
       - text: ""
   - button "Carol"
   - listbox "Target nodes":
-    - option "Alice"
+    - option "Alice" [selected]
     - option "Bob"
   - navigation:
     - button "Text size"

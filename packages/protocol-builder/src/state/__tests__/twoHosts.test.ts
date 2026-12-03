@@ -19,6 +19,7 @@ import {
 import { sectionsFromProtocol } from '../../testing/host/sectionsFromProtocol.ts';
 import { createWebSocketHost } from '../../testing/host/websocketHost.ts';
 import { fixtureStageId } from '../../testing/protocolFixture.ts';
+import { testTypeId } from '../../testing/testId.ts';
 import { attempt } from '../attempt.ts';
 import { streamProtocolEvents } from '../channel.ts';
 import type { ProtocolBuilderAdapter } from '../context.ts';
@@ -436,6 +437,144 @@ describe.each(hosts)('one contract, served $name', ({ serve }) => {
     expect(Redacted.value(preview.data.url).endsWith(base64Of(bytes))).toBe(
       true,
     );
+  });
+
+  /** Stages an image and commits it with a write to the information stage. */
+  const commitImage = async (served: Served): Promise<string> => {
+    const { host, adapter } = served;
+    const staged = await adapter.rpcCall('ResourcesStage', {
+      protocolId: host.protocolId,
+      editId: EDIT,
+      requestId: nextRequestId(),
+      request: {
+        kind: 'content',
+        contentKind: 'image',
+        name: Redacted.make('Cloud'),
+        source: Redacted.make('cloud.svg'),
+        contentType: 'image/svg+xml',
+        bytes: Redacted.make(new TextEncoder().encode('<svg/>')),
+      },
+    });
+    if (staged.status !== 'ok') throw new Error(staged.failure.message);
+    const resourceId = staged.data.descriptor.id;
+    const held = await adapter.rpcCall('AcquireLock', {
+      protocolId: host.protocolId,
+      sectionId: INFORMATION,
+    });
+    await adapter.rpcCall('Submit', {
+      protocolId: host.protocolId,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: held.document,
+      revision: held.revision,
+      promote: { editId: EDIT, resourceIds: [resourceId] },
+    });
+    return resourceId;
+  };
+
+  it('deletes a retired resource that nothing uses, in the same revision as the write', async () => {
+    const served = await open();
+    const { host, adapter } = served;
+    const resourceId = await commitImage(served);
+
+    const held = await adapter.rpcCall('AcquireLock', {
+      protocolId: host.protocolId,
+      sectionId: INFORMATION,
+    });
+    const written = await adapter.rpcCall('Submit', {
+      protocolId: host.protocolId,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: held.document,
+      revision: held.revision,
+      // `geo_data` is used by a geospatial stage, and the last id is in no
+      // manifest: only the unused image goes.
+      retire: [resourceId, 'geo_data', 'no-such-resource'],
+    });
+
+    const manifest = await adapter.rpcCall('GetSection', {
+      protocolId: host.protocolId,
+      sectionId: ASSETS,
+    });
+    const entries = Redacted.value(manifest.document);
+    expect(entries).not.toHaveProperty(resourceId);
+    expect(entries).toHaveProperty('geo_data');
+    expect(entries).not.toHaveProperty('no-such-resource');
+    expect(manifest.revision.sequence).toBe(written.revision.sequence);
+  });
+
+  it('deletes a retired resource that nothing uses with a created stage, in its revision', async () => {
+    const served = await open();
+    const { host, adapter } = served;
+    const resourceId = await commitImage(served);
+    const template = await adapter.rpcCall('GetSection', {
+      protocolId: host.protocolId,
+      sectionId: INFORMATION,
+    });
+    const { id: _id, ...withoutId } = Redacted.value(template.document);
+
+    const created = await adapter.rpcCall('Create', {
+      protocolId: host.protocolId,
+      requestId: nextRequestId(),
+      kind: 'stage',
+      document: Redacted.make(withoutId),
+      codebook: [
+        {
+          sectionId: sectionId({
+            kind: 'codebookNode',
+            typeId: testTypeId('invented'),
+          }),
+          document: Redacted.make({
+            name: 'Invented',
+            color: 'node-color-seq-2',
+            icon: 'add-a-person',
+            shape: { default: 'circle' },
+            variables: {},
+          }),
+        },
+      ],
+      retire: [resourceId, 'geo_data'],
+    });
+
+    const manifest = await adapter.rpcCall('GetSection', {
+      protocolId: host.protocolId,
+      sectionId: ASSETS,
+    });
+    const entries = Redacted.value(manifest.document);
+    expect(entries).not.toHaveProperty(resourceId);
+    expect(entries).toHaveProperty('geo_data');
+    expect(manifest.revision.sequence).toBe(created.revision.sequence);
+  });
+
+  it('retires nothing while another editor holds the asset manifest', async () => {
+    const served = await open();
+    const { host, adapter } = served;
+    const resourceId = await commitImage(served);
+    await host.asCollaborator(HOLDER).rpcCall('AcquireLock', {
+      protocolId: host.protocolId,
+      sectionId: ASSETS,
+    });
+
+    const held = await adapter.rpcCall('AcquireLock', {
+      protocolId: host.protocolId,
+      sectionId: INFORMATION,
+    });
+    const { refusal, isSuccess } = await attempt(adapter, 'Submit', {
+      protocolId: host.protocolId,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: held.document,
+      revision: held.revision,
+      retire: [resourceId],
+    });
+
+    expect(isSuccess).toBe(false);
+    expect(refusal?._tag).toBe('SectionsLocked');
+    const manifest = await adapter.rpcCall('GetSection', {
+      protocolId: host.protocolId,
+      sectionId: ASSETS,
+    });
+    expect(Redacted.value(manifest.document)).toHaveProperty(resourceId);
   });
 
   it('forgets a staged resource that is discarded', async () => {

@@ -321,7 +321,9 @@ describe('the drag-and-drop live-region announcements', () => {
 
   it('announces a keyboard grab in English, in a region marked English', async () => {
     function Draggable() {
-      const { dragProps } = useDragSource({ type: 'thing' });
+      const { dragProps } = useDragSource({
+        payload: () => ({ type: 'thing', items: [{ id: 'thing' }] }),
+      });
       return <div {...dragProps}>a thing</div>;
     }
 

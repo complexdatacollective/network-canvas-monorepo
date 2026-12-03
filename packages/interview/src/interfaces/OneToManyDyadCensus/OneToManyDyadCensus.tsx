@@ -1,9 +1,10 @@
 'use client';
 
 import { AnimatePresence } from 'motion/react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { ItemProps } from '@codaco/fresco-ui/collection/types';
+import type { ItemProps, Key } from '@codaco/fresco-ui/collection/types';
+import Surface from '@codaco/fresco-ui/layout/Surface';
 import type { SortRule } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -13,26 +14,113 @@ import {
 
 import { useTrack } from '../../analytics/useTrack';
 import { ConnectedMotionNode } from '../../components/ConnectedNode';
+import {
+  JoinedHeader,
+  JoinedPerson,
+  useJoinGrip,
+} from '../../components/Joined/JoinedHeader';
+import {
+  changeStyle,
+  useJoinedMotionMode,
+} from '../../components/Joined/motion';
+import { useJoinedFrame } from '../../components/Joined/useJoinedFrame';
 import NodeList from '../../components/NodeList';
-import Panel from '../../components/Panel';
 import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { DynamicValueEntity } from '../../dynamicValues/DynamicValueScope';
 import { useValuesUntilExit } from '../../dynamicValues/useValuesUntilExit';
 import useBeforeNext from '../../hooks/useBeforeNext';
+import useMediaQuery from '../../hooks/useMediaQuery';
 import useSortedNodeList, { useStepOrder } from '../../hooks/useSortedNodeList';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import {
   getNetworkEdges,
   getNetworkNodesForType,
 } from '../../selectors/session';
-import { edgeExists, toggleEdge } from '../../store/modules/session';
+import { addEdge, deleteEdge, edgeExists } from '../../store/modules/session';
 import { useAppDispatch } from '../../store/store';
-import type { StageProps } from '../../types';
+import type { Direction, StageProps } from '../../types';
 import { useNodeLabel } from '../Anonymisation/useNodeLabel';
 
 type OneToManyDyadCensusProps = StageProps<'OneToManyDyadCensus'>;
+
+/**
+ * The focal person is drawn as an `sm` node, the size of the nodes in the
+ * list, and scaled up to the size of an `md` node. With a 16 px root font
+ * size, an `sm` node is 96 px across and an `md` node is 112 px across, or
+ * 128 px from Tailwind's `tablet-portrait` breakpoint (768 px, set in the
+ * Fresco theme). Both sizes are set in rem, so the ratios hold at any root
+ * font size. A node's label is fitted to the width at which the node is laid
+ * out, and `md` labels use a larger type size and their own fitting steps, so
+ * an `md` label can break its lines in different places from an `sm` one.
+ * Drawn at `sm`, the label breaks its lines in the same places at the top and
+ * in the list, so a person who moves between the two only moves and changes
+ * scale.
+ */
+const TABLET_PORTRAIT = '(min-width: 768px)';
+const FOCAL_SCALE = { base: 112 / 96, tabletPortrait: 128 / 96 } as const;
+
+type Swaps = {
+  focal: string | undefined;
+  /** The person who was focal until the last change. */
+  left: string | undefined;
+  /** The people listed, and the prompt that the list belongs to. */
+  listed: ReadonlySet<string>;
+  prompt: number;
+  /** The focal person was listed until they became focal. */
+  movesIn: boolean;
+  /** The person who was focal until now is listed from now on. */
+  movesOut: boolean;
+};
+
+/**
+ * Whether the focal person changes places with their own place in the list.
+ * Both are drawn with the person's `layoutId`, so a layout animation moves
+ * the person between them: out of the list as they become focal, if they
+ * were listed, and back into it as the next person becomes focal, if they
+ * are listed again. A person with no place in the list to move from or to
+ * arrives or leaves along the join instead. A new prompt brings a new list,
+ * so the person leaving then has no place in it to move to.
+ *
+ * `pending` is true in a render that is about to be replaced, before the
+ * step catches up with a new prompt: it changes nothing.
+ */
+function useSwaps(
+  focal: string | undefined,
+  listed: ReadonlySet<string>,
+  prompt: number,
+  pending: boolean,
+): Swaps {
+  const [known, setKnown] = useState<Swaps>({
+    focal,
+    left: undefined,
+    listed,
+    prompt,
+    movesIn: false,
+    movesOut: false,
+  });
+  if (pending) return known;
+  if (known.focal !== focal) {
+    const next = {
+      focal,
+      left: known.focal,
+      listed,
+      prompt,
+      movesIn: focal !== undefined && known.listed.has(focal),
+      movesOut:
+        known.focal !== undefined &&
+        known.prompt === prompt &&
+        listed.has(known.focal),
+    };
+    setKnown(next);
+    return next;
+  }
+  if (known.listed !== listed || known.prompt !== prompt) {
+    setKnown({ ...known, listed, prompt });
+  }
+  return known;
+}
 
 function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const {
@@ -50,11 +138,10 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     'forwards' | 'backwards'
   >('forwards');
 
-  // The ScrollArea viewport uses overflow-auto which clips nodes during
-  // layoutId animations across the Surface boundary. Temporarily switch to
-  // overflow-visible while the animation is in flight, then restore scrolling.
-  // A prompt's people animate in as it opens, the first one included.
-  const [isTransitioning, setIsTransitioning] = useState(true);
+  // Which way the focal person last changed; null until they have.
+  const [changeDirection, setChangeDirection] = useState<Direction | null>(
+    null,
+  );
 
   const dispatch = useAppDispatch();
 
@@ -84,13 +171,14 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   // Seeded in the render that changes the prompt, so that no render shows the
   // new prompt's people at the step reached on the previous one. The crossing
   // it records is used up, and the new prompt's people animate in.
-  if (step.prompt !== promptIndex) {
+  const seeding = step.prompt !== promptIndex;
+  if (seeding) {
     setStep({
       prompt: promptIndex,
       index: crossingDirection === 'backwards' ? Math.max(lastStep, 0) : 0,
     });
+    setChangeDirection(crossingDirection);
     setCrossingDirection('forwards');
-    setIsTransitioning(true);
   }
   const currentStep = step.index;
 
@@ -135,7 +223,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     if (direction === 'forwards') {
       if (currentStep < lastStep) {
         setStep((prev) => ({ ...prev, index: prev.index + 1 }));
-        setIsTransitioning(true);
+        setChangeDirection('forwards');
         return 'MOVED_WITHIN_STAGE';
       }
 
@@ -146,7 +234,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     if (direction === 'backwards') {
       if (currentStep > 0) {
         setStep((prev) => ({ ...prev, index: prev.index - 1 }));
-        setIsTransitioning(true);
+        setChangeDirection('backwards');
         return 'MOVED_WITHIN_STAGE';
       }
 
@@ -156,28 +244,6 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
 
     return true;
   });
-
-  // Fallback: restore overflow after animation duration in case
-  // onLayoutAnimationComplete doesn't fire (e.g. no layout change).
-  useEffect(() => {
-    if (!isTransitioning) return undefined;
-    const timer = setTimeout(() => setIsTransitioning(false), 800);
-    return () => clearTimeout(timer);
-  }, [isTransitioning]);
-
-  const handleNodeClick = useCallback(
-    (sourceNode: NcNode, target: NcNode) => () => {
-      const edgeAction = toggleEdge({
-        from: sourceNode[entityPrimaryKeyProperty],
-        to: target[entityPrimaryKeyProperty],
-        type: createEdge,
-        currentStep: stageStep,
-      });
-
-      void dispatch(edgeAction);
-    },
-    [createEdge, dispatch, stageStep],
-  );
 
   const filteredTargets = useMemo(() => {
     if (!removeAfterConsideration || !focalPeople) return sortedTargets;
@@ -191,38 +257,130 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     );
   }, [sortedTargets, focalPeople, removeAfterConsideration, currentStep]);
 
+  // The list's selection: the people listed who are connected to the focal
+  // person.
+  const connectedTargets = useMemo(
+    () =>
+      new Set(
+        source
+          ? filteredTargets
+              .filter((node) =>
+                edgeExists(
+                  edges,
+                  node[entityPrimaryKeyProperty],
+                  source[entityPrimaryKeyProperty],
+                  createEdge,
+                ),
+              )
+              .map((node) => node[entityPrimaryKeyProperty])
+          : [],
+      ),
+    [filteredTargets, edges, source, createEdge],
+  );
+
+  // Connects each person listed who is newly selected, and disconnects each
+  // one who is no longer selected. Only the people listed are compared: people
+  // already considered are not listed, and selecting everyone or clearing the
+  // selection must leave their connections alone. The comparison is made with
+  // the connections stored when the change arrives, so a person who is already
+  // connected is never connected a second time.
+  const handleSelectionChange = useCallback(
+    (keys: Set<Key>) => {
+      if (!source) return;
+      const from = source[entityPrimaryKeyProperty];
+      dispatch((dispatchEdge, getState) => {
+        const stored = getState().session.network.edges;
+        for (const target of filteredTargets) {
+          const to = target[entityPrimaryKeyProperty];
+          const existingEdge = edgeExists(stored, from, to, createEdge);
+          if (keys.has(to) && !existingEdge) {
+            void dispatchEdge(
+              addEdge({ from, to, type: createEdge, currentStep: stageStep }),
+            );
+          } else if (!keys.has(to) && existingEdge) {
+            dispatchEdge(deleteEdge(existingEdge));
+          }
+        }
+      });
+    },
+    [source, filteredTargets, createEdge, stageStep, dispatch],
+  );
+
   const renderItem = useCallback(
     (node: NcNode, itemProps: ItemProps) => {
       if (!source) return null;
-      const selected = !!edgeExists(
-        edges,
-        node[entityPrimaryKeyProperty],
-        source[entityPrimaryKeyProperty],
-        createEdge,
-      );
       return (
         <ConnectedMotionNode
           {...itemProps}
           nodeId={node[entityPrimaryKeyProperty]}
           type={node.type}
           size="sm"
-          selected={selected}
-          onClick={handleNodeClick(source, node)}
+          // Read from the stored connections rather than the list, so the ring
+          // never waits for the list's selection to catch up with them.
+          selected={connectedTargets.has(node[entityPrimaryKeyProperty])}
           layoutId={node[entityPrimaryKeyProperty]}
         />
       );
     },
-    [edges, source, createEdge, handleNodeClick],
+    [connectedTargets, source],
   );
 
   // The prompt asks about the focal node, so it can name it. It keeps naming
   // the outgoing node until it has left.
+  const focalId = source?.[entityPrimaryKeyProperty];
   const focalLabel = useNodeLabel(source);
-  const focalOnScreen = useValuesUntilExit(source?.[entityPrimaryKeyProperty], {
+  const focalOnScreen = useValuesUntilExit(focalId, {
     attributes: { focal: source?.[entityAttributesProperty] },
     labels: { focal: focalLabel },
-    ids: { focal: source?.[entityPrimaryKeyProperty] },
+    ids: { focal: focalId },
   });
+
+  // The focal person is joined to the top edge of the card that contains the
+  // list, whatever the shape of the stage, as on the original census: the
+  // prompt, then the focal person, then the list (see JoinedHeader). Unlike
+  // the per-alter forms, the census never puts them beside the card.
+  const stageRef = useRef<HTMLDivElement>(null);
+  const pinRef = useRef<HTMLDivElement>(null);
+  const { measured, rtl, width, height } = useJoinedFrame(stageRef, pinRef);
+  const focalScale = useMediaQuery(TABLET_PORTRAIT)
+    ? FOCAL_SCALE.tabletPortrait
+    : FOCAL_SCALE.base;
+  const { skip, reduced } = useJoinedMotionMode();
+
+  const listed = useMemo(
+    () =>
+      new Set(filteredTargets.map((node) => node[entityPrimaryKeyProperty])),
+    [filteredTargets],
+  );
+  // With reduced or skipped motion nobody moves between the list and the
+  // focal place: they fade, as everyone else does.
+  const moves = !skip && !reduced;
+  const swaps = useSwaps(focalId, listed, step.prompt, seeding);
+  const change = {
+    ...changeStyle({
+      direction: changeDirection,
+      beside: false,
+      rtl,
+      reduced,
+    }),
+    movesOut: moves && swaps.movesOut,
+  };
+  const join = useJoinGrip(focalId, {
+    header: 'person',
+    skip,
+    reduced,
+    measured,
+    away: change.movesOut,
+  });
+  // The person who was focal moves into their place in the list, rather than
+  // growing into it as a person newly listed does.
+  const movingIn = useMemo(
+    () =>
+      change.movesOut && swaps.left !== undefined
+        ? new Set([swaps.left])
+        : undefined,
+    [change.movesOut, swaps.left],
+  );
 
   return (
     <div className="interface">
@@ -233,36 +391,85 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
           <Prompts />
         </DynamicValueEntity>
       )}
-      <AnimatePresence
-        mode="popLayout"
-        onExitComplete={focalOnScreen.onExitComplete}
+      {/* The gap is the one that the join is drawn for (see JoinedHeader). */}
+      <div
+        ref={stageRef}
+        className="flex min-h-0 w-full flex-1 flex-col items-center gap-2"
       >
-        {source ? (
-          <ConnectedMotionNode
-            nodeId={source[entityPrimaryKeyProperty]}
-            type={source.type}
-            size="md"
-            className="z-10"
-            layoutId={source[entityPrimaryKeyProperty]}
-            key={source[entityPrimaryKeyProperty]}
-            onLayoutAnimationComplete={() => setIsTransitioning(false)}
+        <div className="pointer-events-none flex shrink-0 justify-center">
+          <JoinedHeader
+            ref={pinRef}
+            join={join}
+            measured={measured}
+            width={width}
+            height={height}
+            rtl={rtl}
+            beside={false}
+          >
+            <AnimatePresence
+              custom={change}
+              onExitComplete={focalOnScreen.onExitComplete}
+            >
+              {source && (
+                <JoinedPerson
+                  key={focalId}
+                  change={change}
+                  movesIn={moves && swaps.movesIn}
+                >
+                  {/* The space of an `md` node, around the scaled node. A
+                      transform does not change the layout, so without it the
+                      card would be placed, and the join drawn, around the
+                      unscaled node: JoinedHeader measures the layout. */}
+                  <div className="tablet-portrait:size-32 flex size-28 items-center justify-center">
+                    <ConnectedMotionNode
+                      nodeId={source[entityPrimaryKeyProperty]}
+                      type={source.type}
+                      size="sm"
+                      // The scale is a transform of the element that has the
+                      // layout id, so the layout animation that moves the
+                      // person between the list and the top includes it.
+                      // Motion measures the element's layout without its own
+                      // transform, and applies that transform to the box
+                      // that it animates the element towards. It measures
+                      // the place that the person moves from as it is drawn,
+                      // scale included. The person therefore grows or shrinks
+                      // between their size in the list and their size at the
+                      // top, and nothing jumps when the animation ends.
+                      style={{ scale: focalScale }}
+                      layoutId={source[entityPrimaryKeyProperty]}
+                      // Their place in the list is hidden at once, rather than
+                      // fading out as they fade in, so they leave it in full.
+                      layoutCrossfade={false}
+                    />
+                  </div>
+                </JoinedPerson>
+              )}
+            </AnimatePresence>
+          </JoinedHeader>
+        </div>
+        {/* The list scrolls within the card, which takes the rest of the
+            stage. Between focal people it stays as it is: only who is
+            selected changes. */}
+        <Surface
+          noContainer
+          spacing="none"
+          shadow="lg"
+          className="flex min-h-0 min-w-0 flex-1 flex-col self-stretch"
+        >
+          <NodeList
+            id="dyad-census-targets"
+            items={filteredTargets}
+            renderItem={renderItem}
+            selectionMode="multiple"
+            selectedKeys={connectedTargets}
+            onSelectionChange={handleSelectionChange}
+            layoutGroupId={null}
+            movingInKeys={movingIn}
+            animationKey={promptIndex}
+            aria-label="Target nodes"
           />
-        ) : focalPeople ? (
-          <div key="missing" className="h-24" />
-        ) : null}
-      </AnimatePresence>
-      <Panel panelNumber={0} noCollapse className="w-full max-w-7xl">
-        <NodeList
-          id="dyad-census-targets"
-          items={filteredTargets}
-          renderItem={renderItem}
-          selectionMode="none"
-          layoutGroupId={null}
-          animationKey={promptIndex}
-          aria-label="Target nodes"
-          announcedName="Target nodes"
-        />
-      </Panel>
+        </Surface>
+      </div>
     </div>
   );
 }

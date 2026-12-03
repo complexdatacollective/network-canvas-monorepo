@@ -106,4 +106,31 @@ describe('a presentational Node', () => {
 
     expect(onClick).not.toHaveBeenCalled();
   });
+
+  it('keeps a hold from also activating the control around it', async () => {
+    const onClick = vi.fn();
+    render(
+      <button type="button" onClick={onClick}>
+        <Node label={CLIPPED_LABEL} presentational />
+      </button>,
+    );
+    await act(async () => {});
+    const outer = screen.getByRole('button');
+    const chip = outer.firstElementChild!;
+
+    fireEvent.pointerDown(chip, { button: 0, clientX: 0, clientY: 0 });
+    await settle(PAST_HOLD);
+    await waitFor(() => expect(getPopup()).not.toBeNull());
+    fireEvent.pointerUp(window);
+    // Released beside the node, the click lands on the control itself.
+    fireEvent.click(outer);
+    expect(onClick).not.toHaveBeenCalled();
+
+    // A tap on the node is still a tap on the control.
+    await settle(0);
+    fireEvent.pointerDown(chip, { button: 0, clientX: 0, clientY: 0 });
+    fireEvent.pointerUp(window);
+    fireEvent.click(chip);
+    expect(onClick).toHaveBeenCalledOnce();
+  });
 });

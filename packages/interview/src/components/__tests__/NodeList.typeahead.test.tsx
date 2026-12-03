@@ -4,14 +4,26 @@ import { motion } from 'motion/react';
 import { Provider } from 'react-redux';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  FIRST_STRONG_ISOLATE,
+  POP_DIRECTIONAL_ISOLATE,
+} from '@codaco/app-i18n/messages';
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
+import {
+  asEntityAttributeReference,
+  dynamicValueNameFor,
+  getLocaleMetadata,
+} from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   type NcNode,
 } from '@codaco/shared-consts';
 
+import { testId, testVariableId } from '../../__tests__/testIds';
 import { CurrentStepProvider } from '../../contexts/CurrentStepContext';
+import { createInitialNetwork } from '../../contract/network';
+import type { InterviewPayload } from '../../contract/types';
 import { InterviewI18nProvider } from '../../i18n/InterviewI18nProvider';
 import { TestInterviewAssets } from '../../interfaces/__tests__/TestInterviewAssets';
 import { TestProtocolLocalization } from '../../interfaces/__tests__/TestProtocolLocalization';
@@ -22,6 +34,7 @@ import {
   unlockWith,
 } from '../../interfaces/Anonymisation/__tests__/encryptionFixtures';
 import { encryptionUnlocked } from '../../store/modules/ui';
+import { store as createStore } from '../../store/store';
 import NodeList from '../NodeList';
 
 // The text the list hands the collection to type ahead by, for each node id,
@@ -124,7 +137,7 @@ function renderList(store: EncryptionStore, nodes: NcNode[]) {
             <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
               <DndStoreProvider>
                 <motion.div initial="initial" animate="animate">
-                  <NodeList id="people" items={nodes} announcedName="People" />
+                  <NodeList id="people" items={nodes} />
                 </motion.div>
               </DndStoreProvider>
             </CurrentStepProvider>
@@ -305,5 +318,119 @@ describe('NodeList typeahead text', () => {
     await settle();
 
     expect(shownAndTypedAhead('unnamed')).toEqual(both('Unnamed'));
+  });
+});
+
+// A protocol written in Arabic whose person type labels each node by its
+// name, through text that shows a dynamic value.
+const ARABIC: InterviewPayload['protocol']['localization'] = {
+  defaultLocale: 'ar',
+  locales: ['ar'],
+};
+const PLAIN_NAME = testVariableId('plain-name');
+const nameValue = dynamicValueNameFor({
+  kind: 'attribute',
+  role: 'node',
+  variableId: PLAIN_NAME,
+});
+
+const namedPerson = (id: string, name: string): NcNode => ({
+  [entityPrimaryKeyProperty]: id,
+  type: NODE_TYPE,
+  [entityAttributesProperty]: { [PLAIN_NAME]: name },
+});
+
+function arabicLabelStore(nodes: NcNode[]) {
+  const payload: InterviewPayload = {
+    session: {
+      id: 'session-1',
+      startTime: '2026-01-01T00:00:00.000Z',
+      finishTime: null,
+      exportTime: null,
+      lastUpdated: '2026-01-01T00:00:00.000Z',
+      localeOptions: [getLocaleMetadata('ar')],
+      network: { ...createInitialNetwork(), nodes },
+    },
+    protocol: {
+      id: 'protocol-1',
+      hash: 'hash',
+      importedAt: '2026-01-01T00:00:00.000Z',
+      name: 'Arabic labels',
+      schemaVersion: 9,
+      localization: ARABIC,
+      assets: [],
+      codebook: {
+        node: {
+          [NODE_TYPE]: {
+            name: 'Person',
+            color: 'node-color-seq-1',
+            shape: { default: 'circle' },
+            variables: { [PLAIN_NAME]: { name: 'name', type: 'text' } },
+            dynamicLabel: { text: { ar: `{${nameValue}}` } },
+          },
+        },
+      },
+      stages: [
+        {
+          id: testId('stage-1'),
+          type: 'NameGenerator',
+          label: { ar: 'الأسماء' },
+          subject: { entity: 'node', type: NODE_TYPE },
+          form: {
+            title: { ar: 'أضف شخصا' },
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: asEntityAttributeReference(PLAIN_NAME),
+                prompt: { ar: 'الاسم' },
+              },
+            ],
+          },
+          prompts: [{ id: testId('prompt-1'), text: { ar: 'اذكر الناس' } }],
+        },
+      ],
+    },
+  };
+  return createStore(payload, { onSync: () => Promise.resolve() });
+}
+
+describe('NodeList typeahead with labels that show a dynamic value', () => {
+  // In a right-to-left language every value in a label is bidi-isolated, so
+  // these labels begin with an invisible isolate before the name.
+  it('finds a person by the name their label begins with', async () => {
+    const nodes = [
+      namedPerson('person-1', 'Alice'),
+      namedPerson('person-2', 'Bob'),
+    ];
+    render(
+      <Provider store={arabicLabelStore(nodes)}>
+        <TestInterviewAssets>
+          <TestProtocolLocalization localization={ARABIC}>
+            <InterviewI18nProvider>
+              <CurrentStepProvider
+                currentStep={0}
+                onStepChange={() => undefined}
+              >
+                <DndStoreProvider>
+                  <motion.div initial="initial" animate="animate">
+                    <NodeList id="people" items={nodes} />
+                  </motion.div>
+                </DndStoreProvider>
+              </CurrentStepProvider>
+            </InterviewI18nProvider>
+          </TestProtocolLocalization>
+        </TestInterviewAssets>
+      </Provider>,
+    );
+    // The collection has read Bob's label, isolate and all.
+    await waitFor(() =>
+      expect(typeaheadText.get('person-2')).toBe(
+        `${FIRST_STRONG_ISOLATE}Bob${POP_DIRECTIONAL_ISOLATE}`,
+      ),
+    );
+
+    await typeFrom('person-1', 'b');
+
+    expect(await isFocused('person-2')).toBe(true);
   });
 });
