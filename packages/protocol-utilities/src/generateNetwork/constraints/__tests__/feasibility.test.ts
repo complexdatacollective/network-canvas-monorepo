@@ -2304,13 +2304,13 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
       id: 'stage-ts',
       type: 'TieStrengthCensus',
       label: 'Tie strength',
-      subject: { entity: 'node', types: ['person'] },
       createEdge: 'friend',
       prompts: [
         {
           id: 'p1',
           text: 'How close?',
           createEdge: 'friend',
+          nodeTypes: ['person'],
           edgeVariable: 'closeness',
           negativeLabel: 'Not close',
         },
@@ -2757,9 +2757,13 @@ describe('a codebook scope only a content stage names', () => {
       id: 'stage-dc',
       type: 'DyadCensus',
       label: 'Dyad census',
-      subject: { entity: 'node', types: ['person'] },
       prompts: [
-        { id: 'p1', text: 'Do these two know each other?', createEdge: 'kin' },
+        {
+          id: 'p1',
+          text: 'Do these two know each other?',
+          createEdge: 'kin',
+          nodeTypes: ['person'],
+        },
       ],
     } as unknown as Stage;
 
@@ -2875,8 +2879,14 @@ describe('a text length beyond what a generated value can hold', () => {
       id: 'stage-dc',
       type: 'DyadCensus',
       label: 'Related?',
-      subject: { entity: 'node', types: ['person'] },
-      prompts: [{ id: 'p1', text: 'Are they related?', createEdge: 'kin' }],
+      prompts: [
+        {
+          id: 'p1',
+          text: 'Are they related?',
+          createEdge: 'kin',
+          nodeTypes: ['person'],
+        },
+      ],
     } as unknown as Stage;
 
     const edgeForm = {
@@ -2994,9 +3004,13 @@ describe('roster rows the rules turn away, at the seam the counts feed', () => {
     id: 'stage-census',
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', types: ['person'] },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 

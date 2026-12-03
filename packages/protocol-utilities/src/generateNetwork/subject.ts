@@ -44,6 +44,27 @@ export function getStageNodeTypes(stage: object): string[] | undefined {
   return strings.length === types.length ? strings : undefined;
 }
 
+const stringsOf = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
+
+/**
+ * The node types a census prompt asks about, each once: a Dyad Census or Tie
+ * Strength Census prompt's `nodeTypes`, or a One-to-Many Dyad Census
+ * prompt's focal types followed by its listed types. A draft's missing or
+ * malformed list gives none.
+ */
+export function censusPromptNodeTypes(prompt: object): string[] {
+  if ('nodeTypes' in prompt) return [...new Set(stringsOf(prompt.nodeTypes))];
+  return [
+    ...new Set([
+      ...('focalTypes' in prompt ? stringsOf(prompt.focalTypes) : []),
+      ...('listedTypes' in prompt ? stringsOf(prompt.listedTypes) : []),
+    ]),
+  ];
+}
+
 /** The stage's node type when its subject lists exactly one. */
 export function getSingleStageNodeType(stage: object): string | undefined {
   const types = getStageNodeTypes(stage);

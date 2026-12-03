@@ -30,6 +30,7 @@ import {
   type RosterDraw,
 } from './nodes.ts';
 import {
+  censusPromptNodeTypes,
   getEdgeSubjectType,
   getSingleStageNodeType,
   getStageNodeTypes,
@@ -226,12 +227,13 @@ function highlightNodes(
 }
 
 /**
- * The nodes a census pairs: those of every type the stage shows, in subject
- * order. The edge type's rules decide which of them may be joined, and in
- * which direction; `createEdgesForPairs` walks each pair they allow, both
- * directions of a directed type, so each metadata tuple keeps the source
- * before the target. A One-to-Many prompt walks only the pairs that it asks
- * about: see `oneToManyAsksAbout`.
+ * The nodes a census prompt pairs: those of every type the prompt asks about,
+ * in the prompt's order of types (see `censusPromptNodeTypes`). The edge
+ * type's rules decide which of them may be joined, and in which direction;
+ * `createEdgesForPairs` walks each pair they allow, both directions of a
+ * directed type, so each metadata tuple keeps the source before the target. A
+ * One-to-Many prompt walks only the pairs that it asks about: see
+ * `oneToManyAsksAbout`.
  */
 function censusNodes(
   ctx: GenerationContext,
@@ -239,8 +241,9 @@ function censusNodes(
   stage: StageOfType<
     'DyadCensus' | 'OneToManyDyadCensus' | 'TieStrengthCensus'
   >,
+  prompt: object,
 ): NcNode[] {
-  return (getStageNodeTypes(stage) ?? []).flatMap((type) =>
+  return censusPromptNodeTypes(prompt).flatMap((type) =>
     getStageFilteredNodes(ctx, draft, stage, type),
   );
 }
@@ -272,8 +275,6 @@ export function handleDyadCensus(
   stage: StageOfType<'DyadCensus' | 'OneToManyDyadCensus'>,
   stageIndex: number,
 ): void {
-  const subjectNodes = censusNodes(ctx, draft, stage);
-
   // Both answers, as DyadCensus records them: a "yes" writes
   // `[promptIndex, a, b, true]` alongside the edge it may or may not have had
   // to create, and a "no" writes the same tuple with `false`. A pair reusing a
@@ -287,8 +288,10 @@ export function handleDyadCensus(
   // edges.
   const responses: DyadCensusMetadataItem[] = [];
   for (let promptIndex = 0; promptIndex < stage.prompts.length; promptIndex++) {
-    const createEdgeType = stage.prompts[promptIndex]!.createEdge;
+    const prompt = stage.prompts[promptIndex]!;
+    const createEdgeType = prompt.createEdge;
     if (!createEdgeType) continue;
+    const subjectNodes = censusNodes(ctx, draft, stage, prompt);
 
     const probability = ctx.valueGen.randomFloat(
       ctx.config.censusEdgeProbability.min,
@@ -337,8 +340,6 @@ export function handleTieStrengthCensus(
   stage: StageOfType<'TieStrengthCensus'>,
   stageIndex: number,
 ): void {
-  const subjectNodes = censusNodes(ctx, draft, stage);
-
   // Negatives only, unlike DyadCensus: TieStrengthCensus records an ordinal
   // answer as the value on the edge and *removes* any metadata entry for the
   // pair, so its metadata never holds a positive tuple. A reused pair is an
@@ -349,6 +350,7 @@ export function handleTieStrengthCensus(
     const createEdgeType = prompt.createEdge;
     const edgeVariable = prompt.edgeVariable;
     if (!createEdgeType) continue;
+    const subjectNodes = censusNodes(ctx, draft, stage, prompt);
 
     const probability = ctx.valueGen.randomFloat(
       ctx.config.censusEdgeProbability.min,

@@ -11,12 +11,12 @@ import { parsePairLabel } from './pair-label.js';
 /**
  * Fixture for DyadCensus stages.
  *
- * DyadCensus iterates through all unordered pairs of subject-type nodes with a
- * binary Yes/No BooleanField, one pair per screen, auto-advancing after each
- * answer. Changed answers retain a 350ms selection animation in normal
- * sessions and advance immediately when motion is disabled. Per-prompt answers
- * are NOT reflected in the shared network graph alone — read them from Redux
- * via `getStageMetadata(step)`.
+ * DyadCensus iterates through all unordered pairs of nodes of each prompt's
+ * node types with a binary Yes/No BooleanField, one pair per screen,
+ * auto-advancing after each answer. Changed answers retain a 350ms selection
+ * animation in normal sessions and advance immediately when motion is disabled.
+ * Per-prompt answers are NOT reflected in the shared network graph alone —
+ * read them from Redux via `getStageMetadata(step)`.
  *
  * Instantiate directly in a scenario: `new DyadCensusFixture(page)`.
  */

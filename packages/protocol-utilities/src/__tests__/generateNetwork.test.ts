@@ -150,17 +150,18 @@ function makeDyadCensusStage(overrides?: Record<string, unknown>): Stage {
     id: 'stage-dc',
     label: en('Dyad Census'),
     type: 'DyadCensus',
-    subject: { entity: 'node', types: ['node-type-1'] },
     prompts: [
       {
         id: 'prompt-dc-1',
         text: en('Pair 1'),
         createEdge: 'edge-type-1',
+        nodeTypes: ['node-type-1'],
       },
       {
         id: 'prompt-dc-2',
         text: en('Pair 2'),
         createEdge: 'edge-type-1',
+        nodeTypes: ['node-type-1'],
       },
     ],
     ...overrides,
@@ -174,12 +175,12 @@ function makeTieStrengthCensusStage(
     id: 'stage-tsc',
     label: en('Tie Strength'),
     type: 'TieStrengthCensus',
-    subject: { entity: 'node', types: ['node-type-1'] },
     prompts: [
       {
         id: 'prompt-tsc',
         text: en('Strength'),
         createEdge: 'edge-type-1',
+        nodeTypes: ['node-type-1'],
       },
     ],
     ...overrides,
@@ -2176,6 +2177,7 @@ describe('Sociogram placement', () => {
             id: 'census-prompt',
             text: en('Do they know each other?'),
             createEdge: 'edge-type-1',
+            nodeTypes: ['node-type-1'],
           },
         ],
       }),
@@ -2529,12 +2531,12 @@ describe('a census showing several node types', () => {
   it('directed census metadata keeps source and target order', () => {
     const census = makeDyadCensusStage({
       id: testId('stage-dc'),
-      subject: { entity: 'node', types: ['node-type-1'] },
       prompts: [
         {
           id: testId('prompt-dc'),
           text: en('Pair'),
           createEdge: 'edge-type-2',
+          nodeTypes: ['node-type-1'],
         },
       ],
     });
@@ -2576,12 +2578,12 @@ describe('a census showing several node types', () => {
           : makeTieStrengthCensusStage;
       const census = make({
         id: testId(`stage-${type}`),
-        subject: { entity: 'node', types: ['node-type-1', 'node-type-2'] },
         prompts: [
           {
             id: testId(`prompt-${type}`),
             text: en('Pair'),
             createEdge: 'edge-type-1',
+            nodeTypes: ['node-type-1', 'node-type-2'],
             ...(type === 'TieStrengthCensus' && {
               negativeLabel: en('Not at all'),
             }),
@@ -2629,7 +2631,6 @@ describe('a census showing several node types', () => {
       id: testId('stage-otm'),
       label: en('One to many'),
       type: 'OneToManyDyadCensus',
-      subject: { entity: 'node', types: ['node-type-2', 'node-type-1'] },
       prompts: [
         {
           id: testId('prompt-otm'),
@@ -2696,7 +2697,6 @@ describe('a census showing several node types', () => {
             id: testId('stage-otm-focal'),
             label: en('One to many'),
             type: 'OneToManyDyadCensus',
-            subject: { entity: 'node', types: ['node-type-1', 'node-type-2'] },
             prompts: [
               {
                 id: testId('prompt-otm-focal'),

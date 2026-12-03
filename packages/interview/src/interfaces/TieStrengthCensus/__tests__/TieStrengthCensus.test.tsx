@@ -52,12 +52,12 @@ const stage: StageProps<'TieStrengthCensus'>['stage'] = {
   id: testId('tsc1'),
   type: 'TieStrengthCensus',
   label: { en: 'Tie Strength' },
-  subject: { entity: 'node', types: [NODE_TYPE] },
   prompts: [
     {
       id: testId('p1'),
       text: { en: 'How strong is the tie?' },
       createEdge: EDGE_TYPE,
+      nodeTypes: [NODE_TYPE],
       edgeVariable: asEntityAttributeReference(EDGE_VAR),
       negativeLabel: { en: 'No tie' },
     },
@@ -533,9 +533,9 @@ describe('DynamicValueScope', () => {
       {
         stage: {
           ...stage,
-          subject: { entity: 'node', types: [NODE_TYPE, PET] },
           prompts: stage.prompts.map((prompt) => ({
             ...prompt,
+            nodeTypes: [NODE_TYPE, PET],
             negativeLabel: {
               en: `{${attribute}, select, missing {Only {${firstLabel}} and {${secondLabel}}} other {{${attribute}}}}`,
             },
@@ -554,6 +554,45 @@ describe('DynamicValueScope', () => {
 
     expect(
       await screen.findByRole('option', { name: 'Only Ada and Rex' }),
+    ).toBeInTheDocument();
+  });
+
+  it('census roles give attributes on a prompt of one node type when another prompt shows two', async () => {
+    const PET = testTypeId('pet');
+    const [first, second] = makeNodes();
+    const attribute = dynamicValueNameFor({
+      kind: 'attribute',
+      role: 'dyadSource',
+      variableId: NAME_VAR,
+    });
+    const [onePrompt] = stage.prompts;
+    if (!onePrompt) throw new Error('expected a prompt');
+    renderInterface([], codebook, false, {
+      stage: {
+        ...stage,
+        prompts: [
+          {
+            ...onePrompt,
+            nodeTypes: [NODE_TYPE],
+            negativeLabel: {
+              en: `{${attribute}, select, missing {Labels only} other {Not close to {${attribute}}}}`,
+            },
+          },
+          {
+            ...onePrompt,
+            id: testId('p2'),
+            nodeTypes: [NODE_TYPE, PET],
+          },
+        ],
+      },
+      nodes: [
+        { ...first!, [entityAttributesProperty]: { [NAME_VAR]: 'Ada' } },
+        { ...second!, [entityAttributesProperty]: { [NAME_VAR]: 'Grace' } },
+      ],
+    });
+
+    expect(
+      await screen.findByRole('option', { name: 'Not close to Ada' }),
     ).toBeInTheDocument();
   });
 });
@@ -662,11 +701,11 @@ describe('TieStrengthCensus with a prompt that has nothing to ask', () => {
     edgeTypes: string[],
   ): StageProps<'TieStrengthCensus'>['stage'] => ({
     ...stage,
-    subject: { entity: 'node', types: [NODE_TYPE, VENUE_TYPE] },
     prompts: edgeTypes.map((createEdge, index) => ({
       id: testId(`p${index + 1}`),
       text: { en: `Question ${index + 1}` },
       createEdge,
+      nodeTypes: [NODE_TYPE, VENUE_TYPE],
       edgeVariable: asEntityAttributeReference(
         createEdge === VISITS_TYPE ? VISITS_VAR : EDGE_VAR,
       ),

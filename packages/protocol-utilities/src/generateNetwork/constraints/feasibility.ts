@@ -193,7 +193,8 @@ function referencedByContentStage(
  * {@link referencedByContentStage} is, and for the same reason: the answer is a
  * property of the handler, not of the tag. It is deliberately narrower than
  * "every stage that creates nothing" — a display-only reference site on a
- * writing stage still counts, and so does a bin's or a census' subject, because
+ * writing stage still counts, and so does a bin's subject or a census prompt's
+ * node types, because
  * distinguishing those would collapse the two readers `carriesNothing` weighs
  * against each other. What makes these two safe to drop is that a creating
  * stage names its own type through the same tags, so a type whose every naming

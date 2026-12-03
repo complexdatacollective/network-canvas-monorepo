@@ -842,7 +842,6 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
         document: Redacted.make({
           type: 'OneToManyDyadCensus',
           label: inEnglish('Focal census'),
-          subject: { entity: 'node', types: [PLACED_TYPE] },
           prompts: [
             {
               id: randomUUID(),

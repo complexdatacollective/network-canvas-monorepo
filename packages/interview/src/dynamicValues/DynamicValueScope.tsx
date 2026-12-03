@@ -15,6 +15,7 @@ import {
   dynamicValueLabelOnlyRolesAt,
   getStageNodeTypes,
   type IntrinsicDynamicValue,
+  type ResolvedSubject,
   resolveSubjectValue,
   type Stage,
   type Variable,
@@ -59,12 +60,57 @@ const NO_LABELS: Readonly<Partial<Record<DynamicValueRole, string>>> = {};
 
 type EntityVariables = Readonly<Record<string, Variable>> | undefined;
 
+type CensusStage = Extract<
+  Stage,
+  { type: 'DyadCensus' | 'TieStrengthCensus' | 'OneToManyDyadCensus' }
+>;
+
+type CensusPrompt = CensusStage['prompts'][number];
+
+const isCensusStage = (stage: Stage): stage is CensusStage =>
+  stage.type === 'DyadCensus' ||
+  stage.type === 'TieStrengthCensus' ||
+  stage.type === 'OneToManyDyadCensus';
+
+/**
+ * The node types that the nodes census prompts are about can be of, each
+ * once: a Dyad Census or Tie Strength Census prompt's node types, or a
+ * One-to-Many Dyad Census prompt's focal types.
+ */
+const censusShownNodeTypes = (prompts: readonly CensusPrompt[]): string[] => [
+  ...new Set(
+    prompts.flatMap((prompt) =>
+      'nodeTypes' in prompt ? prompt.nodeTypes : prompt.focalTypes,
+    ),
+  ),
+];
+
+/**
+ * The subject whose attributes the stage's text can show. A census stage has
+ * none of its own: its text can show the attributes of the one node type
+ * that its prompts are about, when there is only one.
+ */
+const stageSubjectOf = (stage: Stage): ResolvedSubject | undefined => {
+  if (isCensusStage(stage)) {
+    const [only, ...others] = censusShownNodeTypes(stage.prompts);
+    return only !== undefined && others.length === 0
+      ? { entity: 'node', type: only }
+      : undefined;
+  }
+  return 'subject' in stage ? resolveSubjectValue(stage.subject) : undefined;
+};
+
+/** The number of node types that the nodes the stage's text is about can be of. */
+const stageNodeTypeCount = (stage: Stage): number =>
+  isCensusStage(stage)
+    ? censusShownNodeTypes(stage.prompts).length
+    : getStageNodeTypes(stage).length;
+
 const subjectVariables = (
   codebook: Codebook | undefined,
   stage: Stage,
 ): Readonly<Record<'node' | 'edge', EntityVariables>> => {
-  const subject =
-    'subject' in stage ? resolveSubjectValue(stage.subject) : undefined;
+  const subject = stageSubjectOf(stage);
   if (subject === undefined || subject.entity === 'ego') {
     return { node: undefined, edge: undefined };
   }
@@ -116,8 +162,7 @@ export function StageDynamicValues({
     if (stage === undefined) return null;
     const variables = subjectVariables(codebook, stage);
     const intrinsics: Record<IntrinsicDynamicValue, unknown> = { now };
-    const subject =
-      'subject' in stage ? resolveSubjectValue(stage.subject) : undefined;
+    const subject = stageSubjectOf(stage);
     return {
       intrinsics,
       attributes: { ego: egoAttributes },
@@ -128,7 +173,7 @@ export function StageDynamicValues({
       labelOnlyRoles: dynamicValueLabelOnlyRolesAt(
         stage,
         'prompt',
-        getStageNodeTypes(stage).length,
+        stageNodeTypeCount(stage),
       ),
       variablesFor: (role) => {
         if (role === 'ego') return codebook?.ego?.variables ?? {};
@@ -171,13 +216,19 @@ export type DynamicValueEntities = Readonly<{
   /** Whether each node that may be the participant is. */
   participants?: RoleValues<boolean>;
   /**
-   * The type of the node on screen and its codebook variables, where it is
-   * not of the stage's subject (a Network Composer node entry's).
+   * The type of the nodes on screen and their codebook variables, where they
+   * are not of the stage's subject (a Network Composer node entry's, or the
+   * one node type of a census prompt).
    */
   node?: Readonly<{
     type: string;
     variables: Readonly<Record<string, Variable>>;
   }>;
+  /**
+   * The roles whose node text shows only by its label, where they differ
+   * from the stage's (a census prompt's own, see `useCensusPromptValues`).
+   */
+  labelOnlyRoles?: ReadonlySet<DynamicValueRole>;
 }>;
 
 /** `values` with each role in `given` replaced, and each given undefined removed. */
@@ -198,13 +249,24 @@ const withRoles = <T,>(
   return merged;
 };
 
+// The roles that are not a node of the stage's subject.
+const NOT_SUBJECT_NODE_ROLES: ReadonlySet<DynamicValueRole> =
+  new Set<DynamicValueRole>(['ego', 'edge', 'edgeFrom', 'edgeTo']);
+
 /**
  * `sources` with `entities` on screen, for text resolved outside the React
  * tree below a `DynamicValueEntity` (a dialog opened from an event).
  */
 export const withDynamicValueEntities = (
   sources: DynamicValueSources,
-  { attributes, labels, ids, participants, node }: DynamicValueEntities,
+  {
+    attributes,
+    labels,
+    ids,
+    participants,
+    node,
+    labelOnlyRoles,
+  }: DynamicValueEntities,
 ): DynamicValueSources => ({
   ...sources,
   attributes: withRoles(sources.attributes, attributes),
@@ -214,8 +276,11 @@ export const withDynamicValueEntities = (
   ...(node !== undefined && {
     nodeType: node.type,
     variablesFor: (role) =>
-      role === 'node' ? node.variables : sources.variablesFor(role),
+      NOT_SUBJECT_NODE_ROLES.has(role)
+        ? sources.variablesFor(role)
+        : node.variables,
   }),
+  ...(labelOnlyRoles !== undefined && { labelOnlyRoles }),
 });
 
 /**
@@ -232,6 +297,7 @@ export function DynamicValueEntity({
   ids,
   participants,
   node,
+  labelOnlyRoles,
   children,
 }: DynamicValueEntities & { children: ReactNode }) {
   const parent = useContext(DynamicValueScopeContext);
@@ -245,8 +311,9 @@ export function DynamicValueEntity({
             ids,
             participants,
             node,
+            labelOnlyRoles,
           }),
-    [parent, attributes, labels, ids, participants, node],
+    [parent, attributes, labels, ids, participants, node, labelOnlyRoles],
   );
 
   return (
@@ -254,4 +321,36 @@ export function DynamicValueEntity({
       {children}
     </DynamicValueScopeContext.Provider>
   );
+}
+
+/**
+ * What the text of a census prompt can show about the nodes the prompt is
+ * about: the attributes of its node type when it is about one (for a
+ * One-to-Many Dyad Census prompt, one focal type), or only their labels when
+ * it is about several. Pass the result to the `DynamicValueEntity` that puts
+ * the prompt's nodes on screen.
+ */
+export function useCensusPromptValues(
+  stage: CensusStage,
+  prompt: CensusPrompt,
+): Pick<DynamicValueEntities, 'node' | 'labelOnlyRoles'> {
+  const codebook = useSelector(getCodebook);
+  return useMemo(() => {
+    const nodeTypes = censusShownNodeTypes([prompt]);
+    const [only, ...others] = nodeTypes;
+    return {
+      labelOnlyRoles: dynamicValueLabelOnlyRolesAt(
+        stage,
+        'prompt',
+        nodeTypes.length,
+      ),
+      ...(only !== undefined &&
+        others.length === 0 && {
+          node: {
+            type: only,
+            variables: codebook?.node?.[only]?.variables ?? {},
+          },
+        }),
+    };
+  }, [codebook, stage, prompt]);
 }

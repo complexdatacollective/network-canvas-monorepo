@@ -15,23 +15,31 @@ type EdgeRulesCodebook = Parameters<typeof isDirectedEdgeType>[0];
  */
 type CensusStep = [string, string];
 
+/** What decides who a Dyad Census or Tie Strength Census prompt asks about. */
+type CensusPrompt = {
+  createEdge: string;
+  nodeTypes: readonly string[];
+};
+
 /**
- * The steps a census prompt asks about `nodes`: each pair the prompt's edge
- * type allows, in node order. A directed type asks each pair in both
- * directions, back to back, and skips a direction its endpoint rules forbid.
+ * The steps a census prompt asks about `nodes`: each pair of nodes of the
+ * prompt's node types that the prompt's edge type allows, in node order. A
+ * directed type asks each pair in both directions, back to back, and skips a
+ * direction its endpoint rules forbid.
  */
 export const getCensusSteps = (
   codebook: EdgeRulesCodebook,
-  prompt: { createEdge: string },
+  prompt: CensusPrompt,
   nodes: readonly NcNode[],
 ): CensusStep[] => {
   const edgeType = prompt.createEdge;
   const directed = isDirectedEdgeType(codebook, edgeType);
   const allows = (source: NcNode, target: NcNode) =>
     edgeTypeAllowsEndpoints(codebook, edgeType, source.type, target.type);
+  const asked = nodes.filter((node) => prompt.nodeTypes.includes(node.type));
   const steps: CensusStep[] = [];
-  nodes.forEach((first, firstIndex) => {
-    for (const second of nodes.slice(firstIndex + 1)) {
+  asked.forEach((first, firstIndex) => {
+    for (const second of asked.slice(firstIndex + 1)) {
       const a = first[entityPrimaryKeyProperty];
       const b = second[entityPrimaryKeyProperty];
       if (a === b) continue;
@@ -41,6 +49,13 @@ export const getCensusSteps = (
   });
   return steps;
 };
+
+/** How many steps `getCensusSteps` asks of `prompt`. */
+export const countCensusSteps = (
+  codebook: EdgeRulesCodebook,
+  prompt: CensusPrompt,
+  nodes: readonly NcNode[],
+): number => getCensusSteps(codebook, prompt, nodes).length;
 
 /** What decides who a One-to-Many Dyad Census prompt asks about. */
 type OneToManyPrompt = {

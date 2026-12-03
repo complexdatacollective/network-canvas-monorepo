@@ -43,17 +43,18 @@ const twoPromptStage = {
   id: testId('dc1'),
   type: 'DyadCensus',
   label: { en: 'Dyad Census' },
-  subject: { entity: 'node', types: [NODE_TYPE] },
   prompts: [
     {
       id: testId('p1'),
       text: { en: 'Are they friends (q1)?' },
       createEdge: EDGE_TYPE,
+      nodeTypes: [NODE_TYPE],
     },
     {
       id: testId('p2'),
       text: { en: 'Are they friends (q2)?' },
       createEdge: EDGE_TYPE,
+      nodeTypes: [NODE_TYPE],
     },
   ],
 };
@@ -62,12 +63,12 @@ const onePromptStage = {
   id: testId('dc1'),
   type: 'DyadCensus',
   label: { en: 'Dyad Census' },
-  subject: { entity: 'node', types: [NODE_TYPE] },
   prompts: [
     {
       id: testId('p1'),
       text: { en: 'Are they friends?' },
       createEdge: EDGE_TYPE,
+      nodeTypes: [NODE_TYPE],
     },
   ],
 };
@@ -131,7 +132,10 @@ const visitsCodebook = {
 
 const twoTypeStage = {
   ...onePromptStage,
-  subject: { entity: 'node', types: [NODE_TYPE, VENUE_TYPE] },
+  prompts: onePromptStage.prompts.map((prompt) => ({
+    ...prompt,
+    nodeTypes: [NODE_TYPE, VENUE_TYPE],
+  })),
 };
 
 const VISITS_TYPE = testTypeId('visits');
@@ -159,6 +163,7 @@ const censusStage = (edgeTypes: string[]): typeof onePromptStage => ({
     id: testId(`p${index + 1}`),
     text: { en: `Question ${index + 1}` },
     createEdge,
+    nodeTypes: [NODE_TYPE, VENUE_TYPE],
   })),
 });
 

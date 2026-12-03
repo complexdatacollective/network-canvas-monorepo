@@ -114,7 +114,6 @@ const stageWith = (
   id: testId('one-to-many'),
   type: 'OneToManyDyadCensus',
   label: { en: 'One to many' },
-  subject: { entity: 'node', types: [NODE_TYPE] },
   prompts: [
     prompt('first', removeAfterConsideration),
     prompt('second', removeAfterConsideration, secondPromptSorted),

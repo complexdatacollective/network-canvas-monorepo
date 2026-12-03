@@ -13,7 +13,6 @@ import { useSelector } from 'react-redux';
 
 import type { ItemProps, Key } from '@codaco/fresco-ui/collection/types';
 import Surface from '@codaco/fresco-ui/layout/Surface';
-import type { NodeTypeSortRule } from '@codaco/protocol-validation';
 import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   entityAttributesProperty,
@@ -38,7 +37,10 @@ import NodeList from '../../components/NodeList';
 import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
-import { DynamicValueEntity } from '../../dynamicValues/DynamicValueScope';
+import {
+  DynamicValueEntity,
+  useCensusPromptValues,
+} from '../../dynamicValues/DynamicValueScope';
 import { useValuesUntilExit } from '../../dynamicValues/useValuesUntilExit';
 import useBeforeNext from '../../hooks/useBeforeNext';
 import useCensusPromptNavigation from '../../hooks/useCensusPromptNavigation';
@@ -146,12 +148,8 @@ const countFocalNodes = (
 ) => getOneToManyTurns(codebook, prompt, nodes).length;
 
 function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
-  const {
-    stage: {
-      subject: { types: subjectTypes },
-      prompts,
-    },
-  } = props;
+  const { stage } = props;
+  const { prompts } = stage;
 
   const { currentStep: stageStep } = useCurrentStep();
 
@@ -169,16 +167,10 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
 
   const dispatch = useAppDispatch();
 
-  const { prompt, promptIndex } = usePrompts<{
-    createEdge: string;
-    focalTypes: string[];
-    listedTypes: string[];
-    focalRole?: 'target';
-    removeAfterConsideration?: boolean;
-    bucketSortOrder?: NodeTypeSortRule[];
-    binSortOrder?: NodeTypeSortRule[];
-  }>();
-  const { createEdge, bucketSortOrder, binSortOrder } = prompt;
+  const { prompt, promptIndex } = usePrompts<(typeof prompts)[number]>();
+  const { createEdge, focalTypes, listedTypes, bucketSortOrder, binSortOrder } =
+    prompt;
+  const promptValues = useCensusPromptValues(stage, prompt);
 
   const nodes = useStageSelector(getNetworkNodesForType);
   const edges = useStageSelector(getNetworkEdges);
@@ -197,7 +189,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const bucketOrder = useNodeTypeStepOrder(
     nodes,
     bucketSortOrder,
-    subjectTypes,
+    focalTypes,
     promptIndex,
   );
 
@@ -264,7 +256,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const sortedTargets = useNodeTypeSortedList(
     listedNodes,
     binSortOrder,
-    subjectTypes,
+    listedTypes,
   );
 
   /**
@@ -392,6 +384,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const focalId = source?.[entityPrimaryKeyProperty];
   const focalLabel = useNodeLabel(source);
   const focalOnScreen = useValuesUntilExit(focalId, {
+    ...promptValues,
     attributes: { focal: source?.[entityAttributesProperty] },
     labels: { focal: focalLabel },
     ids: { focal: focalId },

@@ -46,8 +46,13 @@ const protocol = {
       id: 'census',
       type: 'DyadCensus',
       label: { en: 'Census' },
-      subject: { entity: 'node', types: [PERSON] },
-      prompts: [{ id: 'prompt', text: { en: 'Do they know each other?' } }],
+      prompts: [
+        {
+          id: 'prompt',
+          text: { en: 'Do they know each other?' },
+          nodeTypes: [PERSON],
+        },
+      ],
     },
   ],
   assets: [],

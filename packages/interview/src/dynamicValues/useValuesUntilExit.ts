@@ -20,7 +20,9 @@ const sameRoles = <T>(
 const sameEntities = (a: DynamicValueEntities, b: DynamicValueEntities) =>
   sameRoles(a.attributes, b.attributes) &&
   sameRoles(a.labels, b.labels) &&
-  sameRoles(a.ids, b.ids);
+  sameRoles(a.ids, b.ids) &&
+  a.node === b.node &&
+  a.labelOnlyRoles === b.labelOnlyRoles;
 
 /**
  * Values for text about what a keyed transition shows. When the key changes,

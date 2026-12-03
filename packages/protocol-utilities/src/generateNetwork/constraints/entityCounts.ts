@@ -19,7 +19,11 @@ import {
   type NodeCreationStage,
   ruleBrokenByFixedValues,
 } from '../nodes.ts';
-import { getSingleStageNodeType, getStageNodeTypes } from '../subject.ts';
+import {
+  censusPromptNodeTypes,
+  getSingleStageNodeType,
+  getStageNodeTypes,
+} from '../subject.ts';
 import { completionCheckFor } from './generateEntityAttributes.ts';
 import {
   declaresNodeCollection,
@@ -218,8 +222,8 @@ function drawableRosterRows(
 export type NodeCounts = Map<string, NodeTally>;
 
 /**
- * Stages whose prompts each name a single edge type to create for every
- * subject-node pair considered.
+ * Stages whose prompts each name a single edge type to create for every pair
+ * of nodes of the prompt's node types that is considered.
  */
 type PairEdgeStage = StageOfType<
   'DyadCensus' | 'OneToManyDyadCensus' | 'TieStrengthCensus'
@@ -573,7 +577,8 @@ function createsEdges(probability: { min: number; max: number }): boolean {
  * bound, not its actual random draw: name-generator variants and
  * NetworkComposer use `getNodeCountBounds`'s ceiling. For edges, DyadCensus,
  * TieStrengthCensus, OneToManyDyadCensus and Sociogram bound an edge type by
- * the pair count over each subject node type any of them pairs it for — a run
+ * the pair count over each set of node types a census prompt or a Sociogram
+ * pairs it for — a run
  * creates at most one edge of a type per unordered node pair, however many
  * prompts and stages ask about it, because `createEdgesForPairs` reuses the
  * pair's existing edge the way the interview does. A NetworkComposer bounds
@@ -834,17 +839,19 @@ export function worstCaseEntityCounts(
     }
 
     if (isPairEdgeStage(stage)) {
-      const nodeTypes = getStageNodeTypes(stage);
-      if (nodeTypes === undefined) continue;
       // A census whose configured probability cannot rise above zero creates
       // nothing at all, so it puts no pair of its own into the count. It may
       // still WRITE onto a pair it meets — `handleTieStrengthCensus` fills its
       // `edgeVariable` over reused edges as well as new ones — but every edge
       // it could meet was created by some other stage, and is counted there.
       if (!createsEdges(config.censusEdgeProbability)) continue;
+      // Each prompt pairs the nodes of its own node types.
       for (const prompt of stage.prompts) {
         const edgeType = prompt.createEdge;
-        if (edgeType) pairsWith(edgeType, nodeTypes, stageIndex);
+        const nodeTypes = censusPromptNodeTypes(prompt);
+        if (edgeType && nodeTypes.length > 0) {
+          pairsWith(edgeType, nodeTypes, stageIndex);
+        }
       }
       continue;
     }

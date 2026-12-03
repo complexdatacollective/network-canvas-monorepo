@@ -610,8 +610,14 @@ describe('generateNetwork constraint conformance', () => {
           id: 'stage-dyad',
           type: 'DyadCensus',
           label: 'Dyad census',
-          subject: { entity: 'node', types: ['person'] },
-          prompts: [{ id: 'p-dyad', text: 'Know?', createEdge: 'knows' }],
+          prompts: [
+            {
+              id: 'p-dyad',
+              text: 'Know?',
+              createEdge: 'knows',
+              nodeTypes: ['person'],
+            },
+          ],
         } as unknown as Stage,
         {
           id: 'stage-alter-edge',

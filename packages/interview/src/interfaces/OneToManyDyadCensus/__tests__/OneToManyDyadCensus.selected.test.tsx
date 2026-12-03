@@ -93,7 +93,6 @@ const stage: StageProps<'OneToManyDyadCensus'>['stage'] = {
   id: testId('otm1'),
   type: 'OneToManyDyadCensus',
   label: { en: 'One to Many' },
-  subject: { entity: 'node', types: [NODE_TYPE] },
   prompts: [
     {
       id: testId('p1'),

@@ -1235,6 +1235,30 @@ describe('SyntheticInterview', () => {
     });
   });
 
+  describe('census prompt node types', () => {
+    it("puts the stage's subject types on each prompt and leaves the stage without a subject", () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const place = si.addNodeType({ name: 'Place' });
+      const stage = si.addStage('DyadCensus', {
+        subject: { entity: 'node', types: [person.id] },
+        initialNodes: { count: 3 },
+      });
+      stage.addPrompt();
+      stage.addPrompt({ nodeTypes: [person.id, place.id] });
+
+      const [stageConfig] = si.getProtocol().stages;
+      if (stageConfig?.type !== 'DyadCensus') {
+        throw new Error('expected a DyadCensus stage');
+      }
+      expect('subject' in stageConfig).toBe(false);
+      expect(stageConfig.prompts.map((prompt) => prompt.nodeTypes)).toEqual([
+        [person.id],
+        [person.id, place.id],
+      ]);
+    });
+  });
+
   describe('AlterForm', () => {
     it('creates stage with form fields for node attributes', () => {
       const si = new SyntheticInterview();

@@ -428,6 +428,15 @@ const SUBJECTLESS_STAGES = new Set<StageType>([
   'FinishSession',
 ]);
 
+// Stage types whose builder takes a subject that their protocol stage does
+// not have: the node types the builder works with are written elsewhere.
+const STAGES_WITHOUT_SUBJECT_CONFIG = new Set<StageType>([
+  'NetworkComposer',
+  'DyadCensus',
+  'TieStrengthCensus',
+  'OneToManyDyadCensus',
+]);
+
 // Stage types where the subject is an edge, not a node
 const EDGE_SUBJECT_STAGES = new Set<StageType>(['AlterEdgeForm']);
 
@@ -1428,7 +1437,7 @@ export class SyntheticInterview {
       DyadCensus: () => ({
         ...base,
         addPrompt: (opts?: AddDyadCensusPromptInput) => {
-          entry.prompts.push(this.resolveDyadCensusPrompt(opts));
+          entry.prompts.push(this.resolveDyadCensusPrompt(opts, entry));
         },
       }),
 
@@ -1952,10 +1961,27 @@ export class SyntheticInterview {
     };
   }
 
+  /**
+   * The node types a Dyad Census or Tie Strength Census prompt pairs up: those
+   * it names, or the stage's.
+   */
+  private censusPromptNodeTypes(
+    nodeTypes: string[] | undefined,
+    entry: StageEntry,
+  ): string[] {
+    const types = nodeTypes ?? nodeTypesOf(entry.subject);
+    if (types.length === 0) {
+      throw new Error('A census prompt needs at least one node type');
+    }
+    return types;
+  }
+
   private resolveDyadCensusPrompt(
     opts: AddDyadCensusPromptInput | undefined,
+    entry: StageEntry,
   ): DyadCensusPromptEntry {
     const promptId = this.nextObjectId('prompt');
+    const nodeTypes = this.censusPromptNodeTypes(opts?.nodeTypes, entry);
 
     let createEdge: string;
     if (typeof opts?.createEdge === 'string') {
@@ -1972,6 +1998,7 @@ export class SyntheticInterview {
       id: promptId,
       text: opts?.text ?? this.valueGen.generatePromptText('DyadCensus'),
       createEdge,
+      nodeTypes,
     };
   }
 
@@ -2153,9 +2180,10 @@ export class SyntheticInterview {
 
   private resolveTieStrengthCensusPrompt(
     opts: AddTieStrengthCensusPromptInput | undefined,
-    _entry: StageEntry,
+    entry: StageEntry,
   ): TieStrengthCensusPromptEntry {
     const promptId = this.nextObjectId('prompt');
+    const nodeTypes = this.censusPromptNodeTypes(opts?.nodeTypes, entry);
 
     // Resolve edge type
     let createEdge: string;
@@ -2186,6 +2214,7 @@ export class SyntheticInterview {
       id: promptId,
       text: opts?.text ?? this.valueGen.generatePromptText('TieStrengthCensus'),
       createEdge,
+      nodeTypes,
       edgeVariable,
       negativeLabel: opts?.negativeLabel ?? 'No Relationship',
     };
@@ -3292,8 +3321,9 @@ export class SyntheticInterview {
       );
     }
 
-    // A Network Composer names its node types in its node entries.
-    if (stage.subject && stage.type !== 'NetworkComposer') {
+    // A Network Composer names its node types in its node entries, and each
+    // census prompt names its own.
+    if (stage.subject && !STAGES_WITHOUT_SUBJECT_CONFIG.has(stage.type)) {
       config.subject = stage.subject;
     }
 

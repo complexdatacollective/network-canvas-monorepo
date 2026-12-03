@@ -18,7 +18,6 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
     {
       id: 'basic-source-target-edge-creation',
       covers: [
-        'subject.types',
         'prompts[].createEdge',
         'prompts[].text',
         'label',
@@ -70,8 +69,8 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
       run: async ({ page, stage }) => {
         const census = new OneToManyDyadCensusFixture(page);
 
-        // subject.types: only the Person nodes are focal/target candidates; the
-        // 2 Place nodes never appear as focal or target candidates.
+        // The prompt's focal and listed types are Person, so only the Person
+        // nodes are focal/target candidates; the 2 Place nodes never appear.
         await expect.poll(() => census.getSourceLabel()).toBe('Carol');
         await expect
           .poll(() => census.getTargetLabels())
@@ -636,7 +635,8 @@ export const oneToManyDyadCensusScenarios: InterfaceScenarios = {
       run: async ({ page }) => {
         const census = new OneToManyDyadCensusFixture(page);
         // Places come first as focal nodes and first in the list, which the
-        // subject order and the order the nodes were named would not give.
+        // order of the prompt's node types and the order the nodes were named
+        // would not give.
         await expect.poll(() => census.getSourceLabel()).toBe('Park');
         await expect
           .poll(() => census.getTargetLabels())

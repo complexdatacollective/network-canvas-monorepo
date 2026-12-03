@@ -140,7 +140,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
     },
     {
       id: 'subject-type-scoping',
-      covers: ['subject.types'],
+      covers: ['prompts[].nodeTypes'],
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
@@ -162,6 +162,7 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         censusStage.addPrompt({
           text: 'How close are these two people?',
           createEdge: friendship.id,
+          nodeTypes: [person.id],
           edgeVariable: STRENGTH,
           negativeLabel: 'Not close',
         });
