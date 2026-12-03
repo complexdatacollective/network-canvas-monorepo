@@ -1584,7 +1584,7 @@ describe('a sociogram that shows several node types', () => {
     );
   });
 
-  it('does not offer an edge type that no pair of the stage’s node types may have', async () => {
+  it('shows an edge type that no pair of the stage’s node types may have as one that cannot be chosen', async () => {
     const harness = renderStageEditor(
       sociogramHolding({
         id: testId('connect'),
@@ -1607,8 +1607,14 @@ describe('a sociogram that shows several node types', () => {
       prompt.getByRole('radiogroup', { name: 'Edge type to create' }),
     );
     expect(created.getByRole('radio', { name: 'family_edge' })).toBeChecked();
-    await waitFor(() =>
-      expect(created.queryByRole('radio', { name: 'knows' })).toBeNull(),
+    const knows = created.getByRole('radio', { name: 'knows' });
+    await waitFor(() => expect(knows).toHaveAttribute('aria-disabled', 'true'));
+    expect(knows).toHaveAccessibleDescription(
+      'Undirected. Allowed connections: between family member and family member. Its allowed connections do not include an edge between two nodes of type person.',
     );
+
+    await harness.user.click(knows);
+    expect(knows).not.toBeChecked();
+    expect(created.getByRole('radio', { name: 'family_edge' })).toBeChecked();
   });
 });

@@ -288,9 +288,10 @@ test('saves a highlight task with an attribute for each node type', async ({
 // A connect task on the fixture's directed edge type (`asks_for_advice`,
 // allowed from person to person and from person to family member) saves the
 // type it creates, and the type is displayed too. The "Edge type to create"
-// control offers only the types whose allowed connections permit a pair of
-// the stage's node types, so `lives_with` (family member to family member
-// only) is not offered on a stage that shows people.
+// control lets the researcher choose only the types whose allowed connections
+// permit a pair of the stage's node types, so `lives_with` (family member to
+// family member only) is shown but cannot be chosen on a stage that shows
+// people.
 test('saves a connect task on a directed edge type', async ({
   architectPage,
   seed,
@@ -312,6 +313,7 @@ test('saves a connect task on a directed edge type', async ({
       kind: 'connect',
       edgeName: 'asks_for_advice',
       offeredEdgeNames: ['family_edge', 'knows', 'asks_for_advice'],
+      unavailableEdgeNames: ['lives_with'],
     },
   });
   await editor.expectNoIssues();

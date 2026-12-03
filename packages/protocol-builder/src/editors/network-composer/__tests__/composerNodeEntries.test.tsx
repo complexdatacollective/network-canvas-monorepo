@@ -355,7 +355,7 @@ describe('the node types a network composer lets the participant add', () => {
     ).toBeInTheDocument();
   });
 
-  it('hides edge types with no eligible pair', async () => {
+  it('shows edge types with no eligible pair as types that cannot be chosen', async () => {
     const harness = renderStageEditor(
       composerHolding({ nodes: [familyEntry] }),
     );
@@ -367,10 +367,17 @@ describe('the node types a network composer lets the participant add', () => {
     const dialog = within(await screen.findByRole('dialog'));
     expect(
       await dialog.findByRole('radio', { name: 'knows' }),
-    ).toBeInTheDocument();
-    expect(
-      dialog.queryByRole('radio', { name: 'colleague' }),
-    ).not.toBeInTheDocument();
+    ).not.toHaveAttribute('aria-disabled');
+    const colleague = dialog.getByRole('radio', { name: 'colleague' });
+    expect(colleague).toHaveAttribute('aria-disabled', 'true');
+    expect(colleague).toHaveAccessibleDescription(
+      expect.stringContaining(
+        'Its allowed connections do not include an edge between two nodes of type family member.',
+      ),
+    );
+
+    await harness.user.click(colleague);
+    expect(colleague).not.toBeChecked();
   });
 
   it('removes the grouping attribute when the only node entry is pointed at another type', async () => {

@@ -337,7 +337,7 @@ describe('the family pedigree stage editor', () => {
     );
   });
 
-  it('offers only undirected relationship types that may join two people of the stage’s type', async () => {
+  it('lets the researcher choose only undirected relationship types that may join two people of the stage’s type', async () => {
     const harness = openNewStage();
     const PERSON = fixtureTypeId('node', 'person');
     harness.receiveCodebookUpdate({
@@ -365,11 +365,21 @@ describe('the family pedigree stage editor', () => {
     const relationships = within(
       screen.getByRole('radiogroup', { name: /Relationship edge type/ }),
     );
+    const choosable = relationships
+      .getAllByRole('radio')
+      .filter((radio) => radio.getAttribute('aria-disabled') !== 'true')
+      .map((radio) => radio.getAttribute('aria-label'));
+    expect(choosable).toEqual(['family_edge', 'lives_with', 'kin']);
     expect(
-      relationships
-        .getAllByRole('radio')
-        .map((radio) => radio.getAttribute('aria-label') ?? radio.textContent),
-    ).toEqual(['family_edge', 'lives_with', 'kin']);
+      relationships.getByRole('radio', { name: 'knows' }),
+    ).toHaveAccessibleDescription(
+      'Directed. Connects any two node types. This edge type is directed. Family relationships have no direction, so a Family Pedigree stage needs an undirected edge type.',
+    );
+    expect(
+      relationships.getByRole('radio', { name: 'colleague' }),
+    ).toHaveAccessibleDescription(
+      'Undirected. Allowed connections: between person and person. Its allowed connections do not include an edge between two nodes of type family member.',
+    );
   });
 
   it('keeps a relationship type made from its picker undirected', async () => {

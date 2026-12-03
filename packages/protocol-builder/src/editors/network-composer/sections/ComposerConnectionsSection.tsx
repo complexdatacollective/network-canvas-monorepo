@@ -6,7 +6,6 @@ import { Badge } from '@codaco/fresco-ui/Badge';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import ArrayField from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
 import Section from '@codaco/fresco-ui/Section';
-import { edgeTypeAllowsAnyPair } from '@codaco/protocol-validation/edge-type-rules';
 
 import type { EdgeRulesCodebook } from '../../../codebook/edgeTypeDraft.ts';
 import { EntitySubjectPickerField } from '../../../fields/EntityTypePickerField.tsx';
@@ -35,6 +34,7 @@ import { canvasMessages } from '../../../sections/canvas/canvasMessages.ts';
 import { asNestedText } from '../../../sections/canvas/rowValues.ts';
 import { composerFormFieldMessages } from '../../../sections/form-fields/composerFormFieldMessages.ts';
 import { ComposerFormFieldsControl } from '../../../sections/form-fields/ComposerFormFields.tsx';
+import { useEdgeTypeConnectionsReason } from '../../../sections/useEdgeTypeConnectionsReason.ts';
 import { useStageNodeTypes } from '../../../sections/useStageSubject.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { useLatest } from '../../../state/useLatest.ts';
@@ -277,13 +277,9 @@ function ComposerConnectionFields() {
   const intl = useAppIntl();
   const nodeTypes = useStageNodeTypes();
   // Only connection types that some pair of the stage's node types may be
-  // joined by. Asked through the latest value, because a field memoises its
-  // props on a JSON of them, which drops functions.
-  const offerType = useLatest(
-    (edgeType: string, codebook: EdgeRulesCodebook): boolean =>
-      nodeTypes.length === 0 ||
-      edgeTypeAllowsAnyPair(codebook, edgeType, nodeTypes),
-  );
+  // joined by can be chosen. Asked through the latest value, because a field
+  // memoises its props on a JSON of them, which drops functions.
+  const unavailableReason = useLatest(useEdgeTypeConnectionsReason(nodeTypes));
 
   return (
     <>
@@ -294,8 +290,8 @@ function ComposerConnectionFields() {
         label={intl.formatMessage(messages.connectionTypeLabel)}
         hint={intl.formatMessage(messages.connectionTypeHint)}
         required={intl.formatMessage(messages.connectionTypeRequired)}
-        offerType={(edgeType: string, codebook: EdgeRulesCodebook) =>
-          offerType()(edgeType, codebook)
+        unavailableReason={(edgeType: string, codebook: EdgeRulesCodebook) =>
+          unavailableReason()(edgeType, codebook)
         }
       />
       <Field<typeof LocalizedInputField>

@@ -11,9 +11,7 @@ import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import { RenderMarkdown } from '@codaco/fresco-ui/RenderMarkdown';
 import Section from '@codaco/fresco-ui/Section';
 import { sociogramStage } from '@codaco/protocol-validation';
-import { edgeTypeAllowsAnyPair } from '@codaco/protocol-validation/edge-type-rules';
 
-import type { EdgeRulesCodebook } from '../../../../codebook/edgeTypeDraft.ts';
 import { DynamicTextPreview } from '../../../../fields/DynamicTextPreview.tsx';
 import EntityTypePickerField from '../../../../fields/EntityTypePickerField.tsx';
 import { LocalizedRichTextField } from '../../../../fields/LocalizedStringField.tsx';
@@ -35,6 +33,7 @@ import {
   useStableIdList,
 } from '../../../../sections/canvas/rowValues.ts';
 import { useLostReferences } from '../../../../sections/canvas/useLostReferences.ts';
+import { useEdgeTypeConnectionsReason } from '../../../../sections/useEdgeTypeConnectionsReason.ts';
 import { useStageNodeTypes } from '../../../../sections/useStageSubject.ts';
 import { sociogramPromptMessages as messages } from './sociogramPromptMessages.ts';
 import SociogramSortRules from './SociogramSortRules.tsx';
@@ -102,15 +101,8 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
   const edgeChoicesOffered = useEdgeTypeChoices();
 
   // An edge type whose endpoint rules allow no pair of the stage's node types
-  // could never be drawn here, so it is not offered.
-  const offerEdgeType = useMemo(
-    () =>
-      nodeTypeIds.length === 0
-        ? undefined
-        : (edgeType: string, codebook: EdgeRulesCodebook) =>
-            edgeTypeAllowsAnyPair(codebook, edgeType, nodeTypeIds),
-    [nodeTypeIds],
-  );
+  // could never be drawn here, so it cannot be chosen.
+  const edgeTypeUnavailableReason = useEdgeTypeConnectionsReason(nodeTypeIds);
 
   const committedCreate = asNestedText(item.edges, 'create');
   const committedTask = asTask(item[TASK_FIELD]) ?? TASK_LAYOUT;
@@ -286,9 +278,7 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
             hint={intl.formatMessage(messages.promptCreateEdgeHint)}
             component={EntityTypePicker}
             entityType="edge"
-            {...(offerEdgeType === undefined
-              ? {}
-              : { offerType: offerEdgeType })}
+            unavailableReason={edgeTypeUnavailableReason}
             initialValue={committedCreate}
             required={intl.formatMessage(messages.promptCreateEdgeRequired)}
           />

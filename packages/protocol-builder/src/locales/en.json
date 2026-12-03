@@ -2107,6 +2107,14 @@
     "defaultMessage": "Yes",
     "description": "Label of the version of a piece of text shown when a yes-or-no attribute is yes."
   },
+  "protocolBuilder.edgeTypeConnections.unavailableOneNodeType": {
+    "defaultMessage": "Its allowed connections do not include an edge between two nodes of type {nodeType}.",
+    "description": "Why an edge type cannot be chosen in an edge type picker in Architect, on a stage that shows one node type. Shown in a tooltip over the faded edge type, and read by screen readers. nodeType is the name of that node type. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  },
+  "protocolBuilder.edgeTypeConnections.unavailableSeveralNodeTypes": {
+    "defaultMessage": "Its allowed connections do not include an edge between any two of the node types on this stage, which are {nodeTypes}.",
+    "description": "Why an edge type cannot be chosen in an edge type picker in Architect, on a stage that shows several node types. Shown in a tooltip over the faded edge type, and read by screen readers. nodeTypes is the list of their names. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  },
   "protocolBuilder.editCustomShapes.add": {
     "defaultMessage": "Add custom shape",
     "description": "Button below the list of custom node shapes that opens the dialog for adding another one."
@@ -2163,6 +2171,34 @@
     "defaultMessage": "No edge types currently defined",
     "description": "Shown in place of the chips when a researcher is asked to choose an edge type and the protocol’s codebook defines none. An edge type is a kind of relationship between two network members, such as a friendship."
   },
+  "protocolBuilder.entitySelect.edgeTypeDirectedAnyPair": {
+    "defaultMessage": "Directed. Connects any two node types.",
+    "description": "Read by screen readers after the name of an edge type in an edge type picker in Architect, when the edge type is directed and has no allowed connections. Directed means that each edge goes from a source node to a target node. Read by the researcher designing the stage."
+  },
+  "protocolBuilder.entitySelect.edgeTypeDirectedPair": {
+    "defaultMessage": "{source} to {target}",
+    "description": "One allowed connection of a directed edge type, read by screen readers in an edge type picker in Architect. source and target are node type names typed by the researcher, for example “Person to Organisation”: edges of this type go from a node of the first type to a node of the second."
+  },
+  "protocolBuilder.entitySelect.edgeTypeDirectedPairs": {
+    "defaultMessage": "Directed. Allowed connections: {pairs}.",
+    "description": "Read by screen readers after the name of a directed edge type in an edge type picker in Architect. pairs is the list of the pairs of node types that the edge type may connect, each written as “Person to Organisation”. Allowed connections is the name of a section in the edge type editor, and must match its translation. Read by the researcher designing the stage."
+  },
+  "protocolBuilder.entitySelect.edgeTypeUnavailableTitle": {
+    "defaultMessage": "This edge type cannot be chosen here",
+    "description": "Title of the tooltip over an edge type that is shown faded in an edge type picker in Architect, because it cannot be chosen in this place, for example because its allowed connections do not fit the node types on the stage. The reason is shown under the title. An edge type is a kind of relationship between two network members, such as a friendship."
+  },
+  "protocolBuilder.entitySelect.edgeTypeUndirectedAnyPair": {
+    "defaultMessage": "Undirected. Connects any two node types.",
+    "description": "Read by screen readers after the name of an edge type in an edge type picker in Architect, when the edge type is undirected and has no allowed connections. Undirected means that its edges have no direction. Read by the researcher designing the stage."
+  },
+  "protocolBuilder.entitySelect.edgeTypeUndirectedPair": {
+    "defaultMessage": "between {first} and {second}",
+    "description": "One allowed connection of an undirected edge type, read by screen readers in an edge type picker in Architect. first and second are node type names typed by the researcher, for example “between Person and Organisation”."
+  },
+  "protocolBuilder.entitySelect.edgeTypeUndirectedPairs": {
+    "defaultMessage": "Undirected. Allowed connections: {pairs}.",
+    "description": "Read by screen readers after the name of an undirected edge type in an edge type picker in Architect. pairs is the list of the pairs of node types that the edge type may connect, each written as “between Person and Organisation”. Allowed connections is the name of a section in the edge type editor, and must match its translation. Read by the researcher designing the stage."
+  },
   "protocolBuilder.entitySelect.missingOptionLabel": {
     "defaultMessage": "{typeId} — this type is no longer in the codebook",
     "description": "Name of the one chip standing for a node or edge type the protocol’s codebook no longer defines. typeId is the raw stored identifier of that type — there is no name left to show, because the definition it would have come from has been deleted. The codebook is the protocol’s definition of the node types, edge types and attributes a study records."
@@ -2190,6 +2226,10 @@
   "protocolBuilder.entitySelect.nodeEmptyState": {
     "defaultMessage": "No node types currently defined",
     "description": "Shown in place of the chips when a researcher is asked to choose a node type and the protocol’s codebook defines none. A node type is a kind of network member the study records, such as a person or a place."
+  },
+  "protocolBuilder.entitySelect.nodeTypeUnavailableTitle": {
+    "defaultMessage": "This node type cannot be chosen here",
+    "description": "Title of the tooltip over a node type that is shown faded in a node type picker in Architect, because it cannot be chosen in this place. The reason is shown under the title. A node type is a kind of network member the study records, such as a person or a place."
   },
   "protocolBuilder.exportColumn.codebookLayoutWithName": {
     "defaultMessage": "The export already has a column called “{siblingColumn}” for the positions in the layout “{siblingName}”. Choose a different name.",
@@ -6086,6 +6126,10 @@
   "protocolBuilder.pedigree.relationshipTypeChangeTitle": {
     "defaultMessage": "Change the relationship edge type?",
     "description": "Title of the confirmation shown before a researcher changes the edge type a Family Pedigree records relationships as, when relationship attributes are already chosen."
+  },
+  "protocolBuilder.pedigree.relationshipTypeDirected": {
+    "defaultMessage": "This edge type is directed. Family relationships have no direction, so a Family Pedigree stage needs an undirected edge type.",
+    "description": "Why an edge type cannot be chosen as the relationship edge type of a Family Pedigree stage. Shown in a tooltip over the faded edge type, and read by screen readers. Directed means that each edge goes from a source node to a target node; undirected means that its edges have no direction."
   },
   "protocolBuilder.pedigree.relationshipTypeHint": {
     "defaultMessage": "Every partnership and parent–child relationship the participant draws is recorded as an edge of this type.",

@@ -476,6 +476,13 @@ export const familyPedigreeMessages = defineMessages({
       'Every partnership and parent–child relationship the participant draws is recorded as an edge of this type.',
     description: 'Guidance under the relationship edge type control.',
   },
+  relationshipTypeDirected: {
+    id: 'protocolBuilder.pedigree.relationshipTypeDirected',
+    defaultMessage:
+      'This edge type is directed. Family relationships have no direction, so a Family Pedigree stage needs an undirected edge type.',
+    description:
+      'Why an edge type cannot be chosen as the relationship edge type of a Family Pedigree stage. Shown in a tooltip over the faded edge type, and read by screen readers. Directed means that each edge goes from a source node to a target node; undirected means that its edges have no direction.',
+  },
   kindLabel: {
     id: 'protocolBuilder.pedigree.kindLabel',
     defaultMessage: 'Relationship kind',

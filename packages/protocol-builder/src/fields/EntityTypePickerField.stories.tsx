@@ -7,6 +7,8 @@ import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPa
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { REQUIRED } from '../form/requiredField.ts';
+import { useEdgeTypeConnectionsReason } from '../sections/useEdgeTypeConnectionsReason.ts';
+import { useStageNodeTypes } from '../sections/useStageSubject.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import { fixtureStageId, fixtureTypeId } from '../testing/protocolFixture.ts';
 import { testTypeId } from '../testing/testId.ts';
@@ -18,6 +20,8 @@ import EntityTypePickerField, {
 const ORGANISATION = testTypeId('organisation');
 const PERSON = fixtureTypeId('node', 'person');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
+const KNOWS = fixtureTypeId('edge', 'knows');
+const REPORTS_TO = testTypeId('reports-to');
 
 const meta = {
   title: 'Protocol Builder/Fields/Entity type picker',
@@ -398,8 +402,7 @@ export const SeveralTypes: Story = {
 };
 
 /**
- * A caller that offers only some of the codebook's types: a Sociogram prompt
- * offers only the edge types that may join a pair of its stage's node types.
+ * A caller that offers only some of the codebook's types, and hides the rest.
  * The type the field holds stays on offer even when it no longer fits.
  */
 export const OfferingSomeTypes: Story = {
@@ -462,5 +465,129 @@ export const SomeOfTheStageTypes: Story = {
     await userEvent.click(family);
     await expect(family).toBeChecked();
     await expect(canvas.queryByRole('button', { name: /edit/i })).toBeNull();
+  },
+};
+
+/**
+ * Each edge type's pill shows whether its edges have a direction, with a line
+ * or an arrow between two endpoints, and whether its allowed connections limit
+ * the node types that it connects, with a funnel after its name. The pill's
+ * name is the type's own; screen readers read the same facts as its
+ * description. `knows` is the type that the field holds.
+ *
+ * The fixture has no directed type without allowed connections, so one is
+ * added here.
+ */
+export const EdgeTypePills: Story = {
+  args: {
+    stageId: fixtureStageId('sociogram-1'),
+    sectionTitle: 'Connections',
+    children: (
+      <Field<typeof EntityTypePickerField>
+        name="createEdge"
+        component={EntityTypePickerField}
+        entityType="edge"
+        initialValue={KNOWS}
+        label="Edge type to create"
+      />
+    ),
+    seedEdit: (host) => {
+      host.store.applyAsCollaborator(
+        sectionId({ kind: 'codebookEdge', typeId: REPORTS_TO }),
+        { name: 'reports_to', color: 'edge-color-seq-5', directed: true },
+      );
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await expect(
+      await canvas.findByRole('radio', { name: 'reports_to' }),
+    ).toHaveAccessibleDescription('Directed. Connects any two node types.');
+    await expect(
+      canvas.getByRole('radio', { name: 'asks_for_advice' }),
+    ).toHaveAccessibleDescription(
+      'Directed. Allowed connections: person to person, person to family member.',
+    );
+    await expect(
+      canvas.getByRole('radio', { name: 'lives_with' }),
+    ).toHaveAccessibleDescription(
+      'Undirected. Allowed connections: between family member and family member.',
+    );
+    const knows = canvas.getByRole('radio', { name: 'knows' });
+    await expect(knows).toHaveAccessibleDescription(
+      'Undirected. Connects any two node types.',
+    );
+    await expect(knows).toBeChecked();
+  },
+};
+
+/** A Sociogram prompt's edge type picker, which knows the stage's node types. */
+function StageEdgeTypePicker() {
+  const unavailableReason = useEdgeTypeConnectionsReason(useStageNodeTypes());
+  return (
+    <Field<typeof EntityTypePickerField>
+      name="createEdge"
+      component={EntityTypePickerField}
+      entityType="edge"
+      initialValue={KNOWS}
+      unavailableReason={unavailableReason}
+      label="Edge type to create"
+    />
+  );
+}
+
+const LIVES_WITH_REASON =
+  'Its allowed connections do not include an edge between two nodes of type person.';
+
+/**
+ * An edge type that cannot be chosen is drawn faded among the others, with the
+ * reason in a tooltip. The stage shows people, and `lives_with` connects only
+ * family members.
+ *
+ * It stays focusable, so the keyboard reaches it: the arrow keys move onto it
+ * without choosing it, and its tooltip opens. Screen readers read it as
+ * unavailable, with the reason in its description.
+ */
+export const AnEdgeTypeThatCannotBeChosen: Story = {
+  args: {
+    stageId: fixtureStageId('sociogram-1'),
+    sectionTitle: 'Connections',
+    children: <StageEdgeTypePicker />,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    const livesWith = await canvas.findByRole('radio', { name: 'lives_with' });
+    await expect(livesWith).toHaveAttribute('aria-disabled', 'true');
+    await expect(livesWith).toBeEnabled();
+    await expect(livesWith).toHaveAccessibleDescription(
+      `Undirected. Allowed connections: between family member and family member. ${LIVES_WITH_REASON}`,
+    );
+
+    // The first arrow chooses the next type, as arrows in any radio group do;
+    // the second lands on the one that cannot be chosen and chooses nothing.
+    const knows = canvas.getByRole('radio', { name: 'knows' });
+    await expect(knows).toBeChecked();
+    knows.focus();
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+    await expect(livesWith).toHaveFocus();
+    await expect(livesWith).not.toBeChecked();
+    await expect(
+      canvas.getByRole('radio', { name: 'asks_for_advice' }),
+    ).toBeChecked();
+
+    const tooltip = await screen.findByRole('tooltip');
+    await waitFor(() => expect(tooltip).toBeVisible());
+    await expect(tooltip).toHaveTextContent(
+      'This edge type cannot be chosen here',
+    );
+    await expect(tooltip).toHaveTextContent(LIVES_WITH_REASON);
+
+    // A click chooses nothing either.
+    await userEvent.click(livesWith);
+    await expect(livesWith).not.toBeChecked();
   },
 };

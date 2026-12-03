@@ -26,8 +26,9 @@ import { chooseOrCreateAttribute } from './variables.js';
 //   has sort rules. This page object leaves it closed.
 // - "Edges" holds the tick list "Edges to display" (`edges.display`) and, for
 //   "Connect nodes", the edge-type radiogroup "Edge type to create"
-//   (`edges.create`), which offers only edge types whose allowed connections
-//   permit a pair of the stage's node types. The type chosen to create is
+//   (`edges.create`). Every edge type is shown, but only those whose allowed
+//   connections permit a pair of the stage's node types can be chosen; the
+//   others are faded radios marked `aria-disabled`. The type chosen to create is
 //   ticked and locked in "Edges to display", so a displayed-edges list that
 //   names it is already satisfied — hence the guarded check rather than a
 //   blind one.
@@ -40,10 +41,15 @@ export type SociogramPromptSpec = {
         edgeName: string;
         createNewEdgeType?: boolean;
         /**
-         * When given, the edge types "Edge type to create" must offer, and no
-         * other.
+         * When given, the edge types "Edge type to create" must let the
+         * researcher choose, and no other.
          */
         offeredEdgeNames?: readonly string[];
+        /**
+         * When given, edge types that "Edge type to create" must show but not
+         * let the researcher choose.
+         */
+        unavailableEdgeNames?: readonly string[];
       }
     | {
         kind: 'highlight';
@@ -90,9 +96,15 @@ export async function addSociogramPrompt(
               created.getByRole('radio', { name, exact: true }),
             ).toHaveCount(1);
           }
-          await expect(created.getByRole('radio')).toHaveCount(
-            task.offeredEdgeNames.length,
-          );
+          // `disabled: false` leaves out radios marked `aria-disabled`.
+          await expect(
+            created.getByRole('radio', { disabled: false }),
+          ).toHaveCount(task.offeredEdgeNames.length);
+        }
+        for (const name of task.unavailableEdgeNames ?? []) {
+          await expect(
+            created.getByRole('radio', { name, exact: true }),
+          ).toHaveAttribute('aria-disabled', 'true');
         }
         await created
           .getByRole('radio', { name: task.edgeName, exact: true })
