@@ -16,6 +16,8 @@ const PERSON = fixtureTypeId('node', 'person');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 const KNOWS = fixtureTypeId('edge', 'knows');
 const LIVES_WITH = fixtureTypeId('edge', 'lives_with');
+const ASKS_FOR_ADVICE = fixtureTypeId('edge', 'asks_for_advice');
+const FAMILY_EDGE = fixtureTypeId('edge', 'family_edge');
 
 const ROLE = 'Which end of each edge is the focal node?';
 const FOCAL_TYPES = 'Focal node types';
@@ -77,7 +79,7 @@ export const OneTypeUndirected: Story = {
     await awaitPassiveEffects();
     await expect(
       canvas.getByText(
-        'Edges of type knows connect the focal node (person) with the listed nodes (person).',
+        'Edges of type knows connect the focal node with the listed nodes. The focal node is of type person. The listed nodes are of type person.',
       ),
     ).toBeInTheDocument();
 
@@ -300,5 +302,79 @@ export const AnUnusableEdgeType: Story = {
       await userEvent.click(family);
       await expect(family).toBeChecked();
     }
+  },
+};
+
+/**
+ * The list of prompts, with a prompt for each kind of edge type: knows is
+ * undirected, supports is directed without allowed connections, and
+ * asks_for_advice goes from a person to a person or to a family member, with
+ * the focal node at the source end in one prompt and at the target end in
+ * another. Each row shows the prompt's edge type, and the focal node types
+ * joined to the listed node types by an edge with an arrowhead when the edge
+ * type is directed.
+ */
+export const PromptSummaries: Story = {
+  args: {
+    stageId: testId('prompt-summaries-one-to-many'),
+    edgeTypes: {
+      [FAMILY_EDGE]: {
+        name: 'supports',
+        color: 'edge-color-seq-1',
+        directed: true,
+      },
+    },
+    stage: {
+      type: 'OneToManyDyadCensus',
+      fields: {
+        label: { 'en-US': 'Support and advice' },
+        prompts: [
+          {
+            id: testId('prompt-summaries-one-to-many-knows'),
+            text: { 'en-US': 'Which of these people does this person know?' },
+            createEdge: KNOWS,
+            focalTypes: [PERSON],
+            listedTypes: [PERSON],
+            removeAfterConsideration: true,
+          },
+          {
+            id: testId('prompt-summaries-one-to-many-supports'),
+            text: { 'en-US': 'Who does this person support?' },
+            createEdge: FAMILY_EDGE,
+            focalTypes: [PERSON, FAMILY_MEMBER],
+            listedTypes: [PERSON, FAMILY_MEMBER],
+          },
+          {
+            id: testId('prompt-summaries-one-to-many-asks'),
+            text: { 'en-US': 'Who does this person ask for advice?' },
+            createEdge: ASKS_FOR_ADVICE,
+            focalTypes: [PERSON],
+            listedTypes: [PERSON, FAMILY_MEMBER],
+          },
+          {
+            id: testId('prompt-summaries-one-to-many-asked'),
+            text: { 'en-US': 'Who goes to this person for advice?' },
+            createEdge: ASKS_FOR_ADVICE,
+            focalTypes: [PERSON],
+            listedTypes: [PERSON],
+            focalRole: 'target',
+          },
+        ],
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+    await expect(
+      await canvas.findByText(
+        'Edges of type knows connect the focal node with the listed nodes. The focal node is of type person. The listed nodes are of type person.',
+      ),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByText(
+        'Edges of type asks_for_advice go from the listed nodes to the focal node. The listed nodes are of type person. The focal node is of type person.',
+      ),
+    ).toBeInTheDocument();
   },
 };

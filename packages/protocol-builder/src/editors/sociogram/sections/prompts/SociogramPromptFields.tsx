@@ -13,6 +13,7 @@ import Section from '@codaco/fresco-ui/Section';
 import { sociogramStage } from '@codaco/protocol-validation';
 
 import { DynamicTextPreview } from '../../../../fields/DynamicTextPreview.tsx';
+import { EdgeTypeChip } from '../../../../fields/EdgeTypeChip.tsx';
 import EntityTypePickerField from '../../../../fields/EntityTypePickerField.tsx';
 import { LocalizedRichTextField } from '../../../../fields/LocalizedStringField.tsx';
 import NominationField from '../../../../fields/NominationField.tsx';
@@ -35,6 +36,9 @@ import {
 import { useLostReferences } from '../../../../sections/canvas/useLostReferences.ts';
 import { useEdgeTypeConnectionsReason } from '../../../../sections/useEdgeTypeConnectionsReason.ts';
 import { useStageNodeTypes } from '../../../../sections/useStageSubject.ts';
+import { useProtocolContext } from '../../../../state/protocolContext.ts';
+import { knownEdgeType } from '../../../dyad-census/sections/useCensusPairs.ts';
+import { useEntityTypeNames } from '../../../one-to-many-dyad-census/sections/useEntityTypeNames.ts';
 import { sociogramPromptMessages as messages } from './sociogramPromptMessages.ts';
 import SociogramSortRules from './SociogramSortRules.tsx';
 
@@ -291,10 +295,74 @@ export function SociogramPromptFields({ item }: RowEditorProps) {
 }
 
 /**
- * How one prompt reads in the list when its dialog is closed.
+ * The edge types that a prompt creates and displays, drawn as their pills. The
+ * type that a prompt creates is always displayed, so it is not repeated among
+ * the types that the prompt displays.
+ */
+function SociogramPromptEdges({ item }: RowPreviewProps) {
+  const intl = useAppIntl();
+  const { codebook } = useProtocolContext();
+  const names = useEntityTypeNames();
+  const created = knownEdgeType(codebook, asNestedText(item.edges, 'create'));
+  const displayed = (asNestedIdList(item.edges, 'display') ?? []).filter(
+    (type) => type !== created && knownEdgeType(codebook, type) !== undefined,
+  );
+  if (created === undefined && displayed.length === 0) return null;
+  const displays = {
+    count: displayed.length,
+    edgeTypes: intl.formatList(displayed.map(names.edgeType)),
+  };
+  return (
+    <span className="mt-2 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+      {created !== undefined && (
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="sr-only">
+            {intl.formatMessage(messages.promptCreatesDescription, {
+              edgeType: names.edgeType(created),
+            })}
+          </span>
+          <span aria-hidden="true" className="text-current/70">
+            {intl.formatMessage(messages.promptCreatesLabel)}
+          </span>
+          <span aria-hidden="true" className="flex min-w-0">
+            <EdgeTypeChip typeId={created} size="sm" />
+          </span>
+        </span>
+      )}
+      {displayed.length > 0 && (
+        <span className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="sr-only">
+            {intl.formatMessage(
+              created === undefined
+                ? messages.promptDisplaysDescription
+                : messages.promptAlsoDisplaysDescription,
+              displays,
+            )}
+          </span>
+          <span aria-hidden="true" className="text-current/70">
+            {intl.formatMessage(
+              created === undefined
+                ? messages.promptDisplaysLabel
+                : messages.promptAlsoDisplaysLabel,
+            )}
+          </span>
+          {displayed.map((type) => (
+            <span key={type} aria-hidden="true" className="flex min-w-0">
+              <EdgeTypeChip typeId={type} size="sm" />
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * How one prompt reads in the list when its dialog is closed: its text, and
+ * the edge types that it creates and displays.
  *
- * Through the markdown renderer, because the text was WRITTEN through the
- * markdown editor: a researcher who emphasised a word in the dialog would
+ * The text goes through the markdown renderer, because it was WRITTEN through
+ * the markdown editor: a researcher who emphasised a word in the dialog would
  * otherwise meet their own asterisks in the list, and the prompt lists of
  * every other interface render the same text the same way.
  */
@@ -302,12 +370,16 @@ export function SociogramPromptPreview({ item }: RowPreviewProps) {
   const intl = useAppIntl();
   const localize = useLocalizedText();
   const text = localize(item[TEXT_FIELD]);
-  if (text.text === '') {
-    return (
-      <RenderMarkdown render={<div />}>
-        {intl.formatMessage(messages.promptEmptyPreview)}
-      </RenderMarkdown>
-    );
-  }
-  return <DynamicTextPreview value={item[TEXT_FIELD]} />;
+  return (
+    <>
+      {text.text === '' ? (
+        <RenderMarkdown render={<div />}>
+          {intl.formatMessage(messages.promptEmptyPreview)}
+        </RenderMarkdown>
+      ) : (
+        <DynamicTextPreview value={item[TEXT_FIELD]} />
+      )}
+      <SociogramPromptEdges item={item} />
+    </>
+  );
 }

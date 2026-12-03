@@ -12,13 +12,23 @@ import type {
   CensusTypePair,
 } from '@codaco/protocol-validation/edge-type-rules';
 
+import { CensusPairPill } from '../../../fields/CensusPairPill.tsx';
 import { NodeTypeChip } from '../../../fields/EntityTypePickerField.tsx';
-import type { EntityTypeNames } from '../../one-to-many-dyad-census/sections/useEntityTypeNames.ts';
+import { PromptTextPreview } from '../../../fields/PromptTextField.tsx';
+import type { RowPreviewProps } from '../../../form/rowDialog.tsx';
+import { useProtocolContext } from '../../../state/protocolContext.ts';
+import {
+  type EntityTypeNames,
+  useEntityTypeNames,
+} from '../../one-to-many-dyad-census/sections/useEntityTypeNames.ts';
+import { NODE_TYPES_FIELD, nodeTypesOf } from './censusNodeTypes.ts';
 import {
   type DrawnPair,
   drawnPair,
   type PairArrows,
 } from './drawnCensusPairs.ts';
+import { CREATE_EDGE_FIELD } from './EdgeTypeSection.tsx';
+import { knownEdgeType, useCensusPairs } from './useCensusPairs.ts';
 
 const messages = defineMessages({
   pairsLabel: {
@@ -251,10 +261,11 @@ export function DyadCensusPairs({
 }
 
 /**
- * The pairs that a prompt asks about, on one line of the list of prompts,
- * such as `person ←─ asks_for_advice ─→ person`.
+ * The pairs that a prompt asks about, in the list of prompts: a pill for each
+ * pair of node types that is asked about, which joins the two node types by
+ * the edge type, with an arrowhead for each direction that is asked about.
  */
-export function DyadCensusPairsLine({
+function DyadCensusPairsLine({
   pairs,
   edgeType,
   names,
@@ -263,43 +274,43 @@ export function DyadCensusPairsLine({
   edgeType: string;
   names: EntityTypeNames;
 }>) {
-  const edgeName = names.edgeType(edgeType);
-  const describe = usePairDescription(names, edgeName);
+  const describe = usePairDescription(names, names.edgeType(edgeType));
   const asked = pairs.filter(({ questions }) => questions !== 'none');
   return (
-    <span className="mt-1 flex flex-wrap gap-x-6 gap-y-1 text-sm text-current/70">
+    <span className="mt-2 flex flex-wrap items-center gap-2">
       {asked.map((pair) => {
         const drawn = drawnPair(pair);
         return (
-          <span key={pairKey(pair)}>
+          <span key={pairKey(pair)} className="flex max-w-full min-w-0">
             <span className="sr-only">{describe(drawn)}</span>
-            <span aria-hidden="true" className="flex items-center gap-2">
-              <span dir="auto" className="text-match-parent">
-                {names.nodeType(drawn.start)}
-              </span>
-              <span className="flex items-center gap-1">
-                {drawn.arrows === 'both' && (
-                  <ArrowLeft className={`${ARROW} rtl:-scale-x-100`} />
-                )}
-                <span className="h-px w-3 bg-current/50" />
-                <span
-                  dir="auto"
-                  className="text-match-parent font-semibold break-words"
-                >
-                  {edgeName}
-                </span>
-                <span className="h-px w-3 bg-current/50" />
-                {drawn.arrows !== 'none' && (
-                  <ArrowRight className={`${ARROW} rtl:-scale-x-100`} />
-                )}
-              </span>
-              <span dir="auto" className="text-match-parent">
-                {names.nodeType(drawn.end)}
-              </span>
-            </span>
+            <CensusPairPill
+              start={[drawn.start]}
+              end={[drawn.end]}
+              edgeType={edgeType}
+              arrows={drawn.arrows}
+            />
           </span>
         );
       })}
     </span>
+  );
+}
+
+/**
+ * How a Dyad Census or Tie-Strength Census prompt reads in the list of
+ * prompts: its question, and the pairs of node types that it asks about.
+ */
+export function CensusPromptPreview({ item }: RowPreviewProps) {
+  const { codebook } = useProtocolContext();
+  const names = useEntityTypeNames();
+  const edgeType = knownEdgeType(codebook, item[CREATE_EDGE_FIELD]);
+  const pairs = useCensusPairs(edgeType, nodeTypesOf(item[NODE_TYPES_FIELD]));
+  return (
+    <>
+      <PromptTextPreview item={item} />
+      {edgeType !== undefined && pairs !== undefined && (
+        <DyadCensusPairsLine pairs={pairs} edgeType={edgeType} names={names} />
+      )}
+    </>
   );
 }

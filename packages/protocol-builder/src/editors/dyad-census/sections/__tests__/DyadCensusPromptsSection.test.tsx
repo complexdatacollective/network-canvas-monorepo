@@ -414,6 +414,11 @@ describe('the pairs that a dyad census prompt asks about', () => {
         { exact: false },
       ),
     ).toBeNull();
+    // One pill for each pair that is asked about, each naming its two node
+    // types and the edge type between them.
+    expect(screen.getAllByText('asks_for_advice')).toHaveLength(2);
+    expect(screen.getAllByText('person')).toHaveLength(3);
+    expect(screen.getAllByText('family member')).toHaveLength(1);
   });
 
   it('does not create an edge type from the picker whose allowed connections include no pair of the prompt’s node types', async () => {
@@ -450,7 +455,7 @@ describe('the pairs that a dyad census prompt asks about', () => {
     // The prompt asks only about people, so the edge type is not made.
     expect(
       await editor.findByText(
-        /^With these allowed connections, the stage .* would have no two nodes it could connect\./,
+        'This edge type cannot be chosen here. Its allowed connections do not include an edge between two nodes of type person. Nothing was saved.',
       ),
     ).toBeInTheDocument();
     expect(dialog).toBeInTheDocument();

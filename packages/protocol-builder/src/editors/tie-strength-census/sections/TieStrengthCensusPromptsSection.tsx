@@ -24,10 +24,7 @@ import {
 } from '../../../codebook/variableRoles.ts';
 import CensusNodeTypesField from '../../../fields/CensusNodeTypesField.tsx';
 import { LocalizedRichTextField } from '../../../fields/LocalizedStringField.tsx';
-import {
-  PromptTextField,
-  PromptTextPreview,
-} from '../../../fields/PromptTextField.tsx';
+import { PromptTextField } from '../../../fields/PromptTextField.tsx';
 import VariablePickerField from '../../../fields/VariablePickerField.tsx';
 import {
   crossClassPickIssue,
@@ -57,7 +54,10 @@ import {
   nodeTypesOf,
   useNewPromptNodeTypes,
 } from '../../dyad-census/sections/censusNodeTypes.ts';
-import { DyadCensusPairs } from '../../dyad-census/sections/DyadCensusPairs.tsx';
+import {
+  CensusPromptPreview,
+  DyadCensusPairs,
+} from '../../dyad-census/sections/DyadCensusPairs.tsx';
 import EdgeTypeSection, {
   CREATE_EDGE_FIELD,
   edgeSubjectOf,
@@ -617,7 +617,7 @@ export default function TieStrengthCensusPromptsSection() {
   return (
     <PromptsSection
       PromptEditor={TieStrengthCensusPromptEditor}
-      PromptPreview={PromptTextPreview}
+      PromptPreview={CensusPromptPreview}
       beforeSave={beforeSave}
       expand={scaleOptions.expand}
       itemTemplate={newPrompt}

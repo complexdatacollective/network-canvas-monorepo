@@ -10,13 +10,9 @@ import Section from '@codaco/fresco-ui/Section';
 import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 
 import CensusNodeTypesField from '../../../fields/CensusNodeTypesField.tsx';
-import {
-  PromptTextField,
-  PromptTextPreview,
-} from '../../../fields/PromptTextField.tsx';
+import { PromptTextField } from '../../../fields/PromptTextField.tsx';
 import type {
   RowEditorProps,
-  RowPreviewProps,
   RowSaveOutcome,
   RowValues,
 } from '../../../form/rowDialog.tsx';
@@ -34,7 +30,7 @@ import {
   type CensusSummaryKind,
   censusSummaryKind,
 } from './drawnCensusPairs.ts';
-import { DyadCensusPairs, DyadCensusPairsLine } from './DyadCensusPairs.tsx';
+import { CensusPromptPreview, DyadCensusPairs } from './DyadCensusPairs.tsx';
 import EdgeTypeSection, {
   CREATE_EDGE_FIELD,
   missingEdgeTypeIssue,
@@ -185,25 +181,6 @@ function DyadCensusPromptEditor({ item }: RowEditorProps) {
   );
 }
 
-/**
- * How a prompt reads in the list of prompts: its question, and the pairs of
- * node types that it asks about, joined by its edge type.
- */
-function DyadCensusPromptPreview({ item }: RowPreviewProps) {
-  const { codebook } = useProtocolContext();
-  const names = useEntityTypeNames();
-  const edgeType = knownEdgeType(codebook, item[CREATE_EDGE_FIELD]);
-  const pairs = useCensusPairs(edgeType, nodeTypesOf(item[NODE_TYPES_FIELD]));
-  return (
-    <>
-      <PromptTextPreview item={item} />
-      {edgeType !== undefined && pairs !== undefined && (
-        <DyadCensusPairsLine pairs={pairs} edgeType={edgeType} names={names} />
-      )}
-    </>
-  );
-}
-
 const PROMPT_NODE_TYPE_KEYS = [NODE_TYPES_FIELD];
 
 /**
@@ -241,7 +218,7 @@ export default function DyadCensusPromptsSection() {
   return (
     <PromptsSection
       PromptEditor={DyadCensusPromptEditor}
-      PromptPreview={DyadCensusPromptPreview}
+      PromptPreview={CensusPromptPreview}
       beforeSave={beforeSave}
       itemTemplate={newPrompt}
       requiresSubject={false}

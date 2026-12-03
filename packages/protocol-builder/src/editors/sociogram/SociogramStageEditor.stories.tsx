@@ -16,6 +16,10 @@ import { sociogramStageEditor } from './SociogramStageEditor.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
+const KNOWS = fixtureTypeId('edge', 'knows');
+const ASKS_FOR_ADVICE = fixtureTypeId('edge', 'asks_for_advice');
+const LIVES_WITH = fixtureTypeId('edge', 'lives_with');
+const FAMILY_EDGE = fixtureTypeId('edge', 'family_edge');
 const HAS_CONDITION = fixtureVariableId(
   { entity: 'node', typeName: 'family member' },
   'hasConditionX',
@@ -389,4 +393,81 @@ export const SeveralNodeTypes: Story = {
 /** Someone else holds the stage: every control is inert. */
 export const Spectating: Story = {
   args: { readOnly: true },
+};
+
+/**
+ * The list of prompts, each showing the edge types that it creates and
+ * displays: a prompt that only displays edges, prompts that create an
+ * undirected and a directed edge type and display others, and a prompt that
+ * neither creates nor displays edges. The type that a prompt creates is always
+ * displayed, so it is not repeated among the types that it also displays.
+ */
+export const PromptSummaries: Story = {
+  args: {
+    stageId: testId('prompt-summaries-sociogram'),
+    edgeTypes: {
+      [FAMILY_EDGE]: {
+        name: 'supports',
+        color: 'edge-color-seq-1',
+        directed: true,
+      },
+    },
+    stage: {
+      type: 'Sociogram',
+      fields: {
+        label: { 'en-US': 'People and family' },
+        subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
+        background: { concentricCircles: 4, skewedTowardCenter: true },
+        behaviours: { automaticLayout: true },
+        layout: fixtureLayoutId('layout'),
+        prompts: [
+          {
+            id: testId('prompt-summaries-sociogram-layout'),
+            text: {
+              'en-US': 'Place the people who know each other close together.',
+            },
+            edges: { display: [KNOWS] },
+          },
+          {
+            id: testId('prompt-summaries-sociogram-knows'),
+            text: { 'en-US': 'Link the people who know each other.' },
+            edges: { create: KNOWS, display: [KNOWS, LIVES_WITH] },
+          },
+          {
+            id: testId('prompt-summaries-sociogram-advice'),
+            text: {
+              'en-US':
+                'Draw an arrow from each person to the people they ask for advice.',
+            },
+            edges: {
+              create: ASKS_FOR_ADVICE,
+              display: [ASKS_FOR_ADVICE, FAMILY_EDGE, KNOWS],
+            },
+          },
+          {
+            id: testId('prompt-summaries-sociogram-plain'),
+            text: { 'en-US': 'Move everyone you see often to the centre.' },
+          },
+        ],
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+    await expect(
+      await canvas.findByText('Displays edges of type knows.'),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByText('Creates edges of type asks_for_advice.'),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByText(
+        'Also displays edges of these types: supports and knows.',
+      ),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByText('Also displays edges of type lives_with.'),
+    ).toBeInTheDocument();
+  },
 };

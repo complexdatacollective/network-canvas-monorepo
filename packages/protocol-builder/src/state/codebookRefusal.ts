@@ -28,6 +28,11 @@ export type CodebookRefusal =
       stages: readonly string[];
     }>
   /**
+   * An edge type created from a picker would be one that the picker does not
+   * let the researcher choose. `reason` is the picker's own explanation.
+   */
+  | Readonly<{ kind: 'createdTypeUnavailable'; reason: string }>
+  /**
    * The edge type's allowed connections or direction would leave a prompt on
    * each of these One-to-Many Dyad Census stages with a focal node type that
    * the edge type cannot connect to any of the prompt's listed node types, or

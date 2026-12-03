@@ -59,6 +59,13 @@ const messages = defineMessages({
     description:
       'Refusal shown in the edge type editor when the allowed connections the researcher listed for an edge type leave stages that create edges of the type with no pair of node types they may connect. Read by the researcher who designs the protocol. stages is the names of those stages, typed by the researcher, in quotation marks and joined as a list; count is how many there are.',
   },
+  createdTypeUnavailable: {
+    id: 'protocolBuilder.compoundFailure.createdTypeUnavailable',
+    defaultMessage:
+      'This edge type cannot be chosen here. {reason} Nothing was saved.',
+    description:
+      'Refusal shown in the edge type editor, read by the researcher who designs the protocol, when they create an edge type from a place in a stage editor that cannot use it. reason is a complete sentence, already translated, that explains why the edge type cannot be chosen there, for example because its allowed connections do not include the node types of the prompt.',
+  },
   endpointRulesLeaveOneToManyTypesUnworkable: {
     id: 'protocolBuilder.compoundFailure.endpointRulesLeaveOneToManyTypesUnworkable',
     defaultMessage:
@@ -151,6 +158,10 @@ export function codebookRefusalMessage(refusal: CodebookRefusal): string {
       return createMessageError(messages.endpointRulesLeaveStageWithoutWork, {
         count: refusal.stages.length,
         stages: { list: refusal.stages.map((stage) => `"${stage}"`) },
+      });
+    case 'createdTypeUnavailable':
+      return createMessageError(messages.createdTypeUnavailable, {
+        reason: refusal.reason,
       });
     case 'endpointRulesLeaveOneToManyTypesUnworkable':
       return createMessageError(

@@ -429,7 +429,7 @@ describe('the focal and the listed node types of a one-to-many prompt', () => {
     expect(screen.getByText('Listed node type')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Edges of type knows connect the focal node (person) with the listed nodes (person).',
+        'Edges of type knows connect the focal node with the listed nodes. The focal node is of type person. The listed nodes are of type person.',
         { selector: '[role="dialog"] *' },
       ),
     ).toBeInTheDocument();
@@ -585,9 +585,41 @@ describe('what a one-to-many prompt says about itself', () => {
 
     expect(
       await screen.findByText(
-        'Edges of type asks_for_advice go from the listed nodes (person) to the focal node (person).',
+        'Edges of type asks_for_advice go from the listed nodes to the focal node. The listed nodes are of type person. The focal node is of type person.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('draws a prompt in the list of prompts as one pill, with each node type of each end named once', async () => {
+    renderStageEditor(twoTypeStage({}));
+
+    await screen.findByText('Who does this person know?');
+    expect(screen.getAllByText('knows')).toHaveLength(1);
+    expect(screen.getAllByText('person')).toHaveLength(2);
+    expect(screen.getAllByText('family member')).toHaveLength(2);
+  });
+
+  it('names the node types at each end of the edge in the diagram, and leaves out an end that has none', async () => {
+    const harness = renderStageEditor(twoTypeStage({ focalTypes: [] }));
+    await editPrompt(harness);
+    const dialog = await screen.findByRole('dialog');
+
+    expect(
+      await within(dialog).findByText(
+        'Edges of type knows connect the focal node with the listed nodes. The listed nodes are of the types person and family member.',
+      ),
+    ).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent('()');
+  });
+
+  it('does not draw the edge in the list of prompts while an end has no node types', async () => {
+    renderStageEditor(twoTypeStage({ listedTypes: [] }));
+
+    expect(
+      await screen.findByText('Who does this person know?'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Edges of type/)).toBeNull();
+    expect(screen.getByRole('list')).not.toHaveTextContent('()');
   });
 });
 

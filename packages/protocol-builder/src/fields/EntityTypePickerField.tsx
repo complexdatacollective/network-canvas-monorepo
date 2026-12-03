@@ -1,6 +1,5 @@
-import { Funnel, Pencil, Plus } from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 import {
-  type CSSProperties,
   type FocusEvent,
   type KeyboardEvent,
   useCallback,
@@ -33,15 +32,10 @@ import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   createEntityTypeId,
   type ColorReference,
-  EdgeColorSequence,
   NodeColorSequence as NodeColorReferences,
   type StageSubject,
   resolveNodeShapeReference,
 } from '@codaco/protocol-validation';
-import {
-  getEndpointRules,
-  isDirectedEdgeType,
-} from '@codaco/protocol-validation/edge-type-rules';
 
 import CodebookEntityEditorDialog, {
   createEntityLabels,
@@ -54,7 +48,6 @@ import { useCodebookSectionDocument } from '../codebook/useCodebookVariableEdits
 import { useNodeShapeSvgs } from '../codebook/useNodeShapeSvgs.ts';
 import { READ_ONLY_MESSAGE } from '../form/readOnlyRefusal.ts';
 import { useStageEditorForm } from '../form/stageEditorContext.ts';
-import { protocolColor } from '../protocolColor.ts';
 import {
   codebookLabel,
   DEFAULT_EDGE_COLOR,
@@ -66,6 +59,13 @@ import { draftSubjectNodeTypes } from '../sections/useStageSubject.ts';
 import { useEntityTypes, type EntityTypeSummary } from '../state/hooks.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';
 import { useLatest } from '../state/useLatest.ts';
+import {
+  asEdgeColor,
+  EdgeChip,
+  type EdgeTraits,
+  UNKNOWN_EDGE_TRAITS,
+  useEdgeTraits,
+} from './EdgeTypeChip.tsx';
 
 /**
  * What the researcher is asked before a change that costs them something.
@@ -189,8 +189,7 @@ const asEntityColor = (
   entityType: RuleEntityTarget,
 ): ColorReference =>
   entityType === 'edge'
-    ? (EdgeColorSequence.find((candidate) => candidate === color) ??
-      DEFAULT_EDGE_COLOR)
+    ? asEdgeColor(color)
     : (NodeColorReferences.find((candidate) => candidate === color) ??
       DEFAULT_NODE_COLOR);
 
@@ -295,50 +294,6 @@ const messages = defineMessages({
       'This type is no longer in the codebook. Choose another one.',
     description:
       'Shown when the node or edge type a researcher’s choice names has been deleted from the protocol’s codebook, so the choice has to be made again: under the chips when it is the stored choice, and in the message refusing a confirmed change whose target was deleted while the question was open.',
-  },
-});
-
-/**
- * What screen readers read after the name of an edge type in the picker. The
- * pill shows the same facts as a drawing: a line or an arrow between two
- * endpoints, and a funnel when the type has allowed connections.
- */
-const edgeTypeMessages = defineMessages({
-  directedAnyPair: {
-    id: 'protocolBuilder.entitySelect.edgeTypeDirectedAnyPair',
-    defaultMessage: 'Directed. Connects any two node types.',
-    description:
-      'Read by screen readers after the name of an edge type in an edge type picker in Architect, when the edge type is directed and has no allowed connections. Directed means that each edge goes from a source node to a target node. Read by the researcher designing the stage.',
-  },
-  undirectedAnyPair: {
-    id: 'protocolBuilder.entitySelect.edgeTypeUndirectedAnyPair',
-    defaultMessage: 'Undirected. Connects any two node types.',
-    description:
-      'Read by screen readers after the name of an edge type in an edge type picker in Architect, when the edge type is undirected and has no allowed connections. Undirected means that its edges have no direction. Read by the researcher designing the stage.',
-  },
-  directedPairs: {
-    id: 'protocolBuilder.entitySelect.edgeTypeDirectedPairs',
-    defaultMessage: 'Directed. Allowed connections: {pairs}.',
-    description:
-      'Read by screen readers after the name of a directed edge type in an edge type picker in Architect. pairs is the list of the pairs of node types that the edge type may connect, each written as “Person to Organisation”. Allowed connections is the name of a section in the edge type editor, and must match its translation. Read by the researcher designing the stage.',
-  },
-  undirectedPairs: {
-    id: 'protocolBuilder.entitySelect.edgeTypeUndirectedPairs',
-    defaultMessage: 'Undirected. Allowed connections: {pairs}.',
-    description:
-      'Read by screen readers after the name of an undirected edge type in an edge type picker in Architect. pairs is the list of the pairs of node types that the edge type may connect, each written as “between Person and Organisation”. Allowed connections is the name of a section in the edge type editor, and must match its translation. Read by the researcher designing the stage.',
-  },
-  directedPair: {
-    id: 'protocolBuilder.entitySelect.edgeTypeDirectedPair',
-    defaultMessage: '{source} to {target}',
-    description:
-      'One allowed connection of a directed edge type, read by screen readers in an edge type picker in Architect. source and target are node type names typed by the researcher, for example “Person to Organisation”: edges of this type go from a node of the first type to a node of the second.',
-  },
-  undirectedPair: {
-    id: 'protocolBuilder.entitySelect.edgeTypeUndirectedPair',
-    defaultMessage: 'between {first} and {second}',
-    description:
-      'One allowed connection of an undirected edge type, read by screen readers in an edge type picker in Architect. first and second are node type names typed by the researcher, for example “between Person and Organisation”.',
   },
 });
 
@@ -540,156 +495,6 @@ function useConfirmEntityTypeChange(): (
       return false;
     },
     [confirm, intl, liveTypes, openDialog, refuseUneditableChange],
-  );
-}
-
-/** Custom properties the edge chip tints itself through. */
-type EdgeChipStyle = CSSProperties & { '--edge-color'?: string };
-
-/**
- * An edge drawn between two endpoints: a line in the type's colour, or an
- * arrow for a directed type. The arrow points along the reading order, so it
- * turns round in a right-to-left layout.
- */
-function EdgeGlyph({ hasDirection }: Readonly<{ hasDirection: boolean }>) {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 44 20"
-      className={cx(
-        'me-3 h-5 w-11 shrink-0 overflow-visible',
-        hasDirection && 'rtl:-scale-x-100',
-      )}
-      fill="none"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <g className="stroke-(--edge-color)" strokeWidth={2.5}>
-        <line x1={9} y1={10} x2={hasDirection ? 33 : 35} y2={10} />
-        {hasDirection && <polyline points="28,5 33,10 28,15" />}
-      </g>
-      <circle cx={4.5} cy={10} r={4.5} fill="currentColor" />
-      <circle cx={39.5} cy={10} r={4.5} fill="currentColor" />
-    </svg>
-  );
-}
-
-/**
- * What an edge type's pill shows about the type, besides its name and colour.
- */
-type EdgeTraits = Readonly<{
-  hasDirection: boolean;
-  /** Whether allowed connections limit the node types that it connects. */
-  allowedConnections: boolean;
-}>;
-
-function EdgeChip({
-  label,
-  color,
-  selected,
-  traits,
-}: Readonly<{
-  label: string;
-  color: ColorReference;
-  selected: boolean;
-  traits: EdgeTraits;
-}>) {
-  const chipStyle: EdgeChipStyle = { '--edge-color': protocolColor(color) };
-
-  return (
-    <span
-      className={cx(
-        'bg-surface-2 text-surface-2-contrast relative flex flex-row items-center rounded-full border-4 py-2.5 ps-5',
-        traits.allowedConnections ? 'pe-4' : 'pe-5',
-        selected ? 'border-(--edge-color)' : 'border-transparent',
-      )}
-      style={chipStyle}
-    >
-      <EdgeGlyph hasDirection={traits.hasDirection} />
-      {/* The researcher's name for the type reads in its own direction. */}
-      <span dir="auto" className="text-match-parent">
-        {label}
-      </span>
-      {traits.allowedConnections && (
-        <span
-          aria-hidden
-          className="ms-3 flex size-5 shrink-0 items-center justify-center rounded-full bg-(--edge-color)"
-        >
-          <Funnel
-            className="text-surface-2 size-3"
-            fill="currentColor"
-            strokeWidth={3}
-          />
-        </span>
-      )}
-    </span>
-  );
-}
-
-/** An edge type's traits, and the sentence that states them for screen readers. */
-type DescribedEdgeTraits = EdgeTraits & Readonly<{ description: string }>;
-
-/** A type the codebook no longer has, drawn with a plain line and no funnel. */
-const UNKNOWN_EDGE_TRAITS: EdgeTraits = {
-  hasDirection: false,
-  allowedConnections: false,
-};
-
-/**
- * Reads an edge type's direction and allowed connections from the protocol's
- * codebook, as the pill draws them and as screen readers read them.
- */
-function useEdgeTraits(): (typeId: string) => DescribedEdgeTraits {
-  const intl = useAppIntl();
-  const { codebook } = useProtocolContext();
-  return useCallback(
-    (typeId: string) => {
-      const hasDirection = isDirectedEdgeType(codebook, typeId);
-      const rules = getEndpointRules(codebook, typeId);
-      const nodeTypeName = (type: string) =>
-        codebookLabel(
-          codebook.node !== undefined && Object.hasOwn(codebook.node, type)
-            ? codebook.node[type]?.name
-            : undefined,
-          type,
-        );
-      if (rules === undefined) {
-        return {
-          hasDirection,
-          allowedConnections: false,
-          description: intl.formatMessage(
-            hasDirection
-              ? edgeTypeMessages.directedAnyPair
-              : edgeTypeMessages.undirectedAnyPair,
-          ),
-        };
-      }
-      const pairs = intl.formatList(
-        rules.map(({ sourceType, targetType }) =>
-          hasDirection
-            ? intl.formatMessage(edgeTypeMessages.directedPair, {
-                source: nodeTypeName(sourceType),
-                target: nodeTypeName(targetType),
-              })
-            : intl.formatMessage(edgeTypeMessages.undirectedPair, {
-                first: nodeTypeName(sourceType),
-                second: nodeTypeName(targetType),
-              }),
-        ),
-        { type: 'unit' },
-      );
-      return {
-        hasDirection,
-        allowedConnections: true,
-        description: intl.formatMessage(
-          hasDirection
-            ? edgeTypeMessages.directedPairs
-            : edgeTypeMessages.undirectedPairs,
-          { pairs },
-        ),
-      };
-    },
-    [codebook, intl],
   );
 }
 
@@ -1156,6 +961,7 @@ function EntityTypeCodebookControls({
   readOnly,
   select,
   offerType,
+  unavailableReason,
 }: Readonly<{
   entityType: RuleEntityTarget;
   /** The types the control holds, each with an edit button of its own. */
@@ -1166,6 +972,8 @@ function EntityTypeCodebookControls({
   readOnly: boolean;
   /** See `EntityTypePickerFieldProps`; a type made here is judged by it. */
   offerType?: OfferType;
+  /** See `EntityTypePickerFieldProps`; a type made here is judged by it. */
+  unavailableReason?: UnavailableTypeReason;
   /** The picker's own pick, with everything it asks before it lets one through. */
   select: (typeId: string) => Promise<void>;
 }>) {
@@ -1248,6 +1056,7 @@ function EntityTypeCodebookControls({
           // every way out while its save is in flight.
           onCreated={select}
           {...(offerType === undefined ? {} : { offerType })}
+          {...(unavailableReason === undefined ? {} : { unavailableReason })}
         />
       )}
     </>
@@ -1478,14 +1287,6 @@ export default function EntityTypePickerField({
       ? {}
       : { edgeTraits: edgeTraits(typeId) };
 
-  // A type made here is judged as one chosen here would be.
-  const offerCreatedType =
-    unavailableReason === undefined
-      ? offerType
-      : (typeId: string, rulesCodebook: EdgeRulesCodebook) =>
-          (offerType?.(typeId, rulesCodebook) ?? true) &&
-          unavailableReason(typeId, rulesCodebook) === undefined;
-
   const options = useMemo(
     () =>
       isMissing && value !== undefined
@@ -1594,9 +1395,8 @@ export default function EntityTypePickerField({
           disabled={disabled}
           readOnly={readOnly}
           select={select}
-          {...(offerCreatedType === undefined
-            ? {}
-            : { offerType: offerCreatedType })}
+          {...(offerType === undefined ? {} : { offerType })}
+          {...(unavailableReason === undefined ? {} : { unavailableReason })}
         />
       )}
     </div>

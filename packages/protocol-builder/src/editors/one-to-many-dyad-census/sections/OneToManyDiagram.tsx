@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 
 import type { FocalRole } from '@codaco/protocol-validation/edge-type-rules';
 
+import { CensusPairPill } from '../../../fields/CensusPairPill.tsx';
+
 /** Which way the edges of a One-to-Many Dyad Census prompt point. */
 export type ConnectionDirection = 'fromFocal' | 'toFocal' | 'undirected';
 
@@ -102,45 +104,39 @@ export function OneToManyDiagram({
   );
 }
 
+const ARROWS: Record<ConnectionDirection, 'none' | 'start' | 'end'> = {
+  undirected: 'none',
+  toFocal: 'start',
+  fromFocal: 'end',
+};
+
 /**
- * A prompt's edge on one line of the list of prompts, such as
- * `person ── asks_for_advice ──▶ person, family member`.
+ * A prompt's edge in the list of prompts: a pill that joins the focal node
+ * types to the listed node types by the edge type, with an arrow when the
+ * edge type is directed.
  */
 export function OneToManyConnectionLine({
-  focalNames,
-  listedNames,
-  edgeName,
+  focalTypes,
+  listedTypes,
+  edgeType,
   direction,
   description,
 }: Readonly<{
-  focalNames: string;
-  listedNames: string;
-  edgeName: string;
+  focalTypes: readonly string[];
+  listedTypes: readonly string[];
+  edgeType: string;
   direction: ConnectionDirection;
   description: string;
 }>) {
   return (
-    <span className="mt-1 block text-sm text-current/70">
+    <span className="mt-2 flex max-w-full min-w-0">
       <span className="sr-only">{description}</span>
-      <span aria-hidden="true" className="flex flex-wrap items-center gap-x-2">
-        <span dir="auto" className="text-match-parent">
-          {focalNames}
-        </span>
-        <span className="flex items-center gap-1">
-          {direction === 'toFocal' && (
-            <ArrowLeft className={`${ARROW} rtl:-scale-x-100`} />
-          )}
-          <span className="h-px w-3 bg-current/50" />
-          <EdgeName name={edgeName} />
-          <span className="h-px w-3 bg-current/50" />
-          {direction === 'fromFocal' && (
-            <ArrowRight className={`${ARROW} rtl:-scale-x-100`} />
-          )}
-        </span>
-        <span dir="auto" className="text-match-parent">
-          {listedNames}
-        </span>
-      </span>
+      <CensusPairPill
+        start={focalTypes}
+        end={listedTypes}
+        edgeType={edgeType}
+        arrows={ARROWS[direction]}
+      />
     </span>
   );
 }

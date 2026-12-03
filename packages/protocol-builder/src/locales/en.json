@@ -816,16 +816,16 @@
     "description": "Error under the edge type picker in the One-to-Many Dyad Census prompt dialog when the chosen edge type cannot connect any of the ticked focal node types to any of the ticked listed node types, so the participant would select nothing. edgeType is the name of the edge type. Allowed connections is the name of a section in the edge type editor, and must match its translation."
   },
   "protocolBuilder.censusPrompts.oneToManyEdgesFromFocal": {
-    "defaultMessage": "Edges of type {edgeType} go from the focal node ({focalTypes}) to the listed nodes ({listedTypes}).",
-    "description": "Read by a screen reader in place of the diagram of a One-to-Many Dyad Census prompt, when the focal node is the source of a directed edge type. focalTypes and listedTypes are lists of node type names. edgeType is the name of the edge type."
+    "defaultMessage": "Edges of type {edgeType} go from the focal node to the listed nodes.{focalCount, plural, =0 {} one { The focal node is of type {focalTypes}.} other { The focal node is of one of the types {focalTypes}.}}{listedCount, plural, =0 {} one { The listed nodes are of type {listedTypes}.} other { The listed nodes are of the types {listedTypes}.}}",
+    "description": "Read by a screen reader in place of the diagram of a One-to-Many Dyad Census prompt, when the focal node is the source of a directed edge type. focalTypes and listedTypes are lists of the names of the node types at each end, and focalCount and listedCount are how many names each list has. A sentence about an end that has no node types is left out, so keep the space at the start of each sentence inside its plural branch, or leave it out for a language that does not put spaces between sentences. edgeType is the name of the edge type."
   },
   "protocolBuilder.censusPrompts.oneToManyEdgesToFocal": {
-    "defaultMessage": "Edges of type {edgeType} go from the listed nodes ({listedTypes}) to the focal node ({focalTypes}).",
-    "description": "Read by a screen reader in place of the diagram of a One-to-Many Dyad Census prompt, when the focal node is the target of a directed edge type. focalTypes and listedTypes are lists of node type names. edgeType is the name of the edge type."
+    "defaultMessage": "Edges of type {edgeType} go from the listed nodes to the focal node.{listedCount, plural, =0 {} one { The listed nodes are of type {listedTypes}.} other { The listed nodes are of the types {listedTypes}.}}{focalCount, plural, =0 {} one { The focal node is of type {focalTypes}.} other { The focal node is of one of the types {focalTypes}.}}",
+    "description": "Read by a screen reader in place of the diagram of a One-to-Many Dyad Census prompt, when the focal node is the target of a directed edge type. focalTypes and listedTypes are lists of the names of the node types at each end, and focalCount and listedCount are how many names each list has. A sentence about an end that has no node types is left out, so keep the space at the start of each sentence inside its plural branch, or leave it out for a language that does not put spaces between sentences. edgeType is the name of the edge type."
   },
   "protocolBuilder.censusPrompts.oneToManyEdgesUndirected": {
-    "defaultMessage": "Edges of type {edgeType} connect the focal node ({focalTypes}) with the listed nodes ({listedTypes}).",
-    "description": "Read by a screen reader in place of the diagram of a One-to-Many Dyad Census prompt, when the edge type is undirected. focalTypes and listedTypes are lists of node type names. edgeType is the name of the edge type."
+    "defaultMessage": "Edges of type {edgeType} connect the focal node with the listed nodes.{focalCount, plural, =0 {} one { The focal node is of type {focalTypes}.} other { The focal node is of one of the types {focalTypes}.}}{listedCount, plural, =0 {} one { The listed nodes are of type {listedTypes}.} other { The listed nodes are of the types {listedTypes}.}}",
+    "description": "Read by a screen reader in place of the diagram of a One-to-Many Dyad Census prompt, when the edge type is undirected. focalTypes and listedTypes are lists of the names of the node types at each end, and focalCount and listedCount are how many names each list has. A sentence about an end that has no node types is left out, so keep the space at the start of each sentence inside its plural branch, or leave it out for a language that does not put spaces between sentences. edgeType is the name of the edge type."
   },
   "protocolBuilder.censusPrompts.oneToManyFocalOrderDescription": {
     "defaultMessage": "Set the order in which the focal nodes are shown.",
@@ -1706,6 +1706,10 @@
   "protocolBuilder.codebookVariable.unnamedBooleanAnswer": {
     "defaultMessage": "Write what this answer says, or clear both to offer Yes and No.",
     "description": "Refusal shown under one of the two answers of a yes/no attribute when it has been left blank while the other is written. Clearing both is a real answer: an attribute that names neither is offered to the participant as Yes and No."
+  },
+  "protocolBuilder.compoundFailure.createdTypeUnavailable": {
+    "defaultMessage": "This edge type cannot be chosen here. {reason} Nothing was saved.",
+    "description": "Refusal shown in the edge type editor, read by the researcher who designs the protocol, when they create an edge type from a place in a stage editor that cannot use it. reason is a complete sentence, already translated, that explains why the edge type cannot be chosen there, for example because its allowed connections do not include the node types of the prompt."
   },
   "protocolBuilder.compoundFailure.edgeTypeBoundToPedigree": {
     "defaultMessage": "A Family Pedigree stage uses this edge type, so it must stay undirected. Nothing was saved.",
@@ -5063,6 +5067,14 @@
     "defaultMessage": "Choose what this stage works with before building its presets.",
     "description": "Shown in place of the presets description while the researcher has not yet chosen which node type the stage is about, so every picker inside a preset would have nothing to offer."
   },
+  "protocolBuilder.networkCanvas.promptAlsoDisplaysDescription": {
+    "defaultMessage": "{count, plural, one {Also displays edges of type {edgeTypes}.} other {Also displays edges of these types: {edgeTypes}.}}",
+    "description": "Read by screen readers in the collapsed row of a prompt in the prompt list of a Sociogram stage in Architect's stage editor, after the sentence that names the edge type that the prompt creates. edgeTypes is the list of the names of the other edge types whose edges are drawn while the prompt is shown, and count is the number of those edge types. The subject of the sentence is the prompt."
+  },
+  "protocolBuilder.networkCanvas.promptAlsoDisplaysLabel": {
+    "defaultMessage": "Also displays",
+    "description": "Shown in the collapsed row of a prompt in the prompt list of a Sociogram stage in Architect's stage editor, after the edge type that the prompt creates and before the pills of the other edge types whose edges are drawn while the prompt is shown. Displays is a verb, and its subject is the prompt. Read by the researcher who designs the protocol."
+  },
   "protocolBuilder.networkCanvas.promptCreateEdgeHint": {
     "defaultMessage": "Select the type of edge that will be created on this prompt.",
     "description": "Guidance under the Edge type to create picker in the prompt dialog of a Sociogram stage in Architect's stage editor. Read by the researcher who designs the protocol."
@@ -5075,6 +5087,14 @@
     "defaultMessage": "Choose the kind of connection this prompt creates.",
     "description": "Refusal shown under the connection-type-created picker when the researcher saves a prompt that draws connections without saying which kind."
   },
+  "protocolBuilder.networkCanvas.promptCreatesDescription": {
+    "defaultMessage": "Creates edges of type {edgeType}.",
+    "description": "Read by screen readers in the collapsed row of a prompt in the prompt list of a Sociogram stage in Architect's stage editor. edgeType is the name of the edge type that the prompt creates when the participant taps two nodes. The subject of the sentence is the prompt."
+  },
+  "protocolBuilder.networkCanvas.promptCreatesLabel": {
+    "defaultMessage": "Creates",
+    "description": "Shown in the collapsed row of a prompt in the prompt list of a Sociogram stage in Architect's stage editor, before the pill of the edge type that the prompt creates when the participant taps two nodes. Creates is a verb, and its subject is the prompt. Read by the researcher who designs the protocol."
+  },
   "protocolBuilder.networkCanvas.promptDisplayEdgesHint": {
     "defaultMessage": "Select all edges that should be displayed on this prompt. Edge types that can be created here are always shown.",
     "description": "Guidance under the Edges to display tick list in the prompt dialog of a Sociogram stage in Architect's stage editor. The type of edge that a Connect nodes task creates is always ticked and cannot be unticked. Read by the researcher who designs the protocol."
@@ -5082,6 +5102,14 @@
   "protocolBuilder.networkCanvas.promptDisplayEdgesLabel": {
     "defaultMessage": "Edges to display",
     "description": "Label of the tick list in the Edges group of a Sociogram prompt dialog in Architect's stage editor. It chooses which edge types are drawn while this prompt is shown. Read by the researcher who designs the protocol."
+  },
+  "protocolBuilder.networkCanvas.promptDisplaysDescription": {
+    "defaultMessage": "{count, plural, one {Displays edges of type {edgeTypes}.} other {Displays edges of these types: {edgeTypes}.}}",
+    "description": "Read by screen readers in the collapsed row of a prompt in the prompt list of a Sociogram stage in Architect's stage editor. edgeTypes is the list of the names of the edge types whose edges are drawn while the prompt is shown, and count is the number of those edge types. The subject of the sentence is the prompt."
+  },
+  "protocolBuilder.networkCanvas.promptDisplaysLabel": {
+    "defaultMessage": "Displays",
+    "description": "Shown in the collapsed row of a prompt in the prompt list of a Sociogram stage in Architect's stage editor, before the pills of the edge types whose edges are drawn while the prompt is shown. Displays is a verb, and its subject is the prompt. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.networkCanvas.promptEdgesDescription": {
     "defaultMessage": "Configure how edges are displayed or created on this prompt.",

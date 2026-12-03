@@ -227,23 +227,23 @@ const messages = defineMessages({
   edgesFromFocal: {
     id: 'protocolBuilder.censusPrompts.oneToManyEdgesFromFocal',
     defaultMessage:
-      'Edges of type {edgeType} go from the focal node ({focalTypes}) to the listed nodes ({listedTypes}).',
+      'Edges of type {edgeType} go from the focal node to the listed nodes.{focalCount, plural, =0 {} one { The focal node is of type {focalTypes}.} other { The focal node is of one of the types {focalTypes}.}}{listedCount, plural, =0 {} one { The listed nodes are of type {listedTypes}.} other { The listed nodes are of the types {listedTypes}.}}',
     description:
-      'Read by a screen reader in place of the diagram of a One-to-Many Dyad Census prompt, when the focal node is the source of a directed edge type. focalTypes and listedTypes are lists of node type names. edgeType is the name of the edge type.',
+      'Read by a screen reader in place of the diagram of a One-to-Many Dyad Census prompt, when the focal node is the source of a directed edge type. focalTypes and listedTypes are lists of the names of the node types at each end, and focalCount and listedCount are how many names each list has. A sentence about an end that has no node types is left out, so keep the space at the start of each sentence inside its plural branch, or leave it out for a language that does not put spaces between sentences. edgeType is the name of the edge type.',
   },
   edgesToFocal: {
     id: 'protocolBuilder.censusPrompts.oneToManyEdgesToFocal',
     defaultMessage:
-      'Edges of type {edgeType} go from the listed nodes ({listedTypes}) to the focal node ({focalTypes}).',
+      'Edges of type {edgeType} go from the listed nodes to the focal node.{listedCount, plural, =0 {} one { The listed nodes are of type {listedTypes}.} other { The listed nodes are of the types {listedTypes}.}}{focalCount, plural, =0 {} one { The focal node is of type {focalTypes}.} other { The focal node is of one of the types {focalTypes}.}}',
     description:
-      'Read by a screen reader in place of the diagram of a One-to-Many Dyad Census prompt, when the focal node is the target of a directed edge type. focalTypes and listedTypes are lists of node type names. edgeType is the name of the edge type.',
+      'Read by a screen reader in place of the diagram of a One-to-Many Dyad Census prompt, when the focal node is the target of a directed edge type. focalTypes and listedTypes are lists of the names of the node types at each end, and focalCount and listedCount are how many names each list has. A sentence about an end that has no node types is left out, so keep the space at the start of each sentence inside its plural branch, or leave it out for a language that does not put spaces between sentences. edgeType is the name of the edge type.',
   },
   edgesUndirected: {
     id: 'protocolBuilder.censusPrompts.oneToManyEdgesUndirected',
     defaultMessage:
-      'Edges of type {edgeType} connect the focal node ({focalTypes}) with the listed nodes ({listedTypes}).',
+      'Edges of type {edgeType} connect the focal node with the listed nodes.{focalCount, plural, =0 {} one { The focal node is of type {focalTypes}.} other { The focal node is of one of the types {focalTypes}.}}{listedCount, plural, =0 {} one { The listed nodes are of type {listedTypes}.} other { The listed nodes are of the types {listedTypes}.}}',
     description:
-      'Read by a screen reader in place of the diagram of a One-to-Many Dyad Census prompt, when the edge type is undirected. focalTypes and listedTypes are lists of node type names. edgeType is the name of the edge type.',
+      'Read by a screen reader in place of the diagram of a One-to-Many Dyad Census prompt, when the edge type is undirected. focalTypes and listedTypes are lists of the names of the node types at each end, and focalCount and listedCount are how many names each list has. A sentence about an end that has no node types is left out, so keep the space at the start of each sentence inside its plural branch, or leave it out for a language that does not put spaces between sentences. edgeType is the name of the edge type.',
   },
   edgeTypeUnusable: {
     id: 'protocolBuilder.censusPrompts.oneToManyEdgeTypeUnusable',
@@ -417,6 +417,30 @@ const DIAGRAM_MESSAGES: Record<ConnectionDirection, MessageDescriptor> = {
   undirected: messages.edgesUndirected,
 };
 
+/**
+ * The sentence that screen readers read in place of a drawing of a prompt's
+ * edge, given the names of the node types at each end.
+ */
+function useConnectionDescription() {
+  const intl = useAppIntl();
+  return useCallback(
+    (
+      direction: ConnectionDirection,
+      edgeType: string,
+      focalNames: readonly string[],
+      listedNames: readonly string[],
+    ) =>
+      intl.formatMessage(DIAGRAM_MESSAGES[direction], {
+        edgeType,
+        focalCount: focalNames.length,
+        focalTypes: intl.formatList(focalNames),
+        listedCount: listedNames.length,
+        listedTypes: intl.formatList(listedNames),
+      }),
+    [intl],
+  );
+}
+
 const SUMMARY_MESSAGES: Record<ConnectionDirection, MessageDescriptor> = {
   fromFocal: messages.summaryFromFocal,
   toFocal: messages.summaryToFocal,
@@ -499,6 +523,7 @@ function OneToManyEnds({
     nodeTypes: codebookTypes,
     focalRole,
   } = connection;
+  const describeConnection = useConnectionDescription();
   const directed = isDirectedEdgeType(codebook, edgeType);
   const direction = connectionDirection(directed, focalRole);
   const edgeTypeName = names.edgeType(edgeType);
@@ -517,11 +542,12 @@ function OneToManyEnds({
     edgeTypeName,
     directed,
   );
-  const description = intl.formatMessage(DIAGRAM_MESSAGES[direction], {
-    edgeType: edgeTypeName,
-    focalTypes: intl.formatList(selection.focal.map(names.nodeType)),
-    listedTypes: intl.formatList(selection.listed.map(names.nodeType)),
-  });
+  const description = describeConnection(
+    direction,
+    edgeTypeName,
+    selection.focal.map(names.nodeType),
+    selection.listed.map(names.nodeType),
+  );
   const focalLabel = intl.formatMessage(messages.focalTypesLabel, { count });
   const focalHint = intl.formatMessage(messages.focalTypesHint, { count });
   const listedLabel = intl.formatMessage(messages.listedTypesLabel, { count });
@@ -887,10 +913,11 @@ function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
 
 /**
  * How a prompt reads in the list of prompts: its question, and a line that
- * draws its edge from the focal node types to the listed node types.
+ * draws its edge type, and its edge from the focal node types to the listed
+ * node types. The line is drawn only when both ends have node types.
  */
 function OneToManyDyadCensusPromptPreview({ item }: RowPreviewProps) {
-  const intl = useAppIntl();
+  const describeConnection = useConnectionDescription();
   const { codebook } = useProtocolContext();
   const codebookTypes = useCodebookNodeTypes();
   const names = useEntityTypeNames();
@@ -900,27 +927,31 @@ function OneToManyDyadCensusPromptPreview({ item }: RowPreviewProps) {
     item[FOCAL_TYPES_FIELD],
     item[LISTED_TYPES_FIELD],
   );
-  if (edgeType === undefined) return <PromptTextPreview item={item} />;
+  if (
+    edgeType === undefined ||
+    selection.focal.length === 0 ||
+    selection.listed.length === 0
+  ) {
+    return <PromptTextPreview item={item} />;
+  }
   const direction = connectionDirection(
     isDirectedEdgeType(codebook, edgeType),
     effectiveRole(codebook, edgeType, item[FOCAL_ROLE_FIELD]),
   );
-  const focalNames = intl.formatList(selection.focal.map(names.nodeType));
-  const listedNames = intl.formatList(selection.listed.map(names.nodeType));
-  const edgeTypeName = names.edgeType(edgeType);
   return (
     <>
       <PromptTextPreview item={item} />
       <OneToManyConnectionLine
-        focalNames={focalNames}
-        listedNames={listedNames}
-        edgeName={edgeTypeName}
+        focalTypes={selection.focal}
+        listedTypes={selection.listed}
+        edgeType={edgeType}
         direction={direction}
-        description={intl.formatMessage(DIAGRAM_MESSAGES[direction], {
-          edgeType: edgeTypeName,
-          focalTypes: focalNames,
-          listedTypes: listedNames,
-        })}
+        description={describeConnection(
+          direction,
+          names.edgeType(edgeType),
+          selection.focal.map(names.nodeType),
+          selection.listed.map(names.nodeType),
+        )}
       />
     </>
   );

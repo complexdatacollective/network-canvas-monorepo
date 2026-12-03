@@ -228,6 +228,44 @@ export const sociogramPromptMessages = defineMessages({
     description:
       "Guidance under the Edges to display tick list in the prompt dialog of a Sociogram stage in Architect's stage editor. The type of edge that a Connect nodes task creates is always ticked and cannot be unticked. Read by the researcher who designs the protocol.",
   },
+  promptCreatesLabel: {
+    id: 'protocolBuilder.networkCanvas.promptCreatesLabel',
+    defaultMessage: 'Creates',
+    description:
+      "Shown in the collapsed row of a prompt in the prompt list of a Sociogram stage in Architect's stage editor, before the pill of the edge type that the prompt creates when the participant taps two nodes. Creates is a verb, and its subject is the prompt. Read by the researcher who designs the protocol.",
+  },
+  promptDisplaysLabel: {
+    id: 'protocolBuilder.networkCanvas.promptDisplaysLabel',
+    defaultMessage: 'Displays',
+    description:
+      "Shown in the collapsed row of a prompt in the prompt list of a Sociogram stage in Architect's stage editor, before the pills of the edge types whose edges are drawn while the prompt is shown. Displays is a verb, and its subject is the prompt. Read by the researcher who designs the protocol.",
+  },
+  promptAlsoDisplaysLabel: {
+    id: 'protocolBuilder.networkCanvas.promptAlsoDisplaysLabel',
+    defaultMessage: 'Also displays',
+    description:
+      "Shown in the collapsed row of a prompt in the prompt list of a Sociogram stage in Architect's stage editor, after the edge type that the prompt creates and before the pills of the other edge types whose edges are drawn while the prompt is shown. Displays is a verb, and its subject is the prompt. Read by the researcher who designs the protocol.",
+  },
+  promptCreatesDescription: {
+    id: 'protocolBuilder.networkCanvas.promptCreatesDescription',
+    defaultMessage: 'Creates edges of type {edgeType}.',
+    description:
+      "Read by screen readers in the collapsed row of a prompt in the prompt list of a Sociogram stage in Architect's stage editor. edgeType is the name of the edge type that the prompt creates when the participant taps two nodes. The subject of the sentence is the prompt.",
+  },
+  promptDisplaysDescription: {
+    id: 'protocolBuilder.networkCanvas.promptDisplaysDescription',
+    defaultMessage:
+      '{count, plural, one {Displays edges of type {edgeTypes}.} other {Displays edges of these types: {edgeTypes}.}}',
+    description:
+      "Read by screen readers in the collapsed row of a prompt in the prompt list of a Sociogram stage in Architect's stage editor. edgeTypes is the list of the names of the edge types whose edges are drawn while the prompt is shown, and count is the number of those edge types. The subject of the sentence is the prompt.",
+  },
+  promptAlsoDisplaysDescription: {
+    id: 'protocolBuilder.networkCanvas.promptAlsoDisplaysDescription',
+    defaultMessage:
+      '{count, plural, one {Also displays edges of type {edgeTypes}.} other {Also displays edges of these types: {edgeTypes}.}}',
+    description:
+      "Read by screen readers in the collapsed row of a prompt in the prompt list of a Sociogram stage in Architect's stage editor, after the sentence that names the edge type that the prompt creates. edgeTypes is the list of the names of the other edge types whose edges are drawn while the prompt is shown, and count is the number of those edge types. The subject of the sentence is the prompt.",
+  },
   promptEmptyPreview: {
     id: 'protocolBuilder.networkCanvas.promptEmptyPreview',
     defaultMessage: 'Empty prompt',

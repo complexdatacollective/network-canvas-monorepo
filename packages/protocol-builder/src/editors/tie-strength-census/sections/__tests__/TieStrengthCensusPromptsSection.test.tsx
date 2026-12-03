@@ -566,6 +566,18 @@ describe('the pairs that a tie-strength census prompt asks about', () => {
     ).toBeInTheDocument();
   });
 
+  it('draws the pairs that a prompt asks about in the list of prompts', async () => {
+    renderStageEditor(openSection());
+
+    expect(
+      await screen.findByText(
+        'Each pair of nodes of type person is asked about once.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('knows')).toHaveLength(1);
+    expect(screen.getAllByText('person')).toHaveLength(2);
+  });
+
   it('refuses an edge type whose allowed connections change to include no pair of the prompt’s node types', async () => {
     const harness = renderStageEditor(openSection());
     await harness.user.click(

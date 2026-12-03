@@ -19,6 +19,9 @@ import { tieStrengthCensusStageEditor } from './TieStrengthCensusStageEditor.ts'
 const PERSON = fixtureTypeId('node', 'person');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 const KNOWS = fixtureTypeId('edge', 'knows');
+const ASKS_FOR_ADVICE = fixtureTypeId('edge', 'asks_for_advice');
+const LIVES_WITH = fixtureTypeId('edge', 'lives_with');
+const FAMILY_EDGE = fixtureTypeId('edge', 'family_edge');
 const CLOSENESS = fixtureVariableId(
   { entity: 'edge', typeName: 'knows' },
   'closeness',
@@ -371,5 +374,78 @@ export const SeveralTypesDirectedWithRules: Story = {
       'Each pair of a node of type person and a node of type family member is asked about once, about an edge from the node of type person to the node of type family member.',
       'A pair of nodes of type family member is not asked about, because the allowed connections of knows do not include this pair of node types.',
     ]);
+  },
+};
+
+/**
+ * The list of prompts, with a prompt for each kind of edge type: knows is
+ * undirected, supports is directed without allowed connections,
+ * asks_for_advice goes from a person to a person or to a family member, and
+ * lives_with connects only family members. Each row shows the prompt's edge
+ * type, and the pairs of node types that it asks about joined by an edge with
+ * an arrowhead for each direction that is asked about. A pair that is never
+ * asked about is left out.
+ */
+export const PromptSummaries: Story = {
+  args: {
+    stageId: testId('prompt-summaries-tie-strength-census'),
+    edgeTypes: {
+      [FAMILY_EDGE]: {
+        name: 'supports',
+        color: 'edge-color-seq-1',
+        directed: true,
+      },
+    },
+    stage: {
+      type: 'TieStrengthCensus',
+      fields: {
+        label: { 'en-US': 'Closeness, support and advice' },
+        prompts: [
+          {
+            id: testId('prompt-summaries-tie-strength-knows'),
+            text: { 'en-US': 'How close are these two people?' },
+            createEdge: KNOWS,
+            nodeTypes: [PERSON],
+            edgeVariable: CLOSENESS,
+          },
+          {
+            id: testId('prompt-summaries-tie-strength-supports'),
+            text: {
+              'en-US': 'How much does the first person support the second?',
+            },
+            createEdge: FAMILY_EDGE,
+            nodeTypes: [PERSON, FAMILY_MEMBER],
+          },
+          {
+            id: testId('prompt-summaries-tie-strength-advice'),
+            text: {
+              'en-US':
+                'How often does the first person ask the second for advice?',
+            },
+            createEdge: ASKS_FOR_ADVICE,
+            nodeTypes: [PERSON, FAMILY_MEMBER],
+          },
+          {
+            id: testId('prompt-summaries-tie-strength-lives-with'),
+            text: {
+              'en-US': 'How long have these two family members lived together?',
+            },
+            createEdge: LIVES_WITH,
+            nodeTypes: [FAMILY_MEMBER],
+          },
+        ],
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+    await expect(
+      await canvas.findByText(
+        'Each pair of a node of type person and a node of type family member is asked about once, about an edge from the node of type person to the node of type family member.',
+      ),
+    ).toBeInTheDocument();
+    await expect(canvas.getAllByText(ONE_PERSON_PAIR_ONCE).length).toBe(1);
+    await expect(canvas.getAllByText(ONE_PERSON_PAIR_TWICE).length).toBe(2);
   },
 };
