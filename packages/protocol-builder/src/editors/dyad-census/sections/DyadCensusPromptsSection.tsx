@@ -157,7 +157,7 @@ function DyadCensusPromptEditor({ item }: RowEditorProps) {
           requiredMessage={intl.formatMessage(
             censusMessages.affirmativeRequired,
           )}
-          describeConnections
+          nodeTypes={nodeTypes}
         />
         <CensusNodeTypesField
           item={item}

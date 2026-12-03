@@ -593,7 +593,7 @@ describe('the pairs that a tie-strength census prompt asks about', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('offers every edge type in the codebook', async () => {
+  it('shows every edge type in the codebook, and says why one that cannot connect the prompt’s node types cannot be chosen', async () => {
     const harness = renderStageEditor(openSection());
     harness.receiveCodebookUpdate({
       edge: {
@@ -607,11 +607,10 @@ describe('the pairs that a tie-strength census prompt asks about', () => {
 
     expect(
       await screen.findByRole('radio', { name: 'lives_with' }),
-    ).toHaveAccessibleDescription('Undirected · family member ↔ family member');
+    ).toHaveAccessibleDescription(
+      'Undirected. Allowed connections: between family member and family member. Its allowed connections do not include an edge between two nodes of type person. Press Tab to edit this edge type.',
+    );
     expect(screen.getByRole('radio', { name: 'knows' })).toBeInTheDocument();
-    expect(
-      screen.queryByRole('list', { name: 'Cannot be used on this stage' }),
-    ).toBeNull();
   });
 });
 
@@ -639,18 +638,20 @@ describe('the node types of a tie-strength census prompt', () => {
     await harness.user.click(
       screen.getByRole('button', { name: 'Create new prompt' }),
     );
+    const person = nodeTypesField().getByRole('checkbox', { name: 'person' });
+    // With person ticked, lives_with cannot be chosen, so person is unticked
+    // first.
+    await harness.user.click(person);
     await harness.user.click(
       await screen.findByRole('radio', { name: 'lives_with' }),
     );
 
-    // Ticked before the edge type was chosen, so it can still be unticked.
-    const person = nodeTypesField().getByRole('checkbox', { name: 'person' });
     await waitFor(() =>
       expect(person).toHaveAccessibleDescription(
         'An edge of type lives_with cannot connect this node type to any node type.',
       ),
     );
-    expect(person).toBeEnabled();
+    expect(person).toBeDisabled();
   });
 });
 

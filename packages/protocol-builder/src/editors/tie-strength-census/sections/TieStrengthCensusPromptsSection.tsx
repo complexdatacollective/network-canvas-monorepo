@@ -474,7 +474,7 @@ function TieStrengthCensusPromptEditor({ item }: RowEditorProps) {
             requiredMessage={intl.formatMessage(
               tieStrengthPromptMessages.edgeRequired,
             )}
-            describeConnections
+            nodeTypes={nodeTypes}
           />
           <CensusNodeTypesField
             item={item}

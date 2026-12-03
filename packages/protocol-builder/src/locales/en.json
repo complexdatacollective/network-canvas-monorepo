@@ -763,30 +763,6 @@
     "defaultMessage": "Created edge type",
     "description": "Label of the control that picks which kind of connection between two people this prompt records."
   },
-  "protocolBuilder.censusPrompts.edgeTypeDirectedAnyPair": {
-    "defaultMessage": "Directed · connects any two node types",
-    "description": "Shown under an edge type in the edge type picker of a census prompt dialog, read by the researcher designing the stage. The edge type is directed, which means that each edge goes from a source node to a target node, and its allowed connections permit any pair of node types. The dot separates the two facts."
-  },
-  "protocolBuilder.censusPrompts.edgeTypeDirectedPair": {
-    "defaultMessage": "{source} → {target}",
-    "description": "One pair of node types that a directed edge type allows, in the list under the edge type in a census prompt dialog: an edge can go from a node of type source to a node of type target. Point the arrow in the reading direction of the language."
-  },
-  "protocolBuilder.censusPrompts.edgeTypeDirectedPairs": {
-    "defaultMessage": "Directed · {pairs}",
-    "description": "Shown under an edge type in the edge type picker of a census prompt dialog, read by the researcher designing the stage. The edge type is directed. pairs is the list of the pairs of node types that its allowed connections permit, each written as “person → family member”. The dot separates the two facts."
-  },
-  "protocolBuilder.censusPrompts.edgeTypeUndirectedAnyPair": {
-    "defaultMessage": "Undirected · connects any two node types",
-    "description": "Shown under an edge type in the edge type picker of a census prompt dialog, read by the researcher designing the stage. The edge type is undirected, which means that its edges have no direction, and its allowed connections permit any pair of node types. The dot separates the two facts."
-  },
-  "protocolBuilder.censusPrompts.edgeTypeUndirectedPair": {
-    "defaultMessage": "{first} ↔ {second}",
-    "description": "One pair of node types that an undirected edge type allows, in the list under the edge type in a census prompt dialog: an edge can connect a node of type first and a node of type second."
-  },
-  "protocolBuilder.censusPrompts.edgeTypeUndirectedPairs": {
-    "defaultMessage": "Undirected · {pairs}",
-    "description": "Shown under an edge type in the edge type picker of a census prompt dialog, read by the researcher designing the stage. The edge type is undirected. pairs is the list of the pairs of node types that its allowed connections permit, each written as “person ↔ family member”. The dot separates the two facts."
-  },
   "protocolBuilder.censusPrompts.nodeTypeCannotConnectAny": {
     "defaultMessage": "An edge of type {edgeType} cannot connect this node type to any node type.",
     "description": "Shown under a node type that cannot be ticked in the prompt dialog of a Dyad Census or a Tie-Strength Census, because the allowed connections of the chosen edge type never include it. edgeType is the name of the edge type."
@@ -2118,6 +2094,10 @@
   "protocolBuilder.edgeTypeConnections.unavailableSeveralNodeTypes": {
     "defaultMessage": "Its allowed connections do not include an edge between any two of the node types on this stage, which are {nodeTypes}.",
     "description": "Why an edge type cannot be chosen in an edge type picker in Architect, on a stage that shows several node types. Shown in a tooltip over the faded edge type, and read by screen readers. nodeTypes is the list of their names. Allowed connections is the name of a section in the edge type editor, and must match its translation."
+  },
+  "protocolBuilder.edgeTypeConnections.unavailableSeveralPromptNodeTypes": {
+    "defaultMessage": "Its allowed connections do not include an edge between any two of the node types of this prompt, which are {nodeTypes}.",
+    "description": "Why an edge type cannot be chosen in the edge type picker of a Dyad Census or Tie-Strength Census prompt in Architect, when the prompt has several node types. Shown in a tooltip over the faded edge type, and read by screen readers. nodeTypes is the list of their names. Allowed connections is the name of a section in the edge type editor, and must match its translation."
   },
   "protocolBuilder.editCustomShapes.add": {
     "defaultMessage": "Add custom shape",

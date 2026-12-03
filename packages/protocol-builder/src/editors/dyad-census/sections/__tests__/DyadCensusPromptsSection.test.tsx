@@ -306,7 +306,7 @@ describe('a prompt whose connection type is no longer in the codebook', () => {
 });
 
 describe('the edge types that a dyad census prompt offers', () => {
-  it('offers every edge type in the codebook', async () => {
+  it('shows every edge type in the codebook, and says why one that cannot connect the prompt’s node types cannot be chosen', async () => {
     const harness = renderStageEditor(openSection());
     await harness.user.click(
       screen.getByRole('button', { name: 'Create new prompt' }),
@@ -314,13 +314,12 @@ describe('the edge types that a dyad census prompt offers', () => {
 
     expect(
       await screen.findByRole('radio', { name: 'lives_with' }),
-    ).toHaveAccessibleDescription('Undirected · family member ↔ family member');
+    ).toHaveAccessibleDescription(
+      'Undirected. Allowed connections: between family member and family member. Its allowed connections do not include an edge between two nodes of type person. Press Tab to edit this edge type.',
+    );
     for (const name of ['knows', 'family_edge', 'asks_for_advice']) {
       expect(screen.getByRole('radio', { name })).toBeInTheDocument();
     }
-    expect(
-      screen.queryByRole('list', { name: 'Cannot be used on this stage' }),
-    ).toBeNull();
   });
 });
 
@@ -417,7 +416,7 @@ describe('the pairs that a dyad census prompt asks about', () => {
     ).toBeNull();
   });
 
-  it('refuses an edge type created from the picker whose allowed connections include no pair on the stage', async () => {
+  it('does not create an edge type from the picker whose allowed connections include no pair of the prompt’s node types', async () => {
     const harness = renderStageEditor(openSection());
     await harness.user.click(
       screen.getByRole('button', { name: 'Edit prompt' }),
@@ -448,25 +447,14 @@ describe('the pairs that a dyad census prompt asks about', () => {
       editor.getByRole('button', { name: 'Save entity' }),
     );
 
-    // Made and selected, though the prompt asks only about people.
-    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    // The prompt asks only about people, so the edge type is not made.
     expect(
-      await screen.findByRole('radio', { name: /Workmate/ }),
-    ).toBeChecked();
-    expect(
-      pairsDiagram().getByText(
-        'A pair of nodes of type person is not asked about, because the allowed connections of Workmate do not include this pair of node types.',
+      await editor.findByText(
+        /^With these allowed connections, the stage .* would have no two nodes it could connect\./,
       ),
     ).toBeInTheDocument();
-
-    await harness.user.click(screen.getByRole('button', { name: 'Save' }));
-
-    expect(
-      await screen.findByText(
-        'The edge type Workmate cannot connect two nodes of type person, so the participant would not be asked about any pair of nodes. Choose another edge type, change the node types of this prompt, or change the allowed connections of Workmate.',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: /prompt/i })).toBeInTheDocument();
+    expect(dialog).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /Workmate/ })).toBeNull();
   });
 
   it('refuses an edge type whose allowed connections change to include no pair on the stage', async () => {

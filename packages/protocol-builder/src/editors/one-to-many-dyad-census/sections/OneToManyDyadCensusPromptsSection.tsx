@@ -808,7 +808,6 @@ function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
           requiredMessage={intl.formatMessage(
             censusMessages.affirmativeRequired,
           )}
-          describeConnections
         />
         {connection !== undefined && directed && edgeType !== undefined && (
           <Field<typeof RadioGroupField>

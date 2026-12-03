@@ -33,7 +33,7 @@ If a prompt's edge type is [directed](/en/design-protocols/key-concepts/codebook
 
 ### The pairs that a prompt asks about
 
-In Architect, you choose the **Edge type** of a prompt under **Edge creation**. As in the Dyad Census, Architect shows under each edge type whether it is directed and which pairs of node types its allowed connections include. Under **Node types**, you select the node types of the nodes that the prompt asks about. A node type that the prompt's edge type cannot connect cannot be selected, and a prompt whose edge type cannot connect any two of its node types cannot be saved. A new prompt starts with the node types of the prompt before it.
+In Architect, you choose the **Edge type** of a prompt under **Edge creation**. As in the Dyad Census, each edge type shows whether it is directed and whether it has allowed connections, and an edge type that cannot connect any two of the prompt's node types cannot be chosen. Under **Node types**, you select the node types of the nodes that the prompt asks about. A node type that the prompt's edge type cannot connect cannot be selected, and a prompt whose edge type cannot connect any two of its node types cannot be saved. A new prompt starts with the node types of the prompt before it.
 
 Below the edge types, **Pairs that the participant is asked about** shows each pair of the prompt's node types, and how many questions the participant answers about each pair of nodes of those types. It works in the same way as in the [Dyad Census](/en/design-protocols/interface-documentation/dyad-census#the-pairs-that-a-prompt-asks-about).
 

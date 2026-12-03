@@ -27,7 +27,7 @@ When a prompt has several node types, it can [pipe](/en/design-protocols/key-con
 
 ### The pairs that a prompt asks about
 
-In Architect, you choose the **Created edge type** of a prompt under **Edges created by this prompt**. Under each edge type, Architect shows whether it is directed and which pairs of node types its allowed connections include.
+In Architect, you choose the **Created edge type** of a prompt under **Edges created by this prompt**. Each edge type is drawn with an arrow if it is directed, and with a filter icon if it has allowed connections. An edge type whose allowed connections do not include any pair of the prompt's node types is faded and cannot be chosen. Hover over it, or move to it with the keyboard, to see the reason and a button that opens the edge type, where you can change its allowed connections.
 
 Under **Node types**, you select the node types of the nodes that the prompt asks about. A node type that the prompt's edge type cannot connect cannot be selected, and the reason is shown next to it. A new prompt starts with the node types of the prompt before it. If the codebook has only one node type, the first prompt starts with that type.
 

@@ -23,6 +23,13 @@ const messages = defineMessages({
     description:
       'Why an edge type cannot be chosen in an edge type picker in Architect, on a stage that shows several node types. Shown in a tooltip over the faded edge type, and read by screen readers. nodeTypes is the list of their names. Allowed connections is the name of a section in the edge type editor, and must match its translation.',
   },
+  severalPromptNodeTypes: {
+    id: 'protocolBuilder.edgeTypeConnections.unavailableSeveralPromptNodeTypes',
+    defaultMessage:
+      'Its allowed connections do not include an edge between any two of the node types of this prompt, which are {nodeTypes}.',
+    description:
+      'Why an edge type cannot be chosen in the edge type picker of a Dyad Census or Tie-Strength Census prompt in Architect, when the prompt has several node types. Shown in a tooltip over the faded edge type, and read by screen readers. nodeTypes is the list of their names. Allowed connections is the name of a section in the edge type editor, and must match its translation.',
+  },
 });
 
 /**
@@ -31,10 +38,12 @@ const messages = defineMessages({
  * is permitted, and for every type while `nodeTypes` is empty, because a stage
  * that shows no node types yet has nothing to judge a type against.
  *
- * For an edge type picker's `unavailableReason`.
+ * For an edge type picker's `unavailableReason`. `nodeTypesOf` says whether
+ * the node types are the stage's or the prompt's.
  */
 export function useEdgeTypeConnectionsReason(
   nodeTypes: readonly string[],
+  nodeTypesOf: 'stage' | 'prompt' = 'stage',
 ): (edgeType: string, codebook: EdgeRulesCodebook) => string | undefined {
   const intl = useAppIntl();
   const { codebook: protocolCodebook } = useProtocolContext();
@@ -60,10 +69,15 @@ export function useEdgeTypeConnectionsReason(
         ? intl.formatMessage(messages.oneNodeType, {
             nodeType: nodeTypeName(onlyType),
           })
-        : intl.formatMessage(messages.severalNodeTypes, {
-            nodeTypes: intl.formatList(nodeTypes.map(nodeTypeName)),
-          });
+        : intl.formatMessage(
+            nodeTypesOf === 'prompt'
+              ? messages.severalPromptNodeTypes
+              : messages.severalNodeTypes,
+            {
+              nodeTypes: intl.formatList(nodeTypes.map(nodeTypeName)),
+            },
+          );
     },
-    [intl, nodeTypes, protocolCodebook],
+    [intl, nodeTypes, nodeTypesOf, protocolCodebook],
   );
 }

@@ -157,8 +157,10 @@ export const OneTypeUndirectedWithRules: Story = {
     const dialog = await openPrompt(canvasElement);
     await expect(await pairRows(dialog)).toEqual([ONE_PERSON_PAIR_ONCE]);
     await expect(
-      dialog.getByText('Undirected · person ↔ person'),
-    ).toBeVisible();
+      dialog.getByRole('radio', { name: 'knows' }),
+    ).toHaveAccessibleDescription(
+      'Undirected. Allowed connections: between person and person.',
+    );
   },
 };
 

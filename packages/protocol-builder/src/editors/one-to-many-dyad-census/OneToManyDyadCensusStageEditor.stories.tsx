@@ -300,8 +300,5 @@ export const AnUnusableEdgeType: Story = {
       await userEvent.click(family);
       await expect(family).toBeChecked();
     }
-    await expect(
-      dialog.queryByRole('list', { name: 'Cannot be used on this stage' }),
-    ).toBeNull();
   },
 };

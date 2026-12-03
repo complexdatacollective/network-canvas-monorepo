@@ -264,11 +264,11 @@ describe('the edge type of a one-to-many prompt', () => {
 
     expect(
       await screen.findByRole('radio', { name: 'knows' }),
-    ).toHaveAccessibleDescription('Undirected · connects any two node types');
+    ).toHaveAccessibleDescription('Undirected. Connects any two node types.');
     expect(
       screen.getByRole('radio', { name: 'asks_for_advice' }),
     ).toHaveAccessibleDescription(
-      'Directed · person → person, person → family member',
+      'Directed. Allowed connections: person to person, person to family member.',
     );
   });
 
@@ -279,10 +279,9 @@ describe('the edge type of a one-to-many prompt', () => {
 
     expect(
       screen.getByRole('radio', { name: 'lives_with' }),
-    ).toHaveAccessibleDescription('Undirected · family member ↔ family member');
-    expect(
-      screen.queryByRole('list', { name: 'Cannot be used on this stage' }),
-    ).toBeNull();
+    ).toHaveAccessibleDescription(
+      'Undirected. Allowed connections: between family member and family member.',
+    );
   });
 
   it('refuses the save when the allowed connections of the chosen edge type change so that it connects none of the prompt’s node types', async () => {

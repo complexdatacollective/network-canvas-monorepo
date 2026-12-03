@@ -125,8 +125,8 @@ export const PairsAskedAbout: Story = {
     await expect(pairs.getByText('One question about each pair')).toBeVisible();
     // Each edge type says whether it is directed and what it connects.
     await expect(
-      edgeGroup.getAllByText('Undirected · connects any two node types')[0],
-    ).toBeVisible();
+      edgeGroup.getAllByRole('radio')[0],
+    ).toHaveAccessibleDescription('Undirected. Connects any two node types.');
   },
 };
 
@@ -235,8 +235,10 @@ export const OneTypeUndirectedWithRules: Story = {
     await expectTicked(dialog, ONLY_PERSON);
     await expect(await pairRows(dialog)).toEqual([ONE_PERSON_PAIR_ONCE]);
     await expect(
-      dialog.getByText('Undirected · person ↔ person'),
-    ).toBeVisible();
+      dialog.getByRole('radio', { name: 'knows' }),
+    ).toHaveAccessibleDescription(
+      'Undirected. Allowed connections: between person and person.',
+    );
   },
 };
 
@@ -269,7 +271,11 @@ export const OneTypeDirectedWithRules: Story = {
     const dialog = await openPrompt(canvasElement);
     await expectTicked(dialog, ONLY_PERSON);
     await expect(await pairRows(dialog)).toEqual([ONE_PERSON_PAIR_TWICE]);
-    await expect(dialog.getByText('Directed · person → person')).toBeVisible();
+    await expect(
+      dialog.getByRole('radio', { name: 'knows' }),
+    ).toHaveAccessibleDescription(
+      'Directed. Allowed connections: person to person.',
+    );
   },
 };
 

@@ -165,37 +165,13 @@ export type EntityTypePickerFieldProps = CreateFormFieldProps<
      * is.
      */
     unavailableReason?: UnavailableTypeReason;
-    /** A line shown under the chip of each type that is offered. */
-    describeType?: DescribeType;
-    /**
-     * Shows the types that `offerType` does not offer in a group of their
-     * own, where they cannot be picked, each with the reason and a button that
-     * opens its editor. Without it, a type that is not offered is not shown.
-     */
-    unofferedTypes?: UnofferedTypesWording;
   }
 >;
-
-type DescribeType = (
-  typeId: string,
-  codebook: EdgeRulesCodebook,
-) => string | undefined;
 
 type UnavailableTypeReason = (
   typeId: string,
   codebook: EdgeRulesCodebook,
 ) => string | undefined;
-
-type UnofferedTypesWording = Readonly<{
-  /** What the group of types that cannot be picked is called. */
-  title: string;
-  /** Why one type cannot be picked here. */
-  reason: (typeId: string, codebook: EdgeRulesCodebook) => string;
-  /** What the button that opens a type's editor says. */
-  editLabel: string;
-  /** The button's accessible name, which names the type. */
-  editName: (typeLabel: string) => string;
-}>;
 
 const asNodeColor = (color: ColorReference): NodeColorSequence =>
   NodeColors.find((candidate) => candidate === color) ?? 'node-color-seq-1';
@@ -1278,119 +1254,6 @@ function EntityTypeCodebookControls({
   );
 }
 
-/** The `description` of an option, when `describe` gives it one. */
-const describedOption = (
-  describe: DescribeType | undefined,
-  typeId: string,
-  codebook: EdgeRulesCodebook,
-): { description?: string } => {
-  const description = describe?.(typeId, codebook);
-  return description === undefined ? {} : { description };
-};
-
-/**
- * The types of the codebook that a picker does not offer, with the reason for
- * each and a button that opens its editor, so that the researcher can see
- * what would make one of them usable and change it. A type that the change
- * makes usable moves into the picker, because the picker reads the codebook
- * as it is.
- */
-function UnofferedEntityTypes({
-  entityType,
-  options,
-  wording,
-  codebook,
-  editable,
-  readOnly,
-}: Readonly<{
-  entityType: RuleEntityTarget;
-  options: readonly RuleEntityTypeOption[];
-  wording: UnofferedTypesWording;
-  codebook: EdgeRulesCodebook;
-  editable: boolean;
-  readOnly: boolean;
-}>) {
-  const titleId = useId();
-  const { session, openSession, closeSession, onSessionExited } =
-    useDialogSession<CodebookEntityEditorSession>();
-  const editTriggers = useRef(new Map<string, HTMLButtonElement>());
-  const edgeTraits = useEdgeTraits();
-
-  return (
-    <div className="flex w-full flex-col gap-3">
-      <p id={titleId} className="m-0 text-sm font-semibold">
-        {wording.title}
-      </p>
-      <ul
-        aria-labelledby={titleId}
-        className="m-0 flex list-none flex-col gap-3 p-0"
-      >
-        {options.map((option) => (
-          <li
-            key={option.value}
-            className="flex flex-row flex-wrap items-center gap-x-4 gap-y-2"
-          >
-            <span className="opacity-60">
-              {entityType === 'edge' ? (
-                <EdgeChip
-                  label={option.label}
-                  color={option.color}
-                  selected={false}
-                  traits={edgeTraits(option.value)}
-                />
-              ) : (
-                <Node
-                  label={option.label}
-                  color={asNodeColor(option.color)}
-                  shape={option.shape}
-                  size="sm"
-                  presentational
-                />
-              )}
-            </span>
-            <span className="min-w-0 grow basis-48 text-sm">
-              {wording.reason(option.value, codebook)}
-            </span>
-            {editable && (
-              <Button
-                ref={(element) => {
-                  if (element === null) {
-                    editTriggers.current.delete(option.value);
-                  } else editTriggers.current.set(option.value, element);
-                }}
-                type="button"
-                size="sm"
-                color="default"
-                icon={<Pencil aria-hidden="true" />}
-                aria-label={wording.editName(option.label)}
-                onClick={() =>
-                  openSession({
-                    key: uuid(),
-                    entity: entityType,
-                    typeId: option.value,
-                    mode: 'edit',
-                  })
-                }
-              >
-                {wording.editLabel}
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
-      {session !== null && (
-        <CodebookEntityEditorDialog
-          session={session}
-          onClose={closeSession}
-          onExitComplete={onSessionExited}
-          finalFocus={() => editTriggers.current.get(session.typeId) ?? null}
-          readOnly={readOnly}
-        />
-      )}
-    </div>
-  );
-}
-
 /**
  * Picks one node or edge type from the protocol's codebook.
  *
@@ -1425,8 +1288,6 @@ export default function EntityTypePickerField({
   allowCodebookEditing = true,
   offerType,
   unavailableReason,
-  describeType,
-  unofferedTypes,
   disabled = false,
   'readOnly': readOnlyProp = false,
   className,
@@ -1577,17 +1438,6 @@ export default function EntityTypePickerField({
     [codebook, definedOptions, offerType, value],
   );
 
-  const unofferedOptions = useMemo(
-    () =>
-      offerType === undefined || unofferedTypes === undefined
-        ? []
-        : definedOptions.filter(
-            (option) =>
-              option.value !== value && !offerType(option.value, codebook),
-          ),
-    [codebook, definedOptions, offerType, unofferedTypes, value],
-  );
-
   const isMissing =
     value !== undefined &&
     value !== '' &&
@@ -1628,20 +1478,12 @@ export default function EntityTypePickerField({
       ? {}
       : { edgeTraits: edgeTraits(typeId) };
 
-  // A type made here is judged as one chosen here would be. A picker that
-  // lists the types it does not offer does not refuse a new type that it
-  // would not offer: the new type is selected, so it stays among the options
-  // rather than moving to that list, and the field that uses the picker
-  // explains why the type cannot be used.
-  const offerCreated =
-    offerType === undefined || unofferedTypes !== undefined
-      ? undefined
-      : offerType;
+  // A type made here is judged as one chosen here would be.
   const offerCreatedType =
     unavailableReason === undefined
-      ? offerCreated
+      ? offerType
       : (typeId: string, rulesCodebook: EdgeRulesCodebook) =>
-          (offerCreated?.(typeId, rulesCodebook) ?? true) &&
+          (offerType?.(typeId, rulesCodebook) ?? true) &&
           unavailableReason(typeId, rulesCodebook) === undefined;
 
   const options = useMemo(
@@ -1705,7 +1547,6 @@ export default function EntityTypePickerField({
                 // so it cannot be chosen again once it has been replaced.
                 disabled={disabled || (isMissing && value === option.value)}
                 readOnly={readOnly}
-                {...describedOption(describeType, option.value, codebook)}
                 {...edgeTraitsOf(option.value)}
                 {...unavailableOf(option)}
                 inputRef={(element) => {
@@ -1736,16 +1577,6 @@ export default function EntityTypePickerField({
         <p className="text-destructive-ink text-sm">
           {intl.formatMessage(messages.missingType)}
         </p>
-      )}
-      {unofferedTypes !== undefined && unofferedOptions.length > 0 && (
-        <UnofferedEntityTypes
-          entityType={entityType}
-          options={unofferedOptions}
-          wording={unofferedTypes}
-          codebook={codebook}
-          editable={allowCodebookEditing && !disabled && !readOnly}
-          readOnly={readOnly}
-        />
       )}
       {allowCodebookEditing && (
         <EntityTypeCodebookControls
