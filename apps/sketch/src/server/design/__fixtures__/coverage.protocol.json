@@ -753,10 +753,6 @@
       "label": {
         "en": "Friend strength"
       },
-      "subject": {
-        "entity": "node",
-        "types": ["92934d85-2611-552e-aec2-b8ef7eb81c99"]
-      },
       "prompts": [
         {
           "id": "b20776cf-3cba-5794-97e9-a6abaf1663bc",
@@ -764,6 +760,7 @@
             "en": "How close are these two?"
           },
           "createEdge": "0019a3dd-a3f9-5329-8011-285e565a09eb",
+          "nodeTypes": ["92934d85-2611-552e-aec2-b8ef7eb81c99"],
           "edgeVariable": "70925838-5d91-5bbb-af9f-2606d9011ebd",
           "negativeLabel": {
             "en": "They aren't friends"
@@ -786,10 +783,6 @@
       "type": "OneToManyDyadCensus",
       "label": {
         "en": "Study ties"
-      },
-      "subject": {
-        "entity": "node",
-        "types": ["92934d85-2611-552e-aec2-b8ef7eb81c99"]
       },
       "prompts": [
         {
@@ -850,17 +843,14 @@
           ]
         }
       },
-      "subject": {
-        "entity": "node",
-        "types": ["92934d85-2611-552e-aec2-b8ef7eb81c99"]
-      },
       "prompts": [
         {
           "id": "a24a2634-44a6-5d01-a732-af86dd48261a",
           "text": {
             "en": "Do these two **have conflict**?"
           },
-          "createEdge": "91236723-3c54-5b7f-ba77-ef8601696816"
+          "createEdge": "91236723-3c54-5b7f-ba77-ef8601696816",
+          "nodeTypes": ["92934d85-2611-552e-aec2-b8ef7eb81c99"]
         }
       ],
       "filter": {

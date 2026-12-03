@@ -149,12 +149,23 @@ export const sociogramPromptSchema = sociogramPromptBase
     }
   });
 
+// The node types a Dyad Census or Tie Strength Census prompt pairs up. The
+// protocol schema refuses a type listed twice, naming it from the codebook.
+const censusNodeTypesSchema = z
+  .array(entityTypeReference({ entity: 'node' }))
+  .min(1);
+
+// A Dyad Census prompt asks about edges of `createEdge` between pairs of
+// nodes whose types are among `nodeTypes`. The edge type's allowed
+// connections decide which pairs, and in which directions, it asks about.
 export const dyadCensusPromptSchema = promptSchema.extend({
   createEdge: entityTypeReference({ entity: 'edge' }),
+  nodeTypes: censusNodeTypesSchema,
 });
 
 export const tieStrengthCensusPromptSchema = promptSchema.extend({
   createEdge: entityTypeReference({ entity: 'edge' }),
+  nodeTypes: censusNodeTypesSchema,
   edgeVariable: entityAttributeReference({
     subject: { sibling: 'createEdge', entity: 'edge' },
     requireType: ['ordinal'],
@@ -309,9 +320,9 @@ asExclusiveVariants(categoricalBinPromptSchema);
 // edge type allows opposite F, with the focal node at the `focalRole` end.
 export const oneToManyDyadCensusPromptSchema = promptSchema.extend({
   createEdge: entityTypeReference({ entity: 'edge' }),
-  // The stage's node types whose nodes take turns as the focal node.
+  // The node types whose nodes take turns as the focal node.
   focalTypes: z.array(entityTypeReference({ entity: 'node' })).min(1),
-  // The stage's node types whose nodes the participant selects from.
+  // The node types whose nodes the participant selects from.
   listedTypes: z.array(entityTypeReference({ entity: 'node' })).min(1),
   // On a directed edge type, whether every focal node is the target of the
   // edges the prompt asks about. Absent, every focal node is the source. An

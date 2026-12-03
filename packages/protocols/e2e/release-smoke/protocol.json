@@ -555,10 +555,6 @@
         "en-US": "Friendships",
         "es": "Amistades"
       },
-      "subject": {
-        "entity": "node",
-        "types": ["7c6af45e-c013-5fc8-882f-59fa434c4800"]
-      },
       "prompts": [
         {
           "id": "ad584752-caa8-57d3-94cc-ac099ff3931a",
@@ -566,7 +562,8 @@
             "en-US": "Are {dyadSource_label} and {dyadTarget_label} friends?",
             "es": "¿{dyadSource_label} y {dyadTarget_label} son amigos?"
           },
-          "createEdge": "5807e8b2-f412-541e-a3a5-f048bdfc8608"
+          "createEdge": "5807e8b2-f412-541e-a3a5-f048bdfc8608",
+          "nodeTypes": ["7c6af45e-c013-5fc8-882f-59fa434c4800"]
         }
       ]
     },

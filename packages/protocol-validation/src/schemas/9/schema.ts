@@ -73,7 +73,10 @@ import {
 import { isSuppliedOptionLabelSet } from './family-pedigree-option-labels.ts';
 import type { FilterRule } from './filters/index.ts';
 import { findNodeTypeSortingProblems } from './filters/node-type-sorting.ts';
-import { findOneToManyTypeProblems } from './focal-types.ts';
+import {
+  findOneToManyTypeProblems,
+  oneToManyPromptHasPair,
+} from './focal-types.ts';
 import {
   INTERFACE_OWNED_OPTION_SETS,
   optionsMatchInterfaceOwnedSet,
@@ -1644,46 +1647,68 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       });
     }
 
-    // 3d.iii. Census stages: each prompt's edge type must allow some pair
-    // among the stage's node types. Each focal and listed node type of a
-    // One-to-Many prompt must be one of the stage's, once, with a type on the
-    // other side that the edge type connects it to, and its bucket and bin
-    // sort rules are about its focal and its listed node types.
+    // 3d.iii. Census stages: each prompt names the node types it asks about.
+    // A Dyad Census or Tie Strength Census prompt's node types are defined in
+    // the codebook, each once, and its edge type must allow some pair among
+    // them. Each focal and listed node type of a One-to-Many prompt is
+    // defined in the codebook, once, with a type on the other side that the
+    // edge type connects it to, and its bucket and bin sort rules are about
+    // its focal and its listed node types.
     if (
       stage.type === 'DyadCensus' ||
       stage.type === 'TieStrengthCensus' ||
       stage.type === 'OneToManyDyadCensus'
     ) {
-      const nodeTypes = getStageNodeTypes(stage);
       const edgeTypes = protocol.codebook.edge ?? {};
+      const nodeTypeDefinitions = protocol.codebook.node ?? {};
       stage.prompts.forEach((prompt, promptIndex) => {
         const promptPath = ['stages', stageIndex, 'prompts', promptIndex];
+        if ('nodeTypes' in prompt) {
+          prompt.nodeTypes.forEach((type, typeIndex) => {
+            if (Object.hasOwn(nodeTypeDefinitions, type)) return;
+            ctx.addIssue({
+              code: 'custom' as const,
+              message: `Node type "${type}" is not defined in the codebook. Remove it from the node types of this prompt.`,
+              path: [...promptPath, 'nodeTypes', typeIndex],
+            });
+          });
+          for (const { value, index } of repeatedValues(prompt.nodeTypes)) {
+            ctx.addIssue({
+              code: 'custom' as const,
+              message: `Node type "${entityTypeName(protocol.codebook, 'node', value)}" is listed more than once.`,
+              path: [...promptPath, 'nodeTypes', index],
+            });
+          }
+        }
         const edgeType = prompt.createEdge;
         if (!Object.hasOwn(edgeTypes, edgeType)) return;
         const edgeTypeName = edgeTypes[edgeType]?.name ?? edgeType;
-        const allowsAnyPair = edgeTypeAllowsAnyPair(
-          protocol.codebook,
-          edgeType,
-          nodeTypes,
-        );
-        if (!allowsAnyPair) {
+        if ('nodeTypes' in prompt) {
+          const nodeTypes = prompt.nodeTypes.filter((type) =>
+            Object.hasOwn(nodeTypeDefinitions, type),
+          );
+          if (
+            nodeTypes.length === 0 ||
+            edgeTypeAllowsAnyPair(protocol.codebook, edgeType, nodeTypes)
+          ) {
+            return;
+          }
           const [onlyNodeType] = nodeTypes;
           const cannotConnect =
-            nodeTypes.length === 1 && onlyNodeType !== undefined
+            new Set(nodeTypes).size === 1 && onlyNodeType !== undefined
               ? `cannot connect two nodes of type "${entityTypeName(protocol.codebook, 'node', onlyNodeType)}"`
-              : 'cannot connect any two of the node types shown on this stage';
+              : 'cannot connect any two of the node types of this prompt';
           ctx.addIssue({
             code: 'custom' as const,
-            message: `Edge type "${edgeTypeName}" ${cannotConnect}. Choose another edge type, or change the allowed connections of edge type "${edgeTypeName}".`,
+            message: `Edge type "${edgeTypeName}" ${cannotConnect}. Choose another edge type, change the node types of this prompt, or change the allowed connections of edge type "${edgeTypeName}".`,
             path: [...promptPath, 'createEdge'],
           });
+          return;
         }
-        if (stage.type !== 'OneToManyDyadCensus') return;
-        const oneToManyPrompt = stage.prompts[promptIndex];
-        if (oneToManyPrompt === undefined) return;
-        const { focalTypes, listedTypes } = oneToManyPrompt;
+        const { focalTypes, listedTypes } = prompt;
+        const focalRole = prompt.focalRole ?? 'source';
         if (
-          oneToManyPrompt.focalRole === 'target' &&
+          prompt.focalRole === 'target' &&
           !isDirectedEdgeType(protocol.codebook, edgeType)
         ) {
           ctx.addIssue({
@@ -1692,17 +1717,40 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             path: [...promptPath, 'focalRole'],
           });
         }
+        const definedFocalTypes = focalTypes.filter((type) =>
+          Object.hasOwn(nodeTypeDefinitions, type),
+        );
+        const definedListedTypes = listedTypes.filter((type) =>
+          Object.hasOwn(nodeTypeDefinitions, type),
+        );
+        const hasPair = oneToManyPromptHasPair({
+          codebook: protocol.codebook,
+          edgeType,
+          focalTypes: definedFocalTypes,
+          listedTypes: definedListedTypes,
+          focalRole,
+        });
+        if (
+          !hasPair &&
+          definedFocalTypes.length > 0 &&
+          definedListedTypes.length > 0
+        ) {
+          ctx.addIssue({
+            code: 'custom' as const,
+            message: `Edge type "${edgeTypeName}" cannot connect a node of any of the focal node types to a node of any of the listed node types. Choose another edge type, change the node types of this prompt, or change the allowed connections of edge type "${edgeTypeName}".`,
+            path: [...promptPath, 'createEdge'],
+          });
+        }
         for (const issue of findOneToManyTypeProblems({
           codebook: protocol.codebook,
           edgeType,
           edgeTypeName,
-          nodeTypes,
           focalTypes,
           listedTypes,
-          focalRole: oneToManyPrompt.focalRole ?? 'source',
+          focalRole,
           // A prompt whose edge type connects nothing is refused above, and
           // every type would repeat it.
-          judgeConnections: allowsAnyPair,
+          judgeConnections: hasPair,
           promptPath,
         })) {
           ctx.addIssue({ code: 'custom' as const, ...issue });
@@ -1723,7 +1771,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           for (const issue of findNodeTypeSortingProblems({
             nodeTypeNames: protocol.codebook.node ?? {},
             nodeTypes: types,
-            rules: oneToManyPrompt[rulesKey],
+            rules: prompt[rulesKey],
             rulesPath: [...promptPath, rulesKey],
             notAmong,
           })) {

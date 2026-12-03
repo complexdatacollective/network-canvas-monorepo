@@ -10,9 +10,6 @@ import type { Stage } from './stages/index.ts';
 export type NodeSubjectStageType =
   | 'Sociogram'
   | 'Narrative'
-  | 'DyadCensus'
-  | 'OneToManyDyadCensus'
-  | 'TieStrengthCensus'
   | 'NetworkComposer'
   | 'NameGenerator'
   | 'NameGeneratorQuickAdd'
@@ -33,9 +30,6 @@ export const STAGE_NODE_TYPE_CAPABILITY: Record<
 > = {
   Sociogram: 'several',
   Narrative: 'several',
-  DyadCensus: 'several',
-  OneToManyDyadCensus: 'several',
-  TieStrengthCensus: 'several',
   NetworkComposer: 'several',
   NameGenerator: 'single',
   NameGeneratorQuickAdd: 'single',
@@ -57,13 +51,45 @@ export const nodeTypeCapabilityOf = (
     ? STAGE_NODE_TYPE_CAPABILITY[stageType]
     : undefined;
 
+type CensusPrompt = Extract<
+  Stage,
+  { type: 'DyadCensus' | 'TieStrengthCensus' | 'OneToManyDyadCensus' }
+>['prompts'][number];
+
+/**
+ * The node types a census prompt asks about, each once: a Dyad Census or Tie
+ * Strength Census prompt's node types, or a One-to-Many Dyad Census prompt's
+ * focal types followed by its listed types.
+ */
+export const getCensusPromptNodeTypes = (
+  prompt: CensusPrompt,
+): readonly string[] => [
+  ...new Set(
+    'nodeTypes' in prompt
+      ? prompt.nodeTypes
+      : [...prompt.focalTypes, ...prompt.listedTypes],
+  ),
+];
+
 /**
  * The node types a stage is about, in the researcher's order: its subject's
- * list, or a Network Composer's node entry types in entry order.
+ * list, a Network Composer's node entry types in entry order, or the node
+ * types of a census stage's prompts in prompt order, each once.
  */
 export const getStageNodeTypes = (stage: Stage): readonly string[] => {
   if (stage.type === 'NetworkComposer') {
     return stage.nodes.map((entry) => entry.subject.type);
+  }
+  if (
+    stage.type === 'DyadCensus' ||
+    stage.type === 'TieStrengthCensus' ||
+    stage.type === 'OneToManyDyadCensus'
+  ) {
+    return [
+      ...new Set(
+        stage.prompts.flatMap((prompt) => getCensusPromptNodeTypes(prompt)),
+      ),
+    ];
   }
   return 'subject' in stage && stage.subject.entity === 'node'
     ? stage.subject.types

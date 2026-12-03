@@ -7,7 +7,6 @@ import { z } from 'zod';
 import { EdgeStageSubjectSchema } from '../common/subjects.ts';
 import {
   type DynamicValueSite,
-  dynamicValueNameFor,
   dynamicValueRolesAt,
 } from '../dynamic-values.ts';
 import {
@@ -36,6 +35,10 @@ import { stageSchema } from '../stages/index.ts';
  * (a Network Composer entry), or be a field that only a single-type stage may
  * set, listed here with a protocol that sets it on a stage listing two node
  * types and the issue path validation must report for it.
+ *
+ * A census stage has no node types of its own: each of its prompts names
+ * them, and census-several-types.test.ts covers the text of a prompt about
+ * several node types.
  */
 const DYNAMIC_VALUES_SUFFIX = ' (dynamic values)';
 
@@ -70,33 +73,6 @@ const narrativeShowingTwoTypes = () => {
   return protocol;
 };
 
-// The all-interfaces census at `index`, given a second node type, with the
-// first prompt's `key` text choosing its wording by an attribute of `role`.
-const ALL_INTERFACES_PERSON_FLAGGED = 'f7720d52-a1c1-550f-a815-c0c842cdbbfa';
-const censusShowingTwoTypes =
-  (index: number, key: string, role: 'dyadSource' | 'focal') => () => {
-    const protocol = loadAllInterfacesFixture();
-    const stage = stageAt(protocol, index);
-    if (stage === undefined || !String(stage.type).endsWith('Census')) {
-      throw new Error('No census stage');
-    }
-    stage.subject = {
-      entity: 'node',
-      types: [...nodeTypesOf(stage), 'd2904722-c463-5fe3-8f6d-032114d8ed55'],
-    };
-    const [prompt] = Array.isArray(stage.prompts) ? stage.prompts : [];
-    if (!isRecord(prompt)) throw new Error('No census prompt');
-    const name = dynamicValueNameFor({
-      kind: 'attribute',
-      role,
-      variableId: ALL_INTERFACES_PERSON_FLAGGED,
-    });
-    prompt[key] = {
-      'en-US': `{${name}, select, true {Flagged} false {Not flagged} other {Unknown}}`,
-    };
-    return protocol;
-  };
-
 // The all-interfaces Network Composer, drawing groups by an attribute of its
 // one node entry's type, given a second node entry.
 const ALL_INTERFACES_COMPOSER = 17;
@@ -119,37 +95,9 @@ const composerShowingTwoTypes = () => {
   return protocol;
 };
 
-const ALL_INTERFACES_DYAD_CENSUS = 7;
-const ALL_INTERFACES_ONE_TO_MANY = 8;
-const ALL_INTERFACES_TIE_STRENGTH = 9;
-
-const censusPromptField = (
-  index: number,
-  key: string,
-  role: 'dyadSource' | 'focal',
-): SingleTypeOnlyField => ({
-  field: `prompts.[].${key}${DYNAMIC_VALUES_SUFFIX}`,
-  rejects: censusShowingTwoTypes(index, key, role),
-  issuePath: ['stages', index, 'prompts', 0, key, 'en-US'],
-});
-
 const SINGLE_TYPE_ONLY_FIELDS: Partial<
   Record<string, readonly SingleTypeOnlyField[]>
 > = {
-  DyadCensus: [
-    censusPromptField(ALL_INTERFACES_DYAD_CENSUS, 'text', 'dyadSource'),
-  ],
-  OneToManyDyadCensus: [
-    censusPromptField(ALL_INTERFACES_ONE_TO_MANY, 'text', 'focal'),
-  ],
-  TieStrengthCensus: [
-    censusPromptField(ALL_INTERFACES_TIE_STRENGTH, 'text', 'dyadSource'),
-    censusPromptField(
-      ALL_INTERFACES_TIE_STRENGTH,
-      'negativeLabel',
-      'dyadSource',
-    ),
-  ],
   NetworkComposer: [
     {
       field: 'convexHullVariable',

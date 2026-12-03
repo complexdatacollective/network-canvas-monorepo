@@ -104,7 +104,8 @@ means:
   nodes of the two types: none, one in either direction, or one for each
   direction
 - `getCensusTypePairs(codebook, edgeType, nodeTypes)`, for those questions
-  about every pair of `nodeTypes`, including each type paired with itself
+  about every pair of `nodeTypes` (the node types of a Dyad Census or Tie
+  Strength Census prompt), including each type paired with itself
 - `censusQuestionCount(questions)`, for the number of questions that a result
   of `getCensusPairQuestions` stands for
 - `getEligibleOrderedPairs(codebook, edgeType, nodes)`

@@ -52,14 +52,47 @@ const stageSubjectOf = (stage: unknown): ResolvedSubject | undefined =>
     ? { entity: 'ego' }
     : resolveSubjectValue(isRecord(stage) ? stage.subject : undefined);
 
-/** How many node types a stage lists in its subject (raw protocol data). */
-const stageNodeTypeCountOf = (stage: unknown): number => {
-  const subject = isRecord(stage) ? stage.subject : undefined;
-  return isRecord(subject) &&
-    subject.entity === 'node' &&
-    Array.isArray(subject.types)
-    ? new Set(subject.types).size
-    : 0;
+const stringsOf = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
+
+/**
+ * The node types that the nodes a census prompt is shown about can be of
+ * (raw protocol data): a Dyad Census or Tie Strength Census prompt's node
+ * types, or a One-to-Many Dyad Census prompt's focal types.
+ */
+const censusPromptNodeTypesOf = (prompt: unknown): string[] => {
+  if (!isRecord(prompt)) return [];
+  return stringsOf(
+    prompt.nodeTypes !== undefined ? prompt.nodeTypes : prompt.focalTypes,
+  );
+};
+
+const CENSUS_STAGE_TYPES: ReadonlySet<unknown> = new Set([
+  'DyadCensus',
+  'TieStrengthCensus',
+  'OneToManyDyadCensus',
+]);
+
+/**
+ * The node types that the nodes a census stage's text at `sitePath` is
+ * shown about can be of, each once: those of the prompt the site belongs to,
+ * or of every prompt for a site outside the prompts. Empty on any other
+ * stage.
+ */
+const censusNodeTypesAt = (
+  stage: unknown,
+  sitePath: readonly (string | number)[],
+): string[] => {
+  if (!isRecord(stage) || !CENSUS_STAGE_TYPES.has(stage.type)) return [];
+  const prompts = Array.isArray(stage.prompts) ? stage.prompts : [];
+  const [root, promptIndex] = sitePath;
+  const sitePrompts =
+    root === 'prompts' && typeof promptIndex === 'number'
+      ? [prompts[promptIndex]]
+      : prompts;
+  return [...new Set(sitePrompts.flatMap(censusPromptNodeTypesOf))];
 };
 
 const variablesOf = (
@@ -130,7 +163,14 @@ export const dynamicValueContextFor = ({
   sitePath: readonly (string | number)[];
   site: DynamicValueSite;
 }): DynamicValueSiteContext => {
-  const stageSubject = stageSubjectOf(stage);
+  const censusNodeTypes = censusNodeTypesAt(stage, sitePath);
+  const [censusNodeType] = censusNodeTypes;
+  // A census stage has no subject: the nodes its prompts are about are of
+  // the prompt's node types, whose attributes it can show when there is one.
+  const stageSubject: ResolvedSubject | undefined =
+    censusNodeTypes.length === 1 && censusNodeType !== undefined
+      ? { entity: 'node', type: censusNodeType }
+      : stageSubjectOf(stage);
   const form =
     site === 'formField' ? formOf(stage, sitePath, stageSubject) : undefined;
   const valueStage = dynamicValueStageOf(stage);
@@ -140,7 +180,7 @@ export const dynamicValueContextFor = ({
     labelOnlyRoles: dynamicValueLabelOnlyRolesAt(
       valueStage,
       site,
-      stageNodeTypeCountOf(stage),
+      censusNodeTypes.length,
     ),
     absentRoles: dynamicValueAbsentRolesAt(valueStage, site),
     participantRoles: dynamicValueParticipantRolesAt(valueStage, site, form),

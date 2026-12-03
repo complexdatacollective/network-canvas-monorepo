@@ -387,7 +387,7 @@ const EVERY_REFERENCE_KIND = [
   'T AlterForm stages.#.subject.types.#',
   'T CategoricalBin stages.#.subject.types.#',
   'T DyadCensus stages.#.prompts.#.createEdge',
-  'T DyadCensus stages.#.subject.types.#',
+  'T DyadCensus stages.#.prompts.#.nodeTypes.#',
   'T FamilyPedigree stages.#.edgeConfiguration.type',
   'T FamilyPedigree stages.#.subject.types.#',
   'T Geospatial stages.#.subject.types.#',
@@ -405,7 +405,6 @@ const EVERY_REFERENCE_KIND = [
   'T OneToManyDyadCensus stages.#.prompts.#.createEdge',
   'T OneToManyDyadCensus stages.#.prompts.#.focalTypes.#',
   'T OneToManyDyadCensus stages.#.prompts.#.listedTypes.#',
-  'T OneToManyDyadCensus stages.#.subject.types.#',
   'T OrdinalBin stages.#.subject.types.#',
   'T Sociogram stages.#.prompts.#.edges.create',
   'T Sociogram stages.#.prompts.#.edges.display.#',
@@ -414,7 +413,7 @@ const EVERY_REFERENCE_KIND = [
   'T Sociogram stages.#.prompts.#.sortOrder.#.type',
   'T Sociogram stages.#.subject.types.#',
   'T TieStrengthCensus stages.#.prompts.#.createEdge',
-  'T TieStrengthCensus stages.#.subject.types.#',
+  'T TieStrengthCensus stages.#.prompts.#.nodeTypes.#',
 ];
 
 type Reference = {

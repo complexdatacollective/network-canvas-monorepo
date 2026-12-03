@@ -509,11 +509,11 @@ export {
   getStageLayoutUses,
 } from './utils/layoutUsage.ts';
 export {
-  type CensusStageWork,
   findStagesWithoutEligibleWork,
   findUnworkableOneToManyTypes,
 } from './utils/edgeTypeStageWork.ts';
 export {
+  getCensusPromptNodeTypes,
   getSingleStageNodeType,
   getStageNodeTypes,
   nodeTypeCapabilityOf,

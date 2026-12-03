@@ -762,22 +762,35 @@ const sociogramSortRulesGainNodeType = (protocol: unknown) => {
   }
 };
 
+const CENSUS_STAGE_TYPES: ReadonlySet<unknown> = new Set([
+  'DyadCensus',
+  'TieStrengthCensus',
+  'OneToManyDyadCensus',
+]);
+
 /**
- * A schema 9 One-to-Many Dyad Census prompt names its focal and its listed
- * node types, and can sort several node types. Each prompt's focal and
- * listed node types are the stage's one node type, and each bucket and bin
- * sort rule about an attribute names that type. Reads the schema 8
+ * A schema 9 census stage has no subject: each prompt names the node types
+ * it asks about. Each Dyad Census and Tie Strength Census prompt's node
+ * types are the stage's one node type. Each One-to-Many Dyad Census
+ * prompt's focal and listed node types are that type, and each bucket and
+ * bin sort rule about an attribute names it, because a prompt can sort
+ * several node types. The stage's subject is removed. Reads the schema 8
  * `subject.type`.
  */
-const oneToManyPromptsGainNodeTypes = (protocol: unknown) => {
+const censusPromptsGainNodeTypes = (protocol: unknown) => {
   const stages = isRecord(protocol) ? protocol.stages : undefined;
   if (!Array.isArray(stages)) return;
   for (const stage of stages) {
-    if (!isRecord(stage) || stage.type !== 'OneToManyDyadCensus') continue;
+    if (!isRecord(stage) || !CENSUS_STAGE_TYPES.has(stage.type)) continue;
     const nodeType = isRecord(stage.subject) ? stage.subject.type : undefined;
+    Reflect.deleteProperty(stage, 'subject');
     if (typeof nodeType !== 'string' || !Array.isArray(stage.prompts)) continue;
     for (const prompt of stage.prompts) {
       if (!isRecord(prompt)) continue;
+      if (stage.type !== 'OneToManyDyadCensus') {
+        prompt.nodeTypes = [nodeType];
+        continue;
+      }
       prompt.focalTypes = [nodeType];
       prompt.listedTypes = [nodeType];
       for (const key of ['bucketSortOrder', 'binSortOrder'] as const) {
@@ -1443,7 +1456,7 @@ const migrateDocument = (input: ProtocolDocument<8>) => {
   removeEgoAndEdgeLayoutVariables(migrated);
   sociogramPromptInteractions(migrated);
   sociogramSortRulesGainNodeType(migrated);
-  oneToManyPromptsGainNodeTypes(migrated);
+  censusPromptsGainNodeTypes(migrated);
   oneToManyRemovalMovesToPrompts(migrated);
   // After the legend labels are added and repaired.
   narrativeHighlightEntries(migrated);
@@ -1536,6 +1549,7 @@ const migrationV8toV9 = createMigration({
 - Each prompt of a Sociogram stage now has one task: positioning nodes, highlighting nodes or connecting nodes. A prompt that let participants create edges becomes a connecting task, one that let participants highlight nodes becomes a highlighting task, and any other becomes a positioning task. During a highlighting or connecting task, participants can also position nodes, unless the prompt did not let them position nodes before. A prompt that did not let participants position nodes, highlight nodes or create edges only showed the network. It becomes a positioning task, so participants can now position nodes during it. A highlight that participants could not change is removed, because a Sociogram now shows highlights only while participants highlight nodes. The settings for repositioning nodes and for drawing on the canvas, which the interview did not use on a Sociogram, are removed.
 - A highlight on a Narrative preset can now show only a Boolean attribute, as a highlight on a Sociogram prompt does. A highlight of any other kind of attribute, or of an attribute that is no longer in the codebook, is removed, because the interview cannot show it. Each highlight that remains keeps its label.
 - On a One-to-Many Dyad Census stage, the setting that removes a node from the list after it has taken its turn as the focal node now belongs to each prompt. Each prompt of an existing stage has the setting that its stage had.
+- A Dyad Census, Tie-Strength Census or One-to-Many Dyad Census stage no longer has a node type of its own. Instead, each prompt names the node types that it asks about, so the prompts of one stage can ask about different node types. Each prompt of an existing stage asks about the node type that its stage used.
 - Text that participants read as a single line, such as the name of a stage, a prompt, a form field question and its hint, or the label of an answer, can no longer contain line breaks. Where it did, each line break, together with any spaces around it, is replaced by a single space.`,
   migrate: migrateDocument,
 });

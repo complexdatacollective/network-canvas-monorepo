@@ -1503,7 +1503,6 @@ const migratedDeclineLabel = (negativeLabel: string) => {
         id: testId('tie-strength'),
         type: 'TieStrengthCensus' as const,
         label: localized('Rate them'),
-        subject: { entity: 'node' as const, type: 'person' },
         introductionPanel: {
           title: localized('Rate them'),
           text: localized('Rate each pair.'),
@@ -1513,6 +1512,7 @@ const migratedDeclineLabel = (negativeLabel: string) => {
             id: testId('tie-strength-prompt'),
             text: localized('How close are these people?'),
             createEdge: 'knows',
+            nodeTypes: ['person'],
             edgeVariable: 'closeness',
             negativeLabel: localized('Placeholder'),
           },

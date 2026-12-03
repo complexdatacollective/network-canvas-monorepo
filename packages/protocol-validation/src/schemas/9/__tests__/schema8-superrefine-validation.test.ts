@@ -818,15 +818,12 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             id: 'dyadCensus1',
             type: 'DyadCensus',
             label: localized('Dyad Census'),
-            subject: {
-              entity: 'node',
-              types: ['person'],
-            },
             prompts: [
               {
                 id: 'prompt1',
                 text: localized('Do these people know each other?'),
                 createEdge: 'knows',
+                nodeTypes: ['person'],
               },
             ],
           },
@@ -847,15 +844,12 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             id: 'dyadCensus1',
             type: 'DyadCensus',
             label: localized('Dyad Census'),
-            subject: {
-              entity: 'node',
-              types: ['person'],
-            },
             prompts: [
               {
                 id: 'prompt1',
                 text: localized('Do these people know each other?'),
                 createEdge: 'nonexistentEdge',
+                nodeTypes: ['person'],
               },
             ],
           },
@@ -892,12 +886,12 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
               id: 'tieStrength1',
               type: 'TieStrengthCensus',
               label: localized('Tie Strength Census'),
-              subject: { entity: 'node', types: ['person'] },
               prompts: [
                 {
                   id: 'prompt1',
                   text: localized('How close are these people?'),
                   createEdge: 'knows',
+                  nodeTypes: ['person'],
                   edgeVariable: 'closeness',
                   negativeLabel: localized('   '),
                 },
@@ -926,15 +920,12 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             id: 'tieStrength1',
             type: 'TieStrengthCensus',
             label: localized('Tie Strength Census'),
-            subject: {
-              entity: 'node',
-              types: ['person'],
-            },
             prompts: [
               {
                 id: 'prompt1',
                 text: localized('How close are these people?'),
                 createEdge: 'knows',
+                nodeTypes: ['person'],
                 edgeVariable: 'closeness',
                 negativeLabel: localized('Not connected'),
               },
@@ -957,15 +948,12 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             id: 'tieStrength1',
             type: 'TieStrengthCensus',
             label: localized('Tie Strength Census'),
-            subject: {
-              entity: 'node',
-              types: ['person'],
-            },
             prompts: [
               {
                 id: 'prompt1',
                 text: localized('How close are these people?'),
                 createEdge: 'knows',
+                nodeTypes: ['person'],
                 edgeVariable: 'nonexistentVariable',
                 negativeLabel: localized('Not connected'),
               },
@@ -1003,15 +991,12 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             id: 'tieStrength1',
             type: 'TieStrengthCensus',
             label: localized('Tie Strength Census'),
-            subject: {
-              entity: 'node',
-              types: ['person'],
-            },
             prompts: [
               {
                 id: 'prompt1',
                 text: localized('How close are these people?'),
                 createEdge: 'knows',
+                nodeTypes: ['person'],
                 edgeVariable: 'duration', // This is a number, not ordinal
                 negativeLabel: localized('Not connected'),
               },

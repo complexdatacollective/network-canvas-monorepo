@@ -1204,10 +1204,6 @@
         "en": "Who Knows Whom"
       },
       "interviewScript": "For each person in turn, the respondent taps everyone else that person knows. This systematically elicits the complete set of alter-alter ties — more reliably than a free-draw sociogram, which tends to under-capture them — giving the density and fragmentation measures that isolation analysis depends on. It is also lower-burden than an all-pairs dyad census.",
-      "subject": {
-        "entity": "node",
-        "types": ["8f8d4096-145c-57ee-ab8a-c95aaf2d3b44"]
-      },
       "prompts": [
         {
           "id": "5f545490-7a1e-5d85-b5f2-ad857b1728d0",
