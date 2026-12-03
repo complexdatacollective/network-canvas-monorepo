@@ -46,6 +46,8 @@ let optionsBooleanVarId: string;
 
 let requiredNameVarId: string;
 let lengthTextVarId: string;
+let emailVarId: string;
+let patternVarId: string;
 let numericVarId: string;
 let selectionVarId: string;
 
@@ -702,6 +704,127 @@ export const egoFormScenarios: InterfaceScenarios = {
           interview.interviewId,
           lengthTextVarId,
           'abcd',
+        );
+      },
+    },
+
+    {
+      id: 'email-validation',
+      covers: ['validation.email'],
+      build: () => {
+        const synth = new SyntheticInterview();
+        const stage = synth.addStage('EgoForm', {});
+        const emailVar = synth.addEgoVariable({
+          type: 'text',
+          component: 'Text',
+          name: 'contactEmail',
+          validation: { email: true },
+        });
+        emailVarId = emailVar.id;
+        stage.addFormField({
+          variable: emailVar.id,
+          component: 'Text',
+          prompt: 'What is your email address?',
+          showValidationHints: true,
+        });
+        synth.addInformationStage({ title: 'Done', text: 'Thank you.' });
+        return synth;
+      },
+      run: async ({ page, interview, stage, protocol }) => {
+        const emailField = page.getByLabel('What is your email address?');
+        const emailError = stage.form.getFieldError(emailVarId);
+
+        // The rule says what it asks for before the participant answers; the
+        // interview words its hint and its error with one sentence.
+        await expect(
+          stage.form
+            .fieldByText('What is your email address?')
+            .locator('[id$="-hint"]'),
+        ).toContainText('Enter a valid email address.');
+
+        await emailField.fill('ada.example.com'); // no @
+        await interview.nextButton.click();
+        await expect(emailError).toHaveText('Enter a valid email address.');
+        await expect(page).toHaveURL(/step=0/);
+
+        await emailField.fill('ada@example.com');
+        await interview.next();
+        await expect(page).toHaveURL(/step=1/);
+        await protocol.waitForEgoAttribute(
+          interview.interviewId,
+          emailVarId,
+          'ada@example.com',
+        );
+      },
+    },
+
+    {
+      id: 'pattern-validation',
+      covers: ['validation.pattern'],
+      build: () => {
+        const synth = new SyntheticInterview();
+        const stage = synth.addStage('EgoForm', {});
+        const patternVar = synth.addEgoVariable({
+          type: 'text',
+          component: 'Text',
+          name: 'studyCode',
+          validation: {
+            pattern: {
+              regex: '^[A-Z]{2}[0-9]{3}$',
+              hint: { 'en-US': 'Two capital letters, then three digits.' },
+              errorMessage: {
+                'en-US':
+                  'Enter two capital letters followed by three digits, such as AB123.',
+              },
+            },
+          },
+        });
+        patternVarId = patternVar.id;
+        stage.addFormField({
+          variable: patternVar.id,
+          component: 'Text',
+          prompt: 'What is your study code?',
+          showValidationHints: true,
+        });
+        synth.addInformationStage({ title: 'Done', text: 'Thank you.' });
+        return synth;
+      },
+      run: async ({ page, interview, stage, protocol }) => {
+        const codeField = page.getByLabel('What is your study code?');
+        const codeError = stage.form.getFieldError(patternVarId);
+
+        // The participant cannot read the expression, so the field shows the
+        // researcher's own sentences: the hint before answering, the error
+        // message after an answer that does not match.
+        await expect(
+          stage.form
+            .fieldByText('What is your study code?')
+            .locator('[id$="-hint"]'),
+        ).toContainText('Two capital letters, then three digits.');
+
+        // Lower case: the expression is compiled without flags, so it is
+        // case sensitive.
+        await codeField.fill('ab123');
+        await interview.nextButton.click();
+        await expect(codeError).toHaveText(
+          'Enter two capital letters followed by three digits, such as AB123.',
+        );
+        await expect(page).toHaveURL(/step=0/);
+
+        // Anchored at both ends, so a matching run inside a longer answer is
+        // refused too.
+        await codeField.fill('AB1234');
+        await interview.nextButton.click();
+        await expect(codeError).toBeVisible();
+        await expect(page).toHaveURL(/step=0/);
+
+        await codeField.fill('AB123');
+        await interview.next();
+        await expect(page).toHaveURL(/step=1/);
+        await protocol.waitForEgoAttribute(
+          interview.interviewId,
+          patternVarId,
+          'AB123',
         );
       },
     },

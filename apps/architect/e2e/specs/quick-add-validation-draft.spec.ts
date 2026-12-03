@@ -24,7 +24,7 @@ import { StageEditor } from '../pageobjects/stage-editor.js';
  * the validation section under "Quick add configuration" did not make
  * "Finished Editing" appear, and after Cancel the change was still there when
  * the stage was opened again — the rule had been written to the codebook as
- * the switch moved. Now the change makes the stage unsaved, Cancel throws it
+ * soon as it was changed. Now the change makes the stage unsaved, Cancel throws it
  * away, and saving writes it.
  *
  * The oracle is the canonical protocol row (`readProtocolJson`).
@@ -124,7 +124,7 @@ test('a quick-add validation change is an unsaved stage change that Cancel throw
   const rules = editor
     .section('Quick add configuration')
     .getByRole('region', { name: 'Validation', exact: true });
-  const required = rules.getByRole('switch', {
+  const required = rules.getByRole('checkbox', {
     name: 'Required answer',
     exact: true,
   });

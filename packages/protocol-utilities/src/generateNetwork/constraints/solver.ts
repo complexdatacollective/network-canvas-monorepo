@@ -14,9 +14,10 @@ import { valueKey } from './uniqueRegistry.ts';
 import {
   booleanDomainValues,
   type DecimalGrid,
-  decimalGrid,
   decimalGridValueAt,
   distinctOptionValues,
+  numberDraw,
+  numberDrawSize,
   scalarDrawGrid,
   selectionSizeRange,
 } from './valueSpace.ts';
@@ -157,7 +158,7 @@ function enumerateSubsets(
  * An inverted or single-point range collapses to its floor, and a range whose
  * ends the protocol left off the grid keeps them, since the draw's clamp
  * reaches them. Both readers of a grid below go through this, so a scalar and a
- * number whose range holds no integer are enumerated by one piece of code, as
+ * number drawn on the grid (`numberDraw`) are enumerated by one piece of code, as
  * they are drawn by one.
  */
 function gridValues(
@@ -204,12 +205,8 @@ function domainSize(
       const { minValue, maxValue } = constraints;
       if (minValue === undefined || maxValue === undefined) return undefined;
       if (maxValue < minValue) return flat(0);
-      const lo = Math.ceil(minValue);
-      const hi = Math.floor(maxValue);
-      // A range holding no whole value is drawn on the decimal grid instead,
-      // and is counted on it here — the same fork `valueSpaceSize` takes.
-      if (hi < lo) return flat(decimalGrid(minValue, maxValue).size);
-      return flat(hi - lo + 1);
+      // Counted as it is drawn — the same fork `valueSpaceSize` takes.
+      return flat(numberDrawSize(numberDraw(minValue, maxValue)));
     }
 
     case 'scalar':
@@ -253,8 +250,8 @@ function domainSize(
  * set is unbounded, larger than `cap`, or deliberately left to the greedy path.
  *
  * A number is enumerated the way it is drawn, which is one way or the other and
- * never both: whole values wherever its range holds one, and the decimal grid a
- * scalar is drawn on where it holds none. Both come from the descriptors the
+ * never both: whole values between whole bounds, and the decimal grid a scalar
+ * is drawn on otherwise (`numberDraw`). Both come from the descriptors the
  * draw and `valueSpaceSize` read, so a component mixing an integer-bounded
  * variable with a fractional one enumerates each by its own draw's values.
  *
@@ -291,14 +288,11 @@ function enumerateDomain(
       const { minValue, maxValue } = constraints;
       if (minValue === undefined || maxValue === undefined) return undefined;
       if (maxValue < minValue) return [];
-      const lo = Math.ceil(minValue);
-      const hi = Math.floor(maxValue);
-      // Narrower than one unit, so the grid holds at most
-      // `10 ** SCALAR_DECIMAL_PLACES + 1` values and the cap rarely binds — it
-      // is still spent, through the same helper the scalar domain is capped by.
-      if (hi < lo) return gridValues(decimalGrid(minValue, maxValue), cap);
-      if (hi - lo + 1 > cap) return undefined;
-      return integerRange(lo, hi);
+      const draw = numberDraw(minValue, maxValue);
+      // A grid is capped through the same helper the scalar domain is.
+      if (draw.kind === 'grid') return gridValues(draw.grid, cap);
+      if (draw.max - draw.min + 1 > cap) return undefined;
+      return integerRange(draw.min, draw.max);
     }
 
     case 'scalar':

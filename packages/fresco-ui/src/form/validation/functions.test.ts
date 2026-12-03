@@ -313,6 +313,52 @@ describe('Validation Functions', () => {
     });
   });
 
+  describe('a decimal number bound', () => {
+    const german = () =>
+      createAppIntl({ locale: 'de', messages: catalogs.peek('de') });
+
+    it('is written with the decimal separator of the participant’s language, in the hint and the error', () => {
+      const minimum = validations.minValue(
+        0.5,
+        createMockContext(),
+        german(),
+      )({});
+      expect(z.globalRegistry.get(minimum)?.hint).toContain('0,5');
+      const tooSmall = minimum.safeParse(0.1);
+      expect(tooSmall.error?.issues[0]?.message).toContain('0,5');
+      expect(tooSmall.error?.issues[0]?.message).not.toContain('0.5');
+
+      const maximum = validations.maxValue(
+        2.75,
+        createMockContext(),
+        german(),
+      )({});
+      expect(z.globalRegistry.get(maximum)?.hint).toContain('2,75');
+      expect(maximum.safeParse(3).error?.issues[0]?.message).toContain('2,75');
+    });
+
+    it('is written in the language that the field shows its values in, where that is given', () => {
+      const minimum = validations.min(
+        1.5,
+        createMockContext(),
+        createAppIntl({ locale: 'en' }),
+        'fr',
+      )({});
+      expect(minimum.safeParse(1).error?.issues[0]?.message).toBe(
+        'Enter a value greater than or equal to 1,5.',
+      );
+    });
+
+    it('keeps the digits of a whole bound, without grouping', () => {
+      const minimum = validations.minValue(
+        1990,
+        createMockContext(),
+        german(),
+      )({});
+      expect(z.globalRegistry.get(minimum)?.hint).toContain('1990');
+    });
+  });
+
   describe('minValue', () => {
     it('should reject numbers less than min', () => {
       const validator = validations.minValue(10, createMockContext())({});
@@ -1873,6 +1919,29 @@ describe('Validation Functions', () => {
           'Enter a valid email address.',
         );
       }
+    });
+
+    // The answer is stored as it is checked: one with spaces around it is
+    // not an email address to protocol validation, an export or the Unique
+    // value rule. An email field leaves the spaces out before it is stored.
+    it('email refuses an address with spaces before or after it, as it would be stored', () => {
+      const validator = validations.email()();
+      expect(validator.safeParse('someone@example.com').success).toBe(true);
+      expect(validator.safeParse('someone@example.com ').success).toBe(false);
+      expect(validator.safeParse(' someone@example.com').success).toBe(false);
+      expect(validator.safeParse('some one@example.com').success).toBe(false);
+    });
+
+    it('applies no email rule and promises none when email is false', async () => {
+      // `email={false}` is how a field without the rule says so, as
+      // `required={false}` is; the address check and its hint stay away.
+      const validator = validations.email(false)();
+      expect(validator.safeParse('not-an-address').success).toBe(true);
+      expect(z.globalRegistry.get(validator)?.hint).toBeUndefined();
+
+      const validate = makeValidationFunction({ email: false });
+      const result = await validate({}).safeParseAsync('not-an-address');
+      expect(result.success).toBe(true);
     });
 
     it('leaves an unanswered required numeric field with exactly one error', async () => {

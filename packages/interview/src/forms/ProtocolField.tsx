@@ -7,6 +7,7 @@ import { useFieldValueFormat } from '@codaco/fresco-ui/form/ContentLocale';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import type {
   FieldValue,
+  ValidationPropsCatalogue,
   ValidFieldComponent,
 } from '@codaco/fresco-ui/form/Field/types';
 import BooleanField from '@codaco/fresco-ui/form/fields/Boolean';
@@ -39,10 +40,7 @@ import {
   useResolveLocalizedString,
 } from '../localization/ProtocolLocalizationProvider';
 import { buildDatePickerBoundProps } from './buildDatePickerBoundProps';
-import {
-  buildFieldValidationProps,
-  type FieldValidationProps,
-} from './buildFieldValidationProps';
+import { buildFieldValidationProps } from './buildFieldValidationProps';
 import { resolveRenderedControl } from './resolveRenderedControl';
 
 const fieldTypeMap: Record<ComponentType, ValidFieldComponent> = {
@@ -118,7 +116,37 @@ type ControlProps = {
   anchor?: string;
   before?: number;
   after?: number;
-} & FieldValidationProps;
+  step?: number;
+} & Partial<ValidationPropsCatalogue>;
+
+/** How many digits `value` has after its decimal point. */
+const decimalPlaces = (value: number): number => {
+  const [digits = '', exponent = '0'] = Math.abs(value).toString().split('e');
+  const fraction = digits.split('.')[1] ?? '';
+  return Math.max(fraction.length - Number(exponent), 0);
+};
+
+/**
+ * What a number control's steppers move the answer by, from 0, where its
+ * minimum or maximum is a decimal: the largest power of ten that each bound
+ * is a multiple of, so that every bound, and the answers between them, can
+ * be stepped to. Undefined where both are whole numbers, or absent: the
+ * steppers then move by one.
+ */
+const numberStepFor = (
+  validation: Readonly<Record<string, unknown>> | undefined,
+): number | undefined => {
+  const places = Math.max(
+    0,
+    ...[validation?.minValue, validation?.maxValue]
+      .filter(
+        (bound): bound is number =>
+          typeof bound === 'number' && Number.isFinite(bound),
+      )
+      .map(decimalPlaces),
+  );
+  return places === 0 ? undefined : Number(`1e-${places}`);
+};
 
 /**
  * The control a protocol field renders, with its parameters and validation
@@ -172,8 +200,16 @@ function useProtocolFieldControl(field: ProtocolFieldDefinition): Readonly<{
     }
   }
 
-  if (field.type === 'number') props.type = 'number';
+  if (field.type === 'number') {
+    props.type = 'number';
+    const step = numberStepFor(field.validation);
+    if (step !== undefined) props.step = step;
+  }
   if (field.type === 'scalar') props.type = 'range';
+  // An answer that has to be an email address is typed in an email field:
+  // a tablet shows its email keyboard, and the browser leaves out the spaces
+  // that a paste or a keyboard suggestion adds around the address.
+  if (component === 'Text' && props.email === true) props.type = 'email';
 
   if (component === 'VisualAnalogScale' && field.parameters) {
     const { minLabel, maxLabel } = field.parameters;
@@ -316,25 +352,32 @@ export function ProtocolFieldControl({
     [showValidationHints, field, validationContext, intl, valueLocale],
   );
 
+  // Laid out as the interview's field lays out its hint and control
+  // (`BaseField`): in plain blocks, so that a control takes its own size. A
+  // flex column would stretch a Toggle's switch across the whole width.
   return (
-    <div className="flex flex-col gap-2" data-protocol-field-control="">
+    <div data-protocol-field-control="">
       {validationSummary !== undefined && (
-        <Hint id={hintId} validationSummary={validationSummary} />
+        <div className="mb-2">
+          <Hint id={hintId} validationSummary={validationSummary} />
+        </div>
       )}
-      {createElement(component, {
-        ...filterValidationProps(controlProps),
-        id,
-        'name': field.variable,
-        value,
-        'onChange': setValue,
-        disabled,
-        readOnly,
-        'aria-required': required,
-        ...(labelledBy !== undefined && { 'aria-labelledby': labelledBy }),
-        ...(validationSummary !== undefined && {
-          'aria-describedby': hintId,
-        }),
-      })}
+      <div>
+        {createElement(component, {
+          ...filterValidationProps(controlProps),
+          id,
+          'name': field.variable,
+          value,
+          'onChange': setValue,
+          disabled,
+          readOnly,
+          'aria-required': required,
+          ...(labelledBy !== undefined && { 'aria-labelledby': labelledBy }),
+          ...(validationSummary !== undefined && {
+            'aria-describedby': hintId,
+          }),
+        })}
+      </div>
     </div>
   );
 }

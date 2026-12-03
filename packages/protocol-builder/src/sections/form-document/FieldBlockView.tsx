@@ -1,6 +1,5 @@
 import {
   type FocusEvent,
-  type MouseEvent,
   type RefObject,
   useEffect,
   useId,
@@ -16,7 +15,6 @@ import {
   BlockDeleteButton,
   type RichTextFieldBlockViewProps,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
-import { isEventFromOwnSubtree } from '@codaco/fresco-ui/PortalContainer';
 import { Skeleton } from '@codaco/fresco-ui/Skeleton';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { LocalizedString, Variable } from '@codaco/protocol-validation';
@@ -90,19 +88,22 @@ function useFieldBlock(
   // What the attribute list opens under: the "Choose an attribute" pill.
   const pill = useRef<HTMLButtonElement>(null);
 
-  const openPicker = () => {
+  const pickAttribute = (revealing: boolean) => {
     const anchor = pill.current ?? element();
     if (anchor === null || !editable) return;
     environment.openPicker({
       fieldId,
       anchor,
       ...(missing && { repair: true }),
+      ...(revealing && { revealing: true }),
     });
   };
+  // From the pill, or a click in the block: wherever the field stands now.
+  const openPicker = () => pickAttribute(false);
 
   // The picker finishes the block it was opened for through these.
   const latest = useLatest({
-    openPicker,
+    pickAttribute,
     update,
     remove,
     select,
@@ -124,7 +125,7 @@ function useFieldBlock(
         control: () => latest().component,
         showControlRefusal: (message) => latest().showControlRefusal(message),
         element: () => latest().element(),
-        openPicker: () => latest().openPicker(),
+        openPicker: () => latest().pickAttribute(true),
       }),
     [fieldId, latest, registerBlock],
   );
@@ -143,9 +144,12 @@ function useFieldBlock(
  * The attribute's pill, at the start of the block's actions row. For a field
  * that needs an attribute (`needsAttribute`), a "Choose an attribute" (or
  * deleted attribute) button that opens the attribute list under it, which
- * Enter on the selected field presses. For a field with an attribute, a
- * button that opens the field's settings (`openSettings`), kept out of the
- * Tab order: the settings button beside it is the keyboard's way there. Both
+ * Enter on the selected field presses. It is a Tab stop only while the
+ * field's actions are shown (`reachable`), as its settings and delete buttons
+ * are: the row is drawn on every field, and Tab from text anywhere in the
+ * form would otherwise stop at it. For a field with an attribute, a button
+ * that opens the field's settings (`openSettings`), kept out of the Tab
+ * order: the settings button beside it is the keyboard's way there. Both
  * show at once that they can be clicked, as the pointer reaches them.
  */
 function FieldPill({
@@ -157,6 +161,7 @@ function FieldPill({
   openPicker,
   picking,
   pill,
+  reachable,
   openSettings,
 }: Readonly<{
   variable: Readonly<Variable> | undefined;
@@ -168,6 +173,8 @@ function FieldPill({
   /** The attribute list is open for this field. */
   picking: boolean;
   pill: RefObject<HTMLButtonElement | null>;
+  /** The field's actions are shown: the pill is then a Tab stop. */
+  reachable: boolean;
   /** Opens the field's settings; absent where the field has none. */
   openSettings: (() => void) | undefined;
 }>) {
@@ -179,6 +186,7 @@ function FieldPill({
         type="button"
         contentEditable={false}
         disabled={!editable}
+        tabIndex={reachable ? 0 : -1}
         onClick={openPicker}
         aria-haspopup="dialog"
         aria-expanded={picking}
@@ -307,22 +315,37 @@ function FieldControlPreview({
 }
 
 /**
- * Whether a click reached the block as its own: made inside the block, and
- * outside its question and hint and outside a control drawn in it. A click
- * in the field's settings, or in a dialog opened from them, is not inside the
- * block, although React passes it through the block: selecting the field
- * then would take focus from the dialog to the form behind it.
+ * Calls `onClick` for a click in the block's box (`element`, the element that
+ * the editor draws round the view) outside its question and hint and outside
+ * a control drawn in it. The box's padding belongs to that element and not
+ * to the view, so the click is heard on the box itself, and a click on the
+ * padding counts as well as a click on the view's own rows. It is heard on
+ * the page's elements rather than through React: a click in the field's
+ * settings, or in a dialog opened from them, is not inside the box, although
+ * React passes it through the block, and selecting the field then would take
+ * focus from the dialog to the form behind it.
  */
-const isBlockClick = (event: MouseEvent<HTMLDivElement>): boolean => {
-  const { target } = event;
-  return (
-    isEventFromOwnSubtree(event) &&
-    !(
-      target instanceof Element &&
-      target.closest('[data-field-text], button, a, input') !== null
-    )
-  );
-};
+function useBlockBoxClick(
+  element: () => HTMLElement | null,
+  onClick: () => void,
+) {
+  const latest = useLatest({ element, onClick });
+  useEffect(() => {
+    const box = latest().element();
+    if (box === null) return undefined;
+    const listener = (event: globalThis.MouseEvent) => {
+      const { target } = event;
+      if (
+        target instanceof Element &&
+        target.closest('[data-field-text], button, a, input') === null
+      ) {
+        latest().onClick();
+      }
+    };
+    box.addEventListener('click', listener);
+    return () => box.removeEventListener('click', listener);
+  }, [latest]);
+}
 
 /**
  * A field of a form in a stage editor, drawn as the participant meets it:
@@ -429,22 +452,20 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
 
   // A click anywhere in the block outside its question, its hint and its
   // control selects the field, as a click on a file's block does. A field
-  // without an attribute opens its attribute list instead.
-  const selectFromClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (!editable || !isBlockClick(event)) return;
+  // without an attribute opens its attribute list instead. The keyboard
+  // reaches the same field by Escape from its question, and Enter on the
+  // selected field: this only adds the pointer's way.
+  useBlockBoxClick(props.element, () => {
+    if (!editable) return;
     if (needsAttribute) openPicker();
     else select();
-  };
+  });
 
   return (
-    // The keyboard reaches the same field by Escape from its question, and
-    // Enter on the selected field: this only adds the pointer's way.
-    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
       data-field-required={isRequired(variable) || undefined}
       data-field-block={fieldId}
       data-field-invalid={invalid || undefined}
-      onClick={selectFromClick}
       {...(answersForFields && {
         ...stage.fieldsIssue?.seam,
         onFocus: takeFocus,
@@ -470,6 +491,7 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
           openPicker={openPicker}
           picking={picking}
           pill={pill}
+          reachable={showsActions}
           openSettings={
             editable && hasSettings
               ? () => {
@@ -539,27 +561,28 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
  * has no attribute yet opens the list of the form's fields.
  */
 export function TranslationFieldBlockView(props: RichTextFieldBlockViewProps) {
-  const { attributes, editable, select } = props;
+  const { attributes, selected, hovered, editable, active, select } = props;
   const environment = useFormDocumentEnvironment();
   const { fieldId } = attributes;
   const { variable, indeterminate, missing, openPicker, pill, picking } =
     useFieldBlock(props);
+  // The pill is a Tab stop while the pointer is over the field, or while it
+  // is selected and being worked on, as in the stage editor.
+  const showsActions = editable && (hovered || (selected && active));
 
   const entry = environment.fields.find((field) => field.id === fieldId);
-  const selectFromClick = (event: MouseEvent<HTMLDivElement>) => {
-    if (!editable || !isBlockClick(event)) return;
+  // The keyboard selects the field with the arrow keys: this only adds the
+  // pointer's way.
+  useBlockBoxClick(props.element, () => {
+    if (!editable) return;
     if (indeterminate) openPicker();
     else select();
-  };
+  });
 
   return (
-    // The keyboard selects the field with the arrow keys: this only adds the
-    // pointer's way.
-    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
       data-field-required={isRequired(variable) || undefined}
       data-field-block={fieldId}
-      onClick={selectFromClick}
     >
       <div
         contentEditable={false}
@@ -575,6 +598,7 @@ export function TranslationFieldBlockView(props: RichTextFieldBlockViewProps) {
           openPicker={openPicker}
           picking={picking}
           pill={pill}
+          reachable={showsActions}
           openSettings={undefined}
         />
       </div>

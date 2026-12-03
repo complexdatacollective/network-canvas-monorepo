@@ -51,6 +51,7 @@ import { delegatedValidationContradictions } from './validationContradictions.ts
 import {
   distinctOptionValues,
   MAX_TEXT_DRAW_LENGTH,
+  textFormatDrawFor,
   valueSpaceSize,
 } from './valueSpace.ts';
 
@@ -636,6 +637,7 @@ function analyseEntity(
   const { order, membersOf, groupOf, cycles } = resolveGenerationOrder(entity);
   const groups = intersectGroupConstraints(entity, membersOf);
   const uniqueReported = new Set<string>();
+  const formatReported = new Set<string>();
   const fixedReported = new Set<string>();
   // Groups an earlier check has already refused. The complete search below
   // skips components touching them: re-proving a contradiction that already
@@ -805,6 +807,41 @@ function analyseEntity(
         `minLength ${constraints.minLength} exceeds the ${MAX_TEXT_DRAW_LENGTH} characters a generated value can hold`,
         'textGenerationLimit',
       );
+    }
+
+    // An email address or a pattern is drawn from the strings that the rules
+    // accept, judged against the rules of the whole group that shares the
+    // value. Where the draw finds none, every seed would leave the answer
+    // empty or wrong, so the protocol is refused here instead. A group that an
+    // earlier check refused (a maximum length shorter than any email address,
+    // a minimum length past the cap) is not reported again.
+    const formatGroup = groupOf.get(id) ?? id;
+    if (
+      variable.entry.type === 'text' &&
+      !implicated.has(formatGroup) &&
+      !formatReported.has(formatGroup)
+    ) {
+      const groupConstraints =
+        groups.get(formatGroup)?.constraints ?? constraints;
+      if (textFormatDrawFor(groupConstraints)?.kind === 'unsatisfiable') {
+        formatReported.add(formatGroup);
+        // The value space is empty for the same reason, which says nothing
+        // more about `unique`.
+        uniqueReported.add(formatGroup);
+        report(
+          membersOf.get(formatGroup) ?? [id],
+          [
+            ...(groupConstraints.email === true ? ['email'] : []),
+            ...((groupConstraints.patterns?.length ?? 0) > 0
+              ? ['pattern']
+              : []),
+            ...(groupConstraints.minLength !== undefined ? ['minLength'] : []),
+            ...(groupConstraints.maxLength !== undefined ? ['maxLength'] : []),
+          ],
+          'no text that these rules accept was found: the pattern matches no answer of a permitted length that also meets the other rules',
+          'textFormatUnmatched',
+        );
+      }
     }
 
     // Schema R1 prevents this in validated protocols; hand-built codebooks still need the guard.

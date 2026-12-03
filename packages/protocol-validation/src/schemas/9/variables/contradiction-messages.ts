@@ -26,6 +26,13 @@ export const validationContradictionMessages = defineMessages({
     description:
       'Repair guidance for a validation contradiction. variables is a locale-formatted list of unchanged researcher-authored attribute names.',
   },
+  maxLengthBelowEmail: {
+    id: 'protocolValidation.contradiction.maxLengthBelowEmail',
+    defaultMessage:
+      'The maximum length for {variables} is too short for an email address. Raise the maximum length, or remove the email address rule.',
+    description:
+      'Repair guidance for a validation contradiction: the text answer must be an email address, but its maximum length is shorter than the shortest email address. variables is a locale-formatted list of unchanged researcher-authored attribute names.',
+  },
   minSelectedExceedsOptions: {
     id: 'protocolValidation.contradiction.minSelectedExceedsOptions',
     defaultMessage:
@@ -102,7 +109,9 @@ export const contradictionSentence = (
   contradiction: Pick<ValidationContradiction, 'class'>,
   names: readonly string[],
 ): string =>
+  // A function, so that a `$` in a name is put in as it is written and not
+  // read as a replacement pattern.
   validationContradictionMessages[contradiction.class].defaultMessage.replace(
     '{variables}',
-    englishList.format(names),
+    () => englishList.format(names),
   );

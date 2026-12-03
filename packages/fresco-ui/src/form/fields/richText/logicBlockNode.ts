@@ -1,36 +1,20 @@
-'use client';
-
-import {
-  type AnyExtension,
-  type Command,
-  type Editor,
-  type JSONContent,
-  mergeAttributes,
-  Node as TiptapNode,
-} from '@tiptap/core';
+import type { Command, Editor, JSONContent } from '@tiptap/core';
 import { type Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
-import { Decoration, DecorationSet } from '@tiptap/pm/view';
-import {
-  NodeViewContent,
-  NodeViewWrapper,
-  ReactNodeViewRenderer,
-  type ReactNodeViewProps,
-} from '@tiptap/react';
-import {
-  type ComponentType,
-  createContext,
-  type ReactNode,
-  useContext,
-  useRef,
-} from 'react';
+import { NodeSelection } from '@tiptap/pm/state';
+import type { ComponentType, ReactNode } from 'react';
 
 import { insertBlockCommand } from './allowedHere';
 import { FIELD_BLOCK_NODE } from './fieldBlockNode';
-import { recordInsertion, takeBackInsertion } from './insertionTakeBack';
-import { PLACEHOLDER_CLASSES } from './placeholderClasses';
+import { recordInsertion } from './insertionTakeBack';
 import { revealInserted } from './revealInserted';
-import { SECTION_GROUP } from './sectionBlocks';
+
+/*
+ * Logic blocks as the document holds them, and the commands that change
+ * them. The node views that draw them are in `logicBlockViews`, the context
+ * they read in `logicBlocksContext`, and the editor extension in
+ * `logicBlockExtension`: a module that draws React components exports
+ * nothing else, so that React Fast Refresh can update it in place.
+ */
 
 export const LOGIC_BLOCK_NODE = 'logicBlock';
 export const LOGIC_BRANCH_NODE = 'logicBranch';
@@ -140,65 +124,30 @@ export type RichTextLogicBlocks = Readonly<{
   emptyBranchText: string;
 }>;
 
-/** What a logic block's views are told of the field around them. */
-type LogicBlocksField = Readonly<{
-  blocks: RichTextLogicBlocks | null;
-  editable: boolean;
-  active: boolean;
-}>;
-
-export const LogicBlocksContext = createContext<LogicBlocksField>({
-  blocks: null,
-  editable: true,
-  active: false,
-});
-
 /** Where the extensions read their consumer from (see `InlineValuesSource`). */
 export type LogicBlocksSource = Readonly<{
   current: () => RichTextLogicBlocks | undefined;
 }>;
 
-const META_ATTRIBUTE = 'data-meta';
-
-const parseMeta = (element: HTMLElement): unknown => {
-  const written = element.getAttribute(META_ATTRIBUTE);
-  if (written === null || written === '') return null;
-  try {
-    const meta: unknown = JSON.parse(written);
-    return meta;
-  } catch {
-    return null;
-  }
-};
-
-const metaAttribute = {
-  default: null,
-  parseHTML: parseMeta,
-  renderHTML: (attributes: Record<string, unknown>) =>
-    attributes.meta === null || attributes.meta === undefined
-      ? {}
-      : { [META_ATTRIBUTE]: JSON.stringify(attributes.meta) },
-};
-
-const branchOf = (node: ProseMirrorNode): RichTextLogicBranch => ({
+export const branchOf = (node: ProseMirrorNode): RichTextLogicBranch => ({
   key: typeof node.attrs.key === 'string' ? node.attrs.key : '',
   meta: node.attrs.meta as unknown,
 });
 
-const branchesOf = (node: ProseMirrorNode): RichTextLogicBranch[] => {
+export const branchesOf = (node: ProseMirrorNode): RichTextLogicBranch[] => {
   const branches: RichTextLogicBranch[] = [];
   node.forEach((child) => branches.push(branchOf(child)));
   return branches;
 };
 
 /** Whether a branch shows nothing: one empty paragraph. */
-const isEmptyBranch = (node: ProseMirrorNode): boolean =>
+export const isEmptyBranch = (node: ProseMirrorNode): boolean =>
   node.childCount === 1 &&
   node.firstChild?.type.name === 'paragraph' &&
   node.firstChild.content.size === 0;
 
 /** The keys of the branches of `block` that show something. */
-const branchesWithContent = (block: ProseMirrorNode): string[] => {
+export const branchesWithContent = (block: ProseMirrorNode): string[] => {
   const keys: string[] = [];
   block.forEach((branch) => {
     if (!isEmptyBranch(branch)) keys.push(branchOf(branch).key);
@@ -322,7 +271,7 @@ const fieldIdsIn = (node: ProseMirrorNode): string[] => {
   return ids;
 };
 
-const NO_FIELD_SCOPE: RichTextLogicBlockFieldScope = {
+export const NO_FIELD_SCOPE: RichTextLogicBlockFieldScope = {
   inside: [],
   otherVersions: [],
   outside: [],
@@ -356,249 +305,4 @@ export const logicBlockFieldScope = (
     otherVersions,
     outside: fieldIdsIn(doc).filter((id) => !seen.has(id)),
   };
-};
-
-function LogicBlockView({
-  node,
-  selected,
-  editor,
-  getPos,
-  deleteNode,
-}: ReactNodeViewProps) {
-  const { blocks, editable, active } = useContext(LogicBlocksContext);
-  const frame = useRef<HTMLElement>(null);
-  const content = <NodeViewContent data-logic-branches="" />;
-  return (
-    <NodeViewWrapper
-      ref={frame}
-      data-logic-block-view=""
-      data-selected={selected || undefined}
-      // A box of its own, with the smaller corners of a boxed block. Its
-      // frame and handle are drawn over the page (see `BlockFrameLayer`).
-      className="border-info/40 relative rounded-sm border-2"
-    >
-      {/*
-        Clips what the consumer draws (a header's background, say) to the
-        block's rounded corners, inside its border.
-      */}
-      <div className="overflow-clip rounded-[calc(var(--radius-sm)-2px)]">
-        {blocks === null ? (
-          content
-        ) : (
-          <blocks.View
-            meta={node.attrs.meta as unknown}
-            branches={branchesOf(node)}
-            content={content}
-            selected={selected}
-            editable={editable}
-            active={active}
-            update={(meta, branches) => {
-              const position = getPos();
-              if (!editable || position === undefined) return;
-              setLogicBlock(editor, position, meta, branches);
-            }}
-            remove={() => {
-              if (!editable) return;
-              deleteNode();
-              editor.view.focus();
-            }}
-            takeBack={() => {
-              if (!editable) return;
-              const position = getPos();
-              if (
-                position !== undefined &&
-                takeBackInsertion(editor, position)
-              ) {
-                return;
-              }
-              deleteNode();
-              editor.view.focus();
-            }}
-            select={() => {
-              const position = getPos();
-              if (position === undefined) return;
-              editor.chain().focus().setNodeSelection(position).run();
-            }}
-            selectKeepingFocus={() => {
-              const position = getPos();
-              if (position === undefined) return;
-              editor.commands.setNodeSelection(position);
-            }}
-            element={() => frame.current}
-            fieldScope={() => {
-              const position = getPos();
-              return position === undefined
-                ? NO_FIELD_SCOPE
-                : logicBlockFieldScope(editor.state.doc, position);
-            }}
-            branchesWithContent={() => {
-              const position = getPos();
-              const block =
-                position === undefined
-                  ? null
-                  : editor.state.doc.nodeAt(position);
-              return block === null ? [] : branchesWithContent(block);
-            }}
-          />
-        )}
-      </div>
-    </NodeViewWrapper>
-  );
-}
-
-function LogicBranchView({ node, editor, getPos }: ReactNodeViewProps) {
-  const { blocks, editable } = useContext(LogicBlocksContext);
-  const position = getPos();
-  const $branch =
-    position === undefined ? null : editor.state.doc.resolve(position);
-  const block = $branch?.parent;
-  const empty = isEmptyBranch(node);
-  return (
-    <NodeViewWrapper
-      data-logic-branch-view=""
-      data-key={branchOf(node).key}
-      data-empty={empty || undefined}
-      className="px-4 pt-3 last:pb-4"
-    >
-      {blocks !== null && (
-        <div contentEditable={false} className="mb-1.5 select-none">
-          <blocks.BranchLabel
-            blockMeta={block?.attrs.meta as unknown}
-            branch={branchOf(node)}
-            index={$branch?.index() ?? 0}
-            empty={empty}
-            editable={editable}
-          />
-        </div>
-      )}
-      {/*
-        What the branch shows is written in a box of its own, as wide as the
-        block, under its label. The box is not a block: it has no handle and
-        is not moved. It starts with a gutter for the drag handles of the
-        blocks in it, 40px before them (see `BlockFrameLayer`). An empty
-        branch holds none: its one empty line says that nothing is shown.
-      */}
-      <NodeViewContent
-        data-logic-branch-content=""
-        className="bg-input rounded-sm border border-current/15 py-2 ps-12 pe-4"
-      />
-    </NodeViewWrapper>
-  );
-}
-
-const EMPTY_BRANCHES = new PluginKey('logicBlockEmptyBranches');
-
-/**
- * Logic blocks and their branches, drawn by the consumer's views
- * (`RichTextLogicBlocks`). A block is moved by its handle (see
- * `BlockFrameLayer`) or with Mod-Shift-ArrowUp and Mod-Shift-ArrowDown
- * (`DocumentBlocks`), and copied and pasted whole,
- * between editors too: its logic travels as data attributes. A branch that
- * shows nothing says so (`emptyBranchText`).
- */
-export const createLogicBlockNodes = (
-  source: LogicBlocksSource,
-): AnyExtension[] => {
-  const LogicBranch = TiptapNode.create({
-    name: LOGIC_BRANCH_NODE,
-    content: `(block | ${SECTION_GROUP})+`,
-    isolating: true,
-    defining: true,
-    selectable: false,
-
-    addAttributes() {
-      return {
-        key: {
-          default: '',
-          parseHTML: (element) => element.getAttribute('data-key') ?? '',
-          renderHTML: (attributes) => ({ 'data-key': attributes.key }),
-        },
-        meta: metaAttribute,
-      };
-    },
-
-    parseHTML() {
-      return [{ tag: 'div[data-logic-branch]', priority: 60 }];
-    },
-
-    renderHTML({ HTMLAttributes }) {
-      return [
-        'div',
-        mergeAttributes({ 'data-logic-branch': '' }, HTMLAttributes),
-        0,
-      ];
-    },
-
-    addNodeView() {
-      return ReactNodeViewRenderer(LogicBranchView);
-    },
-  });
-
-  const LogicBlock = TiptapNode.create({
-    name: LOGIC_BLOCK_NODE,
-    group: SECTION_GROUP,
-    content: `${LOGIC_BRANCH_NODE}+`,
-    isolating: true,
-    selectable: true,
-    // Moved by the handle its frame shows (see `BlockFrameLayer`).
-    draggable: false,
-
-    addAttributes() {
-      return { meta: metaAttribute };
-    },
-
-    parseHTML() {
-      return [{ tag: 'div[data-logic-block]', priority: 60 }];
-    },
-
-    renderHTML({ HTMLAttributes }) {
-      return [
-        'div',
-        mergeAttributes({ 'data-logic-block': '' }, HTMLAttributes),
-        0,
-      ];
-    },
-
-    addProseMirrorPlugins() {
-      return [
-        new Plugin({
-          key: EMPTY_BRANCHES,
-          props: {
-            decorations: (state) => {
-              const text = source.current()?.emptyBranchText;
-              if (text === undefined || text === '') return DecorationSet.empty;
-              const decorations: Decoration[] = [];
-              state.doc.descendants((node, position) => {
-                if (node.type.name !== LOGIC_BRANCH_NODE) return true;
-                if (isEmptyBranch(node)) {
-                  const start = position + 1;
-                  decorations.push(
-                    Decoration.node(start, start + 2, {
-                      'data-placeholder': text,
-                      'class': PLACEHOLDER_CLASSES,
-                    }),
-                  );
-                  return false;
-                }
-                return true;
-              });
-              return DecorationSet.create(state.doc, decorations);
-            },
-          },
-        }),
-      ];
-    },
-
-    addNodeView() {
-      // Space below it unless it is the last block, as a paragraph has. On
-      // the element that stands among the document's other blocks (as a
-      // field block's is). The interview draws no block: what it shows is
-      // spaced by its own blocks.
-      return ReactNodeViewRenderer(LogicBlockView, {
-        className: 'not-last:mb-[1em]',
-      });
-    },
-  });
-
-  return [LogicBlock, LogicBranch];
 };

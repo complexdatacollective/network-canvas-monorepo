@@ -7,12 +7,13 @@ import {
 } from '@codaco/shared-consts';
 
 import { isIsoDate, isValidDateAtResolution } from './date-resolution.ts';
-import type { ValidationName } from './validation.ts';
+import { SHORTEST_EMAIL_ADDRESS, type ValidationName } from './validation.ts';
 
 type UnknownRecord = Record<string, unknown>;
 
 export type ContradictionClass =
   | 'invertedBounds'
+  | 'maxLengthBelowEmail'
   | 'minSelectedExceedsOptions'
   | 'conflictingReferencePair'
   | 'strictComparatorCycle'
@@ -155,6 +156,32 @@ function localContradictions(
           strips: [{ variableId: id, rule: zeroMaximum.max }],
         });
       }
+    }
+    // An email address is never shorter than SHORTEST_EMAIL_ADDRESS, so a
+    // maximum length below it leaves the email rule no answer to accept, as an
+    // inverted pair of bounds leaves none.
+    //
+    // This and the same shortest length across a `sameAs` group (`intervalOf`)
+    // are the combinations of the text format rules with the length rules
+    // that are decided here. An email address can be as long as any minimum
+    // length asks, so `minLength` never contradicts `email`. Whether a
+    // `pattern` matches any answer of a permitted length, or any email address,
+    // depends on the regular expression: lookarounds and backreferences put
+    // that beyond a check this analyser can make with certainty, and a
+    // contradiction reported here refuses the protocol, so a pattern is left to
+    // the interview's own validators.
+    const maxLength = numberRule(variable, 'maxLength');
+    if (
+      validationOf(variable).email === true &&
+      maxLength !== undefined &&
+      maxLength < SHORTEST_EMAIL_ADDRESS.length
+    ) {
+      found.push({
+        class: 'maxLengthBelowEmail',
+        message: `Attribute "${name}": maxLength (${maxLength}) is shorter than any email address (${SHORTEST_EMAIL_ADDRESS.length} characters)`,
+        variableIds: [id],
+        strips: [{ variableId: id, rule: 'maxLength' }],
+      });
     }
     const minSelected = numberRule(variable, 'minSelected');
     const options = optionValues(variable)?.size;
@@ -1558,12 +1585,21 @@ const intervalOf = (variable: unknown): Interval | undefined => {
         max: numberRule(variable, 'maxValue'),
         origin: 'fixed',
       };
-    case 'text':
+    case 'text': {
+      // An email address is never shorter than SHORTEST_EMAIL_ADDRESS, so the
+      // `email` rule asks for that length at least, as `minLength` does: an
+      // attribute held equal to one with a shorter maximum length leaves no
+      // answer that both accept.
+      const minLength = numberRule(variable, 'minLength');
+      const email = validationOf(variable).email === true;
       return {
-        min: numberRule(variable, 'minLength'),
+        min: email
+          ? Math.max(minLength ?? 0, SHORTEST_EMAIL_ADDRESS.length)
+          : minLength,
         max: numberRule(variable, 'maxLength'),
         origin: 'fixed',
       };
+    }
     case 'categorical':
       return {
         min: numberRule(variable, 'minSelected'),

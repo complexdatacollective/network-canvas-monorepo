@@ -75,15 +75,6 @@ const isPatternRule = (value: unknown): value is PatternRule =>
   isLocalizedString(value.errorMessage);
 
 /**
- * The Field validation props a protocol field takes: the catalogue Field
- * documents, and `email`, which fresco-ui validates (its `email` rule) but
- * which the catalogue does not list.
- */
-export type FieldValidationProps = Partial<ValidationPropsCatalogue> & {
-  email?: boolean;
-};
-
-/**
  * The words a field shows the participant, in the language of the interview.
  * The protocol's own sentences (a pattern rule's hint and error) are
  * translatable strings, so the caller, which knows the language, resolves
@@ -99,8 +90,8 @@ export type ResolveFieldText = (text: LocalizedString) => string;
 export function buildFieldValidationProps(
   field: ValidatedField,
   resolveText: ResolveFieldText,
-): FieldValidationProps {
-  const props: FieldValidationProps = {};
+): Partial<ValidationPropsCatalogue> {
+  const props: Partial<ValidationPropsCatalogue> = {};
   const validation = field.validation;
   if (!validation) return props;
 

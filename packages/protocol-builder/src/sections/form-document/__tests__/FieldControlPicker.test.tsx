@@ -122,6 +122,16 @@ const ANSWERS = [
   { label: { 'en-US': 'Not flagged' }, value: false },
 ];
 
+const FEELING_ATTRIBUTE = {
+  name: 'feeling',
+  type: 'scalar',
+  component: 'VisualAnalogScale',
+  parameters: {
+    minLabel: { 'en-US': 'Not close' },
+    maxLabel: { 'en-US': 'Very close' },
+  },
+};
+
 /** The attributes a test can put on the form, beyond the fixture's own. */
 const MORE_ATTRIBUTES = {
   [BIRTH]: {
@@ -130,15 +140,7 @@ const MORE_ATTRIBUTES = {
     component: 'DatePicker',
     parameters: { type: 'full' },
   },
-  [FEELING]: {
-    name: 'feeling',
-    type: 'scalar',
-    component: 'VisualAnalogScale',
-    parameters: {
-      minLabel: { 'en-US': 'Not close' },
-      maxLabel: { 'en-US': 'Very close' },
-    },
-  },
+  [FEELING]: FEELING_ATTRIBUTE,
 };
 
 const variableIn = (
@@ -339,6 +341,51 @@ describe('the input control popup of a field with an attribute', () => {
     expect(variableIn(harness.editorCodebook(), FEELING).parameters).toEqual({
       minLabel: { 'en-US': 'Not close at all' },
       maxLabel: { 'en-US': 'Very close' },
+    });
+  });
+
+  it('shows a collaborator’s change to a scale label made while it is open, and keeps it when the other label is edited', async () => {
+    const { harness, editor } = await openForm([
+      {
+        id: FEELING_FIELD,
+        variable: FEELING,
+        prompt: { 'en-US': 'How close are you?' },
+      },
+    ]);
+    const popup = await openControlPopup(harness, editor, FEELING_FIELD);
+    await popup.findByRole('textbox', { name: 'Minimum label' });
+
+    reviseAttributes(harness, {
+      [FEELING]: {
+        ...FEELING_ATTRIBUTE,
+        parameters: {
+          ...FEELING_ATTRIBUTE.parameters,
+          maxLabel: { 'en-US': 'Closest of all' },
+        },
+      },
+    });
+    await waitFor(() =>
+      expect(
+        popup.getByRole('textbox', { name: 'Maximum label' }),
+      ).toHaveTextContent('Closest of all'),
+    );
+
+    const minimum = popup.getByRole('textbox', { name: 'Minimum label' });
+    await harness.user.clear(minimum);
+    await harness.user.type(minimum, 'Not close at all');
+    await waitFor(() =>
+      expect(variableIn(harness.editorCodebook(), FEELING).parameters).toEqual({
+        minLabel: { 'en-US': 'Not close at all' },
+        maxLabel: { 'en-US': 'Closest of all' },
+      }),
+    );
+    // Its own write does not seed it again: the label keeps focus.
+    expect(minimum).toHaveFocus();
+
+    await harness.submit();
+    expect(variableIn(harness.hostCodebook(), FEELING).parameters).toEqual({
+      minLabel: { 'en-US': 'Not close at all' },
+      maxLabel: { 'en-US': 'Closest of all' },
     });
   });
 

@@ -11,7 +11,7 @@ import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
 import {
   expectStageUntouched,
-  fieldTabTexts,
+  fieldActionsTexts,
   knowsDefinition,
   mountedAs,
   authorsDateSettingsFromField,
@@ -113,7 +113,7 @@ describe('the editor for a form about each relationship', () => {
   it('follows an attribute deleted elsewhere without echoing it back', async () => {
     const harness = renderStageEditor(openFixture());
     await formEditor();
-    expect(await fieldTabTexts(harness)).toContainEqual(
+    expect(await fieldActionsTexts()).toContainEqual(
       expect.stringContaining('edgeNotes'),
     );
 
@@ -145,9 +145,9 @@ describe('the editor for a form about each relationship', () => {
       },
     });
 
-    // Shown in the field's tab, with its settings button.
+    // Shown in the field's actions row, above its question.
     await waitFor(async () =>
-      expect(await fieldTabTexts(harness)).toContainEqual(
+      expect(await fieldActionsTexts()).toContainEqual(
         expect.stringContaining('Deleted attribute'),
       ),
     );

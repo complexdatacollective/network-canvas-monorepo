@@ -458,8 +458,12 @@ const migrationV7toV8 = createMigration({
 - The CategoricalBin "other" input and the NameGenerator quick-add field now honour the referenced attribute's configured validation. Both previously required a response locally, so migration adds \`required: true\` to every attribute they reference while preserving its other validation rules.
 - A form may no longer collect the same attribute twice. Two fields naming one attribute always shared a single answer — whichever the participant filled in last overwrote the other — so the repeat was never collecting anything of its own. Only the first field for each attribute is kept.
 `,
-  migrate: (doc, deps) => {
+  migrate: (doc, deps, targetVersion) => {
     const codebook = (doc as Record<string, unknown>).codebook;
+    // Schema 8 holds a number's minimum and maximum to whole numbers; from
+    // schema 9 they may be decimals. A migration that goes on to schema 9
+    // keeps a decimal bound.
+    const wholeValueBounds = targetVersion === 8;
 
     const transformed = traverseAndTransform(doc as Record<string, unknown>, [
       {
@@ -1507,13 +1511,16 @@ const migrationV7toV8 = createMigration({
         // stripped in the same pass.
         //
         // All six numeric bound rules — these four plus minValue/maxValue —
-        // carry `.int()` in v8 (validation.ts), but v7 is a `looseObject`
-        // that never enforced it, so a hand-authored fractional value (e.g.
-        // `minValue: 1.5`) survives untouched into v8 and fails schema
-        // validation on import. minValue/maxValue have no floor of their own
+        // carry `.int()` in v8, but v7 is a `looseObject` that never
+        // enforced it, so a hand-authored fractional value (e.g.
+        // `minValue: 1.5`) would fail schema validation on import. Schema 9
+        // takes a decimal minValue/maxValue (the interview has always
+        // compared a number's answer with them as decimals), so those two
+        // are kept whole only when the migration stops at schema 8
+        // (`wholeValueBounds`). minValue/maxValue have no floor of their own
         // (a number variable's range may be negative), so they run through
         // the same loop with an `undefined` floor: skip the below-floor
-        // check, keep the integer check.
+        // check.
         paths: [
           'codebook.node.*.variables',
           'codebook.edge.*.variables',
@@ -1534,9 +1541,10 @@ const migrationV7toV8 = createMigration({
             if (!validation) continue;
             for (const [rule, floor] of Object.entries(floors)) {
               const value = validation[rule];
+              const wholeOnly = floor !== undefined || wholeValueBounds;
               if (
                 typeof value === 'number' &&
-                (!Number.isInteger(value) ||
+                ((wholeOnly && !Number.isInteger(value)) ||
                   (floor !== undefined && value < floor))
               ) {
                 delete validation[rule];

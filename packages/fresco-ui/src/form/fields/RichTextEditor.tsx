@@ -172,14 +172,14 @@ import {
   type RichTextInsertTools,
   type RichTextVersionsInsert,
 } from './richText/insertTools';
+import { createLogicBlockNodes } from './richText/logicBlockExtension';
 import {
-  createLogicBlockNodes,
   insertLogicBlock,
   logicBlockInsertion,
-  LogicBlocksContext,
   type LogicBlocksSource,
   type RichTextLogicBlocks,
 } from './richText/logicBlockNode';
+import { LogicBlocksContext } from './richText/logicBlocksContext';
 import {
   asOneLine,
   oneLineContentOf,

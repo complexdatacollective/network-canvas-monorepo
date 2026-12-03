@@ -67,7 +67,7 @@ describe('VariableValidationEditor', () => {
     expect(
       screen.getByRole('spinbutton', { name: 'Minimum value' }),
     ).toHaveAccessibleDescription(
-      'Enter a value for "Minimum value", or switch the rule off.',
+      'Enter a value for "Minimum value", or uncheck the rule.',
     );
   });
 
@@ -306,6 +306,86 @@ describe('VariableValidationEditor', () => {
     ).toHaveAccessibleDescription('This is not a valid regular expression.');
   });
 
+  it('says, for a date collected by year, which dates the participant can choose without an earliest or a latest date', () => {
+    render(
+      <VariableValidationEditor
+        entity="node"
+        variableType="datetime"
+        currentVariableId="met"
+        allVariables={{
+          met: { name: 'Met', type: 'datetime', component: 'DatePicker' },
+        }}
+        value={{}}
+        onChange={() => undefined}
+        dateBounds={{
+          resolution: 'year',
+          min: undefined,
+          max: undefined,
+          issues: {},
+          onChange: () => undefined,
+        }}
+      />,
+    );
+
+    // Named as the participant's list, not "the list": the rules beside them
+    // are a list too.
+    expect(
+      screen.getByText(
+        'Without an earliest date, the list of years that the participant chooses from starts in 1920.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Without a latest date, the participant cannot choose a date after the date of the interview.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  // shared-consts `datePickerWindows` moves an end that is not set past the
+  // date set for the other end, where that date already lies past the
+  // default: the default is then not where the participant's list ends.
+  it.each([
+    {
+      bounds: { min: '2999', max: undefined },
+      shown:
+        'Without an earliest date, the list of years that the participant chooses from starts in 1920.',
+      hidden:
+        'Without a latest date, the participant cannot choose a date after the date of the interview.',
+    },
+    {
+      bounds: { min: undefined, max: '1900' },
+      shown:
+        'Without a latest date, the participant cannot choose a date after the date of the interview.',
+      hidden:
+        'Without an earliest date, the list of years that the participant chooses from starts in 1920.',
+    },
+  ])(
+    'says nothing of a default that the other date moves ($bounds.min to $bounds.max)',
+    ({ bounds, shown, hidden }) => {
+      render(
+        <VariableValidationEditor
+          entity="node"
+          variableType="datetime"
+          currentVariableId="met"
+          allVariables={{
+            met: { name: 'Met', type: 'datetime', component: 'DatePicker' },
+          }}
+          value={{}}
+          onChange={() => undefined}
+          dateBounds={{
+            resolution: 'year',
+            ...bounds,
+            issues: {},
+            onChange: () => undefined,
+          }}
+        />,
+      );
+
+      expect(screen.getByText(shown)).toBeInTheDocument();
+      expect(screen.queryByText(hidden)).not.toBeInTheDocument();
+    },
+  );
+
   it('draws the earliest and latest dates after Required, and hands each change to the host', async () => {
     const user = userEvent.setup();
     const onBound = vi.fn();
@@ -405,7 +485,7 @@ describe('VariableValidationEditor', () => {
     expect(
       screen.getByRole('spinbutton', { name: 'Minimum value' }),
     ).toHaveAccessibleDescription(
-      'Enter a value for "Minimum value", or switch the rule off.',
+      'Enter a value for "Minimum value", or uncheck the rule.',
     );
   });
 
@@ -429,14 +509,14 @@ describe('VariableValidationEditor', () => {
 
     const box = screen.getByRole('spinbutton', { name: 'Minimum value' });
     expect(box).not.toHaveAccessibleDescription(
-      'Enter a value for "Minimum value", or switch the rule off.',
+      'Enter a value for "Minimum value", or uncheck the rule.',
     );
 
     // Leaving the box empty is the act that reveals it.
     await user.click(box);
     await user.tab();
     expect(box).toHaveAccessibleDescription(
-      'Enter a value for "Minimum value", or switch the rule off.',
+      'Enter a value for "Minimum value", or uncheck the rule.',
     );
   });
 

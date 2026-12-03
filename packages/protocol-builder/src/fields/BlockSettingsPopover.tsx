@@ -26,10 +26,10 @@ import {
   COVERED_PROBE_PROPS,
   playerControlsIn,
   scrollerOf,
-  SETTINGS_COLLISIONS,
   SETTINGS_MARGIN,
   useSettingsPlacement,
 } from './assetBlocks/settingsPlacement.ts';
+import { KEPT_ON_ITS_SIDE } from './popupCollisions.ts';
 
 // The direction text runs in where an element sits: what the nearest `dir`
 // says, or what the browser worked out where that says `auto`.
@@ -270,7 +270,7 @@ export function BlockSettingsPopover({
         side={placement.side}
         align={placement.align}
         sideOffset={placement.offset}
-        collisionAvoidance={SETTINGS_COLLISIONS}
+        collisionAvoidance={KEPT_ON_ITS_SIDE}
         // Until they are first placed, inside the page, clear of its edges;
         // then inside the room chosen for them.
         collisionPadding={

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Codebook, Variable } from '@codaco/protocol-validation';
 
+import CodebookVariableValidationSection from '../../../codebook/validation/CodebookVariableValidationSection.tsx';
 import {
   type CodebookSubject,
   variablesForSubject,
@@ -92,9 +93,25 @@ function OptionsOfContactType() {
           density="compact"
         />
       </InlineAttributeDraft>
+      {/* As in a field's settings, below the options. */}
+      <CodebookVariableValidationSection
+        subject={SUBJECT}
+        variableId={CONTACT_TYPE}
+        density="compact"
+      />
     </section>
   );
 }
+
+/** The attribute's Minimum selection rule in `codebook`. */
+const minSelectedIn = (codebook: Readonly<Codebook>): unknown =>
+  Reflect.get(
+    Reflect.get(
+      codebook.node?.[PERSON]?.variables?.[CONTACT_TYPE] ?? {},
+      'validation',
+    ) ?? {},
+    'minSelected',
+  );
 
 /** The values of the attribute's options in `codebook`. */
 const optionValues = (codebook: Readonly<Codebook>) => {
@@ -226,6 +243,48 @@ describe('an attribute’s options edited in place', () => {
         'text',
       ]),
     );
+    expect(settings.queryByRole('alert')).toBeNull();
+  });
+
+  // A Minimum selection rule of 3 needs all three options: protocol
+  // validation refuses the attribute without one of them.
+  it('says why removing an option that the Minimum selection needs is refused, and removes it once the minimum is made smaller', async () => {
+    const { harness, settings } = await open();
+
+    await harness.user.click(
+      settings.getByRole('checkbox', { name: 'Minimum selection' }),
+    );
+    const minimum = settings.getByRole('spinbutton', {
+      name: 'Minimum selection',
+    });
+    await harness.user.clear(minimum);
+    await harness.user.type(minimum, '3');
+    await harness.user.tab();
+    await waitFor(() =>
+      expect(minSelectedIn(harness.editorCodebook())).toBe(3),
+    );
+
+    await harness.user.click(
+      settings.getByRole('button', { name: 'Remove option 3' }),
+    );
+    const confirm = screen.queryByRole('button', { name: 'Delete option' });
+    if (confirm !== null) await harness.user.click(confirm);
+
+    expect(await settings.findByRole('alert')).toHaveTextContent(
+      'The minimum selection for contactType exceeds the available options. Add options or reduce the minimum.',
+    );
+    expect(optionValues(harness.editorCodebook())).toEqual(AS_STORED);
+
+    await harness.user.clear(minimum);
+    await harness.user.type(minimum, '2');
+    await harness.user.tab();
+    await waitFor(() =>
+      expect(optionValues(harness.editorCodebook())).toEqual([
+        'in_person',
+        'call',
+      ]),
+    );
+    expect(minSelectedIn(harness.editorCodebook())).toBe(2);
     expect(settings.queryByRole('alert')).toBeNull();
   });
 });

@@ -139,6 +139,44 @@ const shownBy = (scroller: Element | undefined): Box => {
 };
 
 /**
+ * The part of the window that a popup over the page of a stage editor (a
+ * block's settings, a new field's attribute list) stands in: what `scroller`
+ * (`scrollerOf`) shows of the page, less the host's bars at its top and
+ * bottom (read at `probe`, drawn with `COVERED_PROBE_PROPS`), and
+ * `SETTINGS_MARGIN` in from each of its four edges. Nothing that the host
+ * draws outside the page, such as a banner above it, is in it.
+ */
+export const roomOverThePage = (
+  scroller: Element | undefined,
+  probe: HTMLElement | null,
+): Box => {
+  const shown = shownBy(scroller);
+  const covered = clearanceOf(coveredAt(probe));
+  return {
+    top: shown.top + covered.top,
+    bottom: shown.bottom - covered.bottom,
+    left: shown.left + SETTINGS_MARGIN,
+    right: shown.right - SETTINGS_MARGIN,
+  };
+};
+
+/** A part of the window as Base UI's `collisionBoundary` takes it. */
+type Boundary = Readonly<{
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}>;
+
+/** `room` as Base UI's `collisionBoundary` takes a part of the window. */
+export const boundaryOf = (room: Box): Boundary => ({
+  x: room.left,
+  y: room.top,
+  width: Math.max(room.right - room.left, 0),
+  height: Math.max(room.bottom - room.top, 0),
+});
+
+/**
  * How far the settings stop short of a part of a block they must not cover
  * (a player's controls, the corner that resizes a picture) when they cover
  * the rest of it.
@@ -183,8 +221,8 @@ const SIDES: readonly SettingsSide[] = ['bottom', 'top', 'end', 'start'];
  * fit on no side and are cut short, to be scrolled within.
  *
  * `offset` is `SETTINGS_OFFSET`, except under a button that stands on a part
- * of what the settings never cover (the field that a field's settings
- * configure): there it takes them past that part, to stand under it.
+ * of what the settings never cover (an audio player under its block's tab):
+ * there it takes them past that part, to stand under it.
  */
 export type SettingsPlacement = Readonly<{
   side: SettingsSide;
@@ -238,8 +276,8 @@ const partsAcross = (
 /**
  * Where the top of settings under `button` comes, across `parts`:
  * `SETTINGS_OFFSET` under the button, or, where that is on one of `parts`
- * (the field whose settings button stands on its top edge, an audio player
- * under its tab), as far under that part, and past each part that then
+ * (an audio player under its block's tab), as far under that part, and past
+ * each part that then
  * follows. The settings then stand under what they never cover, with their
  * arrow pointing up at the button.
  */
@@ -419,7 +457,8 @@ const arrowReaches = (button: Box, room: Box): boolean =>
  * side of the button where the whole of them fits in `room` (below it, above
  * it, at the end of the line, at its start), skipping a side where they would
  * cover any of `keepOut` (a player's controls, the corner that resizes a
- * picture, the field they configure). Below a button that stands on a part
+ * picture, the drawn input control that a field's input control popup
+ * configures). Below a button that stands on a part
  * of `keepOut`, they stand under that part (`topBelow`).
  *
  * Where no side has room, they are cut short and scroll within, on whichever
@@ -557,13 +596,6 @@ export const settingsKeptOn = (
  * the room would also hold back how far the popover moves them along the
  * side of the button, which Base UI limits by half that padding.)
  */
-type Boundary = Readonly<{
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}>;
-
 /**
  * Where the settings stand, as the popover is told: the side of the button
  * (a physical side: the end of the line is the right in left-to-right text),
@@ -694,15 +726,9 @@ export function useSettingsPlacement({
       frame = undefined;
       const button = buttonRef.current;
       if (button === null) return;
-      const shown = shownBy(scroller);
-      const covered = clearanceOf(coveredAt(probeRef.current));
+      const roomShown = roomOverThePage(scroller, probeRef.current);
       const at = button.getBoundingClientRect();
       const size = popupSizeAround(panel);
-      const roomShown = {
-        ...shown,
-        top: shown.top + covered.top,
-        bottom: shown.bottom - covered.bottom,
-      };
       const keptOut = latestKeepOut.current?.(button) ?? [];
       const { side, offset, room, scrolls } =
         moved || standing === undefined
@@ -725,12 +751,7 @@ export function useSettingsPlacement({
         align: side === 'top' || side === 'bottom' ? 'end' : 'start',
         offset,
         scrolls,
-        boundary: {
-          x: room.left,
-          y: room.top,
-          width: Math.max(room.right - room.left, 0),
-          height: Math.max(room.bottom - room.top, 0),
-        },
+        boundary: boundaryOf(room),
       };
       setLayout((current) => (sameLayout(current, next) ? current : next));
       if (placed === undefined || !sameLayout(placed, next)) {
@@ -775,13 +796,3 @@ export function useSettingsPlacement({
   }, [open, buttonRef, panel, scroller, probeRef, direction]);
   return layout;
 }
-
-/**
- * On the side chosen for them, moved along it to stay in the window (see
- * `settingsPlacement`), and never moved to another side by the popover.
- */
-export const SETTINGS_COLLISIONS = {
-  side: 'none',
-  align: 'shift',
-  fallbackAxisSide: 'none',
-} as const;

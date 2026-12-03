@@ -10,6 +10,11 @@ import {
   todayYmd,
   truncateToResolution,
 } from './generateNetwork/constraints/dateWindow.ts';
+import {
+  distinctText,
+  TEXT_ALPHABET,
+  textFormatRuleBroken,
+} from './generateNetwork/constraints/textFormat.ts';
 import type {
   ConstrainedVariable,
   VariableConstraints,
@@ -21,16 +26,15 @@ import {
   decimalGridValueAt,
   distinctOptionValues,
   MAX_TEXT_DRAW_LENGTH,
+  numberDraw,
   numberDrawBounds,
   SCALAR_DECIMAL_PLACES,
   SCALAR_DOMAIN,
   selectionSizeRange,
-  TEXT_ALPHABET_SIZE,
   textDrawLength,
+  textFormatDrawFor,
 } from './generateNetwork/constraints/valueSpace.ts';
 import type { VariableEntry } from './types.ts';
-
-const DISTINCT_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
 /**
  * How far back an unbounded `unique` datetime may reach. A reach expressed in
@@ -39,36 +43,6 @@ const DISTINCT_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
  */
 const UNIQUE_DATE_REACH_YEARS = 1000;
 
-// valueSpaceSize's unique-text feasibility maths assumes distinctText draws
-// from exactly TEXT_ALPHABET_SIZE symbols. If this literal ever drifted from
-// that constant, a unique text variable could pass feasibility analysis and
-// then exhaust its values mid-generation with no failing test to catch it —
-// fail fast instead.
-if (DISTINCT_ALPHABET.length !== TEXT_ALPHABET_SIZE) {
-  throw new Error(
-    `DISTINCT_ALPHABET has ${DISTINCT_ALPHABET.length} characters but TEXT_ALPHABET_SIZE is ${TEXT_ALPHABET_SIZE}; keep them in sync.`,
-  );
-}
-
-/**
- * Encode `seq` in base `TEXT_ALPHABET_SIZE` and pad it to exactly `length`
- * characters, so distinct sequence numbers give distinct strings that still
- * fit a tight length budget. A suffix would break an exact-length rule such
- * as `minLength: 24, maxLength: 24`.
- */
-function distinctText(seq: number, length: number): string {
-  let remaining = seq;
-  let encoded = '';
-  do {
-    encoded =
-      DISTINCT_ALPHABET.charAt(remaining % TEXT_ALPHABET_SIZE) + encoded;
-    remaining = Math.floor(remaining / TEXT_ALPHABET_SIZE);
-  } while (remaining > 0);
-
-  if (encoded.length >= length) return encoded.slice(-length);
-  return DISTINCT_ALPHABET.charAt(0).repeat(length - encoded.length) + encoded;
-}
-
 function fitToLength(value: string, constraints: VariableConstraints): string {
   const { minLength, maxLength } = constraints;
   let result = value;
@@ -76,7 +50,7 @@ function fitToLength(value: string, constraints: VariableConstraints): string {
     result = result.slice(0, maxLength);
   }
   if (minLength !== undefined && result.length < minLength) {
-    result = result.padEnd(minLength, DISTINCT_ALPHABET.charAt(0));
+    result = result.padEnd(minLength, TEXT_ALPHABET.charAt(0));
   }
   return result;
 }
@@ -266,6 +240,36 @@ export class ValueGenerator {
         }
 
         const nameVariable = opts?.realisticName === true;
+
+        // An email address or a pattern decides the shape of the whole value,
+        // so it is drawn from the strings that the rules accept rather than
+        // fitted to a length afterwards. A realistic name is still preferred
+        // where it happens to satisfy them.
+        //
+        // Where no string satisfies them, the value is drawn as plain text
+        // below, as a value under contradictory length rules is: the
+        // feasibility pass refuses such a protocol before anything is drawn,
+        // and a builder that draws without it reads the value back against
+        // its rules and refuses it there, naming the rule it breaks.
+        const format = textFormatDrawFor(constraints);
+        if (format?.kind === 'drawable') {
+          if (nameVariable && opts?.preferRealisticName === true) {
+            const realisticName = this.generateConstrainedName(
+              constraints,
+              this.nameFaker,
+            );
+            if (
+              realisticName !== undefined &&
+              textFormatRuleBroken(realisticName, constraints) === undefined
+            ) {
+              return realisticName;
+            }
+          }
+          return format.valueAt(
+            seq ?? this.randomInt(0, Math.max(0, format.count - 1)),
+          );
+        }
+
         let attemptedRealisticName = false;
         if (nameVariable && opts?.preferRealisticName === true) {
           attemptedRealisticName = true;
@@ -301,21 +305,19 @@ export class ValueGenerator {
       case 'number': {
         const { min: lowerBound, max: upperBound } =
           numberDrawBounds(constraints);
-        const min = Math.ceil(lowerBound);
-        const max = Math.floor(upperBound);
+        const draw = numberDraw(lowerBound, upperBound);
 
-        // A range such as [10.5, 10.7] holds no integer. The schema does not
-        // require number values to be whole, so draw inside the declared range
-        // rather than emitting the nearest integer outside it.
-        if (max < min) {
+        // A range with a decimal bound, such as [0.1, 1.9], is answered with
+        // any decimal inside it: it is drawn there, on the grid a scalar is
+        // drawn on, rather than on the whole values it happens to hold.
+        if (draw.kind === 'grid') {
           // A redraw has to land somewhere the earlier draws did not, and a
           // fresh random float promises nothing of the kind: a `unique` number
           // in a fractional range used to spend its whole redraw budget
           // recolliding, and threw on a protocol `valueSpaceSize` had just
           // called wide enough. The sequence walks exactly the values that
           // count describes, in the order a `unique` slot consumes them.
-          const grid = decimalGrid(lowerBound, upperBound);
-          if (seq !== undefined) return decimalGridValueAt(grid, seq);
+          if (seq !== undefined) return decimalGridValueAt(draw.grid, seq);
 
           if (upperBound <= lowerBound) return lowerBound;
           return clamp(
@@ -329,6 +331,7 @@ export class ValueGenerator {
           );
         }
 
+        const { min, max } = draw;
         if (seq !== undefined) return min + (seq % (max - min + 1));
         return this.randomInt(min, max);
       }

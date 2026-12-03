@@ -163,7 +163,7 @@ export const ARuleLeftUnanswered: Story = {
     await expect(
       canvas.getByRole('spinbutton', { name: 'Minimum text length' }),
     ).toHaveAccessibleDescription(
-      'Enter a value for "Minimum text length", or switch the rule off.',
+      'Enter a value for "Minimum text length", or uncheck the rule.',
     );
   },
 };

@@ -3127,3 +3127,126 @@ describe('localized generation refusal metadata', () => {
     },
   );
 });
+
+describe('email addresses and text patterns', () => {
+  const pattern = (regex: string) => ({
+    regex,
+    hint: { en: 'Use the format shown.' },
+    errorMessage: { en: 'Your answer does not match the format.' },
+  });
+
+  it('refuses a pattern that no answer of a permitted length matches', () => {
+    const conflicts = analyseFeasibility(
+      codebookWith({
+        code: {
+          name: 'Code',
+          type: 'text',
+          validation: { pattern: pattern('^\\d{3}$'), minLength: 5 },
+        },
+      }),
+      [nameGenerator],
+      config,
+    );
+
+    expect(conflicts).toEqual([
+      expect.objectContaining({
+        variableNames: ['Code'],
+        rules: ['pattern', 'minLength'],
+        reasonCode: 'textFormatUnmatched',
+      }),
+    ]);
+  });
+
+  it('refuses two patterns held equal by sameAs that no one answer matches', () => {
+    const conflicts = analyseFeasibility(
+      codebookWith({
+        digits: {
+          name: 'Digits',
+          type: 'text',
+          validation: { pattern: pattern('^\\d+$') },
+        },
+        letters: {
+          name: 'Letters',
+          type: 'text',
+          validation: { pattern: pattern('^[a-z]+$'), sameAs: 'digits' },
+        },
+      }),
+      [nameGenerator],
+      config,
+    );
+
+    expect(conflicts).toEqual([
+      expect.objectContaining({
+        variableNames: ['Digits', 'Letters'],
+        reasonCode: 'textFormatUnmatched',
+      }),
+    ]);
+  });
+
+  it('reports a maximum length shorter than any email address once, as the schema does', () => {
+    const conflicts = analyseFeasibility(
+      codebookWith({
+        email: {
+          name: 'Email',
+          type: 'text',
+          validation: { email: true, maxLength: 5 },
+        },
+      }),
+      [nameGenerator],
+      config,
+    );
+
+    expect(conflicts).toEqual([
+      expect.objectContaining({
+        variableNames: ['Email'],
+        reasonCode: 'maxLengthBelowEmail',
+      }),
+    ]);
+  });
+
+  it('counts the answers a unique pattern accepts against the nodes that need one', () => {
+    const conflicts = analyseFeasibility(
+      codebookWith({
+        answer: {
+          name: 'Answer',
+          type: 'text',
+          validation: { unique: true, pattern: pattern('^(yes|no|maybe)$') },
+        },
+      }),
+      [nameGenerator],
+      config,
+    );
+
+    expect(conflicts).toEqual([
+      expect.objectContaining({
+        variableNames: ['Answer'],
+        reasonCode: 'insufficientUniqueValues',
+      }),
+    ]);
+    expect(conflicts[0]?.reason).toMatch(/only 3 distinct values/);
+  });
+
+  it('accepts a pattern and an email address that answers can meet', () => {
+    expect(
+      analyseFeasibility(
+        codebookWith({
+          code: {
+            name: 'Code',
+            type: 'text',
+            validation: {
+              unique: true,
+              pattern: pattern('^[A-Z]{2}-\\d{3}$'),
+            },
+          },
+          email: {
+            name: 'Email',
+            type: 'text',
+            validation: { unique: true, email: true, maxLength: 6 },
+          },
+        }),
+        [nameGenerator],
+        config,
+      ),
+    ).toEqual([]);
+  });
+});

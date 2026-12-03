@@ -7,6 +7,7 @@ import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { alterFormStageEditor } from '../../editors/alter-form/AlterFormStageEditor.ts';
+import { SETTINGS_MARGIN } from '../../fields/assetBlocks/settingsPlacement.ts';
 import StageEditor from '../../StageEditor.tsx';
 import {
   fixtureProtocolSections,
@@ -244,6 +245,92 @@ export const CategoricalOptionsInline: Story = {
     await expect(
       settings.getByRole('textbox', { name: 'Value' }),
     ).toHaveFocus();
+  },
+};
+
+/**
+ * The settings of a field that are taller than the room around the field
+ * open over the field that they configure, where they have the most room:
+ * kept clear of the field, they would be cut down to the room left above,
+ * below or beside it.
+ */
+export const OpenOverTheField: Story = {
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const editor = await formEditor(canvasElement);
+    const block = fieldBlock(editor, CONTACT_FIELD);
+    // The field a third of the way down the window: there is more room
+    // under its settings button than above it, and less under the field.
+    block.scrollIntoView({ block: 'start', behavior: 'instant' });
+    let scroller = block.parentElement;
+    while (
+      scroller !== null &&
+      !(
+        /(auto|scroll)/.test(getComputedStyle(scroller).overflowY) &&
+        scroller.scrollHeight > scroller.clientHeight
+      )
+    ) {
+      scroller = scroller.parentElement;
+    }
+    (scroller ?? window).scrollBy({
+      top: block.getBoundingClientRect().top - window.innerHeight / 3,
+      behavior: 'instant',
+    });
+    await waitFor(() =>
+      expect(
+        Math.abs(block.getBoundingClientRect().top - window.innerHeight / 3),
+      ).toBeLessThanOrEqual(1),
+    );
+    const settings = await openSettings(canvasElement, editor, CONTACT_FIELD);
+    await waitFor(() => {
+      const drawn = settings.getBoundingClientRect();
+      const field = block.getBoundingClientRect();
+      // Taller than half the window: cut short only by its edges.
+      expect(drawn.height).toBeGreaterThan(window.innerHeight / 2);
+      // Over part of the field.
+      expect(
+        drawn.top < field.bottom &&
+          drawn.bottom > field.top &&
+          drawn.left < field.right &&
+          drawn.right > field.left,
+      ).toBe(true);
+    });
+  },
+};
+
+/**
+ * The settings of a field are aligned to the end of their button, and are
+ * wider than the room from the start edge of what the page scrolls in to
+ * the button's end: they are moved along the line to stay inside it, and
+ * keep clear of its edges, as a block's settings keep clear of the host's
+ * bars.
+ */
+export const KeptClearOfThePageEdges: Story = {
+  // The page scrolls in a box as wide as a tablet held upright, at the
+  // window's start edge.
+  decorators: [
+    (Story) => (
+      <div className="h-dvh w-[768px] overflow-y-auto">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const editor = await formEditor(canvasElement);
+    const block = fieldBlock(editor, CONTACT_FIELD);
+    const settings = await openSettings(canvasElement, editor, CONTACT_FIELD);
+    const button = block.querySelector<HTMLElement>(
+      '[aria-haspopup="dialog"][aria-expanded="true"]',
+    );
+    if (button === null) throw new Error('No open settings button');
+    await waitFor(() => {
+      const drawn = settings.getBoundingClientRect();
+      // Wider than the room before the button's end, so moved along.
+      expect(drawn.width).toBeGreaterThan(button.getBoundingClientRect().right);
+      expect(drawn.left).toBeGreaterThanOrEqual(SETTINGS_MARGIN);
+      expect(drawn.right).toBeLessThanOrEqual(768 - SETTINGS_MARGIN);
+    });
   },
 };
 

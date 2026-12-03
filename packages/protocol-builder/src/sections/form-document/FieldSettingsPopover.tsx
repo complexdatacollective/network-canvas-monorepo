@@ -7,7 +7,6 @@ import type { Variable } from '@codaco/protocol-validation';
 
 import CodebookVariableValidationSection from '../../codebook/validation/CodebookVariableValidationSection.tsx';
 import { optionsShapeFor } from '../../codebook/variableOptions.ts';
-import type { Box } from '../../fields/assetBlocks/settingsPlacement.ts';
 import { BlockSettingsPopover } from '../../fields/BlockSettingsPopover.tsx';
 import VariablePickerField, {
   type CreateOptionOutcome,
@@ -50,12 +49,6 @@ type FieldSettingsPopoverProps = Readonly<{
   panelRef?: RefObject<HTMLElement | null>;
 }>;
 
-/** The field whose settings button is `button`: its question, hint and control. */
-const fieldBlockOf = (button: HTMLElement): readonly Box[] => {
-  const field = button.closest('[data-field-block]');
-  return field === null ? [] : [field.getBoundingClientRect()];
-};
-
 /**
  * The settings button of a field (in the row at the top of its box) and the
  * field's settings, attached to the button: the attribute that the field
@@ -66,7 +59,11 @@ const fieldBlockOf = (button: HTMLElement): readonly Box[] => {
  * stage is saved. The input control and its own settings are chosen on the
  * field's control (`FieldControlPicker`), which also shows the field as the
  * participant meets it, and the field is deleted by the button beside this
- * one. Placed as an asset block's settings are (`BlockSettingsPopover`).
+ * one. Placed as an asset block's settings are (`BlockSettingsPopover`):
+ * below the button where they fit, aligned to its end, over the field.
+ * They may cover the field, which they are taller than in a short window:
+ * kept clear of it, they would be cut down to the little room left above or
+ * below it.
  *
  * The button is drawn for every field that has an attribute; what the
  * settings contain is drawn only while they are open.
@@ -90,6 +87,18 @@ export function FieldSettingsPopover({
       update({ variable: created });
     },
   );
+  // The type step is part of what the settings show, and goes with them:
+  // closed however they close, they open again on the field's settings, not
+  // on the step of an attribute that was given up. The button (drawn while
+  // they are closed) keeps this component, and so this state, mounted.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (!open) {
+      setCreating(undefined);
+      newAttribute.clearRefusal();
+    }
+  }
 
   return (
     <>
@@ -98,9 +107,6 @@ export function FieldSettingsPopover({
         open={open}
         onOpenChange={onOpenChange}
         select={selectKeepingFocus}
-        // The field itself stays in sight (its question, hint and control),
-        // so that each change shows on it: the settings stand under it.
-        keepOut={fieldBlockOf}
         hidden={newAttribute.editor !== null}
         {...(panelRef !== undefined && { panelRef })}
         popupProps={{ 'data-field-settings': attributes.fieldId }}
@@ -110,7 +116,10 @@ export function FieldSettingsPopover({
             <NewAttributeTypeStep
               name={creating}
               refusal={newAttribute.refusal}
-              onBack={() => setCreating(undefined)}
+              onBack={() => {
+                setCreating(undefined);
+                newAttribute.clearRefusal();
+              }}
               onChoose={(type) => void newAttribute.createAs(creating, type)}
             />
           </div>

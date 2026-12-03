@@ -17,6 +17,7 @@ import {
   dynamicValueNameFor,
   escapeMessageText,
   isDefaultNodeLabel,
+  isEmailAddress,
   type LocalizedString,
   messageText,
 } from '@codaco/protocol-validation';
@@ -3773,6 +3774,183 @@ const expectValid = (synth: SyntheticInterview) => {
   if (!result.success) throw new Error('The built protocol is invalid');
   return result.data;
 };
+
+describe('email addresses, text patterns and decimal bounds on generated values', () => {
+  // As for the other rules: enough seeds that a value satisfying a rule by
+  // luck on one of them cannot pass.
+  const SEEDS = [1, 2, 7, 42, 99, 1234, 20260727];
+
+  const text = (value: unknown): string => {
+    if (typeof value !== 'string') {
+      throw new Error(`Expected text, not ${JSON.stringify(value)}`);
+    }
+    return value;
+  };
+
+  const pattern = (regex: string) => ({
+    regex,
+    hint: { 'en-US': 'Use the format shown.' },
+    errorMessage: { 'en-US': 'Your answer does not match the format.' },
+  });
+
+  it('answers each ego rule with a value that the rule accepts', () => {
+    for (const seed of SEEDS) {
+      const si = new SyntheticInterview(seed);
+      const email = si.addEgoVariable({
+        type: 'text',
+        name: 'email',
+        validation: { required: true, email: true },
+      });
+      const shortEmail = si.addEgoVariable({
+        type: 'text',
+        name: 'shortEmail',
+        validation: { required: true, email: true, maxLength: 7 },
+      });
+      const code = si.addEgoVariable({
+        type: 'text',
+        name: 'code',
+        validation: { required: true, pattern: pattern('^[A-Z]{2}\\d{4}$') },
+      });
+      const vowel = si.addEgoVariable({
+        type: 'text',
+        name: 'vowel',
+        validation: {
+          required: true,
+          pattern: pattern('[aeiou]'),
+          minLength: 8,
+          maxLength: 10,
+        },
+      });
+      const doubled = si.addEgoVariable({
+        type: 'text',
+        name: 'doubled',
+        validation: { required: true, pattern: pattern('^(\\w{2})-\\1$') },
+      });
+      const dose = si.addEgoVariable({
+        type: 'number',
+        name: 'dose',
+        validation: { required: true, minValue: 0.25, maxValue: 0.75 },
+      });
+      // Lookaheads that each ask for a kind of character anywhere in the
+      // answer, and a range of characters outside the printable ASCII ones.
+      const password = si.addEgoVariable({
+        type: 'text',
+        name: 'password',
+        validation: {
+          required: true,
+          pattern: pattern('^(?=.*[A-Z])(?=.*\\d)(?=.*[a-z]).{8,20}$'),
+        },
+      });
+      const chinese = si.addEgoVariable({
+        type: 'text',
+        name: 'chinese',
+        validation: {
+          required: true,
+          pattern: pattern('^[\\u4e00-\\u9fff]+$'),
+        },
+      });
+      si.addStage('EgoForm');
+
+      const attrs = si.getNetwork().ego[entityAttributesProperty];
+      expect(isEmailAddress(text(attrs[email.id]))).toBe(true);
+      expect(isEmailAddress(text(attrs[shortEmail.id]))).toBe(true);
+      expect(text(attrs[shortEmail.id]).length).toBeLessThanOrEqual(7);
+      expect(text(attrs[code.id])).toMatch(/^[A-Z]{2}\d{4}$/);
+      expect(text(attrs[vowel.id])).toMatch(/^.{8,10}$/);
+      expect(text(attrs[vowel.id])).toMatch(/[aeiou]/);
+      expect(text(attrs[doubled.id])).toMatch(/^(\w{2})-\1$/);
+      expect(Number(attrs[dose.id])).toBeGreaterThanOrEqual(0.25);
+      expect(Number(attrs[dose.id])).toBeLessThanOrEqual(0.75);
+      expect(text(attrs[password.id])).toMatch(
+        /^(?=.*[A-Z])(?=.*\d)(?=.*[a-z]).{8,20}$/,
+      );
+      expect(text(attrs[chinese.id])).toMatch(/^[\u4e00-\u9fff]+$/);
+    }
+  });
+
+  it('gives every node a distinct value that a unique pattern or email rule accepts', () => {
+    for (const seed of SEEDS) {
+      const si = new SyntheticInterview(seed);
+      const nt = si.addNodeType();
+      const code = nt.addVariable({
+        type: 'text',
+        name: 'code',
+        validation: { unique: true, pattern: pattern('^(red|blue)-\\d$') },
+      });
+      const email = nt.addVariable({
+        type: 'text',
+        name: 'email',
+        validation: { unique: true, email: true, maxLength: 6 },
+      });
+      si.addStage('Sociogram', {
+        subject: { entity: 'node', type: nt.id },
+        initialNodes: { count: 12 },
+      });
+
+      const nodes = si.getNetwork().nodes;
+      const codes = nodes.map(
+        (node) => node[entityAttributesProperty][code.id],
+      );
+      const emails = nodes.map(
+        (node) => node[entityAttributesProperty][email.id],
+      );
+      expect(codes.every((value) => /^(red|blue)-\d$/.test(text(value)))).toBe(
+        true,
+      );
+      expect(new Set(codes).size).toBe(nodes.length);
+      expect(emails.every((value) => isEmailAddress(text(value)))).toBe(true);
+      expect(new Set(emails).size).toBe(nodes.length);
+    }
+  });
+
+  it('holds a sameAs pair to the pattern that only one of them declares', () => {
+    for (const seed of SEEDS) {
+      const si = new SyntheticInterview(seed);
+      const code = si.addEgoVariable({
+        type: 'text',
+        name: 'code',
+        validation: { pattern: pattern('^\\d{3}-\\d{3}$') },
+      });
+      const confirm = si.addEgoVariable({
+        type: 'text',
+        name: 'confirm',
+        validation: { sameAs: code.id },
+      });
+      si.addStage('EgoForm');
+
+      const attrs = si.getNetwork().ego[entityAttributesProperty];
+      expect(text(attrs[confirm.id])).toMatch(/^\d{3}-\d{3}$/);
+      expect(attrs[confirm.id]).toBe(attrs[code.id]);
+    }
+  });
+
+  it('refuses a pattern that no answer of a permitted length matches', () => {
+    const si = new SyntheticInterview(42);
+    const nt = si.addNodeType();
+    nt.addVariable({
+      type: 'text',
+      name: 'code',
+      validation: { pattern: pattern('^\\d{3}$'), minLength: 5 },
+    });
+    si.addStage('Sociogram', {
+      subject: { entity: 'node', type: nt.id },
+      initialNodes: { count: 2 },
+    });
+
+    expect(() => si.getNetwork()).toThrow(SyntheticDataConstraintError);
+    try {
+      si.getNetwork();
+    } catch (error) {
+      expect(error).toBeInstanceOf(SyntheticDataConstraintError);
+      expect((error as SyntheticDataConstraintError).conflicts).toContainEqual(
+        expect.objectContaining({
+          variableNames: ['code'],
+          rules: ['pattern'],
+        }),
+      );
+    }
+  });
+});
 
 describe('localization', () => {
   it('declares en-US as the only language by default', () => {

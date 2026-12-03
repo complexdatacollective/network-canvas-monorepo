@@ -33,17 +33,54 @@ type CreatedAttributeOutcome =
   | Readonly<{ status: 'created'; variableId: string }>
   | Readonly<{ status: 'refused'; message: string }>;
 
-/** What the options and settings dialog of a field hands back to be written. */
+/**
+ * The options and the control's settings of a field's attribute, as the
+ * field's popups (its settings, its input control's popup) show them, to be
+ * written (`InlineAttributeDraft`).
+ */
 type FieldOptionsDraft = Readonly<{
   /** The input control that the attribute is collected with. */
   component: string;
-  /** The options as the dialog holds them, or undefined where it shows none. */
+  /** The options as a popup shows them, or undefined where it shows none. */
   options: unknown;
-  /** The options as the dialog opened on them. */
-  optionsAsOpened: unknown;
-  /** The control's settings as the dialog holds them. */
+  /**
+   * The attribute's options as they are stored now: a list that is the same
+   * as these is not written, and a Boolean attribute's two answers keep
+   * their values from them.
+   */
+  storedOptions: unknown;
+  /** The control's settings as a popup shows them. */
   parameters: unknown;
 }>;
+
+/**
+ * What a write of `draft` stores as the options and the control's settings
+ * of an attribute of `type`: `undefined` for options where the draft shows
+ * none (they are not written), and for settings where the control has none.
+ * What `setOptionsAndSettings` writes, and how `InlineAttributeDraft` tells
+ * its own writes from a collaborator's change.
+ */
+export const storedOptionsAndSettings = (
+  type: VariableType | undefined,
+  draft: FieldOptionsDraft,
+): Readonly<{
+  options: unknown;
+  parameters: Record<string, unknown> | undefined;
+}> => {
+  const shape = parameterShapeFor(type, draft.component);
+  return {
+    options:
+      draft.options === undefined
+        ? undefined
+        : optionsForShape(
+            optionsShapeFor(type, draft.component),
+            draft.options,
+            draft.storedOptions,
+          ),
+    parameters:
+      shape === null ? undefined : parametersForShape(shape, draft.parameters),
+  };
+};
 
 export type FieldCodebookWrites = Readonly<{
   /**
@@ -117,9 +154,11 @@ export function useFieldCodebookWrites(
         held === undefined || storedControlOf(held) !== undefined
           ? undefined
           : controlOf(held);
+      // Written only while the attribute has no control: one that a
+      // collaborator gives it before the stage is saved stands.
       return component === undefined
         ? Promise.resolve({ status: 'unchanged' })
-        : setComponent(variableId, component);
+        : setComponent(variableId, component, undefined, 'default');
     },
     [heldVariable, setComponent],
   );
@@ -131,10 +170,8 @@ export function useFieldCodebookWrites(
     ): Promise<FieldCodebookOutcome> => {
       const held = heldVariable(variableId);
       const shape = parameterShapeFor(held?.type, draft.component);
-      const parametersWriting =
-        shape === null
-          ? undefined
-          : parametersForShape(shape, draft.parameters);
+      const { options: writing, parameters: parametersWriting } =
+        storedOptionsAndSettings(held?.type, draft);
       const parametersHeld =
         shape === null || held === undefined
           ? undefined
@@ -148,14 +185,9 @@ export function useFieldCodebookWrites(
       );
       if (control.status === 'refused') return control;
       if (draft.options === undefined) return control;
-      const writing = optionsForShape(
-        optionsShapeFor(held?.type, draft.component),
-        draft.options,
-        draft.optionsAsOpened,
-      );
       // A list the researcher left as they found it is not written: a write
       // of the same list is a revision a collaborator has to merge.
-      if (isEqual(writing, draft.optionsAsOpened)) return control;
+      if (isEqual(writing, draft.storedOptions)) return control;
       const written = await setOptions(subject, variableId, writing);
       if (written.status === 'refused') return written;
       return written.status === 'unchanged' ? control : written;

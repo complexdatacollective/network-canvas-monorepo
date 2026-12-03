@@ -28,6 +28,7 @@ import {
   declaresNodeCollection,
   nodeVariablesDrawnOnCreation,
 } from './constraints/stageWrites.ts';
+import { textFormatRuleBroken } from './constraints/textFormat.ts';
 import {
   COMPARATOR_DIRECTION,
   COMPARISON_RULES,
@@ -654,6 +655,8 @@ function ownRuleBroken(
     if (minLength !== undefined && value !== '' && value.length < minLength) {
       return 'minLength';
     }
+    const formatBroken = textFormatRuleBroken(value, constraints);
+    if (formatBroken !== undefined) return formatBroken;
   }
 
   if (Array.isArray(value)) {

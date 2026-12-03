@@ -94,7 +94,10 @@ export const AddingAndDismissingAField: Story = {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
     const editor = await canvas.findByRole('textbox', { name: LABEL });
+    // The click lands in a field's question, where nothing can go in:
+    // Escape selects that field, so that the new field goes in after it.
     await userEvent.click(editor);
+    await userEvent.keyboard('{Escape}');
 
     await userEvent.click(canvas.getByRole('button', { name: 'Field' }));
     const picker = await body.findByRole('dialog', {

@@ -228,7 +228,7 @@ export default function IconPicker({
         })}
       >
         {selectedName === undefined ? (
-          <span className="text-input-contrast/50 min-w-0 flex-1 truncate text-start italic">
+          <span className="text-input-contrast/70 min-w-0 flex-1 truncate text-start italic">
             {intl.formatMessage(messages.selectAnIcon)}
           </span>
         ) : (

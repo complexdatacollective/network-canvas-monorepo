@@ -132,13 +132,13 @@ export const parameterFieldMessages = defineMessages({
     id: 'protocolBuilder.variableParameters.minLabel',
     defaultMessage: 'Earliest date',
     description:
-      'Name of the validation rule holding the earliest date a participant may choose. Shown beside a checkbox in the Validation section of a date attribute.',
+      'Name of the validation rule that sets the earliest date that a participant may choose. Shown beside a checkbox in the Validation section of a date attribute.',
   },
   maxLabel: {
     id: 'protocolBuilder.variableParameters.maxLabel',
     defaultMessage: 'Latest date',
     description:
-      'Name of the validation rule holding the latest date a participant may choose. Shown beside a checkbox in the Validation section of a date attribute.',
+      'Name of the validation rule that sets the latest date that a participant may choose. Shown beside a checkbox in the Validation section of a date attribute.',
   },
 });
 

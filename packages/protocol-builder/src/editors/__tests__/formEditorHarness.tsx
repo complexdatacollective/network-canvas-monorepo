@@ -10,6 +10,7 @@ import {
   blockFor,
   formEditor,
   insertPicker,
+  openControlPopup,
   openFieldSettings,
   selectField,
 } from '../../sections/form-document/__tests__/formDocumentTesting.ts';
@@ -52,35 +53,31 @@ export const mountedAs = <T extends StageType>(
  */
 
 /**
+ * What the actions row of each field shows, in order: the pill of its
+ * attribute, followed by its settings and delete buttons, which are named
+ * only for a screen reader. The row is drawn above every field's question,
+ * selected or not, so no field needs to be selected to read it.
+ */
+export const fieldActionsTexts = async (): Promise<string[]> => {
+  const editor = await formEditor();
+  return [...editor.querySelectorAll('[data-field-id]')].map((block) => {
+    const row = block.querySelector('[data-block-actions]');
+    if (row === null) {
+      throw new Error(
+        `Field "${block.getAttribute('data-field-id') ?? ''}" has no actions row.`,
+      );
+    }
+    return row.textContent ?? '';
+  });
+};
+
+/**
  * The stage's name control, as the input it is.
  *
  * A stage that is being CREATED opens with a name already proposed for it,
  * so a create-mode test asks what the value looks like rather than what it
  * equals — the proposal is deduplicated against the interview it is joining.
  */
-/**
- * What each field's tab shows, in order: its attribute and settings button.
- * A tab shows only while its field is selected (or under the pointer), so
- * each field is selected in turn, the way the keyboard does.
- */
-export const fieldTabTexts = async (harness: Harness): Promise<string[]> => {
-  const editor = await formEditor();
-  const ids = [...editor.querySelectorAll('[data-field-id]')].flatMap(
-    (block) => block.getAttribute('data-field-id') ?? [],
-  );
-  const texts: string[] = [];
-  for (const fieldId of ids) {
-    await selectField(harness, editor, fieldId);
-    const tab = await waitFor(() => {
-      const found = blockFor(editor, fieldId).querySelector('[data-block-tab]');
-      if (found === null) throw new Error(`Field "${fieldId}" shows no tab.`);
-      return found;
-    });
-    texts.push(tab.textContent ?? '');
-  }
-  return texts;
-};
-
 export const stageNameInput = (): HTMLInputElement =>
   screen.getByRole('textbox', { name: 'Stage name' });
 
@@ -203,22 +200,25 @@ const draftedAttribute = (
     return entry;
   });
 
-/** Adds one answer to the list of answers the options dialog shows. */
-const addOption = async (harness: Harness, label: string, value: string) => {
+/**
+ * Adds one option to the options in a field's settings. An option is written
+ * once it has both a label and a value; there is no button that finishes it.
+ */
+const addOption = async (
+  harness: Harness,
+  settings: ReturnType<typeof within>,
+  label: string,
+  value: string,
+) => {
   await harness.user.click(
-    screen.getByRole('button', { name: 'Create new option' }),
-  );
-  await harness.user.type(
-    await screen.findByRole('textbox', { name: 'Label' }),
-    label,
-  );
-  await harness.user.type(
-    screen.getByRole('textbox', { name: 'Value' }),
-    value,
+    settings.getByRole('button', { name: 'Create new option' }),
   );
   await harness.user.click(
-    screen.getByRole('button', { name: 'Finish editing option' }),
+    await settings.findByRole('textbox', { name: 'Label' }),
   );
+  await harness.user.keyboard(label);
+  await harness.user.click(settings.getByRole('textbox', { name: 'Value' }));
+  await harness.user.keyboard(value);
 };
 
 /** The id the seeded categorical attribute below is filed under. */
@@ -330,27 +330,10 @@ export const authorsValuesFromField = async (
   );
   await harness.user.keyboard('Where do you usually meet?');
 
-  // Its settings open the attribute's answers in a dialog of their own,
+  // Its settings contain the attribute's options, edited in place and
   // written to the codebook for THIS editor's subject.
-  await harness.user.click(
-    (await openFieldSettings(harness, editor, fieldId)).getByRole('button', {
-      name: 'Edit options',
-    }),
-  );
-  const dialog = await screen.findByRole('dialog', {
-    name: 'Options for contact_setting',
-  });
-  await addOption(harness, 'Somewhere else', 'elsewhere');
-  await harness.user.click(
-    within(dialog).getByRole('button', { name: 'Save' }),
-  );
-  await waitFor(() =>
-    expect(
-      screen.queryByRole('dialog', {
-        name: 'Options for contact_setting',
-      }),
-    ).toBeNull(),
-  );
+  const settings = await openFieldSettings(harness, editor, fieldId);
+  await addOption(harness, settings, 'Somewhere else', 'elsewhere');
 
   // Part of the stage's draft, like everything changed inside the editor: the
   // editor reads it at once, and the protocol does not until the stage is
@@ -411,25 +394,41 @@ export const authorsDateSettingsFromField = async (
   });
   await harness.user.keyboard('When did you first meet?');
   const [dateId] = await draftedAttribute(harness, subject, 'met_on');
-  await harness.user.click(
-    (await openFieldSettings(harness, editor, fieldId)).getByRole('button', {
-      name: 'Edit control settings',
-    }),
-  );
-  const dialog = await screen.findByRole('dialog', {
-    name: 'Control settings for met_on',
-  });
+
+  // The resolution belongs to the input control, and is set in the popup
+  // that the control opens.
+  const popup = await openControlPopup(harness, editor, fieldId);
   await harness.user.selectOptions(
-    within(dialog).getByRole('combobox', { name: 'Date resolution' }),
+    await popup.findByRole('combobox', { name: 'Date resolution' }),
     'year',
-  );
-  await harness.user.click(
-    within(dialog).getByRole('button', { name: 'Save' }),
   );
   await waitFor(() =>
     expect(
-      screen.queryByRole('dialog', { name: 'Control settings for met_on' }),
-    ).toBeNull(),
+      asRecord(draftVariables(harness, subject)[dateId]).parameters,
+    ).toEqual({ type: 'year' }),
+  );
+  await harness.user.keyboard('{Escape}');
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Input control' })).toBeNull(),
+  );
+
+  // The earliest date is a rule of the validation, in the field's settings,
+  // and is written at the resolution chosen above.
+  const settings = await openFieldSettings(harness, editor, fieldId);
+  await harness.user.click(
+    settings.getByRole('checkbox', { name: 'Earliest date' }),
+  );
+  const earliest = screen
+    .getByRole('dialog', { name: 'Field settings' })
+    .querySelector<HTMLInputElement>(
+      'input[name="validation-value-earliestDate"]',
+    );
+  if (earliest === null) throw new Error('The settings have no earliest date.');
+  await harness.user.type(earliest, '1900');
+  await waitFor(() =>
+    expect(
+      asRecord(draftVariables(harness, subject)[dateId]).parameters,
+    ).toEqual({ type: 'year', min: '1900' }),
   );
 
   // The attribute is the stage draft's until the stage is saved.
@@ -441,7 +440,7 @@ export const authorsDateSettingsFromField = async (
   await waitFor(() =>
     expect(
       asRecord(codebookVariables(harness, subject)[dateId]).parameters,
-    ).toEqual({ type: 'year' }),
+    ).toEqual({ type: 'year', min: '1900' }),
   );
   // Written on the attribute, beside the control they were authored for — not
   // on the form field, which holds only its question.

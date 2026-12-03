@@ -29,6 +29,7 @@ import {
 import {
   type ComponentType,
   createContext,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useContext,
   useRef,
@@ -417,6 +418,24 @@ function FieldBlockView({
       data-indeterminate={indeterminate || undefined}
       {...BLOCK_OWN_FRAME_PROPS}
       className={FIELD_BLOCK_CLASSES}
+      // A press on the padding of the box, round what the view draws in it,
+      // selects the field, as a press on the view's own rows does: the
+      // browser would put the caret in the nearest text, the question of
+      // this field or of the next. ProseMirror leaves presses on a view's
+      // own elements to the browser.
+      onMouseDown={(event: ReactMouseEvent<HTMLElement>) => {
+        if (
+          event.button !== 0 ||
+          event.target !== event.currentTarget ||
+          !editable
+        ) {
+          return;
+        }
+        const position = getPos();
+        if (position === undefined) return;
+        event.preventDefault();
+        editor.chain().focus().setNodeSelection(position).run();
+      }}
     >
       {blocks === null ? (
         content
@@ -474,10 +493,17 @@ const FIELD_BLOCK_CLASSES = cx(
 // An empty one shows its placeholder (`data-placeholder`, set below). An
 // empty hint that shows none takes no room, as a field without a hint takes
 // none in the interview (`data-collapsed`).
+//
+// A required field's label ends with an asterisk, after its text, or after
+// its placeholder while it is empty. An empty label still holds the line
+// break that keeps its caret, which would put the asterisk on a line of its
+// own; so an empty label is only as wide as its placeholder, and the
+// asterisk is placed just past its end, on the first line.
 const LABEL_CLASSES = cx(
   headingVariants({ level: 'label', margin: 'none' }),
   'min-h-lh',
   '[[data-field-required]_&]:after:text-destructive-ink [[data-field-required]_&]:after:content-["_*"]',
+  'data-placeholder:relative data-placeholder:w-fit data-placeholder:after:absolute data-placeholder:after:inset-s-full data-placeholder:after:top-0 data-placeholder:after:whitespace-pre',
   PLACEHOLDER_CLASSES,
 );
 
@@ -727,7 +753,7 @@ const selectEnclosingBlock = (editor: Editor): boolean => {
  *   Backspace in an empty label of a field with an empty hint selects the
  *   field, and a second Backspace removes it.
  * - Escape in the label or hint selects the field. Enter on a selected field
- *   presses its tab's action (see `DocumentBlocks`): its settings, or its
+ *   presses the action of its actions row (see `DocumentBlocks`): its settings, or its
  *   attribute list. Enter on a value selected in the label or hint is the
  *   value's own (see `createInlineValueNode`).
  * - Mod-Shift-F puts in a new field at the caret, where a field can go
@@ -876,7 +902,7 @@ export const createFieldBlockNodes = (
     addKeyboardShortcuts() {
       return {
         'Enter': ({ editor }) => {
-          // A selected field: Enter presses its tab's action (see
+          // A selected field: Enter presses its actions row's action (see
           // `DocumentBlocks`). A value selected in the label or hint: its own
           // Enter opens it.
           if (editor.state.selection instanceof NodeSelection) return false;

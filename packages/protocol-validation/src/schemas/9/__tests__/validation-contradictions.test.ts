@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { dateWithinPickerRange } from '@codaco/shared-consts';
 
@@ -12,6 +13,10 @@ import {
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
 import { findValidationContradictions } from '../variables/validation-contradictions.ts';
+import {
+  isEmailAddress,
+  SHORTEST_EMAIL_ADDRESS,
+} from '../variables/validation.ts';
 import {
   EgoVariablesSchema,
   VariableSchema,
@@ -262,6 +267,183 @@ describe('findValidationContradictions — local checks', () => {
         },
       }),
     ).toEqual([]);
+  });
+});
+
+describe('findValidationContradictions — email addresses and text patterns', () => {
+  it('reports a maximum length shorter than any email address, stripping maxLength', () => {
+    const result = findValidationContradictions({
+      a: {
+        name: 'contact',
+        type: 'text',
+        validation: { email: true, maxLength: 5 },
+      },
+    });
+    expect(result).toEqual([
+      {
+        class: 'maxLengthBelowEmail',
+        message:
+          'Attribute "contact": maxLength (5) is shorter than any email address (6 characters)',
+        variableIds: ['a'],
+        strips: [{ variableId: 'a', rule: 'maxLength' }],
+      },
+    ]);
+  });
+
+  it('reports it whether or not an answer is required, as inverted bounds are', () => {
+    for (const required of [true, false]) {
+      expect(
+        findValidationContradictions({
+          a: {
+            name: 'contact',
+            type: 'text',
+            validation: { required, email: true, maxLength: 3 },
+          },
+        }).map(({ class: contradictionClass }) => contradictionClass),
+      ).toEqual(['maxLengthBelowEmail']);
+    }
+  });
+
+  it('reports an email address held the same as an attribute whose maximum length is shorter than any email address, in either direction', () => {
+    for (const { first, second } of [
+      { first: { email: true, sameAs: 'b' }, second: { maxLength: 5 } },
+      { first: { email: true }, second: { maxLength: 5, sameAs: 'a' } },
+    ]) {
+      const result = findValidationContradictions({
+        a: { name: 'contact', type: 'text', validation: first },
+        b: { name: 'short', type: 'text', validation: second },
+      });
+      expect(
+        result.map(({ class: contradictionClass, variableIds }) => ({
+          class: contradictionClass,
+          variableIds: variableIds.toSorted(),
+        })),
+      ).toEqual([{ class: 'disjointBounds', variableIds: ['a', 'b'] }]);
+      // Repaired by taking away the rule that holds them the same.
+      expect(result[0]?.strips).toEqual([
+        first.sameAs === undefined
+          ? { variableId: 'b', rule: 'sameAs' }
+          : { variableId: 'a', rule: 'sameAs' },
+      ]);
+    }
+    expect(
+      findValidationContradictions({
+        a: {
+          name: 'contact',
+          type: 'text',
+          validation: { email: true, sameAs: 'b' },
+        },
+        b: { name: 'long', type: 'text', validation: { maxLength: 6 } },
+      }),
+    ).toEqual([]);
+  });
+
+  it('accepts a maximum length that the shortest email address fits', () => {
+    expect(
+      findValidationContradictions({
+        a: {
+          name: 'contact',
+          type: 'text',
+          validation: { email: true, maxLength: 6 },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it('accepts any minimum length with an email address, since addresses can be any length', () => {
+    expect(
+      findValidationContradictions({
+        a: {
+          name: 'contact',
+          type: 'text',
+          validation: { email: true, minLength: 300 },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it('leaves a pattern to the interview, even one that no permitted length can match', () => {
+    // `^\d{3}$` matches only three characters, which `minLength: 5` refuses.
+    // Deciding that in general means reading the regular expression, which
+    // lookarounds and backreferences put beyond a certain answer, so no
+    // pattern is judged here.
+    expect(
+      findValidationContradictions({
+        a: {
+          name: 'code',
+          type: 'text',
+          validation: {
+            pattern: {
+              regex: '^\\d{3}$',
+              hint: { en: 'Three digits.' },
+              errorMessage: { en: 'Enter three digits.' },
+            },
+            minLength: 5,
+          },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it('refuses the contradiction in a parsed protocol, at the maximum length', () => {
+    const result = parseVariables({
+      contact: {
+        name: 'contact',
+        type: 'text',
+        validation: { email: true, maxLength: 4 },
+      },
+    });
+    expect(result.success).toBe(false);
+    expect(
+      result.error?.issues.map(({ path }) => path.join('.')),
+    ).toContainEqual(`${testVariableId('contact')}.validation.maxLength`);
+  });
+});
+
+describe('the sentence that names the attributes of a contradiction', () => {
+  // Every replacement pattern of String.prototype.replace: a name is put in
+  // as it is written, whatever it contains.
+  it.each(['Score ($&)', 'Spend in $$', "Before $` and after $'"])(
+    'names %s as it is written',
+    (name) => {
+      const result = parseVariables({
+        score: {
+          name,
+          type: 'text',
+          validation: { minLength: 5, maxLength: 2 },
+        },
+      });
+      expect(result.success).toBe(false);
+      const messages = result.error?.issues.map(({ message }) => message);
+      expect(messages?.some((message) => message.includes(name))).toBe(true);
+      expect(messages?.join(' ')).not.toContain('{variables}');
+    },
+  );
+});
+
+describe('the shortest email address', () => {
+  it('is one that the email rule accepts', () => {
+    expect(isEmailAddress(SHORTEST_EMAIL_ADDRESS)).toBe(true);
+    expect(z.email().safeParse(SHORTEST_EMAIL_ADDRESS).success).toBe(true);
+  });
+
+  it('cannot lose a character from any of its parts', () => {
+    // Each part is at the fewest characters that z.email() accepts in it:
+    // dropping any one character, or shortening the top-level domain, leaves
+    // no address.
+    const shorter = [
+      ...Array.from(
+        { length: SHORTEST_EMAIL_ADDRESS.length },
+        (_, index) =>
+          SHORTEST_EMAIL_ADDRESS.slice(0, index) +
+          SHORTEST_EMAIL_ADDRESS.slice(index + 1),
+      ),
+      'a@b.c',
+      'a@bc',
+      '@bc.de',
+      'a@.de',
+    ];
+    expect(shorter.filter(isEmailAddress)).toEqual([]);
   });
 });
 

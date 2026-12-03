@@ -1,5 +1,8 @@
 import type { Codebook } from '../schemas/9/codebook/index.ts';
-import { attributeOfType } from '../schemas/9/variables/attribute-type-phrase.ts';
+import {
+  attributeOfType,
+  attributeOfTypes,
+} from '../schemas/9/variables/attribute-type-phrase.ts';
 import { VARIABLE_REFERENCE_VALIDATIONS } from '../schemas/9/variables/validation.ts';
 import { collectEntityAttributeReferences } from './collectEntityAttributeReferences.ts';
 import type { EntityAttributeReferenceHit } from './schemaReferenceWalk.ts';
@@ -17,16 +20,6 @@ export type ReferenceIssue = {
 const VALIDATION_REFERENCE_RULES = new Set<string>(
   VARIABLE_REFERENCE_VALIDATIONS,
 );
-
-/** "a number, datetime or scalar", for a sentence that names the types. */
-const typeList = (types: readonly string[]): string => {
-  const article = /^[aeiou]/i.test(types[0] ?? '') ? 'an' : 'a';
-  const listed =
-    types.length < 2
-      ? types.join('')
-      : `${types.slice(0, -1).join(', ')} or ${types.at(-1)}`;
-  return `${article} ${listed}`;
-};
 
 export const validateReferences = (
   codebook: Codebook,
@@ -56,7 +49,7 @@ export const validateReferences = (
       if (variable && !hit.requireType.includes(variable.type)) {
         issues.push({
           code: 'custom',
-          message: `This setting needs ${typeList(hit.requireType)} attribute, but "${variable.name}" is ${attributeOfType(variable.type)}.`,
+          message: `This setting needs ${attributeOfTypes(hit.requireType)}, but "${variable.name}" is ${attributeOfType(variable.type)}.`,
           path: hit.path,
         });
       }

@@ -10,7 +10,7 @@ import {
 } from '../fixtures/piped-text-protocol.js';
 import { emptyProtocol } from '../fixtures/seed.js';
 import { readProtocolJson } from '../helpers/read-store.js';
-import { openValidationSection } from '../pageobjects/editor-sections/form-field-controls.js';
+import { validationSection } from '../pageobjects/editor-sections/form-field-controls.js';
 import {
   addFormField,
   closeFieldSettings,
@@ -90,7 +90,7 @@ async function egoFormWithAgeField(architectPage: Page): Promise<StageEditor> {
 async function openAgeRules(editor: StageEditor) {
   const section = editor.section('Form');
   const settings = await openFieldSettings(section, 'How old are you?');
-  return { settings, rules: await openValidationSection(settings) };
+  return { settings, rules: await validationSection(settings) };
 }
 
 test('the field editor blocks an inverted min/max validation pair', async ({
@@ -103,8 +103,8 @@ test('the field editor blocks an inverted min/max validation pair', async ({
   const editor = await egoFormWithAgeField(architectPage);
   const { settings, rules } = await openAgeRules(editor);
 
-  // Each rule is a switch, with the value beside it in a number input carrying
-  // the same (visually hidden) name — role tells the two apart
+  // Each rule is a checkbox, with the value beside it in a number input
+  // carrying the same (visually hidden) name — role tells the two apart
   // (`VariableValidationEditor`, `ValidationRule`).
   const minValue = rules.getByRole('spinbutton', {
     name: 'Minimum value',
@@ -116,7 +116,7 @@ test('the field editor blocks an inverted min/max validation pair', async ({
   });
 
   await rules
-    .getByRole('switch', { name: 'Minimum value', exact: true })
+    .getByRole('checkbox', { name: 'Minimum value', exact: true })
     .click();
   await minValue.fill('10');
   await minValue.press('Tab');
@@ -124,7 +124,7 @@ test('the field editor blocks an inverted min/max validation pair', async ({
   // Attempt maxValue 2 — the reason must be shown, and the value must be held
   // for correction rather than dropped.
   await rules
-    .getByRole('switch', { name: 'Maximum value', exact: true })
+    .getByRole('checkbox', { name: 'Maximum value', exact: true })
     .click();
   await maxValue.fill('2');
   // A rule's number is held as typing and commits when the researcher has
@@ -196,12 +196,12 @@ test('the field editor refuses to save an uncorrected min/max pair', async ({
   });
 
   await rules
-    .getByRole('switch', { name: 'Minimum value', exact: true })
+    .getByRole('checkbox', { name: 'Minimum value', exact: true })
     .click();
   await minValue.fill('100');
   await minValue.press('Tab');
   await rules
-    .getByRole('switch', { name: 'Maximum value', exact: true })
+    .getByRole('checkbox', { name: 'Maximum value', exact: true })
     .click();
   await maxValue.fill('50');
   await maxValue.press('Tab');
@@ -215,8 +215,8 @@ test('the field editor refuses to save an uncorrected min/max pair', async ({
   await expect(maxValue).toHaveValue('50');
 
   // What the protocol holds once the stage is saved, rule by rule. The rules
-  // are the stage's draft until then, so the stage is saved. The minimum landed as it was entered — and switching the
-  // maximum ON gave it the minimum's own value, which is a pair the attribute
+  // are the stage's draft until then, so the stage is saved. The minimum landed as it was entered — and checking the
+  // maximum gave it the minimum's own value, which is a pair the attribute
   // can carry. The 50 that contradicts it never reached the record: that is
   // the failure #1383 was filed for said the other way round — not an editor
   // that closed and a save that succeeded with the offending rule gone
@@ -246,20 +246,13 @@ test('the option editor rejects canonically equivalent labels', async ({
   await seed(pipedTextProtocol());
   await architectPage.goto(`/protocol/stage/${EGO_FORM_STAGE_ID}`);
 
-  // The options are the attribute's, edited from the settings of a field
-  // that collects it.
-  const settings = await openFieldSettings(
-    new StageEditor(architectPage).section('Form'),
-    'Your mood?',
-  );
-  await settings.getByRole('button', { name: 'Edit options' }).click();
-  const optionsDialog = architectPage.getByRole('dialog', {
-    name: 'Options for mood',
-  });
-  const values = optionsDialog.getByRole('region', {
-    name: 'Choice values',
-    exact: true,
-  });
+  // The options are the attribute's, edited in place in the settings of a
+  // field that collects it. Each option is written to the stage's draft once
+  // it has a label and a value, and one that the options refuse is kept on
+  // the screen and not written.
+  const form = new StageEditor(architectPage).section('Form');
+  const settings = await openFieldSettings(form, 'Your mood?');
+  const values = settings.getByRole('region', { name: 'Options', exact: true });
 
   // Written with explicit escapes so the source file's own encoding cannot
   // quietly normalise the decomposed spelling into the precomposed one.
@@ -275,28 +268,33 @@ test('the option editor rejects canonically equivalent labels', async ({
       .click();
     await values
       .getByRole('textbox', { name: 'Label', exact: true })
+      .last()
       .fill(label);
     await values
       .getByRole('textbox', { name: 'Value', exact: true })
+      .last()
       .fill(value);
-    await values
-      .getByRole('button', { name: 'Finish editing option', exact: true })
-      .click();
   }
 
-  const save = optionsDialog.getByRole('button', { name: 'Save', exact: true });
-  await save.click();
+  // The second is refused on its own row, which stays open for correction.
+  const secondLabel = values
+    .getByRole('textbox', { name: 'Label', exact: true })
+    .last();
+  await expect(secondLabel).toHaveAttribute('aria-invalid', 'true');
+  await expect(values.getByText('Labels must be unique')).toBeVisible();
 
-  await expect(save).toBeVisible();
-  await expect(
-    optionsDialog.getByText('Every option needs a unique label.').first(),
-  ).toBeVisible();
-
-  const protocol = await readProtocolJson(architectPage);
-  const mood = protocol.codebook.ego?.variables?.[EGO_MOOD_ID];
-  expect(
-    mood !== undefined && 'options' in mood
+  // Saved with the stage, the attribute has the first Café and not the
+  // second, which only looks the same.
+  await closeFieldSettings(form, settings);
+  await new StageEditor(architectPage).save();
+  const moodValues = (protocol: CurrentProtocol) => {
+    const mood = protocol.codebook.ego?.variables?.[EGO_MOOD_ID];
+    return mood !== undefined && 'options' in mood
       ? mood.options?.map(({ value }) => value)
-      : undefined,
-  ).toEqual(['happy', 'sad', 'calm']);
+      : undefined;
+  };
+  const protocol = await readProtocolJson(architectPage, (saved) =>
+    (moodValues(saved) ?? []).includes('cafe_a'),
+  );
+  expect(moodValues(protocol)).toEqual(['happy', 'sad', 'calm', 'cafe_a']);
 });

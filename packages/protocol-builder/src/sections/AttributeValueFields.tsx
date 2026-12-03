@@ -144,11 +144,10 @@ export type AttributeValueFieldsProps = Readonly<{
   inventedName?: string;
   revealWhenChosenIn?: string;
   /**
-   * The section's heading, where the surface around it names the answers.
-   * The form editor's field settings call them "Options", so the dialog that
-   * their "Edit options" button opens uses the same name. Defaults to "Choice
-   * values" for a list of choices and "Boolean values" for a Boolean
-   * attribute's two answers.
+   * The section's heading, where the surface around it names the answers:
+   * a field's settings in the form editor, which edit them in place, call
+   * them "Options". Defaults to "Choice values" for a list of choices and
+   * "Boolean values" for a Boolean attribute's two answers.
    */
   heading?: string;
   /**

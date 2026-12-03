@@ -3,15 +3,20 @@ import { describe, expect, it } from 'vitest';
 import { loadCatalog } from '@codaco/app-i18n/locales';
 import { createAppIntl } from '@codaco/app-i18n/messages';
 import type { IntlShape } from '@codaco/app-i18n/messages';
-import { VARIABLE_TYPE_VALIDATIONS } from '@codaco/protocol-validation';
+import {
+  findValidationContradictions,
+  VARIABLE_TYPE_VALIDATIONS,
+} from '@codaco/protocol-validation';
 
 import { protocolBuilderCatalogLoaders } from '../../locales/catalogs.ts';
 import { enIntl, readMessage } from '../../testing/i18n.ts';
 import { testTypeId, testVariableId } from '../../testing/testId.ts';
+import { ValidationContradictionError } from '../editing.ts';
 import { variableRoleKey } from '../variableRoles.ts';
 import {
   buildProspectiveVariables,
   completeRuleValues,
+  describeContradiction,
   crossClassPickErrors,
   draftAdditionalAttributeVariableIds,
   draftFormFieldVariableIds,
@@ -20,6 +25,7 @@ import {
   findLegalReferenceTargets,
   floorIssue,
   getValidationOptionsForVariableType,
+  heldRuleValues,
   incompleteRuleIssue,
   isRuleValueComplete,
   makeFieldEditorValidate,
@@ -28,6 +34,7 @@ import {
   ruleMapIssueForWrite,
   ruleMapPrecheck,
   validatedElsewhereMessage,
+  writableRuleValues,
   type RuleMapContext,
 } from '../variableValidation.ts';
 
@@ -140,7 +147,7 @@ describe('rule draft values', () => {
     const precheck = ruleMapPrecheck({ minValue: null, maxValue: 2 });
     expect(precheck.complete).toEqual({});
     expect(readMessage(precheck.issue ?? '')).toBe(
-      'Enter a value for "Minimum value", or switch the rule off.',
+      'Enter a value for "Minimum value", or uncheck the rule.',
     );
   });
 
@@ -157,6 +164,35 @@ describe('rule draft values', () => {
     expect(readMessage(ruleMapPrecheck({ maxSelected: -1 }).issue ?? '')).toBe(
       'maxSelected must be at least 0',
     );
+  });
+});
+
+describe('the rules of a map on screen that are written', () => {
+  const PATTERN = {
+    regex: '^A',
+    hint: { en: 'Starts with A' },
+    errorMessage: { en: 'Start with A' },
+  };
+
+  it('writes every finished rule, whatever is half-set beside it', () => {
+    expect(
+      writableRuleValues({ required: true, pattern: { regex: '^A' } }, {}),
+    ).toEqual({ required: true });
+  });
+
+  it('keeps the attribute’s own rule under a name being changed, until the change is finished', () => {
+    const next = { required: true, pattern: { regex: '^B' } };
+    expect(writableRuleValues(next, { pattern: PATTERN })).toEqual({
+      required: true,
+      pattern: PATTERN,
+    });
+    expect(heldRuleValues(next)).toEqual({ pattern: { regex: '^B' } });
+  });
+
+  it('holds back a rule that is refused by itself, and not the others', () => {
+    expect(
+      writableRuleValues({ unique: true, minLength: 1.5 }, { minLength: 1 }),
+    ).toEqual({ unique: true, minLength: 1 });
   });
 });
 
@@ -192,7 +228,7 @@ describe('rules added to schema 9', () => {
     expect(
       readMessage(incompleteRuleIssue({ pattern: { regex: 'a' } }) ?? ''),
     ).toBe(
-      'Enter the regular expression, the hint and the error message for "Text pattern", or switch the rule off.',
+      'Enter the regular expression, the hint and the error message for "Text pattern", or uncheck the rule.',
     );
   });
 
@@ -627,5 +663,30 @@ describe('the rule-map gate that reads a stage and the codebook', () => {
         { ...dateWindow('2020', '2025') },
       ),
     ).toBeUndefined();
+  });
+});
+
+describe('the sentence about a contradiction that a codebook write refuses', () => {
+  // One sentence for a contradiction, wherever it is found: a write that it
+  // refuses names an attribute as the validation section does.
+  it('names an attribute that has no name as the validation section does', () => {
+    const variables = {
+      [testVariableId('unnamed')]: {
+        name: '',
+        type: 'number',
+        validation: { minValue: 10, maxValue: 2 },
+      },
+    };
+    const [contradiction] = findValidationContradictions(variables);
+    if (contradiction === undefined) throw new Error('No contradiction');
+
+    const refusal = readMessage(
+      new ValidationContradictionError(contradiction, variables).refusal,
+    );
+    expect(refusal).toBe(
+      readMessage(describeContradiction(contradiction, variables)),
+    );
+    expect(refusal).toContain('this attribute');
+    expect(refusal).not.toContain(testVariableId('unnamed'));
   });
 });

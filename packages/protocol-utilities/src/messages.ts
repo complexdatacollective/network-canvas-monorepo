@@ -28,6 +28,20 @@ export const constraintReasonMessages = defineMessages({
     description:
       'Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: invertedBounds.',
   },
+  maxLengthBelowEmail: {
+    id: 'protocolUtilities.constraint.maxLengthBelowEmail',
+    defaultMessage:
+      'The maximum length is too short for an email address. Raise the maximum length or remove the email address rule.',
+    description:
+      'Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: maxLengthBelowEmail.',
+  },
+  textFormatUnmatched: {
+    id: 'protocolUtilities.constraint.textFormatUnmatched',
+    defaultMessage:
+      'No answer was found that matches the text pattern and also meets the other rules for this answer. Check the pattern against the length rules and the email address rule.',
+    description:
+      'Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: textFormatUnmatched. The text pattern is a regular expression that a text answer must match.',
+  },
   minSelectedExceedsOptions: {
     id: 'protocolUtilities.constraint.minSelectedExceedsOptions',
     defaultMessage:

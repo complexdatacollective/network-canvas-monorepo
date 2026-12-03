@@ -64,7 +64,7 @@ export const validationSectionMessages = defineMessages({
     defaultMessage:
       'Enable one or more validation rules to apply to this attribute.',
     description:
-      'Hint under the label of the control holding the validation rules, saying what the checkboxes beneath it do.',
+      'Hint under the label of the control that contains the validation rules, saying what the checkboxes beneath it do.',
   },
   targetWouldContradict: {
     id: 'protocolBuilder.variableValidation.targetWouldContradict',
@@ -75,16 +75,17 @@ export const validationSectionMessages = defineMessages({
   },
   earliestDateUnset: {
     id: 'protocolBuilder.variableValidation.earliestDateUnset',
-    defaultMessage: 'Without an earliest date, the list starts in 1920.',
+    defaultMessage:
+      'Without an earliest date, the list of years that the participant chooses from starts in 1920.',
     description:
       'Guidance under the "Earliest date" rule of a date attribute collected by month or by year, saying where the participant’s list of years starts when no earliest date is set. 1920 is a year and is not translated.',
   },
   latestDateUnset: {
     id: 'protocolBuilder.variableValidation.latestDateUnset',
     defaultMessage:
-      'Without a latest date, the list ends on the date of the interview.',
+      'Without a latest date, the participant cannot choose a date after the date of the interview.',
     description:
-      'Guidance under the "Latest date" rule of a date attribute collected by month or by year, saying where the participant’s list ends when no latest date is set.',
+      'Guidance under the "Latest date" rule of a date attribute collected by month or by year, saying that the participant cannot choose a date after the date of the interview when no latest date is set.',
   },
   patternRegexLabel: {
     id: 'protocolBuilder.variableValidation.patternRegexLabel',
@@ -180,7 +181,7 @@ export const variableParametersMessages = defineMessages({
     id: 'protocolBuilder.codebookVariable.parametersLegend',
     defaultMessage: 'Control settings',
     description:
-      'Heading over the settings the input control an attribute is collected with takes — the precision of a date, the words at each end of a sliding scale.',
+      'Heading over the settings of the input control that collects an attribute, such as the precision of a date or the words at each end of a sliding scale.',
   },
   parametersHint: {
     id: 'protocolBuilder.codebookVariable.parametersHint',

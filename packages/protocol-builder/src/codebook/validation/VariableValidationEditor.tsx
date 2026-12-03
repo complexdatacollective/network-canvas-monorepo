@@ -11,6 +11,7 @@ import {
   type VariableType,
   VariableTypes,
 } from '@codaco/protocol-validation';
+import { datePickerMovedEnds, todayYmd } from '@codaco/shared-consts';
 
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import type { VariablePickerOption } from '../../fields/VariablePickerField.tsx';
@@ -787,7 +788,9 @@ const setMembership = (
  * switched on with no number does; the host has nothing to write until it has
  * a date. At month or year resolution, an unset bound still limits the list
  * the participant chooses from, so the row says where that list starts or
- * ends.
+ * ends: at its default, unless the date set for the other end already lies
+ * past that default and moves it (`datePickerMovedEnds`), when the row says
+ * nothing about it.
  */
 export function DateBoundRows({
   dateBounds,
@@ -799,6 +802,10 @@ export function DateBoundRows({
   /** Bounds the researcher has left empty after switching them on. */
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(EMPTY_KEYS);
   const coarse = dateBounds.resolution !== 'full';
+  const moved = datePickerMovedEnds(
+    { min: dateBounds.min, max: dateBounds.max },
+    todayYmd(),
+  );
 
   return (
     <>
@@ -822,7 +829,9 @@ export function DateBoundRows({
             label={name}
             isOn={isOn}
             readOnly={readOnly}
-            {...(coarse ? { hint: intl.formatMessage(unsetHint) } : {})}
+            {...(coarse && !moved[bound]
+              ? { hint: intl.formatMessage(unsetHint) }
+              : {})}
             issues={issues}
             control={{
               kind: 'date',

@@ -71,8 +71,9 @@ export type FieldBlockHandle = Readonly<{
   showControlRefusal: (message: string) => void;
   element: () => HTMLElement | null;
   /**
-   * Opens the field's attribute list from its "Choose an attribute" pill:
-   * after the field is put in, from the toolbar or with Mod-Shift-F.
+   * Opens the field's attribute list from its "Choose an attribute" pill
+   * after the field is put in, from the toolbar or with Mod-Shift-F, while
+   * the field is scrolled to the middle of the page (`revealing`).
    */
   openPicker: () => void;
 }>;
@@ -80,13 +81,23 @@ export type FieldBlockHandle = Readonly<{
 /** Which field's attribute picker is open, and what it stands beside. */
 export type FieldPickerTarget = Readonly<{
   fieldId: string;
-  /** The field's "Choose an attribute" pill, under which the list opens. */
+  /**
+   * The field's "Choose an attribute" pill, from whose start the list opens,
+   * under the field or above it.
+   */
   anchor: HTMLElement;
   /**
    * The field has an attribute that the codebook no longer has, and another
    * is chosen for it. Dismissing the list leaves the field as it is.
    */
   repair?: true;
+  /**
+   * The field was just put in, and the page is being scrolled to show it in
+   * the middle, where there is room under it: the list stays under the field
+   * until the page stops scrolling, rather than opening above the field and
+   * then moving under it.
+   */
+  revealing?: true;
 }>;
 
 /** What the attributes a form cannot collect are refused with, by its host. */

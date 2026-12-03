@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, type Variants } from 'motion/react';
 import {
   createContext,
+  type CSSProperties,
   type ReactNode,
   useCallback,
   useContext,
@@ -130,6 +131,13 @@ const reachOfToolbar = (toolbar: HTMLElement, height: number): number => {
   return height + (Number.isFinite(held) ? held : 0);
 };
 
+// Clear of the floating Feedback button beside the toolbar, applied from the
+// tablet-landscape breakpoint up. Below it the button sits above the toolbar
+// instead (`FloatingFeedback`), and the toolbar takes the whole row.
+const BESIDE_THE_FEEDBACK_BUTTON: CSSProperties & {
+  '--floating-feedback-clearance': string;
+} = { '--floating-feedback-clearance': FLOATING_FEEDBACK_CLEARANCE };
+
 /**
  * The toolbar surface itself. Deliberately module-private: it is `fixed`, and
  * two of them on one screen overlap. Every route publishes its controls through
@@ -165,8 +173,8 @@ const ActionToolbar = ({
       className="phone-landscape:px-6 pointer-events-none fixed inset-x-0 bottom-5 z-20 px-4 print:hidden"
     >
       <div
-        className="mx-auto flex max-w-7xl min-w-0 items-end justify-between gap-2"
-        style={{ paddingInlineStart: FLOATING_FEEDBACK_CLEARANCE }}
+        className="tablet-landscape:ps-(--floating-feedback-clearance) mx-auto flex max-w-7xl min-w-0 items-end justify-between gap-2"
+        style={BESIDE_THE_FEEDBACK_BUTTON}
       >
         <AnimatePresence>
           {hasLeadingActions ? (

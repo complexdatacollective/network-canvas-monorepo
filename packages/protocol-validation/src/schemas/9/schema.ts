@@ -916,13 +916,13 @@ const validateSharedFormContradictions = (
   }
 };
 
-/** A stage type as a researcher reads it: "a Family Pedigree stage". */
 /** What a Geospatial stage calls each of its map's resources. */
 const MAP_RESOURCE_NAMES = {
   tokenAssetId: 'map API key',
   dataSourceAssetId: 'map data',
 } as const;
 
+/** A stage type as a researcher reads it: "a Family Pedigree stage". */
 const stageNameFor = (type: string | undefined): string => {
   if (!type) return 'a stage';
   const name = type.replace(/([a-z])([A-Z])/g, '$1 $2');
@@ -1640,7 +1640,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           if (variable && variable.type !== 'boolean') {
             ctx.addIssue({
               code: 'custom' as const,
-              message: `Prompt ${promptIndex + 1} highlights nodes with the attribute "${variable.name}", which must be a boolean attribute, but is ${attributeOfType(variable.type)}.`,
+              message: `Prompt ${promptIndex + 1} highlights nodes with the attribute "${variable.name}", which must be a Boolean attribute, but is ${attributeOfType(variable.type)}.`,
               path: [
                 'stages',
                 stageIndex,
@@ -1823,7 +1823,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             // affected set (a clinically blank pedigree).
             ctx.addIssue({
               code: 'custom' as const,
-              message: `Disease ${diseaseIndex + 1} uses the attribute "${sourceVariable.name}", which must be a boolean attribute (affected or not affected), but is ${attributeOfType(sourceVariable.type)}.`,
+              message: `Disease ${diseaseIndex + 1} uses the attribute "${sourceVariable.name}", which must be a Boolean attribute (affected or not affected), but is ${attributeOfType(sourceVariable.type)}.`,
               path: [
                 'stages',
                 stageIndex,
@@ -2038,7 +2038,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           ) {
             ctx.addIssue({
               code: 'custom' as const,
-              message: `A shape for each value needs a categorical, ordinal or boolean attribute, but "${variable.name}" is ${attributeOfType(variable.type)}.`,
+              message: `A shape for each value needs a categorical, ordinal or Boolean attribute, but "${variable.name}" is ${attributeOfType(variable.type)}.`,
               path: [...basePath, 'type'],
             });
           }

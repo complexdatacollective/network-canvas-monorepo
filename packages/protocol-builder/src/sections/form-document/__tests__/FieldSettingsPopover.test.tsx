@@ -11,6 +11,7 @@ import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import { type Codebook, fieldBlockMarkdown } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
+import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
   attributeField,
@@ -48,6 +49,9 @@ const RELATIONSHIP = fixtureVariableId(
 const AGE = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'age');
 
 const FIXTURE = loadFixtureStage('alter-form-1');
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 const RELATIONSHIP_FIELD = testId('field/relationship');
 const AGE_FIELD = testId('field/age');
 
@@ -194,6 +198,19 @@ describe('the settings of a field', () => {
     await waitFor(() =>
       expect(blockFor(editor, AGE_FIELD)).toHaveAttribute('data-selected'),
     );
+    expect(screen.queryByRole('dialog', { name: 'Field settings' })).toBeNull();
+  });
+
+  // The padding of the field's box is the box's own, outside the rows that
+  // the view draws inside it.
+  it('do not open as the padding of the field’s box is clicked, which selects the field', async () => {
+    const { harness, editor } = await openForm();
+    const box = blockFor(editor, AGE_FIELD);
+    expect(box).not.toHaveAttribute('data-selected');
+
+    await harness.user.click(box);
+
+    await waitFor(() => expect(box).toHaveAttribute('data-selected'));
     expect(screen.queryByRole('dialog', { name: 'Field settings' })).toBeNull();
   });
 
@@ -432,9 +449,32 @@ describe('the attribute picker in the settings of a field', () => {
     expect(variable).not.toBe(AGE);
     expect(typeof variable).toBe('string');
   });
+
+  it('opens again on the field’s settings, not on the type step of a new attribute given up by closing them', async () => {
+    const { harness, editor } = await openForm();
+    await openFieldSettings(harness, editor, AGE_FIELD);
+    await inventAttribute(harness.user, await pickerIn(), 'given_up');
+    const settings = await fieldSettings();
+    await settings.findByText(/New attribute:/);
+
+    await harness.user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Field settings' }),
+      ).toBeNull(),
+    );
+
+    await openFieldSettings(harness, editor, AGE_FIELD);
+    const reopened = await screen.findByRole('dialog', {
+      name: 'Field settings',
+    });
+    expect(attributeField('Attribute', reopened)).toBeVisible();
+    expect(within(reopened).queryByText(/New attribute:/)).toBeNull();
+    expect(blockFor(editor, AGE_FIELD)).not.toHaveTextContent('given_up');
+  });
 });
 
-describe('the delete button in the tab of a field', () => {
+describe('the delete button in the actions row of a field', () => {
   it('deletes the field from the form and from the fields it saves', async () => {
     const { harness, editor } = await openForm();
     await selectField(harness, editor, AGE_FIELD);
@@ -591,6 +631,76 @@ describe('the settings of a field whose attribute has options', () => {
     await harness.submit();
     expect(optionValues(harness.hostCodebook())).toEqual([
       ...AS_STORED,
+      'letter',
+    ]);
+  });
+
+  it('show an option that a collaborator adds while they are open, and keep it when an option is added in them', async () => {
+    const { harness, editor } = await openWith();
+    const settings = await openFieldSettings(harness, editor, CONTACT_FIELD);
+
+    // A collaborator adds an option to the attribute.
+    const section =
+      harness.protocolSections()[
+        sectionId({ kind: 'codebookNode', typeId: PERSON })
+      ];
+    const variables = isRecord(section?.variables) ? section.variables : {};
+    const contactType = isRecord(variables[CONTACT_TYPE])
+      ? variables[CONTACT_TYPE]
+      : {};
+    const options = Array.isArray(contactType.options)
+      ? contactType.options
+      : [];
+    act(() =>
+      harness.receiveCodebookUpdate({
+        node: {
+          [PERSON]: {
+            ...section,
+            variables: {
+              ...variables,
+              [CONTACT_TYPE]: {
+                ...contactType,
+                options: [
+                  ...options,
+                  {
+                    id: testId('option/pigeon'),
+                    label: { 'en-US': 'By pigeon' },
+                    value: 'pigeon',
+                  },
+                ],
+              },
+            },
+          },
+        },
+      }),
+    );
+    expect(await settings.findByText('By pigeon')).toBeInTheDocument();
+
+    await harness.user.click(
+      settings.getByRole('button', { name: 'Create new option' }),
+    );
+    const labels = await settings.findAllByRole('textbox', { name: 'Label' });
+    const label = labels.at(-1);
+    if (label === undefined) throw new Error('No label box.');
+    await harness.user.click(label);
+    await harness.user.keyboard('By letter');
+    const value = settings.getByRole('textbox', { name: 'Value' });
+    await harness.user.click(value);
+    await harness.user.keyboard('letter');
+    await waitFor(() =>
+      expect(optionValues(harness.editorCodebook())).toEqual([
+        ...AS_STORED,
+        'pigeon',
+        'letter',
+      ]),
+    );
+    // Its own write does not seed it again: the value keeps focus.
+    expect(value).toHaveFocus();
+
+    await harness.submit();
+    expect(optionValues(harness.hostCodebook())).toEqual([
+      ...AS_STORED,
+      'pigeon',
       'letter',
     ]);
   });

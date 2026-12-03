@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 
 import type { Variable, VariableType } from '@codaco/protocol-validation';
 
@@ -96,7 +96,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A picture of an input control, drawn at half its size by the code that draws the participant’s control. The list of input controls in a field’s input control popup shows one beside each control’s name: with the attribute’s options and settings, or, for a field without an attribute, with the options 1, 2 and 3.',
+          'A picture of an input control, drawn at half its size, or smaller where the whole control would not fit, by the code that draws the participant’s control. The list of input controls in a field’s input control popup shows one beside each control’s name: with the attribute’s options and settings, or, for a field without an attribute, with the options 1, 2 and 3.',
       },
     },
   },
@@ -112,6 +112,21 @@ const meta = {
       await expect(preview).toHaveAttribute('inert');
       await expect(preview).toHaveAttribute('aria-hidden', 'true');
       await expect(getComputedStyle(preview).pointerEvents).toBe('none');
+      // Whole: every part of the control drawn is inside the box, however
+      // tall or wide the control is.
+      await waitFor(() => {
+        const box = preview.getBoundingClientRect();
+        const parts = [...preview.querySelectorAll('*')]
+          .map((part) => part.getBoundingClientRect())
+          .filter(({ width, height }) => width > 0 && height > 0);
+        expect(parts.length).toBeGreaterThan(0);
+        for (const part of parts) {
+          expect(part.top).toBeGreaterThanOrEqual(box.top - 0.5);
+          expect(part.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
+          expect(part.left).toBeGreaterThanOrEqual(box.left - 0.5);
+          expect(part.right).toBeLessThanOrEqual(box.right + 0.5);
+        }
+      });
     }
   },
 } satisfies Meta<typeof PreviewPair>;
@@ -127,7 +142,26 @@ export const NumberInput: Story = {
 export const BooleanChoice: Story = {
   args: { control: 'Boolean', type: 'boolean' },
 };
-export const Toggle: Story = { args: { control: 'Toggle', type: 'boolean' } };
+export const Toggle: Story = {
+  args: { control: 'Toggle', type: 'boolean' },
+  play: async (context) => {
+    await meta.play(context);
+    // The small switch that the participant sees, at its own 2:1 size, not a
+    // bar stretched across the width of the drawing.
+    for (const preview of context.canvasElement.querySelectorAll<HTMLElement>(
+      '[data-input-control-preview]',
+    )) {
+      const toggle = preview.querySelector<HTMLElement>('[role="switch"]');
+      await expect(toggle).not.toBeNull();
+      const { width, height } = toggle?.getBoundingClientRect() ?? {
+        width: 0,
+        height: 0,
+      };
+      await expect(height).toBeGreaterThan(0);
+      await expect(width / height).toBeCloseTo(2, 1);
+    }
+  },
+};
 export const RadioGroup: Story = {
   args: { control: 'RadioGroup', type: 'ordinal' },
 };

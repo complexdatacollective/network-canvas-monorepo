@@ -83,7 +83,7 @@ export function StagedCodebookProvider({
       read,
       subscribe: (listener) => storeApi.subscribe(listener),
       writable,
-      stage: (id, update, missing) => {
+      stage: (id, update, missing, fills) => {
         if (!writable) return 'readOnly';
         const next = stageSectionChange(
           read(),
@@ -91,6 +91,7 @@ export function StagedCodebookProvider({
           current(id),
           update,
           missing,
+          fills,
         );
         if (next === 'gone') return 'gone';
         park(storeApi, next);

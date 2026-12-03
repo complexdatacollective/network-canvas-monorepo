@@ -184,7 +184,7 @@ export const familyPedigreeMessages = defineMessages({
     defaultMessage:
       'Not available for this stage. Every family member always has a name: the one the participant types, or a label generated from their relationship to the participant.',
     description:
-      'Shown beneath the "required" validation rule of the family members’ name attribute, which the researcher cannot switch on in this stage. The interview gives every family member a name, so requiring one would never stop the participant. The participant is the person being interviewed.',
+      'Shown beneath the "required" validation rule of the family members’ name attribute, which the researcher cannot check in this stage. The interview gives every family member a name, so requiring one would never stop the participant. The participant is the person being interviewed.',
   },
   nameCreateLabel: {
     id: 'protocolBuilder.pedigree.nameCreateLabel',

@@ -16,7 +16,7 @@
 // protocol it is given. Keep it as short as accuracy allows: it is sent with
 // every review. Bump the version when the text changes.
 
-export const PROTOCOL_REFERENCE = `# Protocol reference (schema 9), v6
+export const PROTOCOL_REFERENCE = `# Protocol reference (schema 9), v7
 
 This is what you need to write fixes that leave the protocol valid. For anything not described here, copy the shape the protocol already uses.
 
@@ -50,8 +50,8 @@ Every participant-facing text is an object keyed by language tag: { "en": "Who d
 - Variable: { "name", "type", "component"?, "options"?, "parameters"?, "validation"? }. A variable shown in a form field must have a component.
 
 | type | component | answer recorded | settings |
-| text | Text, TextArea | a string | validation: required, minLength, maxLength, unique |
-| number | Number | a number | validation: required, minValue, maxValue (whole numbers), unique |
+| text | Text, TextArea | a string | validation: required, minLength, maxLength, email, pattern, unique. email: true requires an email address, and maxLength must then be at least 6. pattern: { "regex", "hint": {…}, "errorMessage": {…} } requires the answer to match the regular expression; hint and errorMessage are one-line texts that the participant reads, both required |
+| number | Number | a number | validation: required, minValue, maxValue (whole or decimal numbers), unique |
 | boolean | Boolean, Toggle | true or false | Boolean may take options: [{ "label": {…}, "value": true }, { "label": {…}, "value": false, "negative": true }]; validation: required |
 | ordinal | RadioGroup, LikertScale | one option value | options (at least 2, in scale order); validation: required |
 | categorical | CheckboxGroup, ToggleButtonGroup | a list of option values | options (at least 2); validation: required, minSelected, maxSelected |

@@ -228,6 +228,8 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'Boolean-options[].negative',
     'validation.required',
     'validation.minLength/maxLength',
+    'validation.email',
+    'validation.pattern',
     'validation.minValue/maxValue',
     'validation.minSelected/maxSelected',
     'validation.sameAs',

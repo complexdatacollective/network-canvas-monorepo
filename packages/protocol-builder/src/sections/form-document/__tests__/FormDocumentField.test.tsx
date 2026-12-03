@@ -465,6 +465,35 @@ describe('the actions row of a field block', () => {
     await screen.findByRole('dialog', { name: 'Field settings' });
   });
 
+  it('keeps the "Choose an attribute" pill of a field that is not being worked on out of the Tab order', async () => {
+    const NEW_FIELD = testId('x');
+    const harness = renderStageEditor(
+      alterFormWith({
+        content: {
+          'en-US': `${ENGLISH_DOCUMENT}\n\n${fieldBlockMarkdown(NEW_FIELD)}`,
+        },
+        fields: [
+          ...TWO_FIELDS,
+          { id: NEW_FIELD, variable: '', prompt: { 'en-US': 'Where?' } },
+        ],
+      }),
+    );
+    await harness.opened();
+    giveAgeAControl(harness);
+    const editor = await formEditor();
+    const choose = blockFor(editor, NEW_FIELD).querySelector<HTMLElement>(
+      '[data-choose-attribute]',
+    );
+    if (choose === null) throw new Error('No "Choose an attribute" pill');
+
+    // Tab from the question of another field leaves that field's text: it
+    // does not jump to the pill of the last field in the form.
+    await caretInQuestion(harness, editor, RELATIONSHIP_FIELD);
+    await harness.user.tab();
+    expect(document.activeElement).not.toBe(choose);
+    expect(choose).toHaveAttribute('tabindex', '-1');
+  });
+
   it('never has the field’s settings and its input control popup open together', async () => {
     const { harness, editor } = await openTwoFields();
     const settingsOpen = () =>

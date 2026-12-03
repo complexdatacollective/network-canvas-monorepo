@@ -23,6 +23,32 @@ import {
 export type StagedSection = Readonly<{
   base: SectionDoc | null;
   edited: SectionDoc;
+  /**
+   * The values that the editor wrote on its own, where the section had none,
+   * rather than values that the researcher chose (`SectionFill`): a value at
+   * one of these paths fills the section only while the section has no value
+   * there, and a value that a collaborator writes there meanwhile stands.
+   */
+  fills?: readonly SectionFill[];
+}>;
+
+/** A path to a value in a section, such as `['variables', id, 'component']`. */
+export type SectionPath = readonly string[];
+
+/**
+ * A value that the editor writes on its own initiative, where the section has
+ * none, at `path`: an attribute's input control, written as its default.
+ *
+ * `along` are the paths of the values that only mean something with the
+ * value at `path` (the settings of that control, and the answers that only
+ * that control shows), whoever writes them. Where a collaborator writes
+ * another value at `path` meanwhile, theirs stands, and so do theirs at
+ * `along`, or their absence: what was written for the editor's value does
+ * not fit the collaborator's.
+ */
+export type SectionFill = Readonly<{
+  path: SectionPath;
+  along?: readonly SectionPath[];
 }>;
 
 /** Every codebook section a stage edit has changed, by section id. */
@@ -39,18 +65,29 @@ const isRecord = (value: unknown): value is Record<string, unknown> => {
 };
 
 /**
- * The records a codebook write replaces whole, by their path in a section:
- * the mapping a type's shape is drawn from, whose attribute, kind and map only
- * mean something together. Merged key by key, one person's attribute and the
- * other's map would make a mapping neither of them wrote.
+ * The records whose parts only mean something together, by their path in a
+ * section, which a codebook write replaces whole and a merge keeps whole.
+ * Merged key by key, one person's parts and the other's would make a record
+ * neither of them wrote:
+ *
+ * - the mapping a type's shape is drawn from, whose attribute, kind and map
+ *   go together;
+ * - an attribute's control settings, whose parts depend on one another (a
+ *   date picker's earliest and latest dates are written at its resolution);
+ * - a text pattern rule, whose hint and error message describe its regular
+ *   expression.
  *
  * An attribute's rules are not among them. Each rule is one the researcher
  * switched on, off or changed, so they are merged rule by rule: a rule a
  * collaborator added meanwhile is kept beside the researcher's, as the editor
  * showed it to them (and a pair that no longer fits is refused when the stage
- * is saved, as a clash).
+ * is saved, as a clash). Each rule itself is one value.
  */
-const WHOLE_VALUES: readonly (readonly string[])[] = [['shape', 'dynamic']];
+const WHOLE_VALUES: readonly (readonly string[])[] = [
+  ['shape', 'dynamic'],
+  ['variables', '*', 'parameters'],
+  ['variables', '*', 'validation', 'pattern'],
+];
 
 /**
  * The records whose entries are each a change of their own: an attribute's
@@ -88,6 +125,10 @@ const matchesAny = (
  * values a write replaces whole (`WHOLE_VALUES`), is a value of its own, and
  * the edit's wins where both sides changed it.
  *
+ * At each of `standing`, `current`'s value stands, or its absence: the values
+ * that a collaborator's value stands at, in place of one that the editor
+ * wrote on its own initiative (`standingIn`).
+ *
  * This is the rule every codebook write from a stage editor was written to:
  * each lays its change over the section "as the host holds it at the moment
  * the lock is granted" rather than over the copy it was looking at, so a
@@ -98,6 +139,7 @@ export function mergeEdit(
   edited: unknown,
   current: unknown,
   path: readonly string[] = [],
+  standing: readonly SectionPath[] = [],
 ): unknown {
   if (isEqual(base, edited)) return current;
   if (
@@ -118,6 +160,12 @@ export function mergeEdit(
     const inBase = Object.hasOwn(from, key);
     const inEdited = Object.hasOwn(edited, key);
     const inCurrent = Object.hasOwn(current, key);
+    if (matchesAny(standing, [...path, key])) {
+      // Written by the editor where the section had nothing, or with what it
+      // wrote: what the section has now stands.
+      if (inCurrent) merged[key] = current[key];
+      continue;
+    }
     if (!inEdited) {
       // Never there and left alone by the edit: whatever the protocol holds.
       if (!inBase) {
@@ -144,10 +192,13 @@ export function mergeEdit(
       continue;
     }
     merged[key] = inCurrent
-      ? mergeEdit(inBase ? from[key] : undefined, edited[key], current[key], [
-          ...path,
-          key,
-        ])
+      ? mergeEdit(
+          inBase ? from[key] : undefined,
+          edited[key],
+          current[key],
+          [...path, key],
+          standing,
+        )
       : edited[key];
   }
   return merged;
@@ -172,12 +223,34 @@ export function overlaySection(
   return mergeSection(staged, current);
 }
 
+/**
+ * Where `current`'s values stand over the edit's, of `fills`: at a fill where
+ * `current` has a value, and, where that value is not the edit's, at each
+ * path along the fill too.
+ */
+const standingIn = (
+  fills: readonly SectionFill[],
+  edited: SectionDoc,
+  current: SectionDoc,
+): readonly SectionPath[] =>
+  fills.flatMap(({ path, along = [] }) => {
+    const held = valueAt(current, path);
+    if (held === undefined) return [];
+    return isEqual(held, valueAt(edited, path)) ? [path] : [path, ...along];
+  });
+
 /** A staged section's edit laid over a section the protocol holds (`mergeEdit`). */
 export function mergeSection(
   staged: StagedSection,
   current: SectionDoc,
 ): SectionDoc {
-  const merged = mergeEdit(staged.base ?? {}, staged.edited, current);
+  const merged = mergeEdit(
+    staged.base ?? {},
+    staged.edited,
+    current,
+    [],
+    standingIn(staged.fills ?? [], staged.edited, current),
+  );
   return isRecord(merged) ? merged : current;
 }
 
@@ -263,6 +336,11 @@ type StagingRefusal = 'gone' | 'readOnly';
  * from, when the caller may bring it into being; without one, a missing
  * section refuses the change as `gone`. `update` may throw, which is the
  * caller's refusal and leaves the stage's edits as they were.
+ *
+ * `fills` are the values that this change writes on the editor's own
+ * initiative, where the section has none (`StagedSection.fills`). They stay
+ * fills through later changes, until a change made by the researcher writes
+ * something else at one of their paths.
  */
 export function stageSectionChange(
   staged: StagedCodebook,
@@ -270,6 +348,7 @@ export function stageSectionChange(
   current: SectionDoc | undefined,
   update: (document: SectionDoc) => SectionDoc,
   missing?: SectionDoc,
+  fills: readonly SectionFill[] = [],
 ): StagedCodebook | 'gone' {
   const entry = staged[id];
   const seen = entry === undefined ? current : overlaySection(entry, current);
@@ -278,8 +357,33 @@ export function stageSectionChange(
   const edited = update(from);
   const { [id]: _replaced, ...rest } = staged;
   if (current !== undefined && isEqual(edited, current)) return rest;
-  return { ...rest, [id]: { base: current ?? null, edited } };
+  const declared = (fill: SectionFill) =>
+    fills.some(({ path }) => isEqual(path, fill.path));
+  const kept = [
+    ...(entry?.fills ?? []).filter(
+      (fill) =>
+        !declared(fill) &&
+        isEqual(valueAt(edited, fill.path), valueAt(from, fill.path)),
+    ),
+    ...fills,
+  ];
+  return {
+    ...rest,
+    [id]: {
+      base: current ?? null,
+      edited,
+      ...(kept.length > 0 && { fills: kept }),
+    },
+  };
 }
+
+/** The value at `path` in `document`, or `undefined` where it has none. */
+const valueAt = (document: unknown, path: SectionPath): unknown =>
+  path.reduce<unknown>(
+    (value, key) =>
+      isRecord(value) && Object.hasOwn(value, key) ? value[key] : undefined,
+    document,
+  );
 
 /**
  * What a stage editor holds of the codebook while it is open.
@@ -313,6 +417,8 @@ export type StagedCodebookStore = Readonly<{
     id: ProtocolSectionId,
     update: (document: SectionDoc) => SectionDoc,
     missing?: SectionDoc,
+    /** The values that the change fills on the editor's own initiative. */
+    fills?: readonly SectionFill[],
   ) => StagingRefusal | undefined;
   /**
    * Puts back what an earlier `read` answered — a cancelled dialog's undo —

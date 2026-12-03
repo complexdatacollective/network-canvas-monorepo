@@ -27,18 +27,24 @@ import { cx } from '../../../utils/cva';
  * than a line of body text. The caret drawn here is the start border of an
  * empty inline box on the line, which is that same box, so it does not grow
  * or move when a letter typed there replaces it with the browser's caret.
+ *
+ * That box is generated content (`::before`), never an element. ProseMirror
+ * puts the browser's selection beside this line, and Chromium moves a caret
+ * that sits beside an uneditable element containing an inline box: at the
+ * end of the document it moved it to the first text of the document, where
+ * ProseMirror read it back, so typing and inserting went to the top.
+ * Generated content is not a place where the browser can put its caret.
  */
 const LINE_CLASSES = cx(
   // Spaced as the paragraph that typing makes there will be; one line tall,
   // as an empty inline box keeps it.
   paragraphVariants(),
   'pointer-events-none hidden in-[.ProseMirror-focused]:block',
+  // The caret: one pixel wide, at the start of the line in either direction,
+  // blinking as ProseMirror's own carets do.
+  "before:border-s before:border-current before:content-['']",
+  'before:animate-[ProseMirror-cursor-blink_1.1s_steps(2,start)_infinite]',
 );
-
-// The caret: one pixel wide, at the start of the line in either direction,
-// blinking as ProseMirror's own carets do.
-const MARK_CLASSES =
-  'border-s border-current animate-[ProseMirror-cursor-blink_1.1s_steps(2,start)_infinite]';
 
 const drawCaret = (state: EditorState): DecorationSet | null => {
   const { selection } = state;
@@ -47,10 +53,6 @@ const drawCaret = (state: EditorState): DecorationSet | null => {
   line.className = LINE_CLASSES;
   line.setAttribute('data-gap-caret', '');
   line.setAttribute('aria-hidden', 'true');
-  const mark = document.createElement('span');
-  mark.className = MARK_CLASSES;
-  mark.setAttribute('data-gap-caret-mark', '');
-  line.append(mark);
   return DecorationSet.create(state.doc, [
     Decoration.widget(selection.head, line, { key: 'gap-caret' }),
   ]);

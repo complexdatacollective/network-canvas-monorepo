@@ -219,14 +219,24 @@ export function useFormFields({
   const invalid =
     field.meta.shouldShowError && (field.meta.errors?.length ?? 0) > 0;
 
-  // The refusals name the language being edited, so they are made again in
-  // another language.
-  const latestInvalid = useLatest(invalid);
-  const validatedIn = useRef(editingLocale);
+  // While the fields' problems are shown, they are judged again when what
+  // the rule reads changes outside the form: the language being edited,
+  // which the refusals name, and the attributes of the codebook, which a
+  // collaborator's revision can add or delete. A field whose attribute a
+  // revision adds then has no problem, and one whose attribute it deletes
+  // has one.
+  const latestShown = useLatest(field.meta.shouldShowError);
+  const judgedWith = useRef({ editingLocale, variables });
   useEffect(() => {
-    if (validatedIn.current === editingLocale) return;
-    validatedIn.current = editingLocale;
-    if (latestInvalid()) {
+    const judged = judgedWith.current;
+    if (
+      judged.editingLocale === editingLocale &&
+      judged.variables === variables
+    ) {
+      return;
+    }
+    judgedWith.current = { editingLocale, variables };
+    if (latestShown()) {
       void storeApi.getState().validateField(FORM_FIELDS_PATH);
     }
   });

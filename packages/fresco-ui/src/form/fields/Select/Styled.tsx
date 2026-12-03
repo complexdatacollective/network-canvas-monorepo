@@ -266,7 +266,7 @@ function SelectField(props: SelectProps) {
               currentValue === ''
             ) {
               return (
-                <span className="text-input-contrast/50 italic">
+                <span className="text-input-contrast/70 italic">
                   {placeholder}
                 </span>
               );

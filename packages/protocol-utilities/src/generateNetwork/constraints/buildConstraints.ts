@@ -390,6 +390,27 @@ function resolveValueBounds(
   };
 }
 
+/**
+ * The `email` and `pattern` rules, which the interview applies to a text
+ * answer. A pattern is kept as the source of its regular expression; the
+ * sentences that describe it to the participant decide nothing about which
+ * answers it accepts.
+ */
+function readTextFormat(
+  validation: Record<string, unknown> | undefined,
+): Pick<VariableConstraints, 'email' | 'patterns'> {
+  const pattern = validation?.pattern;
+  const regex =
+    typeof pattern === 'object' && pattern !== null && 'regex' in pattern
+      ? pattern.regex
+      : undefined;
+
+  return {
+    ...(readBoolean(validation, 'email') ? { email: true } : {}),
+    ...(typeof regex === 'string' && regex !== '' ? { patterns: [regex] } : {}),
+  };
+}
+
 type ReferenceRule = (typeof VARIABLE_REFERENCE_VALIDATIONS)[number];
 
 /**
@@ -421,6 +442,7 @@ export function buildVariableConstraints(
     unique: readBoolean(validation, 'unique'),
     minLength: readNumber(validation, 'minLength'),
     maxLength: readNumber(validation, 'maxLength'),
+    ...readTextFormat(validation),
     ...resolveValueBounds(entry, validation),
     minSelected: readNumber(validation, 'minSelected'),
     maxSelected: readNumber(validation, 'maxSelected'),

@@ -1840,9 +1840,10 @@ export const BlockFramesRightToLeft: Story = {
  * Arrowing off a selected block where no text follows it puts an ordinary
  * text caret on an empty line there, laid out as the paragraph that typing
  * then makes: the blocks below do not move again as the first letter is
- * typed. The caret is as tall and as high as the browser's own caret on
- * that line (the text's own box, shorter than the line), at the start of the
- * line.
+ * typed. The caret is the start border of an empty inline box at the start
+ * of the line: the text's own box, shorter than the line, which is where the
+ * browser draws its own caret once a letter is typed. The box is generated
+ * content, not an element, so the browser never puts its own caret in it.
  */
 const arrowOffABlock = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
@@ -1860,17 +1861,15 @@ const arrowOffABlock = async (canvasElement: HTMLElement) => {
   // No horizontal gap cursor.
   await expect(editor.querySelector('.ProseMirror-gapcursor')).toBeNull();
   const drawn = line.getBoundingClientRect();
-  const mark = line.querySelector('[data-gap-caret-mark]');
-  if (!(mark instanceof HTMLElement)) throw new Error('No caret');
-  // A vertical caret one pixel wide, at the start of the line, shorter
-  // than the line.
-  await expect(getComputedStyle(mark).borderInlineStartWidth).toBe('1px');
-  const caret = mark.getBoundingClientRect();
+  // A vertical caret one pixel wide: the start border of an empty inline
+  // box, with nothing in the line that the browser could put its caret in.
+  const caret = getComputedStyle(line, '::before');
+  await expect(caret.content).toBe('""');
+  await expect(caret.display).toBe('inline');
+  await expect(caret.borderInlineStartWidth).toBe('1px');
+  await expect(caret.borderInlineStartStyle).toBe('solid');
+  await expect(line.childNodes).toHaveLength(0);
   await expect(drawn.height).toBeGreaterThan(16);
-  await expect(caret.height).toBeLessThan(drawn.height - 2);
-  const rightToLeft = getComputedStyle(line).direction === 'rtl';
-  if (rightToLeft) await expect(caret.right).toBeCloseTo(drawn.right, 0);
-  else await expect(caret.left).toBeCloseTo(drawn.left, 0);
   const fileTop = file.getBoundingClientRect().top;
 
   await userEvent.keyboard('Hi');
@@ -1887,14 +1886,6 @@ const arrowOffABlock = async (canvasElement: HTMLElement) => {
     'assetBlock',
   ]);
   await expect(editor.querySelector('[data-gap-caret]')).toBeNull();
-  // As tall and as high as the browser's caret after the typed letters.
-  const selection = editor.ownerDocument.getSelection();
-  if (selection === null || selection.rangeCount === 0) {
-    throw new Error('No caret');
-  }
-  const textCaret = selection.getRangeAt(0).getBoundingClientRect();
-  await expect(caret.height).toBeCloseTo(textCaret.height, 0);
-  await expect(caret.top).toBeCloseTo(textCaret.top, 0);
   await expect(typed.getBoundingClientRect().top).toBeCloseTo(drawn.top, 0);
   await expect(file.getBoundingClientRect().top).toBeCloseTo(fileTop, 0);
 };
@@ -1914,6 +1905,89 @@ export const ArrowOffABlockRightToLeft: Story = {
   parameters: { layout: 'padded' },
   render: () => <FormEditor dir="rtl" initial={everyBlock} />,
   play: async ({ canvasElement }) => arrowOffABlock(canvasElement),
+};
+
+/** `everyBlock` without its last paragraph: it ends with the file. */
+const endsWithABlock: JSONContent = {
+  ...everyBlock,
+  content: [
+    ...(everyBlock.content ?? []).slice(0, -1),
+    fieldBlock('f2', 'last_name', 'What is your last name?', ''),
+  ],
+};
+
+/**
+ * Arrowing off the last block of a document, below which nothing follows,
+ * puts the caret on an empty line at the end of the document, and what is
+ * typed there becomes a paragraph at the end. The caret stays there: the
+ * text does not go into the heading at the top of the document, and the
+ * blocks above are left as they were.
+ */
+export const ArrowOffTheLastBlock: Story = {
+  parameters: { layout: 'padded' },
+  render: () => <FormEditor initial={endsWithABlock} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const editor = await canvas.findByRole('textbox', { name: 'Form' });
+    const { heading } = blocksOf(editor);
+    const fields = editor.querySelectorAll('[data-field-block-view]');
+    const last = fields[fields.length - 1];
+    const label = last?.querySelector('[data-field-label]');
+    if (!(last instanceof HTMLElement) || !label) throw new Error('No field');
+    await userEvent.click(label);
+    caretIn(label, 'end');
+    press(editor, 'Escape', 27);
+    await waitFor(() => expect(ringed(last)).toBe(true));
+
+    await userEvent.keyboard('{ArrowDown}');
+    await waitFor(() =>
+      expect(editor.lastElementChild?.hasAttribute('data-gap-caret')).toBe(
+        true,
+      ),
+    );
+    // Typed as the browser types: Chromium puts the text where its own
+    // caret is, which is where ProseMirror put the selection.
+    editor.ownerDocument.execCommand('insertText', false, 'Hi');
+    await waitFor(() =>
+      expect(blockTypes(documentIn(canvasElement)).slice(-2)).toEqual([
+        'fieldBlock',
+        'paragraph',
+      ]),
+    );
+    const blocks = documentIn(canvasElement).content ?? [];
+    await expect(blocks.at(-1)?.content?.[0]?.text).toBe('Hi');
+    await expect(heading).toHaveTextContent(/^About you$/);
+    await expect(blocks).toHaveLength(
+      (endsWithABlock.content ?? []).length + 1,
+    );
+  },
+};
+
+/**
+ * A press on the padding of a field's box, round its question and control,
+ * selects the field, whether the caret is in its question or the field is
+ * already selected: it does not put the caret in the question nearest the
+ * press.
+ */
+export const PressThePaddingOfAField: Story = {
+  parameters: { layout: 'padded' },
+  render: () => <FormEditor initial={everyBlock} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const editor = await canvas.findByRole('textbox', { name: 'Form' });
+    const field = editor.querySelector('[data-field-block-view]');
+    const label = field?.querySelector('[data-field-label]');
+    if (!(field instanceof HTMLElement) || !label) throw new Error('No field');
+    await userEvent.click(label);
+    caretIn(label, 'end');
+    await expect(ringed(field)).toBe(false);
+
+    // The box itself, not what is drawn in it.
+    await userEvent.click(field);
+    await waitFor(() => expect(ringed(field)).toBe(true));
+    await userEvent.click(field);
+    await expect(ringed(field)).toBe(true);
+  },
 };
 
 /**
@@ -2261,7 +2335,8 @@ const emptyField = (fieldId: string, variable: string): JSONContent => ({
 /**
  * The placeholders of an empty field's question and hint are set as the
  * question and the hint are (the question bold, the hint small), muted and
- * italic.
+ * italic. A required field's asterisk follows the question's placeholder on
+ * its line, as it follows a question that has been typed.
  */
 export const PlaceholdersSetAsTheirText: Story = {
   render: () => (
@@ -2301,6 +2376,21 @@ export const PlaceholdersSetAsTheirText: Story = {
       getComputedStyle(hint).fontWeight,
     );
     await expect(hintPlaceholder.fontStyle).toBe('italic');
+
+    // The question is required: its asterisk is on the placeholder's line,
+    // which is the question's only line, and starts where the placeholder
+    // ends.
+    const asterisk = getComputedStyle(label, '::after');
+    await expect(asterisk.content).toContain('*');
+    await expect(label.getBoundingClientRect().height).toBeCloseTo(
+      Number.parseFloat(question.lineHeight),
+      0,
+    );
+    await expect(Number.parseFloat(asterisk.top)).toBe(0);
+    await expect(Number.parseFloat(asterisk.left)).toBeCloseTo(
+      Number.parseFloat(questionPlaceholder.width),
+      0,
+    );
   },
 };
 

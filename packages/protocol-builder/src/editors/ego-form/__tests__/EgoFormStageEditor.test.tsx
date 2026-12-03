@@ -8,7 +8,7 @@ import {
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import {
   expectStageUntouched,
-  fieldTabTexts,
+  fieldActionsTexts,
   mountedAs,
   authorsDateSettingsFromField,
   authorsValuesFromField,
@@ -108,9 +108,9 @@ describe('the editor for a form about the participant', () => {
 
     harness.receiveCodebookUpdate({ ego: { variables: {} } });
 
-    // Shown in the field's tab, with its settings button.
+    // Shown in the field's actions row, above its question.
     await waitFor(async () =>
-      expect(await fieldTabTexts(harness)).toContainEqual(
+      expect(await fieldActionsTexts()).toContainEqual(
         expect.stringContaining('Deleted attribute'),
       ),
     );

@@ -1,14 +1,33 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import {
+  type RefObject,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
 
 import { variableTypeForComponent } from '../../codebook/variableValidation.ts';
+import {
+  boundaryOf,
+  COVERED_PROBE_PROPS,
+  roomOverThePage,
+  scrollerOf,
+} from '../../fields/assetBlocks/settingsPlacement.ts';
+import {
+  DROPDOWN_COLLISIONS,
+  KEPT_ON_ITS_SIDE,
+} from '../../fields/popupCollisions.ts';
 import { useBackToSearch } from '../../fields/useBackToSearch.ts';
 import type { CreateOptionOutcome } from '../../fields/VariablePickerField.tsx';
 import VariablePickerList, {
   type VariablePickerGroup,
 } from '../../fields/VariablePickerList.tsx';
+import { useLatest } from '../../state/useLatest.ts';
 import { useSubjectVariableScope } from '../canvas/codebookChoices.ts';
 import type { FieldCodebookWrites } from './fieldCodebookWrites.ts';
 import {
@@ -36,13 +55,18 @@ type FieldInsertPickerProps = Readonly<{
 }>;
 
 /**
- * The attribute list of a field without an attribute, which opens under the
- * field's "Choose an attribute" pill (as a new field is put in, from the
- * Field button or with Mod-Shift-F, or from the pill itself): the
- * attributes of the form's subject, those that cannot be chosen after them
- * (`FIELD_PICKER_UNAVAILABLE_DISPLAY`), and a row that creates an attribute from
- * the name typed in its search box, followed by a step that asks for the
- * type of the new attribute.
+ * The attribute list of a field without an attribute, which opens from the
+ * field's "Choose an attribute" pill: under the field, from the pill's start,
+ * or above the field where there is more room there (`useListPlacement`), as
+ * a new field is put in, from the Field button or with Mod-Shift-F, or from
+ * the pill itself. It
+ * never covers the field, so that the field's question can be typed and its
+ * input control chosen before its attribute, as a press in the field closes
+ * the list and keeps the field. It lists the attributes of the form's
+ * subject, those that cannot be chosen after them
+ * (`FIELD_PICKER_UNAVAILABLE_DISPLAY`), and a row that creates an attribute
+ * from the name typed in its search box, followed by a step that asks for
+ * the type of the new attribute.
  *
  * Choosing an attribute that a field of this form collects in another
  * language's document makes the new block that field. Dismissing the list
@@ -55,17 +79,6 @@ type FieldInsertPickerProps = Readonly<{
  * attribute is created with that type and control without asking for its
  * type, and the control is applied to an existing attribute that is chosen.
  */
-/**
- * The list stays under the pill it belongs to, and is made shorter to fit the
- * room there, rather than moving above the pill or beside it: the new field
- * is scrolled to the middle of the page, so there is room under its pill.
- */
-const UNDER_THE_PILL = {
-  side: 'none',
-  align: 'shift',
-  fallbackAxisSide: 'none',
-} as const;
-
 export function FieldInsertPicker(props: FieldInsertPickerProps) {
   const { editing } = useFormDocumentEnvironment();
   return editing.kind === 'stage' ? (
@@ -258,9 +271,10 @@ function PickerList({
     onClose('dismissed');
   };
 
-  // A press in the new block itself (on its question, to type it) closes the
-  // list and leaves the block, still without an attribute, with the caret
-  // where the press put it: its pill opens the list again.
+  // A press in the new block itself (on its question, to type it, or on its
+  // input control, to choose that first) closes the list and leaves the
+  // block, still without an attribute, with the caret where the press put
+  // it: its pill opens the list again.
   const leaveForBlock = () => {
     if (settled.current) return;
     settled.current = true;
@@ -288,6 +302,34 @@ function PickerList({
   // closed: the editor is a dialog over it.
   const open = newAttribute.editor === null;
 
+  // What the list stands against: the field's box, from the start of its
+  // pill to the pill's end, so that the list opens under the field (or above
+  // it), lined up with the pill, and never over the field's question, hint
+  // and input control.
+  const latestBlock = useLatest(block);
+  const placedAgainst = useMemo(
+    () => ({
+      contextElement: target.anchor,
+      getBoundingClientRect: () => {
+        const pill = target.anchor.getBoundingClientRect();
+        const box = latestBlock()()?.element()?.getBoundingClientRect();
+        return box === undefined
+          ? pill
+          : new DOMRect(pill.left, box.top, pill.width, box.height);
+      },
+    }),
+    [latestBlock, target.anchor],
+  );
+
+  // Where the host's bars over the page are read (`COVERED_PROBE_PROPS`).
+  const probeRef = useRef<HTMLSpanElement>(null);
+  const placement = useListPlacement(
+    target,
+    latestBlock,
+    environment.editing.kind === 'stage',
+    probeRef,
+  );
+
   // The keyboard goes back to the search box as the type step closes (the
   // step itself takes it as it opens).
   const { container: searchContainer, back: backToSearch } = useBackToSearch(
@@ -296,16 +338,22 @@ function PickerList({
 
   return (
     <>
+      <span ref={probeRef} {...COVERED_PROBE_PROPS} />
       <Popover
         open={open}
         onOpenChange={(next, details) => {
           if (next) return;
-          const pressed = details.event.target;
-          if (
-            details.reason === 'outside-press' &&
-            pressed instanceof Node &&
-            block()?.element()?.contains(pressed) === true
-          ) {
+          // Where the press, or the focus, went: a press on the field, or
+          // focus that moves into it (its pill takes focus as it is
+          // pressed), leaves the list for the field.
+          const { event } = details;
+          const to =
+            details.reason === 'outside-press'
+              ? event.target
+              : details.reason === 'focus-out' && event instanceof FocusEvent
+                ? event.relatedTarget
+                : null;
+          if (to instanceof Node && block()?.element()?.contains(to) === true) {
             leaveForBlock();
             return;
           }
@@ -313,16 +361,19 @@ function PickerList({
         }}
       >
         <PopoverContent
-          anchor={target.anchor}
+          anchor={placedAgainst}
           side="bottom"
           align="start"
-          collisionAvoidance={UNDER_THE_PILL}
+          collisionAvoidance={placement.collisionAvoidance}
+          {...(placement.room !== undefined && {
+            collisionBoundary: placement.room,
+            collisionPadding: 0,
+          })}
           aria-labelledby={nameId}
           keepsFocus
           // The search box takes focus without scrolling the page: a new
           // field is being scrolled to the middle of the page as the list
-          // opens under its pill, and a focus that scrolled would cut that
-          // short.
+          // opens under it, and a focus that scrolled would cut that short.
           initialFocus={() => {
             searchContainer.current
               ?.querySelector<HTMLElement>('input')
@@ -372,6 +423,7 @@ function PickerList({
                 onBack={() => {
                   backToSearch();
                   setCreating(undefined);
+                  newAttribute.clearRefusal();
                 }}
                 onChoose={(type) => void newAttribute.createAs(creating, type)}
               />
@@ -382,4 +434,105 @@ function PickerList({
       {newAttribute.editor}
     </>
   );
+}
+
+/** How far from the middle of the page a field shown there may be drawn. */
+const MIDDLE_TOLERANCE = 4;
+
+type ListPlacement = Readonly<{
+  collisionAvoidance: typeof KEPT_ON_ITS_SIDE | typeof DROPDOWN_COLLISIONS;
+  /** The part of the window the list stands in, where it is over the page. */
+  room: ReturnType<typeof boundaryOf> | undefined;
+}>;
+
+/**
+ * Where the attribute list of a field stands.
+ *
+ * In a stage editor the list stands in what the page's scroller shows,
+ * clear of the host's bars over it (`roomOverThePage`), as a block's
+ * settings do: never over what the host draws outside the page, such as a
+ * banner above it.
+ *
+ * The list of a field just put in stays under the field while the page is
+ * scrolled to show the field in the middle, where there is room under it,
+ * and it stays there once the field is shown in the middle. Only the scroll
+ * of the page itself counts: a scroll that ends in something else on the
+ * page (a toolbar that scrolls as a button is added to it) is not that
+ * scroll. Where the page cannot scroll far enough to show the field in its
+ * middle (near the end of the form), the list opens above the field once the
+ * scroll has ended, if there is more room there. A list opened from the
+ * pill of a field that is not scrolled anywhere opens on whichever side has
+ * more room. Where the browser does not report the end of a scroll, the list
+ * stays under the field.
+ */
+function useListPlacement(
+  target: FieldPickerTarget,
+  latestBlock: () => () => FieldBlockHandle | undefined,
+  overThePage: boolean,
+  /** Where the host's bars are read (`COVERED_PROBE_PROPS`). */
+  probeRef: RefObject<HTMLSpanElement | null>,
+): ListPlacement {
+  const [room, setRoom] = useState<ListPlacement['room']>(undefined);
+  useLayoutEffect(() => {
+    if (!overThePage) return undefined;
+    const scroller = scrollerOf(target.anchor);
+    const measure = () => {
+      const next = boundaryOf(roomOverThePage(scroller, probeRef.current));
+      setRoom((current) =>
+        current !== undefined &&
+        current.x === next.x &&
+        current.y === next.y &&
+        current.width === next.width &&
+        current.height === next.height
+          ? current
+          : next,
+      );
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [overThePage, probeRef, target.anchor]);
+
+  const [heldUnderTheField, setHeldUnderTheField] = useState(
+    target.revealing === true,
+  );
+  useEffect(() => {
+    if (!heldUnderTheField) return undefined;
+    const { anchor } = target;
+    const scroller = scrollerOf(anchor);
+    // What scrolls the page: its scroller, or the document where the
+    // window itself scrolls.
+    const page: EventTarget = scroller ?? anchor.ownerDocument;
+    const openedAt = anchor.getBoundingClientRect().top;
+    const ended = (event: Event) => {
+      if (event.target !== page) return;
+      // A scroll that ends without moving the pill (one that was already
+      // ending as the list opened) is not the one that shows the field.
+      if (Math.abs(anchor.getBoundingClientRect().top - openedAt) < 1) return;
+      const field =
+        latestBlock()()?.element()?.getBoundingClientRect() ??
+        anchor.getBoundingClientRect();
+      const shown = scroller?.getBoundingClientRect() ?? {
+        top: 0,
+        bottom: window.innerHeight,
+      };
+      const middle = (shown.top + shown.bottom) / 2;
+      const fieldMiddle = (field.top + field.bottom) / 2;
+      if (Math.abs(fieldMiddle - middle) > MIDDLE_TOLERANCE) {
+        setHeldUnderTheField(false);
+      }
+    };
+    // A scroll of the document reaches the window; one of an element ends
+    // on the element alone.
+    const listener = scroller ?? window;
+    listener.addEventListener('scrollend', ended);
+    return () => listener.removeEventListener('scrollend', ended);
+  }, [heldUnderTheField, latestBlock, target]);
+
+  return {
+    collisionAvoidance: heldUnderTheField
+      ? KEPT_ON_ITS_SIDE
+      : DROPDOWN_COLLISIONS,
+    room,
+  };
 }

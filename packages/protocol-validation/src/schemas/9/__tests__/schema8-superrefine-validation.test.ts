@@ -1180,7 +1180,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
         if (!result.success) {
           const typeError = result.error.issues.find((issue) =>
             issue.message.startsWith(
-              'This setting needs a boolean attribute, but "',
+              'This setting needs a Boolean attribute, but "',
             ),
           );
           expect(typeError?.path).toEqual([

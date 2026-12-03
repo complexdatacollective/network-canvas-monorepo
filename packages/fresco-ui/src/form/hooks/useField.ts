@@ -212,6 +212,15 @@ type UseFieldConfig = {
 const NO_FIELD_ELEMENTS: FieldElements = {};
 
 /**
+ * The rules the validators implement, typed as props a field takes. The
+ * assignment does not compile while a rule is missing from
+ * `ValidationPropsCatalogue`, which would leave a typed caller no way to set
+ * it except through a type of its own.
+ */
+const catalogedRuleKeys: readonly (keyof ValidationPropsCatalogue)[] =
+  validationPropKeys;
+
+/**
  * Returns the previous `value` while the new one is equal to it by content.
  * Callers build array and object initial values inline (`initialValue={[]}`,
  * `initialValue={ids.map(...)}`), so identity changes on every render while
@@ -281,7 +290,7 @@ export function useField(config: UseFieldConfig): UseFieldResult {
   // to create a stable dependency and avoid circular reference errors from React elements
   const validationOnlyProps: Record<string, unknown> = {};
   const validationPropsByName: Record<string, unknown> = validationProps;
-  for (const key of validationPropKeys) {
+  for (const key of catalogedRuleKeys) {
     if (key in validationPropsByName) {
       validationOnlyProps[key] = validationPropsByName[key];
     }

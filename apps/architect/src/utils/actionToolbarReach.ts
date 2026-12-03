@@ -5,6 +5,7 @@
  * constant: the toolbar wraps a control at a time at narrower widths. So it
  * is measured where it is drawn (`ActionToolbar`), and set only while a
  * toolbar is; read by the stage editor, whose settings over the page keep
- * clear of it.
+ * clear of it, and by the floating Feedback button, which sits above it on
+ * narrower screens.
  */
 export const ACTION_TOOLBAR_REACH_VARIABLE = '--architect-action-toolbar-reach';

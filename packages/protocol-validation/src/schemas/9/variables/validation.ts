@@ -43,6 +43,23 @@ export const PatternRuleSchema = z.strictObject({
 
 export type PatternRule = z.infer<typeof PatternRuleSchema>;
 
+const emailAddressSchema = z.email();
+
+/**
+ * Whether an answer satisfies the `email` rule. The interview checks it with
+ * `z.email()` (fresco-ui's `email` validator), so this asks the same question
+ * of the same check.
+ */
+export const isEmailAddress = (value: string): boolean =>
+  emailAddressSchema.safeParse(value).success;
+
+/**
+ * The shortest answer that the `email` rule accepts: a local part of one
+ * character, "@", a domain label of one character, ".", and a top-level domain
+ * of two letters, the fewest that `z.email()` accepts in each part.
+ */
+export const SHORTEST_EMAIL_ADDRESS = 'a@b.cd';
+
 export const validations = {
   required: z.boolean().optional(),
   minLength: z.number().int().min(0).optional(),

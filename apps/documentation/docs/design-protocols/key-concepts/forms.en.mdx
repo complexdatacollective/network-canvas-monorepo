@@ -30,30 +30,35 @@ A form is written as one piece of text, in the **Form content** editor of the st
 
 1. Place the cursor where the field should go.
 2. Choose **Field** in the editor's toolbar, or press Ctrl+Shift+F (⌘+Shift+F on a Mac).
-3. The new field appears in the text with a dashed outline, and a list of attributes opens at the **Field** button, or beside the new field when you use the keyboard shortcut. Choose the attribute to which the answers are saved. To create a new attribute, type its name in the search box, choose **Create “…”**, and then choose the type of answer that it records.
+3. The new field appears in the text with a dashed outline, and the page scrolls to show it in the middle of the window. A list of attributes opens below the field, or above it if there is more room there. Choose the attribute to which the answers are saved. To create a new attribute, type its name in the search box, choose **Create “…”**, and then choose the type of answer that it records.
 4. Type the question where the field reads **Type the question**. If participants need more guidance, type a hint where it reads **Add a hint (optional)**.
 
 The list contains the attributes of the participant, node or edge that the form asks about. An attribute that cannot be used in the field stays in the list, dimmed, with the reason beneath it. For example, each attribute can be collected by only one field of a form, so an attribute that another field already collects cannot be chosen.
 
-If you close the list without choosing an attribute, a field that is still empty is removed. A field that already has a question or a hint stays in the text, and shows **Choose an attribute** in place of its attribute: choose it to open the list again. The stage cannot be saved until every field has an attribute.
+To type the question before you choose the attribute, click **Type the question** in the field: the list closes, and the field stays in the text. If you close the list in another way without choosing an attribute, a field that is still empty is removed. A field that already has a question or a hint stays in the text, and shows **Choose an attribute** in place of its attribute: choose it to open the list again. The stage cannot be saved until every field has an attribute.
 
-A field that has no attribute shows **Choose an input control** in place of its input control. You can choose the input control first: click **Choose an input control**, and then choose a control. The list of attributes then offers only the attributes of the type that the control collects, and an attribute that you create there is given that type and that input control.
+A field that has no attribute shows **Choose an input control** in place of its input control. You can choose the input control first: click **Choose an input control**, and then choose a control in the **Input control** list. The list of attributes then offers only the attributes of the type that the control collects, and an attribute that you create there is given that type and that input control.
 
 The question and the hint are written in the field itself. They can be bold or italic, and they can show [piped text](/en/design-protocols/key-concepts/piped-text), such as the label of the node that the form asks about.
 
 ### Choosing the input control
 
-To change how participants answer a question, click the field's input control. A list opens with the input controls for the attribute's type, and the current control is marked. Choose another control to use it. From the keyboard, press Escape in the field's question to select the field, press Tab until the input control is focused, and then press Enter. The input control belongs to the attribute, so the change applies to every form that uses the attribute.
+To change how participants answer a question, click the field's input control. A popover opens with the **Input control** list, which contains the input controls for the attribute's type. Each control in the list is shown with a small picture of how it looks and a sentence that describes it. Choose another control to use it.
+
+The popover stays open after you choose a control. Below the list, it contains the settings of the input control itself, if the control has any: for example, the labels at the ends of a Visual Analog Scale, the resolution of a Date Picker, or the labels of the two answers of a Boolean Choice. To close the popover, press Escape or click outside it.
+
+From the keyboard, press Escape in the field's question to select the field, press Tab until the input control is focused, and then press Enter.
+
+The input control and its settings belong to the attribute, so a change to them applies to every form that uses the attribute.
 
 ### The settings of a field
 
 To open the settings of a field, select the field, and then choose its settings button or press Enter. To select a field, click its handle. From the keyboard, press Escape while the cursor is in its question or hint. The settings button is beside the field's attribute, at the top of the field. It also appears while the pointer is over the field, so you can choose it without selecting the field first. The settings contain:
 
 - **Attribute**: the attribute to which the answers are saved.
-- **Options**: the answers that the participant can choose from, for an attribute that has them. **Edit options** opens a dialog in which you change them. For an input control that has settings of its own, such as the labels at the ends of a scale, the button reads **Edit control settings**.
-- **Validation**: the attribute's [validation rules](/en/design-protocols/key-concepts/field-validation).
+- **Options**: the answers that the participant can choose from, for a categorical or ordinal attribute. You can add, change and remove options in the settings themselves.
+- **Validation**: the attribute's [validation rules](/en/design-protocols/key-concepts/field-validation). For a date that is collected with a Date Picker, these include the **Earliest date** and **Latest date** that the participant can choose.
 - **Show validation hints**, which shows participants, before they answer, the rules that their answer must follow, for example "Must choose at least 1 option."
-- When another stage, or the form in another language, also uses the attribute, a note saying that the input control, options and validation belong to the attribute, so changes to them apply to every form that uses it. The note names the other stages and languages.
 
 To delete a field, choose the delete button, which is marked with a bin, beside the field's settings button.
 

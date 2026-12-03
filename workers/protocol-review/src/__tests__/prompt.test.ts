@@ -73,6 +73,30 @@ describe('the protocol reference', () => {
   });
 });
 
+describe('the validation rules in the protocol reference', () => {
+  const rowOf = (type: string) =>
+    PROTOCOL_REFERENCE.split('\n').find((line) =>
+      line.startsWith(`| ${type} |`),
+    ) ?? '';
+
+  // packages/protocol-validation/src/schemas/9/variables/validation.ts:
+  // `minValue` and `maxValue` are any finite number.
+  it('does not limit the bounds of a number to whole numbers', () => {
+    expect(rowOf('number')).toContain('minValue, maxValue');
+    expect(rowOf('number')).not.toMatch(/\(whole numbers\)/u);
+  });
+
+  // variables/variable.ts gives text attributes `email` and `pattern`
+  // (`PatternRuleSchema`: `regex`, and the required `hint` and
+  // `errorMessage`), and `SHORTEST_EMAIL_ADDRESS` is 6 characters.
+  it('lists the email address and text pattern rules of a text attribute', () => {
+    const text = rowOf('text');
+    expect(text).toContain('email');
+    expect(text).toContain('"regex", "hint": {…}, "errorMessage": {…}');
+    expect(text).toContain('maxLength must then be at least 6');
+  });
+});
+
 describe('the review message', () => {
   it('asks for marked placeholders in place of contact details it cannot know', () => {
     expect(REVIEW_SYSTEM_PROMPT).toContain(

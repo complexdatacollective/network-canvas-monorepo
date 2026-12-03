@@ -484,7 +484,7 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
 
     expect(
       await screen.findByText(
-        'Enter a value for "Minimum text length", or switch the rule off.',
+        'Enter a value for "Minimum text length", or uncheck the rule.',
       ),
     ).toBeInTheDocument();
     // Nothing was kept for the empty box: a rule with no value stays on

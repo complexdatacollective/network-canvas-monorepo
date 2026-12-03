@@ -8,6 +8,13 @@ export type VariableConstraints = {
   unique: boolean;
   minLength?: number;
   maxLength?: number;
+  /** The answer must be an email address. */
+  email?: boolean;
+  /**
+   * Regular expressions the answer must match: a variable's own `pattern`,
+   * or every pattern of the variables a `sameAs` group holds equal.
+   */
+  patterns?: readonly string[];
   minValue?: number;
   maxValue?: number;
   minSelected?: number;

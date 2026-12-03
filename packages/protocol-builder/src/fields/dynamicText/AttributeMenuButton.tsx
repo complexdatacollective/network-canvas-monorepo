@@ -19,18 +19,13 @@ import {
   PopoverTrigger,
 } from '@codaco/fresco-ui/Popover';
 
+import { DROPDOWN_COLLISIONS } from '../popupCollisions.ts';
+
 /**
  * The accessible name of the list inside an Attribute menu: screen-reader
  * text, which stays English.
  */
 export const ATTRIBUTE_MENU_LABEL = 'Insert an attribute';
-
-/** Base UI's own avoidance for dropdowns that use `--available-height`. */
-const MENU_COLLISIONS = {
-  side: 'flip',
-  align: 'shift',
-  fallbackAxisSide: 'none',
-} as const;
 
 const messages = defineMessages({
   attribute: {
@@ -138,7 +133,7 @@ export function AttributeMenuButton({
         align="start"
         // A dropdown: above or below, never beside, and as tall as the room
         // on that side allows (the list scrolls).
-        collisionAvoidance={MENU_COLLISIONS}
+        collisionAvoidance={DROPDOWN_COLLISIONS}
         spacing="xs"
         aria-label={ATTRIBUTE_MENU_LABEL}
         // As wide and as tall as its content, within the room on screen; the

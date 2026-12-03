@@ -557,7 +557,7 @@ describe('FamilyPedigree in a whole protocol', () => {
         path: 'stages.0.nominationPrompts.0.attribute',
         code: 'custom',
         message:
-          'This setting needs a boolean attribute, but "RelationshipText" is a text attribute.',
+          'This setting needs a Boolean attribute, but "RelationshipText" is a text attribute.',
       },
     ]);
     // Nor can it be the attribute marking the participant.

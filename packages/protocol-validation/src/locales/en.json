@@ -11,6 +11,10 @@
     "defaultMessage": "The minimum and maximum rules for {variables} leave no permitted answer. Adjust the bounds or the required-answer rule.",
     "description": "Repair guidance for a validation contradiction. variables is a locale-formatted list of unchanged researcher-authored attribute names."
   },
+  "protocolValidation.contradiction.maxLengthBelowEmail": {
+    "defaultMessage": "The maximum length for {variables} is too short for an email address. Raise the maximum length, or remove the email address rule.",
+    "description": "Repair guidance for a validation contradiction: the text answer must be an email address, but its maximum length is shorter than the shortest email address. variables is a locale-formatted list of unchanged researcher-authored attribute names."
+  },
   "protocolValidation.contradiction.minSelectedExceedsOptions": {
     "defaultMessage": "The minimum selection for {variables} exceeds the available options. Add options or reduce the minimum.",
     "description": "Repair guidance for a validation contradiction. variables is a locale-formatted list of unchanged researcher-authored attribute names."

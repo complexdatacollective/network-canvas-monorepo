@@ -3,7 +3,7 @@ import type { CurrentProtocol, Variable } from '@codaco/protocol-validation';
 import { expect, gotoProtocol, test } from '../fixtures/architect-test.js';
 import { emptyProtocol } from '../fixtures/seed.js';
 import { readProtocolJson } from '../helpers/read-store.js';
-import { openValidationSection } from '../pageobjects/editor-sections/form-field-controls.js';
+import { validationSection } from '../pageobjects/editor-sections/form-field-controls.js';
 import {
   addFormField,
   closeFieldSettings,
@@ -113,13 +113,13 @@ async function requireAnAnswerFromTheFieldSettings(
 ): Promise<void> {
   const form = editor.section('Form');
   const settings = await openFieldSettings(form, 'How old are you?');
-  const rules = await openValidationSection(settings);
-  const required = rules.getByRole('switch', {
+  const rules = await validationSection(settings);
+  const required = rules.getByRole('checkbox', {
     name: 'Required answer',
     exact: true,
   });
   await required.click();
-  // The switch holding it is what says the gesture was taken.
+  // The checkbox holding it is what says the gesture was taken.
   await expect(required).toBeChecked();
   await closeFieldSettings(form, settings);
 }

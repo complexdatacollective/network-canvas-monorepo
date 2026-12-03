@@ -20,6 +20,9 @@ const RELATIONSHIP = fixtureVariableId(
 const AGE = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'age');
 const RELATIONSHIP_FIELD = testId('story/field-block/relationship');
 const AGE_FIELD = testId('story/field-block/age');
+// A field whose attribute was deleted from the codebook: its pill opens the
+// attribute list, to choose another.
+const DELETED_FIELD = testId('story/field-block/deleted');
 
 const LONG_PARAGRAPH =
   'Before the questions about this person, a few words about how the answers are used: they stay with the study, and nobody outside it sees them. Take as long as you need over each one.';
@@ -32,9 +35,9 @@ const paragraphs = (from: number, count: number) =>
   );
 
 /**
- * A long alter form: many paragraphs, then the two fields, then more
- * paragraphs, so that a field put in near its end can still stand in the
- * middle of the page.
+ * A long alter form: many paragraphs, then two fields, then more paragraphs
+ * with a field whose attribute was deleted among them, so that a field put
+ * in near its end can still stand in the middle of the page.
  */
 const LONG_FORM = {
   type: 'AlterForm' as const,
@@ -46,7 +49,9 @@ const LONG_FORM = {
           ...paragraphs(1, 4),
           fieldBlockMarkdown(RELATIONSHIP_FIELD),
           fieldBlockMarkdown(AGE_FIELD),
-          ...paragraphs(5, 24),
+          ...paragraphs(5, 8),
+          fieldBlockMarkdown(DELETED_FIELD),
+          ...paragraphs(13, 16),
         ].join('\n\n'),
       },
       fields: [
@@ -59,6 +64,11 @@ const LONG_FORM = {
           id: AGE_FIELD,
           variable: AGE,
           prompt: { 'en-US': 'How old is this person?' },
+        },
+        {
+          id: DELETED_FIELD,
+          variable: testId('story/field-block/deleted-attribute'),
+          prompt: { 'en-US': 'Where does this person live?' },
         },
       ],
     },
@@ -123,6 +133,9 @@ const scrollerOf = (element: Element) => {
       const { top, height } = ancestor.getBoundingClientRect();
       return {
         top: () => ancestor.scrollTop,
+        bottom: Math.min(top + height, window.innerHeight),
+        scrollBy: (by: number) =>
+          ancestor.scrollBy({ top: by, behavior: 'instant' }),
         atEnd: () =>
           ancestor.scrollTop + ancestor.clientHeight >=
           ancestor.scrollHeight - 1,
@@ -136,6 +149,8 @@ const scrollerOf = (element: Element) => {
   if (page === null || view === null) throw new Error('Nothing scrolls');
   return {
     top: () => page.scrollTop,
+    bottom: view.innerHeight,
+    scrollBy: (by: number) => view.scrollBy({ top: by, behavior: 'instant' }),
     atEnd: () => page.scrollTop + view.innerHeight >= page.scrollHeight - 1,
     middle: view.innerHeight / 2,
     scrollToTop: () => view.scrollTo({ top: 0, behavior: 'instant' }),
@@ -181,9 +196,11 @@ const isVisible = (element: Element) =>
 /**
  * The Field button, pressed with the caret near the end of a long form, below
  * what the page shows: the new field is scrolled to the middle of the page
- * (or as far as the page goes), and its list of attributes opens under its
- * own "Choose an attribute" pill, aligned to the pill's start. The list's
- * search box takes focus without cutting the scroll short.
+ * (or as far as the page goes), and its list of attributes, opened from its
+ * own "Choose an attribute" pill, opens under the field, aligned to the
+ * pill's start, where it stays while the page scrolls. It never covers the
+ * field. The list's search box takes focus without cutting the scroll
+ * short.
  */
 export const PutInNearTheEnd: Story = {
   play: async ({ canvasElement }) => {
@@ -221,6 +238,20 @@ export const PutInNearTheEnd: Story = {
       name: 'Choose an attribute',
     });
     await expect(pill).toHaveAttribute('aria-expanded', 'true');
+    // Every frame while the page scrolls: the list is never above the
+    // field, and never over it.
+    let watching = true;
+    let notUnderTheField = 0;
+    const watch = () => {
+      if (!watching) return;
+      if (
+        list.getBoundingClientRect().top < block.getBoundingClientRect().bottom
+      ) {
+        notUnderTheField += 1;
+      }
+      requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
 
     let lastTop: number | undefined;
     await waitFor(
@@ -234,18 +265,191 @@ export const PutInNearTheEnd: Story = {
         const centred =
           Math.abs(box.top + box.height / 2 - scroller.middle) <= 2;
         expect(centred || scroller.atEnd()).toBe(true);
-        // Under the pill, from its start.
+        // Under the field, from the start of its pill.
         const anchor = pill.getBoundingClientRect();
         const drawn = list.getBoundingClientRect();
-        expect(drawn.top).toBeGreaterThan(anchor.bottom);
+        expect(drawn.top).toBeGreaterThan(box.bottom);
         expect(Math.abs(drawn.left - anchor.left)).toBeLessThanOrEqual(4);
         // Made to fit the room there, not cut off by the window.
         expect(drawn.bottom).toBeLessThanOrEqual(window.innerHeight);
       },
       { timeout: 5000 },
     );
+    watching = false;
+    await expect(notUnderTheField).toBe(0);
     // The search box has the keyboard.
     await expect(within(list).getByRole('combobox')).toHaveFocus();
+  },
+};
+
+/** How tall the bar above the page is in `PutInUnderABanner`. */
+const BANNER_HEIGHT = 95;
+
+/**
+ * As `PutInNearTheEnd`, in an app that draws a banner above the page, which
+ * scrolls in a box of its own under it, as Architect's stage editor does.
+ * While the page scrolls, a strip of buttons in the banner scrolls along
+ * its own line, and its scroll ends first. The list stays under the field
+ * throughout, and once the page has stopped it is still under the field,
+ * inside the box the page scrolls in: never over the banner, however much
+ * more room there is above the field in the window.
+ */
+export const PutInUnderABanner: Story = {
+  decorators: [
+    (Story) => (
+      <div className="flex h-dvh flex-col">
+        <div
+          className="bg-primary flex shrink-0 items-center overflow-x-auto"
+          style={{ height: BANNER_HEIGHT }}
+          data-story-banner=""
+        >
+          <div className="w-[300vw] shrink-0" />
+        </div>
+        <div className="relative min-h-0 flex-1 overflow-y-auto">
+          <Story />
+        </div>
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const page = within(canvasElement.ownerDocument.body);
+    const editor = await formEditor(canvasElement);
+    const banner = canvasElement.ownerDocument.querySelector<HTMLElement>(
+      '[data-story-banner]',
+    );
+    if (banner === null) throw new Error('No banner');
+    const lines = editor.querySelectorAll<HTMLElement>(':scope > p');
+    const target = lines[lines.length - 12];
+    if (target === undefined) throw new Error('No paragraph');
+    await userEvent.click(target);
+    const range = target.ownerDocument.createRange();
+    range.selectNodeContents(target);
+    range.collapse(false);
+    const selection = target.ownerDocument.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    await userEvent.keyboard('!');
+    await waitFor(() => expect(target.textContent?.endsWith('!')).toBe(true));
+    const scroller = scrollerOf(editor);
+    scroller.scrollToTop();
+
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'Field' }),
+    );
+    const list = await page.findByRole('dialog', {
+      name: 'Attribute of the new field',
+    });
+    const fieldId = list.getAttribute('data-field-insert-picker') ?? '';
+    const block = fieldBlock(editor, fieldId);
+    const pill = within(block).getByRole('button', {
+      name: 'Choose an attribute',
+    });
+    // Every frame while the page scrolls: the list is under the field, and
+    // below the banner.
+    let watching = true;
+    let misplaced = 0;
+    const startedAt = pill.getBoundingClientRect().top;
+    let stripScrolled = false;
+    const watch = () => {
+      if (!watching) return;
+      const drawn = list.getBoundingClientRect();
+      if (
+        drawn.top < block.getBoundingClientRect().bottom ||
+        drawn.top < BANNER_HEIGHT
+      ) {
+        misplaced += 1;
+      }
+      // Once the page has begun to scroll, the strip in the banner scrolls
+      // too, and its scroll ends at once.
+      if (
+        !stripScrolled &&
+        Math.abs(pill.getBoundingClientRect().top - startedAt) >= 1
+      ) {
+        stripScrolled = true;
+        banner.scrollBy({ left: 60, behavior: 'instant' });
+      }
+      requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
+
+    let lastTop: number | undefined;
+    await waitFor(
+      () => {
+        const now = scroller.top();
+        const still = lastTop === now;
+        lastTop = now;
+        expect(still).toBe(true);
+        const box = block.getBoundingClientRect();
+        const centred =
+          Math.abs(box.top + box.height / 2 - scroller.middle) <= 2;
+        expect(centred || scroller.atEnd()).toBe(true);
+        const drawn = list.getBoundingClientRect();
+        expect(drawn.top).toBeGreaterThan(box.bottom);
+        expect(drawn.bottom).toBeLessThanOrEqual(window.innerHeight);
+      },
+      { timeout: 5000 },
+    );
+    // A little longer: nothing moves it once the page has stopped.
+    await new Promise((settled) => {
+      requestAnimationFrame(() => requestAnimationFrame(settled));
+    });
+    watching = false;
+    await expect(stripScrolled).toBe(true);
+    await expect(banner.scrollLeft).toBeGreaterThan(0);
+    await expect(misplaced).toBe(0);
+  },
+};
+
+/**
+ * The list of attributes opened from the pill of a field that is not
+ * scrolled anywhere first (here, a field whose attribute was deleted), with
+ * the pill near the bottom of the window: the list opens above the field,
+ * where there is room for it, and its attributes can be seen and chosen.
+ */
+export const PillNearTheBottom: Story = {
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const page = within(canvasElement.ownerDocument.body);
+    const editor = await formEditor(canvasElement);
+    const block = fieldBlock(editor, DELETED_FIELD);
+    const pill = await within(block).findByRole('button', {
+      name: 'Deleted attribute',
+    });
+    // The pill 140 pixels above the bottom of what the page shows.
+    const scroller = scrollerOf(editor);
+    scroller.scrollBy(
+      pill.getBoundingClientRect().bottom - (scroller.bottom - 140),
+    );
+    await waitFor(() =>
+      expect(
+        Math.abs(pill.getBoundingClientRect().bottom - (scroller.bottom - 140)),
+      ).toBeLessThanOrEqual(1),
+    );
+
+    await userEvent.click(pill);
+    const list = await page.findByRole('dialog', {
+      name: 'Attribute of the field',
+    });
+    await waitFor(() => {
+      const drawn = list.getBoundingClientRect();
+      // Above the field, from the start of its pill, inside the window.
+      expect(drawn.bottom).toBeLessThanOrEqual(
+        block.getBoundingClientRect().top,
+      );
+      expect(
+        Math.abs(drawn.left - pill.getBoundingClientRect().left),
+      ).toBeLessThanOrEqual(4);
+      expect(drawn.top).toBeGreaterThanOrEqual(0);
+      // Its attributes are drawn whole inside it, and not only its search box.
+      const shown = within(list)
+        .getAllByRole('option')
+        .filter((option) => {
+          const row = option.getBoundingClientRect();
+          return row.top >= drawn.top && row.bottom <= drawn.bottom;
+        });
+      expect(shown.length).toBeGreaterThanOrEqual(3);
+    });
   },
 };
 

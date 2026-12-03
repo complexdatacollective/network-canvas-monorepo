@@ -527,10 +527,10 @@ describe('the rules, while a collaborator is changing the same attribute', () =>
 });
 
 /**
- * Only SOME of the maps the researcher can see are kept: a half-set one stays
- * on screen ahead of the draft. The next edit that is kept has to carry it, or
- * the rules on screen are dropped and then wiped off the screen by the re-seed
- * with nothing said about any of it.
+ * Only SOME of the rules the researcher can see are kept: a half-set one stays
+ * on screen ahead of the draft. It holds back no other change, which is kept at
+ * once (a field's settings close on a click elsewhere, and take the screen's
+ * rules with them), and it stays on screen as that change lands.
  */
 describe('a rule on screen that the stage draft has not taken yet', () => {
   it('is kept by the edit that finishes it', async () => {
@@ -544,12 +544,19 @@ describe('a rule on screen that the stage draft has not taken yet', () => {
         name: 'Less than another attribute',
       }),
     );
-    // Still unanswerable with the comparison open, so this is not kept
-    // either — and it is the edit the map on screen is now ahead by.
+    // Kept at once, although the comparison beside it is not finished.
     await harness.user.click(
       await screen.findByRole('checkbox', { name: 'Required answer' }),
     );
-    expect(personEditorValidation(harness, STORY)).toBeUndefined();
+    await waitFor(() =>
+      expect(personEditorValidation(harness, STORY)).toEqual({
+        required: true,
+      }),
+    );
+    // The unfinished comparison is still on screen after that write lands.
+    expect(
+      screen.getByRole('checkbox', { name: 'Less than another attribute' }),
+    ).toBeChecked();
 
     await harness.user.click(
       screen.getByRole('combobox', { name: /^Less than another attribute/ }),
@@ -564,6 +571,38 @@ describe('a rule on screen that the stage draft has not taken yet', () => {
         required: true,
       }),
     );
+  });
+});
+
+describe('a text pattern that is not finished', () => {
+  it('keeps no other rule from being kept, and stays on screen as that rule is kept', async () => {
+    const harness = open(PERSON, STORY);
+    harness.receiveCodebookUpdate(personHolding('text', { minLength: 2 }));
+
+    await harness.user.click(
+      await screen.findByRole('checkbox', { name: 'Text pattern' }),
+    );
+    await harness.user.type(
+      screen.getByRole('textbox', { name: 'Regular expression' }),
+      '^A',
+    );
+    // Required answer, changed while the pattern has no hint or error
+    // message, is kept with the stage; the pattern is not, yet.
+    await harness.user.click(
+      screen.getByRole('checkbox', { name: 'Required answer' }),
+    );
+    await waitFor(() =>
+      expect(personEditorValidation(harness, STORY)).toEqual({
+        minLength: 2,
+        required: true,
+      }),
+    );
+    expect(
+      screen.getByRole('checkbox', { name: 'Text pattern' }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole('textbox', { name: 'Regular expression' }),
+    ).toHaveValue('^A');
   });
 });
 

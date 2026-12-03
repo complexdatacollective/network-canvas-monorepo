@@ -7,6 +7,8 @@ import {
   KEEP_OUT_CLEARANCE,
   PLAYER_CONTROLS_HEIGHT,
   playerControlsIn,
+  roomOverThePage,
+  SETTINGS_MARGIN,
   SETTINGS_OFFSET,
   settingsKeptOn,
   settingsPlacement,
@@ -198,7 +200,7 @@ const CORNER_OUT = 3;
 
 const blockAt = (
   file: Box,
-  kind: 'picture' | 'video' | 'audio' | 'field',
+  kind: 'picture' | 'video' | 'audio' | 'control',
   direction: 'ltr' | 'rtl' = 'ltr',
 ) => {
   const tabTop = file.top - 38;
@@ -215,9 +217,9 @@ const blockAt = (
     left: x - CORNER_SIZE / 2,
     right: x + CORNER_SIZE / 2,
   };
-  // A field's settings never cover the field: its question, hint and
-  // control, under the tab.
-  if (kind === 'field') return { button, keepOut: [file] };
+  // A field's input control popup never covers the drawn control, which the
+  // button that opens it covers exactly.
+  if (kind === 'control') return { button: file, keepOut: [file] };
   const keepOut: Box[] = [corner];
   if (kind === 'video') {
     keepOut.push({ ...file, top: file.bottom - PLAYER_CONTROLS_HEIGHT });
@@ -277,7 +279,7 @@ describe('a block’s settings and the parts of the block they never cover', () 
   // Every place in the window, every block width and height, each kind of
   // file and each direction, and settings as wide as a block or much
   // narrower.
-  it('never cover the corner, a player’s controls or the field they configure, wherever the block is and whatever its size', () => {
+  it('never cover the corner, a player’s controls or the drawn input control, wherever the block is and whatever its size', () => {
     const misses: string[] = [];
     const pages: readonly Box[] = [
       { top: 72, bottom: 642, left: 0, right: 1280 },
@@ -295,7 +297,7 @@ describe('a block’s settings and the parts of the block they never cover', () 
                 'picture',
                 'video',
                 'audio',
-                'field',
+                'control',
               ] as const) {
                 for (const direction of ['ltr', 'rtl'] as const) {
                   const left = (page.left + page.right - wide) / 2;
@@ -360,34 +362,39 @@ describe('a block’s settings as they change height', () => {
   });
 });
 
-describe('a field’s settings and the field they configure', () => {
-  // A field whose settings button stands in the tab on its top edge.
-  const field: Box = { top: 300, bottom: 420, left: 400, right: 1100 };
+describe('an audio player’s settings and the player under its tab', () => {
+  // An audio player, whose settings button stands in the block's tab, above
+  // it: the settings never cover the player.
+  const player: Box = { top: 300, bottom: 420, left: 400, right: 1100 };
   const settings: Size = { wide: 576, tall: 400 };
+  const tabbed = (file: Box) => ({
+    button: buttonAt(file.top - 38, file.right - 18),
+    keepOut: [file],
+  });
 
-  it('stand under the field, pointing up at the button, where they fit there', () => {
-    const { button, keepOut } = blockAt(field, 'field');
-    // Without the field to keep clear of, they would cover it.
+  it('stand under the player, pointing up at the button, where they fit there', () => {
+    const { button, keepOut } = tabbed(player);
+    // Without the player to keep clear of, they would cover it.
     const over = settingsPlacement(button, settings, ROOM);
     expect(over.side).toBe('bottom');
-    expect(distanceBetween(drawnAt(over, button, settings), field)).toBe(0);
+    expect(distanceBetween(drawnAt(over, button, settings), player)).toBe(0);
     const placement = settingsPlacement(button, settings, ROOM, keepOut);
     expect(placement).toEqual({
       side: 'bottom',
-      offset: field.bottom + SETTINGS_OFFSET - button.bottom,
+      offset: player.bottom + SETTINGS_OFFSET - button.bottom,
       room: ROOM,
       scrolls: false,
     });
     const drawn = drawnAt(placement, button, settings);
-    expect(drawn.top).toBe(field.bottom + SETTINGS_OFFSET);
-    expect(distanceBetween(drawn, field)).toBeGreaterThanOrEqual(
+    expect(drawn.top).toBe(player.bottom + SETTINGS_OFFSET);
+    expect(distanceBetween(drawn, player)).toBeGreaterThanOrEqual(
       SETTINGS_OFFSET,
     );
   });
 
-  it('stand above the button where the field leaves no room under it', () => {
+  it('stand above the button where the player leaves no room under it', () => {
     const low: Box = { top: 560, bottom: 800, left: 400, right: 1100 };
-    const { button, keepOut } = blockAt(low, 'field');
+    const { button, keepOut } = tabbed(low);
     const placement = settingsPlacement(button, settings, ROOM, keepOut);
     expect(placement).toMatchObject({ side: 'top', scrolls: false });
     expect(
@@ -396,10 +403,10 @@ describe('a field’s settings and the field they configure', () => {
   });
 
   it('keep the same distance as they change height', () => {
-    const { button, keepOut } = blockAt(field, 'field');
+    const { button, keepOut } = tabbed(player);
     const tall: Size = { wide: 576, tall: 2000 };
     const kept = settingsKeptOn('bottom', button, tall, ROOM, keepOut);
-    expect(kept.offset).toBe(field.bottom + SETTINGS_OFFSET - button.bottom);
+    expect(kept.offset).toBe(player.bottom + SETTINGS_OFFSET - button.bottom);
     expect(kept.scrolls).toBe(true);
   });
 });
@@ -437,6 +444,36 @@ describe('settings that fit on no side', () => {
     expect(settingsPlacement(button, tall, narrow, keepOut).side).toBe(
       'bottom',
     );
+  });
+});
+
+describe('the room over the page of a stage editor', () => {
+  // A page that scrolls in a box under a banner 95 pixels tall, as wide as
+  // the window, with the host's bars over its top and bottom.
+  const scroller = document.createElement('div');
+  scroller.getBoundingClientRect = () =>
+    new DOMRect(0, 95, window.innerWidth, window.innerHeight - 95);
+  const probe = document.createElement('span');
+  probe.style.marginTop = '40px';
+  probe.style.marginBottom = '60px';
+  document.body.append(probe);
+
+  it('is what the box shows, clear of the host’s bars and of every edge', () => {
+    expect(roomOverThePage(scroller, probe)).toEqual({
+      top: 95 + 40 + SETTINGS_MARGIN,
+      bottom: window.innerHeight - 60 - SETTINGS_MARGIN,
+      left: SETTINGS_MARGIN,
+      right: window.innerWidth - SETTINGS_MARGIN,
+    });
+  });
+
+  it('is the window, clear of its edges, where the window itself scrolls', () => {
+    expect(roomOverThePage(undefined, null)).toEqual({
+      top: SETTINGS_MARGIN,
+      bottom: window.innerHeight - SETTINGS_MARGIN,
+      left: SETTINGS_MARGIN,
+      right: window.innerWidth - SETTINGS_MARGIN,
+    });
   });
 });
 

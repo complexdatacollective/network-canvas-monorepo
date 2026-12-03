@@ -323,7 +323,7 @@ describe('the sections of an anonymisation stage', () => {
     await waitFor(() =>
       expect(minimum).toHaveAccessibleDescription(
         expect.stringContaining(
-          'Enter a value for "Minimum text length", or switch the rule off.',
+          'Enter a value for "Minimum text length", or uncheck the rule.',
         ),
       ),
     );
@@ -332,13 +332,13 @@ describe('the sections of an anonymisation stage', () => {
     // read to call the section a problem.
     expect(
       within(screen.getByTestId('validation-field-error')).getByText(
-        'Enter a value for "Minimum text length", or switch the rule off.',
+        'Enter a value for "Minimum text length", or uncheck the rule.',
       ),
     ).toBeVisible();
     // Nowhere else: the editor has no verdict of its own to add beside them.
     expect(
       screen.getAllByText(
-        'Enter a value for "Minimum text length", or switch the rule off.',
+        'Enter a value for "Minimum text length", or uncheck the rule.',
       ),
     ).toHaveLength(2);
   });

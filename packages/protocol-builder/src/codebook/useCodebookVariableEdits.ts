@@ -25,6 +25,7 @@ import {
   useProtocolContext,
   useProtocolReading,
 } from '../state/protocolContext.ts';
+import type { SectionFill } from '../state/stagedCodebook.ts';
 import { useLatest } from '../state/useLatest.ts';
 import { codebookRefusalMessage } from './compoundFailureCopy.ts';
 import {
@@ -34,6 +35,7 @@ import {
   DuplicateVariableNameError,
   ExportColumnConflictError,
   InvalidCodebookDraftError,
+  ValidationContradictionError,
   MissingVariableError,
   sectionIdForCodebookSubject,
 } from './editing.ts';
@@ -105,6 +107,14 @@ export type SetVariableComponent = (
   variableId: string,
   component: string,
   authored?: ParametersToWrite,
+  /**
+   * The control is the attribute's default, which the editor writes on its
+   * own initiative where the attribute has no control (`'default'`), not one
+   * that the researcher chose: it is written only while the attribute has
+   * none, and a control that a collaborator gives the attribute meanwhile
+   * stands.
+   */
+  chosenBy?: 'researcher' | 'default',
 ) => Promise<SetVariableComponentOutcome>;
 
 const messages = defineMessages({
@@ -268,7 +278,10 @@ const refusalMessage = (
   if (error instanceof DuplicateVariableNameError) {
     return intl.formatMessage(messages.nameTaken);
   }
-  if (error instanceof ExportColumnConflictError) {
+  if (
+    error instanceof ExportColumnConflictError ||
+    error instanceof ValidationContradictionError
+  ) {
     return readRefusal(error.refusal, intl);
   }
   if (error instanceof MissingVariableError) {
@@ -432,7 +445,7 @@ export function useSetVariableComponent(
   const intl = useAppIntl();
 
   return useCallback(
-    async (variableId, component, authored) => {
+    async (variableId, component, authored, chosenBy = 'researcher') => {
       if (subject === undefined) {
         return {
           status: 'refused',
@@ -454,82 +467,98 @@ export function useSetVariableComponent(
       }
 
       let refusal: string | undefined;
-      const outcome = await write(subject, (authoritativeDocument) => {
-        const variables = authoritativeDocument.variables;
-        const current =
-          typeof variables === 'object' && variables !== null
-            ? Reflect.get(variables, variableId)
-            : undefined;
-        if (typeof current !== 'object' || current === null) {
-          refusal = intl.formatMessage(messages.missingVariable);
-          throw new MissingVariableError(variableId);
-        }
+      const outcome = await write(
+        subject,
+        (authoritativeDocument) => {
+          const variables = authoritativeDocument.variables;
+          const current =
+            typeof variables === 'object' && variables !== null
+              ? Reflect.get(variables, variableId)
+              : undefined;
+          if (typeof current !== 'object' || current === null) {
+            refusal = intl.formatMessage(messages.missingVariable);
+            throw new MissingVariableError(variableId);
+          }
+          // A default fills only an attribute that has no control.
+          if (
+            chosenBy === 'default' &&
+            Reflect.get(current, 'component') !== undefined
+          ) {
+            return authoritativeDocument;
+          }
 
-        // What a control shows, and what it is configured WITH, both go with it
-        // when it is replaced by one that cannot carry them. Two blocks, one
-        // rule, and both are the codebook refusing the variable rather than a
-        // stale setting left lying about — so a write that left either behind
-        // would be refused with it.
-        //
-        // `options`: `Boolean` names the two answers a participant chooses
-        // between, while `Toggle` is a switch whose variable schema has no
-        // `options` key at all.
-        //
-        // `parameters`: datetime is split into two variable schemas keyed on
-        // `component`, and each is a `strictObject` — a `DatePicker`'s
-        // `{type: 'year'}` is not a key a `RelativeDatePicker` may hold. So the
-        // block is re-shaped to what the NEW control takes, and dropped when
-        // nothing it takes was authored.
-        //
-        // Architect clears the same properties from the same fact, in
-        // `clearInapplicableCodebookProperties`.
-        const type = Reflect.get(current, 'type');
-        const nextShape = parameterShapeFor(type, component);
-        const parametersMoved =
-          nextShape !==
-          parameterShapeFor(type, Reflect.get(current, 'component'));
-        const parameters =
-          nextShape === null
-            ? undefined
-            : parametersForShape(
-                nextShape,
-                authored === undefined
-                  ? Reflect.get(current, 'parameters')
-                  : authored.parameters,
-              );
-        const parametersReplaced = parametersMoved || authored !== undefined;
+          // What a control shows, and what it is configured WITH, both go with it
+          // when it is replaced by one that cannot carry them. Two blocks, one
+          // rule, and both are the codebook refusing the variable rather than a
+          // stale setting left lying about — so a write that left either behind
+          // would be refused with it.
+          //
+          // `options`: `Boolean` names the two answers a participant chooses
+          // between, while `Toggle` is a switch whose variable schema has no
+          // `options` key at all.
+          //
+          // `parameters`: datetime is split into two variable schemas keyed on
+          // `component`, and each is a `strictObject` — a `DatePicker`'s
+          // `{type: 'year'}` is not a key a `RelativeDatePicker` may hold. So the
+          // block is re-shaped to what the NEW control takes, and dropped when
+          // nothing it takes was authored.
+          //
+          // Architect clears the same properties from the same fact, in
+          // `clearInapplicableCodebookProperties`.
+          const type = Reflect.get(current, 'type');
+          const nextShape = parameterShapeFor(type, component);
+          const parametersMoved =
+            nextShape !==
+            parameterShapeFor(type, Reflect.get(current, 'component'));
+          const parameters =
+            nextShape === null
+              ? undefined
+              : parametersForShape(
+                  nextShape,
+                  authored === undefined
+                    ? Reflect.get(current, 'parameters')
+                    : authored.parameters,
+                );
+          const parametersReplaced = parametersMoved || authored !== undefined;
 
-        try {
-          return documentWithUpdatedVariable({
-            subject,
-            authoritativeDocument,
-            variableId,
-            draft: {
-              component,
-              ...(parametersReplaced && parameters !== undefined
-                ? { parameters }
-                : {}),
-            },
-            replaceProperties: [
-              ...(optionsShapeFor(type, component) === null ? ['options'] : []),
-              ...(parametersReplaced ? ['parameters'] : []),
-            ],
-          });
-        } catch (error: unknown) {
-          refusal = refusalMessage(
-            error,
-            {
-              name: Reflect.get(current, 'name'),
-              type,
-              component,
-              authorsOptions: false,
-            },
-            intl.formatMessage(messages.refusedControlUnchanged),
-            intl,
-          );
-          throw error;
-        }
-      });
+          try {
+            return documentWithUpdatedVariable({
+              subject,
+              authoritativeDocument,
+              variableId,
+              draft: {
+                component,
+                ...(parametersReplaced && parameters !== undefined
+                  ? { parameters }
+                  : {}),
+              },
+              replaceProperties: [
+                ...(optionsShapeFor(type, component) === null
+                  ? ['options']
+                  : []),
+                ...(parametersReplaced ? ['parameters'] : []),
+              ],
+            });
+          } catch (error: unknown) {
+            refusal = refusalMessage(
+              error,
+              {
+                name: Reflect.get(current, 'name'),
+                type,
+                component,
+                authorsOptions: false,
+              },
+              intl.formatMessage(messages.refusedControlUnchanged),
+              intl,
+            );
+            throw error;
+          }
+        },
+        undefined,
+        chosenBy === 'default'
+          ? [defaultControlFill(variableId, held, component)]
+          : undefined,
+      );
 
       if (outcome.status === 'applied') return { status: 'written' };
       return {
@@ -540,6 +569,39 @@ export function useSetVariableComponent(
     [intl, protocolContext, subject, write],
   );
 }
+
+/**
+ * The default control that the editor writes for `variableId` (`held`, as
+ * the editor reads it), as a fill (`SectionFill`), with what only means
+ * something with that control: its settings, and the two answers that a
+ * Boolean Choice shows. A control that a collaborator gives the attribute
+ * before the stage is saved stands with its own settings and answers, which
+ * the ones written for the default would not fit. A categorical or ordinal
+ * attribute's options are the attribute's, whatever its control, and stay
+ * the researcher's.
+ */
+export const defaultControlFill = (
+  variableId: string,
+  held: unknown,
+  component: string,
+): SectionFill => {
+  const type =
+    typeof held === 'object' && held !== null
+      ? Reflect.get(held, 'type')
+      : undefined;
+  const variable = ['variables', variableId];
+  return {
+    path: [...variable, 'component'],
+    along: [
+      ...(parameterShapeFor(type, component) === null
+        ? []
+        : [[...variable, 'parameters']]),
+      ...(optionsShapeFor(type, component) === 'boolean'
+        ? [[...variable, 'options']]
+        : []),
+    ],
+  };
+};
 
 export type SetVariableOptions = (
   /**

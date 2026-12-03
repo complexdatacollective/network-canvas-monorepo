@@ -4,14 +4,16 @@ import {
   openDateFloor,
   stepsBetween,
 } from './dateWindow.ts';
+import {
+  TEXT_ALPHABET,
+  type TextFormatDraw,
+  textFormatDraw,
+} from './textFormat.ts';
 import type { ConstrainedVariable, VariableConstraints } from './types.ts';
 import { valueKey } from './uniqueRegistry.ts';
 
-/**
- * Symbols the unique-text generator draws from. Kept in sync with
- * ValueGenerator's distinct-text encoding: both are base 36.
- */
-export const TEXT_ALPHABET_SIZE = 36;
+/** How many symbols the unique-text generator draws from. */
+const TEXT_ALPHABET_SIZE = TEXT_ALPHABET.length;
 
 /**
  * Decimal places every scalar draw is rounded to, and the step every part of
@@ -138,6 +140,20 @@ export function textDrawLength(constraints: VariableConstraints): number {
   );
 }
 
+/**
+ * How a text value that must be an email address or match a pattern is drawn,
+ * or `undefined` for text with neither rule. Read by the draw, the value-space
+ * count and the feasibility pass, so the three describe one space.
+ */
+export function textFormatDrawFor(
+  constraints: VariableConstraints,
+): TextFormatDraw | undefined {
+  return textFormatDraw(constraints, {
+    preferred: textDrawLength(constraints),
+    ceiling: MAX_TEXT_DRAW_LENGTH,
+  });
+}
+
 function binomial(n: number, k: number): number {
   if (k < 0 || k > n) return 0;
   let result = 1;
@@ -161,11 +177,9 @@ function binomial(n: number, k: number): number {
  * Held as a descriptor rather than a list: `size` is what the count spends and
  * {@link decimalGridValueAt} is what the draw walks, so neither can believe in
  * values the other cannot reach. Values are unranked
- * arithmetically, so nothing is allocated per draw and no cap is needed — the
- * set is small in any case, since this describes a `number` only where its
- * range holds no integer (and so spans less than one unit) and a `scalar` only
- * inside the normalised scale, leaving at most
- * `10 ** SCALAR_DECIMAL_PLACES + 1` grid points either way.
+ * arithmetically, so nothing is allocated per draw: a `number` whose range is
+ * wide and has a decimal bound describes a large grid, and the readers that
+ * list values (rather than count them) spend a cap on it.
  */
 export type DecimalGrid = {
   min: number;
@@ -294,6 +308,33 @@ export function decimalGridValueAt(grid: DecimalGrid, index: number): number {
   if (value < grid.min) return grid.min;
   if (value > grid.max) return grid.max;
   return value;
+}
+
+/**
+ * How a number between `min` and `max` is drawn: as whole values only where
+ * both bounds are whole, and otherwise on the decimal grid a scalar is drawn
+ * on. A protocol may declare decimal bounds, and a participant may then enter
+ * any decimal between them: drawn whole, `[0.1, 1.9]` would reach only 1, and a
+ * `unique` number there would be refused for three entities. A whole-bounded
+ * number is still drawn whole, as ages and counts are answered.
+ *
+ * Read by the draw, the count, the solver's domains, the comparison step and
+ * the sole value of a narrowed range, so none of them can believe in values
+ * another cannot reach.
+ */
+export type NumberDraw =
+  | Readonly<{ kind: 'whole'; min: number; max: number }>
+  | Readonly<{ kind: 'grid'; grid: DecimalGrid }>;
+
+export function numberDraw(min: number, max: number): NumberDraw {
+  return Number.isInteger(min) && Number.isInteger(max) && min <= max
+    ? { kind: 'whole', min, max }
+    : { kind: 'grid', grid: decimalGrid(min, max) };
+}
+
+/** How many values {@link numberDraw} reaches. */
+export function numberDrawSize(draw: NumberDraw): number {
+  return draw.kind === 'whole' ? draw.max - draw.min + 1 : draw.grid.size;
 }
 
 /**
@@ -521,22 +562,16 @@ export function valueSpaceSize(
       const { min, max } = numberDrawBounds(constraints);
       if (max < min) return 0;
 
-      // The draw walks whole values wherever the range holds one and falls back
-      // to the rounding grid only where it holds none, so what it reaches is
-      // one or the other and never both: counting the grid over an ordinary
-      // range would let a `unique` age in [18, 80] claim 6201 values for the 63
-      // it can draw, while counting integers over [0.1, 0.9] would call a range
-      // the draw fills perfectly well empty.
-      const integers = Math.floor(max) - Math.ceil(min) + 1;
-      if (integers > 0) return cap(integers);
-
-      // Schema-valid number bounds are integers; hand-built codebooks can still reach this grid.
-      // A range holding no integer spans less than one unit, and the draw falls
-      // back to the rounding grid inside it — plus whichever bound rounding
-      // steps outside and the clamp brings back, which is a value the draw
-      // reaches and the form accepts. Counting only the grid points refused a
-      // two-entity stage on `[0.001, 0.009]`, whose two ends are all it has.
-      return cap(decimalGrid(min, max).size);
+      // The draw walks whole values between whole bounds and the rounding grid
+      // otherwise (`numberDraw`), so what it reaches is one or the other and
+      // never both: counting the grid over a whole range would let a `unique`
+      // age in [18, 80] claim 6201 values for the 63 it can draw, while
+      // counting whole values over [0.1, 1.9] would leave one value in a range
+      // a participant can answer with any decimal. The grid also holds
+      // whichever bound rounding steps outside and the clamp brings back:
+      // counting only the grid points refused a two-entity stage on
+      // `[0.001, 0.009]`, whose two ends are all it has.
+      return cap(numberDrawSize(numberDraw(min, max)));
     }
 
     case 'datetime': {
@@ -582,8 +617,13 @@ export function valueSpaceSize(
       return grid.size < 2 ? 1 : cap(grid.size);
     }
 
-    case 'text':
-      return cap(TEXT_ALPHABET_SIZE ** textDrawLength(constraints));
+    case 'text': {
+      const format = textFormatDrawFor(constraints);
+      if (format === undefined) {
+        return cap(TEXT_ALPHABET_SIZE ** textDrawLength(constraints));
+      }
+      return format.kind === 'drawable' ? cap(format.count) : 0;
+    }
 
     case 'layout':
     case 'location':

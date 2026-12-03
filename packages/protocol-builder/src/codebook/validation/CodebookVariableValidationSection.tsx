@@ -28,11 +28,13 @@ import {
 } from '../variableParameters.ts';
 import {
   completeRuleValues,
+  heldRuleValues,
   isValidationMap,
   ruleMapIssueForWrite,
   rulesSurvivingTypeChange,
   type StageRendering,
   type ValidationMap,
+  writableRuleValues,
 } from '../variableValidation.ts';
 import { useCodebookSectionWrite } from '../writes.ts';
 import VariableValidationEditor, {
@@ -102,10 +104,12 @@ export type CodebookVariableValidationSectionProps = Readonly<{
  * here is part of the researcher's edit of the stage: every committable change
  * is kept with the stage's draft (see `StagedCodebookStore`), so the stage has
  * unsaved work, saving it writes the rules with it, and cancelling it — or the
- * dialog this section sits in — throws them away. A map that is half-set or
- * contradictory is not kept at all — the rule row states what is wrong with it
- * and the researcher corrects it, rather than the rule being silently
- * dropped.
+ * dialog this section sits in — throws them away. A rule that is half-set is
+ * not kept, and its row states what is wrong with it; every other rule is
+ * kept as it changes, so that closing the section (a field's settings close
+ * on a click elsewhere) loses only the rule that was not finished. A map whose
+ * rules contradict each other is not kept at all — the rule row states what
+ * is wrong with it and the researcher corrects it.
  */
 export default function CodebookVariableValidationSection({
   subject,
@@ -241,7 +245,9 @@ function VariableValidationSection({
   if (!isEqual(seen, committed)) {
     setSeen(committed);
     setSeenType(variableType);
-    setDraft(committed);
+    // A rule still being finished is not in the codebook: it stays on screen
+    // as the rules written beside it land.
+    setDraft((held) => ({ ...committed, ...heldRuleValues(held) }));
   } else if (seenType !== variableType) {
     setSeenType(variableType);
     setDraft((held) => rulesSurvivingTypeChange(held, variableType).kept);
@@ -298,13 +304,15 @@ function VariableValidationSection({
     // half-set is a map the standing sentence no longer describes.
     setRefusal(undefined);
     setDraft(next);
-    if (isEqual(next, committed)) return;
-    // Kept only while the whole map is answerable. Architect's section has no
-    // submit to refuse a half-set or contradictory map with either, so the map
-    // simply does not reach the codebook and the row that is wrong says what
-    // is wrong with it.
-    if (ruleMapRefusal(next) !== undefined) return;
-    void commit(next);
+    // A rule being finished is written once it is finished; until then the
+    // attribute keeps the rule it had under that name, if any, and every
+    // other change is written at once. Architect's section has no submit to
+    // refuse a contradictory map with either, so such a map does not reach
+    // the codebook and the row that is wrong says what is wrong with it.
+    const writable = writableRuleValues(next, committed);
+    if (isEqual(writable, committed)) return;
+    if (ruleMapRefusal(writable) !== undefined) return;
+    void commit(writable);
   };
 
   const ownDateBounds = useOwnDateBounds({

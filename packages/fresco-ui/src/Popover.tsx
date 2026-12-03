@@ -261,7 +261,12 @@ type PopoverContentProps = Omit<
     showArrow?: boolean;
     keepMounted?: boolean;
     align?: 'start' | 'center' | 'end';
-    anchor?: Element | React.RefObject<Element | null> | null;
+    /**
+     * What the popup is placed against, where it has no `PopoverTrigger` or
+     * stands against something else: an element, or a box that the caller
+     * measures (`getBoundingClientRect`), as Base UI's positioner takes it.
+     */
+    anchor?: ComponentProps<typeof BasePopover.Positioner>['anchor'];
     /**
      * Padding around the content. The default suits prose and forms; a popup
      * that holds a list of options takes `xs`, as menus and comboboxes do.

@@ -599,7 +599,7 @@ describe('NarrativePedigree protocol-level cross-references', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((i) =>
-        i.message.includes('must be a boolean'),
+        i.message.includes('must be a Boolean'),
       );
       expect(issue).toBeDefined();
     }

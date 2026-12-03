@@ -104,7 +104,8 @@ type NewAttributeOutcome =
  * needs options or a scale. The attribute is collected with `component`, the
  * input control chosen for the field, where one was. `created` is told the
  * new attribute's id. Without `createAttribute` (outside a stage editor),
- * nothing is created.
+ * nothing is created. `clearRefusal` clears a refused create, for a caller
+ * that leaves the type step and stays mounted.
  */
 export function useNewFieldAttribute(
   createAttribute: FieldCodebookWrites['createAttribute'] | undefined,
@@ -116,6 +117,7 @@ export function useNewFieldAttribute(
     component?: string,
   ) => Promise<NewAttributeOutcome>;
   refusal: string | undefined;
+  clearRefusal: () => void;
   editor: ReactNode;
 }> {
   const [escalated, setEscalated] = useState<
@@ -149,6 +151,7 @@ export function useNewFieldAttribute(
   return {
     createAs,
     refusal,
+    clearRefusal: () => setRefusal(undefined),
     editor:
       escalated === undefined ? null : (
         <EditorCreate
@@ -197,7 +200,10 @@ export function NewAttributeTypeStep({
     if (count === 0) return;
     const next = ((index % count) + count) % count;
     setCurrent(next);
-    items?.[next]?.focus({ preventScroll: true });
+    const item = items?.[next];
+    item?.focus({ preventScroll: true });
+    // The rows scroll when the popup is too short for all of them.
+    item?.scrollIntoView({ block: 'nearest' });
   };
   const firstType = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -210,7 +216,9 @@ export function NewAttributeTypeStep({
     End: () => -1,
   };
   return (
-    <div className="flex flex-col gap-2 p-2" data-type-step="">
+    // The step shrinks to the popup it is in, and its rows scroll, so that
+    // every type can be reached in a popup shorter than the list.
+    <div className="flex min-h-0 flex-col gap-2 p-2" data-type-step="">
       <div className="flex items-start gap-2">
         <IconButton
           size="sm"
@@ -247,7 +255,7 @@ export function NewAttributeTypeStep({
         tabIndex={-1}
         aria-labelledby={titleId}
         aria-orientation="vertical"
-        className="flex flex-col"
+        className="flex min-h-0 flex-col overflow-y-auto"
         onKeyDown={(event) => {
           const move = KEY_MOVES[event.key];
           if (move === undefined) return;

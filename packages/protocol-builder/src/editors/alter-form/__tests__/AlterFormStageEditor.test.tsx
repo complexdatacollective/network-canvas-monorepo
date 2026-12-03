@@ -12,7 +12,7 @@ import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
 import {
   expectStageUntouched,
-  fieldTabTexts,
+  fieldActionsTexts,
   mountedAs,
   authorsDateSettingsFromField,
   authorsValuesFromField,
@@ -150,7 +150,7 @@ describe('the editor for a form about each person', () => {
   it('follows an attribute renamed elsewhere without echoing it back', async () => {
     const harness = renderStageEditor(openFixture());
     await formEditor();
-    expect(await fieldTabTexts(harness)).toContainEqual(
+    expect(await fieldActionsTexts()).toContainEqual(
       expect.stringContaining('relationship_to_ego'),
     );
 
@@ -171,9 +171,9 @@ describe('the editor for a form about each person', () => {
       },
     });
 
-    // Shown in the field's tab, with its settings button.
+    // Shown in the field's actions row, above its question.
     await waitFor(async () =>
-      expect(await fieldTabTexts(harness)).toContainEqual(
+      expect(await fieldActionsTexts()).toContainEqual(
         expect.stringContaining('how_they_know_each_other'),
       ),
     );

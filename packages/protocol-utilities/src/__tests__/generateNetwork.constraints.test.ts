@@ -974,6 +974,10 @@ describe('a unique number in a range that holds no integer', () => {
     { min: 0.1, max: 0.9, nodes: 81 },
     { min: 0.001, max: 0.009, nodes: 2 },
     { min: 10.501, max: 10.509, nodes: 2 },
+    // Decimal bounds around whole values: a participant may answer any decimal
+    // between them, so the range is not the one or two whole values it holds.
+    { min: 0.1, max: 1.9, nodes: 3 },
+    { min: 0.5, max: 2.5, nodes: 3 },
   ])(
     `fills [$min, $max] with $nodes distinct values, over ${SEEDS} seeds`,
     ({ min, max, nodes }) => {
@@ -1051,10 +1055,16 @@ describe('a strict comparison between numbers in fractional ranges', () => {
       a: { minValue: 0, maxValue: 10 },
       b: { minValue: 0.1, maxValue: 0.2 },
     },
-    // A range that does hold whole values, where a whole unit is the step.
+    // A range that holds whole values between decimal bounds.
     {
       a: { minValue: 0.5, maxValue: 2.5 },
       b: { minValue: 0.5, maxValue: 2.5 },
+    },
+    // One whole value between decimal bounds: two answers such as 1 and 1.2
+    // satisfy the rule.
+    {
+      a: { minValue: 1, maxValue: 1.5 },
+      b: { minValue: 1, maxValue: 1.5 },
     },
   ])(
     `orders [$a.minValue, $a.maxValue] below [$b.minValue, $b.maxValue], over ${SEEDS} seeds`,

@@ -44,6 +44,7 @@ const BINNED = testTypeId('binned');
 const ROSTER_PERSON = testTypeId('rosterPerson');
 const ROSTER_PINNED = testTypeId('rosterPinned');
 const NARROW = testTypeId('narrow');
+const FORMATTED = testTypeId('formatted');
 const ROSTER_YEAR = testVariableId('rosterYear');
 const ROSTER_DAY = testVariableId('rosterDay');
 const PINNED_AGE = testVariableId('pinnedAge');
@@ -2054,6 +2055,146 @@ describe('a number range too narrow to hold a whole value', () => {
         ...(await collectFailures(narrowCodebook, network, narrowStages)).map(
           (failure) => `seed ${seed}: ${failure}`,
         ),
+      );
+    }
+
+    expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * Text that must be an email address or match a pattern, and numbers bounded
+ * by decimals. Each rule is drawn on its own, against a length budget, held
+ * equal to or apart from another attribute, and `unique` across the nodes, so a
+ * generator that drew plain words here would fail on every node.
+ */
+const pattern = (regex: string) => ({
+  regex,
+  hint: { en: 'Use the format shown.' },
+  errorMessage: { en: 'Your answer does not match the format.' },
+});
+
+const formattedVariables: Variables = keyedVariables({
+  contactEmail: {
+    name: 'Contact email',
+    type: 'text',
+    component: 'Text',
+    validation: { required: true, email: true },
+  },
+  contactEmailConfirm: {
+    name: 'Confirm contact email',
+    type: 'text',
+    component: 'Text',
+    validation: { required: true, sameAs: ref('contactEmail') },
+  },
+  // Eight characters leaves room for a three-letter address at a four-letter
+  // domain, and no more.
+  workEmail: {
+    name: 'Work email',
+    type: 'text',
+    component: 'Text',
+    validation: { required: true, unique: true, email: true, maxLength: 8 },
+  },
+  studyCode: {
+    name: 'Study code',
+    type: 'text',
+    component: 'Text',
+    validation: {
+      required: true,
+      unique: true,
+      pattern: pattern('^[A-Z]{2}-\\d{3}$'),
+    },
+  },
+  answerWord: {
+    name: 'Answer word',
+    type: 'text',
+    component: 'Text',
+    validation: { required: true, pattern: pattern('^(yes|no|maybe)$') },
+  },
+  otherAnswerWord: {
+    name: 'Other answer word',
+    type: 'text',
+    component: 'Text',
+    validation: {
+      required: true,
+      pattern: pattern('^(yes|no|maybe)$'),
+      differentFrom: ref('answerWord'),
+    },
+  },
+  // Unanchored: a vowel anywhere in four to six characters.
+  vowelWord: {
+    name: 'Vowel word',
+    type: 'text',
+    component: 'Text',
+    validation: { pattern: pattern('[aeiou]'), minLength: 4, maxLength: 6 },
+  },
+  dose: {
+    name: 'Dose',
+    type: 'number',
+    component: 'Number',
+    validation: { required: true, minValue: 0.25, maxValue: 2.75 },
+  },
+  fraction: {
+    name: 'Fraction',
+    type: 'number',
+    component: 'Number',
+    validation: { required: true, minValue: 0.151, maxValue: 0.159 },
+  },
+});
+
+const formattedCodebook: Codebook = {
+  node: {
+    [FORMATTED]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
+      name: 'Formatted',
+      color: 'node-color-seq-1',
+      shape: { default: 'circle' },
+      variables: formattedVariables,
+    }),
+  },
+};
+
+const formattedStages = [
+  {
+    id: 'stage-formatted',
+    type: 'NameGenerator',
+    minNodesNotice: {
+      en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+    },
+    maxNodesNotice: {
+      en: 'You have completed this task. Click the next arrow to continue.',
+    },
+    label: { en: 'Formatted people' },
+    subject: { entity: 'node', type: FORMATTED },
+    prompts: [{ id: 'p1', text: { en: 'Name people' } }],
+    form: {
+      title: { en: 'About this person' },
+      ...formOf(formFields(formattedVariables)),
+    },
+    behaviours: { minNodes: 6, maxNodes: 6 },
+  },
+] as unknown as Stage[];
+
+describe('email addresses, text patterns and decimal bounds', () => {
+  it('generates values that pass the real form validators, over 25 seeds', async () => {
+    const failures: string[] = [];
+
+    for (let seed = 1; seed <= 25; seed++) {
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        seed,
+        codebook: formattedCodebook,
+        stages: formattedStages,
+        config: { today },
+      });
+
+      if (network.nodes.length !== 6) {
+        failures.push(`seed ${seed}: ${network.nodes.length} nodes, not 6`);
+      }
+
+      failures.push(
+        ...(
+          await collectFailures(formattedCodebook, network, formattedStages)
+        ).map((failure) => `seed ${seed}: ${failure}`),
       );
     }
 

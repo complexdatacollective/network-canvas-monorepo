@@ -558,14 +558,10 @@ function soleValue(
 
   const { minValue, maxValue } = constraints;
   if (minValue === undefined || maxValue === undefined) return undefined;
-  if (entry.type === 'scalar') {
-    return minValue === maxValue ? minValue : undefined;
-  }
-  if (entry.type !== 'number') return undefined;
-
-  // Numbers are drawn whole wherever the range holds a whole value.
-  const floor = Math.ceil(minValue);
-  return floor === Math.floor(maxValue) ? floor : undefined;
+  if (entry.type !== 'scalar' && entry.type !== 'number') return undefined;
+  // Whole bounds are drawn whole and any others on the grid (`numberDraw`):
+  // either way a range leaves one value only where its two bounds meet.
+  return minValue === maxValue ? minValue : undefined;
 }
 
 /**

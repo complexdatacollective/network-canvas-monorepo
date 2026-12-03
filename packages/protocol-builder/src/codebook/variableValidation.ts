@@ -80,16 +80,16 @@ const messages = defineMessages({
   incompleteReferenceRule: {
     id: 'protocolBuilder.variableValidation.incompleteReferenceRule',
     defaultMessage:
-      'Choose a comparison attribute for "{label}", or switch the rule off.',
+      'Choose a comparison attribute for "{label}", or uncheck the rule.',
     description:
-      'Refusal shown when a rule comparing this attribute against another one has been switched on without saying which. label is that rule’s own name, already translated.',
+      'Refusal shown when a rule comparing this attribute against another one has been checked without saying which. Each rule has a checkbox. label is that rule’s own name, already translated.',
   },
   incompletePatternRule: {
     id: 'protocolBuilder.variableValidation.incompletePatternRule',
     defaultMessage:
-      'Enter the regular expression, the hint and the error message for "{label}", or switch the rule off.',
+      'Enter the regular expression, the hint and the error message for "{label}", or uncheck the rule.',
     description:
-      'Refusal shown when the rule that an answer must match a text pattern has been switched on without all three of its parts: the regular expression, the hint shown to the participant before they answer, and the message shown when an answer does not match. label is that rule’s own name, already translated.',
+      'Refusal shown when the rule that an answer must match a text pattern has been checked without all three of its parts: the regular expression, the hint shown to the participant before they answer, and the message shown when an answer does not match. label is that rule’s own name, already translated.',
   },
   invalidPattern: {
     id: 'protocolBuilder.variableValidation.invalidPattern',
@@ -99,9 +99,9 @@ const messages = defineMessages({
   },
   incompleteValueRule: {
     id: 'protocolBuilder.variableValidation.incompleteValueRule',
-    defaultMessage: 'Enter a value for "{label}", or switch the rule off.',
+    defaultMessage: 'Enter a value for "{label}", or uncheck the rule.',
     description:
-      'Refusal shown when a rule that needs a number has been switched on without one. label is that rule’s own name, already translated.',
+      'Refusal shown when a rule that needs a number has been checked without one. Each rule has a checkbox. label is that rule’s own name, already translated.',
   },
   wholeNumberRule: {
     id: 'protocolBuilder.variableValidation.wholeNumberRule',
@@ -503,6 +503,51 @@ export const floorIssue = (
     : undefined;
 };
 
+/**
+ * Whether a rule can be written on its own: it has every part it needs, and
+ * none of them is refused by itself (`floorIssue`). A rule that cannot is
+ * held on screen while the researcher finishes it; it never holds back the
+ * rules beside it.
+ */
+const isRuleWritable = (ruleKey: string, value: unknown): boolean =>
+  isRuleValueComplete(ruleKey, value) &&
+  floorIssue(ruleKey, value) === undefined;
+
+/**
+ * The rules of a map on screen (`next`) that are being finished, and so are
+ * not written: kept on screen over the rules that the codebook returns as a
+ * write lands.
+ */
+export const heldRuleValues = <TValue>(
+  next: Readonly<Record<string, TValue>>,
+): Record<string, TValue> =>
+  Object.fromEntries(
+    Object.entries(next).filter(
+      ([ruleKey, value]) => !isRuleWritable(ruleKey, value),
+    ),
+  );
+
+/**
+ * What a map on screen (`next`) writes over the attribute's rules
+ * (`committed`): every rule that can be written on its own as it is on
+ * screen, and, for a rule being finished, the rule that the attribute already
+ * has under that name, if it has one. A rule switched on but not finished
+ * keeps none of the other changes from being written.
+ */
+export const writableRuleValues = <TValue>(
+  next: Readonly<Record<string, TValue>>,
+  committed: Readonly<Record<string, TValue>>,
+): Record<string, TValue> => {
+  const writable: Record<string, TValue> = {};
+  for (const [ruleKey, value] of Object.entries(next)) {
+    const kept = isRuleWritable(ruleKey, value) ? value : committed[ruleKey];
+    if (kept !== undefined && isRuleWritable(ruleKey, kept)) {
+      writable[ruleKey] = kept;
+    }
+  }
+  return writable;
+};
+
 export const ruleMapPrecheck = (
   rules: Readonly<UnknownRecord>,
 ): { issue?: string; complete: UnknownRecord } => {
@@ -657,14 +702,35 @@ const describeDraftContradiction = (
   // field so far. Everything else is named from the codebook.
   const draftId =
     draft.currentVariableId || draftVariableId(draft.allVariables);
-  const nameOf = (id: string): NameValue => {
-    if (id === draftId && !Object.hasOwn(draft.allVariables, draftId)) {
-      const authored = draft.draftVariableName;
-      return typeof authored === 'string' && authored.trim() !== ''
-        ? authored
-        : unnamed();
+  return describeContradiction(contradiction, draft.allVariables, (id) => {
+    if (id !== draftId || Object.hasOwn(draft.allVariables, draftId)) {
+      return undefined;
     }
-    const variable = draft.allVariables[id];
+    const authored = draft.draftVariableName;
+    return typeof authored === 'string' && authored.trim() !== ''
+      ? authored
+      : unnamed();
+  });
+};
+
+/**
+ * The sentence that tells the researcher about `contradiction`, wherever it
+ * is found (the attribute's validation section, or a codebook write that it
+ * refuses): the catalog's sentence for its class
+ * (`validationContradictionMessages`), naming each attribute by its name in
+ * `variables`, or as "this attribute" where it has none. `named` names an
+ * attribute that `variables` does not, such as one still being drafted.
+ * Encoded, as `describeDraftContradiction` says.
+ */
+export const describeContradiction = (
+  contradiction: ValidationContradiction,
+  variables: Readonly<Record<string, unknown>>,
+  named: (id: string) => NameValue | undefined = () => undefined,
+): string => {
+  const nameOf = (id: string): NameValue => {
+    const given = named(id);
+    if (given !== undefined) return given;
+    const variable = variables[id];
     return isRecord(variable) &&
       typeof variable.name === 'string' &&
       variable.name !== ''

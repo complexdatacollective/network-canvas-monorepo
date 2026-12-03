@@ -7,6 +7,7 @@ import {
   type FunctionParameterDefinition,
 } from '@codaco/protocol-validation';
 
+import { DROPDOWN_COLLISIONS } from '../popupCollisions.ts';
 import VariablePickerList, {
   type VariablePickerGroup,
 } from '../VariablePickerList.tsx';
@@ -67,13 +68,6 @@ export const literalMessages = defineMessages({
 const MENU_LABEL = 'Choose a value';
 /** The accessible name of its search box: English. */
 const SEARCH_LABEL = 'Find a value';
-
-/** Base UI's own avoidance for dropdowns that use `--available-height`. */
-const MENU_COLLISIONS = {
-  side: 'flip',
-  align: 'shift',
-  fallbackAxisSide: 'none',
-} as const;
 
 // The rows that are not values: a literal kind, or a node type.
 const LITERAL_ROW = 'literal:';
@@ -238,7 +232,7 @@ export function FunctionParameterMenu({
         anchor={anchor}
         side="bottom"
         align="start"
-        collisionAvoidance={MENU_COLLISIONS}
+        collisionAvoidance={DROPDOWN_COLLISIONS}
         spacing="xs"
         aria-label={MENU_LABEL}
         className="flex max-h-[min(32rem,var(--available-height))] w-max max-w-[min(32rem,var(--available-width))] min-w-72 flex-col"

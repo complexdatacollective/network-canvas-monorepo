@@ -3,8 +3,10 @@ import {
   DEFAULT_LABEL,
   EdgeDefinitionSchema,
   EgoDefinitionSchema,
+  findValidationContradictions,
   MINIMUM_VARIABLE_OPTIONS,
   NodeDefinitionSchema,
+  type ValidationContradiction,
   type Variable,
   VariableSchema,
   withoutUnusedTextDefinitions,
@@ -34,6 +36,7 @@ import type {
 } from '../protocol-context.ts';
 import { isOptionType } from '../sections/collectableTypes.ts';
 import { codebookRefusalMessage } from './compoundFailureCopy.ts';
+import { describeContradiction } from './variableValidation.ts';
 
 export type { CodebookSubject } from '../protocol-context.ts';
 
@@ -145,6 +148,36 @@ export class ExportColumnConflictError extends InvalidCodebookDraftError {
     super(
       'the variable draft is invalid',
       [{ path: [path], message }],
+      message,
+    );
+  }
+}
+
+/**
+ * A write refused because it would leave validation rules that contradict
+ * each other, such as a minimum selection larger than the number of options
+ * that is left after an option is removed. Its words are the sentence that
+ * the attribute's validation section shows for the contradiction
+ * (`describeContradiction`), naming the attributes, wherever the write was
+ * made from: a change of the options, of the input control or of the rules.
+ */
+export class ValidationContradictionError extends InvalidCodebookDraftError {
+  declare readonly refusal: string;
+
+  constructor(
+    contradiction: ValidationContradiction,
+    variables: Readonly<Record<string, unknown>>,
+  ) {
+    const message = describeContradiction(contradiction, variables);
+    const anchor = contradiction.strips[0];
+    super(
+      'the variable draft is invalid',
+      [
+        {
+          path: anchor === undefined ? [] : ['validation', anchor.rule],
+          message,
+        },
+      ],
       message,
     );
   }
@@ -345,6 +378,13 @@ const validateEntityDocument = (
         ? EdgeDefinitionSchema.safeParse(document)
         : EgoDefinitionSchema.safeParse(document);
   if (!result.success) {
+    // The schema refuses contradicting rules with an English sentence for a
+    // report; the researcher is told the same in their own language.
+    const variables = isRecord(document.variables) ? document.variables : {};
+    const [contradiction] = findValidationContradictions(variables);
+    if (contradiction !== undefined) {
+      throw new ValidationContradictionError(contradiction, variables);
+    }
     throw invalidDraft(
       'the codebook entity draft is invalid',
       result.error.issues,

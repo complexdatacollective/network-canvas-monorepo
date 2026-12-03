@@ -18,8 +18,8 @@ import type {
 } from './types.ts';
 import {
   booleanDomainValues,
-  decimalGrid,
   decimalGridStep,
+  numberDraw,
   numberDrawBounds,
   scalarDrawGrid,
 } from './valueSpace.ts';
@@ -161,6 +161,8 @@ function intersectConstraints(
   let unique = false;
   let minLength: number | undefined;
   let maxLength: number | undefined;
+  let email = false;
+  const patterns = new Set<string>();
   let minValue: number | undefined;
   let maxValue: number | undefined;
   let minSelected: number | undefined;
@@ -175,6 +177,8 @@ function intersectConstraints(
     unique ||= constraints.unique;
     minLength = tighten(minLength, constraints.minLength, true);
     maxLength = tighten(maxLength, constraints.maxLength, false);
+    email ||= constraints.email === true;
+    for (const pattern of constraints.patterns ?? []) patterns.add(pattern);
     minValue = tighten(minValue, constraints.minValue, true);
     maxValue = tighten(maxValue, constraints.maxValue, false);
     minSelected = tighten(minSelected, constraints.minSelected, true);
@@ -196,6 +200,8 @@ function intersectConstraints(
     unique,
     ...(minLength !== undefined ? { minLength } : {}),
     ...(maxLength !== undefined ? { maxLength } : {}),
+    ...(email ? { email } : {}),
+    ...(patterns.size > 0 ? { patterns: [...patterns] } : {}),
     ...(minValue !== undefined ? { minValue } : {}),
     ...(maxValue !== undefined ? { maxValue } : {}),
     ...(minSelected !== undefined ? { minSelected } : {}),
@@ -508,9 +514,9 @@ export function emptyGroupBounds(
  * The gap a strict comparator must leave, in the units this variable is drawn
  * in — read from the values its own draw can produce rather than from its type.
  *
- * A number is drawn whole wherever its range holds a whole value, and one unit
- * is then the closest two of its values come. Where its range holds none the
- * draw falls back to the same decimal grid a scalar is drawn on, and a whole
+ * A number between whole bounds is drawn whole, and one unit is then the
+ * closest two of its values come. Any other range is drawn on the same decimal
+ * grid a scalar is drawn on (`numberDraw`), and a whole
  * unit is far wider than anything that range can separate: `[0.1, 0.2]` and
  * `[0.3, 0.4]` under `>` are satisfied by every pair of values either range
  * holds, and stepping a whole unit between them empties the upper one and
@@ -530,8 +536,8 @@ export function comparatorGap(variable: ConstrainedVariable): number {
   if (entry.type !== 'number') return 1;
 
   const { min, max } = numberDrawBounds(constraints);
-  if (Math.floor(max) - Math.ceil(min) + 1 > 0) return 1;
-  return decimalGridStep(decimalGrid(min, max));
+  const draw = numberDraw(min, max);
+  return draw.kind === 'whole' ? 1 : decimalGridStep(draw.grid);
 }
 
 /**

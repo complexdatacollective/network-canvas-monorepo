@@ -4,9 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
+import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { useGoToProblem } from '../../../localization/ProtocolLocalization.tsx';
 import {
+  fixtureTypeId,
   fixtureVariableId,
   loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
@@ -556,6 +558,61 @@ describe('a field whose attribute was deleted from the codebook', () => {
     ).toBeInTheDocument();
   });
 
+  it('is no longer refused once a collaborator’s revision adds its attribute, and is refused again once a revision deletes it', async () => {
+    const { harness, editor } = await openForm(form);
+    const person = fixtureTypeId('node', 'person');
+    const personSection = () => {
+      const section =
+        harness.protocolSections()[
+          sectionId({ kind: 'codebookNode', typeId: person })
+        ];
+      if (section === undefined) throw new Error('no person type');
+      return section;
+    };
+    const variablesOf = (section: Readonly<Record<string, unknown>>) =>
+      section.variables as Readonly<Record<string, unknown>>;
+
+    expect(await harness.submit()).toBeNull();
+    await screen.findByText('Choose an attribute for this field.');
+    await waitFor(() =>
+      expect(
+        blockFor(editor, MISSING_FIELD).querySelector('[data-field-invalid]'),
+      ).not.toBeNull(),
+    );
+
+    const before = personSection();
+    harness.receiveCodebookUpdate({
+      node: {
+        [person]: {
+          ...before,
+          variables: {
+            ...variablesOf(before),
+            [testId('variable/deleted')]: {
+              name: 'home_town',
+              type: 'text',
+              component: 'Text',
+            },
+          },
+        },
+      },
+    });
+
+    await waitFor(() =>
+      expect(
+        screen.queryByText('Choose an attribute for this field.'),
+      ).toBeNull(),
+    );
+    expect(
+      blockFor(editor, MISSING_FIELD).querySelector('[data-field-invalid]'),
+    ).toBeNull();
+
+    harness.receiveCodebookUpdate({ node: { [person]: before } });
+
+    expect(
+      await screen.findByText('Choose an attribute for this field.'),
+    ).toBeInTheDocument();
+  });
+
   it('opens the attribute list when it is selected, and takes the attribute chosen there', async () => {
     const { harness, editor } = await openForm(form);
 
@@ -595,7 +652,8 @@ describe('a field whose attribute was deleted from the codebook', () => {
       ],
     });
 
-    // Selected, the field shows its tab, with what its attribute was.
+    // Selected, the field shows its actions row, whose pill says what its
+    // attribute was.
     await selectField(harness, editor, MISSING_FIELD);
     await harness.user.click(
       await within(blockFor(editor, MISSING_FIELD)).findByRole('button', {

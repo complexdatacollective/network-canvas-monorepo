@@ -43,6 +43,10 @@
     "defaultMessage": "The minimum exceeds the maximum, so no answer is allowed. Adjust these limits.",
     "description": "Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: invertedBounds."
   },
+  "protocolUtilities.constraint.maxLengthBelowEmail": {
+    "defaultMessage": "The maximum length is too short for an email address. Raise the maximum length or remove the email address rule.",
+    "description": "Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: maxLengthBelowEmail."
+  },
   "protocolUtilities.constraint.minSelectedExceedsOptions": {
     "defaultMessage": "The minimum selection exceeds the number of available options. Add options or reduce the minimum.",
     "description": "Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: minSelectedExceedsOptions."
@@ -94,6 +98,10 @@
   "protocolUtilities.constraint.strictComparatorCycle": {
     "defaultMessage": "These attributes reference each other in an impossible comparison cycle. Change a comparison to break the cycle.",
     "description": "Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: strictComparatorCycle."
+  },
+  "protocolUtilities.constraint.textFormatUnmatched": {
+    "defaultMessage": "No answer was found that matches the text pattern and also meets the other rules for this answer. Check the pattern against the length rules and the email address rule.",
+    "description": "Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: textFormatUnmatched. The text pattern is a regular expression that a text answer must match."
   },
   "protocolUtilities.constraint.textGenerationLimit": {
     "defaultMessage": "The minimum text length exceeds the size a generated value can hold. Reduce the minimum length.",

@@ -723,7 +723,7 @@ describe('variable schema conformance', () => {
           path: `${testVariableId('isClose')}.options`,
           code: 'custom',
           message:
-            'This boolean attribute is answered with buttons, so it needs at least one option to show as a button.',
+            'This Boolean attribute is answered with buttons, so it needs at least one option to show as a button.',
         },
       ]);
       expect(
@@ -735,7 +735,7 @@ describe('variable schema conformance', () => {
           path: `${testVariableId('isClose')}.options`,
           code: 'custom',
           message:
-            'This boolean attribute is answered with buttons, so it needs at least one option to show as a button.',
+            'This Boolean attribute is answered with buttons, so it needs at least one option to show as a button.',
         },
       ]);
     });

@@ -209,6 +209,26 @@ describe('the attribute list of a new field', () => {
     expect(saved?.stageDocument.form).toEqual(FIXTURE_FORM);
   });
 
+  // Pressing the pill moves focus out of the list into the field, which
+  // closes the list as a press on the field does, and the pill then opens
+  // it again: the field, still empty, is not taken away.
+  it('keeps the new field when its pill is pressed with the list open', async () => {
+    const { harness, editor } = await openForm();
+    if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
+    await selectField(harness, editor, FIRST_FIELD.id);
+    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await insertPicker();
+    const added = newBlockIn(editor);
+
+    await harness.user.click(
+      within(added).getByRole('button', { name: 'Choose an attribute' }),
+    );
+
+    await insertPicker();
+    expect(fieldBlocks(editor)).toHaveLength(3);
+    expect(newBlockIn(editor)).toBe(added);
+  });
+
   // As the Attribute picker in a field's settings does
   // (`FIELD_PICKER_UNAVAILABLE_DISPLAY`): an attribute that cannot be chosen
   // is listed under "Not available here", and says why once it is chosen.
@@ -279,7 +299,8 @@ describe('the attribute list of a new field', () => {
     if (added === undefined) throw new Error('No field was added.');
     // The caret is in the new field's question, where the next words go.
     await harness.user.keyboard('How old are they?');
-    // Selected, the field shows its attribute in its tab.
+    // Escape leaves the question and selects the field, whose pill names
+    // its attribute.
     await harness.user.keyboard('{Escape}');
     expect(
       await within(added as HTMLElement).findByText('age'),
@@ -313,6 +334,66 @@ describe('the attribute list of a new field', () => {
       prompt: { 'en-US': 'How old are they?' },
     });
     expect(componentOfAge(harness.hostCodebook())).toBe('Number');
+  });
+
+  // The default control is the editor's, not the researcher's: a control
+  // that a collaborator chooses for the attribute before the stage is saved
+  // is not written over by it (`StagedSection.fills`).
+  it('keeps a control that a collaborator gives the attribute after the field gave it the default', async () => {
+    const { harness, editor } = await openForm();
+    const name = fixtureVariableId(
+      { entity: 'node', typeName: 'person' },
+      'name',
+    );
+    const componentIn = (codebook: ReturnType<typeof harness.hostCodebook>) =>
+      Reflect.get(
+        codebook.node?.[PERSON]?.variables?.[name] ?? {},
+        'component',
+      );
+    /** A collaborator's revision of the attribute's control. */
+    const collaboratorSets = (component: string | undefined) => {
+      const section = harness.hostCodebook().node?.[PERSON];
+      const variables = section?.variables;
+      const held = variables?.[name];
+      if (section === undefined || held === undefined) {
+        throw new Error('No name attribute.');
+      }
+      const { component: _replaced, ...rest } = held as Record<string, unknown>;
+      harness.receiveCodebookUpdate({
+        node: {
+          [PERSON]: {
+            ...section,
+            variables: {
+              ...variables,
+              [name]: {
+                ...rest,
+                ...(component === undefined ? {} : { component }),
+              },
+            },
+          },
+        },
+      });
+    };
+    // Stored with no control, as `age` is.
+    collaboratorSets(undefined);
+    await waitFor(() =>
+      expect(componentIn(harness.editorCodebook())).toBeUndefined(),
+    );
+
+    if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
+    await selectField(harness, editor, FIRST_FIELD.id);
+    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await harness.user.click(await attributeRow('name'));
+    await waitFor(() =>
+      expect(componentIn(harness.editorCodebook())).toBe('Text'),
+    );
+
+    collaboratorSets('TextArea');
+    await waitFor(() =>
+      expect(componentIn(harness.editorCodebook())).toBe('TextArea'),
+    );
+    await harness.submit();
+    expect(componentIn(harness.hostCodebook())).toBe('TextArea');
   });
 
   it('keeps a field with a question when dismissed, and refuses to save it without an attribute', async () => {
@@ -358,6 +439,17 @@ describe('the attribute list of a new field', () => {
     );
 
     expect(blockFor(editor, unfinished)).toBeInTheDocument();
+
+    // A click on the padding of its box, which is the box's own and not
+    // part of the rows inside it, opens the list too.
+    await harness.user.click(blockFor(editor, unfinished));
+    await insertPicker();
+    expect(pill).toHaveAttribute('aria-expanded', 'true');
+    await harness.user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
     expect(await harness.submit()).toBeNull();
     expect(
       await screen.findByText('Choose an attribute for this field.'),
@@ -509,7 +601,8 @@ describe('a new attribute that a name and a type finish', () => {
     expect(created).toBeDefined();
     const added = newBlockIn(editor);
     expect(added).not.toHaveAttribute('data-indeterminate');
-    // Selected, the field shows its attribute in its tab.
+    // Escape leaves the question and selects the field, whose pill names
+    // its attribute.
     await harness.user.keyboard('{Escape}');
     expect(await within(added).findByText('nickname')).toBeVisible();
   });
@@ -620,7 +713,8 @@ describe('a new attribute that a name and a type finish', () => {
       harness.editorCodebook().node?.[PERSON]?.variables ?? {},
     ).find(([, variable]) => variable.name === 'nickname');
     expect(created).toBeDefined();
-    // Selected, the field shows its attribute in its tab.
+    // Escape leaves the question and selects the field, whose pill names
+    // its attribute.
     await harness.user.keyboard('{Escape}');
     expect(
       await within(newBlockIn(editor)).findByText('nickname'),
@@ -816,7 +910,7 @@ describe('the attribute list of a field whose input control was chosen first', (
     expect(blockFor(editor, UNFINISHED)).not.toHaveAttribute(
       'data-indeterminate',
     );
-    // The field's tab is shown while its list of controls is open.
+    // The field's actions row is shown while its list of controls is open.
     expect(await settingsButtonOf(editor, UNFINISHED)).toBeVisible();
   });
 
