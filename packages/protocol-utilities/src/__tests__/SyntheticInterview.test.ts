@@ -1244,15 +1244,15 @@ describe('SyntheticInterview', () => {
       expectTypeOf<{ subject: StageSubjectInput }>().toExtend<
         AddStageInputFor<'Sociogram'>
       >();
-      for (const census of [
-        'DyadCensus',
-        'TieStrengthCensus',
-        'OneToManyDyadCensus',
-      ] as const) {
-        expectTypeOf<{ subject: StageSubjectInput }>().not.toExtend<
-          AddStageInputFor<typeof census>
-        >();
-      }
+      expectTypeOf<{ subject: StageSubjectInput }>().not.toExtend<
+        AddStageInputFor<'DyadCensus'>
+      >();
+      expectTypeOf<{ subject: StageSubjectInput }>().not.toExtend<
+        AddStageInputFor<'TieStrengthCensus'>
+      >();
+      expectTypeOf<{ subject: StageSubjectInput }>().not.toExtend<
+        AddStageInputFor<'OneToManyDyadCensus'>
+      >();
     });
 
     it('defaults a prompt to the first node type and leaves the stage without a subject', () => {
