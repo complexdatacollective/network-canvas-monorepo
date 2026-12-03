@@ -1,17 +1,21 @@
 'use client';
 
-import { ChevronDown } from 'lucide-react';
+import { ChevronUp } from 'lucide-react';
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
+import CloseButton from '@codaco/fresco-ui/CloseButton';
 import { useDropTarget } from '@codaco/fresco-ui/dnd/dnd';
-import { springs } from '@codaco/fresco-ui/motion';
+import { exitTween, reduced, springs } from '@codaco/fresco-ui/motion';
 import NodeDropAnimation from '@codaco/fresco-ui/NodeDropAnimation';
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
 import DrawerNode from '../interfaces/Sociogram/DrawerNode';
+import DrawerSwatches from '../interfaces/Sociogram/DrawerSwatches';
+import { useContentFormat } from '../localization/useContentFormat';
 import {
   type DragSourceProp,
   type DropTargetProp,
@@ -54,11 +58,19 @@ type NodeDrawerProps = {
   selectionKey?: string;
 };
 
-const MotionChevron = motion.create(ChevronDown);
+// Where the drawer waits while it has no one in it: below the bottom edge.
+const HIDDEN_OFFSET = 120;
+// The interview theme's `rounded` and `rounded-full` radii, given as numbers
+// so the open and closed shapes morph without distorting.
+const OPEN_RADIUS = 32;
+const CLOSED_RADIUS = 28;
+// The drawer's background is read through `--drawer-bg`, so the swatches in
+// its button can separate themselves in whatever colour it currently has.
+const restingBackground = '[--drawer-bg:var(--surface)]';
 const activeDropTargetBackground =
-  'bg-[color-mix(in_oklab,var(--surface)_70%,var(--accent)_30%)]';
+  '[--drawer-bg:color-mix(in_oklab,var(--surface)_70%,var(--accent)_30%)]';
 const activeDropTargetOverBackground =
-  'bg-[color-mix(in_oklab,var(--surface)_20%,var(--accent)_80%)]';
+  '[--drawer-bg:color-mix(in_oklab,var(--surface)_20%,var(--accent)_80%)]';
 
 export default function NodeDrawer({
   nodes,
@@ -72,8 +84,10 @@ export default function NodeDrawer({
   onNodeClick,
   selectionKey,
 }: NodeDrawerProps) {
+  const contentFormat = useContentFormat();
   const unplacedId = useId();
   const toggleLabelId = useId();
+  const closeLabelId = useId();
   const [internalExpanded, setInternalExpanded] = useState(nodes.length > 0);
   const isExpanded = collapsible
     ? (expanded ?? internalExpanded)
@@ -185,139 +199,208 @@ export default function NodeDrawer({
     revealSelected();
   }, [revealSelected]);
 
-  const isToggleDisabled = isEmpty && !canExpandWhenEmpty;
+  // The button is on screen whenever people are waiting, and, when the drawer
+  // takes people back, during a drag it accepts, so an empty drawer slides
+  // back in to be dropped on.
+  const isShown = hasNodes || (canExpandWhenEmpty && (willAccept || isOver));
+  const isOpen = isShown && (collapsible ? isExpandedEffective : hasNodes);
+
+  // A toggle unmounts the button that was pressed, so focus moves to the
+  // control that replaces it.
+  const pendingFocusRef = useRef<'close' | 'open' | null>(null);
+  const focusOnMount =
+    (control: 'close' | 'open') => (element: HTMLButtonElement | null) => {
+      if (!element || pendingFocusRef.current !== control) return;
+      pendingFocusRef.current = null;
+      element.focus();
+    };
+
+  const reduceMotion = usePrefersReducedMotion();
+  const dropTargetBackground =
+    willAccept &&
+    (isOver ? activeDropTargetOverBackground : activeDropTargetBackground);
+
+  const unplacedLabel = (
+    <span id={unplacedId} className="sr-only" lang="en">
+      {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
+      {`${nodes.length} unplaced`}
+    </span>
+  );
 
   return (
     <LayoutGroup>
-      <motion.div
-        layout
-        {...(dropTarget ? dropProps : {})}
-        data-zone-id={isExpandedEffective ? dropZoneId : undefined}
-        initial={{ y: '100%' }}
-        animate={{ y: 0 }}
-        transition={springs.settle}
+      <div
         className={cx(
-          'tablet-landscape:min-w-sm tablet-landscape:w-fit z-10 mx-auto w-full max-w-2xl drop-shadow-xl',
-          floating ? 'absolute inset-x-0 bottom-0' : 'shrink-0',
-          floating && !isExpandedEffective && 'pointer-events-none',
+          'pointer-events-none z-10 flex justify-center pb-6',
+          floating ? 'absolute inset-x-0 bottom-0' : 'w-full shrink-0',
         )}
       >
-        {/* Toggle button. A drawer that cannot collapse has no tab, but still
-            tells screen readers how many people are left. */}
-        {collapsible ? (
-          <motion.div layout="position" className="flex justify-center">
-            <motion.button
-              layout="position"
-              type="button"
-              onClick={() => {
-                if (!isToggleDisabled) setIsExpanded(!isExpanded);
-              }}
-              disabled={isToggleDisabled}
-              className={cx(
-                'bg-surface publish-colors pointer-events-auto flex h-11 w-32 items-center justify-center rounded-t-[1.375rem] transition-colors',
-                willAccept &&
-                  (isOver
-                    ? activeDropTargetOverBackground
-                    : activeDropTargetBackground),
-                isToggleDisabled && 'cursor-not-allowed opacity-50',
-              )}
-              data-zone-id={!isExpandedEffective ? dropZoneId : undefined}
-              data-drop-target-valid={willAccept || undefined}
-              data-drop-target-over={isOver || undefined}
-              aria-labelledby={`${unplacedId} ${toggleLabelId}`}
-              aria-expanded={isExpandedEffective}
-            >
-              <MotionChevron
-                className="size-7"
-                aria-hidden
-                animate={{ rotate: isExpandedEffective ? 0 : 180 }}
-              />
-              <span id={unplacedId} className="sr-only" lang="en">
-                {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
-                {`${nodes.length} unplaced`}
-              </span>
-              <span id={toggleLabelId} className="sr-only" lang="en">
-                {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
-                {isExpandedEffective ? 'Collapse drawer' : 'Expand drawer'}
-              </span>
-            </motion.button>
-          </motion.div>
-        ) : (
-          <span className="sr-only" lang="en">
-            {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
-            {`${nodes.length} unplaced`}
-          </span>
-        )}
-
-        <motion.div
-          layout
-          initial={{ height: 0, opacity: 0 }}
-          animate={
-            isExpandedEffective
-              ? {
-                  height: 'auto',
-                  opacity: 1,
-                  transition: {
-                    height: springs.pop,
-                    opacity: { duration: 0.15 },
-                  },
-                }
-              : {
-                  height: 0,
-                  opacity: 0,
-                  transition: {
-                    height: { duration: 0.25, ease: [0, 0, 0.2, 1] },
-                    opacity: { duration: 0.15 },
-                  },
-                }
-          }
+        {/* The drop zone is never transformed, so it measures where the
+            drawer sits even while the drawer is off screen. */}
+        <div
+          {...(dropTarget ? dropProps : {})}
+          data-zone-id={dropZoneId}
+          inert={!isShown}
           className={cx(
-            'publish-colors overflow-hidden rounded transition-colors',
-            !willAccept && 'bg-surface',
-            willAccept &&
-              (isOver
-                ? activeDropTargetOverBackground
-                : activeDropTargetBackground),
+            'flex justify-center',
+            isShown && 'pointer-events-auto',
+            isOpen
+              ? 'tablet-landscape:min-w-sm tablet-landscape:w-fit w-full max-w-2xl'
+              : 'w-fit',
           )}
         >
-          <ScrollArea
-            ref={viewportRef}
-            orientation="horizontal"
-            fade
-            remeasureKey={remeasureKey}
-            viewportClassName="flex items-center gap-4 p-4"
-          >
-            {isEmpty && canExpandWhenEmpty ? (
-              // Matches the height of a drawer node so the empty drawer
-              // expands to a full row.
-              <div className="flex min-h-24 w-full items-center justify-center px-8 text-sm opacity-70">
-                {/* Only loop while the drawer is open to be seen. */}
-                {isExpandedEffective && <NodeDropAnimation />}
-                <span className="sr-only" lang="en">
-                  {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
-                  {'Drop here to remove'}
-                </span>
-              </div>
-            ) : (
-              <AnimatePresence>
-                {nodes.map((node) => (
-                  <DrawerNode
-                    key={node[entityPrimaryKeyProperty]}
-                    node={node}
-                    dragSource={dragSource}
-                    onLayoutAnimationComplete={handleLayoutAnimationComplete}
-                    onClick={onNodeClick}
-                    selected={
-                      selectedNodeId !== undefined &&
-                      node[entityPrimaryKeyProperty] === selectedNodeId
-                    }
-                  />
-                ))}
-              </AnimatePresence>
+          <motion.div
+            layout
+            initial={{ y: HIDDEN_OFFSET, opacity: 0 }}
+            animate={{
+              y: isShown ? 0 : HIDDEN_OFFSET,
+              opacity: isShown ? 1 : 0,
+            }}
+            transition={{
+              // The drawer is a large surface, so it opens, closes and
+              // arrives with the weight of the heavy spring.
+              layout: reduced(springs.heavy, reduceMotion),
+              // Leaving waits for the drawer to close into the button first.
+              default: reduced(
+                isShown
+                  ? springs.heavy
+                  : {
+                      ...exitTween,
+                      delay: springs.heavy.visualDuration,
+                    },
+                reduceMotion,
+              ),
+            }}
+            style={{ borderRadius: isOpen ? OPEN_RADIUS : CLOSED_RADIUS }}
+            data-drop-target-valid={willAccept || undefined}
+            data-drop-target-over={isOver || undefined}
+            className={cx(
+              'publish-colors relative overflow-hidden bg-(--drawer-bg) drop-shadow-xl transition-colors',
+              restingBackground,
+              dropTargetBackground,
+              isOpen && 'w-full',
             )}
-          </ScrollArea>
-        </motion.div>
-      </motion.div>
+          >
+            {unplacedLabel}
+            <AnimatePresence initial={false} mode="popLayout">
+              {isOpen ? (
+                <motion.div
+                  key="open"
+                  layout
+                  className="relative"
+                  initial={{ opacity: 0 }}
+                  animate={{
+                    opacity: 1,
+                    transition: reduced(
+                      { duration: 0.15, delay: 0.12 },
+                      reduceMotion,
+                    ),
+                  }}
+                  exit={{
+                    opacity: 0,
+                    transition: reduced({ duration: 0.1 }, reduceMotion),
+                  }}
+                >
+                  <ScrollArea
+                    ref={viewportRef}
+                    orientation="horizontal"
+                    fade
+                    remeasureKey={remeasureKey}
+                    viewportClassName={cx(
+                      'flex items-center gap-4 p-4',
+                      collapsible && 'pe-14',
+                    )}
+                  >
+                    {isEmpty ? (
+                      // Matches the height of a drawer node so the empty
+                      // drawer opens to a full row.
+                      <div className="flex min-h-24 w-full items-center justify-center px-8 text-sm opacity-70">
+                        <NodeDropAnimation />
+                        <span className="sr-only" lang="en">
+                          {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
+                          {'Drop here to remove'}
+                        </span>
+                      </div>
+                    ) : (
+                      <AnimatePresence>
+                        {nodes.map((node) => (
+                          <DrawerNode
+                            key={node[entityPrimaryKeyProperty]}
+                            node={node}
+                            dragSource={dragSource}
+                            onLayoutAnimationComplete={
+                              handleLayoutAnimationComplete
+                            }
+                            onClick={onNodeClick}
+                            selected={
+                              selectedNodeId !== undefined &&
+                              node[entityPrimaryKeyProperty] === selectedNodeId
+                            }
+                          />
+                        ))}
+                      </AnimatePresence>
+                    )}
+                  </ScrollArea>
+                  {collapsible ? (
+                    <CloseButton
+                      ref={focusOnMount('close')}
+                      size="sm"
+                      aria-labelledby={`${unplacedId} ${closeLabelId}`}
+                      className="absolute inset-e-2 top-2"
+                      aria-expanded
+                      onClick={() => {
+                        pendingFocusRef.current = 'open';
+                        setIsExpanded(false);
+                      }}
+                    />
+                  ) : null}
+                  <span id={closeLabelId} className="sr-only" lang="en">
+                    {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
+                    {'Collapse drawer'}
+                  </span>
+                </motion.div>
+              ) : (
+                <motion.button
+                  key="closed"
+                  ref={focusOnMount('open')}
+                  layout
+                  type="button"
+                  initial={{ opacity: 0 }}
+                  animate={{
+                    opacity: 1,
+                    transition: reduced(
+                      { duration: 0.15, delay: 0.12 },
+                      reduceMotion,
+                    ),
+                  }}
+                  exit={{
+                    opacity: 0,
+                    transition: reduced({ duration: 0.1 }, reduceMotion),
+                  }}
+                  onClick={() => {
+                    pendingFocusRef.current = 'close';
+                    setIsExpanded(true);
+                  }}
+                  disabled={!collapsible || isEmpty}
+                  className="focusable flex h-14 min-w-32 items-center justify-center gap-3 ps-3 pe-4"
+                  aria-labelledby={`${unplacedId} ${toggleLabelId}`}
+                  aria-expanded={false}
+                >
+                  <DrawerSwatches nodes={nodes} />
+                  <span aria-hidden className="text-lg font-extrabold">
+                    {contentFormat.formatNumber(nodes.length)}
+                  </span>
+                  <ChevronUp className="size-7" aria-hidden />
+                  <span id={toggleLabelId} className="sr-only" lang="en">
+                    {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
+                    {'Expand drawer'}
+                  </span>
+                </motion.button>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        </div>
+      </div>
     </LayoutGroup>
   );
 }

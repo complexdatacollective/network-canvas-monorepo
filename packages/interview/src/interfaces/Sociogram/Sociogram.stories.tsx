@@ -104,6 +104,28 @@ export const WithUnplacedNodes: Story = {
   render: () => <SociogramStoryWrapper buildFn={buildWithUnplacedNodes} />,
 };
 
+const buildWithOneUnplacedNode = () => {
+  const { si, layoutVar } = createSociogramInterview(3);
+  si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
+  const stage = si.addStage('Sociogram', { initialNodes: { count: 4 } });
+  stage.addPrompt({ layout: { layoutVariable: layoutVar.id } });
+  si.unsetNodeAttribute(3, layoutVar.id);
+  si.addInformationStage({
+    title: 'Complete',
+    text: 'After the main stage.',
+  });
+  return si;
+};
+
+/**
+ * Placing the last person closes the drawer into its button, which then
+ * leaves the screen. Dragging a placed person back towards the bottom of the
+ * screen brings the button back, and it opens as the person reaches it.
+ */
+export const WithOneUnplacedNode: Story = {
+  render: () => <SociogramStoryWrapper buildFn={buildWithOneUnplacedNode} />,
+};
+
 const buildConcentricCircles = () => {
   const { si, layoutVar } = createSociogramInterview(4);
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
@@ -470,38 +492,35 @@ const buildAllPlaced = () => {
   return si;
 };
 
-// With every node placed the drawer is empty, but it stays available: it can
-// be expanded to reveal the drop area, and a focused canvas node can be
-// returned to it with Delete/Backspace.
+// With every node placed the drawer is empty, so it moves off the screen and
+// out of reach. A focused canvas node can still be returned to it with
+// Delete/Backspace, which brings the drawer back.
 export const UnplaceNodes: Story = {
   render: () => <SociogramStoryWrapper buildFn={buildAllPlaced} />,
   play: async ({ canvasElement }) => {
-    const tab = await waitFor(() => {
-      const el = canvasElement.querySelector<HTMLButtonElement>(
-        'button[data-zone-id="node-drawer"], [data-zone-id="node-drawer"] button',
+    const drawerButton = () =>
+      canvasElement.querySelector<HTMLButtonElement>(
+        '[data-zone-id="node-drawer"] button',
       );
-      expect(el).not.toBeNull();
-      expect(el!.textContent).toContain('0 unplaced');
-      return el!;
-    });
 
-    // The tab is clickable while empty and expands to reveal the drop area
-    expect(tab.disabled).toBe(false);
-    await userEvent.click(tab);
     await waitFor(() => {
-      expect(tab.getAttribute('aria-expanded')).toBe('true');
-      expect(canvasElement.textContent).toContain('Drop here to remove');
+      const zone = canvasElement.querySelector('[data-zone-id="node-drawer"]');
+      expect(zone).not.toBeNull();
+      expect(zone).toHaveAttribute('inert');
+      expect(drawerButton()).toBeDisabled();
     });
 
-    // Delete on a focused canvas node unplaces it into the drawer
     const node = canvasElement.querySelector<HTMLButtonElement>(
       '[data-zone-id="sociogram-canvas"] button[aria-label]',
     );
     expect(node).not.toBeNull();
     node!.focus();
     await userEvent.keyboard('{Delete}');
+
     await waitFor(() => {
-      expect(tab.textContent).toContain('1 unplaced');
+      const zone = canvasElement.querySelector('[data-zone-id="node-drawer"]');
+      expect(zone).not.toHaveAttribute('inert');
+      expect(zone?.textContent).toContain('1 unplaced');
     });
   },
 };
