@@ -40,7 +40,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The stage on which a participant is shown every pair of nodes and answers yes or no about an edge between them. Each prompt chooses its edge type, and the dialog shows which pairs of node types the participant is asked about, in which directions, and how many questions each pair of nodes gets.',
+          'The stage on which a participant is shown every pair of nodes and answers yes or no about an edge between them. Each prompt chooses its edge type and the node types that it asks about, and the dialog shows which pairs of node types the participant is asked about, in which directions, and how many questions each pair of nodes gets. A node type that the edge type cannot connect cannot be ticked, and the reason is shown under it.',
       },
     },
   },
@@ -65,21 +65,25 @@ const pairRows = async (dialog: ReturnType<typeof within>) => {
     .map((row) => row.querySelector('.sr-only')?.textContent);
 };
 
-/** A stage that shows people and family members, with one prompt. */
+/** A stage with one prompt about people and family members. */
 const twoTypeStage = (createEdge: string) => ({
   type: 'DyadCensus' as const,
   fields: {
     label: { 'en-US': 'People and family' },
-    subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
     prompts: [
       {
         id: testId(`two-type-dyad-census-prompt-${createEdge}`),
         text: { 'en-US': 'Do these two know each other?' },
         createEdge,
+        nodeTypes: [PERSON, FAMILY_MEMBER],
       },
     ],
   },
 });
+
+/** The node types that the prompt in the dialog asks about. */
+const nodeTypesOf = (dialog: ReturnType<typeof within>) =>
+  within(dialog.getByRole('group', { name: 'Node types' }));
 
 const ONE_PERSON_PAIR_ONCE =
   'Each pair of nodes of type person is asked about once.';
@@ -122,8 +126,15 @@ export const OneTypeUndirected: Story = {
     await expect(
       dialog.getByText(
         'The participant is shown two nodes at a time and answers yes or no. Each pair of nodes is shown once. A yes creates an edge of type knows between the two nodes.',
+        { exact: false },
       ),
     ).toBeVisible();
+    await expect(
+      nodeTypesOf(dialog).getByRole('checkbox', { name: 'person' }),
+    ).toBeChecked();
+    await expect(
+      nodeTypesOf(dialog).getByRole('checkbox', { name: 'family member' }),
+    ).not.toBeChecked();
   },
 };
 
@@ -189,7 +200,6 @@ export const OneTypeDirectedWithRules: Story = {
       type: 'DyadCensus',
       fields: {
         label: { 'en-US': 'Advice' },
-        subject: { entity: 'node', types: [PERSON] },
         prompts: [
           {
             id: testId('one-type-directed-rules-dyad-census-prompt'),
@@ -197,6 +207,7 @@ export const OneTypeDirectedWithRules: Story = {
               'en-US': 'Does the first person ask the second for advice?',
             },
             createEdge: ASKS_FOR_ADVICE,
+            nodeTypes: [PERSON],
           },
         ],
       },
@@ -332,11 +343,11 @@ export const SeveralTypesDirectedWithRules: Story = {
 
 /**
  * A prompt about the edge type lives_with, which connects only family
- * members, on a stage that shows only people. The participant would be asked
- * about no pair, so the diagram says that no pair is asked about and the
- * prompt cannot be saved. After another edge type is chosen, lives_with is
- * listed apart from the others, with the reason and a way to edit its allowed
- * connections.
+ * members, that asks about people. The participant would be asked about no
+ * pair, so the diagram says that no pair is asked about and the prompt cannot
+ * be saved. Ticking family member in place of person fixes the prompt; once
+ * person is unticked, it cannot be ticked again, and the reason is shown
+ * under it.
  */
 export const AnUnusableEdgeType: Story = {
   args: {
@@ -345,12 +356,12 @@ export const AnUnusableEdgeType: Story = {
       type: 'DyadCensus',
       fields: {
         label: { 'en-US': 'People' },
-        subject: { entity: 'node', types: [PERSON] },
         prompts: [
           {
             id: testId('unusable-edge-dyad-census-prompt'),
             text: { 'en-US': 'Do these two people live together?' },
             createEdge: LIVES_WITH,
+            nodeTypes: [PERSON],
           },
         ],
       },
@@ -367,20 +378,24 @@ export const AnUnusableEdgeType: Story = {
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
     await expect(
       await screen.findByText(
-        'The edge type lives_with cannot connect any two of the node types on this stage, so the participant would not be asked about any pair of nodes. Choose another edge type, or change the allowed connections of lives_with.',
+        'The edge type lives_with cannot connect two nodes of type person, so the participant would not be asked about any pair of nodes. Choose another edge type, change the node types of this prompt, or change the allowed connections of lives_with.',
       ),
     ).toBeVisible();
     await expect(screen.getByRole('dialog')).toBeInTheDocument();
 
-    await userEvent.click(dialog.getByRole('radio', { name: 'knows' }));
-    const unusable = within(
-      await dialog.findByRole('list', { name: 'Cannot be used on this stage' }),
+    const person = nodeTypesOf(dialog).getByRole('checkbox', {
+      name: 'person',
+    });
+    await expect(person).toHaveAccessibleDescription(
+      'An edge of type lives_with cannot connect this node type to any node type.',
     );
-    await expect(
-      unusable.getByText(
-        'Its allowed connections do not include an edge between two nodes of type person.',
-      ),
-    ).toBeVisible();
-    await expect(await pairRows(dialog)).toEqual([ONE_PERSON_PAIR_ONCE]);
+    await userEvent.click(
+      nodeTypesOf(dialog).getByRole('checkbox', { name: 'family member' }),
+    );
+    await userEvent.click(person);
+    await expect(person).toBeDisabled();
+    await expect(await pairRows(dialog)).toEqual([
+      'Each pair of nodes of type family member is asked about once.',
+    ]);
   },
 };

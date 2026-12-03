@@ -1,6 +1,6 @@
 import { interviewerGuidance } from '../../sections/interviewer-guidance/interviewerGuidance.tsx';
+import { networkFilter } from '../../sections/network-filter/networkFilter.tsx';
 import { skipLogic } from '../../sections/skip-logic/skipLogic.tsx';
-import { subjectPicker } from '../../sections/subject-picker/subjectPicker.tsx';
 import { defineStageEditor } from '../defineStageEditor.tsx';
 import { oneToManyDyadCensusPrompts } from './sections/oneToManyDyadCensusPrompts.tsx';
 
@@ -8,7 +8,7 @@ import { oneToManyDyadCensusPrompts } from './sections/oneToManyDyadCensusPrompt
 export const oneToManyDyadCensusStageEditor = defineStageEditor(
   'OneToManyDyadCensus',
   [
-    subjectPicker({ entity: 'node', filter: true }),
+    networkFilter(),
     oneToManyDyadCensusPrompts(),
     skipLogic(),
     interviewerGuidance(),

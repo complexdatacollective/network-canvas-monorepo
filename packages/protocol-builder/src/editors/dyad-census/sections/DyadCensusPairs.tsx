@@ -32,14 +32,14 @@ const messages = defineMessages({
     defaultMessage:
       'The row below shows a pair of nodes of type {nodeType}, and how many questions the participant answers about each pair of nodes of this type.',
     description:
-      'Guidance under the heading of the diagram in the prompt dialog of a Dyad Census or a Tie-Strength Census, on a stage that shows one node type. nodeType is the name of that node type.',
+      'Guidance under the heading of the diagram in the prompt dialog of a Dyad Census or a Tie-Strength Census, when the prompt asks about one node type. nodeType is the name of that node type.',
   },
   pairsHintSeveralTypes: {
     id: 'protocolBuilder.censusPrompts.dyadPairsHintSeveralTypes',
     defaultMessage:
-      'Each row shows two of the node types on this stage, and how many questions the participant answers about each pair of nodes of those types.',
+      'Each row shows two of the node types of this prompt, and how many questions the participant answers about each pair of nodes of those types.',
     description:
-      'Guidance under the heading of the diagram in the prompt dialog of a Dyad Census or a Tie-Strength Census, on a stage that shows several node types. The diagram has one row for each pair of node types, including a node type paired with itself.',
+      'Guidance under the heading of the diagram in the prompt dialog of a Dyad Census or a Tie-Strength Census, when the prompt asks about several node types. The diagram has one row for each pair of node types, including a node type paired with itself.',
   },
   once: {
     id: 'protocolBuilder.censusPrompts.dyadPairOnce',
@@ -176,12 +176,12 @@ const pairKey = ({ first, second }: CensusTypePair) => `${first}\n${second}`;
  */
 export function DyadCensusPairs({
   pairs,
-  stageNodeTypes,
+  nodeTypes,
   edgeType,
   names,
 }: Readonly<{
   pairs: readonly CensusTypePair[];
-  stageNodeTypes: readonly string[];
+  nodeTypes: readonly string[];
   edgeType: string;
   names: EntityTypeNames;
 }>) {
@@ -189,9 +189,9 @@ export function DyadCensusPairs({
   const labelId = useId();
   const edgeName = names.edgeType(edgeType);
   const describe = usePairDescription(names, edgeName);
-  const [onlyType] = stageNodeTypes;
+  const [onlyType] = nodeTypes;
   const hint =
-    stageNodeTypes.length === 1 && onlyType !== undefined
+    nodeTypes.length === 1 && onlyType !== undefined
       ? intl.formatMessage(messages.pairsHintOneType, {
           nodeType: names.nodeType(onlyType),
         })

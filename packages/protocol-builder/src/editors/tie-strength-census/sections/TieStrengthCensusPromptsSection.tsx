@@ -22,6 +22,7 @@ import {
   hasValidatedUse,
   interfaceOwnedPickIssue,
 } from '../../../codebook/variableRoles.ts';
+import CensusNodeTypesField from '../../../fields/CensusNodeTypesField.tsx';
 import { LocalizedRichTextField } from '../../../fields/LocalizedStringField.tsx';
 import {
   PromptTextField,
@@ -49,9 +50,13 @@ import AttributeValueFields, {
 import { useCreateAttributeForSlot } from '../../../sections/create-variable/useCreateAttributeForSlot.ts';
 import PromptsSection from '../../../sections/PromptsSection.tsx';
 import { useOptionsRowCommit } from '../../../sections/useOptionsRowCommit.ts';
-import { useStageNodeTypes } from '../../../sections/useStageSubject.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { censusMessages } from '../../dyad-census/sections/censusMessages.ts';
+import {
+  NODE_TYPES_FIELD,
+  nodeTypesOf,
+  useNewPromptNodeTypes,
+} from '../../dyad-census/sections/censusNodeTypes.ts';
 import { DyadCensusPairs } from '../../dyad-census/sections/DyadCensusPairs.tsx';
 import EdgeTypeSection, {
   CREATE_EDGE_FIELD,
@@ -424,16 +429,19 @@ function ScaleField({
 function TieStrengthCensusPromptEditor({ item }: RowEditorProps) {
   const intl = useAppIntl();
   const { codebook } = useProtocolContext();
-  const stageNodeTypes = useStageNodeTypes();
   const names = useEntityTypeNames();
-  const { createEdge } = useFormValue([CREATE_EDGE_FIELD] as const);
-  // Until the field registers, the form has no value, so the first render
+  const { createEdge, nodeTypes: nodeTypesValue } = useFormValue([
+    CREATE_EDGE_FIELD,
+    NODE_TYPES_FIELD,
+  ] as const);
+  // Until the fields register, the form has no values, so the first render
   // reads the prompt being edited.
   const edgeType = knownEdgeType(
     codebook,
     createEdge ?? item[CREATE_EDGE_FIELD],
   );
-  const pairs = useCensusPairs(edgeType);
+  const nodeTypes = nodeTypesOf(nodeTypesValue ?? item[NODE_TYPES_FIELD]);
+  const pairs = useCensusPairs(edgeType, nodeTypes);
 
   useClearScaleOnConnectionChange(createEdge);
 
@@ -468,10 +476,16 @@ function TieStrengthCensusPromptEditor({ item }: RowEditorProps) {
             )}
             describeConnections
           />
+          <CensusNodeTypesField
+            item={item}
+            edgeType={edgeType}
+            chosen={nodeTypes}
+            names={names}
+          />
           {edgeType !== undefined && pairs !== undefined && (
             <DyadCensusPairs
               pairs={pairs}
-              stageNodeTypes={stageNodeTypes}
+              nodeTypes={nodeTypes}
               edgeType={edgeType}
               names={names}
             />
@@ -505,6 +519,8 @@ function TieStrengthCensusPromptEditor({ item }: RowEditorProps) {
   );
 }
 
+const PROMPT_NODE_TYPE_KEYS = [NODE_TYPES_FIELD];
+
 /**
  * The questions a Tie-Strength Census asks about every pair of people.
  *
@@ -515,8 +531,8 @@ function TieStrengthCensusPromptEditor({ item }: RowEditorProps) {
 export default function TieStrengthCensusPromptsSection() {
   const { identity } = useStageEditorForm();
   const protocolContext = useProtocolContext();
-  const stageNodeTypes = useStageNodeTypes();
   const names = useEntityTypeNames();
+  const newPrompt = useNewPromptNodeTypes(PROMPT_NODE_TYPE_KEYS);
 
   /**
    * The refusals a Tie-Strength prompt can earn that no control can raise for
@@ -525,7 +541,7 @@ export default function TieStrengthCensusPromptsSection() {
    *
    * The connection type is asked about first: the scale hangs off it, so with
    * the type gone there is no codebook to judge the attribute against. A type
-   * that cannot connect any pair of the stage's node types is refused as well,
+   * that cannot connect any two of the prompt's node types is refused as well,
    * because the participant would not be asked about any pair of nodes.
    */
   const scaleOptions = useOptionsRowCommit(SCALE_FIELD, (row) =>
@@ -544,8 +560,8 @@ export default function TieStrengthCensusPromptsSection() {
         unusableEdgeTypeIssue(
           protocolContext.codebook,
           row[CREATE_EDGE_FIELD],
-          stageNodeTypes,
-          names.edgeType,
+          nodeTypesOf(row[NODE_TYPES_FIELD]),
+          names,
         );
       if (edgeIssue !== undefined) {
         return {
@@ -595,7 +611,7 @@ export default function TieStrengthCensusPromptsSection() {
       // write anywhere.
       return await scaleOptions.commit(row, context);
     },
-    [identity.id, names, protocolContext, scaleOptions, stageNodeTypes],
+    [identity.id, names, protocolContext, scaleOptions],
   );
 
   return (
@@ -604,6 +620,8 @@ export default function TieStrengthCensusPromptsSection() {
       PromptPreview={PromptTextPreview}
       beforeSave={beforeSave}
       expand={scaleOptions.expand}
+      itemTemplate={newPrompt}
+      requiresSubject={false}
     />
   );
 }

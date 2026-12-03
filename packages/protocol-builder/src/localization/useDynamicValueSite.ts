@@ -25,7 +25,9 @@ import {
   useStageEditorForm,
 } from '../form/stageEditorContext.ts';
 import { useStageValue } from '../form/stageFormHooks.ts';
+import { useStableIdList } from '../sections/canvas/rowValues.ts';
 import {
+  draftCensusNodeTypes,
   draftComposerNodeTypes,
   draftSubjectNodeTypes,
 } from '../sections/useStageSubject.ts';
@@ -62,16 +64,24 @@ export type DynamicValueConditions = Readonly<{
 
 /**
  * What the stage's conditions are asked of, as the stage's check sees it:
- * its subject, or a Network Composer's node entries' types.
+ * its subject, a Network Composer's node entries' types, or the node types
+ * of a census stage's prompts.
  */
-const subjectOf = (value: unknown, nodes: unknown): ConditionSubject => {
+const subjectOf = (
+  value: unknown,
+  nodes: unknown,
+  censusNodeTypes: readonly string[] | undefined,
+): ConditionSubject => {
   const subject = resolveSubjectValue(value);
   if (subject !== undefined) {
     return subject.entity !== 'ego' && subject.type !== ''
       ? subject
       : undefined;
   }
-  const types = draftSubjectNodeTypes(value) ?? draftComposerNodeTypes(nodes);
+  const types =
+    draftSubjectNodeTypes(value) ??
+    draftComposerNodeTypes(nodes) ??
+    censusNodeTypes;
   if (types === undefined || types.length === 0) return undefined;
   const [only] = types;
   return types.length === 1 && only !== undefined
@@ -157,10 +167,12 @@ export type DynamicValueSiteState = Readonly<{
  * What text at one place in the open stage can show: its context (the roles
  * on screen there and their attributes) and the stage's conditions.
  *
- * A form field's caption sits in a row dialog, whose row may not be in the
- * stage yet: the row is placed where it is (found by its id) or at the end,
- * so the fields before it are the ones the participant has answered.
- * `fieldPath` is where the caption sits in that row.
+ * Text in a row dialog belongs to a row that may not be in the stage yet:
+ * the row is placed where it is (found by its id) or at the end. Placed, a
+ * form field's caption follows the fields that the participant has answered
+ * before it, and a census prompt's text shows the attributes of the node
+ * types that the prompt asks about. `fieldPath` is where a form field's
+ * caption sits in its row.
  */
 export function useDynamicValueSite(
   requested: DynamicValueSite,
@@ -180,23 +192,24 @@ export function useDynamicValueSite(
   const nodes = useStageValue('nodes');
   // A bin stage's prompt shows the node it is placing only in select mode.
   const behaviours = useStageValue('behaviours');
+  const prompts = useStageValue('prompts');
   const rawConditions = useStageValue(CONDITIONS_PATH);
-  const listRoot =
-    site === 'formField' && row !== null ? row.listPath[0] : undefined;
+  const listRoot = row === null ? undefined : row.listPath[0];
   const listRootValue = useStageValue(listRoot);
 
   // Worked out on every render rather than memoized: the dialog's row is
   // read live (`row.read`), and which field it asks about can change without
   // anything a dependency list could see.
-  const context = (() => {
+  const placed = (() => {
     let stage: Record<string, unknown> = {
       type: identity.type,
       subject,
       behaviours,
+      prompts,
       conditions: rawConditions,
     };
     let sitePath: (string | number)[] = [];
-    if (site === 'formField' && row !== null && listRoot !== undefined) {
+    if (row !== null && listRoot !== undefined) {
       const listPath = row.listPath.map(segment);
       let list: unknown = listRootValue;
       for (const key of listPath.slice(1)) {
@@ -216,8 +229,16 @@ export function useDynamicValueSite(
         ...stage,
         [listRoot]: withValueAt(listRootValue, listPath.slice(1), fields),
       };
-      sitePath = [...listPath, index, ...fieldPath];
+      sitePath = [
+        ...listPath,
+        index,
+        ...(site === 'formField' ? fieldPath : []),
+      ];
     }
+    return { stage, sitePath };
+  })();
+  const context = (() => {
+    const { stage, sitePath } = placed;
     if (ownForm?.entity === 'node' && ownForm.type !== undefined) {
       // Placed as the stage's check places it: a field of a form whose own
       // subject is the entry's node type.
@@ -254,6 +275,12 @@ export function useDynamicValueSite(
     },
     [storeApi],
   );
+  // A census prompt being written counts among the stage's prompts, so its
+  // node types are among what the stage's conditions are asked of before it
+  // is saved.
+  const censusNodeTypes = useStableIdList(
+    draftCensusNodeTypes(identity.type, placed.stage.prompts),
+  );
   const conditions = useMemo(
     (): DynamicValueConditions => ({
       values: isRecord(rawConditions) ? rawConditions : {},
@@ -262,10 +289,20 @@ export function useDynamicValueSite(
       // A connection type's form describes its own edge, of which the
       // stage's conditions know nothing; a node entry's form describes one
       // of the stage's nodes.
-      subject: ownEdgeForm ? undefined : subjectOf(subject, nodes),
+      subject: ownEdgeForm
+        ? undefined
+        : subjectOf(subject, nodes, censusNodeTypes),
       allowEgoRules: true,
     }),
-    [rawConditions, setConditions, codebook, ownEdgeForm, subject, nodes],
+    [
+      rawConditions,
+      setConditions,
+      codebook,
+      ownEdgeForm,
+      subject,
+      nodes,
+      censusNodeTypes,
+    ],
   );
 
   return { context, conditions, codebookRead };
@@ -288,6 +325,9 @@ export function useStageDynamicValues(): Readonly<{
   // A Network Composer's node entries: their forms add the node they ask about.
   const nodes = useStageValue('nodes');
   const behaviours = useStageValue('behaviours');
+  // A census stage's prompts: the nodes that its text is about are of their
+  // node types.
+  const prompts = useStageValue('prompts');
   const rawConditions = useStageValue(CONDITIONS_PATH);
   return useMemo(
     () => ({
@@ -298,17 +338,30 @@ export function useStageDynamicValues(): Readonly<{
           subject,
           nodes,
           behaviours,
+          prompts,
           conditions: rawConditions,
         },
       }),
       conditions: {
         values: isRecord(rawConditions) ? rawConditions : {},
         codebook,
-        subject: subjectOf(subject, nodes),
+        subject: subjectOf(
+          subject,
+          nodes,
+          draftCensusNodeTypes(identity.type, prompts),
+        ),
         allowEgoRules: true,
       },
     }),
-    [identity.type, subject, nodes, behaviours, codebook, rawConditions],
+    [
+      identity.type,
+      subject,
+      nodes,
+      behaviours,
+      prompts,
+      codebook,
+      rawConditions,
+    ],
   );
 }
 

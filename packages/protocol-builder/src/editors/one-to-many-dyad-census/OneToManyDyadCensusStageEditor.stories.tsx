@@ -66,10 +66,10 @@ const openPrompt = async (canvasElement: HTMLElement, position = 0) => {
 };
 
 /**
- * A stage that shows one node type, and a prompt about the undirected edge
- * type knows. Both ends of the edge are the stage's one node type, so the
- * diagram is shown without checkboxes. Each pair of people comes up twice, so
- * the prompt asks whether to ask about it once or twice.
+ * A prompt about people, and the undirected edge type knows. The focal and
+ * listed node types are ticked from every node type in the codebook. Each
+ * pair of people comes up twice, so the prompt asks whether to ask about it
+ * once or twice.
  */
 export const OneTypeUndirected: Story = {
   play: async ({ canvasElement }) => {
@@ -86,7 +86,15 @@ export const OneTypeUndirected: Story = {
       await dialog.findByRole('radio', { name: 'knows' }),
     ).toBeChecked();
     await expect(dialog.queryByRole('radiogroup', { name: ROLE })).toBeNull();
-    await expect(dialog.queryByRole('group', { name: FOCAL_TYPES })).toBeNull();
+    for (const group of [FOCAL_TYPES, LISTED_TYPES]) {
+      const types = within(dialog.getByRole('group', { name: group }));
+      await expect(
+        types.getByRole('checkbox', { name: 'person' }),
+      ).toBeChecked();
+      await expect(
+        types.getByRole('checkbox', { name: 'family member' }),
+      ).not.toBeChecked();
+    }
     await expect(
       within(
         dialog.getByRole('radiogroup', { name: REPEATED_PAIRS }),
@@ -96,7 +104,7 @@ export const OneTypeUndirected: Story = {
 };
 
 /**
- * A stage that shows one node type, and a prompt about the directed edge type
+ * A prompt about people, and the directed edge type
  * asks_for_advice, with the shown person at the target end. Every pair comes
  * up once in each direction, so the repeated pairs setting is not shown.
  */
@@ -122,7 +130,7 @@ export const Spectating: Story = {
 };
 
 /**
- * A stage that shows two node types, with a prompt about a directed edge type
+ * A prompt about people and family members, and a directed edge type
  * that goes from a person to a person or to a family member. With the focal
  * node at the source end, a family member cannot be the focal node, so its
  * checkbox is disabled and says why.
@@ -145,7 +153,6 @@ export const TwoTypesConstrainedDirected: Story = {
       type: 'OneToManyDyadCensus',
       fields: {
         label: { 'en-US': 'People and family' },
-        subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
         prompts: [
           {
             id: testId('two-types-directed-one-to-many-prompt'),
@@ -168,7 +175,7 @@ export const TwoTypesConstrainedDirected: Story = {
     const familyFocal = focal.getByRole('checkbox', { name: 'family member' });
     await expect(familyFocal).toBeDisabled();
     await expect(familyFocal).toHaveAccessibleDescription(
-      'An edge of type knows cannot go from this node type to any node type on this stage.',
+      'An edge of type knows cannot go from this node type to any node type.',
     );
     const listed = within(dialog.getByRole('group', { name: LISTED_TYPES }));
     await expect(
@@ -192,7 +199,7 @@ export const TwoTypesConstrainedDirected: Story = {
 };
 
 /**
- * A stage that shows two node types, with a prompt about an undirected edge
+ * A prompt about people and family members, and an undirected edge
  * type that connects a person only with a family member. A person and a
  * family member can each be the focal node, so each pair comes up twice and
  * the repeated pairs setting is shown.
@@ -211,7 +218,6 @@ export const UndirectedConstrainedRepeatedPairs: Story = {
       type: 'OneToManyDyadCensus',
       fields: {
         label: { 'en-US': 'People and family' },
-        subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
         prompts: [
           {
             id: testId('undirected-repeats-one-to-many-prompt'),
@@ -251,10 +257,10 @@ export const UndirectedConstrainedRepeatedPairs: Story = {
 };
 
 /**
- * A prompt about the edge type lives_with, which connects only family members,
- * on a stage that shows only people. The prompt cannot be saved with it. After
- * another edge type is chosen, lives_with is listed apart from the others,
- * with the reason and a way to edit its allowed connections.
+ * A prompt about the edge type lives_with, which connects only family
+ * members, that names people as its focal and listed node types. A person
+ * cannot be connected by lives_with, so person cannot be ticked, and the
+ * reason is shown under it. Family members can be ticked instead.
  */
 export const AnUnusableEdgeType: Story = {
   args: {
@@ -263,7 +269,6 @@ export const AnUnusableEdgeType: Story = {
       type: 'OneToManyDyadCensus',
       fields: {
         label: { 'en-US': 'People' },
-        subject: { entity: 'node', types: [PERSON] },
         prompts: [
           {
             id: testId('unusable-edge-one-to-many-prompt'),
@@ -281,27 +286,22 @@ export const AnUnusableEdgeType: Story = {
     await expect(
       await dialog.findByRole('radio', { name: 'lives_with' }),
     ).toBeChecked();
-    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    for (const group of [FOCAL_TYPES, LISTED_TYPES]) {
+      const types = within(dialog.getByRole('group', { name: group }));
+      const person = types.getByRole('checkbox', { name: 'person' });
+      await waitFor(async () => {
+        await expect(person).not.toBeChecked();
+      });
+      await expect(person).toBeDisabled();
+      await expect(person).toHaveAccessibleDescription(
+        'An edge of type lives_with cannot connect this node type to any node type.',
+      );
+      const family = types.getByRole('checkbox', { name: 'family member' });
+      await userEvent.click(family);
+      await expect(family).toBeChecked();
+    }
     await expect(
-      await screen.findByText(
-        'The edge type lives_with cannot connect any two of the node types on this stage. Choose another edge type, or change the allowed connections of lives_with.',
-      ),
-    ).toBeVisible();
-    await expect(screen.getByRole('dialog')).toBeInTheDocument();
-
-    await userEvent.click(dialog.getByRole('radio', { name: 'knows' }));
-    const unusable = within(
-      await dialog.findByRole('list', { name: 'Cannot be used on this stage' }),
-    );
-    await expect(
-      unusable.getByText(
-        'Its allowed connections do not include an edge between two nodes of type person.',
-      ),
-    ).toBeVisible();
-    await expect(
-      unusable.getByRole('button', {
-        name: 'Edit allowed connections of lives_with',
-      }),
-    ).toBeVisible();
+      dialog.queryByRole('list', { name: 'Cannot be used on this stage' }),
+    ).toBeNull();
   },
 };

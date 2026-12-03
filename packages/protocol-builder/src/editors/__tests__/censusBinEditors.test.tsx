@@ -116,6 +116,16 @@ const COMMON: SectionDoc = {
   skipLogic: SKIP_LOGIC,
 };
 
+/**
+ * What every census carries. A census has no node type of its own: each of
+ * its prompts names the node types that it asks about.
+ */
+const CENSUS_COMMON: SectionDoc = {
+  interviewScript: COMMON.interviewScript,
+  filter: FILTER,
+  skipLogic: SKIP_LOGIC,
+};
+
 /** One control a researcher writes a prompt key through. */
 type Control = Readonly<{
   /**
@@ -208,12 +218,14 @@ const DYAD_PROMPT = {
   id: testId('p1'),
   text: { 'en-US': 'Do they know each other?' },
   createEdge: KNOWS,
+  nodeTypes: [PERSON],
 };
 
 const TIE_STRENGTH_PROMPT = {
   id: testId('p1'),
   text: { 'en-US': 'How close?' },
   createEdge: KNOWS,
+  nodeTypes: [PERSON],
   edgeVariable: fixtureVariableId(
     { entity: 'edge', typeName: 'knows' },
     'closeness',
@@ -386,7 +398,6 @@ const CASES: readonly EditorCase[] = [
     stageId: 'dyad-census-1',
     editor: dyadCensusStageEditor,
     sections: [
-      'Node setup',
       'Filter network',
       'Prompt collection',
       'Skip logic',
@@ -397,9 +408,9 @@ const CASES: readonly EditorCase[] = [
       'Lógica de salto',
       'Guía para la persona entrevistadora',
     ],
-    ownedKeys: ['conditions', 'label', 'prompts', 'subject'],
+    ownedKeys: ['conditions', 'label', 'prompts'],
     wholeStage: {
-      ...COMMON,
+      ...CENSUS_COMMON,
       label: { 'en-US': 'Full dyad census' },
       prompts: [DYAD_PROMPT],
     },
@@ -407,6 +418,7 @@ const CASES: readonly EditorCase[] = [
     authoredBy: {
       text: [{ role: 'textbox', name: 'Prompt text' }],
       createEdge: [{ role: 'radio', name: 'knows', checked: true }],
+      nodeTypes: [{ role: 'checkbox', name: 'person', checked: true }],
     },
     rewrite: {
       key: 'createEdge',
@@ -423,7 +435,6 @@ const CASES: readonly EditorCase[] = [
     stageId: 'tie-strength-census-1',
     editor: tieStrengthCensusStageEditor,
     sections: [
-      'Node setup',
       'Filter network',
       'Prompt collection',
       'Skip logic',
@@ -434,9 +445,9 @@ const CASES: readonly EditorCase[] = [
       'Lógica de salto',
       'Guía para la persona entrevistadora',
     ],
-    ownedKeys: ['conditions', 'label', 'prompts', 'subject'],
+    ownedKeys: ['conditions', 'label', 'prompts'],
     wholeStage: {
-      ...COMMON,
+      ...CENSUS_COMMON,
       label: { 'en-US': 'Full tie-strength census' },
       prompts: [TIE_STRENGTH_PROMPT],
     },
@@ -444,6 +455,7 @@ const CASES: readonly EditorCase[] = [
     authoredBy: {
       text: [{ role: 'textbox', name: 'Prompt text' }],
       createEdge: [{ role: 'radio', name: 'knows', checked: true }],
+      nodeTypes: [{ role: 'checkbox', name: 'person', checked: true }],
       edgeVariable: [{ role: 'attribute', name: 'Ordinal attribute' }],
       negativeLabel: [{ role: 'textbox', name: 'Decline option' }],
     },
@@ -458,7 +470,6 @@ const CASES: readonly EditorCase[] = [
     stageId: 'one-to-many-dyad-census-1',
     editor: oneToManyDyadCensusStageEditor,
     sections: [
-      'Node setup',
       'Filter network',
       'Prompt collection',
       'Skip logic',
@@ -469,10 +480,9 @@ const CASES: readonly EditorCase[] = [
       'Lógica de salto',
       'Guía para la persona entrevistadora',
     ],
-    ownedKeys: ['conditions', 'label', 'prompts', 'subject'],
+    ownedKeys: ['conditions', 'label', 'prompts'],
     wholeStage: {
-      ...COMMON,
-      subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
+      ...CENSUS_COMMON,
       label: { 'en-US': 'Full one-to-many dyad census' },
       prompts: [ONE_TO_MANY_PROMPT],
     },
@@ -940,9 +950,9 @@ describe('a prompt that uses every optional key its interface allows', () => {
  * editor can put on screen: is there anything here a translator has already
  * answered for that the reader is getting in English anyway?
  *
- * Swept as whole EDITORS rather than as their prompt sections, because a census
- * is more than its prompts — it mounts the shared subject, filter, skip
- * logic and interviewer guidance sections too, and a sweep
+ * Swept as whole EDITORS rather than as their prompt sections, because an
+ * editor is more than its prompts — it mounts the shared filter, skip logic
+ * and interviewer guidance sections too (and a bin, the subject), and a sweep
  * of the prompts alone would miss every sentence those put around them.
  *
  * It shares its reading with `src/__tests__/localeSweep.test.tsx`, which is

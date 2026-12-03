@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { getInterfaceTemplate } from '../../../interfaces/templates.ts';
@@ -54,11 +54,8 @@ describe('creating a one-to-many dyad census stage', () => {
       expect(stageNameInput()).toHaveValue('One to Many Dyad Census #2'),
     );
     expect(getInterfaceTemplate('OneToManyDyadCensus')).toEqual({});
-    await harness.user.click(screen.getByRole('checkbox', { name: 'person' }));
-    // The prompts wait on the type they describe, so the control that adds one
-    // arrives only once the stage has been told what it works with.
     await harness.user.click(
-      await screen.findByRole('button', { name: 'Create new prompt' }),
+      screen.getByRole('button', { name: 'Create new prompt' }),
     );
     await writeInto(
       harness,
@@ -66,6 +63,14 @@ describe('creating a one-to-many dyad census stage', () => {
       'Who does this person know?',
     );
     await harness.user.click(screen.getByRole('radio', { name: 'knows' }));
+    for (const side of ['Focal node types', 'Listed node types']) {
+      await harness.user.click(
+        within(screen.getByRole('group', { name: side })).getByRole(
+          'checkbox',
+          { name: 'person' },
+        ),
+      );
+    }
     return harness;
   };
 
@@ -90,8 +95,7 @@ describe('creating a one-to-many dyad census stage', () => {
     const request = await harness.submit();
     expect(request?.stageDocument).toMatchObject({
       type: 'OneToManyDyadCensus',
-      label: { 'en-US': 'Person One to Many Dyad Census' },
-      subject: { entity: 'node', types: [PERSON] },
+      label: { 'en-US': 'One to Many Dyad Census #2' },
     });
     expect(request?.stageDocument).not.toHaveProperty('behaviours');
     expect(prompts(request?.stageDocument ?? {})).toEqual([

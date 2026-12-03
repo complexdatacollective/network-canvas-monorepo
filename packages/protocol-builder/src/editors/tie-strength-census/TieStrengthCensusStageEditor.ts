@@ -1,6 +1,6 @@
 import { interviewerGuidance } from '../../sections/interviewer-guidance/interviewerGuidance.tsx';
+import { networkFilter } from '../../sections/network-filter/networkFilter.tsx';
 import { skipLogic } from '../../sections/skip-logic/skipLogic.tsx';
-import { subjectPicker } from '../../sections/subject-picker/subjectPicker.tsx';
 import { defineStageEditor } from '../defineStageEditor.tsx';
 import { tieStrengthCensusPrompts } from './sections/tieStrengthCensusPrompts.tsx';
 
@@ -14,7 +14,7 @@ import { tieStrengthCensusPrompts } from './sections/tieStrengthCensusPrompts.ts
 export const tieStrengthCensusStageEditor = defineStageEditor(
   'TieStrengthCensus',
   [
-    subjectPicker({ entity: 'node', filter: true }),
+    networkFilter(),
     tieStrengthCensusPrompts(),
     skipLogic(),
     interviewerGuidance(),

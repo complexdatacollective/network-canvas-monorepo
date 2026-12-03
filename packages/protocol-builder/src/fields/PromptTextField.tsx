@@ -27,10 +27,10 @@ export type PromptTextFieldProps = Readonly<{
    * What the participant is looking at while they answer. Above the box rather
    * than under it, because it decides how the question is phrased.
    *
-   * Absent where Architect raises no notice above the box — a Tie-Strength
-   * Census says the same thing in the field's own `hint` instead, and a
-   * second sentence above the box would have to repeat it or disagree with
-   * it.
+   * Absent where Architect raises no notice above the box — a Dyad Census
+   * and a Tie-Strength Census say the same thing in the field's own `hint`
+   * instead, and a second sentence above the box would have to repeat it or
+   * disagree with it.
    */
   guidance?: ReactNode;
   placeholder: string;
