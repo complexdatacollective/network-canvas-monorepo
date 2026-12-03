@@ -1,5 +1,26 @@
 # @codaco/documentation
 
+## 0.11.0
+
+### Minor Changes
+
+- A new page, **Reviewing a Protocol with Your Own Model**, explains how to have
+  Architect's experimental Automated Protocol Review written by a model you run
+  yourself or that your institution provides: what the endpoint needs, how to set
+  up Ollama and LM Studio, what happens to your data, and what to check when a
+  review does not start.
+- Each article now ends with "Did you get what you needed from this article?".
+  Readers can answer Yes or No and, if they want, add a comment. The Yes or No is
+  recorded as soon as it is pressed, whether or not anything is written. Answers
+  go to the team through the site's analytics, so we can see which articles need
+  work. Once a reader sends a comment, the prompt thanks them.
+
+### Patch Changes
+
+- The Using Custom Node Shapes tutorial now describes how to add a custom shape from the Shape field with "Add custom shape", how to rename or delete shapes with "Edit custom shapes", and that the image of a deleted shape is deleted from the protocol when the node type is saved, unless another part of the protocol uses it.
+- The Family Pedigree and Narrative Pedigree articles now say that the Symbols choice and changes to wording shared by every stage of a kind are saved with the stage and discarded if you cancel the stage, instead of being saved straight away. The Narrative Pedigree article also explains that the attribute list for a disease shows the person type's other attributes under **Not available here**, and that the nomination prompt for a disease is added to the source stage.
+- The animated headings, paragraphs and workflow navigation now use the same springs as the apps.
+
 ## 0.10.1
 
 ### Patch Changes
