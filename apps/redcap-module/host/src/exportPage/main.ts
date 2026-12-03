@@ -210,9 +210,12 @@ async function run(
   opts: {
     source: 'fields' | 'file';
     supplement: boolean;
-    records: string[];
-    /** The selected interviews (interviewKey), when a record has several. */
-    keys?: string[];
+    /**
+     * The selected interviews: a record, and in a longitudinal project its
+     * unique event name. The server returns only these, with the record ID
+     * hashed if this user's export rights require it.
+     */
+    interviews: { record: string; event?: string }[];
     exportCSV: boolean;
     exportGraphML: boolean;
     useScreenLayoutCoordinates: boolean;
@@ -228,7 +231,7 @@ async function run(
   const data = await ajax<{ rows: Row[]; files: Record<string, NetworkFile> }>(
     'export-records',
     {
-      records: opts.records,
+      interviews: opts.interviews,
       source: opts.source,
     },
   );
@@ -270,10 +273,8 @@ async function run(
   // longitudinal project: each wave is a session of its own, and the
   // sessions of one participant share the record ID as participant ID.
   const byRecord = new Map<string, Row[]>();
-  const keys = opts.keys ? new Set(opts.keys) : null;
   for (const row of data.rows) {
     const key = interviewKey(row[ctx.recordIdField]!, row.redcap_event_name);
-    if (keys && !keys.has(key)) continue;
     byRecord.set(key, [...(byRecord.get(key) ?? []), row]);
   }
   const warnings: string[] = [];
@@ -592,12 +593,9 @@ function main() {
       const res = await run(ctx, {
         source: sourceFile.checked ? 'file' : 'fields',
         supplement: supplement.checked,
-        records: [
-          ...new Set(boxes.filter((b) => b.box.checked).map((b) => b.r.record)),
-        ],
-        keys: boxes
+        interviews: boxes
           .filter((b) => b.box.checked)
-          .map((b) => interviewKey(b.r.record, b.r.event)),
+          .map((b) => ({ record: b.r.record, event: b.r.event })),
         exportCSV: csv.checked,
         exportGraphML: graphml.checked,
         useScreenLayoutCoordinates: screen.checked,

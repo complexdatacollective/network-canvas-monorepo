@@ -456,6 +456,24 @@ export async function publish() {
   }
 }
 
+/**
+ * Saves every change that has not reached REDCap yet, then opens `url` in
+ * the REDCap page. When Architect is opened again, it loads the protocol
+ * from REDCap's copy, so a change that was not saved would be lost. If
+ * saving fails, Architect stays open and the promise rejects with the
+ * reason.
+ */
+export async function saveAndLeave(url: string) {
+  // A change that is waiting for the short delay that groups quick changes
+  // is sent now.
+  if (local.queued && !local.saving) {
+    clearTimeout(timer);
+    void flush();
+  }
+  await whenSaved();
+  window.parent.location.href = url;
+}
+
 /** Resolves when nothing is waiting to be saved; rejects if saving failed. */
 function whenSaved(): Promise<void> {
   return new Promise((resolve, reject) => {

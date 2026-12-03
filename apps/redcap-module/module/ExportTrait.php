@@ -124,7 +124,22 @@ trait ExportTrait
         if ($action !== 'export-records') return ['error' => 'Unknown action'];
 
         $Proj = new \Project($pid);
-        $wanted = array_values(array_map('strval', (array)($payload['records'] ?? [])));
+        // The selected interviews: a record, and in a longitudinal project
+        // its unique event name. The selection is applied here, before the
+        // record IDs are hashed, so the browser never needs the original
+        // ID of a hashed record (or the other way round).
+        $eventNames = $Proj->longitudinal ? $Proj->getUniqueEventNames() : [];
+        $byEvent = [];
+        foreach ((array)($payload['interviews'] ?? []) as $interview) {
+            if (!is_array($interview) || !isset($interview['record']) || !is_scalar($interview['record'])) continue;
+            $event = $Proj->longitudinal ? (string)($interview['event'] ?? '') : '';
+            if ($Proj->longitudinal && !in_array($event, $eventNames, true)) continue;
+            $byEvent[$event][(string)$interview['record']] = true;
+        }
+        if (!$byEvent) return ['error' => 'Select at least one interview.'];
+        $wanted = [];
+        foreach ($byEvent as $records) $wanted += $records;
+        $wanted = array_map('strval', array_keys($wanted));
         $source = ($payload['source'] ?? 'fields') === 'file' ? 'file' : 'fields';
         if ($source === 'file' && !$r['networkFileAllowed']) {
             return ['error' => 'The network file contains every answer, identifiers included: it needs full export rights on the interview instrument and every nc_ instrument.'];
@@ -138,13 +153,17 @@ trait ExportTrait
             $fields[] = $field;
         }
         if (!in_array($r['recordIdField'], $fields, true)) array_unshift($fields, $r['recordIdField']);
-        $json = \REDCap::getData([
-            'project_id' => $pid, 'return_format' => 'json',
-            'records' => $wanted, 'fields' => $fields,
-            'groups' => $r['groupId'] ? [$r['groupId']] : [],
-            'hashRecordID' => $r['hashRecordId'],
-        ]);
-        $rows = json_decode($json, true) ?: [];
+        $rows = [];
+        foreach ($byEvent as $event => $records) {
+            $json = \REDCap::getData([
+                'project_id' => $pid, 'return_format' => 'json',
+                'records' => array_map('strval', array_keys($records)), 'fields' => $fields,
+                'events' => $event === '' ? [] : [$event],
+                'groups' => $r['groupId'] ? [$r['groupId']] : [],
+                'hashRecordID' => $r['hashRecordId'],
+            ]);
+            array_push($rows, ...(json_decode($json, true) ?: []));
+        }
         // Times as ISO 8601 (the server's time zone), for the exporter's session columns.
         foreach ($rows as &$row) {
             foreach (['nc_started', 'nc_finished'] as $f) {

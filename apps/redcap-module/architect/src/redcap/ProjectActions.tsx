@@ -44,7 +44,7 @@ import { getAssetManifest } from '~/selectors/protocol';
 
 import { parentHost } from '../host';
 import { fromNetcanvas } from '../openFile';
-import { publish, replaceWorkingCopy } from '../sync';
+import { publish, replaceWorkingCopy, saveAndLeave } from '../sync';
 import { downloadDictionary } from './compare';
 import { useSyncState } from './useSyncState';
 
@@ -90,11 +90,6 @@ const ProjectActions = ({
     '/protocol/localization',
     '/protocol/summary',
   ].includes(location);
-  const handleReturn = useCallback(() => {
-    if (returnsToTimeline) setLocation('/protocol');
-    else window.parent.location.href = parentHost().ctx.urls.home;
-  }, [returnsToTimeline, setLocation]);
-
   const showError = useCallback(
     (title: string, error: unknown) =>
       void openDialog({
@@ -106,6 +101,27 @@ const ProjectActions = ({
       }),
     [openDialog],
   );
+
+  // Leaving Architect: every change is saved first, because Architect
+  // loads the protocol from REDCap's copy when it is opened again.
+  const [leaving, setLeaving] = useState(false);
+  const runLeave = useCallback(async () => {
+    setLeaving(true);
+    try {
+      await saveAndLeave(parentHost().ctx.urls.home);
+    } catch (error) {
+      setLeaving(false);
+      showError(
+        'Your changes could not be saved',
+        `Architect stays open so that your changes are not lost. Not saved: ${errorText(error)}`,
+      );
+    }
+  }, [showError]);
+  const leave = useSingleFlight(runLeave);
+  const handleReturn = useCallback(() => {
+    if (returnsToTimeline) setLocation('/protocol');
+    else void leave();
+  }, [leave, returnsToTimeline, setLocation]);
 
   // The published protocol, put together by REDCap from its stored copy
   // (pages/resource.php?netcanvas=1): the version that interviews use.
@@ -211,13 +227,22 @@ const ProjectActions = ({
       children: [
         <ToolbarGroup key="project-navigation" aria-label="Navigation actions">
           <ToolbarButton
-            icon={<ArrowLeftToLine className="rtl:rotate-180" />}
+            icon={
+              leaving ? (
+                <LoaderCircle className="animate-spin" />
+              ) : (
+                <ArrowLeftToLine className="rtl:rotate-180" />
+              )
+            }
             onClick={handleReturn}
+            disabled={leaving}
             data-nc-action="back"
           >
             {returnsToTimeline
               ? 'Return to Stages'
-              : 'Back to the REDCap project'}
+              : leaving
+                ? 'Saving…'
+                : 'Back to the REDCap project'}
           </ToolbarButton>
         </ToolbarGroup>,
         <ToolbarSeparator key="project-navigation-separator" />,
@@ -312,6 +337,7 @@ const ProjectActions = ({
       handlePublish,
       handleReturn,
       importing,
+      leaving,
       mode,
       publishLabel,
       published,
