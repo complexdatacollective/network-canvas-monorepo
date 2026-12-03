@@ -801,12 +801,12 @@ describe('TranslationTable', () => {
             id: 'census',
             type: 'DyadCensus',
             label: { en: 'Census' },
-            subject: { entity: 'node', types: ['person'] },
             prompts: [
               {
                 id: 'knows',
                 text: { en: 'Do they *know* each other?' },
                 createEdge: 'knows',
+                nodeTypes: ['person'],
               },
             ],
           },
@@ -838,12 +838,12 @@ describe('TranslationTable', () => {
             id: createProtocolObjectId(),
             type: 'DyadCensus',
             label: { en: 'Census' },
-            subject: { entity: 'node', types: [PERSON] },
             prompts: [
               {
                 id: createProtocolObjectId(),
                 text: { en: 'Who knows\neach other?' },
                 createEdge: KNOWS,
+                nodeTypes: [PERSON],
               },
             ],
           },

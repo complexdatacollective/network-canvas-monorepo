@@ -1,14 +1,16 @@
 import { expect, type Locator } from '@playwright/test';
 
+import { tickExactly } from './dyad-census-prompts.js';
+
 // The fields that only a One-to-Many Dyad Census prompt has
 // (`@codaco/protocol-builder`'s `OneToManyDyadCensusPromptsSection.tsx`),
 // inside the prompt's row dialog. "Which end of each edge is the focal node?"
 // is a radio group shown only for a directed edge type. "Focal node types"
-// and "Listed node types" are groups of tick boxes, one for each of the
-// stage's node types, shown only on a stage with several node types; a type
-// that cannot be used at that end is disabled. As in the subject picker, each
-// tick box and radio is `sr-only` inside the `<label>` that the researcher
-// clicks. "Repeated pairs" is a yes/no field shown only when a pair of nodes
+// and "Listed node types" are groups of tick boxes, one for each node type in
+// the codebook; a type that cannot be used at that end is disabled. A new
+// prompt starts with the node types of the prompt before it. As in the
+// subject picker, each tick box and radio is `sr-only` inside the `<label>`
+// that the researcher clicks. "Repeated pairs" is a yes/no field shown only when a pair of nodes
 // can come up twice; its two answers are cards with the radio role, clicked
 // directly.
 
@@ -42,25 +44,13 @@ export const focalRoleChoice = (
     exact: true,
   });
 
-/**
- * Ticks exactly the named node types at one end of the prompt's edges. A
- * disabled tick box is left alone; naming one fails the check below.
- */
+/** Ticks exactly the named node types at one end of the prompt's edges. */
 export async function setNodeTypesAt(
   dialog: Locator,
   end: End,
   names: readonly string[],
 ): Promise<void> {
-  const boxes = nodeTypesAt(dialog, end).getByRole('checkbox');
-  for (const box of await boxes.all()) {
-    const name = (await box.getAttribute('aria-label')) ?? '';
-    const wanted = names.includes(name);
-    if ((await box.isChecked()) !== wanted && (await box.isEnabled())) {
-      await box.locator('xpath=ancestor::label[1]').click();
-    }
-    if (wanted) await expect(box).toBeChecked();
-    else await expect(box).not.toBeChecked();
-  }
+  await tickExactly(nodeTypesAt(dialog, end), names);
 }
 
 export async function chooseFocalRole(

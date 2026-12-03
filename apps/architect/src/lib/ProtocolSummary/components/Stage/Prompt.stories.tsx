@@ -295,14 +295,14 @@ export const OneToManyDyadCensusRepeatedPairs: Story = {
 
 /**
  * A Dyad Census prompt on a directed edge type prints each pair of the
- * stage's node types, with two questions about each pair of nodes: one for
+ * prompt's node types, with two questions about each pair of nodes: one for
  * each direction of the edge.
  */
 export const DyadCensusPairs: Story = {
   args: {
     text: { en: 'Does the first person ask the second for advice?' },
     stageType: 'DyadCensus',
-    stageNodeTypes: [PERSON, PLACE],
+    nodeTypes: [PERSON, PLACE],
     createEdge: ADVICE,
   },
   play: async ({ canvasElement }) => {
