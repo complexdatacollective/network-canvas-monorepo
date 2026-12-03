@@ -38,8 +38,8 @@ import {
 import { buildPlan, type RedcapPlan } from './redcap/perTypeInstruments';
 import {
   isPreviousWaveAsset,
-  previousWaveRoster,
-  rosterNodeTypes,
+  perTypePreviousWaveRosters,
+  previousWaveRosterFor,
 } from './redcap/previousWave';
 import { type RebuiltNetwork, rowsToNetwork } from './redcap/rowsToNetwork';
 import { storageDesign } from './redcap/selectedDesign';
@@ -149,10 +149,15 @@ async function load(adapter: HostAdapter): Promise<Loaded> {
     : await prepareProtocol(bytes ?? new Uint8Array(), name);
   // A stable id and import time: the same stored protocol is the same protocol
   // on every page load, so a resumed session points at it.
-  const protocol = currentProtocolToPayload(validated, {
-    id,
-    importedAt: '2026-01-01T00:00:00.000Z',
-  });
+  // The hash is the stored protocol's: a stage of each node type that
+  // shares a previous-wave roster asks for a copy of its own, which only the
+  // runtime sees.
+  const protocol = perTypePreviousWaveRosters(
+    currentProtocolToPayload(validated, {
+      id,
+      importedAt: '2026-01-01T00:00:00.000Z',
+    }),
+  );
   const mappable: MappableProtocol = { ...validated, name };
 
   // Longitudinal: the previous wave's network, rebuilt from the record's
@@ -351,11 +356,12 @@ export default function App() {
     const l = loadedRef.current;
     const asset = l?.payload.protocol.assets.find((a) => a.assetId === assetId);
     if (l && asset && 'source' in asset && isPreviousWaveAsset(asset)) {
-      const [typeId] = rosterNodeTypes(l.payload.protocol.stages, assetId);
-      const roster =
-        typeId && l.plan
-          ? previousWaveRoster(l.plan, l.previous, typeId)
-          : { nodes: [] };
+      const roster = previousWaveRosterFor(
+        l.payload.protocol.stages,
+        assetId,
+        l.plan,
+        l.previous,
+      );
       return URL.createObjectURL(
         new Blob([JSON.stringify(roster)], { type: 'application/json' }),
       );

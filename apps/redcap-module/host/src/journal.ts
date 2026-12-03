@@ -61,6 +61,12 @@ export type Journal = {
   read(): Promise<JournalEntry | null>;
   /** Remove the copy if it is no newer than a save the server confirmed. */
   confirmed(writer: string, seq: number): void;
+  /**
+   * This page's changes are never to be replayed (a newer save from another
+   * window or device won): remove the copy only if this page wrote it, and
+   * write none of its changes from now on. Another page's copy is kept.
+   */
+  discard(writer: string): void;
   clear(): void;
   /** Resolves when every write started so far has reached localStorage. */
   settled(): Promise<void>;
@@ -144,6 +150,10 @@ export async function openJournal(keyBase64: string): Promise<Journal | null> {
       const stored = readStored();
       if (stored && stored.writer === writer && stored.seq <= seq)
         localStorage.removeItem(storageKey);
+    },
+    discard(writer) {
+      confirmedThrough.set(writer, Number.POSITIVE_INFINITY);
+      if (readStored()?.writer === writer) localStorage.removeItem(storageKey);
     },
     clear() {
       localStorage.removeItem(storageKey);

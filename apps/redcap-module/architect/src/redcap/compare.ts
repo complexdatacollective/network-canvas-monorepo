@@ -63,13 +63,14 @@ export type Comparison = {
 
 export async function compare(): Promise<Comparison> {
   const ctx = await call<CompareContext>('architect-compare');
-  const { protocol, names, host } = getSaved();
+  const { protocol, names, host, projectFields } = getSaved();
   if (!protocol) throw new Error('Nothing has been saved yet.');
   const generated = moduleDictionary(
     storageDesign,
     { ...protocol, name: protocol.name },
     host,
     names,
+    projectFields,
   );
   const facts: FieldFacts = {
     withData: new Set(ctx.withData),

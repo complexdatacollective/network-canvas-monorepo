@@ -405,6 +405,7 @@ export function buildPlan(
   const fields = new NameAllocator(MAX_FIELD, [
     ...reservedFields,
     ...Object.values(storedFields),
+    ...(opts.projectFields ?? []),
   ]);
   const fieldNames: Record<string, string> = {};
   /** The field for a slot: its stored name, or a new one. */

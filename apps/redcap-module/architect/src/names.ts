@@ -98,16 +98,28 @@ export function needsNames(codebook: Codebook, names: Names): boolean {
   );
 }
 
-/** A candidate, or the candidate with `_2`, `_3`, … that passes `free`. */
+/** More candidates than any protocol can use up: a sign of a bug. */
+const MAX_TRIES = 10_000;
+
+/**
+ * A candidate, or the candidate with `_2`, `_3`, … that passes `free`.
+ * `significant` is how many leading characters `free` looks at (a type's
+ * part is cut to 24 characters for its fields' prefix): the suffix is put
+ * within them, so that each try checks different names.
+ */
 function firstFree(
   candidate: string,
-  max: number,
+  significant: number,
   free: (name: string) => boolean,
 ): string {
   let name = candidate;
   for (let n = 2; !free(name); n += 1) {
+    if (n > MAX_TRIES)
+      throw new Error(
+        `no free REDCap name was found for "${candidate}" after ${MAX_TRIES} tries.`,
+      );
     const suffix = `_${n}`;
-    name = `${candidate.slice(0, max - suffix.length).replace(/_+$/g, '')}${suffix}`;
+    name = `${candidate.slice(0, significant - suffix.length).replace(/_+$/g, '')}${suffix}`;
   }
   return name;
 }
@@ -163,9 +175,11 @@ export function fixNames(
           : ['uid'];
       return ends.map((end) => `${prefix}_${end}`);
     };
+    // The checks look at the part's first 24 characters (the prefix of the
+    // type's fields), so a suffix goes within them.
     names.types[e.typeId] = firstFree(
       slug(e.def.name ?? e.typeId, 40),
-      40,
+      24,
       (part) =>
         !used.has(part) && !derived(part).some((f) => projectFields.has(f)),
     );

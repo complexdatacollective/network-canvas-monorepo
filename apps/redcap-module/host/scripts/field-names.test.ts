@@ -5,6 +5,7 @@
  *   node --test host/scripts/field-names.test.ts
  */
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 
 import {
@@ -13,6 +14,7 @@ import {
   recordFieldNames,
 } from '../../architect/src/names.ts';
 import { moduleDictionary } from '../src/redcap/dictionaryMerge.ts';
+import { slug } from '../src/redcap/perTypeInstruments.ts';
 import { storageDesign } from '../src/redcap/selectedDesign.ts';
 import type { MappableProtocol } from '../src/redcap/storageDesign.ts';
 
@@ -111,4 +113,52 @@ test('a deleted type’s field names are not given to a new type', () => {
   };
   const all = save(recreated, names).rows.map((r) => r.field_name);
   for (const f of first) assert.equal(all.includes(f), false, f);
+});
+
+test('a new type whose fields’ prefix clashes with a project field gets another prefix', () => {
+  // Run in a child process: a name allocator that cannot find a free name
+  // would never return.
+  const names = new URL('../../architect/src/names.ts', import.meta.url).href;
+  const script = `
+    import { fixNames } from ${JSON.stringify(names)};
+    const names = { variables: {}, types: {} };
+    fixNames(
+      { node: { t: { name: 'Participant household member', variables: {} } } },
+      names,
+      new Set(['participant_household_me_uid']),
+      false,
+    );
+    console.log(JSON.stringify(names.types));
+  `;
+  const run = spawnSync(
+    process.execPath,
+    ['--input-type=module', '-e', script],
+    { encoding: 'utf8', timeout: 10_000 },
+  );
+  assert.equal(run.signal, null, 'fixNames did not return');
+  assert.equal(run.status, 0, run.stderr);
+  const part = (JSON.parse(run.stdout) as Record<string, string>).t!;
+  assert.notEqual(`${slug(part, 24)}_uid`, 'participant_household_me_uid');
+});
+
+test('a new field is never given the name of one of the project’s own fields', () => {
+  const p: MappableProtocol = {
+    codebook: {
+      node: { person: { name: 'Person', variables: { v: text('uid') } } },
+    },
+  };
+  const projectFields = new Set(['person_uid_2']);
+  const names: Names = { variables: {}, types: {} };
+  fixNames(p.codebook, names, projectFields, false);
+  const generated = moduleDictionary(
+    storageDesign,
+    p,
+    HOST,
+    names,
+    projectFields,
+  );
+  const clashes = generated.rows
+    .map((r) => r.field_name)
+    .filter((f) => projectFields.has(f));
+  assert.deepEqual(clashes, []);
 });

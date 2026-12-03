@@ -78,6 +78,11 @@ export type DesignContext = {
    * instrument names. Without them names follow the codebook's names.
    */
   readonly names?: StableNames;
+  /**
+   * The project's own fields (not the module's). A new field is never given
+   * one of their names. Fields with a stored name keep it.
+   */
+  readonly projectFields?: Iterable<string>;
 };
 
 export type StableNames = {

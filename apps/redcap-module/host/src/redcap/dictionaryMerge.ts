@@ -34,8 +34,14 @@ export function moduleDictionary(
   protocol: MappableProtocol,
   hostInstrument: string,
   names?: StableNames,
+  /** The project's own fields: a new field is never given one of their names. */
+  projectFields?: Iterable<string>,
 ): DesignDictionary {
-  const generated = design.dictionary(protocol, { hostInstrument, names });
+  const generated = design.dictionary(protocol, {
+    hostInstrument,
+    names,
+    projectFields,
+  });
   return {
     ...generated,
     rows: [...hostFieldRows(hostInstrument), ...generated.rows],

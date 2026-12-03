@@ -215,6 +215,7 @@ export function getSaved() {
   return {
     protocol: local.lastSaved,
     names: local.names,
+    projectFields: local.projectFields,
     host: local.host,
     id: local.id,
   };
@@ -350,6 +351,7 @@ async function flush() {
       { ...protocol, name: protocol.name },
       local.host,
       local.names,
+      local.projectFields,
     );
     // The name of each new field is kept from now on (StableNames.fields).
     recordFieldNames(local.names, generated.fieldNames);
@@ -542,6 +544,7 @@ async function storeExistingNames(saved: CurrentProtocol) {
       { ...saved, name: saved.name },
       local.host,
       local.names,
+      local.projectFields,
     ).fieldNames,
   );
   if (JSON.stringify(local.names) === before) return;

@@ -53,7 +53,7 @@ type StageLike = {
 };
 
 /** The node types of the stages that use this resource as their roster. */
-export function rosterNodeTypes(
+function rosterNodeTypes(
   stages: readonly unknown[],
   assetId: string,
 ): string[] {
@@ -68,6 +68,63 @@ export function rosterNodeTypes(
       types.add(stage.subject.type);
   }
   return [...types];
+}
+
+/**
+ * The protocol, with a copy of a previous-wave resource for each node type
+ * whose stages use it, when stages of several node types use the same one.
+ * The host answers a request for a resource with the nodes of one node type,
+ * and the request names only the resource: with one copy for each type,
+ * each stage's request is answered with the nodes of its own type. A
+ * resource that only one node type uses is left as it is. The copies have
+ * the original's file, so they are previous-wave resources too.
+ */
+export function perTypePreviousWaveRosters<
+  P extends { stages: readonly StageLike[]; assets: readonly AssetLike[] },
+>(protocol: P): P {
+  const copies = new Map<string, Map<string, string>>();
+  for (const asset of protocol.assets) {
+    if (!isPreviousWaveAsset(asset)) continue;
+    const types = rosterNodeTypes(protocol.stages, asset.assetId);
+    if (types.length < 2) continue;
+    copies.set(
+      asset.assetId,
+      new Map(types.map((t) => [t, `${asset.assetId}--${t}`])),
+    );
+  }
+  if (copies.size === 0) return protocol;
+  const copyFor = (assetId: string | undefined, type: string | undefined) =>
+    (assetId !== undefined &&
+      type !== undefined &&
+      copies.get(assetId)?.get(type)) ||
+    assetId;
+  return {
+    ...protocol,
+    stages: protocol.stages.map((stage) => {
+      if (stage.subject?.entity !== 'node') return stage;
+      const type = stage.subject.type;
+      return {
+        ...stage,
+        ...(stage.dataSource !== undefined && {
+          dataSource: copyFor(stage.dataSource, type),
+        }),
+        ...(stage.panels && {
+          panels: stage.panels.map((panel) => ({
+            ...panel,
+            ...(panel.dataSource !== undefined && {
+              dataSource: copyFor(panel.dataSource, type),
+            }),
+          })),
+        }),
+      };
+    }),
+    assets: protocol.assets.flatMap((asset) => {
+      const byType = copies.get(asset.assetId);
+      return byType
+        ? [...byType.values()].map((assetId) => ({ ...asset, assetId }))
+        : [asset];
+    }),
+  };
 }
 
 function display(
@@ -132,4 +189,21 @@ export function previousWaveRoster(
         return { _uid: n._uid, [PREVIOUS_WAVE_ROW]: typeId, attributes };
       }),
   };
+}
+
+/**
+ * The host's answer to a request for a previous-wave resource: the roster of
+ * the node type whose stages use it. With perTypePreviousWaveRosters, that
+ * is one node type for each resource.
+ */
+export function previousWaveRosterFor(
+  stages: readonly unknown[],
+  assetId: string,
+  plan: RedcapPlan | null,
+  network: RebuiltNetwork | null,
+): ReturnType<typeof previousWaveRoster> {
+  const [typeId] = rosterNodeTypes(stages, assetId);
+  return typeId && plan
+    ? previousWaveRoster(plan, network, typeId)
+    : { nodes: [] };
 }

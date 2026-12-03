@@ -6,7 +6,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import type { HostAdapter, Progress } from '../src/adapter.ts';
 import { type JournalEntry, openJournal } from '../src/journal.ts';
+import { ProgressSync } from '../src/progressSync.ts';
 
 // localStorage, as a browser has it.
 const store = new Map<string, string>();
@@ -77,4 +79,43 @@ test('a copy written by the earlier encoding is read', async () => {
     JSON.stringify({ v: 1, writer: 'page', seq: 1, iv: old(iv), ct: old(ct) }),
   );
   assert.deepEqual(await journal.read(), written);
+});
+
+test('a page that loses a conflict keeps the copy of the page that won', async () => {
+  store.clear();
+  // Two pages of the same interview share one key, so one stored copy.
+  const stale = new ProgressSync(
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- saving is not used here
+    {} as HostAdapter,
+    await openJournal(key),
+    1,
+    { rowsFor: () => ({ rows: [], warnings: [] }), protocolLabel: 'test' },
+  );
+  const active = await openJournal(key);
+  assert.ok(active);
+  const newer = { ...entry(1_000), writer: 'active page', seq: 3 };
+  active.write(newer);
+  await active.settled();
+  stale.markConflict(2);
+  assert.deepEqual(await active.read(), newer);
+});
+
+test('a page that loses a conflict removes its own copy', async () => {
+  store.clear();
+  const journal = await openJournal(key);
+  assert.ok(journal);
+  const sync = new ProgressSync(
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- saving is not used here
+    {} as HostAdapter,
+    journal,
+    1,
+    { rowsFor: () => ({ rows: [], warnings: [] }), protocolLabel: 'test' },
+  );
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- only the session ID is read
+  sync.record({ snapshot: { id: 'session' } } as unknown as Progress);
+  await journal.settled();
+  assert.ok(store.has(journal.storageKey));
+  sync.markConflict(2);
+  await journal.settled();
+  assert.equal(store.has(journal.storageKey), false);
 });

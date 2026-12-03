@@ -100,7 +100,8 @@ export class ProgressSync {
     this.conflict = true;
     this.revision = revision;
     // This page's unsaved changes lost to a newer save: never replay them.
-    this.journal?.clear();
+    // The copy of the page that saved the newer answers is kept.
+    this.journal?.discard(this.writer);
     this.onConflict?.();
   }
 }
