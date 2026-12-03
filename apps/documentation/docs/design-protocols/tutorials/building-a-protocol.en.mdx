@@ -588,7 +588,19 @@ We also choose edge creation as the task for the stage, but create a new edge ty
 
 By now you should have a feel for the process of configuring a stage within Architect. We will continue by adding a Dyad Census Interface stage to our interview, which builds on many of the concepts we have already covered.
 
-From the timeline overview, click the "Add New Stage" button, and select the Dyad Census interface. Again, we name the stage and this time we select node type "Classmate."
+From the timeline overview, click the "Add New Stage" button, and select the Dyad Census interface.
+
+<AppOnly app="classic">
+
+Again, we name the stage and this time we select node type "Classmate."
+
+</AppOnly>
+
+<AppOnly app="current">
+
+Again, we name the stage. A Dyad Census stage has no node type of its own. Instead, each prompt has its own node types, so we will select "Classmate" when we define the prompt.
+
+</AppOnly>
 
 We will next implement skip logic so that the stage will only show for participants who nominate at least two classmates on the classmate roster stage implemented previously. We do this by toggling the switch to enable skip logic for the stage, selecting "Skip this stage if", and, then, defining an alter rule by clicking the "Add Alter Rule" button to define the equation.
 
@@ -614,6 +626,8 @@ We previously created two edge types on the sociogram which appear available for
 <Screenshot axis="architect" name="dyad-prompt"></Screenshot>
 
 <AppOnly app="current">
+
+Under **Node types**, select "Classmate", so that the prompt asks about pairs of classmates.
 
 As on the Per-Alter Form, piped text can make this question name the two classmates it concerns. Write "To the best of your knowledge, do ", then open the syringe menu and choose **First node: label**. Type " and ", choose **Second node: label**, and finish with " spend time together outside of class?". For each pair, the participant then reads a question such as "To the best of your knowledge, do Corbett and Rebecka spend time together outside of class?", using the names shown on the two nodes.
 

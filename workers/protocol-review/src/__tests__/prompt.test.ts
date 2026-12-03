@@ -74,8 +74,17 @@ describe('the protocol reference', () => {
       '"subject": { "entity": "node", "type": <nodeTypeId> }; an AlterEdgeForm',
     );
     expect(PROTOCOL_REFERENCE).toContain(
-      'one node type, except on Sociogram, Narrative, DyadCensus, OneToManyDyadCensus and TieStrengthCensus, which may list several',
+      'one node type, except on Sociogram and Narrative, which may list several',
     );
+  });
+
+  // packages/protocol-validation/src/schemas/9/common/prompts.ts: a census
+  // stage has no subject, and each prompt names its own node types.
+  it('puts the node types of a census on each prompt', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      'DyadCensus, OneToManyDyadCensus and TieStrengthCensus have no subject either: each prompt names its own node types',
+    );
+    expect(PROTOCOL_REFERENCE).toContain('"nodeTypes": [<nodeTypeId>, …]');
   });
 
   // packages/protocol-validation/src/schemas/9/schema.ts: "allows no
@@ -115,12 +124,16 @@ describe('the protocol reference', () => {
     );
   });
 
-  // packages/protocol-validation/src/schemas/9/conditions.ts and
-  // dynamic-values.ts: on a census with several node types, conditions and
-  // piped text about dyadSource, dyadTarget or focal may not read attributes.
+  // packages/protocol-validation/src/schemas/9/dynamic-values.ts
+  // (dynamicValueLabelOnlyRolesAt) limits a census prompt's text by its own
+  // node types, and schema.ts limits conditions by the stage's node types
+  // (getStageNodeTypes).
   it('limits text and conditions about a pair on a census with several node types to the label', () => {
     expect(PROTOCOL_REFERENCE).toContain(
-      "On a census stage with several node types, text and conditions about the pair or the focal node may use only the node's label, never its attributes.",
+      "On a census prompt with several node types (on a OneToManyDyadCensus, several focal node types), text about the pair or the focal node may use only the node's label, never its attributes.",
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'On a census stage whose prompts have several node types between them, conditions cannot test the attributes of the pair or the focal node.',
     );
   });
 

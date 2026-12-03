@@ -19,24 +19,26 @@ A Dyad Census can include multiple [prompts](/en/design-protocols/key-concepts/p
 
 <AppOnly app="current">
 
-### Several node types and allowed connections
+### Node types and allowed connections
 
-In a schema 9 protocol, a Dyad Census can use nodes of more than one type. The pairs come from all the nodes of the stage's types. If a prompt's edge type has [allowed connections](/en/design-protocols/key-concepts/codebook#allowed-connections), only the pairs that it allows are asked. Architect refuses a prompt whose edge type allows no pair of the stage's node types.
+In a schema 9 protocol, each prompt of a Dyad Census has its own node types, and a prompt can have more than one. The pairs that a prompt asks about come from the nodes of its node types, so one prompt can ask about people and the next about people and places. If a prompt's edge type has [allowed connections](/en/design-protocols/key-concepts/codebook#allowed-connections), only the pairs that it allows are asked. Architect refuses a prompt whose edge type allows no pair of the prompt's node types. During the interview, the stage is skipped when none of its prompts has a pair of nodes to ask about.
 
-When the stage has several node types, a prompt can [pipe](/en/design-protocols/key-concepts/piped-text) only the labels of the two nodes in the pair, not their other attributes. This limit is tracked in [issue #2727](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2727).
+When a prompt has several node types, it can [pipe](/en/design-protocols/key-concepts/piped-text) only the labels of the two nodes in the pair, not their other attributes. This limit is tracked in [issue #2727](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2727).
 
 ### The pairs that a prompt asks about
 
-In Architect, the prompt dialog starts with **Edges created by this prompt**, where you choose the **Created edge type**. Under each edge type, Architect shows whether it is directed and which pairs of node types its allowed connections include. An edge type that cannot connect any two of the stage's node types is listed under **Cannot be used on this stage**, with the reason and an **Edit allowed connections** button.
+In Architect, you choose the **Created edge type** of a prompt under **Edges created by this prompt**. Under each edge type, Architect shows whether it is directed and which pairs of node types its allowed connections include.
 
-Below the edge types, **Pairs that the participant is asked about** has one row for each pair of the stage's node types, including each node type paired with itself. Each row shows how many questions the participant answers about each pair of nodes of those types:
+Under **Node types**, you select the node types of the nodes that the prompt asks about. A node type that the prompt's edge type cannot connect cannot be selected, and the reason is shown next to it. A new prompt starts with the node types of the prompt before it. If the codebook has only one node type, the first prompt starts with that type.
+
+Below the edge types, **Pairs that the participant is asked about** has one row for each pair of the prompt's node types, including each node type paired with itself. Each row shows how many questions the participant answers about each pair of nodes of those types:
 
 - **One question about each pair** for an undirected edge type.
 - **Two questions about each pair, one for each direction** for a directed edge type whose allowed connections include both directions.
 - **One question about each pair, in the direction of the arrow** for a directed edge type whose allowed connections include only one direction. The arrow points from the node type at the start of each edge to the node type at its end.
 - **Not asked** for a pair of node types that the allowed connections do not include.
 
-A summary above the prompt text says what the participant sees and which way each new edge goes.
+The hint for **Prompt text** says what the participant sees and which way each new edge goes.
 
 ### Directed edge types
 
