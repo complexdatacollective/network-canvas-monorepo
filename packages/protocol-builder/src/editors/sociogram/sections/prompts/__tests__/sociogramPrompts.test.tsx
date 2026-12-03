@@ -1610,7 +1610,7 @@ describe('a sociogram that shows several node types', () => {
     const knows = created.getByRole('radio', { name: 'knows' });
     await waitFor(() => expect(knows).toHaveAttribute('aria-disabled', 'true'));
     expect(knows).toHaveAccessibleDescription(
-      'Undirected. Allowed connections: between family member and family member. Its allowed connections do not include an edge between two nodes of type person.',
+      'Undirected. Allowed connections: between family member and family member. Its allowed connections do not include an edge between two nodes of type person. Press Tab to edit this edge type.',
     );
 
     await harness.user.click(knows);

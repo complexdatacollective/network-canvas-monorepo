@@ -524,7 +524,9 @@ export const EdgeTypePills: Story = {
 };
 
 /** A Sociogram prompt's edge type picker, which knows the stage's node types. */
-function StageEdgeTypePicker() {
+function StageEdgeTypePicker({
+  allowCodebookEditing,
+}: Readonly<{ allowCodebookEditing?: boolean }>) {
   const unavailableReason = useEdgeTypeConnectionsReason(useStageNodeTypes());
   return (
     <Field<typeof EntityTypePickerField>
@@ -534,21 +536,28 @@ function StageEdgeTypePicker() {
       initialValue={KNOWS}
       unavailableReason={unavailableReason}
       label="Edge type to create"
+      {...(allowCodebookEditing === undefined ? {} : { allowCodebookEditing })}
     />
   );
 }
 
 const LIVES_WITH_REASON =
   'Its allowed connections do not include an edge between two nodes of type person.';
+const UNAVAILABLE_TITLE = 'This edge type cannot be chosen here';
 
 /**
  * An edge type that cannot be chosen is drawn faded among the others, with the
- * reason in a tooltip. The stage shows people, and `lives_with` connects only
+ * reason in a popup. The stage shows people, and `lives_with` connects only
  * family members.
  *
  * It stays focusable, so the keyboard reaches it: the arrow keys move onto it
- * without choosing it, and its tooltip opens. Screen readers read it as
- * unavailable, with the reason in its description.
+ * without choosing it, and its popup opens. Screen readers read it as
+ * unavailable, with the reason in its description and how to reach the popup.
+ *
+ * Tab moves from the type into the popup, to the button that opens the type's
+ * editor; Shift+Tab goes back to the type, and Escape closes the popup. Adding
+ * an allowed connection between two people there makes the type one that can
+ * be chosen.
  */
 export const AnEdgeTypeThatCannotBeChosen: Story = {
   args: {
@@ -564,7 +573,7 @@ export const AnEdgeTypeThatCannotBeChosen: Story = {
     await expect(livesWith).toHaveAttribute('aria-disabled', 'true');
     await expect(livesWith).toBeEnabled();
     await expect(livesWith).toHaveAccessibleDescription(
-      `Undirected. Allowed connections: between family member and family member. ${LIVES_WITH_REASON}`,
+      `Undirected. Allowed connections: between family member and family member. ${LIVES_WITH_REASON} Press Tab to edit this edge type.`,
     );
 
     // The first arrow chooses the next type, as arrows in any radio group do;
@@ -579,15 +588,101 @@ export const AnEdgeTypeThatCannotBeChosen: Story = {
       canvas.getByRole('radio', { name: 'asks_for_advice' }),
     ).toBeChecked();
 
-    const tooltip = await screen.findByRole('tooltip');
-    await waitFor(() => expect(tooltip).toBeVisible());
-    await expect(tooltip).toHaveTextContent(
-      'This edge type cannot be chosen here',
-    );
-    await expect(tooltip).toHaveTextContent(LIVES_WITH_REASON);
+    const popup = await screen.findByRole('dialog', {
+      name: UNAVAILABLE_TITLE,
+    });
+    await waitFor(() => expect(popup).toBeVisible());
+    await expect(popup).toHaveTextContent(LIVES_WITH_REASON);
 
-    // A click chooses nothing either.
+    // Tab takes focus into the popup, and Shift+Tab brings it back.
+    await userEvent.keyboard('{Tab}');
+    const edit = within(popup).getByRole('button', {
+      name: 'Edit the edge type lives_with',
+    });
+    await expect(edit).toHaveFocus();
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    await expect(livesWith).toHaveFocus();
+    await expect(popup).toBeVisible();
+
+    // Escape closes it and leaves focus on the type.
+    await userEvent.keyboard('{Tab}');
+    await expect(edit).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: UNAVAILABLE_TITLE }),
+      ).toBeNull(),
+    );
+    await expect(livesWith).toHaveFocus();
+
+    // A click chooses nothing.
     await userEvent.click(livesWith);
     await expect(livesWith).not.toBeChecked();
+
+    // Tab opens it again, and the button opens the edge type's editor.
+    livesWith.focus();
+    await userEvent.keyboard('{Tab}');
+    const reopened = await screen.findByRole('dialog', {
+      name: UNAVAILABLE_TITLE,
+    });
+    const editAgain = within(reopened).getByRole('button', {
+      name: 'Edit the edge type lives_with',
+    });
+    await waitFor(() => expect(editAgain).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+
+    const editor = within(
+      await screen.findByRole('dialog', { name: 'Edit this edge type' }),
+    );
+    await expect(
+      editor.getByRole('textbox', { name: /Edge type name/u }),
+    ).toHaveValue('lives_with');
+    await userEvent.click(
+      editor.getByRole('button', { name: 'Add connection' }),
+    );
+    const between = editor.getAllByRole('combobox', { name: 'Between' }).at(-1);
+    const and = editor.getAllByRole('combobox', { name: 'and' }).at(-1);
+    if (between === undefined || and === undefined) {
+      throw new Error('The new connection has no node type controls.');
+    }
+    await userEvent.selectOptions(between, 'person');
+    await userEvent.selectOptions(and, 'person');
+    await userEvent.click(editor.getByRole('button', { name: 'Save entity' }));
+
+    // The type can be chosen as soon as the change is saved.
+    await waitFor(() => expect(livesWith).not.toHaveAttribute('aria-disabled'));
+    await waitFor(() => expect(livesWith).toHaveFocus());
+    await expect(livesWith).toHaveAccessibleDescription(
+      'Undirected. Allowed connections: between family member and family member, between person and person.',
+    );
+    await userEvent.click(livesWith);
+    await expect(livesWith).toBeChecked();
+  },
+};
+
+/**
+ * Where the codebook cannot be edited, the popup gives the reason alone, and
+ * Tab moves on past the type as it does from any other.
+ */
+export const AnEdgeTypeThatCannotBeChosenOrEdited: Story = {
+  args: {
+    stageId: fixtureStageId('sociogram-1'),
+    sectionTitle: 'Connections',
+    children: <StageEdgeTypePicker allowCodebookEditing={false} />,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    const livesWith = await canvas.findByRole('radio', { name: 'lives_with' });
+    await expect(livesWith).toHaveAccessibleDescription(
+      `Undirected. Allowed connections: between family member and family member. ${LIVES_WITH_REASON}`,
+    );
+    livesWith.focus();
+    const popup = await screen.findByRole('dialog', {
+      name: UNAVAILABLE_TITLE,
+    });
+    await expect(popup).toHaveTextContent(LIVES_WITH_REASON);
+    await expect(within(popup).queryByRole('button')).toBeNull();
   },
 };

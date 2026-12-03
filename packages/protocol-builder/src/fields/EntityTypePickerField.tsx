@@ -1,5 +1,15 @@
 import { Funnel, Pencil, Plus } from 'lucide-react';
-import { type CSSProperties, useCallback, useId, useMemo, useRef } from 'react';
+import {
+  type CSSProperties,
+  type FocusEvent,
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { v4 as uuid } from 'uuid';
 
 import { commonMessages } from '@codaco/app-i18n/common';
@@ -15,10 +25,10 @@ import Node, {
   type NodeColorSequence,
 } from '@codaco/fresco-ui/Node';
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@codaco/fresco-ui/Tooltip';
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+} from '@codaco/fresco-ui/Popover';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   createEntityTypeId,
@@ -357,7 +367,7 @@ const edgeTypeMessages = defineMessages({
 });
 
 /**
- * The title of the tooltip over a type that cannot be chosen. The caller
+ * The title of the popup over a type that cannot be chosen. The caller
  * supplies the reason under it, because only the caller knows what limits the
  * choice; the title says only what the limit means.
  */
@@ -366,13 +376,52 @@ const UNAVAILABLE_TITLES = defineMessages({
     id: 'protocolBuilder.entitySelect.nodeTypeUnavailableTitle',
     defaultMessage: 'This node type cannot be chosen here',
     description:
-      'Title of the tooltip over a node type that is shown faded in a node type picker in Architect, because it cannot be chosen in this place. The reason is shown under the title. A node type is a kind of network member the study records, such as a person or a place.',
+      'Title of the popup over a node type that is shown faded in a node type picker in Architect, because it cannot be chosen in this place. The reason is shown under the title. A node type is a kind of network member the study records, such as a person or a place.',
   },
   edge: {
     id: 'protocolBuilder.entitySelect.edgeTypeUnavailableTitle',
     defaultMessage: 'This edge type cannot be chosen here',
     description:
-      'Title of the tooltip over an edge type that is shown faded in an edge type picker in Architect, because it cannot be chosen in this place, for example because its allowed connections do not fit the node types on the stage. The reason is shown under the title. An edge type is a kind of relationship between two network members, such as a friendship.',
+      'Title of the popup over an edge type that is shown faded in an edge type picker in Architect, because it cannot be chosen in this place, for example because its allowed connections do not fit the node types on the stage. The reason is shown under the title. An edge type is a kind of relationship between two network members, such as a friendship.',
+  },
+}) satisfies Record<RuleEntityTarget, MessageDescriptor>;
+
+/**
+ * The button in that popup that opens the type's editor, where the researcher
+ * can change what stops the type from being chosen. It names the type, because
+ * it is read away from the pill it belongs to.
+ */
+const UNAVAILABLE_EDIT_LABELS = defineMessages({
+  node: {
+    id: 'protocolBuilder.entitySelect.nodeTypeUnavailableEdit',
+    defaultMessage: 'Edit the node type {nodeType}',
+    description:
+      'Button in the popup over a node type that cannot be chosen in a node type picker in Architect. It opens the editor of that node type, where the researcher can change what stops it from being chosen. nodeType is the name of the node type, typed by the researcher. Styled as a link.',
+  },
+  edge: {
+    id: 'protocolBuilder.entitySelect.edgeTypeUnavailableEdit',
+    defaultMessage: 'Edit the edge type {edgeType}',
+    description:
+      'Button in the popup over an edge type that cannot be chosen in an edge type picker in Architect. It opens the editor of that edge type, where the researcher can change its allowed connections or its direction. edgeType is the name of the edge type, typed by the researcher. Styled as a link.',
+  },
+}) satisfies Record<RuleEntityTarget, MessageDescriptor>;
+
+/**
+ * Read by screen readers after the reason, to say how the keyboard reaches the
+ * button above. Tab from the faded type moves into its popup.
+ */
+const UNAVAILABLE_EDIT_HINTS = defineMessages({
+  node: {
+    id: 'protocolBuilder.entitySelect.nodeTypeUnavailableEditHint',
+    defaultMessage: 'Press Tab to edit this node type.',
+    description:
+      'Read by screen readers on a node type that cannot be chosen in a node type picker in Architect, after the reason. Pressing the Tab key moves to a button that opens the editor of the node type. Tab is the name of the key on the keyboard.',
+  },
+  edge: {
+    id: 'protocolBuilder.entitySelect.edgeTypeUnavailableEditHint',
+    defaultMessage: 'Press Tab to edit this edge type.',
+    description:
+      'Read by screen readers on an edge type that cannot be chosen in an edge type picker in Architect, after the reason. Pressing the Tab key moves to a button that opens the editor of the edge type. Tab is the name of the key on the keyboard.',
   },
 }) satisfies Record<RuleEntityTarget, MessageDescriptor>;
 
@@ -669,8 +718,50 @@ function useEdgeTraits(): (typeId: string) => DescribedEdgeTraits {
   );
 }
 
-/** A type that cannot be chosen, and why. */
-type Unavailable = Readonly<{ title: string; reason: string }>;
+/** A type that cannot be chosen, why, and the way to its editor if any. */
+type Unavailable = Readonly<{
+  title: string;
+  reason: string;
+  /** Offered while the codebook may be edited here. */
+  edit?: Readonly<{ label: string; hint: string; open: () => void }>;
+}>;
+
+/** How long the pointer rests on a faded type before its popup opens. */
+const POPUP_OPEN_DELAY = 200;
+/**
+ * How long the popup stays after the pointer leaves the type or the popup, so
+ * that the pointer can cross the gap between them.
+ */
+const POPUP_CLOSE_DELAY = 300;
+
+/**
+ * Whether the popup over a type that cannot be chosen is open, from the two
+ * things that hold it open: the pointer over the type or the popup, and focus
+ * on the type's radio or inside the popup. Escape closes it until the pointer
+ * or focus comes back.
+ */
+function useUnavailablePopup() {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
+
+  const hover = (next: boolean) => {
+    clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(
+      () => setHovered(next),
+      next ? POPUP_OPEN_DELAY : POPUP_CLOSE_DELAY,
+    );
+  };
+  const close = () => {
+    clearTimeout(hoverTimer.current);
+    setHovered(false);
+    setFocused(false);
+  };
+
+  return { open: hovered || focused, hover, setFocused, close };
+}
 
 function EntityOption({
   option,
@@ -683,6 +774,7 @@ function EntityOption({
   description,
   edgeTraits,
   unavailable,
+  inputRef,
   onSelect,
 }: Readonly<{
   option: RuleEntityTypeOption;
@@ -703,21 +795,37 @@ function EntityOption({
   edgeTraits?: EdgeTraits & Readonly<{ description?: string }>;
   /**
    * Why this type cannot be chosen. The option stays focusable rather than
-   * `disabled`, so that the keyboard reaches it and its tooltip.
+   * `disabled`, so that the keyboard reaches it and its popup.
    */
   unavailable?: Unavailable;
+  /** Given the option's input, so that an editor it opened can return there. */
+  inputRef?: (element: HTMLInputElement | null) => void;
   onSelect: () => void;
 }>) {
   const descriptionId = useId();
   const edgeDescriptionId = useId();
   const reasonId = useId();
+  const hintId = useId();
+  const popup = useUnavailablePopup();
+  const input = useRef<HTMLInputElement | null>(null);
+  const anchor = useRef<HTMLSpanElement>(null);
+  const popupElement = useRef<HTMLDivElement | null>(null);
+  const editButton = useRef<HTMLButtonElement | null>(null);
+  // Set while focus is put back on the input by the popup itself, so that it
+  // does not open the popup again on its way past.
+  const passingFocus = useRef(false);
+  // Set when Tab asks for the popup's button before the popup is drawn.
+  const focusEditWhenDrawn = useRef(false);
+
   const edgeDescription =
     description === undefined ? edgeTraits?.description : undefined;
+  const edit = unavailable?.edit;
   const describedBy =
     [
       description === undefined ? undefined : descriptionId,
       edgeDescription === undefined ? undefined : edgeDescriptionId,
       unavailable === undefined ? undefined : reasonId,
+      edit === undefined ? undefined : hintId,
     ]
       .filter((id) => id !== undefined)
       .join(' ') || undefined;
@@ -726,6 +834,75 @@ function EntityOption({
     if (disabled || readOnly || isUnavailable) return;
     onSelect();
   };
+  const setInput = (element: HTMLInputElement | null) => {
+    input.current = element;
+    inputRef?.(element);
+  };
+  const returnFocusToInput = () => {
+    passingFocus.current = true;
+    input.current?.focus();
+  };
+
+  const popupProps = isUnavailable
+    ? {
+        onFocus: () => {
+          if (!passingFocus.current) popup.setFocused(true);
+        },
+        onBlur: (event: FocusEvent<HTMLInputElement>) => {
+          passingFocus.current = false;
+          if (popupElement.current?.contains(event.relatedTarget) === true) {
+            return;
+          }
+          popup.setFocused(false);
+        },
+        onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
+          if (event.key === 'Escape' && popup.open) {
+            // The popup's, not the dialog's around it: Escape closes the
+            // popup first, as it does from inside the popup.
+            event.preventDefault();
+            event.stopPropagation();
+            passingFocus.current = true;
+            popup.close();
+            return;
+          }
+          if (
+            edit === undefined ||
+            event.key !== 'Tab' ||
+            event.shiftKey ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey
+          ) {
+            return;
+          }
+          event.preventDefault();
+          if (popup.open && editButton.current !== null) {
+            editButton.current.focus();
+            return;
+          }
+          focusEditWhenDrawn.current = true;
+          passingFocus.current = false;
+          popup.setFocused(true);
+        },
+      }
+    : {};
+
+  const editKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) {
+      return;
+    }
+    if (event.shiftKey) {
+      // Back to the type the popup belongs to, which keeps it open.
+      event.preventDefault();
+      input.current?.focus();
+      return;
+    }
+    // On past the type: focus goes back to its input and Tab is left to run
+    // from there, so it lands where Tab from the type would have.
+    popup.close();
+    returnFocusToInput();
+  };
+
   const control = (
     // A native radio inside its own label. The browser then owns the group's
     // roving arrow-key behaviour, the checked state it reports, and the
@@ -750,6 +927,7 @@ function EntityOption({
     >
       {multiple ? (
         <input
+          ref={setInput}
           type="checkbox"
           className="peer sr-only"
           value={option.value}
@@ -759,9 +937,11 @@ function EntityOption({
           disabled={disabled}
           aria-disabled={readOnly || isUnavailable || undefined}
           onChange={change}
+          {...popupProps}
         />
       ) : (
         <input
+          ref={setInput}
           type="radio"
           className="peer sr-only"
           name={groupName}
@@ -776,6 +956,7 @@ function EntityOption({
           disabled={disabled}
           aria-disabled={readOnly || isUnavailable || undefined}
           onChange={change}
+          {...popupProps}
         />
       )}
       <span className="peer-focus-visible:outline-primary rounded-full peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4">
@@ -815,27 +996,112 @@ function EntityOption({
           {unavailable.reason}
         </span>
       )}
+      {edit !== undefined && (
+        <span id={hintId} className="sr-only">
+          {edit.hint}
+        </span>
+      )}
     </label>
   );
 
-  if (unavailable === undefined) return control;
-
+  // The same elements whether or not the type can be chosen, so that a type
+  // whose reason goes away keeps its radio, and the focus on it.
   return (
-    <Tooltip>
-      <TooltipTrigger
-        delay={200}
-        // Arrowing onto a native radio dispatches a click on it, which would
-        // otherwise close the tooltip that its focus has just opened.
-        closeOnClick={false}
-        render={<span className="inline-flex rounded-full" />}
+    <>
+      <span
+        ref={anchor}
+        className="inline-flex rounded-full"
+        {...(isUnavailable
+          ? {
+              onPointerEnter: () => popup.hover(true),
+              onPointerLeave: () => popup.hover(false),
+            }
+          : {})}
       >
         {control}
-      </TooltipTrigger>
-      <TooltipContent className="max-w-72">
-        <p className="m-0 font-semibold">{unavailable.title}</p>
-        <p className="m-0">{unavailable.reason}</p>
-      </TooltipContent>
-    </Tooltip>
+      </span>
+      {/*
+        A popover rather than a tooltip, because it can hold the button that
+        opens the type's editor. Opened and closed here rather than by a
+        trigger: the type's radio stays the control, and the popup opens on
+        hover and on focus as a tooltip would. Focus stays on the radio until
+        Tab takes it into the popup.
+      */}
+      {unavailable !== undefined && (
+        <Popover
+          open={popup.open}
+          onOpenChange={(open, event) => {
+            if (open) return;
+            if (event.reason === 'escape-key') {
+              const focusWasInside =
+                popupElement.current?.contains(document.activeElement) === true;
+              popup.close();
+              if (focusWasInside) returnFocusToInput();
+            } else if (event.reason === 'outside-press') {
+              // Arrowing onto a native radio dispatches a click on it, which
+              // is a press outside the popup that has just opened.
+              const { target } = event.event;
+              if (
+                target instanceof window.Node &&
+                anchor.current?.contains(target) === true
+              ) {
+                return;
+              }
+              popup.close();
+            }
+          }}
+        >
+          <PopoverContent
+            ref={popupElement}
+            anchor={anchor}
+            side="top"
+            spacing="sm"
+            className="max-w-72 text-sm"
+            initialFocus={false}
+            finalFocus={false}
+            onPointerEnter={() => popup.hover(true)}
+            onPointerLeave={() => popup.hover(false)}
+            onBlur={(event) => {
+              if (
+                event.relatedTarget === input.current ||
+                event.currentTarget.contains(event.relatedTarget)
+              ) {
+                return;
+              }
+              popup.setFocused(false);
+            }}
+          >
+            <PopoverTitle render={<p className="m-0 font-semibold" />}>
+              {unavailable.title}
+            </PopoverTitle>
+            <p className="m-0">{unavailable.reason}</p>
+            {edit !== undefined && (
+              <Button
+                ref={(element: HTMLButtonElement | null) => {
+                  editButton.current = element;
+                  if (element !== null && focusEditWhenDrawn.current) {
+                    focusEditWhenDrawn.current = false;
+                    // After the popup is placed, which is when it can take
+                    // focus.
+                    requestAnimationFrame(() => element.focus());
+                  }
+                }}
+                type="button"
+                variant="link"
+                className="mt-2"
+                onKeyDown={editKeyDown}
+                onClick={() => {
+                  popup.close();
+                  edit.open();
+                }}
+              >
+                {edit.label}
+              </Button>
+            )}
+          </PopoverContent>
+        </Popover>
+      )}
+    </>
   );
 }
 
@@ -1327,17 +1593,41 @@ export default function EntityTypePickerField({
     !definedOptions.some((option) => option.value === value);
 
   const edgeTraits = useEdgeTraits();
-  const unavailableOf = (typeId: string): { unavailable?: Unavailable } => {
-    if (isMissing && typeId === value) return {};
-    const reason = unavailableReason?.(typeId, codebook);
-    return reason === undefined
-      ? {}
-      : {
-          unavailable: {
-            title: intl.formatMessage(UNAVAILABLE_TITLES[entityType]),
-            reason,
-          },
-        };
+  const typeEditor = useDialogSession<CodebookEntityEditorSession>();
+  const optionInputs = useRef(new Map<string, HTMLInputElement>());
+  const editUnavailable = allowCodebookEditing && !disabled && !readOnly;
+  const unavailableOf = (
+    option: RuleEntityTypeOption,
+  ): { unavailable?: Unavailable } => {
+    if (isMissing && option.value === value) return {};
+    const reason = unavailableReason?.(option.value, codebook);
+    if (reason === undefined) return {};
+    const title = intl.formatMessage(UNAVAILABLE_TITLES[entityType]);
+    if (!editUnavailable) return { unavailable: { title, reason } };
+    return {
+      unavailable: {
+        title,
+        reason,
+        edit: {
+          label:
+            entityType === 'edge'
+              ? intl.formatMessage(UNAVAILABLE_EDIT_LABELS.edge, {
+                  edgeType: option.label,
+                })
+              : intl.formatMessage(UNAVAILABLE_EDIT_LABELS.node, {
+                  nodeType: option.label,
+                }),
+          hint: intl.formatMessage(UNAVAILABLE_EDIT_HINTS[entityType]),
+          open: () =>
+            typeEditor.openSession({
+              key: uuid(),
+              entity: entityType,
+              typeId: option.value,
+              mode: 'edit',
+            }),
+        },
+      },
+    };
   };
   const edgeTraitsOf = (typeId: string): { edgeTraits?: EdgeTraits } =>
     entityType !== 'edge' || (isMissing && typeId === value)
@@ -1423,13 +1713,31 @@ export default function EntityTypePickerField({
                 readOnly={readOnly}
                 {...describedOption(describeType, option.value, codebook)}
                 {...edgeTraitsOf(option.value)}
-                {...unavailableOf(option.value)}
+                {...unavailableOf(option)}
+                inputRef={(element) => {
+                  if (element === null) {
+                    optionInputs.current.delete(option.value);
+                  } else optionInputs.current.set(option.value, element);
+                }}
                 onSelect={() => void select(option.value)}
               />
             ))}
           </div>
         )}
       </fieldset>
+      {typeEditor.session !== null && (
+        <CodebookEntityEditorDialog
+          session={typeEditor.session}
+          onClose={typeEditor.closeSession}
+          onExitComplete={typeEditor.onSessionExited}
+          finalFocus={() =>
+            typeEditor.session === null
+              ? null
+              : (optionInputs.current.get(typeEditor.session.typeId) ?? null)
+          }
+          readOnly={readOnly}
+        />
+      )}
       {isMissing && (
         <p className="text-destructive-ink text-sm">
           {intl.formatMessage(messages.missingType)}

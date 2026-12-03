@@ -373,12 +373,12 @@ describe('the family pedigree stage editor', () => {
     expect(
       relationships.getByRole('radio', { name: 'knows' }),
     ).toHaveAccessibleDescription(
-      'Directed. Connects any two node types. This edge type is directed. Family relationships have no direction, so a Family Pedigree stage needs an undirected edge type.',
+      'Directed. Connects any two node types. This edge type is directed. Family relationships have no direction, so a Family Pedigree stage needs an undirected edge type. Press Tab to edit this edge type.',
     );
     expect(
       relationships.getByRole('radio', { name: 'colleague' }),
     ).toHaveAccessibleDescription(
-      'Undirected. Allowed connections: between person and person. Its allowed connections do not include an edge between two nodes of type family member.',
+      'Undirected. Allowed connections: between person and person. Its allowed connections do not include an edge between two nodes of type family member. Press Tab to edit this edge type.',
     );
   });
 
