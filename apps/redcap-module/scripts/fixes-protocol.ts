@@ -58,7 +58,6 @@ ego.addFormField({
 
 const person = synth.addNodeType({ name: 'Person' });
 const name = person.addVariable({ type: 'text', name: 'name' });
-const layout = person.addVariable({ type: 'layout', name: 'composer_layout' });
 person.addVariable({ type: 'location', name: 'home_tract' });
 const met = person.addVariable({
   type: 'datetime',
@@ -74,25 +73,28 @@ const metYear = person.addVariable({
 const knows = synth.addEdgeType({ name: 'Knows' });
 
 const stage = synth.addStage('NetworkComposer', {
-  subject: { entity: 'node', type: person.id },
-  quickAdd: name.id,
-  layoutVariable: layout.id,
-  nodeForm: {
-    fields: [
-      {
-        variable: met.id,
-        component: 'DatePicker',
-        label: 'Month you met',
-        parameters: { type: 'month', min: '1950-01' },
+  subject: { entity: 'node', types: [person.id] },
+  nodes: [
+    {
+      quickAdd: name.id,
+      form: {
+        fields: [
+          {
+            variable: met.id,
+            component: 'DatePicker',
+            label: 'Month you met',
+            parameters: { type: 'month', min: '1950-01' },
+          },
+          {
+            variable: metYear.id,
+            component: 'DatePicker',
+            label: 'Date you met',
+            parameters: { type: 'full' },
+          },
+        ],
       },
-      {
-        variable: metYear.id,
-        component: 'DatePicker',
-        label: 'Date you met',
-        parameters: { type: 'full' },
-      },
-    ],
-  },
+    },
+  ],
 });
 stage.addEdgeType({ type: knows.id });
 
