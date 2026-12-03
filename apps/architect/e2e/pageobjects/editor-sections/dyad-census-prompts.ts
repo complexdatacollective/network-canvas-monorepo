@@ -22,12 +22,20 @@ export const promptNodeTypes = (dialog: Locator): Locator =>
 
 /**
  * Ticks exactly the named node types in a group of node type tick boxes. A
- * disabled tick box is left alone; naming one fails the check below.
+ * disabled tick box is left alone; naming one fails the check below. The
+ * group and each named tick box must be on screen, so that a group that has
+ * not appeared yet fails here instead of ticking nothing.
  */
 export async function tickExactly(
   group: Locator,
   names: readonly string[],
 ): Promise<void> {
+  await expect(group).toBeVisible();
+  for (const name of names) {
+    await expect(
+      group.getByRole('checkbox', { name, exact: true }),
+    ).toHaveCount(1);
+  }
   const boxes = group.getByRole('checkbox');
   for (const box of await boxes.all()) {
     const name = (await box.getAttribute('aria-label')) ?? '';

@@ -91,8 +91,10 @@ test('creates a valid OneToManyDyadCensus stage from scratch', async ({
 // focal role `target`. The control is absent for an undirected type, and the
 // repeated pairs setting is absent for the directed type, because the two
 // turns of a pair ask about edges in opposite directions. The edge type
-// picker offers every edge type in the codebook. The codebook has two node
-// types, so the first prompt starts with no node types at either end.
+// picker offers every edge type in the codebook. The node types at each end
+// appear once an edge type is chosen. The codebook has two node types, so the
+// first prompt starts with none at either end, and the repeated pairs setting
+// appears only when both ends have one.
 test('saves a prompt that makes the focal node the target of a directed edge type', async ({
   architectPage,
   seed,
@@ -125,14 +127,16 @@ test('saves a prompt that makes the focal node the target of a directed edge typ
       ).toHaveCount(1);
     }
     await expect(edgeTypes.getByRole('radio')).toHaveCount(4);
-    await setNodeTypesAt(dialog, 'focal', ['person']);
-    await setNodeTypesAt(dialog, 'listed', ['person']);
+    await expect(nodeTypesAt(dialog, 'focal')).toHaveCount(0);
 
     await edgeTypes
       .getByRole('radio', { name: 'knows', exact: true })
       .locator('xpath=ancestor::label[1]')
       .click();
     await expect(focalRoleSetting(dialog)).toHaveCount(0);
+    await expect(repeatedPairsSetting(dialog)).toHaveCount(0);
+    await setNodeTypesAt(dialog, 'focal', ['person']);
+    await setNodeTypesAt(dialog, 'listed', ['person']);
     await expect(repeatedPairsSetting(dialog)).toHaveCount(1);
 
     await edgeTypes
@@ -166,7 +170,8 @@ test('saves a prompt that makes the focal node the target of a directed edge typ
 });
 
 // Each prompt names its focal and its listed node types, chosen from the
-// codebook's two node types. The first prompt starts with none.
+// codebook's two node types once the prompt has an edge type. The first
+// prompt starts with none.
 // `lives_with` connects only family members, so person is disabled at both
 // ends with the reason.
 //
@@ -199,19 +204,21 @@ test('saves the focal and listed node types of prompts with two node types', asy
   await addPrompt(editor.field('prompts'), async () => {
     await editor.fillRichText('Prompt text', 'Who does this person live with?');
     const dialog = architectPage.getByRole('dialog');
-    for (const end of ['focal', 'listed'] as const) {
-      for (const name of ['person', 'family member']) {
-        await expect(
-          nodeTypesAt(dialog, end).getByRole('checkbox', { name }),
-        ).not.toBeChecked();
-      }
-    }
+    await expect(nodeTypesAt(dialog, 'focal')).toHaveCount(0);
+    await expect(nodeTypesAt(dialog, 'listed')).toHaveCount(0);
 
     await editor
       .field('createEdge')
       .getByRole('radio', { name: 'lives_with', exact: true })
       .locator('xpath=ancestor::label[1]')
       .click();
+    for (const end of ['focal', 'listed'] as const) {
+      await expect(
+        nodeTypesAt(dialog, end).getByRole('checkbox', {
+          name: 'family member',
+        }),
+      ).not.toBeChecked();
+    }
     for (const end of ['focal', 'listed'] as const) {
       const personBox = nodeTypesAt(dialog, end).getByRole('checkbox', {
         name: 'person',

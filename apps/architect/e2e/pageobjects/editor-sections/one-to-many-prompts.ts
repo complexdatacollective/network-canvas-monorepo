@@ -7,8 +7,9 @@ import { tickExactly } from './dyad-census-prompts.js';
 // inside the prompt's row dialog. "Which end of each edge is the focal node?"
 // is a radio group shown only for a directed edge type. "Focal node types"
 // and "Listed node types" are groups of tick boxes, one for each node type in
-// the codebook; a type that cannot be used at that end is disabled. A new
-// prompt starts with the node types of the prompt before it. As in the
+// the codebook, shown only once the prompt has an edge type; a type that
+// cannot be used at that end is disabled. A new prompt starts with the node
+// types of the prompt before it. As in the
 // subject picker, each tick box and radio is `sr-only` inside the `<label>`
 // that the researcher clicks. "Repeated pairs" is a yes/no field shown only when a pair of nodes
 // can come up twice; its two answers are cards with the radio role, clicked
