@@ -1,15 +1,25 @@
 'use client';
 
 import { ChevronUp } from 'lucide-react';
-import { AnimatePresence, LayoutGroup, motion } from 'motion/react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  type Ref,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 
 import CloseButton from '@codaco/fresco-ui/CloseButton';
-import { useDropTarget } from '@codaco/fresco-ui/dnd/dnd';
-import { exitTween, reduced, springs } from '@codaco/fresco-ui/motion';
-import NodeDropAnimation from '@codaco/fresco-ui/NodeDropAnimation';
+import { useDndStore, useDropTarget } from '@codaco/fresco-ui/dnd/dnd';
+import { reduced, springs } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
+import {
+  defineToolbarChild,
+  ToolbarButton,
+} from '@codaco/fresco-ui/SegmentedToolbar';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
@@ -21,6 +31,7 @@ import {
   type DropTargetProp,
   toDropTargetOptions,
 } from './dragAndDropProps';
+import { StageChrome } from './StageChrome';
 
 type NodeDrawerProps = {
   nodes: NcNode[];
@@ -32,13 +43,11 @@ type NodeDrawerProps = {
   dragSource?: DragSourceProp;
   expanded?: boolean;
   onExpandedChange?: (expanded: boolean) => void;
-  /** When true, drawer is absolutely positioned (for Sociogram canvas overlay). Defaults to false (inline flex). */
-  floating?: boolean;
   /**
    * When provided, the drawer registers as a DnD drop target so dragged nodes
-   * can be returned to it (e.g. unplacing a placed sociogram node). Also makes
-   * the drawer manually expandable while empty, illuminates its tab during a
-   * compatible drag, and expands it when that drag reaches the tab.
+   * can be returned to it (e.g. unplacing a placed sociogram node). During a
+   * drag it accepts, the drawer's segment appears even when no one is waiting,
+   * and lights up, more strongly while the person is over it.
    */
   dropTarget?: DropTargetProp;
   /**
@@ -56,14 +65,15 @@ type NodeDrawerProps = {
    * if they are still the one selected, as on a new prompt.
    */
   selectionKey?: string;
+  /**
+   * Sizes the open drawer to the people in it rather than to a queue, as for
+   * the one person being placed, with its close button on its corner.
+   */
+  fit?: boolean;
 };
 
-// Where the drawer waits while it has no one in it: below the bottom edge.
+// Where the open drawer comes from and goes to: below the bottom edge.
 const HIDDEN_OFFSET = 120;
-// The interview theme's `rounded` and `rounded-full` radii, given as numbers
-// so the open and closed shapes morph without distorting.
-const OPEN_RADIUS = 32;
-const CLOSED_RADIUS = 28;
 // The drawer's background is read through `--drawer-bg`, so the swatches in
 // its button can separate themselves in whatever colour it currently has.
 const restingBackground = '[--drawer-bg:var(--surface)]';
@@ -72,17 +82,23 @@ const activeDropTargetBackground =
 const activeDropTargetOverBackground =
   '[--drawer-bg:color-mix(in_oklab,var(--surface)_20%,var(--accent)_80%)]';
 
+/**
+ * The people waiting to be placed. Collapsed, it is a segment of the
+ * navigation cluster that shows their colours and how many there are. Open, it
+ * replaces that segment with a row of them in the centre of the bottom row,
+ * which floats over the stage.
+ */
 export default function NodeDrawer({
   nodes,
   dragSource,
   expanded,
   onExpandedChange,
-  floating = false,
   dropTarget,
   collapsible = true,
   selectedNodeId,
   onNodeClick,
   selectionKey,
+  fit = false,
 }: NodeDrawerProps) {
   const contentFormat = useContentFormat();
   const unplacedId = useId();
@@ -96,7 +112,6 @@ export default function NodeDrawer({
 
   const hasNodes = nodes.length > 0;
   const isEmpty = !hasNodes;
-  const canExpandWhenEmpty = !!dropTarget;
 
   const { dropProps, isOver, willAccept } = useDropTarget({
     id: 'node-drawer',
@@ -106,9 +121,14 @@ export default function NodeDrawer({
     disabled: !dropTarget,
   });
 
-  // Hover expansion is temporary, so leaving the drawer restores the canvas
-  // without mutating the participant's chosen state.
-  const isExpandedEffective = isExpanded || isOver;
+  // Whether a drag the drawer takes is under way, read from the drag itself:
+  // the drop target registers only once its element is on screen, so it
+  // cannot be what brings the drawer on screen.
+  const dragType = useDndStore((state) => state.dragItem?.type);
+  const acceptsDrag =
+    !!dropTarget &&
+    dragType !== undefined &&
+    toDropTargetOptions(dropTarget).accepts.includes(dragType);
   const dropZoneId = dropTarget ? dropProps['data-zone-id'] : undefined;
 
   // Collapse when emptied, expand when nodes arrive. Whether the drawer had
@@ -199,11 +219,13 @@ export default function NodeDrawer({
     revealSelected();
   }, [revealSelected]);
 
-  // The button is on screen whenever people are waiting, and, when the drawer
-  // takes people back, during a drag it accepts, so an empty drawer slides
-  // back in to be dropped on.
-  const isShown = hasNodes || (canExpandWhenEmpty && (willAccept || isOver));
-  const isOpen = isShown && (collapsible ? isExpandedEffective : hasNodes);
+  // The segment is on screen whenever people are waiting, and, when the drawer
+  // takes people back, during a drag it accepts, so it can be dropped on. A
+  // drag does not open the drawer: opening it would move the drop target out
+  // from under the person being dragged.
+  const isShown = hasNodes || acceptsDrag;
+  // Only someone waiting can be shown in the open drawer.
+  const isOpen = hasNodes && (!collapsible || isExpanded);
 
   // A toggle unmounts the button that was pressed, so focus moves to the
   // control that replaces it.
@@ -227,180 +249,175 @@ export default function NodeDrawer({
     </span>
   );
 
+  // The drawer is a drop target wherever it is shown, collapsed or open.
+  const dropZoneProps = dropTarget
+    ? { 'ref': dropProps.ref, 'data-zone-id': dropZoneId }
+    : {};
+  const dropTargetState = {
+    'data-drop-target-valid': willAccept || undefined,
+    'data-drop-target-over': isOver || undefined,
+  };
+
+  if (!isShown) return unplacedLabel;
+
+  if (!isOpen) {
+    return (
+      <>
+        {unplacedLabel}
+        <StageChrome zone="cluster">
+          <DrawerSegment
+            key="node-drawer"
+            ref={focusOnMount('open')}
+            dropZoneProps={dropZoneProps}
+            {...dropTargetState}
+            className={cx(restingBackground, dropTargetBackground)}
+            nodes={nodes}
+            count={contentFormat.formatNumber(nodes.length)}
+            disabled={!collapsible || isEmpty}
+            aria-labelledby={`${unplacedId} ${toggleLabelId}`}
+            onClick={() => {
+              pendingFocusRef.current = 'close';
+              setIsExpanded(true);
+            }}
+          />
+        </StageChrome>
+        <span id={toggleLabelId} className="sr-only" lang="en">
+          {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
+          {'Expand drawer'}
+        </span>
+      </>
+    );
+  }
+
   return (
-    <LayoutGroup>
-      <div
-        className={cx(
-          'pointer-events-none z-10 flex justify-center pb-6',
-          floating ? 'absolute inset-x-0 bottom-0' : 'w-full shrink-0',
-        )}
-      >
-        {/* The drop zone is never transformed, so it measures where the
-            drawer sits even while the drawer is off screen. */}
-        <div
-          {...(dropTarget ? dropProps : {})}
-          data-zone-id={dropZoneId}
-          inert={!isShown}
+    <>
+      {unplacedLabel}
+      <StageChrome zone="bottomCentre">
+        <motion.div
+          key="node-drawer"
+          {...dropZoneProps}
+          {...dropTargetState}
+          initial={{ y: HIDDEN_OFFSET, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: HIDDEN_OFFSET, opacity: 0 }}
+          // The drawer is a large surface, so it arrives and leaves with the
+          // weight of the heavy spring.
+          transition={reduced(springs.heavy, reduceMotion)}
           className={cx(
-            'flex justify-center',
-            isShown && 'pointer-events-auto',
-            isOpen
-              ? 'tablet-landscape:min-w-sm tablet-landscape:w-fit w-full max-w-2xl'
-              : 'w-fit',
+            'publish-colors relative max-w-2xl min-w-0 rounded bg-(--drawer-bg) drop-shadow-xl transition-colors',
+            fit ? 'w-fit' : 'tablet-landscape:min-w-sm w-full overflow-hidden',
+            restingBackground,
+            dropTargetBackground,
           )}
         >
-          <motion.div
-            layout
-            initial={{ y: HIDDEN_OFFSET, opacity: 0 }}
-            animate={{
-              y: isShown ? 0 : HIDDEN_OFFSET,
-              opacity: isShown ? 1 : 0,
-            }}
-            transition={{
-              // The drawer is a large surface, so it opens, closes and
-              // arrives with the weight of the heavy spring.
-              layout: reduced(springs.heavy, reduceMotion),
-              // Leaving waits for the drawer to close into the button first.
-              default: reduced(
-                isShown
-                  ? springs.heavy
-                  : {
-                      ...exitTween,
-                      delay: springs.heavy.visualDuration,
-                    },
-                reduceMotion,
-              ),
-            }}
-            style={{ borderRadius: isOpen ? OPEN_RADIUS : CLOSED_RADIUS }}
-            data-drop-target-valid={willAccept || undefined}
-            data-drop-target-over={isOver || undefined}
-            className={cx(
-              'publish-colors relative overflow-hidden bg-(--drawer-bg) drop-shadow-xl transition-colors',
-              restingBackground,
-              dropTargetBackground,
-              isOpen && 'w-full',
+          <ScrollArea
+            ref={viewportRef}
+            orientation="horizontal"
+            fade
+            remeasureKey={remeasureKey}
+            viewportClassName={cx(
+              'flex items-center gap-4 p-4',
+              collapsible && !fit && 'pe-14',
             )}
           >
-            {unplacedLabel}
-            <AnimatePresence initial={false} mode="popLayout">
-              {isOpen ? (
-                <motion.div
-                  key="open"
-                  layout
-                  className="relative"
-                  initial={{ opacity: 0 }}
-                  animate={{
-                    opacity: 1,
-                    transition: reduced(
-                      { duration: 0.15, delay: 0.12 },
-                      reduceMotion,
-                    ),
-                  }}
-                  exit={{
-                    opacity: 0,
-                    transition: reduced({ duration: 0.1 }, reduceMotion),
-                  }}
-                >
-                  <ScrollArea
-                    ref={viewportRef}
-                    orientation="horizontal"
-                    fade
-                    remeasureKey={remeasureKey}
-                    viewportClassName={cx(
-                      'flex items-center gap-4 p-4',
-                      collapsible && 'pe-14',
-                    )}
-                  >
-                    {isEmpty ? (
-                      // Matches the height of a drawer node so the empty
-                      // drawer opens to a full row.
-                      <div className="flex min-h-24 w-full items-center justify-center px-8 text-sm opacity-70">
-                        <NodeDropAnimation />
-                        <span className="sr-only" lang="en">
-                          {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
-                          {'Drop here to remove'}
-                        </span>
-                      </div>
-                    ) : (
-                      <AnimatePresence>
-                        {nodes.map((node) => (
-                          <DrawerNode
-                            key={node[entityPrimaryKeyProperty]}
-                            node={node}
-                            dragSource={dragSource}
-                            onLayoutAnimationComplete={
-                              handleLayoutAnimationComplete
-                            }
-                            onClick={onNodeClick}
-                            selected={
-                              selectedNodeId !== undefined &&
-                              node[entityPrimaryKeyProperty] === selectedNodeId
-                            }
-                          />
-                        ))}
-                      </AnimatePresence>
-                    )}
-                  </ScrollArea>
-                  {collapsible ? (
-                    <CloseButton
-                      ref={focusOnMount('close')}
-                      size="sm"
-                      aria-labelledby={`${unplacedId} ${closeLabelId}`}
-                      className="absolute inset-e-2 top-2"
-                      aria-expanded
-                      onClick={() => {
-                        pendingFocusRef.current = 'open';
-                        setIsExpanded(false);
-                      }}
-                    />
-                  ) : null}
-                  <span id={closeLabelId} className="sr-only" lang="en">
-                    {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
-                    {'Collapse drawer'}
-                  </span>
-                </motion.div>
-              ) : (
-                <motion.button
-                  key="closed"
-                  ref={focusOnMount('open')}
-                  layout
-                  type="button"
-                  initial={{ opacity: 0 }}
-                  animate={{
-                    opacity: 1,
-                    transition: reduced(
-                      { duration: 0.15, delay: 0.12 },
-                      reduceMotion,
-                    ),
-                  }}
-                  exit={{
-                    opacity: 0,
-                    transition: reduced({ duration: 0.1 }, reduceMotion),
-                  }}
-                  onClick={() => {
-                    pendingFocusRef.current = 'close';
-                    setIsExpanded(true);
-                  }}
-                  disabled={!collapsible || isEmpty}
-                  className="focusable flex h-14 min-w-32 items-center justify-center gap-3 ps-3 pe-4"
-                  aria-labelledby={`${unplacedId} ${toggleLabelId}`}
-                  aria-expanded={false}
-                >
-                  <DrawerSwatches nodes={nodes} />
-                  <span aria-hidden className="text-lg font-extrabold">
-                    {contentFormat.formatNumber(nodes.length)}
-                  </span>
-                  <ChevronUp className="size-7" aria-hidden />
-                  <span id={toggleLabelId} className="sr-only" lang="en">
-                    {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
-                    {'Expand drawer'}
-                  </span>
-                </motion.button>
-              )}
+            <AnimatePresence>
+              {nodes.map((node) => (
+                <DrawerNode
+                  key={node[entityPrimaryKeyProperty]}
+                  node={node}
+                  dragSource={dragSource}
+                  onLayoutAnimationComplete={handleLayoutAnimationComplete}
+                  onClick={onNodeClick}
+                  selected={
+                    selectedNodeId !== undefined &&
+                    node[entityPrimaryKeyProperty] === selectedNodeId
+                  }
+                />
+              ))}
             </AnimatePresence>
-          </motion.div>
-        </div>
-      </div>
-    </LayoutGroup>
+          </ScrollArea>
+          {collapsible && (
+            <CloseButton
+              ref={focusOnMount('close')}
+              size="sm"
+              aria-labelledby={`${unplacedId} ${closeLabelId}`}
+              className={cx(
+                'absolute',
+                fit ? '-inset-e-3 -top-3' : 'inset-e-2 top-2',
+              )}
+              aria-expanded
+              onClick={() => {
+                pendingFocusRef.current = 'open';
+                setIsExpanded(false);
+              }}
+            />
+          )}
+          <span id={closeLabelId} className="sr-only" lang="en">
+            {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
+            {'Collapse drawer'}
+          </span>
+        </motion.div>
+      </StageChrome>
+    </>
   );
 }
+
+type DrawerSegmentProps = {
+  'ref'?: Ref<HTMLButtonElement>;
+  'nodes': NcNode[];
+  'count': string;
+  'dropZoneProps': {
+    'ref'?: Ref<HTMLButtonElement>;
+    'data-zone-id'?: string;
+  };
+  'className'?: string;
+  'disabled': boolean;
+  'onClick': () => void;
+  'aria-labelledby': string;
+  'data-drop-target-valid'?: true;
+  'data-drop-target-over'?: true;
+};
+
+/**
+ * The collapsed drawer, as a segment of the navigation cluster: the colours of
+ * the people waiting, how many there are, and an arrow that opens it.
+ */
+const DrawerSegment = defineToolbarChild(function DrawerSegment({
+  ref,
+  nodes,
+  count,
+  dropZoneProps,
+  className,
+  ...props
+}: DrawerSegmentProps) {
+  // The button is both the toolbar's control and the drawer's drop zone.
+  const dropRef = dropZoneProps.ref;
+  const setButton = useCallback(
+    (element: HTMLButtonElement | null) => {
+      for (const target of [ref, dropRef]) {
+        if (typeof target === 'function') target(element);
+        else if (target) target.current = element;
+      }
+    },
+    [ref, dropRef],
+  );
+
+  return (
+    <ToolbarButton
+      ref={setButton}
+      {...props}
+      data-zone-id={dropZoneProps['data-zone-id']}
+      aria-expanded={false}
+      className={cx(
+        'publish-colors gap-3 bg-(--drawer-bg) ps-3 pe-4 transition-colors',
+        className,
+      )}
+    >
+      <DrawerSwatches nodes={nodes} />
+      <span aria-hidden className="text-lg font-extrabold">
+        {count}
+      </span>
+      <ChevronUp className="size-6" aria-hidden />
+    </ToolbarButton>
+  );
+});

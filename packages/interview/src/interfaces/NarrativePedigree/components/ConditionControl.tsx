@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { Ref } from 'react';
 
 import {
@@ -31,8 +31,12 @@ type ConditionControlProps = {
   onSelect: (id: string | null) => void;
   /** Classes for the toolbar button. */
   className?: string;
+  /** The language of the button's text, when it differs from its toolbar's. */
+  lang?: string;
   /** Forwarded to the toolbar button. */
   ref?: Ref<HTMLButtonElement>;
+  /** Where the menu opens: above the button, or below it at the top. */
+  side?: 'top' | 'bottom';
 };
 
 // Radio values: the choice of no condition, and each condition by its id
@@ -51,7 +55,8 @@ function ColourDot({ color }: { color: string }) {
 }
 
 /**
- * The condition the pedigree shows, in the canvas's toolbar. Its button
+ * The condition the pedigree shows, in the navigation cluster, or at the top
+ * centre in portrait, where the cluster has no room for it. Its button
  * shows the chosen condition beside its colour; it opens a menu of every
  * condition as radio items, and choosing one applies at once and closes the
  * menu.
@@ -62,7 +67,9 @@ function ConditionControl({
   selectedDiseaseId,
   onSelect,
   className,
+  lang,
   ref,
+  side = 'top',
 }: ConditionControlProps) {
   const selected =
     selectedDiseaseId === null
@@ -76,6 +83,7 @@ function ConditionControl({
         <ToolbarButton
           data-testid="narrative-pedigree-condition"
           className={className}
+          lang={lang}
         >
           <span className="flex min-w-0 items-center gap-2">
             {selected && <ColourDot color={selected.color} />}
@@ -84,13 +92,17 @@ function ConditionControl({
             <span className="max-w-48 min-w-0 truncate">
               {selected?.label ?? words.selectCondition}
             </span>
-            <ChevronUp aria-hidden className="size-4 shrink-0" />
+            {side === 'top' ? (
+              <ChevronUp aria-hidden className="size-4 shrink-0" />
+            ) : (
+              <ChevronDown aria-hidden className="size-4 shrink-0" />
+            )}
           </span>
         </ToolbarButton>
       }
       contentProps={{
-        side: 'top',
-        // A long list scrolls within the space above the toolbar.
+        side,
+        // A long list scrolls within the space beside the toolbar.
         className:
           'flex max-h-(--available-height) max-w-[calc(100vw-2rem)] flex-col',
       }}

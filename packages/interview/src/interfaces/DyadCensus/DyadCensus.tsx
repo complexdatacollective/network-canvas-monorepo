@@ -8,8 +8,6 @@ import { AppMessage } from '@codaco/app-i18n/react';
 import BooleanField from '@codaco/fresco-ui/form/fields/Boolean';
 import { messages as validationMessages } from '@codaco/fresco-ui/form/validation/functions';
 import { useShouldSkipAnimations } from '@codaco/fresco-ui/hooks/useSafeAnimate';
-import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
-import { springs } from '@codaco/fresco-ui/motion';
 import {
   type DyadCensusMetadataItem,
   entityAttributesProperty,
@@ -17,7 +15,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { useTrack } from '../../analytics/useTrack';
-import Pair from '../../components/Pair';
+import Pair, { PairCard } from '../../components/Pair';
 import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
@@ -48,16 +46,6 @@ import {
   isDyadCensusMetadata,
   matchEntry,
 } from './helpers';
-
-const choiceVariants = {
-  initial: { opacity: 0, translateY: '120%' },
-  animate: {
-    opacity: 1,
-    translateY: '0%',
-    transition: { ...springs.pop, delay: 0.15 },
-  },
-  exit: { opacity: 0, translateY: '120%' },
-};
 
 type DyadCensusProps = StageProps<'DyadCensus'>;
 
@@ -313,7 +301,7 @@ export default function DyadCensus(props: DyadCensusProps) {
     // The pair on screen is who the prompts can name: the first and second
     // person, as the pair shows them.
     <DynamicValueEntity {...pairOnScreen.values}>
-      <div className="interface">
+      <div className="interface pt-(--interview-top-row) pb-(--interview-bottom-row)">
         {hasPairs && (
           <motion.div
             variants={{
@@ -324,9 +312,10 @@ export default function DyadCensus(props: DyadCensusProps) {
             initial="initial"
             exit="exit"
             animate="animate"
-            className="flex w-full flex-1 flex-col items-center"
+            className="flex min-h-0 w-full flex-1 flex-col items-center"
           >
-            <motion.div className="flex w-full grow flex-col items-center justify-center">
+            <Prompts id={promptLabelId} />
+            <PairCard>
               <AnimatePresence
                 mode="wait"
                 custom={isForwards}
@@ -343,15 +332,6 @@ export default function DyadCensus(props: DyadCensusProps) {
                   labelId={pairLabelId}
                 />
               </AnimatePresence>
-            </motion.div>
-            <MotionSurface
-              noContainer
-              className="flex size-fit shrink-0 grow-0 flex-col items-center justify-center gap-4"
-              variants={choiceVariants}
-              initial="initial"
-              animate="animate"
-            >
-              <Prompts id={promptLabelId} />
               <AnimatePresence mode="wait">
                 <motion.div
                   key={`${promptIndex}_${pairIndex}_choice`}
@@ -367,7 +347,7 @@ export default function DyadCensus(props: DyadCensusProps) {
                   />
                 </motion.div>
               </AnimatePresence>
-            </MotionSurface>
+            </PairCard>
           </motion.div>
         )}
       </div>

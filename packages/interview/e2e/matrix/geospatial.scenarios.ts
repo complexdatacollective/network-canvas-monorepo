@@ -177,8 +177,16 @@ function buildCoreClickScenario(): ScenarioDefinition {
       await expect(
         page.getByText('Where does this person currently live?'),
       ).toBeVisible();
-      // Non-collapsible prompt: no toggle chevron ever renders.
-      await expect(page.getByTestId('prompts-toggle')).toHaveCount(0);
+      // The prompt card can be minimised. The answer that the person lives
+      // outside the areas on the map is a map tool, and the person being
+      // placed is on a card in the bottom row that collapses.
+      await expect(page.getByTestId('prompts-toggle')).toHaveCount(1);
+      await expect(
+        page.getByTestId('outside-selectable-areas-button'),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: /Collapse drawer/ }),
+      ).toBeVisible();
       // Author-only fields are never rendered to the participant.
       await expect(
         page.getByText('Home location capture (internal)'),
@@ -922,26 +930,31 @@ function buildSearchFlowScenario(): ScenarioDefinition {
       );
 
       // Tabbing PAST the panel closes it and leaves focus where the browser
-      // sent it. #1394: restoring focus from that close — the document
-      // `focusout` path — wins over the browser's pending move in chromium,
-      // which would bounce Tab backwards onto the toggle and wipe the query.
+      // sent it: on past the map toolbar, whose other controls are reached
+      // with the arrow keys. #1394: restoring focus from that close wins over
+      // the browser's pending move in chromium, which would bounce Tab
+      // backwards onto the toggle and wipe the query.
       await stage.geospatial.searchInput.focus();
       await page.keyboard.press('Tab');
       await expect(stage.geospatial.getSuggestions().first()).toBeFocused();
       await page.keyboard.press('Tab');
-      await expect(stage.geospatial.zoomInButton).toBeFocused();
+      await expect(stage.geospatial.searchInput).not.toBeVisible();
       expect(await stage.geospatial.isSearchOpen()).toBe(false);
+      await expect(stage.geospatial.searchToggle).not.toBeFocused();
+      await expect(
+        page.getByTestId('map-toolbar').locator(':focus'),
+      ).toHaveCount(0);
 
       // The filed keyboard route: ArrowDown onto the suggestion, Enter to
-      // choose it. Focus returns to "Search location", so the next Tab resumes
-      // from the toggle and reaches Zoom in in sequence — rather than resuming
-      // where the removed option used to sit and skipping the toggle entirely.
+      // choose it. Focus returns to "Search location", so the toolbar's arrow
+      // keys carry on from the toggle to Zoom in — rather than focus resuming
+      // where the removed option used to sit.
       await stage.geospatial.search('Sidetrack');
       await stage.geospatial.searchInput.press('ArrowDown');
       await expect(stage.geospatial.getSuggestions().first()).toBeFocused();
       await page.keyboard.press('Enter');
       await expect(stage.geospatial.searchToggle).toBeFocused();
-      await page.keyboard.press('Tab');
+      await page.keyboard.press('ArrowRight');
       await expect(stage.geospatial.zoomInButton).toBeFocused();
 
       // Selecting a suggestion flies the camera to FLY_TO_ZOOM (14) but never

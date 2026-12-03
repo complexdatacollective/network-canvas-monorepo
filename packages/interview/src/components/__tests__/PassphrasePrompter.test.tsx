@@ -10,7 +10,6 @@ import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { SegmentedToolbar } from '@codaco/fresco-ui/SegmentedToolbar';
 import type { NcNode } from '@codaco/shared-consts';
 
 import { testId } from '../../__tests__/testIds';
@@ -23,7 +22,8 @@ import {
 import { unlockEncryption } from '../../interfaces/Anonymisation/unlockEncryption';
 import { setShowPassphrasePrompter } from '../../store/modules/ui';
 import type { StageProps } from '../../types';
-import PassphrasePrompter, {
+import {
+  PassphraseKeyButton,
   usePassphrasePrompter,
 } from '../PassphrasePrompter';
 
@@ -43,20 +43,13 @@ afterEach(() => {
 
 type Stages = InterviewPayload['protocol']['stages'];
 
-// As the navigation composes them: the button in a toolbar, and the dialog
-// outside it.
+// As the navigation composes them once the banner is dismissed: the key
+// button beside Exit, and the dialog.
 function Prompter() {
   const passphrase = usePassphrasePrompter();
   return (
     <>
-      <SegmentedToolbar aria-label="Interview controls">
-        {passphrase.shown && (
-          <PassphrasePrompter
-            onOpen={passphrase.open}
-            descriptionId={passphrase.descriptionId}
-          />
-        )}
-      </SegmentedToolbar>
+      {passphrase.shown && <PassphraseKeyButton prompter={passphrase} />}
       {passphrase.overlay}
     </>
   );

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
-import { expect, userEvent, waitFor } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SuperJSON } from 'superjson';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
@@ -498,60 +498,98 @@ const buildAllPlaced = () => {
 export const UnplaceNodes: Story = {
   render: () => <SociogramStoryWrapper buildFn={buildAllPlaced} />,
   play: async ({ canvasElement }) => {
-    const drawerButton = () =>
-      canvasElement.querySelector<HTMLButtonElement>(
-        '[data-zone-id="node-drawer"] button',
+    const canvas = within(canvasElement);
+    const node = await waitFor(() => {
+      const placed = canvasElement.querySelector<HTMLButtonElement>(
+        '[data-zone-id="sociogram-canvas"] button[aria-label]',
       );
-
-    await waitFor(() => {
-      const zone = canvasElement.querySelector('[data-zone-id="node-drawer"]');
-      expect(zone).not.toBeNull();
-      expect(zone).toHaveAttribute('inert');
-      expect(drawerButton()).toBeDisabled();
+      expect(placed).not.toBeNull();
+      return placed!;
     });
+    // With everyone placed, the drawer is a count for screen readers alone.
+    await expect(canvas.getByText('0 unplaced')).toBeInTheDocument();
+    await expect(
+      canvasElement.querySelector('[data-zone-id="node-drawer"]'),
+    ).toBeNull();
 
-    const node = canvasElement.querySelector<HTMLButtonElement>(
-      '[data-zone-id="sociogram-canvas"] button[aria-label]',
-    );
-    expect(node).not.toBeNull();
-    node!.focus();
+    node.focus();
     await userEvent.keyboard('{Delete}');
 
-    await waitFor(() => {
-      const zone = canvasElement.querySelector('[data-zone-id="node-drawer"]');
-      expect(zone).not.toHaveAttribute('inert');
-      expect(zone?.textContent).toContain('1 unplaced');
-    });
+    // The person is back in the drawer, which opens in the bottom row.
+    await canvas.findByRole('button', { name: /1 unplaced collapse drawer/i });
   },
 };
 
-// The floating prompt panel collapses behind its chevron tab so the prompt
-// text can be moved out of the way of the canvas.
+/**
+ * Collapsed, the drawer is a segment at the start of the navigation cluster.
+ * Open, it replaces that segment with a row of the people waiting, centred in
+ * the bottom row and floating over the canvas.
+ */
+export const DrawerInTheNavigation: Story = {
+  render: () => <SociogramStoryWrapper buildFn={buildWithUnplacedNodes} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const collapse = await canvas.findByRole('button', {
+      name: /3 unplaced collapse drawer/i,
+    });
+    const open = canvasElement.querySelector('div[data-zone-id="node-drawer"]');
+    if (!open) throw new Error('The open drawer is not rendered.');
+    // Centred on the whole screen, as the bottom row's one centred item.
+    await waitFor(() => {
+      const rect = open.getBoundingClientRect();
+      const { clientWidth } = canvasElement.ownerDocument.documentElement;
+      expect(
+        Math.abs(rect.left + rect.width / 2 - clientWidth / 2),
+      ).toBeLessThan(2);
+    });
+
+    await userEvent.click(collapse);
+    const segment = await within(
+      canvas.getByRole('group', { name: 'Screen controls' }),
+    ).findByRole('button', { name: /3 unplaced expand drawer/i });
+    await waitFor(() => expect(segment).toHaveFocus());
+    await expect(
+      canvasElement.querySelector('div[data-zone-id="node-drawer"]'),
+    ).toBeNull();
+
+    await userEvent.click(segment);
+    await waitFor(() =>
+      expect(
+        canvas.getByRole('button', { name: /3 unplaced collapse drawer/i }),
+      ).toHaveFocus(),
+    );
+  },
+};
+
+/**
+ * The prompt card minimises to a large button at the top end, and that
+ * button restores it. Minimised, the prompt is not on the page.
+ */
 export const CollapsiblePromptPanel: Story = {
   render: () => <SociogramStoryWrapper buildFn={buildDefault} />,
   play: async ({ canvasElement }) => {
-    const toggle = await waitFor(() => {
-      const el = canvasElement.querySelector<HTMLButtonElement>(
-        '[data-testid="prompts-toggle"]',
-      );
-      expect(el).not.toBeNull();
-      return el!;
+    const canvas = within(canvasElement);
+    const hide = await canvas.findByRole('button', {
+      name: 'Hide instructions',
     });
-    const content = canvasElement.querySelector<HTMLElement>(
-      `[id="${toggle.getAttribute('aria-controls')}"]`,
-    );
-    expect(content).not.toBeNull();
+    await expect(hide).toHaveAttribute('aria-expanded', 'true');
+    const contentId = hide.getAttribute('aria-controls');
+    const content = () =>
+      contentId ? canvasElement.ownerDocument.getElementById(contentId) : null;
+    await expect(content()).not.toBeNull();
 
-    await userEvent.click(toggle);
-    await waitFor(() => {
-      expect(toggle.getAttribute('aria-expanded')).toBe('false');
-      expect(content!.getBoundingClientRect().height).toBe(0);
+    await userEvent.click(hide);
+    const show = await canvas.findByRole('button', {
+      name: 'Show instructions',
     });
+    await expect(show).toHaveAttribute('aria-expanded', 'false');
+    await expect(show).toHaveAttribute('aria-controls', contentId);
+    await waitFor(() => expect(content()).toBeNull());
 
-    await userEvent.click(toggle);
-    await waitFor(() => {
-      expect(toggle.getAttribute('aria-expanded')).toBe('true');
-      expect(content!.getBoundingClientRect().height).toBeGreaterThan(0);
-    });
+    await userEvent.click(show);
+    await waitFor(() => expect(content()).not.toBeNull());
+    await expect(
+      canvas.getByRole('button', { name: 'Hide instructions' }),
+    ).toHaveAttribute('aria-expanded', 'true');
   },
 };

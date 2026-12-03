@@ -2,10 +2,19 @@
 
 import type { Action } from '@reduxjs/toolkit';
 import { skipToken, useQuery } from '@tanstack/react-query';
-import { LocateFixed, X, ZoomIn, ZoomOut } from 'lucide-react';
-import { AnimatePresence, motion, type Variants } from 'motion/react';
 import {
+  LocateFixed,
+  MapPinOff,
+  Search,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
+import { motion, type Variants } from 'motion/react';
+import {
+  type ComponentProps,
   lazy,
+  type Ref,
   Suspense,
   useCallback,
   useEffect,
@@ -17,20 +26,26 @@ import { useDispatch } from 'react-redux';
 import type { ThunkDispatch } from 'redux-thunk';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Button, IconButton } from '@codaco/fresco-ui/Button';
-import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
+import { IconButton } from '@codaco/fresco-ui/Button';
+import {
+  defineToolbarChild,
+  SegmentedToolbar,
+  ToolbarIconButton,
+  ToolbarSeparator,
+} from '@codaco/fresco-ui/SegmentedToolbar';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
 } from '@codaco/shared-consts';
 
 import { useTrack } from '../../analytics/useTrack';
-import Node from '../../components/ConnectedNode';
+import NodeDrawer from '../../components/NodeDrawer';
+import PromptCard from '../../components/PromptCard';
 import { usePrompts } from '../../components/Prompts/usePrompts';
+import { StageChrome, useStageToolbarZone } from '../../components/StageChrome';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { useContractFlags } from '../../contract/context';
 import { DynamicValueEntity } from '../../dynamicValues/DynamicValueScope';
-import { useValuesUntilExit } from '../../dynamicValues/useValuesUntilExit';
 import { writeFailureMessage } from '../../forms/writeSubmissionResult';
 import { useAssetUrl } from '../../hooks/useAssetUrl';
 import useBeforeNext from '../../hooks/useBeforeNext';
@@ -55,7 +70,6 @@ import { useNodeLabel } from '../Anonymisation/useNodeLabel';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
 import { useProtectedFormValues } from '../Anonymisation/useProtectedFormValues';
 import { interfaceMessages } from '../messages';
-import CollapsablePrompts from '../Sociogram/CollapsablePrompts';
 import { isMapboxStubBrowser } from './isMapboxStubBrowser';
 import { useMapbox } from './useMapbox';
 
@@ -68,6 +82,42 @@ const GeospatialSearch = lazy(() => import('./GeospatialSearch'));
 // Lazy import keeps the stub out of production bundles. The stub is only
 // reachable when isE2E && isMapboxStubBrowser() — gated at the JSX level.
 const GeospatialStubSearch = lazy(() => import('./GeospatialStubSearch'));
+
+type MapSearchProps = ComponentProps<typeof GeospatialSearch> & {
+  ref?: Ref<HTMLButtonElement>;
+  useStub: boolean;
+};
+
+/**
+ * The search, loaded when it is first shown, as a button in the map's
+ * toolbar. Until it has loaded, the toolbar holds the button in its place,
+ * unavailable.
+ */
+const MapSearch = defineToolbarChild(function MapSearch({
+  ref,
+  useStub,
+  ...props
+}: MapSearchProps) {
+  return (
+    <Suspense
+      fallback={
+        <ToolbarIconButton
+          ref={ref}
+          icon={<Search />}
+          aria-label="Search location"
+          disabled
+          tooltip={false}
+        />
+      }
+    >
+      {useStub ? (
+        <GeospatialStubSearch ref={ref} />
+      ) : (
+        <GeospatialSearch ref={ref} {...props} />
+      )}
+    </Suspense>
+  );
+});
 
 const STUB_ZOOM_STEP = 1;
 
@@ -83,29 +133,6 @@ const fadeVariants: Variants = {
     opacity: 0,
     transition: { duration: 0.5, when: 'beforeChildren' },
   },
-};
-
-const nodeAnimationVariants: Variants = {
-  initial: (navDirection: Direction) => ({
-    opacity: 0,
-    y: navDirection === 'backwards' ? '-20%' : '20%',
-  }),
-  animate: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      ease: 'easeInOut',
-      duration: 0.4,
-    },
-  },
-  exit: (navDirection: Direction) => ({
-    opacity: 0,
-    y: navDirection === 'backwards' ? '20%' : '-20%',
-    transition: {
-      ease: 'easeInOut',
-      duration: 0.4,
-    },
-  }),
 };
 
 function isUnknownRecord(value: unknown): value is Record<string, unknown> {
@@ -146,9 +173,9 @@ export default function GeospatialInterface({
   const { isE2E } = useContractFlags();
   const useStub = isE2E && isMapboxStubBrowser();
   const mapUnavailable = intl.formatMessage(interfaceMessages.mapUnavailable);
-  const { text: outsideAreasLabel } = useLocalizedString(
-    useStageWording(stage).text('outsideAreasLabel'),
-  );
+  const toolbarZone = useStageToolbarZone();
+  const { text: outsideAreasLabel, locale: outsideAreasLocale } =
+    useLocalizedString(useStageWording(stage).text('outsideAreasLabel'));
 
   const [navState, setNavState] = useState<{
     activeIndex: number;
@@ -462,17 +489,8 @@ export default function GeospatialInterface({
     stageNodes,
   ]);
 
-  // The prompt keeps naming the node that is leaving until it has gone.
   const placing = stageNodes[navState.activeIndex];
   const placingLabel = useNodeLabel(placing);
-  const placingOnScreen = useValuesUntilExit(
-    placing?.[entityPrimaryKeyProperty],
-    {
-      attributes: { node: placing?.[entityAttributesProperty] },
-      labels: { node: placingLabel },
-      ids: { node: placing?.[entityPrimaryKeyProperty] },
-    },
-  );
 
   return (
     <div className="relative flex size-full flex-col" ref={dragSafeRef}>
@@ -537,12 +555,19 @@ export default function GeospatialInterface({
           </div>
         )}
 
-        {mapOptions.allowSearch && (
-          <Suspense fallback={null}>
-            {useStub ? (
-              <GeospatialStubSearch className="absolute inset-s-4 top-4 z-20" />
-            ) : (
-              <GeospatialSearch
+        {/* Search, zoom and the answer that the person lives outside the
+            areas on the map are the map's tools. */}
+        <StageChrome zone={toolbarZone}>
+          <SegmentedToolbar
+            aria-label="Map controls"
+            lang="en"
+            size="lg"
+            data-testid="map-toolbar"
+          >
+            {mapOptions.allowSearch && (
+              <MapSearch
+                key="search"
+                useStub={useStub}
                 accessToken={accessToken}
                 map={map}
                 proximity={mapOptions.center}
@@ -554,105 +579,69 @@ export default function GeospatialInterface({
                     node_id: node[entityPrimaryKeyProperty],
                   });
                 }}
-                className="absolute inset-s-4 top-4 z-20"
               />
             )}
-          </Suspense>
-        )}
-
-        {/* Map toolbar - zoom controls */}
-        <MotionSurface
-          noContainer
-          spacing="none"
-          shadow="none"
-          className="bg-surface/80 absolute inset-e-4 bottom-4 z-5 flex flex-col gap-2 rounded-xl p-2 shadow-2xl backdrop-blur-md"
-          data-testid="map-toolbar"
-          variants={{
-            initial: {
-              opacity: 0,
-              x: '100%',
-            },
-            animate: {
-              opacity: 1,
-              x: 0,
-            },
-          }}
-        >
-          <IconButton
-            size="lg"
-            onClick={onZoomIn}
-            icon={<ZoomIn />}
-            aria-label="Zoom in"
-            lang="en"
-            data-testid="map-zoom-in"
-          />
-          <IconButton
-            size="lg"
-            onClick={onZoomOut}
-            icon={<ZoomOut />}
-            aria-label="Zoom out"
-            lang="en"
-            data-testid="map-zoom-out"
-          />
-          <IconButton
-            size="lg"
-            onClick={onRecenter}
-            icon={<LocateFixed />}
-            aria-label="Recenter Map"
-            lang="en"
-            data-testid="map-recenter"
-          />
-        </MotionSurface>
-
-        {/* The prompt is the participant's core task on this stage, so it is
-            not collapsible. It asks about the node being placed, so it can
-            name it, and like a census with no pairs it is not shown when
-            there is nobody to place (a stage reached directly, such as a
-            preview of it). */}
-        {stageNodes.length > 0 && (
-          <DynamicValueEntity {...placingOnScreen.values}>
-            <CollapsablePrompts
-              dragConstraints={dragSafeRef}
-              collapsible={false}
-            >
-              <AnimatePresence
-                mode="wait"
-                onExitComplete={placingOnScreen.onExitComplete}
-              >
-                <motion.div
-                  key={
-                    stageNodes[navState.activeIndex]?.[entityPrimaryKeyProperty]
-                  }
-                  variants={nodeAnimationVariants}
-                  custom={navState.direction}
-                  initial="initial"
-                  animate="animate"
-                  exit="exit"
-                >
-                  {stageNodes[navState.activeIndex] && (
-                    <Node
-                      size="sm"
-                      nodeId={
-                        stageNodes[navState.activeIndex]![
-                          entityPrimaryKeyProperty
-                        ]
-                      }
-                      type={stageNodes[navState.activeIndex]!.type}
-                    />
-                  )}
-                </motion.div>
-              </AnimatePresence>
-              <Button
-                size="sm"
-                color="primary"
+            {mapOptions.allowSearch && (
+              <ToolbarSeparator key="search-separator" />
+            )}
+            <ToolbarIconButton
+              onClick={onZoomIn}
+              icon={<ZoomIn />}
+              aria-label="Zoom in"
+              tooltip={false}
+              data-testid="map-zoom-in"
+            />
+            <ToolbarIconButton
+              onClick={onZoomOut}
+              icon={<ZoomOut />}
+              aria-label="Zoom out"
+              tooltip={false}
+              data-testid="map-zoom-out"
+            />
+            <ToolbarIconButton
+              onClick={onRecenter}
+              icon={<LocateFixed />}
+              aria-label="Recenter Map"
+              tooltip={false}
+              data-testid="map-recenter"
+            />
+            {stageNodes.length > 0 && (
+              <ToolbarSeparator key="outside-separator" />
+            )}
+            {stageNodes.length > 0 && (
+              <ToolbarIconButton
+                key="outside"
                 onClick={handleOutsideSelectableAreas}
                 disabled={initialSelectionValue === 'outside-selectable-areas'}
+                icon={<MapPinOff />}
+                aria-label={outsideAreasLabel}
+                lang={outsideAreasLocale}
                 data-testid="outside-selectable-areas-button"
-              >
-                {outsideAreasLabel}
-              </Button>
-            </CollapsablePrompts>
+              />
+            )}
+          </SegmentedToolbar>
+        </StageChrome>
+
+        {/* Like a census with no pairs, the prompt is not shown when there
+            is nobody to place (a stage reached directly, such as a preview of
+            it). It asks about the person being placed, so it can name them. */}
+        {stageNodes.length > 0 && (
+          <DynamicValueEntity
+            attributes={{ node: placing?.[entityAttributesProperty] }}
+            labels={{ node: placingLabel }}
+            ids={{ node: placing?.[entityPrimaryKeyProperty] }}
+          >
+            <PromptCard dragConstraints={dragSafeRef} />
           </DynamicValueEntity>
+        )}
+        {/* The person being placed is on a card in the bottom row that
+            collapses into the navigation, as a bin stage's drawer does. */}
+        {placing && (
+          <NodeDrawer
+            nodes={[placing]}
+            selectedNodeId={placing[entityPrimaryKeyProperty]}
+            fit
+          />
         )}
       </motion.div>
     </div>

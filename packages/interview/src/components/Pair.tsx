@@ -1,8 +1,10 @@
 'use client';
 
 import { motion } from 'motion/react';
+import type { ReactNode } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
 import { springs } from '@codaco/fresco-ui/motion';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { EdgeColor } from '@codaco/protocol-validation';
@@ -34,6 +36,38 @@ const pairVariants = {
     },
   }),
 };
+
+const cardVariants = {
+  initial: { opacity: 0, y: '10%' },
+  animate: {
+    opacity: 1,
+    y: '0%',
+    transition: { ...springs.pop, delay: 0.15 },
+  },
+};
+
+/**
+ * The card for a census question about a pair: the two people, the
+ * connection between them and the answers below them. It grows with the
+ * answers, and stays in place as the pairs change inside it.
+ */
+export function PairCard({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-0 w-full flex-1 items-center justify-center">
+      <MotionSurface
+        noContainer
+        spacing="lg"
+        shadow="lg"
+        className="flex max-w-4xl flex-col items-center gap-8"
+        variants={cardVariants}
+        initial="initial"
+        animate="animate"
+      >
+        {children}
+      </MotionSurface>
+    </div>
+  );
+}
 
 const edgeVariants = {
   hideEdge: { backgroundPosition: 'right bottom' },
@@ -73,7 +107,7 @@ export default function Pair({
       initial="initial"
       animate="animate"
       exit="exit"
-      className="flex w-md items-center"
+      className="flex w-md max-w-full items-center"
     >
       {labelId && (
         <span id={labelId} className="sr-only">

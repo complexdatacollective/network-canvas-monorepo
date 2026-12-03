@@ -30,6 +30,7 @@ import { InterviewI18nProvider } from '../../../i18n/InterviewI18nProvider';
 import protocol from '../../../store/modules/protocol';
 import session from '../../../store/modules/session';
 import ui from '../../../store/modules/ui';
+import { StandaloneStageChrome } from '../../../storybook-support/StandaloneStageChrome';
 import type { StageProps } from '../../../types';
 import {
   suppliedInterfaceText,
@@ -44,6 +45,7 @@ import { narrativePedigreeWords } from './narrativePedigreeWords';
 const exportSnapshotMock =
   vi.fn<(element: HTMLElement, filename: string) => Promise<void>>();
 exportSnapshotMock.mockResolvedValue(undefined);
+vi.mock('../../../hooks/useMediaQuery', () => ({ default: () => false }));
 vi.mock('../export/snapshot', () => ({
   exportSnapshot: (element: HTMLElement, filename: string) =>
     exportSnapshotMock(element, filename),
@@ -288,7 +290,9 @@ function TestHost({ children }: { children: ReactNode }) {
         )
       }
     >
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      <QueryClientProvider client={client}>
+        <StandaloneStageChrome>{children}</StandaloneStageChrome>
+      </QueryClientProvider>
     </ContractProvider>
   );
 }

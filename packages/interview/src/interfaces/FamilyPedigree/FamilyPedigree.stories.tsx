@@ -3884,7 +3884,7 @@ export const EncryptedNames: Story = {
     const body = within(canvasElement.ownerDocument.body);
 
     // Without the passphrase, the family waits for it, and says so.
-    const notice = await canvas.findByTestId('pedigree-passphrase-notice');
+    const notice = await canvas.findByTestId('passphrase-banner');
     await expect(notice).toHaveTextContent(
       'Some answers here are protected by your passphrase. Enter your passphrase to see and change them.',
     );
@@ -3897,7 +3897,7 @@ export const EncryptedNames: Story = {
     // passphrase of the interview.
     await choosePassphraseInPrompter(PASSPHRASE);
     await waitFor(() =>
-      expect(canvas.queryByTestId('pedigree-passphrase-notice')).toBeNull(),
+      expect(canvas.queryByTestId('passphrase-banner')).toBeNull(),
     );
 
     // A sister, named.
@@ -3974,13 +3974,13 @@ export const EncryptedFormField: Story = {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
 
-    const notice = await canvas.findByTestId('pedigree-passphrase-notice');
+    const notice = await canvas.findByTestId('passphrase-banner');
     await expect(notice).toHaveTextContent(
       'Some answers here are protected by your passphrase. Enter your passphrase to see and change them.',
     );
     await choosePassphraseInPrompter(PASSPHRASE);
     await waitFor(() =>
-      expect(canvas.queryByTestId('pedigree-passphrase-notice')).toBeNull(),
+      expect(canvas.queryByTestId('passphrase-banner')).toBeNull(),
     );
 
     await userEvent.hover(await canvas.findByRole('button', { name: /^You/ }));
@@ -4023,16 +4023,12 @@ const WRONG_PASSPHRASE = 'grey whale lighthouse';
 // Deriving the key takes a moment, and longer under a loaded test run.
 const CHECK_TIMEOUT = 10_000;
 
-/** Opens the passphrase dialog from the notice under the family tree, in an
+/** Opens the passphrase dialog from the banner that asks for it, in an
  * interview whose passphrase was chosen earlier. */
-async function openPassphraseFromNotice(canvasElement: HTMLElement) {
+async function openPassphraseFromBanner(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const body = within(canvasElement.ownerDocument.body);
-  // The navigation's key button has the same name.
-  const notice = within(
-    await canvas.findByTestId('pedigree-passphrase-notice'),
-  );
-  await userEvent.click(notice.getByRole('button', { name: 'Passphrase' }));
+  await userEvent.click(await canvas.findByTestId('passphrase-banner'));
   return within(await body.findByRole('dialog', { name: 'Passphrase' }));
 }
 
@@ -4042,12 +4038,12 @@ const passphraseField = (dialog: ReturnType<typeof within>) =>
 
 /** Enters the passphrase chosen earlier through the notice under the family
  * tree, and waits for it to be accepted. */
-async function enterPassphraseFromNotice(
+async function enterPassphraseFromBanner(
   canvasElement: HTMLElement,
   passphrase: string,
 ) {
   const body = within(canvasElement.ownerDocument.body);
-  const dialog = await openPassphraseFromNotice(canvasElement);
+  const dialog = await openPassphraseFromBanner(canvasElement);
   await userEvent.type(passphraseField(dialog), passphrase);
   await userEvent.click(dialog.getByRole('button', { name: 'Continue' }));
   await waitFor(() => expect(body.queryByRole('dialog')).toBeNull(), {
@@ -4107,7 +4103,7 @@ export const WrongPassphrase: Story = {
     lastSynced = undefined;
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
-    const notice = () => canvas.findByTestId('pedigree-passphrase-notice');
+    const notice = () => canvas.findByTestId('passphrase-banner');
     const lockedNotice =
       'Some answers here are protected by your passphrase. Enter your passphrase to see and change them.';
 
@@ -4115,7 +4111,7 @@ export const WrongPassphrase: Story = {
 
     // The passphrase was chosen earlier, so it is asked for once, without
     // confirmation, and a different one is turned away in the dialog.
-    const dialog = await openPassphraseFromNotice(canvasElement);
+    const dialog = await openPassphraseFromBanner(canvasElement);
     await expect(
       dialog.queryByLabelText(/^Confirm Passphrase/, { selector: 'input' }),
     ).toBeNull();
@@ -4158,10 +4154,10 @@ export const WrongPassphrase: Story = {
     await expect(encryptedValues().length).toBeLessThanOrEqual(1);
 
     // The right passphrase shows her name, and the family can be changed.
-    await enterPassphraseFromNotice(canvasElement, PASSPHRASE);
+    await enterPassphraseFromBanner(canvasElement, PASSPHRASE);
     await canvas.findByRole('button', { name: /^Julie/ });
     await waitFor(() =>
-      expect(canvas.queryByTestId('pedigree-passphrase-notice')).toBeNull(),
+      expect(canvas.queryByTestId('passphrase-banner')).toBeNull(),
     );
     await expect(
       canvas.getByTestId('pedigree-tool-connect'),

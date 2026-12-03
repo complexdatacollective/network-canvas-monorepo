@@ -33,6 +33,10 @@ import {
 import { useStageNavigationAnalytics } from './analytics/useStageNavigationAnalytics';
 import { GeospatialOfflineIndicator } from './components/GeospatialOfflineIndicator';
 import Navigation, { TEXT_SCALE_OPTIONS } from './components/Navigation';
+import {
+  StageChromeBottomRow,
+  StageChromeProvider,
+} from './components/StageChrome';
 import StageErrorBoundary from './components/StageErrorBoundary';
 import { CurrentStepProvider } from './contexts/CurrentStepContext';
 import {
@@ -131,6 +135,11 @@ type InterviewProps = {
 };
 
 type TextScaleStyle = CSSProperties & { '--interview-text-scale': number };
+type ChromeStyle = TextScaleStyle & {
+  '--interview-top-row': string;
+  '--interview-bottom-row': string;
+  '--interview-bottom-row-full': string;
+};
 
 /**
  * A finished interview shows its completed state; a review of one shows its
@@ -318,8 +327,27 @@ function ActiveInterview({
   // into the completed state; hosts opt in via `allowUserScaling` and may
   // persist it across remounts (e.g. the Interviewer's lock screen) with
   // `initialTextScale`/`onTextScaleChange`.
-  const textScaleStyle: TextScaleStyle = {
+  // The heights of the rows of controls that float over the stage, so a stage
+  // can keep its content clear of them (`pb-(--interview-bottom-row)`).
+  //
+  // - `--interview-top-row`: the row with Exit.
+  // - `--interview-bottom-row`: the row with the navigation cluster, the same
+  //   on every screen, for content that must not move when a drawer opens.
+  // - `--interview-bottom-row-full`: the whole bottom row, which grows with an
+  //   open drawer or a tall bottom-start control, for content that moves
+  //   up out of their way.
+  const [topRowHeight, setTopRowHeight] = useState(0);
+  const [clusterHeight, setClusterHeight] = useState(0);
+  const [bottomRowHeight, setBottomRowHeight] = useState(0);
+  const chromeStyle: ChromeStyle = {
     '--interview-text-scale': textScale,
+    '--interview-top-row': hideNavigation ? '0px' : `${topRowHeight}px`,
+    '--interview-bottom-row': hideNavigation
+      ? '0px'
+      : `calc(${clusterHeight}px + var(--spacing) * 8 + env(safe-area-inset-bottom))`,
+    '--interview-bottom-row-full': hideNavigation
+      ? '0px'
+      : `${bottomRowHeight}px`,
   };
 
   // The interview's language boundary. Everything the Shell renders (stage,
@@ -333,7 +361,7 @@ function ActiveInterview({
       dir={interviewLocale.direction}
       render={
         <main
-          style={textScaleStyle}
+          style={chromeStyle}
           className={cx(
             'relative flex size-full flex-1 overflow-hidden',
             // Fluid viewport ramp for the --theme-root-size type-scale
@@ -348,10 +376,6 @@ function ActiveInterview({
             // prop above), so one factor scales type, spacing, and touch
             // targets coherently.
             'shell-type-ramp',
-            // The stage sits above the navigation's band. Between one stage
-            // leaving and the next arriving, the band is the only item, and
-            // `justify-end` keeps it at the bottom.
-            'flex-col justify-end',
           )}
         />
       }
@@ -359,86 +383,98 @@ function ActiveInterview({
       <DirectionProvider direction={interviewLocale.direction}>
         <DialogProvider>
           <DndStoreProvider>
-            <StageMetadataProvider value={registerBeforeNext}>
-              <InterviewToastProvider
-                toastManager={toastManager}
-                forwardButtonRef={forwardButtonRef}
-                backButtonRef={backButtonRef}
-              >
-                <AnimatePresence
-                  mode="wait"
-                  onExitComplete={handleExitComplete}
+            <StageChromeProvider>
+              <StageMetadataProvider value={registerBeforeNext}>
+                <InterviewToastProvider
+                  toastManager={toastManager}
+                  forwardButtonRef={forwardButtonRef}
+                  backButtonRef={backButtonRef}
                 >
-                  {showStage && stage && (
-                    <motion.div
-                      key={displayedStep}
-                      data-stage-step={displayedStep}
-                      // pt insets the stage below the device's top safe area
-                      // (status bar/notch) so stage content never slides under
-                      // it in an installed PWA; env() is 0 everywhere else.
-                      // Below that sits the navigation's progress strip.
-                      className={cx(
-                        'flex min-h-0 min-w-0 flex-1',
-                        hideNavigation
-                          ? 'pt-[env(safe-area-inset-top)]'
-                          : 'pt-[calc(env(safe-area-inset-top)+--spacing(1.5))]',
-                      )}
-                      initial="initial"
-                      animate="animate"
-                      exit="exit"
-                      variants={variants}
-                      transition={{ duration: 0.5 }}
-                    >
-                      <div
-                        className="relative flex size-full flex-col items-center justify-center"
-                        id="stage"
-                        key={stage.id}
-                      >
-                        {canRenderStage && (
-                          <GeospatialOfflineIndicator
-                            onMapStage={stage.type === 'Geospatial'}
-                          />
+                  <AnimatePresence
+                    mode="wait"
+                    onExitComplete={handleExitComplete}
+                  >
+                    {showStage && stage && (
+                      <motion.div
+                        key={displayedStep}
+                        data-stage-step={displayedStep}
+                        // The stage fills the screen and the controls float over
+                        // it. pt insets it below the device's top safe area
+                        // (status bar/notch) so stage content never slides under
+                        // it in an installed PWA; env() is 0 everywhere else.
+                        // Below that sits the navigation's progress strip.
+                        className={cx(
+                          'flex min-h-0 min-w-0 flex-1',
+                          hideNavigation
+                            ? 'pt-[env(safe-area-inset-top)]'
+                            : 'pt-[calc(env(safe-area-inset-top)+--spacing(1.5))]',
                         )}
-                        <StageErrorBoundary>
-                          {canRenderStage && CurrentInterface && (
-                            <StageDynamicValues key={stage.id} stage={stage}>
-                              <CurrentInterface
-                                stage={stage}
-                                getNavigationHelpers={getNavigationHelpers}
-                              />
-                            </StageDynamicValues>
+                        initial="initial"
+                        animate="animate"
+                        exit="exit"
+                        variants={variants}
+                        transition={{ duration: 0.5 }}
+                      >
+                        <div
+                          className="relative flex size-full flex-col items-center justify-center"
+                          id="stage"
+                          key={stage.id}
+                        >
+                          {canRenderStage && (
+                            <GeospatialOfflineIndicator
+                              onMapStage={stage.type === 'Geospatial'}
+                            />
                           )}
-                        </StageErrorBoundary>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </InterviewToastProvider>
-            </StageMetadataProvider>
-            {!hideNavigation && (
-              <Navigation
-                moveBackward={moveBackward}
-                moveForward={moveForward}
-                goToStage={goToStage}
-                allowStageNavigation={allowStageNavigation}
-                disableMoveForward={disableMoveForward}
-                disableMoveBackward={disableMoveBackward}
-                pulseNext={pulseNext}
-                screenId={`${displayedStep}:${promptIndex}`}
-                progress={progress}
-                forwardButtonRef={forwardButtonRef}
-                backButtonRef={backButtonRef}
-                onExit={onExit}
-                reviewMode={reviewMode}
-                allowUserScaling={allowUserScaling}
-                // The Language Chooser offers the same choice on screen.
-                showLanguageSwitcher={
-                  localeOptions.length > 1 && stage?.type !== 'LanguageChooser'
-                }
-                textScale={textScale}
-                onTextScaleChange={onTextScaleChange}
-              />
-            )}
+                          <StageErrorBoundary>
+                            {canRenderStage && CurrentInterface && (
+                              <StageDynamicValues key={stage.id} stage={stage}>
+                                <CurrentInterface
+                                  stage={stage}
+                                  getNavigationHelpers={getNavigationHelpers}
+                                />
+                              </StageDynamicValues>
+                            )}
+                          </StageErrorBoundary>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </InterviewToastProvider>
+              </StageMetadataProvider>
+              {hideNavigation ? (
+                // Without the navigation, the stage's own controls still
+                // float in their places.
+                // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+                <StageChromeBottomRow aria-label="Screen controls" />
+              ) : (
+                <Navigation
+                  moveBackward={moveBackward}
+                  moveForward={moveForward}
+                  goToStage={goToStage}
+                  allowStageNavigation={allowStageNavigation}
+                  disableMoveForward={disableMoveForward}
+                  disableMoveBackward={disableMoveBackward}
+                  pulseNext={pulseNext}
+                  screenId={`${displayedStep}:${promptIndex}`}
+                  progress={progress}
+                  forwardButtonRef={forwardButtonRef}
+                  backButtonRef={backButtonRef}
+                  onExit={onExit}
+                  reviewMode={reviewMode}
+                  allowUserScaling={allowUserScaling}
+                  // The Language Chooser offers the same choice on screen.
+                  showLanguageSwitcher={
+                    localeOptions.length > 1 &&
+                    stage?.type !== 'LanguageChooser'
+                  }
+                  textScale={textScale}
+                  onTextScaleChange={onTextScaleChange}
+                  onTopRowHeightChange={setTopRowHeight}
+                  onClusterHeightChange={setClusterHeight}
+                  onBottomRowHeightChange={setBottomRowHeight}
+                />
+              )}
+            </StageChromeProvider>
             {/*
              * A stable manager belongs to this Shell alone. The
              * viewport's portal lands inside ThemedRegion (themed

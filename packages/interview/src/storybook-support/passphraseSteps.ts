@@ -1,21 +1,21 @@
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 /**
- * Play-function steps for the passphrase prompter: the key button in the
- * navigation and the dialog it opens.
+ * Play-function steps for the passphrase prompter: the banner at the top
+ * centre (or the key button beside Exit, once the banner is dismissed) and
+ * the dialog it opens.
  */
 
 // Deriving the key takes a moment, and longer under a loaded test run.
 const CHECK_TIMEOUT = 10_000;
 
-// The key button is the navigation's: a stage may offer its own button with
-// the same name, such as Family Pedigree's notice under the family.
+// Found by test id: a stage may offer its own button with the same name, such
+// as Family Pedigree's notice under the family.
 async function openPrompter() {
-  const navigation = within(await screen.findByRole('navigation'));
   await userEvent.click(
-    await navigation.findByRole(
-      'button',
-      { name: 'Passphrase' },
+    await screen.findByTestId(
+      /^passphrase-(banner|button)$/,
+      {},
       { timeout: CHECK_TIMEOUT },
     ),
   );

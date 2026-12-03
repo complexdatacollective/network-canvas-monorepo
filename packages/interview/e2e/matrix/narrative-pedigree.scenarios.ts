@@ -489,7 +489,7 @@ export const narrativePedigreeScenarios: InterfaceScenarios = {
     },
     {
       // Captures the focused state: the person's line highlighted, everyone
-      // else dimmed, and Clear focus in the toolbar beside the condition.
+      // else dimmed, and Clear focus in the navigation beside the condition.
       id: 'focal-highlight-shown',
       covers: ['focalHighlighting'],
       visual: true,
@@ -508,7 +508,7 @@ export const narrativePedigreeScenarios: InterfaceScenarios = {
         );
         await expect(
           page
-            .getByRole('toolbar', { name: 'Family tree controls' })
+            .getByRole('toolbar', { name: 'Interview controls' })
             .getByRole('button', { name: 'Clear focus' }),
         ).toBeVisible();
       },

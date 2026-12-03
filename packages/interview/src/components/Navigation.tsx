@@ -2,26 +2,19 @@
 
 import { useDirection } from '@base-ui/react/direction-provider';
 import { Drawer } from '@base-ui/react/drawer';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Languages,
-  List,
-  LogOut,
-} from 'lucide-react';
-import { motion } from 'motion/react';
+import { ChevronLeft, ChevronRight, List, LogOut } from 'lucide-react';
+import { AnimatePresence, LayoutGroup } from 'motion/react';
 import { type Ref, useCallback, useId, useRef, useState } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { AppMessage } from '@codaco/app-i18n/react';
+import { IconButton } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { springs } from '@codaco/fresco-ui/motion';
-import LocaleSwitcher from '@codaco/fresco-ui/navigation/LocaleSwitcher';
 import { usePortalContainer } from '@codaco/fresco-ui/PortalContainer';
 import ProgressBar from '@codaco/fresco-ui/ProgressBar';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import {
-  defineToolbarChild,
   SegmentedToolbar,
   ToolbarGroup,
   ToolbarIconButton,
@@ -30,55 +23,39 @@ import {
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import { navigationMessages as messages } from '../i18n/navigationMessages';
-import { useProtocolLocale } from '../localization/ProtocolLocalizationProvider';
 import type { UnavailableStage } from '../selectors/skip-logic';
 import { useSyncFlush } from '../store/SyncFlushContext';
-import PassphrasePrompter, {
+import DisplayOptionsButton, { useDisplayOptions } from './DisplayOptions';
+import {
+  PassphraseBanner,
+  PassphraseKeyButton,
   usePassphrasePrompter,
 } from './PassphrasePrompter';
 import ReadyToContinueAnnouncer from './ReadyToContinueAnnouncer';
+import { StageChromeBottomRow, useChromeZone } from './StageChrome';
 import StagesMenu, { STAGES_MENU_LIST_ID } from './StagesMenu';
-import TextSizeControl, { useTextSizeChoice } from './TextSizeControl';
 
 const describeExitError = () => <AppMessage message={messages.exitFailed} />;
 
 /**
- * Lets the participant change the interview language from any screen, with
- * the same choice a Language Chooser stage offers.
+ * Reports an element's height whenever it changes, so the Shell can give the
+ * stage room for the controls that float over it.
  */
-const LanguageSwitcherControl = defineToolbarChild(
-  function LanguageSwitcherControl({ ref }: { ref?: Ref<HTMLButtonElement> }) {
-    const { locale, options, setLocale } = useProtocolLocale();
-    const label = 'Interview language';
-    const autonym = (
-      options.find((option) => option.locale === locale) ?? options[0]
-    )?.label;
-
-    return (
-      <LocaleSwitcher
-        options={options}
-        value={locale}
-        onChange={(next) => {
-          if (next !== null) setLocale(next);
-        }}
-        label={label}
-        display="icon"
-        icon={<Languages aria-hidden />}
-        side="top"
-        renderTrigger={
-          <ToolbarIconButton
-            ref={ref}
-            icon={<Languages aria-hidden />}
-            // The same name the switcher gives its trigger.
-            aria-label={`${label}: ${autonym}`}
-            lang="en"
-            tooltip={false}
-          />
-        }
-      />
-    );
-  },
-);
+function useHeightReporter(report?: (height: number) => void) {
+  return useCallback(
+    (element: HTMLElement | null) => {
+      if (!element || !report || typeof ResizeObserver === 'undefined') {
+        return undefined;
+      }
+      const observer = new ResizeObserver(([entry]) => {
+        if (entry) report(entry.borderBoxSize?.[0]?.blockSize ?? 0);
+      });
+      observer.observe(element);
+      return () => observer.disconnect();
+    },
+    [report],
+  );
+}
 
 /**
  * Participant-selectable text-size multipliers. 1 is the Shell's responsive
@@ -110,6 +87,14 @@ type NavigationProps = {
    * around it.
    */
   showLanguageSwitcher?: boolean;
+  /**
+   * Told the heights of the rows of controls: the top row, the cluster alone,
+   * and the whole bottom row, which grows with an open drawer or a tall
+   * bottom-start control.
+   */
+  onTopRowHeightChange?: (height: number) => void;
+  onClusterHeightChange?: (height: number) => void;
+  onBottomRowHeightChange?: (height: number) => void;
   textScale?: number;
   onTextScaleChange?: (scale: number) => void;
   goToStage?: (
@@ -119,12 +104,19 @@ type NavigationProps = {
 };
 
 /**
- * The interview's progress, as a strip along the top of the screen, and its
- * controls, as a floating toolbar in the bottom corner at the end of the line
- * (bottom right, or bottom left in a right-to-left interview). Back, the list
- * of screens and Next form one group; Exit, the text size, the interview
- * language and the passphrase, when they are offered, form a second group
- * before it. Both are positioned over the stage, which fills the screen.
+ * The interview's progress and controls, floating over the stage, which fills
+ * the screen. Each kind of control has one place:
+ *
+ * - a progress strip along the top edge;
+ * - at the top start, the session controls: Exit, Display options (text size
+ *   and language), and the passphrase key once its banner is dismissed;
+ * - at the top centre, the banner that asks for the passphrase;
+ * - along the bottom, a row with the stage's controls at its start
+ *   (`bottomStart`), one stage-level item at its centre (`bottomCentre`), and
+ *   the navigation cluster at its end: the stage's own segments, then Back,
+ *   the list of screens and Next.
+ *
+ * Start and end follow the interview's direction.
  */
 const Navigation = ({
   moveBackward,
@@ -141,6 +133,9 @@ const Navigation = ({
   allowStageNavigation,
   allowUserScaling,
   showLanguageSwitcher = false,
+  onTopRowHeightChange,
+  onClusterHeightChange,
+  onBottomRowHeightChange,
   textScale = 1,
   onTextScaleChange,
   goToStage,
@@ -162,9 +157,10 @@ const Navigation = ({
   const userScalingEnabled = !!allowUserScaling && !!onTextScaleChange;
 
   const passphrase = usePassphrasePrompter();
-
-  const optionsShown =
-    !!onExit || userScalingEnabled || showLanguageSwitcher || passphrase.shown;
+  const stageSegments = useChromeZone('cluster');
+  const topRowRef = useHeightReporter(onTopRowHeightChange);
+  const clusterRef = useHeightReporter(onClusterHeightChange);
+  const bottomRowRef = useHeightReporter(onBottomRowHeightChange);
 
   const matchedTextScaleIndex = TEXT_SCALE_OPTIONS.findIndex(
     (scale) => scale === textScale,
@@ -176,11 +172,6 @@ const Navigation = ({
       ? TEXT_SCALE_OPTIONS.findIndex((scale) => scale === 1)
       : matchedTextScaleIndex;
   const shownTextScale = TEXT_SCALE_OPTIONS[textScaleIndex] ?? 1;
-  const textSize = useTextSizeChoice({
-    scales: TEXT_SCALE_OPTIONS,
-    value: shownTextScale,
-    onChange: (scale) => onTextScaleChange?.(scale),
-  });
   const readyDescriptionId = useId();
 
   const { confirm } = useDialog();
@@ -281,6 +272,17 @@ const Navigation = ({
     [menuSettled],
   );
 
+  const displayOptions = useDisplayOptions({
+    textSize: userScalingEnabled
+      ? {
+          scales: TEXT_SCALE_OPTIONS,
+          value: shownTextScale,
+          onChange: (scale) => onTextScaleChange(scale),
+        }
+      : undefined,
+    showLanguages: showLanguageSwitcher,
+  });
+
   const handleCardsClosed = useCallback(() => setMenuOpen(false), []);
 
   const handleSelectStage = useCallback(
@@ -289,6 +291,62 @@ const Navigation = ({
       closeMenu(false);
     },
     [closeMenu],
+  );
+
+  const stageGroup = stageSegments.length > 0 && (
+    // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+    <ToolbarGroup key="stage" aria-label="Screen controls">
+      {stageSegments}
+    </ToolbarGroup>
+  );
+  const backButton = (
+    <ToolbarIconButton
+      key="back"
+      ref={backButtonRef}
+      onClick={moveBackward}
+      disabled={disableMoveBackward}
+      icon={<BackIcon />}
+      aria-label="Previous Step"
+      tooltip={false}
+      data-testid="previous-button"
+    />
+  );
+  const displayOptionsButton = displayOptions.shown && (
+    <DisplayOptionsButton options={displayOptions} />
+  );
+  const stagesButton = stageNavigationEnabled && (
+    <ToolbarIconButton
+      key="stages"
+      onClick={() => setMenuOpen(true)}
+      icon={<List />}
+      aria-haspopup="dialog"
+      aria-expanded={menuOpen}
+      // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+      aria-label="Go to another screen"
+      tooltip={false}
+    />
+  );
+  const nextButton = (
+    <ToolbarIconButton
+      key="next"
+      ref={forwardButtonRef}
+      // Filled, so Next stands out from Back; green once the participant can
+      // continue. The glow stays inside the toolbar's 5px of headroom.
+      variant="default"
+      className={cx(
+        pulseNext && 'bg-success ui-enabled:hover:bg-success outline-success',
+        pulseNext &&
+          !shouldReduceMotion &&
+          'animate-pulse-glow [--pulse-glow-spread:4px]',
+      )}
+      onClick={moveForward}
+      disabled={disableMoveForward}
+      icon={<ForwardIcon strokeWidth="3px" />}
+      aria-label="Next Step"
+      aria-describedby={pulseNext ? readyDescriptionId : undefined}
+      tooltip={false}
+      data-testid="next-button"
+    />
   );
 
   return (
@@ -302,109 +360,74 @@ const Navigation = ({
           className="size-full rounded-none *:*:rounded-e-full"
         />
       </div>
-      <motion.nav
+      {/* The banner shrinks into the key button when it is dismissed. */}
+      <LayoutGroup id="interview-session-controls">
+        <div
+          ref={topRowRef}
+          className="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start gap-2 p-4 pt-[calc(--spacing(4)+env(safe-area-inset-top))] *:pointer-events-auto"
+        >
+          {onExit && (
+            <IconButton
+              variant="glass"
+              className="border-current/20"
+              onClick={() => void handleExit()}
+              icon={<LogOut />}
+              // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+              aria-label={reviewMode ? 'Exit review' : 'Exit interview'}
+              lang="en"
+              data-testid="exit-button"
+            />
+          )}
+          {displayOptionsButton}
+          <AnimatePresence initial={false}>
+            {passphrase.keyShown && (
+              <PassphraseKeyButton key="key" prompter={passphrase} />
+            )}
+          </AnimatePresence>
+        </div>
+        <div className="pointer-events-none absolute inset-x-0 top-[calc(--spacing(4)+env(safe-area-inset-top))] z-40 flex justify-center px-32">
+          <AnimatePresence initial={false}>
+            {passphrase.bannerShown && (
+              <PassphraseBanner key="banner" prompter={passphrase} />
+            )}
+          </AnimatePresence>
+        </div>
+      </LayoutGroup>
+      <StageChromeBottomRow
+        ref={bottomRowRef}
         // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
         aria-label="Interview navigation"
-        lang="en"
-        // A band along the bottom of the screen, below the stage, with the
-        // toolbar at its end.
-        className="relative z-40 flex w-full shrink-0 justify-end p-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))]"
         initial={shouldReduceMotion ? false : { opacity: 0, y: '100%' }}
         animate={{ opacity: 1, y: 0 }}
         transition={springs.glide}
       >
-        <SegmentedToolbar
-          // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
-          aria-label="Interview controls"
-          size="lg"
-          // When the toolbar is too long for the screen, Next stays in view.
-          restAt="end"
-        >
-          {optionsShown && (
+        <div ref={clusterRef} className="min-w-0">
+          <SegmentedToolbar
             // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
-            <ToolbarGroup key="options" aria-label="Interview options">
-              {onExit && (
-                <ToolbarIconButton
-                  key="exit"
-                  onClick={() => void handleExit()}
-                  icon={<LogOut />}
-                  // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
-                  aria-label={reviewMode ? 'Exit review' : 'Exit interview'}
-                  tooltip={false}
-                  data-testid="exit-button"
-                />
-              )}
-              {userScalingEnabled && (
-                <TextSizeControl key="text-size" handle={textSize.handle} />
-              )}
-              {showLanguageSwitcher && (
-                <LanguageSwitcherControl key="language" />
-              )}
-              {passphrase.shown && (
-                <PassphrasePrompter
-                  key="passphrase"
-                  onOpen={passphrase.open}
-                  descriptionId={passphrase.descriptionId}
-                />
-              )}
+            aria-label="Interview controls"
+            size="lg"
+            // When the toolbar is too long for the screen, Next stays in view.
+            restAt="end"
+            // Room at its start for a stage's main action set into it.
+            className="ps-[calc(--spacing(1.5)+var(--cluster-action,0px))]"
+          >
+            {stageGroup}
+            {stageGroup && <ToolbarSeparator key="separator" />}
+            {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
+            <ToolbarGroup key="steps" aria-label="Move through the interview">
+              {backButton}
+              {stagesButton}
+              {nextButton}
             </ToolbarGroup>
-          )}
-          {optionsShown && <ToolbarSeparator key="separator" />}
-          {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
-          <ToolbarGroup key="steps" aria-label="Move through the interview">
-            <ToolbarIconButton
-              key="back"
-              ref={backButtonRef}
-              onClick={moveBackward}
-              disabled={disableMoveBackward}
-              icon={<BackIcon />}
-              aria-label="Previous Step"
-              tooltip={false}
-              data-testid="previous-button"
-            />
-            {stageNavigationEnabled && (
-              <ToolbarIconButton
-                key="stages"
-                onClick={() => setMenuOpen(true)}
-                icon={<List />}
-                aria-haspopup="dialog"
-                aria-expanded={menuOpen}
-                // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
-                aria-label="Go to another screen"
-                tooltip={false}
-              />
-            )}
-            <ToolbarIconButton
-              key="next"
-              ref={forwardButtonRef}
-              // Filled, so Next stands out from Back; green once the
-              // participant can continue. The glow stays inside the
-              // toolbar's 5px of headroom.
-              variant="default"
-              className={cx(
-                pulseNext &&
-                  'bg-success ui-enabled:hover:bg-success outline-success',
-                pulseNext &&
-                  !shouldReduceMotion &&
-                  'animate-pulse-glow [--pulse-glow-spread:4px]',
-              )}
-              onClick={moveForward}
-              disabled={disableMoveForward}
-              icon={<ForwardIcon strokeWidth="3px" />}
-              aria-label="Next Step"
-              aria-describedby={pulseNext ? readyDescriptionId : undefined}
-              tooltip={false}
-              data-testid="next-button"
-            />
-          </ToolbarGroup>
-        </SegmentedToolbar>
-        <ReadyToContinueAnnouncer
-          ready={pulseNext}
-          screenId={screenId}
-          descriptionId={readyDescriptionId}
-        />
-      </motion.nav>
-      {userScalingEnabled && textSize.popover}
+          </SegmentedToolbar>
+          <ReadyToContinueAnnouncer
+            ready={pulseNext}
+            screenId={screenId}
+            descriptionId={readyDescriptionId}
+          />
+        </div>
+      </StageChromeBottomRow>
+      {displayOptions.popover}
       {passphrase.overlay}
       {stageNavigationEnabled && (
         <Drawer.Root

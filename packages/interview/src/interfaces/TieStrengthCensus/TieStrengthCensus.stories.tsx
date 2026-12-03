@@ -10,7 +10,18 @@ type StoryArgs = {
   initialNodeCount: number;
   promptCount: number;
   hasExistingEdges: boolean;
+  manyAnswers?: boolean;
 };
+
+const MANY_OPTIONS = [
+  { label: 'Not at all close', value: 1 },
+  { label: 'Slightly close', value: 2 },
+  { label: 'Somewhat close', value: 3 },
+  { label: 'Moderately close', value: 4 },
+  { label: 'Close', value: 5 },
+  { label: 'Very close', value: 6 },
+  { label: 'Extremely close', value: 7 },
+];
 
 const promptConfigs = [
   {
@@ -59,7 +70,7 @@ function buildInterview(args: StoryArgs) {
     const variable = et.addVariable({
       name: config.variableName,
       type: 'ordinal',
-      options: config.options,
+      options: args.manyAnswers ? MANY_OPTIONS : config.options,
     });
     return { edgeType: et, variable, config };
   });
@@ -155,5 +166,11 @@ export default meta;
 type Story = StoryObj<StoryArgs>;
 
 export const Default: Story = {
+  render: (args) => <TieStrengthCensusStoryWrapper {...args} />,
+};
+
+/** Answers that do not fit on one line wrap onto a second, inside the card. */
+export const ManyAnswers: Story = {
+  args: { manyAnswers: true },
   render: (args) => <TieStrengthCensusStoryWrapper {...args} />,
 };

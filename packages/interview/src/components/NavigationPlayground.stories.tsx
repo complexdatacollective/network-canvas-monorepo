@@ -117,12 +117,12 @@ const meta: Meta<PlaygroundArgs> = {
       control: { type: 'select' },
       options: STAGE_NAMES,
       description:
-        'The interface on screen. ProtectedNameGenerator adds the passphrase button.',
+        'The interface on screen. ProtectedNameGenerator adds the passphrase banner.',
     },
     exit: { name: 'Exit button' },
-    textSize: { name: 'Text size button' },
+    textSize: { name: 'Text size (in Display options)' },
     languages: {
-      name: 'Language button',
+      name: 'Languages (in Display options)',
       description: 'Gives the protocol four languages.',
     },
     stageNavigation: {

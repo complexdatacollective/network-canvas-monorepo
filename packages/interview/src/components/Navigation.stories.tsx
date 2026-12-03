@@ -180,15 +180,15 @@ export const StageNavigation: Story = {
   },
 };
 
-const openTextSizePopover = async (canvasElement: HTMLElement) => {
+const openDisplayOptions = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
 
-  const textSizeButton = await canvas.findByRole('button', {
-    name: 'Text size',
+  const button = await canvas.findByRole('button', {
+    name: 'Display options',
   });
-  await userEvent.click(textSizeButton);
+  await userEvent.click(button);
 
-  return canvas.findByRole('dialog', { name: 'Text size' });
+  return canvas.findByRole('dialog', { name: 'Display options' });
 };
 
 const exitAndAssertConfirmation = async (canvasElement: HTMLElement) => {
@@ -282,25 +282,23 @@ const forgetInterviewLanguage = () => {
 };
 
 const chooseInterviewLanguage = async (canvasElement: HTMLElement) => {
-  const canvas = within(canvasElement);
-  const trigger = await canvas.findByRole(
-    'combobox',
-    { name: /^Interview language: English$/ },
-    { timeout: 10_000 },
-  );
-  await userEvent.click(trigger);
-  const popup = await within(canvasElement.ownerDocument.body).findByRole(
-    'dialog',
-    { name: 'Interview language' },
-  );
+  const popover = await openDisplayOptions(canvasElement);
+  const languages = within(popover).getByRole('radiogroup', {
+    name: 'Language',
+  });
   // The languages alone, each named in itself: an interview has no automatic
   // entry.
   await expect(
-    within(popup)
-      .getAllByRole('option')
-      .map((option) => option.textContent),
+    within(languages)
+      .getAllByRole('radio')
+      .map((radio) => radio.closest('label')?.textContent),
   ).toEqual(['English', 'español', 'français', 'العربية']);
-  await userEvent.click(within(popup).getByRole('option', { name: 'español' }));
+  await expect(
+    within(languages).getByRole('radio', { name: 'English' }),
+  ).toBeChecked();
+  await userEvent.click(
+    within(languages).getByRole('radio', { name: 'español' }),
+  );
   await waitFor(() =>
     expect(
       canvasElement.querySelector('main[data-theme-interview]'),
@@ -309,11 +307,11 @@ const chooseInterviewLanguage = async (canvasElement: HTMLElement) => {
 };
 
 /**
- * With more than one language in the protocol, a language button in the
- * navigation toolbar changes the interview language from any screen, as a
- * Language Chooser stage does. It is not shown on a Language Chooser stage,
- * nor for a protocol in one language. This is Interviewer's default toolbar:
- * exit, text size and language, then the steps.
+ * With more than one language in the protocol, the Display options in the
+ * navigation cluster change the interview language from any screen, as a
+ * Language Chooser stage does. They do not offer it on a Language Chooser
+ * stage, nor for a protocol in one language. This is Interviewer's default:
+ * Exit at the top start, and the text size and language in Display options.
  */
 export const InterviewLanguage: Story = {
   name: 'Interview language',
@@ -348,9 +346,9 @@ export const TextSize: Story = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    const popover = await openTextSizePopover(canvasElement);
-    // One choice for each size, named by the button that opened it; the
-    // popover shows no label of its own.
+    const popover = await openDisplayOptions(canvasElement);
+    // One choice for each size, named for screen readers; the popover shows
+    // no label of its own.
     const sizes = within(popover).getByRole('group', { name: 'Text size' });
     const option = (size: string) =>
       within(sizes).getByRole('button', { name: size });
@@ -360,8 +358,8 @@ export const TextSize: Story = {
         .map((button) => button.textContent),
     ).toEqual(['90%', '100%', '110%', '120%', '130%']);
     await expect(option('100%')).toHaveAttribute('aria-pressed', 'true');
-    // Named for screen readers only: nothing on screen says "Text size".
-    await expect(popover.innerText).not.toMatch(/text size/i);
+    // Its heading says what the sizes are.
+    await expect(popover.innerText).toMatch(/text size/i);
 
     const main = canvasElement.querySelector('main[data-theme-interview]');
     await expect(main).not.toBeNull();
@@ -390,15 +388,15 @@ export const TextSize: Story = {
     const canvas = within(canvasElement);
     await waitFor(() =>
       expect(
-        canvas.queryByRole('dialog', { name: 'Text size' }),
+        canvas.queryByRole('dialog', { name: 'Display options' }),
       ).not.toBeInTheDocument(),
     );
-    const textSizeButton = canvas.getByRole('button', { name: 'Text size' });
-    await waitFor(() => expect(textSizeButton).toHaveFocus());
+    const trigger = canvas.getByRole('button', { name: 'Display options' });
+    await waitFor(() => expect(trigger).toHaveFocus());
 
     // Reopen so the visual snapshot captures the control with the enlarged
     // scale applied and 120% displayed.
-    await openTextSizePopover(canvasElement);
+    await openDisplayOptions(canvasElement);
   },
 };
 
@@ -483,65 +481,75 @@ const expectInside = async (rect: DOMRect, outer: DOMRect, where: string) => {
   await expect(rect.bottom, where).toBeLessThanOrEqual(outer.bottom);
 };
 
-// The toolbar sits on screen, clear of the progress strip, and every control
-// sits inside it, clear of the others, with a usable touch target.
-const expectToolbarFits = async (navigation: HTMLElement) => {
-  const nav = within(navigation);
-  const navRect = await settledRect(navigation);
+// The interview's controls: the session controls at the top start, the
+// passphrase banner, and the navigation cluster.
+const interviewControls = (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  return [
+    ...canvas.queryAllByRole('button', {
+      name: /^(Exit interview|Exit review|Passphrase|Display options)$/,
+    }),
+    ...canvas.queryAllByTestId('passphrase-banner'),
+    canvas.getByRole('button', { name: /previous step/i }),
+    canvas.getByRole('button', { name: /next step/i }),
+  ];
+};
+
+// The navigation cluster's controls are large; the session controls are
+// medium, and at the smallest text size still larger than WCAG 2.2's minimum
+// target.
+const CLUSTER_TARGET = 44;
+const SESSION_TARGET = 24;
+
+// Every control sits on screen, below the progress strip and clear of the
+// others, with a usable touch target.
+const expectControlsFit = async (canvasElement: HTMLElement) => {
+  const navigation = within(canvasElement).getByRole('navigation', {
+    name: 'Interview navigation',
+  });
   const { clientWidth, clientHeight } =
-    navigation.ownerDocument.documentElement;
-  await expectInside(
-    navRect,
-    new DOMRect(0, 0, clientWidth, clientHeight),
-    `the navigation at ${JSON.stringify(navRect)}`,
-  );
-  const progress = navigation.ownerDocument.querySelector(
+    canvasElement.ownerDocument.documentElement;
+  const screenRect = new DOMRect(0, 0, clientWidth, clientHeight);
+  const progress = canvasElement.ownerDocument.querySelector(
     '[role="progressbar"]',
   );
   if (!progress) throw new Error('The progress strip is not rendered.');
-  await expect(overlaps(navRect, progress.getBoundingClientRect())).toBe(false);
+  const progressRect = progress.getBoundingClientRect();
 
-  const controls = [
-    ...nav.queryAllByRole('button', {
-      name: /^(Exit interview|Exit review|Text size)$/,
-    }),
-    ...nav.queryAllByRole('combobox', { name: /^Interview language: / }),
-    ...nav.queryAllByRole('button', { name: 'Passphrase' }),
-    nav.getByRole('button', { name: /previous step/i }),
-    nav.getByRole('button', { name: /next step/i }),
-  ];
   const placed: { label: string; rect: DOMRect }[] = [];
-  for (const control of controls) {
-    const label = control.getAttribute('aria-label') ?? '';
+  for (const control of interviewControls(canvasElement)) {
+    const label =
+      control.getAttribute('aria-label') ??
+      control.getAttribute('data-testid') ??
+      '';
     const rect = await settledRect(control);
-    const where = `${label} at ${JSON.stringify(rect)} in ${JSON.stringify(navRect)}`;
-    await expectInside(rect, navRect, where);
+    const where = `${label} at ${JSON.stringify(rect)}`;
+    await expectInside(rect, screenRect, where);
+    await expect(overlaps(rect, progressRect), where).toBe(false);
     for (const other of placed) {
       await expect(
         overlaps(rect, other.rect),
         `${where} overlaps ${other.label} at ${JSON.stringify(other.rect)}`,
       ).toBe(false);
     }
-    await expect(rect.width, label).toBeGreaterThanOrEqual(44);
-    await expect(rect.height, label).toBeGreaterThanOrEqual(44);
+    const minimum = navigation.contains(control)
+      ? CLUSTER_TARGET
+      : SESSION_TARGET;
+    await expect(rect.width, label).toBeGreaterThanOrEqual(minimum);
+    await expect(rect.height, label).toBeGreaterThanOrEqual(minimum);
     placed.push({ label, rect });
   }
 };
 
 // Steps the text size through every option with the participant's own
-// control, checking the toolbar at each, and leaves it at the largest.
-const expectToolbarFitsAtEveryTextSize = async (
-  canvasElement: HTMLElement,
-  navigation: HTMLElement,
-) => {
-  const nav = within(navigation);
-  const textSize = nav.getByRole('button', { name: 'Text size' });
-  // Keyboard throughout, so the tooltip later opens on focus as it does for a
-  // keyboard user.
-  textSize.focus();
+// control, checking the controls at each, and leaves it at the largest.
+const expectControlsFitAtEveryTextSize = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  // Keyboard throughout, as a keyboard user would choose a size.
+  canvas.getByRole('button', { name: 'Display options' }).focus();
   await userEvent.keyboard('{Enter}');
-  const popover = await within(canvasElement).findByRole('dialog', {
-    name: 'Text size',
+  const popover = await canvas.findByRole('dialog', {
+    name: 'Display options',
   });
   const sizes = within(popover).getByRole('group', { name: 'Text size' });
   const main = canvasElement.querySelector('main[data-theme-interview]');
@@ -559,7 +567,7 @@ const expectToolbarFitsAtEveryTextSize = async (
           .trim(),
       ).toBe(String(scale)),
     );
-    await expectToolbarFits(navigation);
+    await expectControlsFit(canvasElement);
   }
 
   await userEvent.keyboard('{Escape}');
@@ -571,47 +579,37 @@ const PASSPHRASE_NEEDED =
 
 const enterPassphraseAndAddPerson = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
-  const navigation = await canvas.findByRole('navigation');
-  const nav = within(navigation);
 
-  const prompter = await nav.findByRole(
-    'button',
-    { name: 'Passphrase' },
+  // The banner at the top centre asks for the passphrase.
+  const banner = await canvas.findByTestId(
+    'passphrase-banner',
+    {},
     { timeout: 10_000 },
   );
-  await expect(prompter).toHaveAccessibleDescription(PASSPHRASE_NEEDED);
+  await expect(banner).toHaveAccessibleName(PASSPHRASE_NEEDED);
 
   const addPerson = canvas.getByRole('button', { name: /add a person/i });
   await expect(addPerson).toBeDisabled();
 
-  await expectToolbarFitsAtEveryTextSize(canvasElement, navigation);
+  await expectControlsFitAtEveryTextSize(canvasElement);
 
-  // Keyboard only: the prompter follows the toolbar's other options, so the
-  // arrow keys move to it from Text size.
-  nav.getByRole('button', { name: 'Text size' }).focus();
-  await userEvent.keyboard('{ArrowRight}');
-  await expect(prompter).toHaveFocus();
-
-  // Focus opens the tooltip, which only echoes the button's description:
-  // assistive technology must not meet that text a second time, and at the
-  // largest text size it must still fit on screen.
-  const tooltip = await waitFor(() => {
-    const popup = canvasElement.ownerDocument.querySelector('[role="tooltip"]');
-    if (!(popup instanceof HTMLElement)) throw new Error('No tooltip is open.');
-    return popup;
-  });
-  await expect(tooltip).toHaveTextContent(PASSPHRASE_NEEDED);
-  await expect(
-    within(canvasElement.ownerDocument.body).queryByRole('tooltip'),
-  ).toBeNull();
-  await expect(prompter).toHaveAccessibleDescription(PASSPHRASE_NEEDED);
-  const tooltipRect = await settledRect(tooltip);
-  const { clientWidth, clientHeight } =
-    canvasElement.ownerDocument.documentElement;
-  await expect(tooltipRect.left).toBeGreaterThanOrEqual(0);
-  await expect(tooltipRect.right).toBeLessThanOrEqual(clientWidth);
-  await expect(tooltipRect.top).toBeGreaterThanOrEqual(0);
-  await expect(tooltipRect.bottom).toBeLessThanOrEqual(clientHeight);
+  // Dismissed, the banner leaves a key button among the session controls,
+  // which says the same for screen readers. Keyboard only: it follows Exit
+  // and Display options.
+  await userEvent.click(
+    within(banner.parentElement as HTMLElement).getByRole('button', {
+      name: 'Close',
+    }),
+  );
+  const key = await canvas.findByRole('button', { name: 'Passphrase' });
+  await expect(key).toHaveAccessibleDescription(PASSPHRASE_NEEDED);
+  await waitFor(() =>
+    expect(canvas.queryByTestId('passphrase-banner')).not.toBeInTheDocument(),
+  );
+  await expectControlsFit(canvasElement);
+  canvas.getByRole('button', { name: 'Display options' }).focus();
+  await userEvent.tab();
+  await expect(key).toHaveFocus();
 
   await userEvent.keyboard('{Enter}');
 
@@ -642,12 +640,12 @@ const enterPassphraseAndAddPerson = async (canvasElement: HTMLElement) => {
   await waitFor(() => expect(passphraseDialog).not.toBeInTheDocument());
   await waitFor(() =>
     expect(
-      nav.queryByRole('button', { name: 'Passphrase' }),
+      canvas.queryByRole('button', { name: 'Passphrase' }),
     ).not.toBeInTheDocument(),
   );
   await waitFor(() => expect(addPerson).toBeEnabled());
-  // Without the prompter, the toolbar still fits at the largest text size.
-  await expectToolbarFits(navigation);
+  // Without the prompter, the controls still fit at the largest text size.
+  await expectControlsFit(canvasElement);
 
   await userEvent.click(addPerson);
   const personDialog = await canvas.findByRole('dialog', {
@@ -673,8 +671,8 @@ export const PassphrasePrompt: Story = {
   name: 'Passphrase prompt (small tablet)',
   parameters: {
     controls: { exclude: ['stageCount'] },
-    // The narrowest supported screen, where the toolbar has the least room
-    // for the prompter.
+    // The narrowest supported screen, where the controls have the least room
+    // for the passphrase banner.
     viewport: {
       options: {
         smallTablet: {
@@ -702,31 +700,41 @@ export const PassphrasePrompt: Story = {
   },
 };
 
-// Every button the toolbar can show at once, on a screen where Back is
+// Every control the interview can show at once, on a screen where Back is
 // available.
 const expectEveryButton = async (canvasElement: HTMLElement) => {
-  const nav = within(await within(canvasElement).findByRole('navigation'));
+  const canvas = within(canvasElement);
   const controls = [
-    await nav.findByRole('button', { name: 'Exit interview' }),
-    nav.getByRole('button', { name: 'Text size' }),
-    nav.getByRole('combobox', { name: /^Interview language: / }),
-    await nav.findByRole('button', { name: 'Passphrase' }, { timeout: 10_000 }),
-    nav.getByRole('button', { name: 'Previous Step' }),
-    nav.getByRole('button', { name: 'Next Step' }),
+    await canvas.findByRole('button', { name: 'Exit interview' }),
+    await canvas.findByTestId('passphrase-banner', {}, { timeout: 10_000 }),
+    canvas.getByRole('button', { name: 'Previous Step' }),
+    canvas.getByRole('button', { name: 'Display options' }),
+    canvas.getByRole('button', { name: 'Next Step' }),
   ];
-  // The toolbar's controls fade in.
+  // The controls fade in.
   for (const control of controls) {
     await waitFor(() => expect(control).toBeVisible());
   }
   await expect(
-    nav.getByRole('button', { name: 'Previous Step' }),
+    canvas.getByRole('button', { name: 'Previous Step' }),
   ).not.toHaveAttribute('aria-disabled');
+  await expectControlsFit(canvasElement);
+
+  // The text size and the language are both in Display options.
+  const popover = await openDisplayOptions(canvasElement);
+  await expect(
+    within(popover).getByRole('group', { name: 'Text size' }),
+  ).toBeInTheDocument();
+  await expect(
+    within(popover).getByRole('radiogroup', { name: 'Language' }),
+  ).toBeInTheDocument();
 };
 
 /**
- * Every button the toolbar can show: exit, text size and language, the
- * passphrase prompt for an interview with protected answers, then Back and
- * Next.
+ * Every control the interview can show: Exit at the top start, the banner
+ * that asks for the passphrase of an interview with protected answers at the
+ * top centre, and Back, Display options (text size and language) and Next in
+ * the navigation cluster.
  */
 export const EveryButton: Story = {
   name: 'Every button',
@@ -759,22 +767,23 @@ export const TextSizeWithoutExit: Story = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    const popover = await openTextSizePopover(canvasElement);
+    const popover = await openDisplayOptions(canvasElement);
     await expect(
       within(popover).getByRole('group', { name: 'Text size' }),
     ).toBeInTheDocument();
+    // One language, so the popover has the text size alone.
+    await expect(within(popover).queryByRole('radiogroup')).toBeNull();
 
     // Without an exit handler there is no exit button.
-    const nav = within(await within(canvasElement).findByRole('navigation'));
     await expect(
-      nav.queryByRole('button', { name: /exit/i }),
+      within(canvasElement).queryByRole('button', { name: /exit/i }),
     ).not.toBeInTheDocument();
   },
 };
 
 /**
- * A host that leaves text size to the browser, as Fresco does, shows only the
- * exit button.
+ * A host that leaves text size to the browser, as Fresco does, with a protocol
+ * in one language, has no Display options: only Exit, Back and Next.
  */
 export const ExitWithoutTextSize: Story = {
   name: 'Exit without text size',
@@ -789,12 +798,11 @@ export const ExitWithoutTextSize: Story = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    const nav = within(await within(canvasElement).findByRole('navigation'));
-    const exit = await nav.findByRole('button', { name: 'Exit interview' });
-    // The toolbar's controls fade in.
+    const canvas = within(canvasElement);
+    const exit = await canvas.findByRole('button', { name: 'Exit interview' });
     await waitFor(() => expect(exit).toBeVisible());
     await expect(
-      nav.queryByRole('button', { name: 'Text size' }),
+      canvas.queryByRole('button', { name: 'Display options' }),
     ).not.toBeInTheDocument();
   },
 };
@@ -827,6 +835,7 @@ const WithMotion = ({ children }: { children: ReactNode }) => {
 const ToggledControls = () => {
   const [showExit, setShowExit] = useState(true);
   const [showTextSize, setShowTextSize] = useState(true);
+  const [showScreens, setShowScreens] = useState(true);
   return (
     <WithMotion>
       <div className="relative flex h-dvh w-full">
@@ -841,11 +850,15 @@ const ToggledControls = () => {
           >
             Toggle text size
           </button>
+          <button type="button" onClick={() => setShowScreens((show) => !show)}>
+            Toggle screen list
+          </button>
         </div>
         {/* oxlint-enable formatjs/no-literal-string-in-jsx */}
         <StoryInterviewShell
           rawPayload={getRawPayload(5)}
           allowUserScaling={showTextSize}
+          allowStageNavigation={showScreens}
           onExit={showExit ? () => {} : undefined}
         />
       </div>
@@ -873,7 +886,7 @@ const placeOf = (nav: HTMLElement, name: string) =>
 // room for both even when the frames are slow.
 const sampleFrames = async (
   nav: HTMLElement,
-  { mover = 'Exit interview', comer = 'Text size' } = {},
+  { mover = 'Previous Step', comer = SCREEN_LIST } = {},
   frames = 8,
 ) => {
   const places: number[] = [];
@@ -901,19 +914,26 @@ const glided = (places: number[], from: number, to: number) =>
       (place - from) * (place - to) < 0,
   );
 
-const toggleTextSize = (canvasElement: HTMLElement) =>
+const SCREEN_LIST = 'Go to another screen';
+
+const toggleScreenList = (canvasElement: HTMLElement) =>
   within(canvasElement)
-    .getByRole('button', { name: /toggle text size/i })
+    .getByRole('button', { name: /toggle screen list/i })
     .click();
 
 const SETTLED_FILTERS = ['', 'none', 'blur(0px) opacity(100%)'];
 
 // Waits until the toolbar has finished arriving, with every control in place
-// and none of them still animating, and the text size button shown or not.
-const settled = async (nav: HTMLElement, textSizeShown: boolean) => {
+// and none of them still animating, and the button that comes and goes shown
+// or not.
+const settled = async (
+  nav: HTMLElement,
+  shown: boolean,
+  name: string = SCREEN_LIST,
+) => {
   await waitFor(
     () => {
-      expect(barSlot(nav, 'Text size') !== null).toBe(textSizeShown);
+      expect(barSlot(nav, name) !== null).toBe(shown);
       expect(nav.style.opacity).toBe('1');
       for (const element of nav.querySelectorAll<HTMLElement>('*')) {
         const offset = transformOf(element);
@@ -925,21 +945,21 @@ const settled = async (nav: HTMLElement, textSizeShown: boolean) => {
   );
 };
 
-// Removes the text size button and adds it again, returning Exit's places
-// before, during and after each change.
-const toggleTextSizeTwice = async (canvasElement: HTMLElement) => {
+// Removes the button that opens the list of screens and adds it again,
+// returning Back's places before, during and after each change.
+const toggleScreenListTwice = async (canvasElement: HTMLElement) => {
   const nav = await within(canvasElement).findByRole('navigation');
-  await within(nav).findByRole('button', { name: 'Text size' });
+  await within(nav).findByRole('button', { name: SCREEN_LIST });
   await settled(nav, true);
-  const withButton = placeOf(nav, 'Exit interview') ?? Number.NaN;
+  const withButton = placeOf(nav, 'Previous Step') ?? Number.NaN;
 
-  toggleTextSize(canvasElement);
-  const removalStillShown = barSlot(nav, 'Text size') !== null;
+  toggleScreenList(canvasElement);
+  const removalStillShown = barSlot(nav, SCREEN_LIST) !== null;
   const removal = await sampleFrames(nav);
   await settled(nav, false);
-  const withoutButton = placeOf(nav, 'Exit interview') ?? Number.NaN;
+  const withoutButton = placeOf(nav, 'Previous Step') ?? Number.NaN;
 
-  toggleTextSize(canvasElement);
+  toggleScreenList(canvasElement);
   const addition = await sampleFrames(nav);
   await settled(nav, true);
 
@@ -948,19 +968,19 @@ const toggleTextSizeTwice = async (canvasElement: HTMLElement) => {
 
 const expectControlsComeAndGo = async (canvasElement: HTMLElement) => {
   const { withButton, withoutButton, removalStillShown, removal, addition } =
-    await toggleTextSizeTwice(canvasElement);
+    await toggleScreenListTwice(canvasElement);
 
-  // The toolbar is held at the end of the line, so Exit, before the text size
-  // button, is what moves.
+  // The toolbar is held at the end of the line, so Back, before the button
+  // that opens the list of screens, is what moves.
   await expect(withoutButton).toBeGreaterThan(withButton + 0.5);
 
-  // A removed button stays on the toolbar while it shrinks away, and Exit
+  // A removed button stays on the toolbar while it shrinks away, and Back
   // glides into the space it leaves rather than jumping there.
   await expect(removalStillShown).toBe(true);
   await expect(removal.smallestScale).toBeLessThan(0.99);
   await expect(glided(removal.places, withButton, withoutButton)).toBe(true);
 
-  // An added button grows in, and Exit glides aside to make room.
+  // An added button grows in, and Back glides aside to make room.
   await expect(addition.smallestScale).toBeLessThan(0.99);
   await expect(glided(addition.places, withoutButton, withButton)).toBe(true);
 };
@@ -992,7 +1012,7 @@ export const ReducedMotionControlsComeAndGo: Story = {
   play: async ({ canvasElement }) => {
     if (!isTestRunner()) return;
     const { withButton, withoutButton, removal, addition } =
-      await toggleTextSizeTwice(canvasElement);
+      await toggleScreenListTwice(canvasElement);
 
     await expect(glided(removal.places, withButton, withoutButton)).toBe(false);
     await expect(glided(addition.places, withoutButton, withButton)).toBe(
@@ -1019,20 +1039,22 @@ const getLanguageChooserPayload = () => {
   return languageChooserPayload;
 };
 
-const LANGUAGE_BUTTON = 'Interview language';
+const LANGUAGE_BUTTON = 'Display options';
 
-// Follows the toolbar from a change until the language button has been on
-// it for a dozen frames. Returns the furthest Back and Next moved from their
-// places before the change, which should be nowhere: the toolbar is held at
-// the end of the line, so the options before them make room by moving
-// towards the start. A toolbar measured in the wrong place while the stages
+// Follows the screen from a change until the Display options button has been
+// shown for a dozen frames. Returns whether it was shown, whether it was ever
+// on the toolbar, and the furthest Next moved from its place before the
+// change, which should be nowhere: the button is beside Exit, so the toolbar
+// does not change. A toolbar measured in the wrong place while the stages
 // change would send every control flying back.
 const followLanguageArrival = async (
+  canvasElement: HTMLElement,
   nav: HTMLElement,
-  start: { back: DOMRect; next: DOMRect },
+  next: DOMRect,
 ) => {
-  let stepsMoved = 0;
+  let nextMoved = 0;
   let framesWithButton = 0;
+  let onToolbar = false;
   const moved = (name: string, from: DOMRect) => {
     const rect = within(nav)
       .getByRole('button', { name })
@@ -1041,21 +1063,19 @@ const followLanguageArrival = async (
   };
   for (let frame = 0; frame < 240 && framesWithButton < 12; frame++) {
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    stepsMoved = Math.max(
-      stepsMoved,
-      moved('Previous Step', start.back),
-      moved('Next Step', start.next),
-    );
-    if (barSlot(nav, LANGUAGE_BUTTON)) framesWithButton++;
+    nextMoved = Math.max(nextMoved, moved('Next Step', next));
+    if (barSlot(canvasElement, LANGUAGE_BUTTON)) framesWithButton++;
+    if (barSlot(nav, LANGUAGE_BUTTON)) onToolbar = true;
   }
-  return { sawButton: framesWithButton > 0, stepsMoved };
+  return { sawButton: framesWithButton > 0, onToolbar, nextMoved };
 };
 
 /**
- * The toolbar has no language button on a Language Chooser stage, because
- * the stage offers the same choice. Moving on to the next screen brings the
- * button in, and going back takes it away again, with the same animation as
- * the toolbar's other optional buttons.
+ * Display options do not offer the language on a Language Chooser stage,
+ * because the stage offers the same choice. For a host that leaves the text
+ * size to the browser, the language is all they offer, so the button is not
+ * shown on that stage. Moving on to the next screen brings it in beside Exit,
+ * leaving the navigation where it is, and going back takes it away again.
  */
 export const LanguageButtonComesAndGoes: Story = {
   name: 'Language button comes and goes',
@@ -1066,7 +1086,6 @@ export const LanguageButtonComesAndGoes: Story = {
       <div className="flex h-dvh w-full">
         <StoryInterviewShell
           rawPayload={getLanguageChooserPayload()}
-          allowUserScaling
           onExit={() => {}}
         />
       </div>
@@ -1076,32 +1095,31 @@ export const LanguageButtonComesAndGoes: Story = {
     if (!isTestRunner()) return;
     const canvas = within(canvasElement);
     const nav = await canvas.findByRole('navigation');
-    await within(nav).findByRole('button', { name: 'Exit interview' });
-    await settled(nav, true);
-    await expect(barSlot(nav, LANGUAGE_BUTTON)).toBeNull();
+    await within(nav).findByRole('button', { name: 'Next Step' });
+    await settled(nav, false, LANGUAGE_BUTTON);
+    await expect(barSlot(canvasElement, LANGUAGE_BUTTON)).toBeNull();
 
-    // On the next screen the language button grows in after Text size, and
-    // Back and Next do not move.
-    const start = {
-      back: within(nav)
-        .getByRole('button', { name: 'Previous Step' })
-        .getBoundingClientRect(),
-      next: within(nav)
-        .getByRole('button', { name: 'Next Step' })
-        .getBoundingClientRect(),
-    };
+    // On the next screen the button comes in beside Exit, and Next does not
+    // move.
+    const next = within(nav)
+      .getByRole('button', { name: 'Next Step' })
+      .getBoundingClientRect();
     await userEvent.click(canvas.getByRole('button', { name: 'Next Step' }));
-    const arrival = await followLanguageArrival(nav, start);
+    const arrival = await followLanguageArrival(canvasElement, nav, next);
     await expect(arrival.sawButton).toBe(true);
-    await expect(arrival.stepsMoved).toBeLessThan(0.5);
+    await expect(arrival.onToolbar).toBe(false);
+    await expect(arrival.nextMoved).toBeLessThan(0.5);
 
     // Back on the Language Chooser stage it shrinks away again.
     await userEvent.click(
       canvas.getByRole('button', { name: 'Previous Step' }),
     );
-    await waitFor(() => expect(barSlot(nav, LANGUAGE_BUTTON)).toBeNull(), {
-      timeout: 10_000,
-    });
+    await waitFor(
+      () => expect(barSlot(canvasElement, LANGUAGE_BUTTON)).toBeNull(),
+      {
+        timeout: 10_000,
+      },
+    );
   },
 };
 

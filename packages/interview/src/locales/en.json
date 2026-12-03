@@ -355,6 +355,10 @@
     "defaultMessage": "This screen is hidden based on the answers given so far. Do you want to show it anyway?",
     "description": "Explains why an interview screen is hidden before overriding that navigation rule."
   },
+  "interview.navigation.language": {
+    "defaultMessage": "Language",
+    "description": "Heading above the list of languages the interview can be shown in, in the Display options panel that the participant opens from the interview navigation. It names the language of the interview itself."
+  },
   "interview.navigation.outsidePath": {
     "defaultMessage": "This screen is outside the current interview path based on the answers given so far. Do you want to show it anyway?",
     "description": "Explains that a screen is outside the current answer-dependent path before opening it."
@@ -366,6 +370,10 @@
   "interview.navigation.showTitle": {
     "defaultMessage": "Show this screen?",
     "description": "Confirmation title before opening an interview screen hidden by earlier answers."
+  },
+  "interview.navigation.textSize": {
+    "defaultMessage": "Text size",
+    "description": "Heading above the choice of text sizes (90% to 130%) in the Display options panel, which the participant opens from the interview navigation. It names how large all the text of the interview is shown."
   },
   "interview.runtime.answerUnavailable": {
     "defaultMessage": "Answer unavailable",

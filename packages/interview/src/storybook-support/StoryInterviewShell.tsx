@@ -162,7 +162,7 @@ const StoryInterviewShell = (props: {
   /** Adds an Exit button to the navigation when provided, so
    * stories can demonstrate the exit-confirmation flow. */
   onExit?: () => void;
-  /** Adds the text-size button to the navigation. */
+  /** Offers the text size in the navigation's Display options. */
   allowUserScaling?: boolean;
   reviewMode?: boolean;
   initialStep?: number;

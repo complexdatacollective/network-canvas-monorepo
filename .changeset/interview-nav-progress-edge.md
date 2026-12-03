@@ -1,13 +1,26 @@
 ---
 '@codaco/interview': minor
 '@codaco/fresco-ui': minor
+'@codaco/protocol-validation': minor
 '@codaco/architect': minor
 '@codaco/interviewer': minor
 'fresco': minor
 ---
 
-The interview's navigation has a new layout. Progress is shown as a green strip across the top of the screen, which fills from left to right, or from right to left in a right-to-left language. The buttons are in a floating toolbar in the bottom-right corner of the screen, or in the bottom-left corner in a right-to-left language. The stage fills the rest of the screen. The interview no longer switches between a bar at the bottom of the screen and a rail along its side.
+The interview's navigation has a new layout. Progress is shown as a green strip across the top of the screen, which fills from left to right, or from right to left in a right-to-left language. The stage fills the rest of the screen, and its controls float over it in fixed places. The interview no longer switches between a bar at the bottom of the screen and a rail along its side.
 
-The toolbar has two groups of buttons. Back, the button that opens the list of screens, and Next are always at its end, and Next turns green when the participant can continue. The optional buttons (exit, text size, language and the passphrase key) are in a separate group before them. When a screen is too narrow for every button, the toolbar scrolls and keeps Next in view. In Interviewer, the hint under **Allow stage navigation** in Settings says that the list button between the arrows opens the list of stages.
+The navigation is a floating toolbar in the bottom-right corner of the screen, or in the bottom-left corner in a right-to-left language. It contains Back, the button that opens the list of screens, and Next, which turns green when the participant can continue. When a screen is too narrow for every button, the toolbar scrolls and keeps Next in view. In Interviewer, the hint under **Allow stage navigation** in Settings says that the list button between the arrows opens the list of stages.
 
-In `@codaco/interview`, the `Shell` no longer accepts the `navigationOrientation` and `navigationClassnames` props, and the `NavigationOrientation` type is no longer exported. In `@codaco/fresco-ui`, `ProgressBar` accepts `tone="success"`.
+Exit, Display options and the passphrase key are separate buttons in the top-left corner of the screen, or the top-right corner in a right-to-left language. Display options opens a menu with the text size and, when the protocol has more than one language, the interview language, each under its own heading. When some answers are encrypted, a banner with a yellow border at the top of the screen asks for the passphrase.
+
+Each stage's own controls also have fixed places:
+
+- Zoom, map search and other view controls are in the bottom-left corner. When the bottom row is too narrow for them, they move up a row.
+- On canvases, the prompt is in a card that floats over the canvas. The participant can drag the card, and can minimise it to a round button in the top-right corner.
+- The Name Generator's add button keeps its usual size at the start of the navigation toolbar, and rises above it.
+- On the Dyad Census and Tie Strength Census, the two people and the answers share one card.
+- On the Geospatial stage, the person being placed is on a card that collapses into the navigation toolbar, search opens from a button in the map toolbar, and "Outside selectable areas" is an icon button in the same toolbar. The map's attribution is no longer shown.
+- On the Narrative stage, the preset panel can be minimised into the navigation toolbar, and its sections can be expanded or collapsed.
+- On the Narrative Pedigree stage in portrait, the condition picker is at the top of the screen.
+
+In `@codaco/interview`, the `Shell` no longer accepts the `navigationOrientation` and `navigationClassnames` props, and the `NavigationOrientation` type is no longer exported. In `@codaco/fresco-ui`, `ProgressBar` accepts `tone="success"`, and a vertical `SegmentedToolbar` opens its tooltips and popovers towards the inline end. In `@codaco/protocol-validation`, the schema 9 interface text entries include the headings Text size and Language for the navigation.

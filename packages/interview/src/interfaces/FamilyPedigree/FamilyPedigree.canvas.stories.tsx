@@ -97,9 +97,21 @@ const personSymbol = (canvasElement: HTMLElement, personId: string) => {
   return symbol;
 };
 
-const toolbarBox = (canvasElement: HTMLElement) =>
-  boxOf(
-    within(canvasElement).getByRole('toolbar', { name: 'Family tree tools' }),
+const toolbarBox = (canvasElement: HTMLElement, name: string) =>
+  boxOf(within(canvasElement).getByRole('toolbar', { name }));
+
+/** Whether a box is under any of the controls floating over the canvas: the
+ * family's tools, the zoom controls, or the interview's navigation. */
+const underControls = (box: Box, canvasElement: HTMLElement) =>
+  ['Family tree tools', 'View controls', 'Interview controls'].some((name) =>
+    overlaps(box, toolbarBox(canvasElement, name)),
+  );
+
+/** The top of the row of controls along the bottom of the screen. */
+const bottomRowTop = (canvasElement: HTMLElement) =>
+  Math.min(
+    toolbarBox(canvasElement, 'View controls').top,
+    toolbarBox(canvasElement, 'Interview controls').top,
   );
 
 const canvasBox = (canvasElement: HTMLElement) =>
@@ -185,7 +197,7 @@ async function addMother(canvasElement: HTMLElement, childId: string) {
 
 /**
  * Building the family upwards, one parent at a time, moves the view to show
- * each new person without pushing anyone who was in view under the toolbar
+ * each new person without pushing anyone who was in view under the controls
  * or the prompt.
  */
 export const AddingAncestorsKeepsEveryoneClear: Story = {
@@ -215,15 +227,14 @@ export const AddingAncestorsKeepsEveryoneClear: Story = {
         .map((person) => person.dataset.personId ?? '')
         .find((id) => !before.has(id));
       if (!added) throw new Error('No one was added');
-      const toolbar = toolbarBox(canvasElement);
       const heading = boxOf(
         canvas.getByRole('heading', { name: /^Add the members/ }),
       );
       for (const person of canvas.getAllByTestId('pedigree-person')) {
         const symbol = boxOf(person.querySelector('button') as Element);
         await expect(
-          overlaps(symbol, toolbar),
-          `${person.dataset.personId} clear of the toolbar`,
+          underControls(symbol, canvasElement),
+          `${person.dataset.personId} clear of the controls`,
         ).toBe(false);
         await expect(
           overlaps(symbol, heading),
@@ -294,7 +305,7 @@ const threePeople: Family = {
 
 /**
  * However far the canvas is dragged, at any zoom, some of the family stays
- * on screen, clear of the prompt and the toolbar.
+ * on screen, clear of the prompt and the controls.
  */
 export const TheFamilyCannotBeDraggedOutOfSight: Story = {
   render: () => <CanvasStory family={threePeople} />,
@@ -308,7 +319,7 @@ export const TheFamilyCannotBeDraggedOutOfSight: Story = {
         ...box,
         top: boxOf(canvas.getByRole('heading', { name: /^Add the members/ }))
           .bottom,
-        bottom: toolbarBox(canvasElement).top,
+        bottom: bottomRowTop(canvasElement),
       };
     };
     const dragFar = async (dx: number, dy: number) => {
@@ -374,15 +385,14 @@ export const TheAddMenuOpensInView: Story = {
       personSymbol(canvasElement, id).focus();
       await settled(canvasElement);
       const area = canvasBox(canvasElement);
-      const toolbar = toolbarBox(canvasElement);
       for (const button of menuButtons(canvasElement)) {
         await expect(
           inside(boxOf(button), area),
           `${id}: ${button.textContent} on the canvas`,
         ).toBe(true);
         await expect(
-          overlaps(boxOf(button), toolbar),
-          `${id}: ${button.textContent} clear of the toolbar`,
+          underControls(boxOf(button), canvasElement),
+          `${id}: ${button.textContent} clear of the controls`,
         ).toBe(false);
       }
     }
@@ -448,9 +458,8 @@ export const AddButtonArrowKeysInARightToLeftInterview: Story = {
 };
 
 /**
- * The panel a relative is added in sits against the end edge of the screen,
- * which is the left in a right-to-left interview. It casts its shadow over
- * the family beside it, and leaves the way it came.
+ * The panel a relative is added in sits on the end edge of the screen,
+ * which is the left in a right-to-left interview, and leaves the way it came.
  */
 export const PersonPanelInARightToLeftInterview: Story = {
   globals: { appDirection: 'rtl' },
@@ -464,16 +473,14 @@ export const PersonPanelInARightToLeftInterview: Story = {
     await userEvent.click(await canvas.findByTestId('pedigree-menu-parent'));
 
     const panel = await body.findByTestId('pedigree-person-panel');
-    await waitFor(() =>
-      expect(Math.abs(panel.getBoundingClientRect().left)).toBeLessThan(1),
-    );
+    // The same small gap from the edge as the other floating controls.
+    await waitFor(() => {
+      const { left } = panel.getBoundingClientRect();
+      expect(left).toBeGreaterThan(0);
+      expect(left).toBeLessThan(32);
+    });
     await expect(panel.getBoundingClientRect().right).toBeLessThan(
       canvasElement.ownerDocument.documentElement.clientWidth / 2 + 1,
-    );
-    // Its two shadows, by their horizontal offsets: to the right, over the
-    // family.
-    await expect(getComputedStyle(panel).boxShadow).toMatch(
-      /\) 2px 0px 6px 0px, [^,]*\) 16px 0px 48px 0px$/,
     );
     await expect(exitOffsetOf(panel)).toBeLessThan(0);
     await expect(panel).toHaveAttribute('data-swipe-direction', 'left');
@@ -1098,7 +1105,7 @@ function tap(element: Element) {
 /**
  * On a phone held sideways, a child added from the participant's add menu
  * by touch can be tapped once the panel closes: bringing the participant's
- * menu back into view does not push the child under the toolbar.
+ * menu back into view does not push the child under the controls.
  */
 export const AChildAddedByTouchCanBeTapped: Story = {
   parameters: {
@@ -1153,8 +1160,8 @@ export const AChildAddedByTouchCanBeTapped: Story = {
     await settled(canvasElement);
     const emma = canvas.getByRole('button', { name: 'Emma' });
     await expect(
-      overlaps(boxOf(emma), toolbarBox(canvasElement)),
-      'Emma clear of the toolbar',
+      underControls(boxOf(emma), canvasElement),
+      'Emma clear of the controls',
     ).toBe(false);
     await expect(
       inside(boxOf(emma), canvasBox(canvasElement)),
@@ -1293,7 +1300,7 @@ export const ASlowDragCrossesBetweenGenerations: Story = {
       ...canvasBox(canvasElement),
       top: boxOf(canvas.getByRole('heading', { name: /^Add the members/ }))
         .bottom,
-      bottom: toolbarBox(canvasElement).top,
+      bottom: bottomRowTop(canvasElement),
     });
     // Down to the parents' row first.
     for (let drag = 0; drag < 6; drag++) dragSlowly(viewport, 0, 280);
@@ -1411,9 +1418,9 @@ const moveTheViewAway = async (canvasElement: HTMLElement) => {
 
 /**
  * Moving to another prompt, either way, shows the whole family again,
- * wherever the participant had dragged or zoomed it, framed the same way on
- * a nomination prompt, where no add menu is shown, as on the family's own
- * prompt.
+ * wherever the participant had dragged or zoomed it, as Show the whole family
+ * frames it below that prompt, on a nomination prompt, where no add menu is
+ * shown, as on the family's own prompt.
  */
 export const MovingBetweenPromptsShowsTheWholeFamily: Story = {
   render: () => (
@@ -1432,7 +1439,9 @@ export const MovingBetweenPromptsShowsTheWholeFamily: Story = {
     await userEvent.click(canvas.getByTestId('next-button'));
     await canvas.findByText(HEART_PROMPT);
     await settled(canvasElement);
-    await expectSameView(viewOf(canvasElement), whole, 'after Next');
+    const afterNext = viewOf(canvasElement);
+    await showWholeFamily(canvasElement);
+    await expectSameView(viewOf(canvasElement), afterNext, 'after Next');
 
     await moveTheViewAway(canvasElement);
     await userEvent.click(canvas.getByTestId('previous-button'));

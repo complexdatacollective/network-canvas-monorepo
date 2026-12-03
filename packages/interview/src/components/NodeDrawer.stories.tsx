@@ -13,6 +13,7 @@ import {
 
 import { testTypeId, testVariableId } from '../__tests__/testIds';
 import { ContractProvider } from '../contract/context';
+import { StandaloneStageChrome } from '../storybook-support/StandaloneStageChrome';
 import NodeDrawer from './NodeDrawer';
 
 const NAME = testVariableId('name');
@@ -111,9 +112,25 @@ function DragDriver({ drag }: { drag: DragState }) {
 
   useEffect(() => {
     if (drag === 'none') return undefined;
+    let frame = 0;
+    // An empty drawer joins the cluster only once the drag has started, so
+    // it is looked for on the next frame.
+    const moveOver = () => {
+      const zone = document.querySelector('[data-zone-id="node-drawer"]');
+      const rect = zone?.getBoundingClientRect();
+      if (!rect) {
+        frame = requestAnimationFrame(moveOver);
+        return;
+      }
+      dndStore
+        .getState()
+        .updateDragPosition(
+          rect.left + rect.width / 2,
+          rect.top + rect.height / 2,
+        );
+    };
     const timeout = setTimeout(() => {
-      const state = dndStore.getState();
-      state.startDrag(
+      dndStore.getState().startDrag(
         {
           id: 'placed',
           type: DRAG_TYPE,
@@ -124,19 +141,11 @@ function DragDriver({ drag }: { drag: DragState }) {
         },
         { x: 0, y: 0, width: 10, height: 10 },
       );
-      if (drag === 'over') {
-        const zone = document.querySelector('[data-zone-id="node-drawer"]');
-        const rect = zone?.getBoundingClientRect();
-        if (rect) {
-          state.updateDragPosition(
-            rect.left + rect.width / 2,
-            rect.top + rect.height / 2,
-          );
-        }
-      }
+      if (drag === 'over') frame = requestAnimationFrame(moveOver);
     }, 300);
     return () => {
       clearTimeout(timeout);
+      cancelAnimationFrame(frame);
       const state = dndStore.getState();
       if (state.isDragging) state.endDrag(false);
     };
@@ -150,18 +159,21 @@ type NodeDrawerStoryArgs = {
   /** The node types of the people, in order, repeating. */
   types: NodeTypeKey[];
   initiallyExpanded: boolean;
-  floating: boolean;
   collapsible: boolean;
   /** Whether the drawer takes placed people back, as on the sociogram. */
   takesDrops: boolean;
   drag: DragState;
 };
 
+/**
+ * The bottom row of an interview's chrome, with the stage's segments of the
+ * navigation cluster and nothing else in it, so the drawer is seen where it
+ * is in an interview: collapsed in the cluster, open in the centre.
+ */
 function NodeDrawerStory({
   people,
   types,
   initiallyExpanded,
-  floating,
   collapsible,
   takesDrops,
   drag,
@@ -205,32 +217,27 @@ function NodeDrawerStory({
       flags={{ isDevelopment: true }}
     >
       <Provider store={store}>
-        <div
-          className={
-            floating
-              ? 'bg-background relative h-96 w-full overflow-hidden'
-              : 'bg-background flex min-h-72 w-full flex-col justify-end'
-          }
-        >
-          <NodeDrawer
-            nodes={nodes}
-            floating={floating}
-            collapsible={collapsible}
-            expanded={expanded}
-            onExpandedChange={setExpanded}
-            dragSource={collapsible ? { type: 'NODE' } : undefined}
-            dropTarget={
-              takesDrops
-                ? {
-                    accepts: [DRAG_TYPE],
-                    announcedName: 'Drawer',
-                    onDrop: () => true,
-                  }
-                : undefined
-            }
-          />
-          <DragDriver drag={drag} />
-        </div>
+        <StandaloneStageChrome>
+          <div className="bg-background relative h-96 w-full overflow-hidden">
+            <NodeDrawer
+              nodes={nodes}
+              collapsible={collapsible}
+              expanded={expanded}
+              onExpandedChange={setExpanded}
+              dragSource={collapsible ? { type: 'NODE' } : undefined}
+              dropTarget={
+                takesDrops
+                  ? {
+                      accepts: [DRAG_TYPE],
+                      announcedName: 'Drawer',
+                      onDrop: () => true,
+                    }
+                  : undefined
+              }
+            />
+            <DragDriver drag={drag} />
+          </div>
+        </StandaloneStageChrome>
       </Provider>
     </ContractProvider>
   );
@@ -244,7 +251,7 @@ const meta: Meta<NodeDrawerStoryArgs> = {
     docs: {
       description: {
         component:
-          'The drawer of people still to place, used by the Sociogram and by bin stages. Closed, it is a button that shows the first few people as swatches in their node type’s colour and shape, how many are left, and an upward chevron.',
+          'The drawer of people still to place, used by the Sociogram and by bin stages. Collapsed, it is a segment at the start of the navigation cluster that shows the first few people as swatches in their node type’s colour and shape, how many are left, and an upward chevron. Open, it replaces that segment with a row of the people, centred in the bottom row.',
       },
     },
   },
@@ -252,7 +259,6 @@ const meta: Meta<NodeDrawerStoryArgs> = {
     people: 5,
     types: ['person', 'place', 'home'],
     initiallyExpanded: false,
-    floating: false,
     collapsible: true,
     takesDrops: false,
     drag: 'none',
@@ -270,8 +276,9 @@ const closedButton = (canvasElement: HTMLElement) =>
   within(canvasElement).findByRole('button', { name: /unplaced/ });
 
 /**
- * Closed, the drawer is a button. Its name says how many people are left, and
- * opening and closing it moves focus to the control that replaces it.
+ * Collapsed, the drawer is a segment of the navigation cluster. Its name says
+ * how many people are left, and opening and closing it moves focus to the
+ * control that replaces it.
  */
 export const Closed: Story = {
   play: async ({ canvasElement }) => {
@@ -280,6 +287,11 @@ export const Closed: Story = {
     const button = await closedButton(canvasElement);
     expect(button).toHaveAccessibleName('5 unplaced Expand drawer');
     expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      within(canvas.getByRole('group', { name: 'Screen controls' })).getByRole(
+        'button',
+      ),
+    ).toBe(button);
 
     await userEvent.click(button);
     const close = await canvas.findByRole('button', { name: /collapse/i });
@@ -317,8 +329,8 @@ export const ClosedHovered: Story = {
 };
 
 /**
- * A compatible drag is under way, so the drawer lights up as a place to drop.
- * The swatches' outlines follow the changed background.
+ * A compatible drag is under way, so the segment lights up as a place to
+ * drop. The swatches' outlines follow the changed background.
  */
 export const ClosedAsDropTarget: Story = {
   args: {
@@ -330,11 +342,26 @@ export const ClosedAsDropTarget: Story = {
     await document.fonts.ready;
     const button = await closedButton(canvasElement);
     await waitFor(() =>
-      expect(button.parentElement).toHaveAttribute(
-        'data-drop-target-valid',
-        'true',
-      ),
+      expect(button).toHaveAttribute('data-drop-target-valid', 'true'),
     );
+  },
+};
+
+/**
+ * With no one left to place, a drawer that takes people back joins the
+ * cluster only while a compatible drag is under way. Carried over it, a person
+ * lights it up further; the drop lands there, so it does not open.
+ */
+export const EmptyDuringADrag: Story = {
+  args: { people: 0, takesDrops: true, drag: 'over' },
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const button = await closedButton(canvasElement);
+    await expect(button).toHaveAccessibleName('0 unplaced Expand drawer');
+    await waitFor(() =>
+      expect(button).toHaveAttribute('data-drop-target-over', 'true'),
+    );
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
   },
 };
 
@@ -342,28 +369,6 @@ export const SingleSwatch: Story = { args: { people: 1 } };
 
 export const Open: Story = {
   args: { initiallyExpanded: true, people: 6 },
-};
-
-export const OpenFloating: Story = {
-  args: { initiallyExpanded: true, floating: true },
-};
-
-export const ClosedFloating: Story = { args: { floating: true } };
-
-/**
- * An open drawer with no one in it is a drop target. It is shown only while a
- * compatible drag reaches it, with the looping drop animation.
- */
-export const OpenAndEmpty: Story = {
-  args: { people: 0, takesDrops: true, drag: 'over', initiallyExpanded: true },
-  play: async ({ canvasElement }) => {
-    await document.fonts.ready;
-    await waitFor(() =>
-      expect(
-        canvasElement.querySelector('[data-testid="node-drop-animation"]'),
-      ).not.toBeNull(),
-    );
-  },
 };
 
 /**
@@ -383,5 +388,5 @@ export const NotCollapsible: Story = {
 };
 
 export const ManyPeople: Story = {
-  args: { initiallyExpanded: true, people: 8, floating: true },
+  args: { initiallyExpanded: true, people: 8 },
 };

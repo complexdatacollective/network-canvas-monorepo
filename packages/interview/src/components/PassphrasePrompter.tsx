@@ -1,36 +1,30 @@
 'use client';
 
-import { KeyRound } from 'lucide-react';
-import { type Ref, useCallback, useId, useState } from 'react';
+import { ChevronRight, KeyRound } from 'lucide-react';
+import { motion } from 'motion/react';
+import { useCallback, useId, useState } from 'react';
 
 import { AppMessage } from '@codaco/app-i18n/react';
-import {
-  defineToolbarChild,
-  ToolbarIconButton,
-} from '@codaco/fresco-ui/SegmentedToolbar';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@codaco/fresco-ui/Tooltip';
+import { IconButton } from '@codaco/fresco-ui/Button';
+import CloseButton from '@codaco/fresco-ui/CloseButton';
+import { springs } from '@codaco/fresco-ui/motion';
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 
 import { runtimeMessages as messages } from '../i18n/runtimeMessages';
 import { usePassphrase } from '../interfaces/Anonymisation/usePassphrase';
 import PassphraseOverlay from './PassphraseOverlay';
 
 /**
- * The state of the navigation's passphrase prompter: whether its button is
- * shown, how to open its dialog, and the dialog itself. The dialog, and the
- * description that the button refers to, are rendered outside the toolbar,
- * so they stay mounted while the button leaves once the passphrase is in
- * force.
+ * The state of the interview's passphrase prompter: whether the screen needs
+ * the passphrase, whether the participant has dismissed the banner that asks
+ * for it, how to open the dialog that takes it, and the dialog itself.
  */
 export function usePassphrasePrompter() {
   const { showPassphrasePrompter, passphraseChosen } = usePassphrase();
   // Whether the open dialog chooses the interview's passphrase or asks for
   // it, fixed when it opens so that it does not change while it closes.
   const [overlay, setOverlay] = useState({ show: false, choosing: false });
+  const [bannerDismissed, setBannerDismissed] = useState(false);
   const descriptionId = useId();
 
   const open = useCallback(
@@ -44,6 +38,9 @@ export function usePassphrasePrompter() {
 
   return {
     shown: showPassphrasePrompter,
+    bannerShown: showPassphrasePrompter && !bannerDismissed,
+    keyShown: showPassphrasePrompter && bannerDismissed,
+    dismissBanner: () => setBannerDismissed(true),
     open,
     descriptionId,
     overlay: (
@@ -64,52 +61,68 @@ export function usePassphrasePrompter() {
   };
 }
 
-type PassphrasePrompterProps = {
-  ref?: Ref<HTMLButtonElement>;
-  onOpen: () => void;
-  /** The id of the element that explains why the passphrase is needed. */
-  descriptionId: string;
-};
+type Prompter = ReturnType<typeof usePassphrasePrompter>;
 
 /**
- * The navigation toolbar's passphrase button, shown when the screen needs the
- * interview's passphrase and it is not in memory.
+ * Floats at the top centre while the screen needs the interview's passphrase,
+ * over the prompt heading without moving it. Selecting anywhere on it asks for
+ * the passphrase; dismissing it leaves the key button beside Exit.
  */
-const PassphrasePrompter = defineToolbarChild(function PassphrasePrompter({
-  ref,
-  onOpen,
-  descriptionId,
-}: PassphrasePrompterProps) {
-  const [showTooltip, setShowTooltip] = useState(false);
+export function PassphraseBanner({ prompter }: { prompter: Prompter }) {
+  const reduceMotion = usePrefersReducedMotion() ?? false;
 
   return (
-    <TooltipProvider>
-      <Tooltip open={showTooltip} onOpenChange={setShowTooltip}>
-        <TooltipTrigger
-          render={
-            <ToolbarIconButton
-              ref={ref}
-              className="motion-safe:[&>.lucide]:animate-shake"
-              icon={<KeyRound />}
-              aria-label="Passphrase"
-              aria-describedby={descriptionId}
-              tooltip={false}
-              onClick={onOpen}
-            />
-          }
-        />
-        {/* A visual echo of the button's description, so assistive
-            technology does not meet the same text twice. */}
-        <TooltipContent
-          aria-hidden="true"
-          side="top"
-          className="max-w-[min(var(--available-width),var(--container-md))]"
-        >
+    <motion.div
+      layoutId="passphrase-prompter"
+      transition={reduceMotion ? { duration: 0 } : springs.snap}
+      className="control-glass border-warning pointer-events-auto flex max-w-2xl items-center gap-2 rounded-full py-1 ps-1 pe-1"
+    >
+      <button
+        type="button"
+        onClick={prompter.open}
+        className="focusable flex min-w-0 flex-1 items-center gap-4 rounded-full py-1 ps-1 pe-2 text-start text-sm"
+        data-testid="passphrase-banner"
+      >
+        <span className="bg-warning text-warning-contrast grid size-10 shrink-0 place-items-center rounded-full">
+          <KeyRound aria-hidden className="motion-safe:animate-shake size-5" />
+        </span>
+        <span className="min-w-0 flex-1">
           <AppMessage message={messages.protectedAnswersLocked} />
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+        </span>
+        <ChevronRight aria-hidden className="size-5 shrink-0 rtl:rotate-180" />
+      </button>
+      <CloseButton size="sm" onClick={prompter.dismissBanner} />
+    </motion.div>
   );
-});
+}
 
-export default PassphrasePrompter;
+/**
+ * The session control that asks for the passphrase once its banner has been
+ * dismissed. Its dot says the screen still needs it.
+ */
+export function PassphraseKeyButton({ prompter }: { prompter: Prompter }) {
+  const reduceMotion = usePrefersReducedMotion() ?? false;
+
+  return (
+    <motion.div
+      layoutId="passphrase-prompter"
+      transition={reduceMotion ? { duration: 0 } : springs.snap}
+      className="relative rounded-full"
+    >
+      <IconButton
+        variant="glass"
+        className="border-current/20"
+        icon={<KeyRound />}
+        aria-label="Passphrase"
+        aria-describedby={prompter.descriptionId}
+        lang="en"
+        onClick={prompter.open}
+        data-testid="passphrase-button"
+      />
+      <span
+        aria-hidden
+        className="bg-warning ring-background pointer-events-none absolute inset-e-0 top-0 size-3 rounded-full ring-2"
+      />
+    </motion.div>
+  );
+}

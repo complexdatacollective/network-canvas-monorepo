@@ -305,6 +305,7 @@ export const useMapbox = ({
         style,
         accessToken,
         locale: getMapboxLocale(),
+        attributionControl: false,
         // Omitted when Mapbox has no labels in the language, so each label
         // shows in its place's own language.
         ...(mapLanguageRef.current === undefined

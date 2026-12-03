@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type * as mapboxgl from 'mapbox-gl/esm';
 import { fn } from 'storybook/test';
 
+import { SegmentedToolbar } from '@codaco/fresco-ui/SegmentedToolbar';
+
 import GeospatialSearch from './GeospatialSearch';
 
 // Requires STORYBOOK_MAPBOX_TOKEN env var to be set
@@ -42,9 +44,16 @@ const meta: Meta<typeof GeospatialSearch> = {
       description: 'City to bias search results toward',
     },
   },
+  // The search is a toolbar control, so it is rendered in the toolbar (a
+  // decorator's `Story` cannot be a toolbar's direct child).
+  render: (args) => (
+    <SegmentedToolbar aria-label="Map controls" lang="en" size="lg">
+      <GeospatialSearch {...args} />
+    </SegmentedToolbar>
+  ),
   decorators: [
     (Story) => (
-      <div className="bg-background flex min-h-96 min-w-lg items-start justify-start rounded-lg p-8">
+      <div className="bg-background flex min-h-96 min-w-lg items-end justify-start rounded-lg p-8">
         <Story />
       </div>
     ),

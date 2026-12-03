@@ -248,9 +248,9 @@ export const Default: Story = {
 };
 
 /**
- * The button that adds a person sits in the bottom corner at the end of the
- * line, which is the left in a right-to-left interview, and the shading
- * behind it darkens the same corner.
+ * The button that adds a person is set into the start of the navigation. The
+ * navigation is in the bottom corner at the end of the line: the left in a
+ * right-to-left interview, so the button is at its right.
  */
 export const AddButtonInARightToLeftInterview: Story = {
   globals: { appDirection: 'rtl' },
@@ -266,18 +266,16 @@ export const AddButtonInARightToLeftInterview: Story = {
 
     const stage = canvasElement.getBoundingClientRect();
     const button = add.getBoundingClientRect();
-    await expect(button.left + button.width / 2).toBeLessThan(
-      stage.left + stage.width / 4,
+    const next = canvas.getByTestId('next-button').getBoundingClientRect();
+    const back = canvas.getByTestId('previous-button').getBoundingClientRect();
+    await expect(button.top + button.height / 2).toBeGreaterThan(
+      stage.top + (stage.height * 3) / 4,
     );
-
-    const shading = canvas.getByTestId('add-corner-shade');
-    await expect(shading.getBoundingClientRect().left).toBeCloseTo(
-      stage.left,
-      0,
-    );
-    await expect(getComputedStyle(shading).backgroundImage).toMatch(
-      /radial-gradient\([^,]*at (left bottom|0% 100%)/,
-    );
+    // The navigation is at the end of the line, the left, and the button is
+    // at its start, to the right of its other controls.
+    await expect(next.right).toBeLessThan(stage.left + stage.width / 2);
+    await expect(Math.max(next.right, back.right)).toBeLessThan(button.left);
+    await expect(button.left).toBeLessThan(stage.left + stage.width / 2);
   },
 };
 

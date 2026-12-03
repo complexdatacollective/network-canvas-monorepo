@@ -16,6 +16,7 @@ import StageBackground from '../../canvas/StageBackground';
 import { useAutoLayout } from '../../canvas/useAutoLayout';
 import { createCanvasStore, useCanvasStore } from '../../canvas/useCanvasStore';
 import NodeDrawer from '../../components/NodeDrawer';
+import PromptCard from '../../components/PromptCard';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { writeSucceeded } from '../../forms/writeSubmissionResult';
@@ -42,7 +43,6 @@ import { useAppDispatch } from '../../store/store';
 import type { StageProps } from '../../types';
 import { useCachedOutcomes } from '../Anonymisation/useDecryptionScope';
 import { useNodeLabeller } from '../Anonymisation/useNodeLabel';
-import CollapsablePrompts from './CollapsablePrompts';
 import SimulationPanel from './SimulationPanel';
 
 type SociogramProps = StageProps<'Sociogram'>;
@@ -393,18 +393,17 @@ const Sociogram = (stageProps: SociogramProps) => {
         <NodeDrawer
           nodes={sortedUnplacedNodes}
           dragSource={UNPLACED_NODE_DRAG_SOURCE}
-          floating
           dropTarget={drawerDropTarget}
         />
       )}
-      <CollapsablePrompts dragConstraints={interfaceRef}>
+      <PromptCard dragConstraints={interfaceRef}>
         {layoutMode === 'AUTOMATIC' && (
           <SimulationPanel
             simulationEnabled={simulation.simulationEnabled}
             onToggle={simulation.toggleSimulation}
           />
         )}
-      </CollapsablePrompts>
+      </PromptCard>
     </div>
   );
 };

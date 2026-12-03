@@ -16,8 +16,6 @@ import RichSelectGroupField, {
 } from '@codaco/fresco-ui/form/fields/RichSelectGroup';
 import { messages as validationMessages } from '@codaco/fresco-ui/form/validation/functions';
 import { useShouldSkipAnimations } from '@codaco/fresco-ui/hooks/useSafeAnimate';
-import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
-import { springs } from '@codaco/fresco-ui/motion';
 import type {
   LocalizedString,
   VariableOptions,
@@ -30,7 +28,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { useTrack } from '../../analytics/useTrack';
-import Pair from '../../components/Pair';
+import Pair, { PairCard } from '../../components/Pair';
 import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
@@ -77,16 +75,6 @@ const optionsVariants = {
   initial: { opacity: 0, transition: { delay: 0.35, duration: 0.25 } },
   animate: { opacity: 1, transition: { delay: 0.35, duration: 0.25 } },
   exit: { opacity: 0, transition: { delay: 0.35, duration: 0.25 } },
-};
-
-const choiceVariants = {
-  initial: { opacity: 0, translateY: '120%' },
-  animate: {
-    opacity: 1,
-    translateY: '0%',
-    transition: { ...springs.pop, delay: 0.25 },
-  },
-  exit: { opacity: 0, translateY: '120%' },
 };
 
 type TieStrengthCensusProps = StageProps<'TieStrengthCensus'>;
@@ -435,16 +423,17 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
     // The pair on screen is who the prompts can name: the first and second
     // person, as the pair shows them.
     <DynamicValueEntity {...pairOnScreen.values}>
-      <div className="interface">
+      <div className="interface pt-(--interview-top-row) pb-(--interview-bottom-row)">
         {hasPairs && (
           <motion.div
             variants={fadeVariants}
             initial="initial"
             exit="exit"
             animate="animate"
-            className="flex w-full flex-1 flex-col items-center"
+            className="flex min-h-0 w-full flex-1 flex-col items-center"
           >
-            <motion.div className="flex w-full grow flex-col items-center justify-center">
+            <Prompts id={promptLabelId} />
+            <PairCard>
               <AnimatePresence
                 mode="wait"
                 custom={isForwards}
@@ -461,15 +450,6 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
                   labelId={pairLabelId}
                 />
               </AnimatePresence>
-            </motion.div>
-            <MotionSurface
-              noContainer
-              className="flex size-fit shrink-0 grow-0 flex-col items-center justify-center gap-4"
-              variants={choiceVariants}
-              initial="initial"
-              animate="animate"
-            >
-              <Prompts id={promptLabelId} />
               <AnimatePresence mode="wait">
                 <motion.div
                   key={`${promptIndex}_${pairIndex}_choice`}
@@ -504,7 +484,7 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
                   />
                 </motion.div>
               </AnimatePresence>
-            </MotionSurface>
+            </PairCard>
           </motion.div>
         )}
       </div>

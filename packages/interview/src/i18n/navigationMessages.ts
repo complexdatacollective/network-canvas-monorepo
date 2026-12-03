@@ -62,4 +62,16 @@ export const navigationMessages = defineMessages({
     description:
       'Recoverable exit-dialog error when pending answers or the interview language could not be saved before leaving; the interview stays open.',
   },
+  textSize: {
+    id: 'interview.navigation.textSize',
+    defaultMessage: 'Text size',
+    description:
+      'Heading above the choice of text sizes (90% to 130%) in the Display options panel, which the participant opens from the interview navigation. It names how large all the text of the interview is shown.',
+  },
+  language: {
+    id: 'interview.navigation.language',
+    defaultMessage: 'Language',
+    description:
+      'Heading above the list of languages the interview can be shown in, in the Display options panel that the participant opens from the interview navigation. It names the language of the interview itself.',
+  },
 });

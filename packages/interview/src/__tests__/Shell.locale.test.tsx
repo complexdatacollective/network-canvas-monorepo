@@ -484,7 +484,7 @@ describe('Shell interview languages', () => {
     expect(document.documentElement).toHaveAttribute('lang', 'en-GB');
   });
 
-  it('has no language control in the text size popover', async () => {
+  it('offers the text size and the interview language together in Display options', async () => {
     render(
       <Shell
         {...handlers}
@@ -496,14 +496,24 @@ describe('Shell interview languages', () => {
       />,
     );
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Text size' }));
-    const textSize = await screen.findByRole('dialog', { name: 'Text size' });
+    const navigation = await screen.findByRole('navigation', {
+      name: 'Interview navigation',
+    });
+    // The language has no control of its own in the navigation.
+    expect(within(navigation).queryByRole('combobox')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Display options' }));
+    const options = await screen.findByRole('dialog', {
+      name: 'Display options',
+    });
     expect(
-      within(textSize).getByRole('group', { name: 'Text size' }),
+      within(options).getByRole('group', { name: 'Text size' }),
     ).toBeInTheDocument();
-    // The language is changed from its own control in the navigation.
-    expect(within(textSize).queryByRole('combobox')).not.toBeInTheDocument();
-    expect(within(textSize).queryByText(/language/i)).not.toBeInTheDocument();
+    const languages = within(options).getByRole('radiogroup', {
+      name: 'Language',
+    });
+    expect(
+      within(languages).getByRole('radio', { name: 'English' }),
+    ).toBeChecked();
   });
 
   it('updates an already-open confirmation while retaining its action and cancel behavior', async () => {
