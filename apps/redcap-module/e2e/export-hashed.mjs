@@ -1,9 +1,11 @@
 // The export page for a user whose export rights hash the record ID
 // (ExportTrait.php): the record ID field is an identifier and the user has
-// de-identified export rights on the first instrument. Exports one of two
-// finished interviews as that user (REDCap's "View project as user") and as
-// the administrator, and checks that each export contains exactly the selected
-// interview, with the record ID hashed only for the user.
+// de-identified export rights on the first instrument, and full export rights
+// on the interview and the module's instruments, so the network files are
+// offered too. Exports one of two finished interviews, from the record fields
+// and from the network files, as that user (REDCap's "View project as user")
+// and as the administrator, and checks that each export contains exactly the
+// selected interview, with the record ID hashed only for the user.
 //
 //   python3 -I scripts/setup_demo.py <protocol.netcanvas> <state> --title "NC tmp – hashed export"
 //   node e2e/export-hashed.mjs <state>
@@ -13,7 +15,7 @@
 // project afterwards. Exits 1 if a check fails.
 import { chromium } from 'playwright';
 
-import { api, BASE, loadProject, signIn, sql } from './lib.mjs';
+import { API, api, BASE, loadProject, signIn, sql } from './lib.mjs';
 
 const [state] = process.argv.slice(2);
 if (!state) {
@@ -74,6 +76,41 @@ const records = await api(project, {
   ),
 });
 console.log('records', JSON.stringify(records));
+// Their network files (nc_network), as the module writes them.
+for (const id of ['A1', 'B2']) {
+  const file = {
+    format: 'network-canvas-session/1',
+    finish: { stageId: 'finish', outcome: 'completed' },
+    session: {
+      id: `session-${id}`,
+      startTime: '2026-01-01T10:00:00.000Z',
+      finishTime: '2026-01-01T10:30:00.000Z',
+      lastUpdated: '2026-01-01T10:30:00.000Z',
+      network: {
+        ego: { _uid: `ego-${id}`, attributes: {} },
+        nodes: [],
+        edges: [],
+      },
+    },
+  };
+  const form = new FormData();
+  for (const [k, v] of Object.entries({
+    token: project.token,
+    content: 'file',
+    action: 'import',
+    record: id,
+    field: 'nc_network',
+    returnFormat: 'json',
+  }))
+    form.append(k, v);
+  form.append(
+    'file',
+    new Blob([JSON.stringify(file)], { type: 'application/json' }),
+    `nc-network-${id}.json`,
+  );
+  const res = await fetch(API, { method: 'POST', body: form });
+  console.log('network file', id, res.status);
+}
 
 const browser = await chromium.launch({ headless: true });
 const page = await (
@@ -92,8 +129,8 @@ const impersonate = async (user) => {
   await page.waitForLoadState('load');
 };
 
-/** Exports only record A1 from the record fields. */
-async function exportA1() {
+/** Exports only record A1, from the record fields or the network files. */
+async function exportA1(source) {
   await page.goto(
     `${BASE}/ExternalModules/?prefix=network_canvas&page=pages%2Fexport&pid=${pid}`,
   );
@@ -101,7 +138,7 @@ async function exportA1() {
   const ctx = await page.evaluate(() => window.NC_EXPORT.ctx);
   for (const box of await page.locator('input[data-record]').all())
     await box.setChecked((await box.getAttribute('data-record')) === 'A1');
-  await page.check('#nc-source-fields');
+  await page.check(`#nc-source-${source}`);
   await page.click('#nc-run');
   await page.waitForSelector(
     '#nc-export[data-ready="done"], #nc-export[data-ready="error"]',
@@ -122,26 +159,36 @@ const check = (ok, what) => {
 };
 try {
   await impersonate(USER);
-  const asUser = await exportA1();
-  console.log('as user', JSON.stringify(asUser));
-  check(asUser.hashRecordId === true, 'the user’s export hashes record IDs');
-  check(!asUser.error, 'the user’s export succeeds');
-  check(asUser.sessions.length === 1, 'the user’s export has one interview');
-  check(
-    asUser.sessions.every((r) => r !== 'A1' && r !== 'B2'),
-    'the user’s export has a hashed record ID',
-  );
+  for (const source of ['fields', 'file']) {
+    const asUser = await exportA1(source);
+    console.log(`as user (${source})`, JSON.stringify(asUser));
+    check(
+      asUser.hashRecordId === true,
+      `${source}: the user’s export hashes record IDs`,
+    );
+    check(!asUser.error, `${source}: the user’s export succeeds`);
+    check(
+      asUser.sessions.length === 1,
+      `${source}: the user’s export has one interview`,
+    );
+    check(
+      asUser.sessions.every((r) => r !== 'A1' && r !== 'B2'),
+      `${source}: the user’s export has a hashed record ID`,
+    );
+  }
   await impersonate('');
-  const asAdmin = await exportA1();
-  console.log('as administrator', JSON.stringify(asAdmin));
-  check(
-    asAdmin.hashRecordId === false,
-    'the administrator’s export does not hash',
-  );
-  check(
-    JSON.stringify(asAdmin.sessions) === '["A1"]',
-    'the administrator’s export has record A1 only',
-  );
+  for (const source of ['fields', 'file']) {
+    const asAdmin = await exportA1(source);
+    console.log(`as administrator (${source})`, JSON.stringify(asAdmin));
+    check(
+      asAdmin.hashRecordId === false,
+      `${source}: the administrator’s export does not hash`,
+    );
+    check(
+      JSON.stringify(asAdmin.sessions) === '["A1"]',
+      `${source}: the administrator’s export has record A1 only`,
+    );
+  }
 } finally {
   await impersonate('').catch(() => {});
   await browser.close();

@@ -666,8 +666,16 @@ HTML;
     {
         $stored = $this->storedInterview($pid, $record, $event);
         if (isset($stored['error'])) return ['error' => $stored['error']];
+        $sessionId = (string)($stored['host']['nc_session_id'] ?? '');
+        if ($sessionId === '' && ($stored['host']['nc_status'] ?? '') !== '2') $sessionId = $this->assignSessionId($pid, $record, $event);
         return [
             'status' => $stored['host']['nc_status'] ?? '0',
+            // The ID of the record's interview session. A record without one
+            // gets one here, before the browser writes its encrypted copy:
+            // the copy names the session, so a copy written for a record that
+            // was then deleted is never recovered into a record that was
+            // created again with the same record ID (it gets a new session).
+            'sessionId' => $sessionId,
             'progress' => $stored['progress'],
             'revision' => $stored['revision'],
             'writer' => $stored['writer'],
@@ -686,6 +694,35 @@ HTML;
             'wave' => $this->waveInfo($pid, $record, $event),
             'ms' => $this->ms($t0),
         ];
+    }
+
+    /** A random (version 4) UUID, in the form that the interview's session IDs have. */
+    private function uuid()
+    {
+        $b = random_bytes(16);
+        $b[6] = chr((ord($b[6]) & 0x0f) | 0x40);
+        $b[8] = chr((ord($b[8]) & 0x3f) | 0x80);
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4));
+    }
+
+    /**
+     * Gives a record without an interview session the ID of its next
+     * session (nc_session_id), under the record's lock. Returns the record's
+     * session ID, or '' if it cannot be stored (for example, in a locked
+     * record), in which case the browser keeps no recoverable copy.
+     */
+    private function assignSessionId($pid, $record, $event)
+    {
+        $res = $this->withLock($pid, $record, function () use ($pid, $record, $event) {
+            $current = (string)($this->getHostValues($pid, $record, $event)['nc_session_id'] ?? '');
+            if ($current !== '') return ['id' => $current];
+            $Proj = new \Project($pid);
+            if ($this->lockedReason($Proj, $record, $event, $this->getProjectSetting('interview-instrument', $pid))) return ['id' => ''];
+            $id = $this->uuid();
+            $saved = $this->save($pid, [[$Proj->table_pk => (string)$record, self::HOST_FIELDS['sessionId'] => $id]], $event);
+            return ['id' => empty($saved['errors']) ? $id : ''];
+        }, $event);
+        return (string)($res['id'] ?? '');
     }
 
     /**

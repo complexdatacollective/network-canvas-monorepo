@@ -174,20 +174,28 @@ trait ExportTrait
 
         $files = [];
         if ($r['networkFileAllowed']) {
-            // Only for full rights, so the record IDs are the real ones. The
-            // "fields" source uses the file only for what fields cannot hold
-            // (attributes from external data, the order of nodes and edges).
-            $docs = \REDCap::getData(['project_id' => $pid, 'return_format' => 'array', 'records' => $wanted,
-                'fields' => [$r['recordIdField'], 'nc_network'], 'groups' => $r['groupId'] ? [$r['groupId']] : []]);
-            // Longitudinal: one file per event, keyed "record|unique event name".
+            // The "fields" source uses the file only for what fields cannot
+            // hold (attributes from external data, the order of nodes and
+            // edges). The files are keyed as the rows are: by the record ID,
+            // hashed by REDCap in the same way when this user's rights hash
+            // it (full rights on the interview do not mean full rights on the
+            // first instrument), and in a longitudinal project by the unique
+            // event name.
             $names = $Proj->longitudinal ? $Proj->getUniqueEventNames() : [];
-            foreach ($docs as $record => $events) {
-                foreach ($events as $eventId => $values) {
-                    $docId = (string)(is_array($values) ? ($values['nc_network'] ?? '') : '');
-                    if ($docId === '') continue;
-                    [, , $contents] = \REDCap::getFile($docId);
-                    $files[$Proj->longitudinal ? (string)$record . '|' . ($names[$eventId] ?? '') : (string)$record] = json_decode($contents, true);
-                    if (!$Proj->longitudinal) break;
+            foreach ($byEvent as $event => $records) {
+                $docs = \REDCap::getData(['project_id' => $pid, 'return_format' => 'array',
+                    'records' => array_map('strval', array_keys($records)), 'fields' => [$r['recordIdField'], 'nc_network'],
+                    'events' => $event === '' ? [] : [$event],
+                    'groups' => $r['groupId'] ? [$r['groupId']] : [],
+                    'hashRecordID' => $r['hashRecordId']]);
+                foreach ($docs as $record => $events) {
+                    foreach ($events as $eventId => $values) {
+                        $docId = (string)(is_array($values) ? ($values['nc_network'] ?? '') : '');
+                        if ($docId === '' || !ctype_digit($docId)) continue;
+                        [, , $contents] = \REDCap::getFile((int)$docId);
+                        $files[$Proj->longitudinal ? (string)$record . '|' . ($names[$eventId] ?? '') : (string)$record] = json_decode($contents, true);
+                        if (!$Proj->longitudinal) break;
+                    }
                 }
             }
         }

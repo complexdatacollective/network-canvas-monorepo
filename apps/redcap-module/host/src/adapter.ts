@@ -32,6 +32,13 @@ export type LoadedProgress = {
   seq: number;
   /** Key for the encrypted write-ahead copy in this browser (absent: none). */
   journalKey?: string;
+  /**
+   * The ID of the record's interview session, which a new session takes.
+   * A record that is deleted and created again gets a new one, so a copy in
+   * the browser for the deleted record is never recovered into it. Empty
+   * when the server could not store one.
+   */
+  sessionId?: string;
   /** Longitudinal projects only: this wave, and the latest earlier finished one. */
   wave?: WaveInfo | null;
   /**

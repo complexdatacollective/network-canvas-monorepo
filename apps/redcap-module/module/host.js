@@ -118,6 +118,7 @@ window.NC_REDCAP_HOST = {
         writer: res.writer,
         seq: res.seq,
         journalKey: res.journalKey,
+        sessionId: res.sessionId || '',
         // Longitudinal: this wave, and the latest earlier wave with a
         // finished interview.
         wave: res.wave || null,

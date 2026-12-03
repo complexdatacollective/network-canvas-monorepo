@@ -332,6 +332,11 @@ export function chooseCopy(
   if (server.status === '2') return { use: 'server', reason: 'finished' };
   if (entry.progress.protocolHash !== protocolHash)
     return { use: 'server', reason: 'other-protocol' };
+  // The copy names another session than the one that the record has: the
+  // record was deleted and created again (with the same record ID) after the
+  // copy was written. Its answers belong to the deleted record.
+  if (!server.progress && entry.sessionId !== server.sessionId)
+    return { use: 'server', reason: 'other-record' };
   // The record's interview was cleared on purpose (restarted, or the record
   // was created again): do not bring the old session back.
   if (!server.progress && server.revision > 0)
