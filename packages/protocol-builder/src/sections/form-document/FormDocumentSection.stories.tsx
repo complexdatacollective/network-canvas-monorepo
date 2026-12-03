@@ -4,6 +4,8 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
+import type { SectionDoc } from '@codaco/studio-sync/apply';
+import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { alterFormStageEditor } from '../../editors/alter-form/AlterFormStageEditor.ts';
 import { egoFormStageEditor } from '../../editors/ego-form/EgoFormStageEditor.ts';
@@ -11,7 +13,9 @@ import { nameGeneratorStageEditor } from '../../editors/name-generator/NameGener
 import StageEditor from '../../StageEditor.tsx';
 import { chooseEditingLanguage } from '../../testing/chooseEditingLanguage.ts';
 import {
+  fixtureProtocolSections,
   fixtureStageId,
+  fixtureTypeId,
   fixtureVariableId,
   loadFixtureStage,
 } from '../../testing/protocolFixture.ts';
@@ -79,7 +83,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A form, written as one document in each language: its text, and a block for each question among its paragraphs. Each field block shows the question and hint that the researcher types in place, and the control that the participant answers with: clicking the control opens the list of input controls. While the pointer is over a field, or the field is selected, a tab on its frame shows the attribute and a settings button, which opens the field’s settings. The Field button (or Mod-Shift-F) adds a field and opens the list of attributes.',
+          'A form, written as one document in each language: its text, and a block for each question among its paragraphs. Each field block shows its attribute, the question and hint that the researcher types in place, and the control that the participant answers with: clicking the control opens its input control popup, where the control and its own settings are chosen. While the pointer is over a field, or the field is selected, a settings button and a delete button show beside the attribute; the settings button opens the field’s settings. The Field button (or Mod-Shift-F) adds a field and opens the list of attributes.',
       },
     },
   },
@@ -123,9 +127,11 @@ export const Main: Story = {
     await expect(editor).toHaveTextContent('About this person');
     const frame = fieldFrame(editor, RELATIONSHIP_FIELD);
     await expect(frame).toHaveTextContent('How do you know this person?');
-    // At rest, a field is drawn as the participant meets it: its attribute
-    // shows only in its tab, while it is selected or the pointer is over it.
-    await expect(frame).not.toHaveTextContent('relationship_to_ego');
+    // Its attribute shows at the top of its box; its settings and delete
+    // buttons only while it is selected or the pointer is over it.
+    await expect(
+      frame.querySelector('[data-attribute-pill]'),
+    ).toHaveTextContent('relationship_to_ego');
     // The control is a picture of what the participant answers with, under
     // the button that chooses it.
     const control = frame.querySelector('[data-field-control]');
@@ -133,17 +139,14 @@ export const Main: Story = {
     await expect(
       control?.querySelector('[data-field-control-trigger]'),
     ).toHaveAccessibleName('Input control: Text Input');
-    // Selected, the field's tab shows its attribute and its settings button.
+    // Selected, the field shows its settings button.
     await caretInQuestion(editor, RELATIONSHIP_FIELD);
     await userEvent.keyboard('{Escape}');
     await waitFor(() =>
-      expect(frame.querySelector('[data-block-tab]')).toHaveTextContent(
-        'relationship_to_ego',
-      ),
+      expect(
+        within(frame).getByRole('button', { name: 'Field settings' }),
+      ).toBeVisible(),
     );
-    await expect(
-      within(frame).getByRole('button', { name: 'Field settings' }),
-    ).toBeVisible();
   },
 };
 
@@ -233,7 +236,7 @@ const chooseThenType = async (
   await userEvent.setup({ delay: null }).keyboard(`{Enter}${text}`);
 };
 
-/** The Field button adds a field and lists the attributes beside the button. */
+/** The Field button adds a field and lists the attributes under its pill. */
 export const InsertFieldFromToolbar: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
@@ -250,7 +253,6 @@ export const InsertFieldFromToolbar: Story = {
     const picker = await body.findByRole('dialog', {
       name: 'Attribute of the new field',
     });
-    await expect(picker).toHaveAttribute('data-picker-origin', 'toolbar');
     const added = picker.getAttribute('data-field-insert-picker') ?? '';
     await chooseThenType(picker, 'name', 'What is their name?');
 
@@ -261,17 +263,16 @@ export const InsertFieldFromToolbar: Story = {
     await expect(frame.querySelector('[data-field-label]')).toHaveTextContent(
       /^What is their name\?$/,
     );
-    // Selected, the field shows its new attribute in its tab.
-    await userEvent.keyboard('{Escape}');
+    // The field shows its new attribute at the top of its box.
     await waitFor(() =>
-      expect(frame.querySelector('[data-block-tab]')).toHaveTextContent(
+      expect(frame.querySelector('[data-attribute-pill]')).toHaveTextContent(
         /^name/,
       ),
     );
   },
 };
 
-/** Mod-Shift-F adds a field at the caret and lists the attributes beside it. */
+/** Mod-Shift-F adds a field at the caret and lists the attributes under its pill. */
 export const InsertFieldWithKeyboard: Story = {
   play: async ({ canvasElement }) => {
     await awaitPassiveEffects();
@@ -300,7 +301,6 @@ export const InsertFieldWithKeyboard: Story = {
     const picker = await body.findByRole('dialog', {
       name: 'Attribute of the new field',
     });
-    await expect(picker).toHaveAttribute('data-picker-origin', 'block');
     const added = picker.getAttribute('data-field-insert-picker') ?? '';
     await expect(fieldFrame(editor, added)).toHaveAttribute(
       'data-indeterminate',
@@ -317,7 +317,7 @@ export const InsertFieldWithKeyboard: Story = {
 };
 
 /**
- * Mod-Shift-F, then an attribute chosen in the list beside the new block:
+ * Mod-Shift-F, then an attribute chosen in the list under the new block's pill:
  * the keys typed next go into the new field's question.
  */
 export const InsertFieldWithKeyboardThenType: Story = {
@@ -335,7 +335,6 @@ export const InsertFieldWithKeyboardThenType: Story = {
     const picker = await body.findByRole('dialog', {
       name: 'Attribute of the new field',
     });
-    await expect(picker).toHaveAttribute('data-picker-origin', 'block');
     const added = picker.getAttribute('data-field-insert-picker') ?? '';
     await chooseThenType(picker, 'name', 'What is their name?');
 
@@ -348,7 +347,7 @@ export const InsertFieldWithKeyboardThenType: Story = {
   },
 };
 
-/** The button over a field's control, which opens its list of input controls. */
+/** The button over a field's control, which opens its input control popup. */
 const controlTrigger = (editor: HTMLElement, fieldId: string): HTMLElement => {
   const trigger = fieldFrame(editor, fieldId).querySelector<HTMLElement>(
     '[data-field-control-trigger]',
@@ -358,8 +357,8 @@ const controlTrigger = (editor: HTMLElement, fieldId: string): HTMLElement => {
 };
 
 /**
- * A selected field shows its settings button and its delete button in its
- * tab, and the settings open from the settings button (or from Enter on the
+ * A selected field shows its settings button and its delete button beside
+ * its attribute, and the settings open from the settings button (or from Enter on the
  * selected field), not as the field is selected.
  */
 export const SettingsFromTheFieldsButton: Story = {
@@ -410,7 +409,7 @@ export const SettingsFromTheFieldsButton: Story = {
     await expect(
       within(settings).queryByText('Interactive preview'),
     ).not.toBeInTheDocument();
-    // The field is deleted from its tab, beside the settings button.
+    // The field is deleted from the button beside the settings button.
     await expect(
       within(settings).queryByRole('button', { name: 'Delete field' }),
     ).toBeNull();
@@ -419,10 +418,35 @@ export const SettingsFromTheFieldsButton: Story = {
   },
 };
 
+/** The input control popup, once it is open. */
+const controlPopup = async (canvasElement: HTMLElement) =>
+  within(canvasElement.ownerDocument.body).findByRole('dialog', {
+    name: 'Input control',
+  });
+
+/** The "Input control" select in the popup. */
+const controlSelect = (popup: HTMLElement) =>
+  within(popup).getByRole('combobox', { name: 'Input control' });
+
+/** Chooses `name` in the popup's list of input controls. */
+const chooseControl = async (
+  canvasElement: HTMLElement,
+  popup: HTMLElement,
+  name: string,
+) => {
+  const body = within(canvasElement.ownerDocument.body);
+  await userEvent.click(controlSelect(popup));
+  const list = await body.findByRole('listbox');
+  await userEvent.click(within(list).getByRole('option', { name }));
+  await waitFor(() => expect(body.queryByRole('listbox')).toBeNull());
+};
+
 /**
- * A click on a field's control opens the list of the input controls of its
- * attribute's type, with the one in use checked, and not the settings.
- * Choosing another draws the field with it.
+ * A click on a field's control opens its input control popup, not the
+ * settings: the select shows the control in use, and its list shows each
+ * control of the attribute's type with a picture of it and a line that
+ * describes it. Choosing another draws the field with it, and the popup
+ * stays open for the new control's settings.
  */
 export const ChooseInputControlWithThePointer: Story = {
   play: async ({ canvasElement }) => {
@@ -432,10 +456,8 @@ export const ChooseInputControlWithThePointer: Story = {
 
     await userEvent.click(controlTrigger(editor, RELATIONSHIP_FIELD));
 
-    const menu = await body.findByRole('menu', { name: 'Input control' });
-    await expect(
-      within(menu).getByRole('menuitemradio', { name: 'Text Input' }),
-    ).toHaveAttribute('aria-checked', 'true');
+    const popup = await controlPopup(canvasElement);
+    await expect(controlSelect(popup)).toHaveTextContent('Text Input');
     await expect(
       body.queryByRole('dialog', { name: 'Field settings' }),
     ).not.toBeInTheDocument();
@@ -444,10 +466,29 @@ export const ChooseInputControlWithThePointer: Story = {
         'data-selected',
       ),
     );
+    // Placed beside the control, never over it.
+    await waitFor(() => {
+      const control = fieldFrame(editor, RELATIONSHIP_FIELD)
+        .querySelector('[data-field-control]')
+        ?.getBoundingClientRect();
+      const shown = popup.getBoundingClientRect();
+      expect(control).toBeDefined();
+      expect(
+        shown.top >= (control?.bottom ?? 0) ||
+          shown.bottom <= (control?.top ?? 0),
+      ).toBe(true);
+    });
 
-    await userEvent.click(
-      within(menu).getByRole('menuitemradio', { name: 'Text Area' }),
+    await userEvent.click(controlSelect(popup));
+    const list = await body.findByRole('listbox');
+    const area = within(list).getByRole('option', { name: 'Text Area' });
+    await expect(area).toHaveAccessibleDescription(
+      'A larger box in which the participant types a longer answer.',
     );
+    await expect(
+      area.querySelector('[data-input-control-preview] textarea'),
+    ).not.toBeNull();
+    await userEvent.click(area);
 
     await waitFor(() =>
       expect(
@@ -456,16 +497,17 @@ export const ChooseInputControlWithThePointer: Story = {
         ),
       ).not.toBeNull(),
     );
-    await expect(
-      body.queryByRole('menu', { name: 'Input control' }),
-    ).not.toBeInTheDocument();
+    await expect(controlSelect(popup)).toHaveTextContent('Text Area');
+    await expect(popup).toBeVisible();
   },
 };
 
 /**
  * From the keyboard: Escape in the question selects the field, Tab moves to
  * its settings button, its delete button and then its control, and Enter
- * opens the list, which starts on the control in use.
+ * opens the popup with focus on its select. Enter opens the list, which
+ * starts on the control in use; Escape closes the list, and then the popup,
+ * giving focus back to the control.
  */
 export const ChooseInputControlWithTheKeyboard: Story = {
   play: async ({ canvasElement }) => {
@@ -488,11 +530,14 @@ export const ChooseInputControlWithTheKeyboard: Story = {
     await expect(trigger).toHaveAccessibleName('Input control: Text Input');
 
     await userEvent.keyboard('{Enter}');
-    const menu = await body.findByRole('menu', { name: 'Input control' });
+    const popup = await controlPopup(canvasElement);
+    await waitFor(() => expect(controlSelect(popup)).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    const list = await body.findByRole('listbox');
     await waitFor(() =>
       expect(
-        within(menu).getByRole('menuitemradio', { name: 'Text Input' }),
-      ).toHaveFocus(),
+        within(list).getByRole('option', { name: 'Text Input' }),
+      ).toHaveAttribute('data-highlighted'),
     );
     await userEvent.keyboard('{ArrowDown}');
     await userEvent.keyboard('{Enter}');
@@ -502,19 +547,23 @@ export const ChooseInputControlWithTheKeyboard: Story = {
         'Input control: Text Area',
       ),
     );
+    await waitFor(() => expect(body.queryByRole('listbox')).toBeNull());
+
+    // Escape closes the list first, then the popup.
+    await userEvent.keyboard('{Enter}');
+    await body.findByRole('listbox');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(body.queryByRole('listbox')).toBeNull());
+    await expect(popup).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(
+        body.queryByRole('dialog', { name: 'Input control' }),
+      ).not.toBeInTheDocument(),
+    );
     await waitFor(() =>
       expect(controlTrigger(editor, RELATIONSHIP_FIELD)).toHaveFocus(),
     );
-
-    // Opened again, the list starts on the control in use.
-    await userEvent.keyboard('{Enter}');
-    const reopened = await body.findByRole('menu', { name: 'Input control' });
-    await waitFor(() =>
-      expect(
-        within(reopened).getByRole('menuitemradio', { name: 'Text Area' }),
-      ).toHaveFocus(),
-    );
-    await userEvent.keyboard('{Escape}');
   },
 };
 
@@ -549,12 +598,16 @@ export const ChooseInputControlBeforeAttribute: Story = {
       'Choose an input control',
     );
     await userEvent.click(controlTrigger(editor, added));
-    const menu = await body.findByRole('menu', { name: 'Input control' });
-    await userEvent.click(
-      within(menu).getByRole('menuitemradio', { name: 'Number Input' }),
-    );
+    const popup = await controlPopup(canvasElement);
+    await chooseControl(canvasElement, popup, 'Number Input');
     await waitFor(() =>
       expect(controlTrigger(editor, added)).toHaveTextContent('Number Input'),
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(
+        body.queryByRole('dialog', { name: 'Input control' }),
+      ).not.toBeInTheDocument(),
     );
 
     // The attribute list offers only Number attributes now. Escape in the
@@ -655,5 +708,97 @@ export const MoveFieldIntoLogicBranch: Story = {
         fieldFrame(editor, RELATIONSHIP_FIELD).closest('[data-logic-branches]'),
       ).not.toBeNull(),
     );
+  },
+};
+
+const PERSON = fixtureTypeId('node', 'person');
+const CLOSENESS = testId('story/variable/closeness');
+const CLOSENESS_FIELD = testId('story/field/closeness');
+/** The control that puts the scale attribute in the codebook. */
+const ADD_SCALE = 'Add a scale attribute as a collaborator';
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** The fixture's person type, with a scale attribute it does not have. */
+const personWithScale = (): SectionDoc => {
+  const person =
+    fixtureProtocolSections()[
+      sectionId({ kind: 'codebookNode', typeId: PERSON })
+    ];
+  if (person === undefined) throw new Error('The fixture has no person.');
+  return {
+    ...person,
+    variables: {
+      ...(isRecord(person.variables) ? person.variables : {}),
+      [CLOSENESS]: {
+        name: 'closeness',
+        type: 'scalar',
+        component: 'VisualAnalogScale',
+        parameters: {
+          minLabel: { 'en-US': 'Not close' },
+          maxLabel: { 'en-US': 'Very close' },
+        },
+      },
+    },
+  };
+};
+
+/**
+ * The settings of a field's input control are under its select, in the
+ * popup: a change to a scale's end label is drawn on the field's scale at
+ * once. Like every change to an attribute in a stage editor, it is kept
+ * with the stage until the stage is saved.
+ */
+export const EditControlSettingsInline: Story = {
+  args: {
+    stage: {
+      type: 'AlterForm',
+      fields: {
+        ...loadFixtureStage('alter-form-1').fields,
+        form: {
+          content: { 'en-US': fieldBlockMarkdown(CLOSENESS_FIELD) },
+          fields: [
+            {
+              id: CLOSENESS_FIELD,
+              variable: CLOSENESS,
+              prompt: { 'en-US': 'How close are you?' },
+            },
+          ],
+        },
+      },
+    },
+    collaboratorRevision: {
+      controlLabel: ADD_SCALE,
+      section: sectionId({ kind: 'codebookNode', typeId: PERSON }),
+      document: personWithScale(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const editor = await formEditor(canvasElement);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: ADD_SCALE }),
+    );
+    const control = await waitFor(() => {
+      const found = fieldFrame(editor, CLOSENESS_FIELD).querySelector(
+        '[data-field-control]',
+      );
+      expect(found).toHaveTextContent('Very close');
+      return found;
+    });
+
+    await userEvent.click(controlTrigger(editor, CLOSENESS_FIELD));
+    const popup = await controlPopup(canvasElement);
+    await expect(controlSelect(popup)).toHaveTextContent('Visual Analog Scale');
+    const maximum = within(popup).getByRole('textbox', {
+      name: 'Maximum label',
+    });
+    await userEvent.click(maximum);
+    await userEvent.keyboard(withMod('a'));
+    await userEvent.keyboard('Inseparable');
+
+    await waitFor(() => expect(control).toHaveTextContent('Inseparable'));
+    await expect(control).not.toHaveTextContent('Very close');
   },
 };

@@ -1,8 +1,14 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
-import { fieldBlockMarkdown } from '@codaco/protocol-validation';
+import { type Codebook, fieldBlockMarkdown } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 
@@ -87,41 +93,54 @@ const savedForm = (saved: Awaited<ReturnType<typeof submitOf>>) =>
 const submitOf = (harness: Awaited<ReturnType<typeof openForm>>['harness']) =>
   harness.submit();
 
-describe('the languages named in a field’s settings', () => {
-  const BILINGUAL = { defaultLocale: 'en-US', locales: ['en-US', 'es'] };
+// The settings change the attribute, which other stages and the forms of
+// other languages can also use; they used to end with a note that said so.
+// The note is gone, in every case in which it was shown.
+describe('the settings of a field whose attribute is used elsewhere', () => {
+  const CONTACT_TYPE = fixtureVariableId(
+    { entity: 'node', typeName: 'person' },
+    'contactType',
+  );
+  const CONTACT_FIELD = testId('field/contact');
 
-  const openIn = async (content: Readonly<Record<string, string>>) => {
+  it('show no note about the stages and languages that also use it', async () => {
+    // Spanish has no document of its own, so its participants are shown the
+    // English one, with this field in it; the fixture's Categorical Bin and
+    // Narrative stages also use the attribute.
     const harness = renderStageEditor({
       stage: {
         ...FIXTURE,
-        fields: { ...FIXTURE.fields, form: { content, fields: FIELDS } },
+        fields: {
+          ...FIXTURE.fields,
+          form: {
+            content: {
+              'en-US': `Intro\n\n${fieldBlockMarkdown(CONTACT_FIELD)}`,
+            },
+            fields: [
+              {
+                id: CONTACT_FIELD,
+                variable: CONTACT_TYPE,
+                prompt: { 'en-US': 'How do you keep in touch?' },
+              },
+            ],
+          },
+        },
       },
       sections: <FormDocumentSection subject="node" />,
-      localization: BILINGUAL,
+      localization: { defaultLocale: 'en-US', locales: ['en-US', 'es'] },
     });
     await harness.opened();
-    giveAgeAControl(harness);
     const editor = await formEditor();
-    return openFieldSettings(harness, editor, AGE_FIELD);
-  };
+    const settings = await openFieldSettings(harness, editor, CONTACT_FIELD);
 
-  // Spanish has no document of its own, so its participants are shown the
-  // English one, with this field in it.
-  it('include a language that is shown another language’s form', async () => {
-    const settings = await openIn({
-      'en-US': `Intro\n\n${fieldBlockMarkdown(AGE_FIELD)}`,
-    });
+    // Drawn in full: the last of them, the validation hints switch, is there.
     expect(
-      settings.getByText(/This field is also in the español form\./),
+      settings.getByRole('switch', { name: 'Show validation hints' }),
     ).toBeInTheDocument();
-  });
-
-  it('leave out a language whose own form does not contain the field', async () => {
-    const settings = await openIn({
-      'en-US': `Intro\n\n${fieldBlockMarkdown(AGE_FIELD)}`,
-      'es': `Hola\n\n${fieldBlockMarkdown(RELATIONSHIP_FIELD)}`,
-    });
-    expect(settings.queryByText(/This field is also in/)).toBeNull();
+    expect(settings.queryByRole('alert')).toBeNull();
+    expect(settings.queryByText(/belong to the attribute/)).toBeNull();
+    expect(settings.queryByText(/also used on the stage/)).toBeNull();
+    expect(settings.queryByText(/also in the .* form/)).toBeNull();
   });
 });
 
@@ -167,15 +186,11 @@ describe('the settings of a field', () => {
     ).toBeNull();
   });
 
-  it('do not open as the field’s control is clicked: its list of input controls does, and the field is selected', async () => {
+  it('do not open as the field’s control is clicked, which selects the field', async () => {
     const { harness, editor } = await openForm();
 
     await harness.user.click(controlTriggerOf(editor, AGE_FIELD));
 
-    const menu = await screen.findByRole('menu', { name: 'Input control' });
-    expect(
-      within(menu).getByRole('menuitemradio', { name: 'Number Input' }),
-    ).toHaveAttribute('aria-checked', 'true');
     await waitFor(() =>
       expect(blockFor(editor, AGE_FIELD)).toHaveAttribute('data-selected'),
     );
@@ -215,9 +230,13 @@ describe('the settings of a field', () => {
     const { harness, editor } = await openForm();
     const settings = await openFieldSettings(harness, editor, AGE_FIELD);
 
-    await harness.user.click(
-      settings.getByRole('switch', { name: 'Show validation hints' }),
+    const toggle = settings.getByRole('switch', {
+      name: 'Show validation hints',
+    });
+    expect(toggle).toHaveAccessibleDescription(
+      'Shows the rules under the question before the participant answers.',
     );
+    await harness.user.click(toggle);
 
     const form = savedForm(await harness.submit());
     expect(form?.fields.find((field) => field.id === AGE_FIELD)).toEqual({
@@ -229,7 +248,7 @@ describe('the settings of a field', () => {
     ).toEqual(FIELDS[0]);
   });
 
-  it('do not delete the field: its tab does', async () => {
+  it('do not delete the field: the button beside their own does', async () => {
     const { harness, editor } = await openForm();
     const settings = await openFieldSettings(harness, editor, AGE_FIELD);
     expect(settings.queryByRole('button', { name: /Delete/ })).toBeNull();
@@ -261,6 +280,61 @@ describe('the settings of a field', () => {
       ...FIELDS[1],
       variable: NAME,
     });
+  });
+});
+
+describe('a field pointed at an attribute that has no input control', () => {
+  // The fixture collects `age` on no form, so it is stored with no input
+  // control, which a form needs. The field that takes it gives it the only
+  // control its type offers, as a new field's list does.
+  it('gives the attribute its type’s control, which the save writes', async () => {
+    const harness = renderStageEditor({
+      stage: {
+        ...FIXTURE,
+        fields: {
+          ...FIXTURE.fields,
+          form: {
+            content: {
+              'en-US': `Intro\n\n${fieldBlockMarkdown(RELATIONSHIP_FIELD)}`,
+            },
+            fields: [FIELDS[0]],
+          },
+        },
+      },
+      sections: <FormDocumentSection subject="node" />,
+    });
+    await harness.opened();
+    const editor = await formEditor();
+    const componentOfAge = (
+      codebook: ReturnType<typeof harness.hostCodebook>,
+    ): unknown =>
+      Reflect.get(codebook.node?.[PERSON]?.variables?.[AGE] ?? {}, 'component');
+    expect(componentOfAge(harness.hostCodebook())).toBeUndefined();
+    await openFieldSettings(harness, editor, RELATIONSHIP_FIELD);
+
+    await chooseAttributeById(
+      harness.user,
+      attributeField(
+        'Attribute',
+        await screen.findByRole('dialog', { name: 'Field settings' }),
+      ),
+      AGE,
+    );
+
+    await waitFor(() =>
+      expect(componentOfAge(harness.editorCodebook())).toBe('Number'),
+    );
+    expect(controlTriggerOf(editor, RELATIONSHIP_FIELD)).toHaveAccessibleName(
+      'Input control: Number Input',
+    );
+    expect(
+      blockFor(editor, RELATIONSHIP_FIELD).querySelector(
+        '[data-field-invalid]',
+      ),
+    ).toBeNull();
+    const form = savedForm(await harness.submit());
+    expect(form?.fields).toEqual([{ ...FIELDS[0], variable: AGE }]);
+    expect(componentOfAge(harness.hostCodebook())).toBe('Number');
   });
 });
 
@@ -326,8 +400,7 @@ describe('the attribute picker in the settings of a field', () => {
 
   it('creates a new attribute from a name typed in its search box, then its type', async () => {
     const { harness, editor } = await openForm();
-    const before = await openFieldSettings(harness, editor, AGE_FIELD);
-    expect(before.getByText(/belong to the attribute/)).toBeInTheDocument();
+    await openFieldSettings(harness, editor, AGE_FIELD);
 
     await inventAttribute(harness.user, await pickerIn(), 'years_known');
     // The settings ask for the type of the new attribute.
@@ -341,16 +414,17 @@ describe('the attribute picker in the settings of a field', () => {
     await waitFor(() =>
       expect(blockFor(editor, AGE_FIELD)).toHaveTextContent('years_known'),
     );
-    const created = await fieldSettings();
+    // The settings of the field again, in place of the type step.
+    expect(
+      attributeField(
+        'Attribute',
+        await screen.findByRole('dialog', { name: 'Field settings' }),
+      ),
+    ).toBeVisible();
     // Collected with its type's first control, which the field shows.
     expect(controlTriggerOf(editor, AGE_FIELD)).toHaveAccessibleName(
       'Input control: Number Input',
     );
-    // Nothing else uses the new attribute: a change to it reaches nothing
-    // unseen, so the note about other forms is not shown. (The age
-    // attribute that the field collected before is used on other stages,
-    // and the note named them.)
-    expect(created.queryByText(/belong to the attribute/)).toBeNull();
     const saved = await harness.submit();
     const variable = savedForm(saved)?.fields.find(
       (field) => field.id === AGE_FIELD,
@@ -414,6 +488,7 @@ describe('the settings of a field whose attribute has options', () => {
   );
   const FLAGGED_FIELD = testId('field/flagged');
   const CONTACT_FIELD = testId('field/contact');
+  const AS_STORED = ['in_person', 'call', 'text'];
 
   const openWith = async () => {
     const harness = renderStageEditor({
@@ -443,114 +518,110 @@ describe('the settings of a field whose attribute has options', () => {
       sections: <FormDocumentSection subject="node" />,
     });
     await harness.opened();
-    giveAgeAControl(harness);
     return { harness, editor: await formEditor() };
   };
 
-  // The dialog of a Boolean attribute edits the labels of its two answers,
-  // which are its options, whether or not it has stored labels.
-  it('call the answers of a Boolean attribute its options', async () => {
-    const { harness, editor } = await openWith();
+  /** The values of contactType's options in `codebook`. */
+  const optionValues = (codebook: Readonly<Codebook>) => {
+    const options: unknown = Reflect.get(
+      codebook.node?.[PERSON]?.variables?.[CONTACT_TYPE] ?? {},
+      'options',
+    );
+    if (!Array.isArray(options)) {
+      throw new Error('The attribute has no options.');
+    }
+    return options.map((option: unknown) =>
+      typeof option === 'object' && option !== null
+        ? Reflect.get(option, 'value')
+        : option,
+    );
+  };
 
-    const settings = await openFieldSettings(harness, editor, FLAGGED_FIELD);
+  /**
+   * Lets a write that a change started reach the stage's codebook. Only for
+   * an assertion that nothing was written, where there is no event to wait
+   * for: the write runs after the draft is judged, a few turns of the event
+   * loop later.
+   */
+  const settleWrites = () => new Promise((settle) => setTimeout(settle, 50));
+
+  it('edit the options of a categorical attribute in place, written to the stage as each is complete', async () => {
+    const { harness, editor } = await openWith();
+    const settings = await openFieldSettings(harness, editor, CONTACT_FIELD);
+
+    // In the settings themselves: no button that opens them elsewhere.
     expect(
       settings.getByRole('heading', { name: 'Options' }),
     ).toBeInTheDocument();
-    expect(
-      settings.queryByRole('heading', { name: 'Control settings' }),
-    ).toBeNull();
-    expect(
-      settings.getByRole('button', { name: 'Edit options' }),
-    ).toBeInTheDocument();
+    expect(settings.queryByRole('button', { name: 'Edit options' })).toBeNull();
 
-    const options = await openFieldSettings(harness, editor, CONTACT_FIELD);
-    expect(
-      options.getByRole('heading', { name: 'Options' }),
-    ).toBeInTheDocument();
-  });
-
-  /** Opens the dialog from the button in the field's settings. */
-  const openDialog = async (
-    harness: Awaited<ReturnType<typeof openWith>>['harness'],
-    settings: Awaited<ReturnType<typeof openFieldSettings>>,
-    button: string,
-    title: string,
-  ) => {
-    await harness.user.click(settings.getByRole('button', { name: button }));
-    return screen.findByRole('dialog', { name: title });
-  };
-
-  // The button that opens the dialog, the dialog's title and its section
-  // use one name for what the dialog edits.
-  it('name the dialog that edits them as their button does', async () => {
-    const { harness, editor } = await openWith();
-
-    const choices = await openFieldSettings(harness, editor, CONTACT_FIELD);
-    const choicesDialog = within(
-      await openDialog(
-        harness,
-        choices,
-        'Edit options',
-        'Options for contactType',
-      ),
-    );
-    expect(
-      choicesDialog.getByRole('heading', { name: 'Options' }),
-    ).toBeInTheDocument();
-    expect(choicesDialog.queryByText('Choice values')).toBeNull();
     await harness.user.click(
-      choicesDialog.getByRole('button', { name: 'Cancel' }),
+      settings.getByRole('button', { name: 'Create new option' }),
     );
+    const label = await settings.findByRole('textbox', { name: 'Label' });
+    await harness.user.click(label);
+    await harness.user.keyboard('By letter');
+
+    // Half written, a label without a value: kept on the screen with focus
+    // in it, and not written.
+    await settleWrites();
+    expect(optionValues(harness.editorCodebook())).toEqual(AS_STORED);
+    expect(label).toHaveFocus();
+    expect(label).toHaveTextContent('By letter');
+    expect(editor).not.toHaveFocus();
+
+    await harness.user.click(settings.getByRole('textbox', { name: 'Value' }));
+    await harness.user.keyboard('letter');
+
+    // Written to the stage's codebook without a save, and drawn by the field.
+    await waitFor(() =>
+      expect(optionValues(harness.editorCodebook())).toEqual([
+        ...AS_STORED,
+        'letter',
+      ]),
+    );
+    expect(optionValues(harness.hostCodebook())).toEqual(AS_STORED);
     await waitFor(() =>
       expect(
-        screen.queryByRole('dialog', { name: 'Options for contactType' }),
-      ).toBeNull(),
+        blockFor(editor, CONTACT_FIELD).querySelector('[data-field-control]'),
+      ).toHaveTextContent('By letter'),
     );
 
-    const answers = await openFieldSettings(harness, editor, FLAGGED_FIELD);
-    const answersDialog = within(
-      await openDialog(harness, answers, 'Edit options', 'Options for flagged'),
-    );
-    expect(
-      answersDialog.getByRole('heading', { name: 'Options' }),
-    ).toBeInTheDocument();
-    expect(answersDialog.queryByText('Boolean values')).toBeNull();
+    // And to the protocol when the stage is saved.
+    await harness.submit();
+    expect(optionValues(harness.hostCodebook())).toEqual([
+      ...AS_STORED,
+      'letter',
+    ]);
   });
 
-  // A click in the dialog reaches the field's block through React, as the
-  // dialog is opened from the block's settings. It must not select the field
-  // and take focus to the form behind the dialog.
-  it('keep focus in the dialog while an option’s label is typed', async () => {
+  // The two answers of a Boolean attribute belong to its control (Boolean
+  // Choice), and are edited with the control's other settings.
+  it('do not contain the answers of a Boolean attribute', async () => {
     const { harness, editor } = await openWith();
-    const settings = await openFieldSettings(harness, editor, CONTACT_FIELD);
-    const dialog = await openDialog(
-      harness,
-      settings,
-      'Edit options',
-      'Options for contactType',
-    );
 
-    await harness.user.click(
-      within(dialog).getByRole('button', { name: 'Create new option' }),
-    );
-    const label = await within(dialog).findByRole('textbox', {
-      name: 'Label',
-    });
-    await harness.user.click(label);
-    await harness.user.keyboard('Games');
-
-    expect(dialog.contains(document.activeElement)).toBe(true);
-    expect(label).toHaveTextContent('Games');
-    expect(editor).not.toHaveFocus();
+    const settings = await openFieldSettings(harness, editor, FLAGGED_FIELD);
+    // Drawn in full: the last of them, the validation hints switch, is there.
+    expect(
+      settings.getByRole('switch', { name: 'Show validation hints' }),
+    ).toBeInTheDocument();
+    expect(settings.queryByRole('heading', { name: 'Options' })).toBeNull();
+    expect(settings.queryByRole('textbox', { name: /Label/ })).toBeNull();
+    expect(settings.queryByRole('button', { name: 'Edit options' })).toBeNull();
   });
 });
 
 describe('the settings of a field whose control has settings', () => {
   const MET_ON = testId('variable/met-on');
   const MET_ON_FIELD = testId('field/met-on');
+  const CLOSENESS = testId('variable/closeness');
+  const CLOSENESS_FIELD = testId('field/closeness');
 
-  /** The fixture's person type, with a date attribute collected by a date picker. */
-  const personWithDate = (): SectionDoc => {
+  /**
+   * The fixture's person type, with the attributes given: those that the
+   * fixture does not have.
+   */
+  const personWith = (added: Readonly<Record<string, unknown>>): SectionDoc => {
     const person = (
       allInterfaces as unknown as {
         codebook: {
@@ -564,27 +635,25 @@ describe('the settings of a field whose control has settings', () => {
     if (person === undefined) throw new Error('The fixture has no person.');
     return {
       ...person,
-      variables: {
-        ...person.variables,
-        [MET_ON]: { name: 'met_on', type: 'datetime', component: 'DatePicker' },
-      },
+      variables: { ...person.variables, ...added },
     } as SectionDoc;
   };
 
-  it('name their dialog as their button does', async () => {
+  /** A form with one field, for `variable`, which the codebook gets as `definition`. */
+  const openFieldFor = async (
+    fieldId: string,
+    variable: string,
+    definition: Readonly<Record<string, unknown>>,
+  ) => {
     const harness = renderStageEditor({
       stage: {
         ...FIXTURE,
         fields: {
           ...FIXTURE.fields,
           form: {
-            content: { 'en-US': fieldBlockMarkdown(MET_ON_FIELD) },
+            content: { 'en-US': fieldBlockMarkdown(fieldId) },
             fields: [
-              {
-                id: MET_ON_FIELD,
-                variable: MET_ON,
-                prompt: { 'en-US': 'When did you meet?' },
-              },
+              { id: fieldId, variable, prompt: { 'en-US': 'A question' } },
             ],
           },
         },
@@ -592,28 +661,142 @@ describe('the settings of a field whose control has settings', () => {
       sections: <FormDocumentSection subject="node" />,
     });
     await harness.opened();
-    giveAgeAControl(harness);
     act(() =>
-      harness.receiveCodebookUpdate({ node: { [PERSON]: personWithDate() } }),
-    );
-    const editor = await formEditor();
-
-    const settings = await openFieldSettings(harness, editor, MET_ON_FIELD);
-    expect(
-      settings.getByRole('heading', { name: 'Control settings' }),
-    ).toBeInTheDocument();
-    expect(settings.queryByRole('heading', { name: 'Options' })).toBeNull();
-    await harness.user.click(
-      settings.getByRole('button', { name: 'Edit control settings' }),
-    );
-    const dialog = within(
-      await screen.findByRole('dialog', {
-        name: 'Control settings for met_on',
+      harness.receiveCodebookUpdate({
+        node: { [PERSON]: personWith({ [variable]: definition }) },
       }),
     );
+    const editor = await formEditor();
+    await waitFor(() =>
+      expect(blockFor(editor, fieldId)).toHaveTextContent(
+        String(definition.name),
+      ),
+    );
+    return { harness, editor };
+  };
+
+  /** The attribute `variableId` of the person type in `codebook`. */
+  const personVariable = (
+    codebook: Readonly<Codebook>,
+    variableId: string,
+  ): Readonly<Record<string, unknown>> => {
+    const variable: unknown = codebook.node?.[PERSON]?.variables?.[variableId];
+    if (typeof variable !== 'object' || variable === null) {
+      throw new Error(`The codebook has no ${variableId}.`);
+    }
+    return variable as Readonly<Record<string, unknown>>;
+  };
+
+  /** The date box of the "Earliest date" or "Latest date" row in `settings`. */
+  const boundBox = (
+    settings: HTMLElement,
+    name: 'earliestDate' | 'latestDate',
+  ) => {
+    const box = settings.querySelector<HTMLInputElement>(
+      `input[name="validation-value-${name}"]`,
+    );
+    if (box === null) throw new Error(`No ${name} box.`);
+    return box;
+  };
+
+  // A scale's end labels are settings of its control, and are edited with
+  // the control.
+  it('do not contain the settings of a Visual Analog Scale', async () => {
+    const { harness, editor } = await openFieldFor(CLOSENESS_FIELD, CLOSENESS, {
+      name: 'closeness',
+      type: 'scalar',
+      component: 'VisualAnalogScale',
+      parameters: {
+        minLabel: { 'en-US': 'Not close' },
+        maxLabel: { 'en-US': 'Very close' },
+      },
+    });
+
+    const settings = await openFieldSettings(harness, editor, CLOSENESS_FIELD);
     expect(
-      dialog.getByRole('heading', { name: 'Control settings' }),
+      settings.getByRole('switch', { name: 'Show validation hints' }),
     ).toBeInTheDocument();
-    expect(dialog.queryByText(/Options/)).toBeNull();
+    expect(
+      settings.queryByRole('heading', { name: 'Control settings' }),
+    ).toBeNull();
+    expect(
+      settings.queryByRole('button', { name: 'Edit control settings' }),
+    ).toBeNull();
+    expect(settings.queryByRole('textbox', { name: /label/i })).toBeNull();
+  });
+
+  // The earliest and latest dates of a Date Picker are rules to the
+  // participant, drawn with the validation; the protocol stores them in the
+  // attribute's settings, where the interview reads them.
+  it('set the earliest date of a Date Picker under Validation, saved with the attribute’s settings', async () => {
+    const { harness, editor } = await openFieldFor(MET_ON_FIELD, MET_ON, {
+      name: 'met_on',
+      type: 'datetime',
+      component: 'DatePicker',
+      validation: { required: true },
+    });
+    const settings = await openFieldSettings(harness, editor, MET_ON_FIELD);
+    const dialog = screen.getByRole('dialog', { name: 'Field settings' });
+
+    await harness.user.click(
+      settings.getByRole('checkbox', { name: 'Earliest date' }),
+    );
+    fireEvent.change(boundBox(dialog, 'earliestDate'), {
+      target: { value: '2020-01-01' },
+    });
+
+    await harness.submit();
+    const saved = personVariable(harness.hostCodebook(), MET_ON);
+    expect(saved.parameters).toEqual({ min: '2020-01-01' });
+    expect(saved.validation).toEqual({ required: true });
+  });
+
+  it('keep the dates of a Date Picker as they were while the earliest is after the latest', async () => {
+    const { harness, editor } = await openFieldFor(MET_ON_FIELD, MET_ON, {
+      name: 'met_on',
+      type: 'datetime',
+      component: 'DatePicker',
+      parameters: { max: '2000-01-01' },
+    });
+    const settings = await openFieldSettings(harness, editor, MET_ON_FIELD);
+    const dialog = screen.getByRole('dialog', { name: 'Field settings' });
+
+    await harness.user.click(
+      settings.getByRole('checkbox', { name: 'Earliest date' }),
+    );
+    fireEvent.change(boundBox(dialog, 'earliestDate'), {
+      target: { value: '2020-01-01' },
+    });
+
+    // Kept on the screen, with the error on the latest date's row.
+    expect(boundBox(dialog, 'earliestDate')).toHaveValue('2020-01-01');
+    await waitFor(() =>
+      expect(boundBox(dialog, 'latestDate')).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      ),
+    );
+    expect(personVariable(harness.editorCodebook(), MET_ON).parameters).toEqual(
+      { max: '2000-01-01' },
+    );
+  });
+
+  it('have no earliest or latest date for a Relative Date Picker', async () => {
+    const { harness, editor } = await openFieldFor(MET_ON_FIELD, MET_ON, {
+      name: 'met_on',
+      type: 'datetime',
+      component: 'RelativeDatePicker',
+    });
+    const settings = await openFieldSettings(harness, editor, MET_ON_FIELD);
+
+    expect(
+      settings.getByRole('checkbox', { name: 'Required answer' }),
+    ).toBeInTheDocument();
+    expect(
+      settings.queryByRole('checkbox', { name: 'Earliest date' }),
+    ).toBeNull();
+    expect(
+      settings.queryByRole('checkbox', { name: 'Latest date' }),
+    ).toBeNull();
   });
 });

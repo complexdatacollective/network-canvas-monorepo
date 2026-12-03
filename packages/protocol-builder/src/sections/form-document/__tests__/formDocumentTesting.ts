@@ -248,18 +248,42 @@ export const controlTriggerOf = (
   return trigger;
 };
 
-/** The list of input controls, once it is open. */
-export const controlMenu = async () =>
-  within(await screen.findByRole('menu', { name: 'Input control' }));
+/** The input control popup of a field, once it is open. */
+export const controlPopup = async () =>
+  within(await screen.findByRole('dialog', { name: 'Input control' }));
 
-/** Opens the list of input controls of `fieldId` by clicking its control. */
-export const openControlMenu = async (
+/** Opens the input control popup of `fieldId` by clicking its control. */
+export const openControlPopup = async (
   harness: Harness,
   editor: HTMLElement,
   fieldId: string,
 ) => {
   await harness.user.click(controlTriggerOf(editor, fieldId));
-  return controlMenu();
+  return controlPopup();
+};
+
+/** The select of the input control popup `popup`. */
+export const controlSelectIn = (popup: ReturnType<typeof within>) =>
+  popup.getByRole('combobox', { name: 'Input control' });
+
+/** Opens the list of input controls of the popup `popup`. */
+export const openControlList = async (
+  harness: Harness,
+  popup: ReturnType<typeof within>,
+) => {
+  await harness.user.click(controlSelectIn(popup));
+  return within(await screen.findByRole('listbox'));
+};
+
+/** Chooses the input control `name` in the popup `popup`. */
+export const chooseControl = async (
+  harness: Harness,
+  popup: ReturnType<typeof within>,
+  name: string,
+) => {
+  const list = await openControlList(harness, popup);
+  await harness.user.click(list.getByRole('option', { name }));
+  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -269,9 +293,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * Gives the fixture's `age` attribute the input control a form needs.
  *
  * The fixture collects `age` on no form, so it has no control, and the
- * protocol refuses a form field whose attribute has none. A test that puts
- * `age` on a form and saves calls this first, as a collaborator's revision
- * would arrive: read what it changed with `waitFor`/`findBy`.
+ * protocol refuses a form field whose attribute has none. A test whose form
+ * already contains an `age` field calls this first, as a collaborator's
+ * revision would arrive: read what it changed with `waitFor`/`findBy`. A test
+ * that puts `age` on the form through the editor needs none: a field that
+ * takes an attribute with no control gives it its type's first.
  */
 export const giveAgeAControl = (harness: Harness): void => {
   const person = fixtureTypeId('node', 'person');

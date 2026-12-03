@@ -13,10 +13,10 @@ import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
 import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
-  giveAgeAControl,
   attributeRow,
   blockFor,
-  controlMenu,
+  controlPopup,
+  controlSelectIn,
   controlTriggerOf,
   formEditor,
   insertPicker,
@@ -70,7 +70,6 @@ const openForm = async () => {
     sections: <FormDocumentSection subject="node" />,
   });
   await harness.opened();
-  giveAgeAControl(harness);
   const editor = await formEditor();
   return { harness, editor };
 };
@@ -286,6 +285,22 @@ describe('the attribute list of a new field', () => {
       await within(added as HTMLElement).findByText('age'),
     ).toBeInTheDocument();
 
+    // `age` is stored with no input control, and a form needs one: the field
+    // that takes it gives it the only control its type offers, so the
+    // block draws that control and the save is not refused for it.
+    const componentOfAge = (
+      codebook: ReturnType<typeof harness.hostCodebook>,
+    ) =>
+      Reflect.get(codebook.node?.[PERSON]?.variables?.[AGE] ?? {}, 'component');
+    expect(componentOfAge(harness.hostCodebook())).toBeUndefined();
+    await waitFor(() =>
+      expect(componentOfAge(harness.editorCodebook())).toBe('Number'),
+    );
+    expect(
+      added.querySelector('[data-field-control-trigger]'),
+    ).toHaveAccessibleName('Input control: Number Input');
+    expect(added.querySelector('[data-field-invalid]')).toBeNull();
+
     const saved = await harness.submit();
     const fields = (
       saved?.stageDocument.form as
@@ -297,6 +312,7 @@ describe('the attribute list of a new field', () => {
       variable: AGE,
       prompt: { 'en-US': 'How old are they?' },
     });
+    expect(componentOfAge(harness.hostCodebook())).toBe('Number');
   });
 
   it('keeps a field with a question when dismissed, and refuses to save it without an attribute', async () => {
@@ -324,7 +340,6 @@ describe('the attribute list of a new field', () => {
       sections: <FormDocumentSection subject="node" />,
     });
     await harness.opened();
-    giveAgeAControl(harness);
     const editor = await formEditor();
 
     // Its pill chooses one.
@@ -446,7 +461,6 @@ describe('a new attribute of a type with options', () => {
       sections: <FormDocumentSection subject="ego" />,
     });
     await harness.opened();
-    giveAgeAControl(harness);
     // The protocol has asked the participant nothing yet, so it has no
     // section for the participant's attributes.
     act(() => harness.receiveCodebookUpdate({ ego: null }));
@@ -656,7 +670,6 @@ describe('the attribute list of a field whose input control was chosen first', (
       sections: <FormDocumentSection subject="node" />,
     });
     await harness.opened();
-    giveAgeAControl(harness);
     const editor = await formEditor();
     await selectField(harness, editor, UNFINISHED);
     await harness.user.click(
@@ -792,13 +805,14 @@ describe('the attribute list of a field whose input control was chosen first', (
       within(picker).getByRole('option', { name: /^flagged/ }),
     );
 
-    const menu = await controlMenu();
-    expect(await menu.findByRole('alert')).toHaveTextContent(
-      'Robin is currently editing this attribute.',
-    );
+    const popup = await controlPopup();
+    // The refusal is shown under the select, which keeps the control that
+    // the attribute is still collected with.
     expect(
-      menu.getByRole('menuitemradio', { name: 'Boolean Choice' }),
-    ).toHaveAttribute('aria-checked', 'true');
+      await popup.findByText('Robin is currently editing this attribute.'),
+    ).toBeInTheDocument();
+    expect(controlSelectIn(popup)).toHaveAttribute('aria-invalid', 'true');
+    expect(controlSelectIn(popup)).toHaveTextContent('Boolean Choice');
     expect(blockFor(editor, UNFINISHED)).not.toHaveAttribute(
       'data-indeterminate',
     );

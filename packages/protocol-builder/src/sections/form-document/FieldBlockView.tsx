@@ -33,7 +33,12 @@ import {
   FieldControlPicker,
   type FieldControlPickerProps,
 } from './FieldControlPicker.tsx';
-import { controlOf, fieldDefinitionOf, isRecord } from './fieldDefinition.ts';
+import {
+  controlOf,
+  fieldDefinitionOf,
+  isRecord,
+  storedControlOf,
+} from './fieldDefinition.ts';
 import { FieldSettingsPopover } from './FieldSettingsPopover.tsx';
 import { FieldTextInTable } from './FieldTextInTable.tsx';
 import {
@@ -54,14 +59,14 @@ function ControlSkeleton() {
   return <Skeleton className="h-12 w-full rounded-full" />;
 }
 
-/** A block that shows no list of input controls ignores a refusal. */
+/** A block that has no input control popup ignores a refusal. */
 const ignoreRefusal = () => undefined;
 
 /**
  * What both views of a field block share: the field's attribute, the block
  * registered for the attribute picker, and the picker, opened under the
  * block's "Choose an attribute" pill (`pill`). `showControlRefusal` opens the
- * block's list of input controls with a refused write, where the view draws
+ * block's input control popup with a refused write, where the view draws
  * one.
  */
 function useFieldBlock(
@@ -227,9 +232,11 @@ function FieldPill({
 /**
  * The control that the attribute is collected with, as a picture: it takes
  * no answer and no focus. Where the field's input control can be chosen
- * (`picker`), a button covers it that opens the list of input controls; a
+ * (`picker`), a button covers it that opens its input control popup; a
  * click elsewhere in the block reaches the block. A field without an
- * attribute draws a skeleton, named by its input control once one is chosen.
+ * attribute draws a skeleton, named by its input control once one is chosen;
+ * so does a field whose attribute has no input control stored, until one is
+ * chosen.
  */
 function FieldControlPreview({
   attributes,
@@ -256,8 +263,13 @@ function FieldControlPreview({
     (): LocalizedString => ({ [environment.locale]: fieldId }),
     [environment.locale, fieldId],
   );
+  // An attribute with no input control stored is drawn with none: the
+  // control that would stand in for one is not what the form collects.
   const definition = useMemo(
-    () => fieldDefinitionOf(variableId, variable, showValidationHints, label),
+    () =>
+      variable === undefined || storedControlOf(variable) === undefined
+        ? undefined
+        : fieldDefinitionOf(variableId, variable, showValidationHints, label),
     [label, showValidationHints, variable, variableId],
   );
   const drawn = (
@@ -320,7 +332,7 @@ const isBlockClick = (event: MouseEvent<HTMLDivElement>): boolean => {
  * the attribute's pill, which opens the field's settings, then the settings
  * button and the button that deletes the field, which show while the
  * pointer is over the field, while it is selected, or while one of its
- * popups is open. Clicking the control opens the list of input controls
+ * popups is open. Clicking the control opens its input control popup
  * (`FieldControlPicker`) and selects the field. The block's box draws a ring
  * round the selected field, in the invalid colour while the field has a
  * problem (`data-field-invalid`).
@@ -388,10 +400,12 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
     (hovered || (selected && active) || showsSettings || controlMenuOpen);
   // The ring of the selected field turns to the invalid colour while the
   // field has a problem: one of the form's problems that are shown
-  // (`problemFields`), or an attribute that no input control can collect.
+  // (`problemFields`), or an attribute with no input control stored, which
+  // the protocol refuses on a form (whether or not a control can collect
+  // it), until one is chosen in the field's input control popup.
   const invalid =
     stage.problemFields.has(fieldId) ||
-    (variable !== undefined && controlOf(variable) === undefined);
+    (variable !== undefined && storedControlOf(variable) === undefined);
   const hasSettings = !needsAttribute && variable !== undefined;
 
   // While a problem with the form's fields is shown, the field that has it
@@ -481,7 +495,6 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
                 attributes={attributes}
                 variable={variable}
                 update={update}
-                select={select}
                 selectKeepingFocus={selectKeepingFocus}
                 open={showsSettings}
                 onOpenChange={changeSettingsOpen}

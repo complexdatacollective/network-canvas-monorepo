@@ -47,6 +47,23 @@ const isInputControl = (
   typeof value === 'string' &&
   ComponentTypesKeys.some((control) => control === value);
 
+/**
+ * The input control stored on `variable`: one that its type can be
+ * collected with, or `undefined` while none is stored. A form field whose
+ * attribute has none cannot be saved, so it is drawn as having none (and as
+ * having a problem) until one is chosen, never with a control that only
+ * stands in for one.
+ */
+export const storedControlOf = (
+  variable: Readonly<Variable>,
+): string | undefined => {
+  const own: unknown = Reflect.get(variable, 'component');
+  return typeof own === 'string' &&
+    controlsForType(variable.type).some(({ value }) => value === own)
+    ? own
+    : undefined;
+};
+
 /** The control an attribute is collected with: its own, else the first its type offers. */
 export const controlOf = (
   variable: Readonly<Variable>,

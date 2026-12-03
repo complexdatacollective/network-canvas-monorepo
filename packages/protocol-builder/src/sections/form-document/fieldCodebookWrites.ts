@@ -22,6 +22,7 @@ import {
 } from '../../protocol-context.ts';
 import { useProtocolContext } from '../../state/protocolContext.ts';
 import { controlsForType } from '../collectableTypes.ts';
+import { controlOf, storedControlOf } from './fieldDefinition.ts';
 
 /** What became of a codebook write the field settings asked for. */
 type FieldCodebookOutcome =
@@ -53,6 +54,13 @@ export type FieldCodebookWrites = Readonly<{
     variableId: string,
     component: string,
   ) => Promise<FieldCodebookOutcome>;
+  /**
+   * Collects `variableId` with the input control its type offers first, when
+   * it is stored with none: called as a field takes the attribute, so that a
+   * field never shows a control that is not stored. Writes nothing for an
+   * attribute that has a control.
+   */
+  setDefaultControl: (variableId: string) => Promise<FieldCodebookOutcome>;
   /** Writes the options and the control's settings of `variableId`. */
   setOptionsAndSettings: (
     variableId: string,
@@ -100,6 +108,20 @@ export function useFieldCodebookWrites(
     (variableId: string, component: string): Promise<FieldCodebookOutcome> =>
       setComponent(variableId, component),
     [setComponent],
+  );
+
+  const setDefaultControl = useCallback(
+    (variableId: string): Promise<FieldCodebookOutcome> => {
+      const held = heldVariable(variableId);
+      const component =
+        held === undefined || storedControlOf(held) !== undefined
+          ? undefined
+          : controlOf(held);
+      return component === undefined
+        ? Promise.resolve({ status: 'unchanged' })
+        : setComponent(variableId, component);
+    },
+    [heldVariable, setComponent],
   );
 
   const setOptionsAndSettings = useCallback(
@@ -157,5 +179,10 @@ export function useFieldCodebookWrites(
     [createVariable],
   );
 
-  return { setControl, setOptionsAndSettings, createAttribute };
+  return {
+    setControl,
+    setDefaultControl,
+    setOptionsAndSettings,
+    createAttribute,
+  };
 }

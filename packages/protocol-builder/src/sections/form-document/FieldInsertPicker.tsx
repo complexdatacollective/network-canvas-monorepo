@@ -124,7 +124,7 @@ function StagePickerList({
       {...props}
       group={group}
       creation={{ nameScope, createAttribute: stage.writes.createAttribute }}
-      setControl={stage.writes.setControl}
+      controlWrites={stage.writes}
       selectsChosenField={false}
     />
   );
@@ -154,7 +154,7 @@ function TranslationPickerList(props: FieldInsertPickerProps) {
       {...props}
       group={group}
       creation={undefined}
-      setControl={undefined}
+      controlWrites={undefined}
       selectsChosenField
     />
   );
@@ -166,17 +166,20 @@ function PickerList({
   onClose,
   group,
   creation,
-  setControl,
+  controlWrites,
   selectsChosenField,
 }: FieldInsertPickerProps &
   Readonly<{
     group: VariablePickerGroup;
     /**
      * Applies the input control chosen for the field before its attribute
-     * to the attribute that is chosen; absent where controls are not
-     * written (the translation table).
+     * to the attribute that is chosen, or else gives an attribute stored
+     * with no control the first its type offers; absent where controls are
+     * not written (the translation table).
      */
-    setControl: FieldCodebookWrites['setControl'] | undefined;
+    controlWrites:
+      | Pick<FieldCodebookWrites, 'setControl' | 'setDefaultControl'>
+      | undefined;
     /** How the list's create row names and makes a new attribute. */
     creation:
       | Readonly<{
@@ -229,12 +232,17 @@ function PickerList({
     }
     if (selectsChosenField) handle.select();
     onClose('chosen');
-    // Writes nothing where the attribute already uses the control. A refusal
-    // is shown in the block's list of input controls, with the attribute
-    // kept and its own control still in use.
-    if (control !== '' && !created && setControl !== undefined) {
+    // Writes nothing where the attribute already uses the control (or, with
+    // no control chosen first, already has one). A refusal is shown in the
+    // block's input control popup, with the attribute kept and its own
+    // control still in use. An attribute created here is already collected
+    // with the chosen control, or with its type's first.
+    if (!created && controlWrites !== undefined) {
       void (async () => {
-        const outcome = await setControl(variableId, control);
+        const outcome =
+          control === ''
+            ? await controlWrites.setDefaultControl(variableId)
+            : await controlWrites.setControl(variableId, control);
         if (outcome.status === 'refused') {
           environment.showControlRefusal(fieldId, outcome.message);
         }

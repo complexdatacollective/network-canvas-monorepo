@@ -23,7 +23,6 @@ import {
   buildInterfaceOwnedOptionMap,
   buildStageManagedOptionMap,
   buildVariableRoleMap,
-  buildVariableUsageIndex,
   entityTypeUsageKey,
   hasConflictingUse,
   hasUnvalidatedUse,
@@ -384,17 +383,10 @@ describe('variable role helpers', () => {
     ).toBeUndefined();
   });
 
-  it('groups schema-derived variable and entity-type usage with structured hits', () => {
+  it('groups schema-derived entity-type usage with structured hits', () => {
     const context = protocolContextFromSections(sections());
-    const variableUsage = buildVariableUsageIndex(context);
     const entityUsage = buildEntityTypeUsageIndex(context);
 
-    expect(variableUsage[variableRoleKey(SUBJECT, CATEGORY)]).toHaveLength(2);
-    expect(
-      variableUsage[variableRoleKey(SUBJECT, CATEGORY)]?.map(
-        ({ path }) => path[2],
-      ),
-    ).toEqual(expect.arrayContaining(['prompts', 'form']));
     expect(entityUsage[entityTypeUsageKey('node', PERSON)]).toHaveLength(2);
   });
 

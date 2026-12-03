@@ -25,10 +25,11 @@ import {
   giveAgeAControl,
   blockFor,
   caretInQuestion,
+  chooseControl,
   controlTriggerOf,
   editIn,
   formEditor,
-  openControlMenu,
+  openControlPopup,
 } from './formDocumentTesting.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
@@ -370,10 +371,8 @@ describe('saving the form', () => {
     };
     const before = componentOf(harness.hostCodebook());
 
-    const menu = await openControlMenu(harness, editor, RELATIONSHIP_FIELD);
-    await harness.user.click(
-      menu.getByRole('menuitemradio', { name: 'Text Area' }),
-    );
+    const popup = await openControlPopup(harness, editor, RELATIONSHIP_FIELD);
+    await chooseControl(harness, popup, 'Text Area');
     await waitFor(() =>
       expect(componentOf(harness.editorCodebook())).toBe('TextArea'),
     );
@@ -471,7 +470,6 @@ describe('the actions row of a field block', () => {
     const settingsOpen = () =>
       screen.queryByRole('dialog', { name: 'Field settings' }) !== null;
     const controlsOpen = () =>
-      screen.queryByRole('menu', { name: 'Input control' }) !== null ||
       screen.queryByRole('dialog', { name: 'Input control' }) !== null;
 
     const pill = blockFor(editor, AGE_FIELD).querySelector<HTMLElement>(
@@ -481,7 +479,7 @@ describe('the actions row of a field block', () => {
     await harness.user.click(pill);
     await waitFor(() => expect(settingsOpen()).toBe(true));
 
-    await openControlMenu(harness, editor, AGE_FIELD);
+    await openControlPopup(harness, editor, AGE_FIELD);
     await waitFor(() => expect(settingsOpen()).toBe(false));
     expect(controlsOpen()).toBe(true);
 

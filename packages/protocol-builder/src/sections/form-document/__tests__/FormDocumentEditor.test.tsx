@@ -90,6 +90,7 @@ const stageEditing = (
   },
   writes: {
     setControl: vi.fn(),
+    setDefaultControl: vi.fn(),
     setOptionsAndSettings: vi.fn(),
     createAttribute: vi.fn(),
   },

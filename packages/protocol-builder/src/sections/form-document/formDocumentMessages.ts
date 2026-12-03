@@ -116,37 +116,7 @@ export const formDocumentMessages = defineMessages({
     id: 'protocolBuilder.formDocument.optionsLabel',
     defaultMessage: 'Options',
     description:
-      'Heading in the settings of a field above the answers that the participant can choose from.',
-  },
-  controlSettingsLabel: {
-    id: 'protocolBuilder.formDocument.controlSettingsLabel',
-    defaultMessage: 'Control settings',
-    description:
-      'Heading in the settings of a field whose attribute has no options, above the button that opens the settings of its input control, such as the earliest and latest dates of a date picker.',
-  },
-  editOptions: {
-    id: 'protocolBuilder.formDocument.editOptions',
-    defaultMessage: 'Edit options',
-    description:
-      'Button in the settings of a field that opens a dialog for changing the options that the participant can choose from.',
-  },
-  editControlSettings: {
-    id: 'protocolBuilder.formDocument.editControlSettings',
-    defaultMessage: 'Edit control settings',
-    description:
-      'Button in the settings of a field that opens a dialog for changing the settings of its input control, such as the labels at the ends of a scale.',
-  },
-  optionsDialogTitle: {
-    id: 'protocolBuilder.formDocument.optionsDialogTitle',
-    defaultMessage: 'Options for {attribute}',
-    description:
-      'Title of the dialog, opened by the "Edit options" button in the settings of a field, for changing the options that the participant can choose from. attribute is the attribute’s name, which is not translated.',
-  },
-  controlSettingsDialogTitle: {
-    id: 'protocolBuilder.formDocument.controlSettingsDialogTitle',
-    defaultMessage: 'Control settings for {attribute}',
-    description:
-      'Title of the dialog, opened by the "Edit control settings" button in the settings of a field, for changing the settings of the attribute’s input control, such as the labels at the ends of a scale. attribute is the attribute’s name, which is not translated.',
+      'Heading of the section in the settings of a field where the options that the participant can choose from are edited.',
   },
   validationHintsLabel: {
     id: 'protocolBuilder.formDocument.validationHintsLabel',
@@ -154,26 +124,12 @@ export const formDocumentMessages = defineMessages({
     description:
       'Label of the switch in the settings of a field that shows the participant the rules that their answer must follow.',
   },
-  sharedNote: {
-    id: 'protocolBuilder.formDocument.sharedNote',
+  validationHintsHint: {
+    id: 'protocolBuilder.formDocument.validationHintsHint',
     defaultMessage:
-      'The input control, options and validation belong to the attribute {attribute}, so changes to them apply to every form that uses it.',
+      'Shows the rules under the question before the participant answers.',
     description:
-      'Note in the settings of a field. attribute is the attribute, shown as a pill with its name.',
-  },
-  usedOnStages: {
-    id: 'protocolBuilder.formDocument.usedOnStages',
-    defaultMessage:
-      '{count, plural, one {This attribute is also used on the stage {stages}.} other {This attribute is also used on the stages {stages}.}}',
-    description:
-      'Second sentence of the note in the settings of a field, naming the other stages that use the attribute. stages is the names of those stages, each in quotation marks, as a list. count is how many there are.',
-  },
-  otherLanguages: {
-    id: 'protocolBuilder.formDocument.otherLanguages',
-    defaultMessage:
-      'This field is also in the {languages} form. Its settings are the same in every language.',
-    description:
-      'Last sentence of the note in the settings of a field, when the forms of other languages also contain this field. languages is the names of those languages, as a list.',
+      'Description under the "Show validation hints" switch in the settings of a field. The rules are the attribute’s validation, such as a required answer or a minimum number of options.',
   },
   noFields: {
     id: 'protocolBuilder.formDocument.noFields',

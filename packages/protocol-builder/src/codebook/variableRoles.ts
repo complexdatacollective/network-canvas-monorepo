@@ -4,10 +4,8 @@ import {
   type IntlShape,
 } from '@codaco/app-i18n/messages';
 import {
-  collectEntityAttributeReferences,
   collectEntityTypeReferences,
   collectVariableRoleHits,
-  type EntityAttributeReferenceHit,
   type EntityTypeReferenceHit,
   findExclusiveVariableSlots,
   findInterfaceOwnedOptionBindings,
@@ -146,10 +144,6 @@ export type EntityTypeUsageIndex = Readonly<
   Record<string, readonly EntityTypeReferenceHit[]>
 >;
 
-export type VariableUsageIndex = Readonly<
-  Record<string, readonly EntityAttributeReferenceHit[]>
->;
-
 const protocolFrom = (context: ProtocolBuilderProtocolContext) => ({
   codebook: context.codebook,
   stages: context.orderedStages,
@@ -278,24 +272,6 @@ export function buildEntityTypeUsageIndex(
   const index = new Map<string, EntityTypeReferenceHit[]>();
   for (const hit of collectEntityTypeReferences(protocolFrom(context))) {
     const key = entityTypeUsageKey(hit.entity, hit.typeId);
-    const existing = index.get(key);
-    if (existing === undefined) index.set(key, [hit]);
-    else existing.push(hit);
-  }
-  for (const hits of index.values()) Object.freeze(hits);
-  return Object.freeze(Object.fromEntries(index));
-}
-
-export function buildVariableUsageIndex(
-  context: ProtocolBuilderProtocolContext,
-): VariableUsageIndex {
-  const index = new Map<string, EntityAttributeReferenceHit[]>();
-  for (const hit of collectEntityAttributeReferences(protocolFrom(context))) {
-    const subject = hit.subject;
-    if (subject === undefined) continue;
-    const normalized = normalizeSubject(subject);
-    if (normalized === undefined) continue;
-    const key = variableRoleKey(normalized, hit.variableId);
     const existing = index.get(key);
     if (existing === undefined) index.set(key, [hit]);
     else existing.push(hit);
