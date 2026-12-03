@@ -8,7 +8,7 @@ import { test } from 'node:test';
 
 import type { HostAdapter, Progress } from '../src/adapter.ts';
 import { type JournalEntry, openJournal } from '../src/journal.ts';
-import { ProgressSync } from '../src/progressSync.ts';
+import { chooseCopy, ProgressSync } from '../src/progressSync.ts';
 
 // localStorage, as a browser has it.
 const store = new Map<string, string>();
@@ -118,4 +118,24 @@ test('a page that loses a conflict removes its own copy', async () => {
   sync.markConflict(2);
   await journal.settled();
   assert.equal(store.has(journal.storageKey), false);
+});
+
+test('a copy for a record that was deleted and created again is not recovered', () => {
+  const copy = { ...entry(10), sessionId: 'old', baseRevision: 0 };
+  const server = {
+    status: '0',
+    progress: null,
+    revision: 0,
+    writer: null,
+    seq: 0,
+  };
+  const hash = copy.progress.protocolHash;
+  assert.deepEqual(chooseCopy({ ...server, sessionId: 'new' }, copy, hash), {
+    use: 'server',
+    reason: 'other-record',
+  });
+  assert.equal(
+    chooseCopy({ ...server, sessionId: 'old' }, copy, hash).use,
+    'journal',
+  );
 });
