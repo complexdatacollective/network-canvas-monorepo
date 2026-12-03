@@ -266,9 +266,20 @@ export function nextChoiceCode(
     ? CODE_PATTERN.test(raw)
     : RADIO_CODE_PATTERN.test(raw) && raw.length <= 100;
   if (accepted && !taken.has(raw.toLowerCase())) return raw;
-  const integers = used.filter((c) => /^[0-9]+$/.test(c)).map((c) => Number(c));
+  // Only codes that are integers below Number.MAX_SAFE_INTEGER count: a
+  // larger one ("9007199254740992") cannot be increased exactly, so the next
+  // code would never change. Past the largest safe integer, the search starts
+  // again at 1. One more try than there are codes always finds a free one.
+  const integers = used
+    .filter((c) => /^(0|[1-9][0-9]*)$/.test(c))
+    .map((c) => Number(c))
+    .filter((n) => Number.isSafeInteger(n) && n < Number.MAX_SAFE_INTEGER);
   let n = integers.length ? Math.max(...integers) + 1 : 1;
-  while (taken.has(String(n))) n += 1;
+  for (let tries = 0; taken.has(String(n)); tries += 1) {
+    if (tries > used.length)
+      throw new Error(`no free choice code was found for ${raw}.`);
+    n = n >= Number.MAX_SAFE_INTEGER ? 1 : n + 1;
+  }
   return String(n);
 }
 
