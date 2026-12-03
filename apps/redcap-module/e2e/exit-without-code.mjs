@@ -6,7 +6,7 @@
 import { chromium } from 'playwright';
 
 import { driveSnaaps, quickAdd } from './drive.mjs';
-import { linksIn, loadProject, mailpitWait, sql } from './lib.mjs';
+import { linksIn, loadProject, mailpitWait, saveNow, sql } from './lib.mjs';
 
 const [state, shots, nn] = process.argv.slice(2);
 const project = loadProject(state);
@@ -39,13 +39,8 @@ const responseRow = (rec) =>
     stopWhen: (t) => t.includes('Name the people you know'),
   });
   out.record = await page.evaluate(() => window.NC_REDCAP_HOST.record);
-  const n = await page.evaluate(() => window.NC_TIMINGS.progressSaves ?? 0);
   await quickAdd(frame, 'Ben');
-  await page.waitForFunction(
-    (k) => (window.NC_TIMINGS.progressSaves ?? 0) > k,
-    n,
-    { timeout: 15000 },
-  );
+  await saveNow(page);
   await frame.getByRole('button', { name: 'Settings' }).click();
   await frame.getByTestId('exit-button').click();
   const dialog = frame.getByRole('dialog', { name: 'Exit interview' });

@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { chromium } from 'playwright';
 
 import { driveSnaaps } from './drive.mjs';
+import { saveNow } from './lib.mjs';
 
 const [state, shots] = process.argv.slice(2);
 const project = JSON.parse(fs.readFileSync(`${state}/project.json`, 'utf8'));
@@ -43,18 +44,9 @@ async function frameOf(page) {
     stopWhen: (t) => t.includes(STOP),
     log: (s) => console.log(' 1', s),
   });
-  // Wait until the progress write for this screen has landed: the debounce
-  // window is 1.5 s, so poll the saves counter rather than guessing.
-  const before = await page.evaluate(
-    () => window.NC_TIMINGS.progressSaves ?? 0,
-  );
-  await page
-    .waitForFunction(
-      (b) => (window.NC_TIMINGS.progressSaves ?? 0) > b,
-      before,
-      { timeout: 15000 },
-    )
-    .catch(() => {});
+  // Save the interview into the record now (otherwise the save happens when
+  // the page closes).
+  await saveNow(page);
   out.part1Timings = await page.evaluate(() => window.NC_TIMINGS);
   await page.screenshot({ path: `${shots}/resume-1-before-close.png` });
   await context.close();

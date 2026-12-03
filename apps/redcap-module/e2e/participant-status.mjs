@@ -26,6 +26,7 @@ import {
   linksIn,
   loadProject,
   mailpitWait,
+  saveNow,
   signIn,
   sql,
 } from './lib.mjs';
@@ -195,13 +196,8 @@ try {
     await driveSnaaps(frame, page, { stopWhen: (t) => t.includes(STOP) });
     out.record = await page.evaluate(() => window.NC_REDCAP_HOST.record);
     out.responseAtStart = responseRow(out.record);
-    const n = await page.evaluate(() => window.NC_TIMINGS.progressSaves ?? 0);
     await quickAdd(frame, 'Ana');
-    await page.waitForFunction(
-      (k) => (window.NC_TIMINGS.progressSaves ?? 0) > k,
-      n,
-      { timeout: 15000 },
-    );
+    await saveNow(page);
     await context.close();
     out.responseInProgress = responseRow(out.record);
     out.formStatus = sql(

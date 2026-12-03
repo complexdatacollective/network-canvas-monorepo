@@ -1,10 +1,11 @@
-// The network file that the module saves when an interview finishes
-// (nc_network): the interview's session, as the export page and the
-// reference export script read it.
+// The network file that the module saves into the record (nc_network) at
+// each save point and when the interview finishes: the interview's session,
+// as the export page and the reference export script read it. `finish` is
+// null while the interview is in progress.
 import type { InterviewExportInput } from '@codaco/network-exporters/input';
 
 export type NetworkFile = {
-  finish?: { outcome?: string };
+  finish?: { outcome?: string } | null;
   session: {
     id: string;
     startTime: string;

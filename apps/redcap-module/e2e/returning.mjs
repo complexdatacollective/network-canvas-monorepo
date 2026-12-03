@@ -30,6 +30,7 @@ import {
   mailpitClear,
   mailpitWait,
   record,
+  saveNow,
   screenText,
   signIn,
   sql,
@@ -90,14 +91,9 @@ async function people(frame, names) {
   return shown;
 }
 
-async function waitForSave(page) {
-  const n = await page.evaluate(() => window.NC_TIMINGS.progressSaves ?? 0);
-  await page.waitForFunction(
-    (k) => (window.NC_TIMINGS.progressSaves ?? 0) > k,
-    n,
-    { timeout: 15000 },
-  );
-}
+// The interview saves into the record at save points (the end of a stage);
+// a check of the record after a change saves first.
+const waitForSave = saveNow;
 
 await mailpitClear();
 

@@ -25,6 +25,7 @@ import {
   loadProject,
   mailpitWait,
   record,
+  saveNow,
   signIn,
   sql,
 } from './lib.mjs';
@@ -103,14 +104,7 @@ try {
       await input.fill('Ana');
       await input.press('Enter');
       await frame.getByRole('button', { name: 'Ana', exact: true }).waitFor();
-      const saves = await page.evaluate(
-        () => window.NC_TIMINGS.progressSaves ?? 0,
-      );
-      await page.waitForFunction(
-        (k) => (window.NC_TIMINGS.progressSaves ?? 0) > k,
-        saves,
-        { timeout: 15000 },
-      );
+      await saveNow(page);
       await page.waitForTimeout(2000);
       await page.context().close();
       out.afterClose = responseRow(out.record);
