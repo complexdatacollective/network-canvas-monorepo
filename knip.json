@@ -343,6 +343,42 @@
         "~/*": ["./src/*"]
       }
     },
+    // The prototype REDCap External Module. Its three Vite builds use configs
+    // outside the package root; the Architect build swaps two of Architect's
+    // modules for the overlays in architect/src/redcap/ and stubs the PWA
+    // module, so those files are entries rather than imports. The e2e and
+    // setup scripts are run by hand against a local REDCap (README.md).
+    "apps/redcap-module": {
+      "entry": [
+        "host/index.html!",
+        "host/vite.export.config.ts",
+        "host/src/exportPage/main.ts!",
+        "architect/index.html!",
+        "architect/preview/index.html!",
+        "architect/vite.config.ts",
+        "architect/src/bridge.ts!",
+        "architect/src/preview.ts!",
+        "architect/src/pwaStub.ts!",
+        "architect/src/redcap/ProjectNav.tsx!",
+        "architect/src/redcap/ProjectActions.tsx!",
+        "scripts/*.{mjs,ts}",
+        "host/scripts/*.{mjs,ts}",
+        "e2e/*.mjs"
+      ],
+      "vite": true,
+      "project": [
+        "host/**/*.{ts,tsx,mjs}",
+        "architect/**/*.{ts,tsx}",
+        "scripts/**/*.{ts,mjs}",
+        "e2e/**/*.mjs"
+      ],
+      "paths": {
+        "~/*": ["../architect/src/*"]
+      },
+      // Architect's source is built by path (architect/vite.config.ts,
+      // architect/src/redcap/redcap.css), not imported by name.
+      "ignoreDependencies": ["@codaco/architect"]
+    },
     "workers/development-protocol": {},
     "workers/posthog-proxy": {},
     "workers/protocol-review": {
