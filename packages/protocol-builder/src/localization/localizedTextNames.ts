@@ -4,8 +4,12 @@ import {
   type CurrentProtocol,
   type StageType,
 } from '@codaco/protocol-validation';
+import { validationRuleMessages } from '@codaco/protocol-validation/messages';
 
-import { variableValuesMessages } from '../codebook/codebookMessages.ts';
+import {
+  validationSectionMessages,
+  variableValuesMessages,
+} from '../codebook/codebookMessages.ts';
 import { booleanAnswerFieldMessages } from '../codebook/components/VariableBooleanAnswerFields.tsx';
 import { parameterFieldMessages } from '../codebook/components/VariableParameterFields.tsx';
 import { anonymisationMessages } from '../editors/anonymisation/sections/anonymisationMessages.ts';
@@ -720,6 +724,20 @@ const VARIABLE_RULES: readonly Rule[] = [
     4,
     words(parameterFieldMessages.maxLabelLabel),
   ]),
+  // The two sentences of a text pattern rule, named as the rule's row names
+  // its fields: "<attribute> › Text pattern › Hint".
+  rule(
+    'variables.*.validation.pattern.hint',
+    VARIABLE,
+    [4, words(validationRuleMessages.pattern)],
+    [5, words(validationSectionMessages.patternHintLabel)],
+  ),
+  rule(
+    'variables.*.validation.pattern.errorMessage',
+    VARIABLE,
+    [4, words(validationRuleMessages.pattern)],
+    [5, words(validationSectionMessages.patternErrorLabel)],
+  ),
 ];
 
 const ENTITY_RULES: Readonly<Record<'node' | 'edge' | 'ego', readonly Rule[]>> =

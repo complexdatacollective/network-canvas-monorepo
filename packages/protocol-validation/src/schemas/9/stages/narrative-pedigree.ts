@@ -107,7 +107,7 @@ const narrativePedigreeStageShape = baseStageSchema.extend({
         }
         ctx.addIssue({
           code: 'custom' as const,
-          message: `Diseases contain duplicate attribute "${disease.attribute}"`,
+          message: `Disease ${index + 1} uses the same attribute as an earlier disease. Each disease needs an attribute of its own.`,
           path: [index, 'attribute'],
         });
       });

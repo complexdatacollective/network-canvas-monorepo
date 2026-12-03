@@ -3,7 +3,6 @@ import { z } from 'zod';
 
 import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import { familyPedigreeWordingIn } from '../../../__tests__/suppliedWording.ts';
-import { testId } from '../../../__tests__/testIds.ts';
 import { formOf, withDefaultNodeLabel } from '../../../testing/fixtures.ts';
 import { collectEntityAttributeReferences } from '../../../utils/collectEntityAttributeReferences.ts';
 import { localized, localizedOptions } from '../../../utils/test-utils.ts';
@@ -150,7 +149,9 @@ describe('stage subjects resolve during collection', () => {
     ]);
     expect(
       issueMessagesAt(protocol, ['stages', 0, 'form', 'fields', 0, 'variable']),
-    ).toContain('The attribute "notInCodebook" does not exist in the codebook');
+    ).toContain(
+      'This setting uses an attribute that is not in the codebook. Choose another attribute.',
+    );
   });
 
   it('existence-checks a NarrativePedigree disease attribute through sourceStageId', () => {
@@ -160,7 +161,9 @@ describe('stage subjects resolve during collection', () => {
     ]);
     expect(
       issueMessagesAt(protocol, ['stages', 1, 'diseases', 0, 'attribute']),
-    ).toContain('The attribute "notInCodebook" does not exist in the codebook');
+    ).toContain(
+      'This setting uses an attribute that is not in the codebook. Choose another attribute.',
+    );
   });
 
   it('resolves a NarrativePedigree disease against its source pedigree subject', () => {
@@ -192,7 +195,7 @@ describe('stage subjects resolve during collection', () => {
     );
     expect(hit?.subject).toBeUndefined();
     expect(issueMessagesAt(protocol, ['stages', 1, 'sourceStageId'])).toEqual([
-      `NarrativePedigree sourceStageId "${testId('nope')}" does not reference an existing stage.`,
+      `This stage shows the family tree of a Family Pedigree stage that is not in the protocol. Choose another Family Pedigree stage.`,
     ]);
   });
 
@@ -218,7 +221,9 @@ describe('stage subjects resolve during collection', () => {
         'nodeConfiguration',
         'nameAttribute',
       ]),
-    ).toContain('The attribute "notInCodebook" does not exist in the codebook');
+    ).toContain(
+      'This setting uses an attribute that is not in the codebook. Choose another attribute.',
+    );
   });
 
   it('accepts a pedigree whose references all exist', () => {

@@ -263,7 +263,9 @@ describe('shared form stage-effective validation contradictions', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         const issue = result.error.issues.find((candidate) =>
-          candidate.message.includes('must differ but their rules pin both'),
+          candidate.message.includes(
+            'their allowed ranges force the same value',
+          ),
         );
         expect(issue?.path).toEqual(expectedPath);
       }
@@ -372,7 +374,7 @@ describe('shared form stage-effective validation contradictions', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((candidate) =>
-        candidate.message.includes('must differ but their rules pin both'),
+        candidate.message.includes('their allowed ranges force the same value'),
       );
       expect(issue?.path).toEqual([
         'stages',

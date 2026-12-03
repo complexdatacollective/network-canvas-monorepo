@@ -72,7 +72,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         const issue = result.error.issues.find((i) =>
-          i.message.includes('cannot be rendered'),
+          i.message.includes('which a form cannot ask about'),
         );
         expect(issue).toBeDefined();
       }
@@ -130,7 +130,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         const issue = result.error.issues.find((i) =>
-          i.message.includes('must define a component'),
+          i.message.includes('has no input control'),
         );
         expect(issue).toBeDefined();
       }
@@ -486,7 +486,8 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
         {
           path: `codebook.ego.variables.${testVariableId('when')}.parameters.before`,
           code: 'custom',
-          message: 'RelativeDatePicker "before" must not be negative',
+          message:
+            'The number of days before the anchor date cannot be negative.',
         },
       ]);
     });
@@ -521,7 +522,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
           path: `codebook.ego.variables.${testVariableId('when')}.parameters.anchor`,
           code: 'custom',
           message:
-            'RelativeDatePicker anchor must be a valid ISO date (YYYY-MM-DD)',
+            'The anchor date must be a real date, written as YYYY-MM-DD.',
         },
       ]);
     });
@@ -543,7 +544,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
           path: `codebook.ego.variables.${testVariableId('when')}.parameters.anchor`,
           code: 'custom',
           message:
-            'RelativeDatePicker anchor must be a valid ISO date (YYYY-MM-DD)',
+            'The anchor date must be a real date, written as YYYY-MM-DD.',
         },
       ]);
     });
@@ -614,7 +615,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
           path: `codebook.ego.variables.${testVariableId('when')}.parameters.anchor`,
           code: 'custom',
           message:
-            'RelativeDatePicker anchor must use a year of 0001 or later — the native date input starts at year 0001',
+            'The anchor date must be in the year 1 or later, because the date picker cannot show an earlier year.',
         },
       ]);
 
@@ -635,7 +636,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
           path: `codebook.ego.variables.${testVariableId('when')}.parameters.anchor`,
           code: 'custom',
           message:
-            'RelativeDatePicker anchor must use a year of 0001 or later — the native date input starts at year 0001',
+            'The anchor date must be in the year 1 or later, because the date picker cannot show an earlier year.',
         },
       ]);
     });
@@ -673,9 +674,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
       if (!result.success) {
         expect(
           result.error.issues.some((issue) =>
-            issue.message.includes(
-              'must use a four-digit year of 1000 or later',
-            ),
+            issue.message.includes('must be in the year 1000 or later'),
           ),
         ).toBe(true);
       }
@@ -774,7 +773,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
         {
           path: ['panels', 0, 'filter', 'rules', 0, 'type'],
           message:
-            'External-data panel filters cannot use edge rules; rules must target node attributes.',
+            'A panel that lists the rows of a data file cannot filter them by their edges. Use rules about node attributes.',
         },
       ]);
     });
@@ -804,7 +803,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
         {
           path: ['panels', 0, 'filter', 'rules', 0, 'type'],
           message:
-            'External-data panel filters cannot use edge rules; rules must target node attributes.',
+            'A panel that lists the rows of a data file cannot filter them by their edges. Use rules about node attributes.',
         },
       ]);
     });
@@ -829,7 +828,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
         {
           path: ['stages', 0, 'panels', 0, 'filter', 'rules', 0, 'type'],
           message:
-            'External-data panel filters cannot use edge rules; rules must target node attributes.',
+            'A panel that lists the rows of a data file cannot filter them by their edges. Use rules about node attributes.',
         },
       ]);
     });

@@ -76,7 +76,8 @@ export const blockAtSelection = (state: EditorState): FoundBlock | null => {
 };
 
 /**
- * The tab of the block at `position` (`BlockTab`), where it has one now: a
+ * The tab of the block at `position` (`BlockTab`), or the row of its own
+ * buttons drawn inside it (`blockActionsProps`), where it has one now: a
  * block that holds other blocks has none of its own.
  */
 const tabOf = (view: EditorView, block: FoundBlock): HTMLElement | null => {
@@ -86,17 +87,22 @@ const tabOf = (view: EditorView, block: FoundBlock): HTMLElement | null => {
   }
   const dom = view.nodeDOM(block.pos);
   if (!(dom instanceof HTMLElement)) return null;
-  const tab = dom.querySelector('[data-block-tab]');
+  const tab = dom.querySelector('[data-block-tab], [data-block-actions]');
   return tab instanceof HTMLElement ? tab : null;
 };
 
-/** The first control of a block's tab: what Tab on the selected block moves to. */
+/**
+ * The first control of a block's tab that is a Tab stop: what Tab on the
+ * selected block moves to. A button kept out of the Tab order (a field's
+ * attribute, which its settings button reaches) is passed over.
+ */
 export const tabControlOf = (
   view: EditorView,
   block: FoundBlock,
 ): HTMLElement | null =>
-  tabOf(view, block)?.querySelector<HTMLElement>('button:not([disabled])') ??
-  null;
+  tabOf(view, block)?.querySelector<HTMLElement>(
+    'button:not([disabled]):not([tabindex="-1"])',
+  ) ?? null;
 
 /** The button of a block's tab that Enter on the selected block presses. */
 export const tabActionOf = (

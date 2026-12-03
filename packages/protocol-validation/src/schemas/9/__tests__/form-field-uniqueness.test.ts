@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import { parseIssues } from '../../../__tests__/schemaIssues.ts';
 import { familyPedigreeWordingIn } from '../../../__tests__/suppliedWording.ts';
-import { testId, testVariableId } from '../../../__tests__/testIds.ts';
+import { testId } from '../../../__tests__/testIds.ts';
 import { formOf } from '../../../testing/fixtures.ts';
 import { DUPLICATE_OBJECT_ID } from '../../../utils/protocolObjectIds.ts';
 import {
@@ -179,7 +179,7 @@ describe('form field variable uniqueness', () => {
       result.error?.issues.some(
         (issue) =>
           issue.message ===
-          `Form fields contain duplicate attribute "${testVariableId('age')}"`,
+          `This form asks about the same attribute more than once. Each field needs an attribute of its own.`,
       ),
     ).toBe(true);
   });
@@ -218,7 +218,7 @@ describe('form field variable uniqueness', () => {
       .filter(
         (issue) =>
           issue.message ===
-          `Form fields contain duplicate attribute "${testVariableId('age')}"`,
+          `This form asks about the same attribute more than once. Each field needs an attribute of its own.`,
       )
       .map((issue) => issue.path[issue.path.length - 2]);
     expect(flaggedBySchema).toEqual([2, 3]);
@@ -245,7 +245,7 @@ describe('form field variable uniqueness', () => {
       {
         path: 'stages.2.form.fields.1.variable',
         code: 'custom',
-        message: `Form fields contain duplicate attribute "${testVariableId('name')}"`,
+        message: `This form asks about the same attribute more than once. Each field needs an attribute of its own.`,
       },
     ]);
   });

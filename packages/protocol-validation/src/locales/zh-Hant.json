@@ -119,7 +119,6 @@
   "protocolValidation.rule.minValue": "最小值",
   "protocolValidation.rule.parameters": "輸入控制項設定",
   "protocolValidation.rule.required": "必須作答",
-  "protocolValidation.rule.requiredAcceptsNull": "允許明確的缺漏答案",
   "protocolValidation.rule.sameAs": "與另一個屬性相同",
   "protocolValidation.rule.unique": "唯一值",
   "protocolValidation.migrationNotes.schema9.nonBlankText": "有幾處原本接受空白文字或只含空格之文字的地方，現在必須包含文字："

@@ -18,8 +18,9 @@ import {
   draftVariableId,
   findDraftContradictions,
   findLegalReferenceTargets,
-  getGroupedValidationsForVariableType,
+  floorIssue,
   getValidationOptionsForVariableType,
+  incompleteRuleIssue,
   isRuleValueComplete,
   makeFieldEditorValidate,
   parseForRule,
@@ -79,11 +80,9 @@ describe('variable validation options', () => {
 
   it('keeps host-only passphrases narrow and removes unique for ego', () => {
     expect(
-      getGroupedValidationsForVariableType(
-        'passphrase',
-        'node',
-        enIntl,
-      ).flatMap(({ rules }) => rules.map(({ value }) => value)),
+      getValidationOptionsForVariableType('passphrase', 'node', enIntl).map(
+        ({ value }) => value,
+      ),
     ).toEqual(['minLength', 'maxLength']);
     expect(
       getValidationOptionsForVariableType('text', 'ego', enIntl).map(
@@ -102,15 +101,15 @@ describe('variable validation options', () => {
    * and the locale tag does not have to change with them: a host swapping in a
    * catalog it has just loaded, a module replacement in development, or a
    * nested provider mounted over the same language all produce a second
-   * formatter reading a different catalog under the same tag. The groups
-   * carry already-formatted headings and rule names, so a cache that files
-   * them under the tag hands the second formatter the first one's words.
+   * formatter reading a different catalog under the same tag. The list
+   * carries already-formatted rule names, so a cache that files it under the
+   * tag hands the second formatter the first one's words.
    */
   it('gives each formatter its own words, however the catalog behind it changed', () => {
     const catalog = spanishMessages;
-    const headingsFor = (intl: IntlShape) =>
-      getGroupedValidationsForVariableType('number', 'node', intl).map(
-        ({ heading }) => heading,
+    const namesFor = (intl: IntlShape) =>
+      getValidationOptionsForVariableType('number', 'node', intl).map(
+        ({ label }) => label,
       );
 
     const shipped = createAppIntl({ locale: 'es', messages: catalog });
@@ -118,15 +117,15 @@ describe('variable validation options', () => {
       locale: 'es',
       messages: {
         ...catalog,
-        'protocolBuilder.variableValidation.limitsHeading': 'Límites revisados',
+        'protocolValidation.rule.required': 'Respuesta revisada',
       },
     });
 
-    expect(headingsFor(shipped)).toContain('Límites');
-    expect(headingsFor(revised)).toContain('Límites revisados');
+    expect(namesFor(shipped)).not.toContain('Respuesta revisada');
+    expect(namesFor(revised)).toContain('Respuesta revisada');
     // Asked for again, so a cache that filed the revision under the language
     // cannot pass by answering the first reader correctly once.
-    expect(headingsFor(shipped)).toContain('Límites');
+    expect(namesFor(shipped)).not.toContain('Respuesta revisada');
   });
 });
 
@@ -151,13 +150,63 @@ describe('rule draft values', () => {
     ).toEqual({ maxLength: 0, required: false });
   });
 
-  it('rejects fractional integer rules before contradiction analysis', () => {
-    expect(readMessage(ruleMapPrecheck({ minValue: 1.5 }).issue ?? '')).toBe(
-      'minValue must be a whole number',
+  it('rejects fractional counts before contradiction analysis', () => {
+    expect(readMessage(ruleMapPrecheck({ minLength: 1.5 }).issue ?? '')).toBe(
+      'minLength must be a whole number',
     );
     expect(readMessage(ruleMapPrecheck({ maxSelected: -1 }).issue ?? '')).toBe(
       'maxSelected must be at least 0',
     );
+  });
+});
+
+describe('rules added to schema 9', () => {
+  it('lets a number bound be a decimal, as a number answer can be', () => {
+    expect(ruleMapPrecheck({ minValue: 1.5, maxValue: 2.75 })).toEqual({
+      complete: { minValue: 1.5, maxValue: 2.75 },
+    });
+  });
+
+  it('treats Email address as a rule that takes no value', () => {
+    expect(parseForRule('email', '')).toBe(true);
+    expect(isRuleValueComplete('email', true)).toBe(true);
+  });
+
+  it('asks for all three parts of a text pattern', () => {
+    const hint = { 'en-US': 'Five digits' };
+    const errorMessage = { 'en-US': 'Enter five digits.' };
+    expect(isRuleValueComplete('pattern', null)).toBe(false);
+    expect(isRuleValueComplete('pattern', { regex: '^\\d{5}$', hint })).toBe(
+      false,
+    );
+    expect(
+      isRuleValueComplete('pattern', {
+        regex: '^\\d{5}$',
+        hint,
+        errorMessage: { 'en-US': '  ' },
+      }),
+    ).toBe(false);
+    expect(
+      isRuleValueComplete('pattern', { regex: '^\\d{5}$', hint, errorMessage }),
+    ).toBe(true);
+    expect(
+      readMessage(incompleteRuleIssue({ pattern: { regex: 'a' } }) ?? ''),
+    ).toBe(
+      'Enter the regular expression, the hint and the error message for "Text pattern", or switch the rule off.',
+    );
+  });
+
+  it('refuses an expression that cannot be read', () => {
+    const hint = { 'en-US': 'Five digits' };
+    const errorMessage = { 'en-US': 'Enter five digits.' };
+    expect(
+      readMessage(
+        floorIssue('pattern', { regex: '[0-9', hint, errorMessage }) ?? '',
+      ),
+    ).toBe('This is not a valid regular expression.');
+    expect(
+      floorIssue('pattern', { regex: '[0-9]', hint, errorMessage }),
+    ).toBeUndefined();
   });
 });
 

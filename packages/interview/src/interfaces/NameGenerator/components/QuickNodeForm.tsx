@@ -128,7 +128,7 @@ const QuickNodeForm = ({
     targetVariable,
   );
   const validationProps = targetValidationMetadata
-    ? validationPropsFor(targetValidationMetadata)
+    ? validationPropsFor(targetValidationMetadata, (text) => resolve(text).text)
     : {};
 
   // Context-dependent rules resolve against the live network and this stage's

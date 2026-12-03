@@ -485,7 +485,8 @@ describe('Forms & prompts schema conformance', () => {
         {
           path: 'stages.0.prompts.0.otherVariablePrompt',
           code: 'custom',
-          message: 'otherVariablePrompt is required when otherVariable is set.',
+          message:
+            'The bin for other answers needs a question to ask the participant.',
         },
       ]);
     });
@@ -545,7 +546,8 @@ describe('Forms & prompts schema conformance', () => {
         {
           path: 'stages.0.prompts.0.otherOptionLabel',
           code: 'custom',
-          message: 'otherOptionLabel requires otherVariable to be set.',
+          message:
+            'A prompt without a bin for other answers cannot have a label for that bin.',
         },
       ]);
     });
@@ -562,7 +564,8 @@ describe('Forms & prompts schema conformance', () => {
         {
           path: 'stages.0.prompts.0.otherVariablePrompt',
           code: 'custom',
-          message: 'otherVariablePrompt requires otherVariable to be set.',
+          message:
+            'A prompt without a bin for other answers cannot have a question for that bin.',
         },
       ]);
     });
@@ -578,7 +581,7 @@ describe('Forms & prompts schema conformance', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         const issue = result.error.issues.find((i) =>
-          i.message.includes('otherOptionLabel is required'),
+          i.message.includes('The bin for other answers needs a label.'),
         );
         expect(issue).toBeDefined();
       }
@@ -592,7 +595,7 @@ describe('Forms & prompts schema conformance', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         const issue = result.error.issues.find((i) =>
-          i.message.includes('otherVariable must name an attribute'),
+          i.message.includes('must store its answers in an attribute'),
         );
         expect(issue).toBeDefined();
       }
@@ -606,7 +609,7 @@ describe('Forms & prompts schema conformance', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         const issue = result.error.issues.find((i) =>
-          i.message.includes('otherOptionLabel requires otherVariable'),
+          i.message.includes('cannot have a label for that bin'),
         );
         expect(issue).toBeDefined();
       }
@@ -737,7 +740,8 @@ describe('Forms & prompts schema conformance', () => {
         {
           path: 'stages.0.behaviours.maxNodes',
           code: 'custom',
-          message: 'maxNodes must be greater than or equal to minNodes.',
+          message:
+            'The maximum number of nodes cannot be smaller than the minimum number.',
         },
       ]);
     });
@@ -766,7 +770,8 @@ describe('Forms & prompts schema conformance', () => {
         {
           path: 'stages.0.behaviours.maxNodes',
           code: 'custom',
-          message: 'maxNodes must be greater than or equal to minNodes.',
+          message:
+            'The maximum number of nodes cannot be smaller than the minimum number.',
         },
       ]);
     });

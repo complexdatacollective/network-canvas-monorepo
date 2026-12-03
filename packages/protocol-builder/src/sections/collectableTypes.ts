@@ -120,6 +120,108 @@ const CONTROL_LABELS = defineMessages({
   },
 } satisfies Record<keyof typeof ComponentTypes, MessageDescriptor>);
 
+/**
+ * What each input control is, in one line, shown under its name where the
+ * researcher chooses one. Beside `CONTROL_LABELS` so that a control cannot be
+ * named without being described: the type below requires one of each.
+ */
+const CONTROL_DESCRIPTIONS = defineMessages({
+  Text: {
+    id: 'protocolBuilder.formFields.controlTextDescription',
+    defaultMessage:
+      'A one-line box in which the participant types a short answer.',
+    description:
+      'Description of the input control named “Text Input”, shown under its name in the list from which a researcher chooses how the participant answers a field of a form. Says what the participant sees and does with the control.',
+  },
+  TextArea: {
+    id: 'protocolBuilder.formFields.controlTextAreaDescription',
+    defaultMessage:
+      'A larger box in which the participant types a longer answer.',
+    description:
+      'Description of the input control named “Text Area”, shown under its name in the list from which a researcher chooses how the participant answers a field of a form. Says what the participant sees and does with the control.',
+  },
+  Number: {
+    id: 'protocolBuilder.formFields.controlNumberDescription',
+    defaultMessage: 'A box in which the participant types a number.',
+    description:
+      'Description of the input control named “Number Input”, shown under its name in the list from which a researcher chooses how the participant answers a field of a form. Says what the participant sees and does with the control.',
+  },
+  Boolean: {
+    id: 'protocolBuilder.formFields.controlBooleanDescription',
+    defaultMessage:
+      'Two buttons, such as Yes and No, neither of which is chosen at the start.',
+    description:
+      'Description of the input control named “Boolean Choice”, shown under its name in the list from which a researcher chooses how the participant answers a field of a form. Says what the participant sees and does with the control.',
+  },
+  Toggle: {
+    id: 'protocolBuilder.formFields.controlToggleDescription',
+    defaultMessage: 'A switch that is off until the participant turns it on.',
+    description:
+      'Description of the input control named “Toggle”, shown under its name in the list from which a researcher chooses how the participant answers a field of a form. Says what the participant sees and does with the control.',
+  },
+  RadioGroup: {
+    id: 'protocolBuilder.formFields.controlRadioGroupDescription',
+    defaultMessage: 'A list of options from which the participant chooses one.',
+    description:
+      'Description of the input control named “Radio Group”, shown under its name in the list from which a researcher chooses how the participant answers a field of a form. Says what the participant sees and does with the control.',
+  },
+  CheckboxGroup: {
+    id: 'protocolBuilder.formFields.controlCheckboxGroupDescription',
+    defaultMessage:
+      'A list of checkboxes. The participant can choose more than one option.',
+    description:
+      'Description of the input control named “Checkbox Group”, shown under its name in the list from which a researcher chooses how the participant answers a field of a form. Says what the participant sees and does with the control.',
+  },
+  ToggleButtonGroup: {
+    id: 'protocolBuilder.formFields.controlToggleButtonGroupDescription',
+    defaultMessage:
+      'A set of buttons. The participant can turn on more than one of them.',
+    description:
+      'Description of the input control named “Toggle Button Group”, shown under its name in the list from which a researcher chooses how the participant answers a field of a form. Says what the participant sees and does with the control.',
+  },
+  LikertScale: {
+    id: 'protocolBuilder.formFields.controlLikertScaleDescription',
+    defaultMessage:
+      'A slider with one point for each option, in order, each with its label.',
+    description:
+      'Description of the input control named “Likert Scale”, shown under its name in the list from which a researcher chooses how the participant answers a field of a form. Says what the participant sees and does with the control.',
+  },
+  VisualAnalogScale: {
+    id: 'protocolBuilder.formFields.controlVisualAnalogScaleDescription',
+    defaultMessage:
+      'A line between two ends, each with a label, on which the participant chooses any point.',
+    description:
+      'Description of the input control named “Visual Analog Scale”, shown under its name in the list from which a researcher chooses how the participant answers a field of a form. Says what the participant sees and does with the control.',
+  },
+  DatePicker: {
+    id: 'protocolBuilder.formFields.controlDatePickerDescription',
+    defaultMessage:
+      'A field in which the participant enters a date, a month or a year.',
+    description:
+      'Description of the input control named “Date Picker”, shown under its name in the list from which a researcher chooses how the participant answers a field of a form. Says what the participant sees and does with the control.',
+  },
+  RelativeDatePicker: {
+    id: 'protocolBuilder.formFields.controlRelativeDatePickerDescription',
+    defaultMessage:
+      'A field for a date within a set number of days of another date, such as the date of the interview.',
+    description:
+      'Description of the input control named “Relative Date Picker”, shown under its name in the list from which a researcher chooses how the participant answers a field of a form. Says what the participant sees and does with the control.',
+  },
+} satisfies Record<keyof typeof ComponentTypes, MessageDescriptor>);
+
+/**
+ * The label of the select in which the input control of a form field is
+ * chosen, and the name of the popup that contains it.
+ */
+export const inputControlLabel = defineMessages({
+  label: {
+    id: 'protocolBuilder.inputControl.label',
+    defaultMessage: 'Input control',
+    description:
+      'Label of the select in which the researcher chooses how the participant answers a field of a form: a text box, a slider, a set of buttons.',
+  },
+}).label;
+
 const hasControlLabel = (
   component: string,
 ): component is keyof typeof CONTROL_LABELS =>
@@ -139,20 +241,26 @@ export const controlLabel = (
     ? CONTROL_LABELS[component]
     : undefined;
 
+/** One input control, with the descriptors it is named and described by. */
+export type ControlChoice = Readonly<{
+  value: string;
+  label: MessageDescriptor;
+  description: MessageDescriptor;
+}>;
+
 /**
  * The controls a given kind of answer may be collected with, each with the
- * descriptor it is named by.
+ * descriptors it is named and described by.
  *
  * Descriptors rather than strings for the same reason as `TYPE_OPTIONS`: the
  * caller formats them where it renders them.
  */
-export const controlsForType = (
-  type: string,
-): readonly Readonly<{ value: string; label: MessageDescriptor }>[] =>
+export const controlsForType = (type: string): readonly ControlChoice[] =>
   isCollectableType(type)
     ? VARIABLE_TYPE_COMPONENTS[type].map((value) => ({
         value,
         label: CONTROL_LABELS[value],
+        description: CONTROL_DESCRIPTIONS[value],
       }))
     : [];
 
@@ -160,7 +268,7 @@ export const controlsForType = (
 export type ControlGroup = Readonly<{
   type: VariableType;
   label: MessageDescriptor;
-  controls: readonly Readonly<{ value: string; label: MessageDescriptor }>[];
+  controls: readonly ControlChoice[];
 }>;
 
 /**

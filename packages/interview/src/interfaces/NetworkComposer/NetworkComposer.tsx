@@ -200,7 +200,10 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
     stage.quickAdd,
   );
   const quickAddValidationProps = quickAddValidationMetadata
-    ? validationPropsFor(quickAddValidationMetadata)
+    ? validationPropsFor(
+        quickAddValidationMetadata,
+        (text) => resolve(text).text,
+      )
     : {};
 
   // Context-dependent rules (unique, sameAs, differentFrom,

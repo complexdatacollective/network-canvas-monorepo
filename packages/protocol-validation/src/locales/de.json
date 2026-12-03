@@ -119,7 +119,6 @@
   "protocolValidation.rule.minValue": "Mindestwert",
   "protocolValidation.rule.parameters": "Einstellungen des Eingabeelements",
   "protocolValidation.rule.required": "Antwort erforderlich",
-  "protocolValidation.rule.requiredAcceptsNull": "Ausdrücklich fehlende Antworten zulassen",
   "protocolValidation.rule.sameAs": "Identisch mit einem anderen Attribut",
   "protocolValidation.rule.unique": "Eindeutiger Wert",
   "protocolValidation.migrationNotes.schema9.nonBlankText": "An mehreren Stellen, an denen bisher leerer Text oder Text, der nur aus Leerzeichen besteht, zulässig war, ist jetzt Text erforderlich:"

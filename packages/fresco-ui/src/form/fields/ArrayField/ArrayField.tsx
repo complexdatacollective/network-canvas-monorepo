@@ -377,7 +377,8 @@ type ArrayFieldCustomProps<T extends Record<string, unknown>> = {
    * How much room the list takes. `'compact'` is for a short list inside
    * other settings, such as a popover: the list has no frame, each row is a
    * single line on a neutral surface with little padding and no shadow,
-   * and the add button is small.
+   * and the add button is small and filled, like the other buttons in the
+   * settings around it.
    *
    * @default 'default'
    */
@@ -1361,7 +1362,7 @@ export default function ArrayField<T extends Record<string, unknown>>({
             layout
             key="add-button"
             {...(density === 'compact'
-              ? ({ size: 'sm', variant: 'dashed' } as const)
+              ? ({ size: 'sm' } as const)
               : ({ color: 'primary' } as const))}
             onClick={() => {
               // The one route by which a row reaches a list that has never

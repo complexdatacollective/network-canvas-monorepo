@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
@@ -186,18 +186,70 @@ export const ANameLongerThanTheSpace: Story = {
   ),
 };
 
-/** The small mark that names a kind where a whole pill would be too much. */
+/**
+ * The mark that names a kind where a whole pill would be too much, at its two
+ * sizes: `sm` in a line of small text (the create row of the attribute list,
+ * the group headings of the input control list), and `lg` beside a name and a
+ * description (the type step of a new attribute).
+ */
 export const KindMarks: Story = {
   render: () => (
-    <div className="flex flex-col items-start gap-2 p-4">
-      {EVERY_KIND.map((kind) => (
-        <span key={kind} className="flex items-center gap-2 text-sm">
-          <VariableKindMark kind={kind} />
-          {kind}
-        </span>
+    <div className="flex gap-8 p-4">
+      {(['sm', 'lg'] as const).map((size) => (
+        <div
+          key={size}
+          className="flex flex-col items-start gap-2"
+          data-mark-size={size}
+        >
+          {EVERY_KIND.map((kind) => (
+            <span key={kind} className="flex items-center gap-2 text-sm">
+              <VariableKindMark kind={kind} size={size} />
+              {kind}
+            </span>
+          ))}
+        </div>
       ))}
     </div>
   ),
+  play: async ({ canvasElement }) => {
+    const measure = (size: 'sm' | 'lg') => {
+      const marks = [
+        ...canvasElement.querySelectorAll<HTMLElement>(
+          `[data-mark-size="${size}"] [data-variable-kind-mark]`,
+        ),
+      ];
+      return marks.map((mark) => {
+        const icon = mark.querySelector('img');
+        if (icon === null) throw new Error('A mark has no icon.');
+        const box = mark.getBoundingClientRect();
+        const image = icon.getBoundingClientRect();
+        // An icon is as wide as its box and no taller: the ordinal mark is
+        // wider than it is tall.
+        return {
+          mark: [box.width, box.height],
+          icon: image.width,
+          fits: image.height > 0 && image.height <= image.width,
+        };
+      });
+    };
+    const expectSizes = async (
+      size: 'sm' | 'lg',
+      mark: number,
+      icon: number,
+    ) => {
+      const measured = measure(size);
+      await expect(measured).toHaveLength(EVERY_KIND.length);
+      for (const sizes of measured) {
+        await expect(sizes).toEqual({ mark: [mark, mark], icon, fits: true });
+      }
+    };
+    // The icons are images: their height is known once they have loaded.
+    await waitFor(async () => {
+      // The create row and the control list's headings keep their size.
+      await expectSizes('sm', 20, 12);
+      await expectSizes('lg', 32, 20);
+    });
+  },
 };
 
 /** The lines that the line-height check compares, for one text style. */

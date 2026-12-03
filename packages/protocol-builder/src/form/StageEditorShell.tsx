@@ -13,7 +13,12 @@ import {
   useState,
 } from 'react';
 
-import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
+import {
+  createMessageError,
+  defineMessages,
+  formatMessageError,
+  messageErrorValues,
+} from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert } from '@codaco/fresco-ui/Alert';
 import { FieldsDisabled } from '@codaco/fresco-ui/form/FieldsDisabled';
@@ -33,6 +38,8 @@ import {
   focusFirstError,
 } from '@codaco/fresco-ui/form/utils/focusFirstError';
 import isUnanswered from '@codaco/fresco-ui/form/validation/utils/isUnanswered';
+import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { UnorderedList } from '@codaco/fresco-ui/typography/UnorderedList';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
   collectProtocolObjectIdsFromSchema,
@@ -910,15 +917,14 @@ function StageEditorFormBody({
 
   // A refused structural write, and the draft a refused save discarded, are
   // reported beside whatever the last submit had to say: they are the same
-  // kind of news about the same form. `undefined` rather than an empty list —
-  // the region is not rendered at all when there is nothing to report.
-  const reportedErrors = useMemo(() => {
-    const extra = [refusedWrite, lostMessage].filter(
-      (message): message is string => message !== undefined,
-    );
-    if (extra.length === 0) return formErrors;
-    return [...(formErrors ?? []), ...extra];
-  }, [formErrors, lostMessage, refusedWrite]);
+  // kind of news about the same form.
+  const reportedExtra = useMemo(
+    () =>
+      [refusedWrite, lostMessage].filter(
+        (message): message is string => message !== undefined,
+      ),
+    [lostMessage, refusedWrite],
+  );
 
   // The outline reads the sections and their fields off the page, and nothing
   // tells it when either changes: a component reordering its sections, or
@@ -1041,9 +1047,11 @@ function StageEditorFormBody({
                         })}
                   </Alert>
                 )}
-                {reportedErrors && (
-                  <FormErrorsList key="form-errors" errors={reportedErrors} />
-                )}
+                <SaveRefusal
+                  key="form-errors"
+                  errors={formErrors}
+                  extra={reportedExtra}
+                />
                 <TextDefinitionsRegistration />
                 {/*
                   Said once by the form rather than by every control: being
@@ -1070,6 +1078,65 @@ function StageEditorFormBody({
         </div>
       </div>
     </StageEditorFormContext>
+  );
+}
+
+/**
+ * Whether an error is the sentence that introduces the problems a save would
+ * cause elsewhere (`refusedSave`), rather than a problem itself.
+ */
+function isElsewhereLead(error: string): boolean {
+  const count = messageErrorValues(error)?.count;
+  return (
+    typeof count === 'number' &&
+    error === createMessageError(messages.elsewhereLead, { count })
+  );
+}
+
+/**
+ * What the last submit had to say, above the fields: the form's own errors,
+ * then a refused structural write and a discarded draft.
+ *
+ * Each item in a list is a problem. The sentence that introduces the problems
+ * elsewhere is not one, so it is drawn as a sentence above the list of those
+ * problems rather than as an item of it. The problems inside the stage, which
+ * come before it, keep a list of their own.
+ */
+function SaveRefusal({
+  errors,
+  extra,
+}: Readonly<{
+  errors: readonly string[] | null | undefined;
+  extra: readonly string[];
+}>) {
+  const intl = useAppIntl();
+  const said = errors ?? [];
+  const leadAt = said.findIndex(isElsewhereLead);
+  if (leadAt === -1) {
+    const all = [...said, ...extra];
+    return all.length === 0 ? null : <FormErrorsList errors={all} />;
+  }
+  const read = (error: string) => formatMessageError(error, intl) ?? error;
+  const inside = [...said.slice(0, leadAt), ...extra].map(read);
+  const lead = said[leadAt];
+  const elsewhere = said.slice(leadAt + 1).map(read);
+  return (
+    <Alert variant="destructive">
+      {inside.length === 1 && <Paragraph>{inside[0]}</Paragraph>}
+      {inside.length > 1 && (
+        <UnorderedList>
+          {inside.map((error, index) => (
+            <li key={index}>{error}</li>
+          ))}
+        </UnorderedList>
+      )}
+      {lead !== undefined && <Paragraph>{read(lead)}</Paragraph>}
+      <UnorderedList>
+        {elsewhere.map((error, index) => (
+          <li key={index}>{error}</li>
+        ))}
+      </UnorderedList>
+    </Alert>
   );
 }
 
@@ -1108,7 +1175,7 @@ function TextDefinitionsRegistration() {
  * control is already stating beside itself is left to that control in both.
  *
  * Encoded rather than formatted, like every other refusal the form carries:
- * these are handed to `useForm` as `formErrors` and rendered by `FormErrors`,
+ * these are handed to `useForm` as `formErrors` and rendered by `SaveRefusal`,
  * which decodes them where they are read, so a refusal already on screen
  * follows a change of language. The sentence inside is encoded too — or is a
  * plain one the protocol schema wrote about a named thing, which the same
@@ -1131,7 +1198,7 @@ function sectionProblems(sections: readonly StageSection[]): string[] {
  *
  * The refusals are encoded rather than formatted, because neither is rendered
  * where it is decided: they are handed to the form as `formErrors`, held there
- * until something replaces them, and rendered by `FormErrors`, which decodes
+ * until something replaces them, and rendered by `SaveRefusal`, which decodes
  * them — so a refusal already on screen follows a change of language.
  *
  * The read-only sentence a WRITE is refused with is not among them: a control

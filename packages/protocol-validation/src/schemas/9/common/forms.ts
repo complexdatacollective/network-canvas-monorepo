@@ -89,7 +89,8 @@ export const uniqueFormFieldVariables = (
   for (const index of duplicateFormFieldIndices(fields)) {
     ctx.addIssue({
       code: 'custom' as const,
-      message: `Form fields contain duplicate attribute "${fields[index]?.variable}"`,
+      message:
+        'This form asks about the same attribute more than once. Each field needs an attribute of its own.',
       path: [index, 'variable'],
     });
   }

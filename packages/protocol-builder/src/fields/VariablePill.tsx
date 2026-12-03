@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { cx } from '@codaco/fresco-ui/utils/cva';
+import { cva, cx } from '@codaco/fresco-ui/utils/cva';
 import type { VariableType } from '@codaco/protocol-validation';
 
 import { isVariableType } from '../rules/operators.ts';
@@ -501,25 +501,67 @@ export const variablePillFrameSpec = (
 };
 
 /**
- * The small accent square with a kind's mark, where a whole pill would be too
- * much: the attribute picker's create row names the type that a new attribute
- * will have with it. Decorative: whoever renders it says the kind in words.
+ * `sm` sits in a line of `text-sm` (the attribute picker's create row, the
+ * group headings of the input control list); `lg` stands beside a name and a
+ * one-line description (the type step of a new attribute). The icon is 0.6 of
+ * the square at both sizes.
+ */
+type VariableKindMarkSize = 'sm' | 'lg';
+
+const kindMarkVariants = cva({
+  base: 'inline-flex shrink-0 items-center justify-center rounded-sm bg-(--variable-pill-accent)',
+  variants: {
+    size: {
+      sm: 'size-5',
+      lg: 'size-8',
+    },
+  },
+  defaultVariants: { size: 'sm' },
+});
+
+const kindMarkIconVariants = cva({
+  base: 'opacity-80',
+  variants: {
+    size: {
+      sm: 'w-3',
+      lg: 'w-5',
+    },
+  },
+  defaultVariants: { size: 'sm' },
+});
+
+/**
+ * The accent square with a kind's mark, where a whole pill would be too much:
+ * the attribute picker's create row names the type that a new attribute will
+ * have with it, and the type step of a new attribute marks each type with it.
+ * Decorative: whoever renders it says the kind in words.
  */
 export function VariableKindMark({
   kind,
+  size = 'sm',
   className,
-}: Readonly<{ kind: VariablePillKind; className?: string }>) {
+}: Readonly<{
+  kind: VariablePillKind;
+  /** Defaults to `sm`. */
+  size?: VariableKindMarkSize;
+  className?: string;
+}>) {
   return (
     <span
       aria-hidden
       data-variable-kind-mark={kind}
+      data-size={size}
       className={cx(
-        'inline-flex size-5 shrink-0 items-center justify-center rounded-sm bg-(--variable-pill-accent)',
+        kindMarkVariants({ size }),
         ACCENT_CLASSES[kind],
         className,
       )}
     >
-      <img className="w-3 opacity-80" src={ICON_URLS[kind]} alt="" />
+      <img
+        className={kindMarkIconVariants({ size })}
+        src={ICON_URLS[kind]}
+        alt=""
+      />
     </span>
   );
 }

@@ -163,7 +163,7 @@ export const ConditionSchema = z
       ctx.addIssue({
         code: 'custom',
         message:
-          'A condition with more than one rule must say how they combine, with a join of "AND" or "OR".',
+          'A condition with more than one rule must say whether all of the rules or any one of them must be met.',
         path: ['join'],
       });
     }

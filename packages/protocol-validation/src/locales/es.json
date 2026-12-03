@@ -119,7 +119,6 @@
   "protocolValidation.rule.minValue": "Valor mínimo",
   "protocolValidation.rule.parameters": "Configuración del control de entrada",
   "protocolValidation.rule.required": "Respuesta obligatoria",
-  "protocolValidation.rule.requiredAcceptsNull": "Permitir respuestas explícitas sin valor",
   "protocolValidation.rule.sameAs": "Igual que otro atributo",
   "protocolValidation.rule.unique": "Valor único",
   "protocolValidation.migrationNotes.schema9.nonBlankText": "Varios lugares que aceptaban texto vacío, o texto formado solo por espacios, ahora exigen texto:"

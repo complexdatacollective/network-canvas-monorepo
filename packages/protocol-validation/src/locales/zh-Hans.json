@@ -119,7 +119,6 @@
   "protocolValidation.rule.minValue": "最小值",
   "protocolValidation.rule.parameters": "输入控件设置",
   "protocolValidation.rule.required": "必填回答",
-  "protocolValidation.rule.requiredAcceptsNull": "允许明确的缺失回答",
   "protocolValidation.rule.sameAs": "与另一属性相同",
   "protocolValidation.rule.unique": "唯一值",
   "protocolValidation.migrationNotes.schema9.nonBlankText": "以下几处原本接受空文本或只包含空格的文本，现在必须填写内容："

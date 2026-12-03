@@ -96,7 +96,7 @@ const issuesOf = (protocol: unknown) =>
 const refusal = (path: string) => ({
   path,
   message:
-    'Attribute "Name" is encrypted, so a rule can only check whether it is answered (EXISTS or NOT_EXISTS): rules are checked without the participant\'s passphrase, so they cannot compare its answers.',
+    'The attribute "Name" is encrypted, so a rule can only check whether it has an answer. Rules are checked without the participant\'s passphrase, so they cannot compare its answers.',
 });
 
 describe('Schema 9 rules on encrypted attributes', () => {

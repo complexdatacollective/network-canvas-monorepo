@@ -186,7 +186,8 @@ describe('a schema 9 codebook', () => {
     expect(issuesOf(protocol)).toContainEqual(
       expect.objectContaining({
         path: ['stages', '0', 'form', 'fields', '0', 'variable'],
-        message: expect.stringContaining(missing),
+        message:
+          'This setting uses an attribute that is not in the codebook. Choose another attribute.',
       }),
     );
   });

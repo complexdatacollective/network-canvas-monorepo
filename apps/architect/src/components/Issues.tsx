@@ -373,7 +373,11 @@ export function useIssuesToolbarControl(
         onOpenChange={setOpen}
         contentProps={{
           side: 'top',
-          className: 'p-0',
+          // A reading width, as other popups of text have: without it a
+          // long problem (the ones in other stages name the stage first)
+          // widens the panel to the whole window.
+          className:
+            'p-0 max-w-[min(var(--available-width),var(--container-2xl))]',
           showArrow: true,
           finalFocus: () => finalFocusRef.current ?? true,
         }}
@@ -449,21 +453,21 @@ export function useIssuesToolbarControl(
                         onClick={(e) =>
                           handleClickSection(e, section.id, refusal)
                         }
-                        className="block w-full px-5 py-2.5 text-start before:me-2.5 before:[content:counter(issue)_'.'] before:[counter-increment:issue]"
+                        className="block w-full px-5 py-2.5 text-start before:me-2.5 before:content-[counter(issue)_'.'] before:[counter-increment:issue]"
                       >
                         {detail}
                       </button>
                     ) : field === undefined ||
                       target === null ||
                       target === undefined ? (
-                      <span className="block w-full px-5 py-2.5 before:me-2.5 before:[content:counter(issue)_'.'] before:[counter-increment:issue]">
+                      <span className="block w-full px-5 py-2.5 before:me-2.5 before:content-[counter(issue)_'.'] before:[counter-increment:issue]">
                         {detail}
                       </span>
                     ) : target.anchorId === undefined ? (
                       <button
                         type="button"
                         onClick={(e) => handleClickIssue(e, field, refusal)}
-                        className="block w-full px-5 py-2.5 text-start before:me-2.5 before:[content:counter(issue)_'.'] before:[counter-increment:issue]"
+                        className="block w-full px-5 py-2.5 text-start before:me-2.5 before:content-[counter(issue)_'.'] before:[counter-increment:issue]"
                       >
                         {detail}
                       </button>
@@ -471,7 +475,7 @@ export function useIssuesToolbarControl(
                       <a
                         href={`#${target.anchorId}`}
                         onClick={(e) => handleClickIssue(e, field, refusal)}
-                        className="block w-full px-5 py-2.5 no-underline before:me-2.5 before:[content:counter(issue)_'.'] before:[counter-increment:issue]"
+                        className="block w-full px-5 py-2.5 no-underline before:me-2.5 before:content-[counter(issue)_'.'] before:[counter-increment:issue]"
                       >
                         {detail}
                       </a>
@@ -506,7 +510,7 @@ export function useIssuesToolbarControl(
                     data-testid="issue-elsewhere"
                     className="m-0 bg-transparent p-0"
                   >
-                    <span className="block w-full px-5 py-2.5 before:me-2.5 before:[content:counter(issue)_'.'] before:[counter-increment:issue]">
+                    <span className="block w-full px-5 py-2.5 before:me-2.5 before:content-[counter(issue)_'.'] before:[counter-increment:issue]">
                       {intl.formatMessage(messages.issueDetail, {
                         field: place,
                         issue,

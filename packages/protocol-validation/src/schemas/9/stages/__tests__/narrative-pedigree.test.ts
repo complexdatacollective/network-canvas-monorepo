@@ -472,7 +472,9 @@ describe('NarrativePedigree protocol-level cross-references', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((i) =>
-        i.message.includes('sourceStageId'),
+        i.message.includes(
+          'a Family Pedigree stage that is not in the protocol',
+        ),
       );
       expect(issue).toBeDefined();
     }
@@ -491,7 +493,7 @@ describe('NarrativePedigree protocol-level cross-references', () => {
     expect(
       result.error?.issues.map(({ message, path }) => ({ message, path })),
     ).toContainEqual({
-      message: `NarrativePedigree sourceStageId "${testId('fp1')}" must reference a FamilyPedigree stage that comes before it.`,
+      message: `This stage must show the family tree of a Family Pedigree stage that comes before it.`,
       path: ['stages', 0, 'sourceStageId'],
     });
   });
@@ -530,7 +532,9 @@ describe('NarrativePedigree protocol-level cross-references', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((i) =>
-        i.message.includes('FamilyPedigree'),
+        i.message.includes(
+          'must show the family tree of a Family Pedigree stage, but',
+        ),
       );
       expect(issue).toBeDefined();
     }
@@ -561,7 +565,9 @@ describe('NarrativePedigree protocol-level cross-references', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((i) =>
-        i.message.includes('nonexistentVariable'),
+        i.message.includes(
+          'uses an attribute that the people in the family tree do not have',
+        ),
       );
       expect(issue).toBeDefined();
     }

@@ -73,7 +73,7 @@ export const panelsSchema = z
         ctx.addIssue({
           code: 'custom' as const,
           message:
-            'External-data panel filters cannot use edge rules; rules must target node attributes.',
+            'A panel that lists the rows of a data file cannot filter them by their edges. Use rules about node attributes.',
           path: [panelIndex, 'filter', 'rules', ruleIndex, 'type'],
         });
       });

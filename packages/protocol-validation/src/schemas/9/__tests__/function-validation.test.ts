@@ -568,7 +568,7 @@ describe('rules that compare a function', () => {
       {
         path: `${RULE}.operator`,
         message:
-          'Operator "GREATER_THAN" cannot compare the result of the "Find attribute" function, which is text. Valid operators: EXISTS, NOT_EXISTS, EXACTLY, NOT, CONTAINS, DOES_NOT_CONTAIN',
+          'This rule compares the result of the "Find attribute" function, which is text, in a way that text cannot be compared. Choose another comparison.',
       },
     ]);
   });
@@ -586,7 +586,7 @@ describe('rules that compare a function', () => {
       {
         path: `${RULE}.value`,
         message:
-          'Operator "EXACTLY" compares the result of the "Node number" function with a number, so its value must be a number.',
+          'This rule compares the result of the "Node number" function with a number, so the value that it compares with must be a number.',
       },
     ]);
   });
@@ -662,7 +662,7 @@ describe('rules that compare a function of an encrypted attribute', () => {
   );
   const refusal = (path: string, shown: string, verb: string) => ({
     path,
-    message: `Attribute "Secret" is encrypted, and the "${shown}" function ${verb} it, so a rule can only check whether the function gives a result (EXISTS or NOT_EXISTS): rules are checked without the participant's passphrase, so they cannot compare its answers.`,
+    message: `The attribute "Secret" is encrypted, and the "${shown}" function ${verb} it, so a rule can only check whether the function gives a result. Rules are checked without the participant's passphrase, so they cannot compare its answers.`,
   });
   const firstLettersOfSecret = {
     [FUNCTION]: {

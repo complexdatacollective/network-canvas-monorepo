@@ -87,6 +87,8 @@ import { ProtocolStructureSchema } from './protocol-structure.ts';
 import { CATEGORICAL_BIN_MAX_BINS } from './stages/categorical-bin.ts';
 import type { Prompt, Stage } from './stages/index.ts';
 import type { ComposerFormField } from './stages/network-composer.ts';
+import { attributeOfType } from './variables/attribute-type-phrase.ts';
+import { contradictionSentence } from './variables/contradiction-messages.ts';
 import {
   ComponentTypes,
   NON_RENDERABLE_VARIABLE_TYPES,
@@ -133,7 +135,7 @@ const validateFilterRules = (
   addIssue: IssueReporter,
   {
     allowEgoRules,
-    egoRuleRefusal = 'Ego rules are not valid inside a stage node/edge filter; use a node or edge rule.',
+    egoRuleRefusal = 'A filter of the nodes or edges of a stage cannot use a rule about the ego. Use a rule about a node or an edge.',
   }: {
     allowEgoRules: boolean;
     egoRuleRefusal?: string;
@@ -157,8 +159,7 @@ const validateFilterRules = (
     // exists, so EXISTS/NOT_EXISTS against it has no meaning.
     if (rule.type === 'ego' && !hasAttribute) {
       addIssue({
-        message:
-          'An ego rule must reference an attribute; a type-level ego rule (no attribute) is not valid.',
+        message: 'A rule about the ego must name one of its attributes.',
         path: [...rulePath, 'options', 'attribute'],
       });
       return;
@@ -169,8 +170,8 @@ const validateFilterRules = (
       addIssue({
         message:
           rule.type === 'ego'
-            ? 'Entity type "Ego" is not defined in codebook'
-            : `Rule option type "${rule.options.type}" is not defined in codebook`,
+            ? 'This rule is about the ego, but the codebook does not define the ego.'
+            : `This rule is about ${rule.type === 'edge' ? 'an edge' : 'a node'} type that is not in the codebook.`,
         path: [...rulePath, 'options', 'type'],
       });
     }
@@ -180,7 +181,7 @@ const validateFilterRules = (
       !hasAttribute || filterRuleAttributeExists(rule, codebook);
     if (!attributeExists && hasAttribute && 'attribute' in rule.options) {
       addIssue({
-        message: `"${rule.options.attribute}" is not a valid attribute ID`,
+        message: 'This rule is about an attribute that is not in the codebook.',
         path: [...rulePath, 'options', 'attribute'],
       });
     }
@@ -199,7 +200,7 @@ const validateFilterRules = (
       !TypeLevelOperators.safeParse(rule.options.operator).success
     ) {
       addIssue({
-        message: `Attribute "${variable.name}" is encrypted, so a rule can only check whether it is answered (${TypeLevelOperators.options.join(' or ')}): rules are checked without the participant's passphrase, so they cannot compare its answers.`,
+        message: `The attribute "${variable.name}" is encrypted, so a rule can only check whether it has an answer. Rules are checked without the participant's passphrase, so they cannot compare its answers.`,
         path: [...rulePath, 'options', 'operator'],
       });
     }
@@ -213,7 +214,7 @@ const validateFilterRules = (
           validOperators && !validOperators.includes(rule.options.operator);
         if (shouldAddIssue) {
           addIssue({
-            message: `Operator "${rule.options.operator}" is not valid for attribute type "${variableType}". Valid operators: ${validOperators.join(', ')}`,
+            message: `This rule compares the answer in a way that ${attributeOfType(variableType)} cannot be compared. Choose another comparison.`,
             path: [...rulePath, 'options', 'operator'],
           });
         }
@@ -265,7 +266,7 @@ const validateFunctionRule = (
   const validOperators = OperatorsByVariableType[resultType] ?? [];
   if (!validOperators.includes(operator)) {
     addIssue({
-      message: `Operator "${operator}" cannot compare the result of ${describeFunction(use)}, which is ${resultType === 'number' ? 'a number' : 'text'}. Valid operators: ${validOperators.join(', ')}`,
+      message: `This rule compares the result of ${describeFunction(use)}, which is ${resultType === 'number' ? 'a number' : 'text'}, in a way that ${resultType === 'number' ? 'a number' : 'text'} cannot be compared. Choose another comparison.`,
       path: [...optionsPath, 'operator'],
     });
     return;
@@ -280,7 +281,7 @@ const validateFunctionRule = (
     !TypeLevelOperators.safeParse(operator).success
   ) {
     addIssue({
-      message: `Attribute "${encrypted.name}" is encrypted, and ${describeFunction(use)} ${encrypted.certain ? 'reads' : 'may read'} it, so a rule can only check whether the function gives a result (${TypeLevelOperators.options.join(' or ')}): rules are checked without the participant's passphrase, so they cannot compare its answers.`,
+      message: `The attribute "${encrypted.name}" is encrypted, and ${describeFunction(use)} ${encrypted.certain ? 'reads' : 'may read'} it, so a rule can only check whether the function gives a result. Rules are checked without the participant's passphrase, so they cannot compare its answers.`,
       path: [...optionsPath, 'operator'],
     });
     return;
@@ -295,7 +296,7 @@ const validateFunctionRule = (
         : 'number';
   if (expected !== undefined && typeof value !== expected) {
     addIssue({
-      message: `Operator "${operator}" compares the result of ${describeFunction(use)} with ${expected === 'string' ? 'text' : 'a number'}, so its value must be ${expected === 'string' ? 'text' : 'a number'}.`,
+      message: `This rule compares the result of ${describeFunction(use)} with ${expected === 'string' ? 'text' : 'a number'}, so the value that it compares with must be ${expected === 'string' ? 'text' : 'a number'}.`,
       path: [...optionsPath, 'value'],
     });
   }
@@ -470,7 +471,8 @@ const validateConditions = (
         const edgeType = rule.options.type;
         if (edgeType !== undefined && !codebook.edge?.[edgeType]) {
           addIssue({
-            message: `Rule option type "${edgeType}" is not defined in codebook`,
+            message:
+              'This rule counts the edges of a type that is not in the codebook.',
             path: [...rulePath, 'options', 'type'],
           });
         }
@@ -523,12 +525,12 @@ const validateFormFieldVariable = (
   if (!variable) return;
   if (NON_RENDERABLE_VARIABLE_TYPES.has(variable.type)) {
     addIssue({
-      message: `Form field attribute "${fieldVariable}" of type "${variable.type}" cannot be rendered as a form field.`,
+      message: `The attribute "${variable.name}" is ${attributeOfType(variable.type)}, which a form cannot ask about.`,
       path,
     });
   } else if (!('component' in variable) || variable.component === undefined) {
     addIssue({
-      message: `Form field attribute "${fieldVariable}" must define a component (input control) to be rendered as a form field.`,
+      message: `The attribute "${variable.name}" has no input control, so a form cannot ask about it. Choose an input control for it.`,
       path,
     });
   }
@@ -587,7 +589,7 @@ const validateComposerFieldComponents = (
         variable.options.length === 0
       ) {
         addIssue({
-          message: `NetworkComposer field for "${variable.name}" renders it with the "Boolean" control, but its codebook options are empty — the control has no choice to offer.`,
+          message: `A Network Composer field asks about "${variable.name}" with two buttons, but the attribute has no options for the buttons. Give the attribute its options, or choose another input control.`,
           path,
         });
       }
@@ -595,13 +597,13 @@ const validateComposerFieldComponents = (
     }
     if (allowedComponents.length === 0) {
       addIssue({
-        message: `NetworkComposer field attribute "${variable.name}" of type "${variable.type}" cannot be rendered as a form field.`,
+        message: `A Network Composer field asks about "${variable.name}", which is ${attributeOfType(variable.type)} that a form cannot ask about.`,
         path,
       });
       return;
     }
     addIssue({
-      message: `NetworkComposer field for "${variable.name}" uses the "${field.component}" input control, which cannot render a ${variable.type} attribute. Valid controls: ${allowedComponents.join(', ')}.`,
+      message: `A Network Composer field asks about "${variable.name}" with an input control that cannot collect ${attributeOfType(variable.type)}. Choose another input control.`,
       path,
     });
   });
@@ -675,6 +677,12 @@ const contradictionKey = (contradiction: ValidationContradiction): string =>
       .toSorted()
       .join(','),
   ].join('|');
+
+/** The attributes of a contradiction, by the names that the researcher gave them. */
+const namesOf = (
+  variables: Readonly<Record<string, Variable>>,
+  ids: readonly string[],
+): string[] => ids.map((id) => variables[id]?.name ?? id);
 
 const visibleVariablesForStage = (
   codebookVariables: Record<string, Variable>,
@@ -832,7 +840,7 @@ const validateComposerFieldContradictions = (
       const anchorName =
         codebookVariables[anchorField.variable]?.name ?? anchorField.variable;
       addIssue({
-        message: `NetworkComposer field overrides for "${anchorName}" make its validation contradictory: ${contradiction.message}`,
+        message: `The settings of the Network Composer field for "${anchorName}" leave its validation rules impossible to satisfy. ${contradictionSentence(contradiction, namesOf(codebookVariables, contradiction.variableIds))}`,
         path: [...fieldsPath, fieldIndex, 'parameters'],
       });
       continue;
@@ -857,7 +865,7 @@ const validateComposerFieldContradictions = (
     const causeField = causeIndex === -1 ? undefined : fields[causeIndex];
     if (!causeField) {
       addIssue({
-        message: `NetworkComposer field overrides on this form make validation contradictory: ${contradiction.message}`,
+        message: `The settings of the Network Composer fields on this form leave validation rules impossible to satisfy. ${contradictionSentence(contradiction, namesOf(codebookVariables, contradiction.variableIds))}`,
         path: fieldsPath,
       });
       continue;
@@ -865,7 +873,7 @@ const validateComposerFieldContradictions = (
     const causeName =
       codebookVariables[causeField.variable]?.name ?? causeField.variable;
     addIssue({
-      message: `NetworkComposer field overrides for "${causeName}" propagate through its validation rules and make its linked attributes contradictory: ${contradiction.message}`,
+      message: `The settings of the Network Composer field for "${causeName}" leave the validation rules of the attributes that it is compared with impossible to satisfy. ${contradictionSentence(contradiction, namesOf(codebookVariables, contradiction.variableIds))}`,
       path: [...fieldsPath, causeIndex, 'parameters'],
     });
   }
@@ -902,13 +910,19 @@ const validateSharedFormContradictions = (
     if (!field) continue;
     const fieldName = codebookVariables[field.variable]?.name ?? field.variable;
     addIssue({
-      message: `Form field for "${fieldName}" renders its codebook component with contradictory validation: ${contradiction.message}`,
+      message: `The validation rules of "${fieldName}" cannot be satisfied with the input control that this form uses. ${contradictionSentence(contradiction, namesOf(codebookVariables, contradiction.variableIds))}`,
       path: [...fieldsPath, fieldIndex, 'variable'],
     });
   }
 };
 
 /** A stage type as a researcher reads it: "a Family Pedigree stage". */
+/** What a Geospatial stage calls each of its map's resources. */
+const MAP_RESOURCE_NAMES = {
+  tokenAssetId: 'map API key',
+  dataSourceAssetId: 'map data',
+} as const;
+
 const stageNameFor = (type: string | undefined): string => {
   if (!type) return 'a stage';
   const name = type.replace(/([a-z])([A-Z])/g, '$1 $2');
@@ -1377,13 +1391,14 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       if (destinationIndex === -1) {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `Skip destination stage "${skipDestination.stageId}" does not exist.`,
+          message:
+            'The skip logic of this stage goes to a stage that is not in the protocol.',
           path: ['stages', stageIndex, 'skipLogic', 'destination', 'stageId'],
         });
       } else if (destinationIndex <= stageIndex) {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `Skip destination stage "${skipDestination.stageId}" must come after the stage that references it.`,
+          message: 'The skip logic of this stage must go to a later stage.',
           path: ['stages', stageIndex, 'skipLogic', 'destination', 'stageId'],
         });
       }
@@ -1414,7 +1429,8 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       if (!entityExists(protocol.codebook, stage.subject)) {
         ctx.addIssue({
           code: 'custom' as const,
-          message: 'Stage subject is not defined in the codebook',
+          message:
+            'This stage is about a node or edge type that is not in the codebook.',
           path: ['stages', stageIndex, 'subject'],
         });
       }
@@ -1434,13 +1450,14 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       if (!asset) {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `Canvas background image "${imageAssetId}" does not reference an asset in the manifest.`,
+          message:
+            "The background image of this stage is not one of the protocol's resources. Choose another image.",
           path: ['stages', stageIndex, 'background', 'image'],
         });
       } else if (asset.type !== 'image') {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `Canvas background image "${imageAssetId}" must reference an 'image' asset, but is of type "${asset.type}".`,
+          message: `The background image of this stage must be an image, but "${asset.name}" is not an image. Choose another image.`,
           path: ['stages', stageIndex, 'background', 'image'],
         });
       }
@@ -1560,7 +1577,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           ) {
             ctx.addIssue({
               code: 'custom' as const,
-              message: `"${prompt.createEdge}" definition for createEdge not found in codebook["edge"]`,
+              message: `Prompt ${promptIndex + 1} creates edges of a type that is not in the codebook.`,
               path: [
                 'stages',
                 stageIndex,
@@ -1592,7 +1609,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           if (variable && variable.type !== 'layout') {
             ctx.addIssue({
               code: 'custom' as const,
-              message: `Layout attribute "${layoutVariable}" must be of type "layout", but is "${variable.type}".`,
+              message: `Prompt ${promptIndex + 1} positions nodes with the attribute "${variable.name}", which must be a layout attribute, but is ${attributeOfType(variable.type)}.`,
               path: [
                 'stages',
                 stageIndex,
@@ -1623,7 +1640,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           if (variable && variable.type !== 'boolean') {
             ctx.addIssue({
               code: 'custom' as const,
-              message: `Highlight attribute "${highlightVariable}" must be of type "boolean", but is "${variable.type}".`,
+              message: `Prompt ${promptIndex + 1} highlights nodes with the attribute "${variable.name}", which must be a boolean attribute, but is ${attributeOfType(variable.type)}.`,
               path: [
                 'stages',
                 stageIndex,
@@ -1653,7 +1670,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       if (variable && variable.type !== 'text') {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `quickAdd attribute "${stage.quickAdd}" must be of type "text", but is "${variable.type}".`,
+          message: `The attribute "${variable.name}" that quick add stores names in must be a text attribute, but is ${attributeOfType(variable.type)}.`,
           path: ['stages', stageIndex, 'quickAdd'],
         });
       }
@@ -1666,13 +1683,14 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       if (!asset) {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `Roster dataSource "${stage.dataSource}" does not reference an asset in the manifest.`,
+          message:
+            "The roster of this stage is not one of the protocol's resources. Choose another data file.",
           path: ['stages', stageIndex, 'dataSource'],
         });
       } else if (asset.type !== 'network') {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `Roster dataSource "${stage.dataSource}" must reference a 'network' asset, but is of type "${asset.type}".`,
+          message: `The roster of this stage must be a network data file, but "${asset.name}" is not one. Choose another data file.`,
           path: ['stages', stageIndex, 'dataSource'],
         });
       }
@@ -1690,13 +1708,13 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         if (!asset) {
           ctx.addIssue({
             code: 'custom' as const,
-            message: `Geospatial ${field} "${assetId}" does not reference an asset in the manifest.`,
+            message: `The ${MAP_RESOURCE_NAMES[field]} of this stage is not one of the protocol's resources. Choose another resource.`,
             path: ['stages', stageIndex, 'mapOptions', field],
           });
         } else if (!allowedTypes.includes(asset.type)) {
           ctx.addIssue({
             code: 'custom' as const,
-            message: `Geospatial ${field} "${assetId}" must reference an asset of type ${allowedTypes.map((t) => `'${t}'`).join(' or ')}, but is of type "${asset.type}".`,
+            message: `The ${MAP_RESOURCE_NAMES[field]} of this stage must be ${field === 'tokenAssetId' ? 'an API key' : 'a GeoJSON or network data file'}, but "${asset.name}" is not. Choose another resource.`,
             path: ['stages', stageIndex, 'mapOptions', field],
           });
         }
@@ -1723,7 +1741,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             if (variable && variable.type !== 'location') {
               ctx.addIssue({
                 code: 'custom' as const,
-                message: `Geospatial prompt attribute "${prompt.variable}" must be of type "location", but is "${variable.type}".`,
+                message: `Prompt ${promptIndex + 1} stores the answer in the attribute "${variable.name}", which must be a location attribute, but is ${attributeOfType(variable.type)}.`,
                 path: [
                   'stages',
                   stageIndex,
@@ -1751,13 +1769,14 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       if (!sourceStage) {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `NarrativePedigree sourceStageId "${stage.sourceStageId}" does not reference an existing stage.`,
+          message:
+            'This stage shows the family tree of a Family Pedigree stage that is not in the protocol. Choose another Family Pedigree stage.',
           path: ['stages', stageIndex, 'sourceStageId'],
         });
       } else if (sourceStage.type !== 'FamilyPedigree') {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `NarrativePedigree sourceStageId "${stage.sourceStageId}" must reference a FamilyPedigree stage, but references a "${sourceStage.type}" stage.`,
+          message: `This stage must show the family tree of a Family Pedigree stage, but the stage that it shows is ${stageNameFor(sourceStage.type)}.`,
           path: ['stages', stageIndex, 'sourceStageId'],
         });
       } else {
@@ -1766,7 +1785,8 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         if (sourceStageIndex > stageIndex) {
           ctx.addIssue({
             code: 'custom' as const,
-            message: `NarrativePedigree sourceStageId "${stage.sourceStageId}" must reference a FamilyPedigree stage that comes before it.`,
+            message:
+              'This stage must show the family tree of a Family Pedigree stage that comes before it.',
             path: ['stages', stageIndex, 'sourceStageId'],
           });
         }
@@ -1788,7 +1808,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           if (!sourceVariable) {
             ctx.addIssue({
               code: 'custom' as const,
-              message: `NarrativePedigree disease attribute "${disease.attribute}" does not exist on source node type "${sourceNodeType}".`,
+              message: `Disease ${diseaseIndex + 1} uses an attribute that the people in the family tree do not have. Choose another attribute.`,
               path: [
                 'stages',
                 stageIndex,
@@ -1803,7 +1823,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             // affected set (a clinically blank pedigree).
             ctx.addIssue({
               code: 'custom' as const,
-              message: `NarrativePedigree disease attribute "${disease.attribute}" must be a boolean attribute (affected/not affected), but is "${sourceVariable.type}".`,
+              message: `Disease ${diseaseIndex + 1} uses the attribute "${sourceVariable.name}", which must be a boolean attribute (affected or not affected), but is ${attributeOfType(sourceVariable.type)}.`,
               path: [
                 'stages',
                 stageIndex,
@@ -1838,7 +1858,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           if (variable && variable.type !== expectedType) {
             ctx.addIssue({
               code: 'custom' as const,
-              message: `${stage.type} prompt attribute "${prompt.variable}" must be of type "${expectedType}", but is "${variable.type}".`,
+              message: `Prompt ${promptIndex + 1} sorts nodes by the attribute "${variable.name}", which must be ${expectedType === 'ordinal' ? 'an ordinal' : 'a categorical'} attribute, but is ${attributeOfType(variable.type)}.`,
               path: ['stages', stageIndex, 'prompts', promptIndex, 'variable'],
             });
           } else if (
@@ -1973,7 +1993,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         ) {
           ctx.addIssue({
             code: 'custom' as const,
-            message: `Shape "${reference}" refers to a custom shape "${shapeId}" that node type "${nodeDef.name}" does not define`,
+            message: `The node type "${nodeDef.name}" uses a custom shape that it does not have. Choose another shape.`,
             path,
           });
         }
@@ -1994,13 +2014,13 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         if (!asset) {
           ctx.addIssue({
             code: 'custom' as const,
-            message: `Custom shape "${customShape.name}" uses the image "${customShape.asset}", which is not an asset in the manifest.`,
+            message: `The custom shape "${customShape.name}" uses an image that is not one of the protocol's resources. Choose another image.`,
             path: assetPath,
           });
         } else if (asset.type !== 'image') {
           ctx.addIssue({
             code: 'custom' as const,
-            message: `Custom shape "${customShape.name}" must use an 'image' asset, but "${customShape.asset}" is of type "${asset.type}".`,
+            message: `The custom shape "${customShape.name}" must use an image, but "${asset.name}" is not an image. Choose another image.`,
             path: assetPath,
           });
         }
@@ -2018,7 +2038,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           ) {
             ctx.addIssue({
               code: 'custom' as const,
-              message: `Discrete shape mapping requires a categorical, ordinal, or boolean attribute, but "${dynamic.variable}" is of type "${variable.type}"`,
+              message: `A shape for each value needs a categorical, ordinal or boolean attribute, but "${variable.name}" is ${attributeOfType(variable.type)}.`,
               path: [...basePath, 'type'],
             });
           }
@@ -2028,7 +2048,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
           ) {
             ctx.addIssue({
               code: 'custom' as const,
-              message: `Breakpoint shape mapping requires a number or scalar attribute, but "${dynamic.variable}" is of type "${variable.type}"`,
+              message: `A shape for each range of values needs a number or scalar attribute, but "${variable.name}" is ${attributeOfType(variable.type)}.`,
               path: [...basePath, 'type'],
             });
           }

@@ -269,7 +269,7 @@ export function NewAttributeTypeStep({
               // a row the pointer rests on is not filled while the arrow
               // keys have moved the highlight on.
               'not-data-selected:not-data-checked:hover:bg-transparent not-data-selected:not-data-checked:hover:text-current',
-              'flex w-full items-start gap-3 text-start',
+              'flex w-full items-center gap-4 text-start',
             )}
             onPointerMove={() => {
               if (index !== current) moveTo(index);
@@ -277,7 +277,7 @@ export function NewAttributeTypeStep({
             onFocus={() => setCurrent(index)}
             onClick={() => onChoose(value)}
           >
-            <VariableKindMark kind={value} className="mt-0.5" />
+            <VariableKindMark kind={value} size="lg" />
             <span className="flex flex-col">
               <span className="font-bold">{intl.formatMessage(label)}</span>
               <span className="text-sm text-current/70">

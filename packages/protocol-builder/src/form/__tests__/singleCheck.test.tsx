@@ -67,7 +67,8 @@ const INFORMATION_SECTION = sectionId({
   kind: 'stage',
   stageId: INFORMATION.id,
 });
-const MISSING_FILE = /"missing-file", which is not an asset in the manifest/;
+const MISSING_FILE =
+  /This document shows a file that is not one of the protocol's resources/;
 
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 const FAMILY_MEMBER_SECTION = sectionId({
@@ -293,7 +294,9 @@ describe('a stage the protocol refuses', () => {
       sections: <></>,
     });
     await previewBecomes('listed');
-    expect(rowsInTheStage(harness)).toMatch(/does not exist in the codebook/);
+    expect(rowsInTheStage(harness)).toMatch(
+      /uses an attribute that is not in the codebook/,
+    );
     const section = sectionId({ kind: 'stage', stageId: egoForm.id });
     const before = stored(harness, section);
 
@@ -454,6 +457,45 @@ describe('a problem the draft causes in another stage', () => {
     await waitFor(() => expect(rowsElsewhere()).toEqual([]));
     await previewBecomes('enabled');
     expect(await harness.submit()).not.toBeNull();
+  });
+
+  /**
+   * The sentence that introduces the problems is not one of them. Drawn as
+   * the first item of the list, it read as a problem of its own.
+   */
+  it('is refused under a sentence that introduces it, in a list of problems only', async () => {
+    const { harness, staged } = open({
+      stageId: fixtureStageId('family-pedigree-1'),
+      sections: <></>,
+    });
+    binOverGender(harness);
+    await previewBecomes('enabled');
+
+    stageGenderOptions(staged(), 11);
+    await waitFor(() => expect(rowsElsewhere()).toHaveLength(1));
+    expect(await harness.submit()).toBeNull();
+
+    const lead = await screen.findByText(
+      'Your changes to this stage cause the following problem in another part of the protocol, so the stage was not saved.',
+    );
+    const refusal = lead.closest('[role="alert"]');
+    if (!(refusal instanceof HTMLElement)) {
+      throw new Error(
+        'the introduction is not in the refusal above the fields',
+      );
+    }
+    expect(lead.closest('li')).toBeNull();
+    const list = within(refusal).getByRole('list');
+    expect(lead.compareDocumentPosition(list)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      expect.stringMatching(/^Stage \d+: Categorical Bin — Prompt 1 /),
+    ]);
   });
 });
 

@@ -15,6 +15,7 @@ import { withMod } from '../../testing/modKey';
 import { cx } from '../../utils/cva';
 import RichTextEditorField, {
   assetBlockFileProps,
+  blockActionsProps,
   blockBoxProps,
   BlockDeleteButton,
   BlockSettingsButton,
@@ -28,7 +29,6 @@ import RichTextEditorField, {
   type RichTextLogicBlockViewProps,
   type RichTextLogicBranchLabelProps,
   ToolbarButton,
-  toolbarLabelledButtonStyles,
 } from './RichTextEditor';
 
 /**
@@ -70,19 +70,35 @@ function StoryFieldView({
 }: RichTextFieldBlockViewProps) {
   const indeterminate = attributes.variable === '';
   const [open, setOpen] = useState(false);
+  const showsActions = hovered || (selected && active) || open;
   return (
     <div
       className="flex flex-col gap-4"
       data-field-required={indeterminate ? undefined : ''}
+      // A field whose attribute is called "broken" has a problem, as a form
+      // editor says of one (its ring turns to the invalid colour).
+      data-field-invalid={attributes.variable === 'broken' || undefined}
     >
-      {(hovered || (selected && active) || open) && (
-        <BlockTab selected={selected && active}>
-          <span
-            data-testid="field-attribute"
-            className={cx(pillClasses, indeterminate && 'border-dashed italic')}
-          >
-            {indeterminate ? 'Choose an attribute' : attributes.variable}
-          </span>
+      {/* The field's actions row, inside its box: the attribute, then the
+          settings and delete buttons, shown while the field is hovered or
+          selected. */}
+      <div
+        contentEditable={false}
+        {...blockActionsProps}
+        className="flex min-w-0 items-center gap-1"
+      >
+        <span
+          data-testid="field-attribute"
+          className={cx(pillClasses, indeterminate && 'border-dashed italic')}
+        >
+          {indeterminate ? 'Choose an attribute' : attributes.variable}
+        </span>
+        <div
+          className={cx(
+            'flex items-center gap-1',
+            !showsActions && 'invisible',
+          )}
+        >
           <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger
               nativeButton
@@ -93,8 +109,8 @@ function StoryFieldView({
             </PopoverContent>
           </Popover>
           <BlockDeleteButton name="Delete field" onClick={remove} />
-        </BlockTab>
-      )}
+        </div>
+      </div>
       <div className="min-w-0">{content}</div>
       <div
         contentEditable={false}
@@ -196,7 +212,7 @@ function StoryInsertTools({
   return (
     <>
       <ToolbarButton
-        className={toolbarLabelledButtonStyles}
+        look="labelled"
         disabled={!insert.canInsertInline}
         onClick={() => commands.insertInlineValue('name')}
       >
@@ -205,7 +221,7 @@ function StoryInsertTools({
       </ToolbarButton>
       {withField && (
         <ToolbarButton
-          className={toolbarLabelledButtonStyles}
+          look="labelled"
           disabled={!insert.canInsertFieldBlocks}
           onClick={() => {
             createdFields += 1;
@@ -220,7 +236,7 @@ function StoryInsertTools({
         </ToolbarButton>
       )}
       <ToolbarButton
-        className={toolbarLabelledButtonStyles}
+        look="labelled"
         disabled={!insert.canInsertLogicBlocks}
         onClick={() => commands.insertLogicBlock(logic.meta, logic.branches)}
       >
@@ -867,9 +883,11 @@ const pointTo = (document: Document, x: number, y: number) => {
 
 /**
  * Moves the pointer over `element`: its middle, or a little in from its top
- * (where a logic block draws its heading rather than another block).
+ * (where a logic block draws its heading rather than another block). The
+ * element is scrolled into the window first, where the pointer can reach it.
  */
 const pointAt = (element: Element, where: 'middle' | 'top' = 'middle') => {
+  element.scrollIntoView({ block: 'nearest' });
   const box = element.getBoundingClientRect();
   pointTo(
     element.ownerDocument,
@@ -1194,8 +1212,10 @@ export const LogicBranchesAreNotBlocks: Story = {
     pointAt(branchBoxOf(empty));
     await waitFor(() => {
       const grip = visibleHandle(editor).getBoundingClientRect();
-      expect(Math.round(blockBox.left - grip.left)).toBe(40);
-      expect(Math.round(grip.top)).toBe(Math.round(blockBox.top));
+      // Read again: the pointer scrolled the branch into the window.
+      const now = block.getBoundingClientRect();
+      expect(Math.round(now.left - grip.left)).toBe(40);
+      expect(Math.round(grip.top)).toBe(Math.round(now.top));
     });
 
     // Its empty line, selected, has no handle either.
@@ -1506,12 +1526,39 @@ const frameOf = (editor: Element, which: 'selected') =>
     .closest('[data-block-frames-host]')
     ?.querySelector(`[data-block-frame="${which}"]`) ?? null;
 
-/** Where each of the editor's blocks is drawn, for comparing layouts. */
-const blockBoxes = (editor: Element) =>
-  Array.from(editor.children, (child) => {
+/** The field's settings button, in its actions row. */
+const settingsButtonOf = (field: Element): HTMLElement => {
+  const button = field.querySelector(
+    '[data-block-actions] [data-block-action]',
+  );
+  if (!(button instanceof HTMLElement)) throw new Error('No settings button');
+  return button;
+};
+
+/** Whether a field draws its selected ring (its own frame). */
+const ringed = (field: Element) =>
+  getComputedStyle(field).outlineStyle === 'solid';
+
+/** Whether `element` is drawn, as CSS's `visibility` says. */
+const isVisible = (element: Element) =>
+  getComputedStyle(element).visibility === 'visible';
+
+/**
+ * Where each of the editor's blocks is drawn in the editor, for comparing
+ * layouts (the page may scroll between two readings).
+ */
+const blockBoxes = (editor: Element) => {
+  const origin = editor.getBoundingClientRect();
+  return Array.from(editor.children, (child) => {
     const { top, left, width, height } = child.getBoundingClientRect();
-    return { top, left, width, height };
+    return {
+      top: top - origin.top,
+      left: left - origin.left,
+      width,
+      height,
+    };
   });
+};
 
 /** The blocks of `everyBlock`, as the editor draws them, by name. */
 const blocksOf = (editor: HTMLElement) =>
@@ -1526,8 +1573,9 @@ const blocksOf = (editor: HTMLElement) =>
   }) as const;
 
 /**
- * At rest, nothing marks the blocks: no frame, no handle, no tab, and a field
- * shows no attribute. The document is laid out as the participant reads it.
+ * At rest, nothing marks the blocks but a field's own grey box, with its
+ * attribute inside it at the top: no frame, no handle, no tab, and a field's
+ * settings and delete buttons are not shown.
  */
 export const BlockFramesAtRest: Story = {
   render: () => <FormEditor initial={everyBlock} />,
@@ -1539,22 +1587,27 @@ export const BlockFramesAtRest: Story = {
     await expect(host?.querySelector('[data-block-frame]')).toBeNull();
     await expect(host?.querySelector('[data-block-handle]')).toBeNull();
     await expect(host?.querySelector('[data-block-tab]')).toBeNull();
-    await expect(canvas.queryByTestId('field-attribute')).toBeNull();
-    // A field has no border or padding of its own.
     const field = blocksOf(editor).field;
+    // The field's attribute, inside its box, and its settings unseen.
+    const attribute = canvas.getByTestId('field-attribute');
+    await expect(field.contains(attribute)).toBe(true);
+    await expect(isVisible(settingsButtonOf(field))).toBe(false);
+    // A field has a grey border of its own, with room inside it.
     const style = getComputedStyle(field);
-    await expect(style.borderTopWidth).toBe('0px');
-    await expect(style.paddingTop).toBe('0px');
+    await expect(style.borderTopWidth).toBe('2px');
+    await expect(style.borderTopStyle).toBe('solid');
+    await expect(style.paddingTop).toBe('16px');
+    await expect(style.outlineStyle).toBe('none');
   },
 };
 
 /**
  * The pointer over any block shows its handle in the gutter before it, 40px
  * before the start of its line (a file's too, which is narrower than its
- * line), and draws no frame round it; a field and a file also
- * show their tab (the field's attribute and settings button): a field's on
- * its frame's top edge, a picture's inside its top corner. The attribute
- * keeps clear of the tab's rounded end. Nothing in the document moves.
+ * line), and draws no frame round it; a file also shows its tab, inside its
+ * top corner, and a field shows its settings and delete buttons beside its
+ * attribute, inside its box. A field's box does not change. Nothing in the
+ * document moves.
  */
 export const BlockFramesOnHover: Story = {
   render: () => <FormEditor initial={everyBlock} />,
@@ -1584,11 +1637,13 @@ export const BlockFramesOnHover: Story = {
       await expect(Math.round(line.left - grip.left), name).toBe(40);
       const tab = editor.querySelector('[data-block-tab]');
       if (name === 'field') {
-        await expect(tab, `${name} has a tab`).not.toBeNull();
-        // On the frame's top edge, outside the block.
-        await expect(tab?.getBoundingClientRect().bottom).toBeLessThan(
-          box.top + 2,
-        );
+        await expect(tab, `${name} has no tab`).toBeNull();
+        // Its settings, inside its box.
+        const settings = settingsButtonOf(block);
+        await waitFor(() => expect(isVisible(settings)).toBe(true));
+        await expect(
+          settings.getBoundingClientRect().top,
+        ).toBeGreaterThanOrEqual(box.top);
       } else if (name === 'file') {
         await expect(tab, `${name} has a tab`).not.toBeNull();
         // Inside the picture's top corner, off the block above.
@@ -1600,19 +1655,19 @@ export const BlockFramesOnHover: Story = {
       }
       await expect(blockBoxes(editor), `${name} moved nothing`).toEqual(atRest);
     }
-    // The field's attribute shows only while the pointer is over the field,
-    // and keeps 8px or more from the start of its tab's border.
+    // The field's settings show only while the pointer is over the field;
+    // its border is the same either way.
     pointAt(blocks.field);
-    const attribute = await canvas.findByTestId('field-attribute');
-    await expect(attribute).toHaveTextContent('first_name');
-    const tab = attribute.closest('[data-block-tab]');
-    if (tab === null) throw new Error('No tab');
-    await expect(
-      attribute.getBoundingClientRect().left - tab.getBoundingClientRect().left,
-    ).toBeGreaterThanOrEqual(8);
+    const settings = settingsButtonOf(blocks.field);
+    await waitFor(() => expect(isVisible(settings)).toBe(true));
+    const hoveredBorder = getComputedStyle(blocks.field).borderTopColor;
     pointAt(blocks.paragraph);
-    await waitFor(() =>
-      expect(canvas.queryByTestId('field-attribute')).toBeNull(),
+    await waitFor(() => expect(isVisible(settings)).toBe(false));
+    await expect(getComputedStyle(blocks.field).borderTopColor).toBe(
+      hoveredBorder,
+    );
+    await expect(canvas.getByTestId('field-attribute')).toHaveTextContent(
+      'first_name',
     );
   },
 };
@@ -1688,7 +1743,7 @@ export const SelectAndMoveABlock: Story = {
 };
 
 /**
- * A block's settings open only from the settings button in its tab: a click
+ * A block's settings open only from its settings button: a click
  * on the block selects it and opens nothing. From the keyboard, Escape in the
  * field's question selects the field, Tab moves to its settings button,
  * Enter opens the settings, and Escape closes them, back on the button.
@@ -1704,10 +1759,13 @@ export const SettingsFromTheButton: Story = {
       '[data-field-id="f1"] [data-field-label]',
     );
     if (label === null) throw new Error('No label');
+    const field = sectionIn(editor, '[data-field-id="f1"]');
     await userEvent.click(label);
     caretIn(label, 'end');
     press(editor, 'Escape', 27);
-    await waitFor(() => expect(frameOf(editor, 'selected')).not.toBeNull());
+    // Its own ring marks it; the frame layer draws none round it.
+    await waitFor(() => expect(ringed(field)).toBe(true));
+    await expect(frameOf(editor, 'selected')).toBeNull();
     await expect(
       page.queryByRole('dialog', { name: 'Field settings' }),
     ).toBeNull();
@@ -1733,7 +1791,9 @@ export const SettingsFromTheButton: Story = {
     await userEvent.click(label);
     caretIn(label, 'end');
     press(editor, 'Escape', 27);
-    await waitFor(() => expect(frameOf(editor, 'selected')).not.toBeNull());
+    // Its own ring marks it; the frame layer draws none round it.
+    await waitFor(() => expect(ringed(field)).toBe(true));
+    await expect(frameOf(editor, 'selected')).toBeNull();
     await canvas.findByRole('button', { name: 'Field settings' });
     press(editor, 'Enter', 13);
     await page.findByRole('dialog', { name: 'Field settings' });
@@ -1742,7 +1802,7 @@ export const SettingsFromTheButton: Story = {
 
 /**
  * In right-to-left text the handle stands at the start of the line, on the
- * right, and the tab at its end, on the left.
+ * right, and so does a field's attribute, at the start of its actions row.
  */
 export const BlockFramesRightToLeft: Story = {
   render: () => (
@@ -1765,70 +1825,103 @@ export const BlockFramesRightToLeft: Story = {
     const box = field.getBoundingClientRect();
     const grip = handle.getBoundingClientRect();
     await expect(Math.round(grip.right - box.right)).toBe(40);
-    const tab = editor.querySelector('[data-block-tab]');
-    if (tab === null) throw new Error('No tab');
-    const drawn = tab.getBoundingClientRect();
-    await expect(drawn.left - box.left).toBeLessThan(box.width / 2);
+    const attribute = within(field).getByTestId('field-attribute');
+    const drawn = attribute.getBoundingClientRect();
+    await expect(box.right - drawn.right).toBeLessThan(box.width / 2);
+    await expect(drawn.left - box.left).toBeGreaterThan(box.width / 2);
   },
 };
 
 /**
- * Arrowing off a selected block where no text follows it (here, ArrowLeft
- * from the file, after the logic block) puts an ordinary text caret on an
- * empty line there, laid out as the paragraph that typing then makes: the
- * blocks below do not move again as the first letter is typed.
+ * Arrowing off a selected block (from the file, after the logic block) and
+ * typing there, in a form written in either direction: what the play
+ * functions of `ArrowOffABlock` and its right-to-left copy check.
+ *
+ * Arrowing off a selected block where no text follows it puts an ordinary
+ * text caret on an empty line there, laid out as the paragraph that typing
+ * then makes: the blocks below do not move again as the first letter is
+ * typed. The caret is as tall and as high as the browser's own caret on
+ * that line (the text's own box, shorter than the line), at the start of the
+ * line.
  */
+const arrowOffABlock = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const editor = await canvas.findByRole('textbox', { name: 'Form' });
+  const { file } = blocksOf(editor);
+  await userEvent.click(file);
+  await waitFor(() => expect(frameOf(editor, 'selected')).not.toBeNull());
+
+  await userEvent.keyboard('{ArrowLeft}');
+  const line = await waitFor(() => {
+    const found = editor.querySelector('[data-gap-caret]');
+    if (!(found instanceof HTMLElement)) throw new Error('No caret line');
+    return found;
+  });
+  // No horizontal gap cursor.
+  await expect(editor.querySelector('.ProseMirror-gapcursor')).toBeNull();
+  const drawn = line.getBoundingClientRect();
+  const mark = line.querySelector('[data-gap-caret-mark]');
+  if (!(mark instanceof HTMLElement)) throw new Error('No caret');
+  // A vertical caret one pixel wide, at the start of the line, shorter
+  // than the line.
+  await expect(getComputedStyle(mark).borderInlineStartWidth).toBe('1px');
+  const caret = mark.getBoundingClientRect();
+  await expect(drawn.height).toBeGreaterThan(16);
+  await expect(caret.height).toBeLessThan(drawn.height - 2);
+  const rightToLeft = getComputedStyle(line).direction === 'rtl';
+  if (rightToLeft) await expect(caret.right).toBeCloseTo(drawn.right, 0);
+  else await expect(caret.left).toBeCloseTo(drawn.left, 0);
+  const fileTop = file.getBoundingClientRect().top;
+
+  await userEvent.keyboard('Hi');
+  const typed = await waitFor(() => {
+    const found = Array.from(editor.querySelectorAll(':scope > p')).find(
+      (each) => each.textContent === 'Hi',
+    );
+    if (found === undefined) throw new Error('Nothing typed');
+    return found;
+  });
+  await expect(blockTypes(documentIn(canvasElement)).slice(5, 8)).toEqual([
+    'logicBlock',
+    'paragraph',
+    'assetBlock',
+  ]);
+  await expect(editor.querySelector('[data-gap-caret]')).toBeNull();
+  // As tall and as high as the browser's caret after the typed letters.
+  const selection = editor.ownerDocument.getSelection();
+  if (selection === null || selection.rangeCount === 0) {
+    throw new Error('No caret');
+  }
+  const textCaret = selection.getRangeAt(0).getBoundingClientRect();
+  await expect(caret.height).toBeCloseTo(textCaret.height, 0);
+  await expect(caret.top).toBeCloseTo(textCaret.top, 0);
+  await expect(typed.getBoundingClientRect().top).toBeCloseTo(drawn.top, 0);
+  await expect(file.getBoundingClientRect().top).toBeCloseTo(fileTop, 0);
+};
+
+/** Arrowing off a block in left-to-right text: see `arrowOffABlock`. */
 export const ArrowOffABlock: Story = {
   parameters: { layout: 'padded' },
   render: () => <FormEditor initial={everyBlock} />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const editor = await canvas.findByRole('textbox', { name: 'Form' });
-    const { file } = blocksOf(editor);
-    await userEvent.click(file);
-    await waitFor(() => expect(frameOf(editor, 'selected')).not.toBeNull());
+  play: async ({ canvasElement }) => arrowOffABlock(canvasElement),
+};
 
-    await userEvent.keyboard('{ArrowLeft}');
-    const line = await waitFor(() => {
-      const found = editor.querySelector('[data-gap-caret]');
-      if (!(found instanceof HTMLElement)) throw new Error('No caret line');
-      return found;
-    });
-    // No horizontal gap cursor.
-    await expect(editor.querySelector('.ProseMirror-gapcursor')).toBeNull();
-    const drawn = line.getBoundingClientRect();
-    const caret = getComputedStyle(line, '::after');
-    // A vertical caret as tall as the line, at the start of the line.
-    await expect(drawn.height).toBeGreaterThan(16);
-    await expect(caret.width).toBe('1px');
-    await expect(Number.parseFloat(caret.height)).toBeCloseTo(drawn.height, 0);
-    const fileTop = file.getBoundingClientRect().top;
-
-    await userEvent.keyboard('Hi');
-    const typed = await waitFor(() => {
-      const found = Array.from(editor.querySelectorAll(':scope > p')).find(
-        (each) => each.textContent === 'Hi',
-      );
-      if (found === undefined) throw new Error('Nothing typed');
-      return found;
-    });
-    await expect(blockTypes(documentIn(canvasElement)).slice(5, 8)).toEqual([
-      'logicBlock',
-      'paragraph',
-      'assetBlock',
-    ]);
-    await expect(editor.querySelector('[data-gap-caret]')).toBeNull();
-    await expect(typed.getBoundingClientRect().top).toBeCloseTo(drawn.top, 0);
-    await expect(file.getBoundingClientRect().top).toBeCloseTo(fileTop, 0);
-  },
+/**
+ * Arrowing off a block in right-to-left text: the caret stands at the
+ * start of the line, on the right. See `arrowOffABlock`.
+ */
+export const ArrowOffABlockRightToLeft: Story = {
+  parameters: { layout: 'padded' },
+  render: () => <FormEditor dir="rtl" initial={everyBlock} />,
+  play: async ({ canvasElement }) => arrowOffABlock(canvasElement),
 };
 
 /**
  * Dragging a block by its handle, straight down: a copy of the block alone
  * follows the pointer, and the document shows at once where it would go, the
  * blocks around making room, while what it holds stays as it was. Letting go
- * moves it there, below a file, where its tab stands inside it, off the
- * file; one Undo puts it back.
+ * moves it there, below a file, where its actions row stays inside its box,
+ * above its question; one Undo puts it back.
  */
 export const DragShowsWhereTheBlockGoes: Story = {
   // Not centred: the editor stays where it is as the drag changes its height.
@@ -1843,8 +1936,7 @@ export const DragShowsWhereTheBlockGoes: Story = {
     const fileTop = file.getBoundingClientRect().top;
     const page = canvasElement.ownerDocument;
 
-    // Picked up and held where it is: it stays, and its tab goes while the
-    // copy is held.
+    // Picked up and held where it is: it stays.
     const start = (await handleOf(editor, field)).getBoundingClientRect();
     await pickUpByHandle(editor, field, {
       x: start.left + 40,
@@ -1854,10 +1946,6 @@ export const DragShowsWhereTheBlockGoes: Story = {
       expect(host?.querySelector('[data-block-drag-preview]')).not.toBeNull(),
     );
     await expect(editor.querySelector('[data-block-drop-preview]')).toBeNull();
-    const heldTab = field.querySelector('[data-block-tab]');
-    await expect(
-      heldTab === null || getComputedStyle(heldTab).display === 'none',
-    ).toBe(true);
     page.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
     );
@@ -1911,48 +1999,35 @@ export const DragShowsWhereTheBlockGoes: Story = {
     );
     await expect(host?.querySelector('[data-block-drag-preview]')).toBeNull();
     await expect(editor.querySelector('[data-block-drop-preview]')).toBeNull();
-    // Right below the file now, the field's tab stands inside its own
-    // bottom corner, on its control: off the file, and off its question.
+    // Right below the file now, the field's actions row stands inside its
+    // own box, above its question: off the file.
     const placed = blocksOf(editor).field;
     pointAt(placed);
-    const tab = await waitFor(() => {
-      const found = placed.querySelector('[data-block-tab]');
-      if (found === null) throw new Error('No tab');
-      return found;
-    });
-    const tabBox = tab.getBoundingClientRect();
+    const actionsOf = (block: Element) => {
+      const found = block.querySelector('[data-block-actions]');
+      if (found === null) throw new Error('No actions row');
+      return found.getBoundingClientRect();
+    };
     const question = placed.querySelector('[data-field-text]');
     if (question === null) throw new Error('No question');
-    await expect(tabBox.top).toBeGreaterThan(
-      file.getBoundingClientRect().bottom,
+    const row = actionsOf(placed);
+    await expect(row.top).toBeGreaterThan(file.getBoundingClientRect().bottom);
+    await expect(row.top).toBeGreaterThanOrEqual(
+      placed.getBoundingClientRect().top,
     );
-    await expect(tabBox.top).toBeGreaterThanOrEqual(
-      question.getBoundingClientRect().bottom,
+    await expect(row.bottom).toBeLessThanOrEqual(
+      question.getBoundingClientRect().top,
     );
-    await expect(tabBox.bottom).toBeLessThanOrEqual(
-      placed.getBoundingClientRect().bottom,
-    );
-    // The field after it, which follows no file, has its tab above it.
     await userEvent.keyboard(withMod('z'));
     await waitFor(() =>
       expect(blockTypes(documentIn(canvasElement))).toEqual(before),
-    );
-    const back = blocksOf(editor).field;
-    pointAt(back);
-    const above = await waitFor(() => {
-      const found = back.querySelector('[data-block-tab]');
-      if (found === null) throw new Error('No tab');
-      return found;
-    });
-    await expect(above.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      back.getBoundingClientRect().top,
     );
   },
 };
 
 /**
  * The page the editor is on has bars of its own over its content (as
- * Architect's top bar and its floating bar of actions, at z-20): a block's
+ * Architect's top bar and its floating bar of actions, at z-20): a file's
  * tab, and the copy of a block being dragged, go under them, never over.
  */
 export const UnderTheBarsOfThePage: Story = {
@@ -1972,10 +2047,11 @@ export const UnderTheBarsOfThePage: Story = {
     const editor = await canvas.findByRole('textbox', { name: 'Form' });
     const host = editor.closest('[data-block-frames-host]');
     const bar = canvas.getByTestId('page-bar');
-    const { field } = blocksOf(editor);
-    // The bar reaches down to just above the field: the field's tab, which
-    // stands above the field, is under it.
-    bar.style.height = `${field.getBoundingClientRect().top - 4}px`;
+    const { field, file } = blocksOf(editor);
+    // The bar reaches down into the top of the file: the file's tab, which
+    // stands inside its top corner, is under it.
+    file.scrollIntoView({ block: 'center' });
+    bar.style.height = `${file.getBoundingClientRect().top + 16}px`;
     const coveredBy = (element: Element) => {
       const box = element.getBoundingClientRect();
       return page.elementFromPoint(
@@ -1986,10 +2062,12 @@ export const UnderTheBarsOfThePage: Story = {
         ),
       );
     };
-    pointAt(field);
+    pointAt(file);
     const tab = await waitFor(() => {
-      const found = field.querySelector('[data-block-tab]');
-      if (found === null) throw new Error('No tab');
+      const found = file
+        .closest('[data-node-view-wrapper]')
+        ?.querySelector('[data-block-tab]');
+      if (found === null || found === undefined) throw new Error('No tab');
       return found;
     });
     await expect(tab.getBoundingClientRect().top).toBeLessThan(
@@ -1997,6 +2075,10 @@ export const UnderTheBarsOfThePage: Story = {
     );
     await expect(coveredBy(tab)).toBe(bar);
 
+    // The bar reaches down to just above the field again, whose handle
+    // stays clear of it.
+    field.scrollIntoView({ block: 'center' });
+    bar.style.height = `${field.getBoundingClientRect().top - 4}px`;
     // Picked up and moved up under the bar: the copy goes under it too.
     // The copy cannot be reached by the pointer (nor is it in the way of
     // anything), so it is made reachable to find what is drawn on top
@@ -2166,5 +2248,179 @@ export const SpacedAsTheInterview: Story = {
     const field = block('.node-fieldBlock').getBoundingClientRect();
     const logic = block('.node-logicBlock').getBoundingClientRect();
     await expect(Math.round(logic.top - field.bottom)).toBe(32);
+  },
+};
+
+/** A field with no question and no hint, so both show their placeholders. */
+const emptyField = (fieldId: string, variable: string): JSONContent => ({
+  type: 'fieldBlock',
+  attrs: { fieldId, variable, showValidationHints: false, component: '' },
+  content: [{ type: 'fieldLabel' }, { type: 'fieldHint' }],
+});
+
+/**
+ * The placeholders of an empty field's question and hint are set as the
+ * question and the hint are (the question bold, the hint small), muted and
+ * italic.
+ */
+export const PlaceholdersSetAsTheirText: Story = {
+  render: () => (
+    <FormEditor
+      initial={{
+        type: 'doc',
+        content: [paragraph(words('Before.')), emptyField('f1', 'first_name')],
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const editor = await canvas.findByRole('textbox', { name: 'Form' });
+    const label = editor.querySelector('[data-field-label]');
+    const hint = editor.querySelector('[data-field-hint]');
+    if (!(label instanceof HTMLElement) || !(hint instanceof HTMLElement)) {
+      throw new Error('No question or hint');
+    }
+    // The hint's placeholder shows while the field is being written.
+    await userEvent.click(label);
+    caretIn(label, 'start');
+    await waitFor(() => expect(hint).toHaveAttribute('data-placeholder'));
+    await expect(label).toHaveAttribute('data-placeholder');
+
+    const question = getComputedStyle(label);
+    const questionPlaceholder = getComputedStyle(label, '::before');
+    await expect(Number(question.fontWeight)).toBeGreaterThanOrEqual(600);
+    await expect(questionPlaceholder.fontWeight).toBe(question.fontWeight);
+    await expect(questionPlaceholder.fontFamily).toBe(question.fontFamily);
+    await expect(questionPlaceholder.fontStyle).toBe('italic');
+
+    const hintPlaceholder = getComputedStyle(hint, '::before');
+    await expect(hintPlaceholder.fontSize).toBe(
+      getComputedStyle(hint).fontSize,
+    );
+    await expect(hintPlaceholder.fontWeight).toBe(
+      getComputedStyle(hint).fontWeight,
+    );
+    await expect(hintPlaceholder.fontStyle).toBe('italic');
+  },
+};
+
+/** The colour that `value` (a CSS colour) resolves to inside `inside`. */
+const resolvedColour = (inside: Element, value: string) => {
+  const probe = inside.ownerDocument.createElement('span');
+  probe.style.color = value;
+  inside.append(probe);
+  const colour = getComputedStyle(probe).color;
+  probe.remove();
+  return colour;
+};
+
+/**
+ * A field draws its own ring when it is selected, 4px outside its grey
+ * border, in the selected colour; while the field has a problem (an element
+ * inside its view carries `data-field-invalid`) the ring is in the invalid
+ * colour. The frame layer draws no frame round a field.
+ */
+export const SelectedFieldRing: Story = {
+  render: () => (
+    <FormEditor
+      initial={{
+        type: 'doc',
+        content: [
+          fieldBlock('f1', 'first_name', 'What is your first name?'),
+          fieldBlock('f2', 'broken', 'How old are you?'),
+          paragraph(words('After.')),
+        ],
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const editor = await canvas.findByRole('textbox', { name: 'Form' });
+    const select = async (fieldId: string) => {
+      const field = sectionIn(editor, `[data-field-id="${fieldId}"]`);
+      const label = field.querySelector('[data-field-label]');
+      if (label === null) throw new Error('No label');
+      await userEvent.click(label);
+      caretIn(label, 'end');
+      press(editor, 'Escape', 27);
+      await waitFor(() => expect(ringed(field)).toBe(true));
+      return field;
+    };
+
+    const first = await select('f1');
+    const ring = getComputedStyle(first);
+    await expect(ring.outlineWidth).toBe('2px');
+    await expect(ring.outlineOffset).toBe('4px');
+    await expect(ring.outlineColor).toBe(
+      resolvedColour(first, 'var(--selected)'),
+    );
+    await expect(frameOf(editor, 'selected')).toBeNull();
+    // The grey border stays as it is.
+    await expect(ring.borderTopColor).toBe(
+      resolvedColour(first, 'var(--outline)'),
+    );
+
+    const second = await select('f2');
+    await expect(ringed(first)).toBe(false);
+    await expect(getComputedStyle(second).outlineColor).toBe(
+      resolvedColour(second, 'var(--destructive)'),
+    );
+  },
+};
+
+const tallParagraphs = Array.from({ length: 24 }, (_, index) =>
+  paragraph(words(`Paragraph ${index + 1}. ${longParagraph}`)),
+);
+
+/**
+ * What the toolbar puts in is scrolled to the middle of what the page shows:
+ * here a field put in near the end of a long form, in a box that scrolls.
+ */
+export const PutInAndScrolledToTheMiddle: Story = {
+  parameters: { layout: 'padded' },
+  render: () => (
+    <div data-testid="scroller" className="h-[32rem] w-[60rem] overflow-y-auto">
+      <FormEditor initial={{ type: 'doc', content: tallParagraphs }} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const editor = await canvas.findByRole('textbox', { name: 'Form' });
+    const scroller = canvas.getByTestId('scroller');
+    // The caret at the end of a paragraph below what the box shows, with
+    // more than half a box of text after it, so the new field can stand in
+    // the middle.
+    const target = editor.querySelectorAll(':scope > p')[15];
+    if (!(target instanceof HTMLElement)) throw new Error('No paragraph');
+    await userEvent.click(target);
+    caretIn(target, 'end');
+    await userEvent.keyboard('!');
+    await waitFor(() => expect(target.textContent?.endsWith('!')).toBe(true));
+    scroller.scrollTop = 0;
+    await expect(target.getBoundingClientRect().top).toBeGreaterThan(
+      scroller.getBoundingClientRect().bottom,
+    );
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Field' }));
+    const field = await waitFor(() => {
+      const found = editor.querySelector('[data-field-id^="story-field-"]');
+      if (!(found instanceof HTMLElement)) throw new Error('No new field');
+      return found;
+    });
+    let settledAt: number | undefined;
+    await waitFor(
+      () => {
+        const box = field.getBoundingClientRect();
+        const view = scroller.getBoundingClientRect();
+        const now = scroller.scrollTop;
+        const still = settledAt === now;
+        settledAt = now;
+        expect(still).toBe(true);
+        expect(
+          Math.abs(box.top + box.height / 2 - (view.top + view.height / 2)),
+        ).toBeLessThanOrEqual(2);
+      },
+      { timeout: 5000 },
+    );
   },
 };

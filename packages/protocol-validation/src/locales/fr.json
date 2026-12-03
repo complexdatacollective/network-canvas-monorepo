@@ -119,7 +119,6 @@
   "protocolValidation.rule.minValue": "Valeur minimale",
   "protocolValidation.rule.parameters": "Paramètres de la commande de saisie",
   "protocolValidation.rule.required": "Réponse obligatoire",
-  "protocolValidation.rule.requiredAcceptsNull": "Autoriser les réponses explicitement manquantes",
   "protocolValidation.rule.sameAs": "Identique à un autre attribut",
   "protocolValidation.rule.unique": "Valeur unique",
   "protocolValidation.migrationNotes.schema9.nonBlankText": "Plusieurs endroits qui acceptaient un texte vide, ou composé uniquement d’espaces, exigent désormais du texte :"

@@ -393,16 +393,11 @@ describe('the attribute slots', () => {
       'section',
     );
     if (!(section instanceof HTMLElement)) throw new Error('no section');
-    const [validation] = await within(section).findAllByRole('switch', {
-      name: 'Validation',
-    });
-    if (validation === undefined) throw new Error('no validation switch');
-    if (validation.getAttribute('aria-checked') !== 'true') {
-      await harness.user.click(validation);
-    }
-    const required = await within(section).findByRole('switch', {
+    // The first rules in the section are the name attribute's.
+    const [required] = await within(section).findAllByRole('checkbox', {
       name: 'Required answer',
     });
+    if (required === undefined) throw new Error('no Required answer rule');
     expect(required).toHaveAttribute('aria-disabled', 'true');
     expect(required).toHaveAccessibleDescription(
       'Not available for this stage. Every family member always has a name: the one the participant types, or a label generated from their relationship to the participant.',

@@ -153,8 +153,7 @@ describe('the exclusive-variant containers of a stage document', () => {
       {
         path: 'stages.1.background.concentricCircles',
         code: 'custom',
-        message:
-          'concentricCircles cannot be set when background has an image.',
+        message: 'A background with an image cannot also have circles.',
       },
     ]);
   });

@@ -128,7 +128,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
         // The new validator emits errors in validator order; use find() to locate the subject error
         const subjectError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'Stage subject is not defined in the codebook',
+            'This stage is about a node or edge type that is not in the codebook.',
           ),
         );
         expect(subjectError).toBeDefined();
@@ -163,7 +163,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const subjectError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'Stage subject is not defined in the codebook',
+            'This stage is about a node or edge type that is not in the codebook.',
           ),
         );
         expect(subjectError).toBeDefined();
@@ -226,7 +226,9 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         // The form field validation should fail because ego variables don't exist
         const formFieldError = result.error.issues.find((issue) =>
-          issue.message.includes('does not exist in the codebook'),
+          issue.message.includes(
+            'uses an attribute that is not in the codebook',
+          ),
         );
         expect(formFieldError).toBeDefined();
       }
@@ -290,7 +292,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         expect(result.error.issues).toHaveLength(1);
         expect(result.error.issues[0]?.message).toBe(
-          'The attribute "nonexistentVariable" does not exist in the codebook',
+          'This setting uses an attribute that is not in the codebook. Choose another attribute.',
         );
         expect(result.error.issues[0]?.path).toEqual([
           'stages',
@@ -358,7 +360,9 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         const formFieldError = result.error.issues.find((issue) =>
-          issue.message.includes('does not exist in the codebook'),
+          issue.message.includes(
+            'uses an attribute that is not in the codebook',
+          ),
         );
         expect(formFieldError).toBeDefined();
         expect(formFieldError?.path).toEqual([
@@ -436,7 +440,9 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         const formFieldError = result.error.issues.find((issue) =>
-          issue.message.includes('does not exist in the codebook'),
+          issue.message.includes(
+            'uses an attribute that is not in the codebook',
+          ),
         );
         expect(formFieldError).toBeDefined();
       }
@@ -571,7 +577,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const variableError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'The attribute "nonexistentVariable" does not exist in the codebook',
+            'This setting uses an attribute that is not in the codebook. Choose another attribute.',
           ),
         );
         expect(variableError).toBeDefined();
@@ -649,7 +655,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const issue = result.error.issues.find((candidate) =>
           candidate.message.includes(
-            `The attribute "${testVariableId('category')}" must be of type text`,
+            'This setting needs a text attribute, but "Category" is a categorical attribute.',
           ),
         );
         expect(issue?.path).toEqual([
@@ -693,7 +699,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const otherVariableError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'The attribute "nonexistentVariable" does not exist in the codebook',
+            'This setting uses an attribute that is not in the codebook. Choose another attribute.',
           ),
         );
         expect(otherVariableError).toBeDefined();
@@ -866,7 +872,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const createEdgeError = result.error.issues.find((issue) =>
           issue.message.includes(
-            '"nonexistentEdge" definition for createEdge not found in codebook["edge"]',
+            'Prompt 1 creates edges of a type that is not in the codebook.',
           ),
         );
         expect(createEdgeError).toBeDefined();
@@ -978,7 +984,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const edgeVariableError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'The attribute "nonexistentVariable" does not exist in the codebook',
+            'This setting uses an attribute that is not in the codebook. Choose another attribute.',
           ),
         );
         expect(edgeVariableError).toBeDefined();
@@ -1024,7 +1030,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const typeError = result.error.issues.find((issue) =>
           issue.message.includes(
-            `The attribute "${testVariableId('duration')}" must be of type ordinal`,
+            'This setting needs an ordinal attribute, but "Duration" is a number attribute.',
           ),
         );
         expect(typeError).toBeDefined();
@@ -1109,7 +1115,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const layoutError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'The attribute "nonexistentVariable" does not exist in the codebook',
+            'This setting uses an attribute that is not in the codebook. Choose another attribute.',
           ),
         );
         expect(layoutError).toBeDefined();
@@ -1172,10 +1178,10 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
         );
         expect(result.success).toBe(false);
         if (!result.success) {
-          const typeError = result.error.issues.find(
-            (issue) =>
-              issue.message ===
-              `The attribute "${testVariableId(variable)}" must be of type boolean`,
+          const typeError = result.error.issues.find((issue) =>
+            issue.message.startsWith(
+              'This setting needs a boolean attribute, but "',
+            ),
           );
           expect(typeError?.path).toEqual([
             'stages',
@@ -1275,7 +1281,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const attributeError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'The attribute "nonexistentVariable" does not exist in the codebook',
+            'This setting uses an attribute that is not in the codebook. Choose another attribute.',
           ),
         );
         expect(attributeError).toBeDefined();
@@ -1374,7 +1380,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const entityError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'Rule option type "nonexistentEntityType" is not defined in codebook',
+            'This rule is about a node type that is not in the codebook.',
           ),
         );
         expect(entityError).toBeDefined();
@@ -1420,7 +1426,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const attributeError = result.error.issues.find((issue) =>
           issue.message.includes(
-            '"nonexistentAttribute" is not a valid attribute ID',
+            'This rule is about an attribute that is not in the codebook.',
           ),
         );
         expect(attributeError).toBeDefined();
@@ -1548,7 +1554,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const egoError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'Entity type "Ego" is not defined in codebook',
+            'This rule is about the ego, but the codebook does not define the ego.',
           ),
         );
         expect(egoError).toBeDefined();
@@ -1659,7 +1665,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const operatorError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'Operator "CONTAINS" is not valid for attribute type "number"',
+            'in a way that a number attribute cannot be compared',
           ),
         );
         expect(operatorError).toBeDefined();
@@ -1706,7 +1712,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const operatorError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'Operator "GREATER_THAN" is not valid for attribute type "text"',
+            'in a way that a text attribute cannot be compared',
           ),
         );
         expect(operatorError).toBeDefined();
@@ -2130,7 +2136,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const crossRefError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'The attribute "nonexistentVariable" does not exist in the codebook',
+            'This setting uses an attribute that is not in the codebook. Choose another attribute.',
           ),
         );
         expect(crossRefError).toBeDefined();
@@ -2205,7 +2211,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const crossRefError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'The attribute "nonexistentVariable" does not exist in the codebook',
+            'This setting uses an attribute that is not in the codebook. Choose another attribute.',
           ),
         );
         expect(crossRefError).toBeDefined();
@@ -2338,7 +2344,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const crossRefError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'The attribute "nonexistentVariable" does not exist in the codebook',
+            'This setting uses an attribute that is not in the codebook. Choose another attribute.',
           ),
         );
         expect(crossRefError).toBeDefined();
@@ -2413,7 +2419,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const crossRefError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'The attribute "nonexistentVariable" does not exist in the codebook',
+            'This setting uses an attribute that is not in the codebook. Choose another attribute.',
           ),
         );
         expect(crossRefError).toBeDefined();
@@ -2511,7 +2517,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const crossRefError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'The attribute "nonexistentEgoVar" does not exist in the codebook',
+            'This setting uses an attribute that is not in the codebook. Choose another attribute.',
           ),
         );
         expect(crossRefError).toBeDefined();
@@ -2694,18 +2700,19 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
           path: 'stages.0.form.fields.0.variable',
           code: 'custom',
           message:
-            'The attribute "nonexistentVariable" does not exist in the codebook',
+            'This setting uses an attribute that is not in the codebook. Choose another attribute.',
         },
         {
           path: 'stages.0.prompts.0.additionalAttributes.0.variable',
           code: 'custom',
           message:
-            'The attribute "anotherNonexistent" does not exist in the codebook',
+            'This setting uses an attribute that is not in the codebook. Choose another attribute.',
         },
         {
           path: 'stages.0.subject',
           code: 'custom',
-          message: 'Stage subject is not defined in the codebook',
+          message:
+            'This stage is about a node or edge type that is not in the codebook.',
         },
       ]);
     });
@@ -2902,7 +2909,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const refError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'The attribute "age" does not exist in the codebook',
+            'This setting uses an attribute that is not in the codebook. Choose another attribute.',
           ),
         );
         expect(refError).toBeDefined();

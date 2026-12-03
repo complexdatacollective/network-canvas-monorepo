@@ -1,6 +1,6 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import { NodeSelection } from '@tiptap/pm/state';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { setLogicBlock } from '../richText/logicBlockNode';
 import {
@@ -50,6 +50,32 @@ describe('a logic block', () => {
       ),
     );
     expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+  });
+
+  it('is scrolled to the middle of the page as it is put in: the block itself', async () => {
+    const view = renderSections({ value: doc(paragraph(text('Intro'))) });
+    const editor = await view.editor();
+    act(() => {
+      editor.commands.setTextSelection(3);
+    });
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+    try {
+      act(() => {
+        view.commands().insertLogicBlock(IF_ELSE, [
+          { key: 'if', meta: { condition: 'c1' } },
+          { key: 'otherwise', meta: null },
+        ]);
+      });
+      await waitFor(() => expect(scrolled).toHaveBeenCalledOnce());
+      expect(scrolled.mock.contexts[0]).toBe(
+        editor.view.nodeDOM(editor.state.selection.from),
+      );
+      expect(scrolled.mock.calls[0]?.[0]).toEqual(
+        expect.objectContaining({ block: 'center' }),
+      );
+    } finally {
+      scrolled.mockRestore();
+    }
   });
 
   it('draws its branches with the consumer’s labels, and says what an empty branch shows', async () => {

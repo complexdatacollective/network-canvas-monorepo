@@ -94,7 +94,7 @@ export const CodebookSchema = z
     if (duplicateEntityName) {
       ctx.addIssue({
         code: 'custom' as const,
-        message: `Duplicate entity name "${duplicateEntityName}"`,
+        message: `Two node or edge types are called "${duplicateEntityName}". Each type needs a name of its own.`,
         path: [],
       });
     }

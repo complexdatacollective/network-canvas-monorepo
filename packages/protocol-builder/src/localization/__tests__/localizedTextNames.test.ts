@@ -34,6 +34,8 @@ const FM_OCCUPATION = testVariableId('fm_occupation');
 const BOND = testVariableId('bond');
 const EGO_MOOD = testVariableId('ego_mood');
 const EGO_ENERGY = testVariableId('ego_energy');
+const KNOWS_NOTE = testVariableId('knows_note');
+const EGO_POSTCODE = testVariableId('ego_postcode');
 const RELATIVES_NOT_RECORDED = testVariableId('relativesNotRecorded');
 const SECRET_NOTE = testVariableId('secretNote');
 const PERSON = fixtureTypeId('node', 'person');
@@ -75,6 +77,20 @@ const composerScaleField = (variable: string, label: string) => ({
   label: en(label),
   hint: en('Drag the slider.'),
   parameters: { minLabel: en('Not at all'), maxLabel: en('Completely') },
+});
+
+/** A text attribute whose answer must match a pattern, with both sentences. */
+const patternVariable = (name: string) => ({
+  name,
+  type: 'text',
+  component: 'Text',
+  validation: {
+    pattern: {
+      regex: '^[A-Z]{2}$',
+      hint: en('Two capital letters.'),
+      errorMessage: en('Use two capital letters.'),
+    },
+  },
 });
 
 /**
@@ -161,8 +177,13 @@ const ADDITIONS: readonly (readonly [Path, unknown])[] = [
   ],
   [
     ['codebook', 'node', PERSON, 'variables', CONTACT_OTHER],
-    { name: 'contactOther', type: 'text', component: 'Text' },
+    patternVariable('contactOther'),
   ],
+  [
+    ['codebook', 'edge', KNOWS, 'variables', KNOWS_NOTE],
+    patternVariable('Note'),
+  ],
+  [['codebook', 'ego', 'variables', EGO_POSTCODE], patternVariable('Postcode')],
   [
     ['codebook', 'node', FAMILY_MEMBER, 'variables', FM_OCCUPATION],
     {
@@ -331,6 +352,7 @@ const ADDITIONS: readonly (readonly [Path, unknown])[] = [
     Object.fromEntries(
       [
         'required',
+        'email',
         'minLength',
         'maxLength',
         'minValue',
@@ -786,6 +808,45 @@ describe('nameLocalizedText', () => {
       {
         key: JSON.stringify(['variables', WARMTH, 'parameters', 'minLabel']),
         label: 'Minimum label',
+      },
+    ]);
+  });
+
+  it('names the sentences of a text pattern rule by the rule and the field', () => {
+    expect(
+      name([
+        'codebook',
+        'node',
+        PERSON,
+        'variables',
+        CONTACT_OTHER,
+        'validation',
+        'pattern',
+        'errorMessage',
+      ]),
+    ).toEqual([
+      {
+        key: JSON.stringify(['variables', CONTACT_OTHER]),
+        label: 'contactOther',
+      },
+      {
+        key: JSON.stringify([
+          'variables',
+          CONTACT_OTHER,
+          'validation',
+          'pattern',
+        ]),
+        label: 'Text pattern',
+      },
+      {
+        key: JSON.stringify([
+          'variables',
+          CONTACT_OTHER,
+          'validation',
+          'pattern',
+          'errorMessage',
+        ]),
+        label: 'Error message',
       },
     ]);
   });

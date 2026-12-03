@@ -42,12 +42,14 @@ import {
 } from '../../codebook/useCodebookVariableEdits.ts';
 import CodebookVariableValidationSection from '../../codebook/validation/CodebookVariableValidationSection.tsx';
 import DraftVariableValidationSection from '../../codebook/validation/DraftVariableValidationSection.tsx';
+import type { DateBounds } from '../../codebook/validation/VariableValidationEditor.tsx';
 import {
   isOptionListToWrite,
   optionsForShape,
   optionsShapeFor,
 } from '../../codebook/variableOptions.ts';
 import {
+  dateResolutionOf,
   type ParameterShape,
   parameterShapeFor,
   parametersForShape,
@@ -67,6 +69,7 @@ import {
 } from '../../codebook/variableValidation.ts';
 import ComposerParametersField, {
   type ComposerParameters,
+  composerParametersAfter,
 } from '../../fields/ComposerParametersField.tsx';
 import { DynamicTextPreview } from '../../fields/DynamicTextPreview.tsx';
 import { LocalizedRichTextField } from '../../fields/LocalizedStringField.tsx';
@@ -1140,6 +1143,38 @@ function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {
   );
 
   /**
+   * The earliest and latest dates, when this field collects its attribute
+   * with the date picker. They are this field's own settings (the codebook's
+   * bounds are for the codebook's control), so the validation rows read them
+   * from the row's `parameters` and write them there, as the control settings
+   * above do; the row's own rule for its settings judges the result. `null`
+   * for any other control, so the attribute's own bounds are not drawn either.
+   */
+  const dateBounds = useMemo((): DateBounds | null => {
+    if (shape !== 'datePicker') return null;
+    const effective = isRecord(liveParameters) ? liveParameters : inherited;
+    const bound = (value: unknown): string | undefined =>
+      typeof value === 'string' && value !== '' ? value : undefined;
+    return {
+      resolution: dateResolutionOf(effective),
+      min: bound(effective?.min),
+      max: bound(effective?.max),
+      issues: validateParameters('datePicker', effective),
+      onChange: (key, value) =>
+        setRowValue(
+          PARAMETERS_FIELD,
+          composerParametersAfter(
+            'datePicker',
+            effective,
+            inherited,
+            key,
+            value,
+          ),
+        ),
+    };
+  }, [inherited, liveParameters, setRowValue, shape]);
+
+  /**
    * Taking the picker's create row, which here decides nothing and promises
    * everything.
    *
@@ -1353,6 +1388,7 @@ function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {
               allVariables={variables}
               stageRendering={stageRendering}
               disabled={readOnly}
+              {...(dateBounds === null ? {} : { dateBounds })}
             />
           )
         : chosen !== undefined &&
@@ -1361,6 +1397,7 @@ function ComposerFormFieldEditor({ item, editIndex }: RowEditorProps) {
               subject={subject}
               variableId={chosen}
               stageRendering={stageRendering}
+              dateBounds={dateBounds}
             />
           )}
     </>

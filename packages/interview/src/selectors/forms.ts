@@ -1,7 +1,6 @@
 import { createSelector } from '@reduxjs/toolkit';
 import { invariant } from 'es-toolkit';
 
-import type { ValidationPropsCatalogue } from '@codaco/fresco-ui/form/Field/types';
 import type {
   Codebook,
   ComponentType,
@@ -12,7 +11,11 @@ import type {
   Variable,
 } from '@codaco/protocol-validation';
 
-import { buildFieldValidationProps } from '../forms/buildFieldValidationProps';
+import {
+  buildFieldValidationProps,
+  type FieldValidationProps,
+  type ResolveFieldText,
+} from '../forms/buildFieldValidationProps';
 import { resolveRenderedControl } from '../forms/resolveRenderedControl';
 import { getCodebook } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
@@ -242,13 +245,17 @@ function isRuleRecord(value: unknown): value is Record<string, unknown> {
  */
 export function validationPropsFor(
   field: ValidationSource,
-): Partial<ValidationPropsCatalogue> {
+  resolveText: ResolveFieldText,
+): FieldValidationProps {
   const { validation } = field;
-  return buildFieldValidationProps({
-    type: field.type,
-    variable: field.variable,
-    ...(isRuleRecord(validation) ? { validation } : {}),
-  });
+  return buildFieldValidationProps(
+    {
+      type: field.type,
+      variable: field.variable,
+      ...(isRuleRecord(validation) ? { validation } : {}),
+    },
+    resolveText,
+  );
 }
 
 /**

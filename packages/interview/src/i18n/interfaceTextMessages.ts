@@ -78,6 +78,12 @@ export const interfaceTextMessages = defineMessages({
     description:
       'Error and hint for a must-differ comparison. hasLabel says whether the other question has a visible label; label is that label.',
   },
+  'validation.email': {
+    id: 'interview.interfaceText.validation.email',
+    defaultMessage: 'Enter a valid email address.',
+    description:
+      'Error and hint shown when the answer to a question must be an email address.',
+  },
   'validation.greaterThan': {
     id: 'interview.interfaceText.validation.greaterThan',
     defaultMessage:

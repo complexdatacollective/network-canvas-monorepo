@@ -23,6 +23,7 @@ import {
   DAY_OFFSET_KEYS,
   dateResolutionOf,
   dateResolutionOptions,
+  type DateResolution,
   dayOffsetIssue,
   type ParameterIssues,
   type ParameterShape,
@@ -116,42 +117,28 @@ export const parameterFieldMessages = defineMessages({
   resolutionHint: {
     id: 'protocolBuilder.variableParameters.resolutionHint',
     defaultMessage:
-      'How precise a date this field collects. Changing it clears the earliest and latest dates, because those are stored at the resolution chosen here.',
+      'How precise a date this field collects. Changing it clears the earliest and latest dates set under Validation, because those are stored at the resolution chosen here.',
     description:
-      'Guidance under the date-resolution control, warning that changing it throws the two bounds away.',
+      'Guidance under the date-resolution control, warning that changing it throws the two bounds away. The earliest and latest dates are rules in the Validation section of the same attribute, which may be in another panel or popup.',
   },
   boundsCleared: {
     id: 'protocolBuilder.variableParameters.boundsCleared',
     defaultMessage:
-      'The earliest and latest dates were cleared, because they were set at the previous resolution. Set them again if you still need them.',
+      'The earliest and latest dates under Validation were cleared, because they were set at the previous resolution. Set them again if you still need them.',
     description:
-      'Announcement made after the researcher changes how precise a date this field collects, which throws away the earliest and latest dates because they were stored at the old precision.',
+      'Announcement made after the researcher changes how precise a date this field collects, which throws away the earliest and latest dates because they were stored at the old precision. Those dates are rules in the Validation section of the same attribute.',
   },
   minLabel: {
     id: 'protocolBuilder.variableParameters.minLabel',
     defaultMessage: 'Earliest date',
     description:
-      'Label of the field holding the earliest date a participant may choose.',
-  },
-  minHint: {
-    id: 'protocolBuilder.variableParameters.minHint',
-    defaultMessage:
-      'The earliest date the participant can choose. Left empty, the picker starts in 1920.',
-    description:
-      'Guidance under the earliest-date field, saying what leaving it empty means. 1920 is the year the date picker falls back to and is not a translated word.',
+      'Name of the validation rule holding the earliest date a participant may choose. Shown beside a checkbox in the Validation section of a date attribute.',
   },
   maxLabel: {
     id: 'protocolBuilder.variableParameters.maxLabel',
     defaultMessage: 'Latest date',
     description:
-      'Label of the field holding the latest date a participant may choose.',
-  },
-  maxHint: {
-    id: 'protocolBuilder.variableParameters.maxHint',
-    defaultMessage:
-      'The latest date the participant can choose. Left empty, the picker ends on the date of the interview.',
-    description:
-      'Guidance under the latest-date field, saying what leaving it empty means.',
+      'Name of the validation rule holding the latest date a participant may choose. Shown beside a checkbox in the Validation section of a date attribute.',
   },
 });
 
@@ -160,12 +147,36 @@ const DatePickerControl = DatePickerField as ComponentType<
 >;
 // Cast like the ones around it, and for the same reason: `UnconnectedField`'s
 // component constraint erases the concrete prop shape. The two branches of
-// `boundControl` below also have to agree on one component type.
-// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- both `boundControl` branches share this one component type and pass exactly the props CoarseDateBound declares
+// `dateBoundControl` below also have to agree on one component type.
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- both `dateBoundControl` branches share this one component type and pass exactly the props CoarseDateBound declares
 const CoarseDateBoundControl = CoarseDateBound as ComponentType<
   Record<string, unknown>
 >;
 const InputControl = InputField as ComponentType<Record<string, unknown>>;
+
+/**
+ * Which control writes a date picker's bound, and what it needs to know.
+ *
+ * A full-resolution bound is a whole calendar date, and the native date input
+ * writes one — unbounded, deliberately: it is the only control that reaches
+ * the years 0001-0999, and handing it a window would take those away. The
+ * coarse resolutions get `CoarseDateBound`, which is where the reasoning for
+ * not offering a researcher a list of years lives.
+ *
+ * Exported for the validation section, which is where the two bounds are
+ * edited ("Earliest date" and "Latest date" rows).
+ */
+export const dateBoundControl = (
+  resolution: DateResolution,
+): Readonly<
+  { component: ComponentType<Record<string, unknown>> } & Record<
+    string,
+    unknown
+  >
+> =>
+  resolution === 'full'
+    ? { component: DatePickerControl, type: resolution }
+    : { component: CoarseDateBoundControl, resolution };
 const SelectControl = NativeSelectField;
 
 // Where a scale's end labels sit in a form field's row.
@@ -352,17 +363,6 @@ export default function VariableParameterFields({
   }
 
   const resolution = dateResolutionOf(held);
-  // Which control writes the two bounds, and what it needs to know.
-  //
-  // A full-resolution bound is a whole calendar date, and the native date
-  // input writes one — unbounded, deliberately: it is the only control that
-  // reaches the years 0001-0999, and handing it a window would take those
-  // away. The coarse resolutions get `CoarseDateBound`, which is where the
-  // reasoning for not offering a researcher a list of years lives.
-  const boundControl =
-    resolution === 'full'
-      ? { component: DatePickerControl, type: resolution }
-      : { component: CoarseDateBoundControl, resolution };
 
   return (
     <>
@@ -403,30 +403,6 @@ export default function VariableParameterFields({
           </Alert>
         )}
       </output>
-      <UnconnectedField
-        name="parameter-min"
-        label={intl.formatMessage(parameterFieldMessages.minLabel)}
-        hint={intl.formatMessage(parameterFieldMessages.minHint)}
-        {...boundControl}
-        value={asText(held.min)}
-        onChange={(value: unknown) => {
-          setClearedBounds(false);
-          onChange('min', emptyToUndefined(value));
-        }}
-        {...fieldProps('min')}
-      />
-      <UnconnectedField
-        name="parameter-max"
-        label={intl.formatMessage(parameterFieldMessages.maxLabel)}
-        hint={intl.formatMessage(parameterFieldMessages.maxHint)}
-        {...boundControl}
-        value={asText(held.max)}
-        onChange={(value: unknown) => {
-          setClearedBounds(false);
-          onChange('max', emptyToUndefined(value));
-        }}
-        {...fieldProps('max')}
-      />
     </>
   );
 }

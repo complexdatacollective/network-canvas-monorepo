@@ -70,14 +70,18 @@ export type FieldBlockHandle = Readonly<{
    */
   showControlRefusal: (message: string) => void;
   element: () => HTMLElement | null;
+  /**
+   * Opens the field's attribute list from its "Choose an attribute" pill:
+   * after the field is put in, from the toolbar or with Mod-Shift-F.
+   */
+  openPicker: () => void;
 }>;
 
 /** Which field's attribute picker is open, and what it stands beside. */
 export type FieldPickerTarget = Readonly<{
   fieldId: string;
-  /** The block itself (Mod-Shift-F, or its pill), or the Field button. */
+  /** The field's "Choose an attribute" pill, under which the list opens. */
   anchor: HTMLElement;
-  origin: 'toolbar' | 'block';
   /**
    * The field has an attribute that the codebook no longer has, and another
    * is chosen for it. Dismissing the list leaves the field as it is.
@@ -119,6 +123,12 @@ export type FormDocumentStageEnvironment = Readonly<{
    * names that field and takes the researcher to it.
    */
   fieldsIssue: Readonly<{ fieldId: string; seam: FieldErrorSeam }> | undefined;
+  /**
+   * The fields that have a problem in the language being edited, while the
+   * form's problems are shown (see `useFormFields`): the ring of such a field
+   * turns to the invalid colour while it is selected.
+   */
+  problemFields: ReadonlySet<string>;
 }>;
 
 /**
@@ -149,6 +159,8 @@ export type FormDocumentEnvironment = Readonly<{
   editable: boolean;
   registerBlock: (fieldId: string, handle: FieldBlockHandle) => () => void;
   openPicker: (target: FieldPickerTarget) => void;
+  /** The field whose attribute list is open, if any. */
+  pickingFor: string | undefined;
   /** A field is being put in (see `FormDocumentStageEditing.onFieldStarted`). */
   startField: (fieldId: string) => void;
   /**

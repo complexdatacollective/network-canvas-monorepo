@@ -5,6 +5,7 @@ import { ToggleGroup } from '@base-ui/react/toggle-group';
 import { Toolbar } from '@base-ui/react/toolbar';
 import { Bold, Italic, Smile } from 'lucide-react';
 import {
+  type ComponentProps,
   createContext,
   Fragment,
   isValidElement,
@@ -16,9 +17,14 @@ import {
   useState,
 } from 'react';
 
-import { buttonVariants, iconButtonVariants } from '../../../Button';
+import {
+  buttonVariants,
+  hasAriaSelectedState,
+  iconButtonVariants,
+} from '../../../Button';
 import { Popover, PopoverContent, PopoverTrigger } from '../../../Popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../Tooltip';
+import { cx } from '../../../utils/cva';
 import { EMOJI_MENU_LIMIT } from './emojiMenu';
 import { EmojiMenuList, type RichTextEmojiMenuItem } from './EmojiMenuList';
 import { placeToolbarRules, type ToolbarLinePart } from './toolbarLines';
@@ -45,40 +51,112 @@ function useUnavailableProps() {
     : {};
 }
 
-/** A button of the toolbar that is pressed or not, inside a toggle group. */
-export const ToolbarToggleButton = (props: Toolbar.Button.Props) => {
-  const unavailable = useUnavailableProps();
-  return <Toolbar.Button {...props} {...unavailable} render={<Toggle />} />;
-};
+/** How a control of the toolbar is drawn: an icon alone, or an icon with a short label. */
+export type ToolbarLook = 'icon' | 'labelled';
 
-/** A button of the toolbar. */
-export const ToolbarButton = (props: Toolbar.Button.Props) => {
-  const unavailable = useUnavailableProps();
-  return <Toolbar.Button {...props} {...unavailable} />;
-};
-
-/** How a toolbar button that shows an icon is drawn. */
-export const toolbarButtonStyles = iconButtonVariants({
-  size: 'sm',
-  color: 'default',
-  variant: 'text',
-  className:
-    'text-base data-pressed:bg-primary data-pressed:text-primary-contrast [&>.lucide]:h-[1.2em] [&>.lucide]:w-[1.2em] [&>.lucide]:[stroke-width:2.4]',
-});
+// The fill on hover appears at once, and fades as the pointer leaves.
+const INSTANT_HOVER = 'ui-enabled:hover:duration-0';
 
 /**
- * How a toolbar button with an icon and a short label is drawn, such as
- * “Field” in a form's toolbar: as tall as the icon buttons beside it, its
- * icon drawn as theirs are, and filled while it is pressed or while the menu
- * it opens is open.
+ * The classes of a control of the toolbar. A selected control (a pressed
+ * toggle, the button of an open menu or popover) takes `Button`'s own
+ * selected look, whose colour the toolbar sets for all its controls at once
+ * (see `EditorToolbar`), and keeps it under the pointer: the hover repaint is
+ * withheld from it, as `Button` withholds it.
+ *
+ * A labelled control, such as “Field” in a form's toolbar, is as tall as the
+ * icon buttons beside it, and draws its icon as they do.
  */
-export const toolbarLabelledButtonStyles = buttonVariants({
-  size: 'sm',
-  variant: 'text',
-  textStyle: 'default',
-  className:
-    'h-10 gap-1.5 px-2.5 text-sm data-pressed:bg-primary data-pressed:text-primary-contrast data-popup-open:bg-primary data-popup-open:text-primary-contrast [&_.lucide]:h-[1.2em] [&_.lucide]:w-[1.2em] [&_.lucide]:shrink-0 [&_.lucide]:[stroke-width:2.4]',
-});
+const toolbarControlStyles = (look: ToolbarLook, selected: boolean) =>
+  look === 'icon'
+    ? iconButtonVariants({
+        size: 'sm',
+        color: 'default',
+        variant: 'text',
+        selected,
+        className: cx(
+          'text-base [&>.lucide]:h-[1.2em] [&>.lucide]:w-[1.2em] [&>.lucide]:stroke-[2.4]',
+          INSTANT_HOVER,
+        ),
+      })
+    : buttonVariants({
+        size: 'sm',
+        variant: 'text',
+        textStyle: 'default',
+        selected,
+        className: cx(
+          'h-10 gap-1.5 px-2.5 text-sm [&_.lucide]:h-[1.2em] [&_.lucide]:w-[1.2em] [&_.lucide]:shrink-0 [&_.lucide]:stroke-[2.4]',
+          INSTANT_HOVER,
+        ),
+      });
+
+/**
+ * The element every control of the toolbar renders. Its classes are worked
+ * out from the ARIA state that reaches it (from `Toggle`, a menu's trigger or
+ * a popover's trigger, which merge their props into the element they
+ * render), so whether it is selected is known where its look is decided.
+ */
+function ToolbarControl({
+  look,
+  selected = false,
+  className,
+  ref,
+  ...props
+}: ComponentProps<'button'> &
+  Readonly<{ look: ToolbarLook; selected?: boolean }>) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      {...props}
+      className={cx(
+        toolbarControlStyles(look, selected || hasAriaSelectedState(props)),
+        className,
+      )}
+    />
+  );
+}
+
+type ToolbarControlProps = Readonly<{
+  /** How the control is drawn; an icon alone unless it says otherwise. */
+  look?: ToolbarLook;
+}>;
+
+/** A button of the toolbar that is pressed or not, inside a toggle group. */
+export const ToolbarToggleButton = ({
+  look = 'icon',
+  ...props
+}: Toolbar.Button.Props & ToolbarControlProps) => {
+  const unavailable = useUnavailableProps();
+  return (
+    <Toolbar.Button
+      {...props}
+      {...unavailable}
+      render={<Toggle render={<ToolbarControl look={look} />} />}
+    />
+  );
+};
+
+/**
+ * A button of the toolbar. `selected` draws it as selected without an ARIA
+ * state, for a control whose state is not one (see `Button`'s `selected`).
+ */
+export const ToolbarButton = ({
+  look = 'icon',
+  selected = false,
+  ...props
+}: Toolbar.Button.Props &
+  ToolbarControlProps &
+  Readonly<{ selected?: boolean }>) => {
+  const unavailable = useUnavailableProps();
+  return (
+    <Toolbar.Button
+      {...props}
+      {...unavailable}
+      render={<ToolbarControl look={look} selected={selected} />}
+    />
+  );
+};
 
 /**
  * The toolbar's emoji button and the searchable menu it opens: the field's
@@ -115,7 +193,6 @@ export function EmojiMenuButton({
           <TooltipTrigger
             render={
               <ToolbarButton
-                className={toolbarButtonStyles}
                 disabled={disabled}
                 aria-label={label}
                 onMouseDown={onTriggerMouseDown}
@@ -190,7 +267,6 @@ export const formattingToolbarGroup = ({
     offered.bold && (
       <ToolbarToggleButton
         key="bold"
-        className={toolbarButtonStyles}
         disabled={disabled.bold}
         value="bold"
         lang="en"
@@ -202,7 +278,6 @@ export const formattingToolbarGroup = ({
     offered.italic && (
       <ToolbarToggleButton
         key="italic"
-        className={toolbarButtonStyles}
         disabled={disabled.italic}
         value="italic"
         lang="en"
@@ -351,8 +426,13 @@ export function EditorToolbar({
         The toolbar's bar. It is the element with the toolbar's role, which is
         what a host that restyles the bar selects (the translation table's
         cell does).
+
+        The toolbar's selected controls are filled with primary. The colour is
+        set here, once for every control, by overriding the selected colour
+        that `Button`'s selected look reads: no control names a colour of
+        its own.
       */}
-      <Toolbar.Root className="bg-surface-1 text-surface-1-contrast publish-colors order-1 w-full self-stretch border-b border-current/10 px-6 py-2">
+      <Toolbar.Root className="bg-surface-1 text-surface-1-contrast publish-colors order-1 w-full self-stretch border-b border-current/10 px-6 py-2 [--selected-contrast:var(--primary-contrast)] [--selected:var(--primary)]">
         {/*
           The toolbar is one line of controls that wraps where the field is
           narrower than they are together: the field clips what overflows it,

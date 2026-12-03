@@ -36,8 +36,9 @@ type FieldInsertPickerProps = Readonly<{
 }>;
 
 /**
- * The attribute list of a new field, which stands beside the Field button
- * (or, for a field put in with the keyboard, beside the new block): the
+ * The attribute list of a field without an attribute, which opens under the
+ * field's "Choose an attribute" pill (as a new field is put in, from the
+ * Field button or with Mod-Shift-F, or from the pill itself): the
  * attributes of the form's subject, those that cannot be chosen after them
  * (`FIELD_PICKER_UNAVAILABLE_DISPLAY`), and a row that creates an attribute from
  * the name typed in its search box, followed by a step that asks for the
@@ -54,6 +55,17 @@ type FieldInsertPickerProps = Readonly<{
  * attribute is created with that type and control without asking for its
  * type, and the control is applied to an existing attribute that is chosen.
  */
+/**
+ * The list stays under the pill it belongs to, and is made shorter to fit the
+ * room there, rather than moving above the pill or beside it: the new field
+ * is scrolled to the middle of the page, so there is room under its pill.
+ */
+const UNDER_THE_PILL = {
+  side: 'none',
+  align: 'shift',
+  fallbackAxisSide: 'none',
+} as const;
+
 export function FieldInsertPicker(props: FieldInsertPickerProps) {
   const { editing } = useFormDocumentEnvironment();
   return editing.kind === 'stage' ? (
@@ -295,14 +307,24 @@ function PickerList({
         <PopoverContent
           anchor={target.anchor}
           side="bottom"
-          align={target.origin === 'toolbar' ? 'center' : 'start'}
+          align="start"
+          collisionAvoidance={UNDER_THE_PILL}
           aria-labelledby={nameId}
           keepsFocus
+          // The search box takes focus without scrolling the page: a new
+          // field is being scrolled to the middle of the page as the list
+          // opens under its pill, and a focus that scrolled would cut that
+          // short.
+          initialFocus={() => {
+            searchContainer.current
+              ?.querySelector<HTMLElement>('input')
+              ?.focus({ preventScroll: true });
+            return false;
+          }}
           finalFocus={false}
           spacing="xs"
-          className="w-[28rem] max-w-full"
+          className="flex max-h-(--available-height) w-[28rem] max-w-full flex-col"
           data-field-insert-picker={target.fieldId}
-          data-picker-origin={target.origin}
         >
           <span id={nameId} className="sr-only" lang="en">
             {target.repair === true

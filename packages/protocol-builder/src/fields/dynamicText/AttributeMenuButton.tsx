@@ -12,14 +12,12 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import {
   type RichTextInsertState,
   ToolbarButton,
-  toolbarLabelledButtonStyles,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@codaco/fresco-ui/Popover';
-import { cx } from '@codaco/fresco-ui/utils/cva';
 
 /**
  * The accessible name of the list inside an Attribute menu: screen-reader
@@ -110,10 +108,8 @@ export function AttributeMenuButton({
       <PopoverTrigger asChild nativeButton disabled={!insert.canInsertInline}>
         <ToolbarButton
           ref={button}
-          className={cx(
-            toolbarLabelledButtonStyles,
-            missing !== undefined && 'relative',
-          )}
+          look="labelled"
+          className={missing === undefined ? undefined : 'relative'}
           disabled={!insert.canInsertInline}
           // The button keeps its name; what is missing is its description.
           aria-describedby={missing === undefined ? undefined : missingId}

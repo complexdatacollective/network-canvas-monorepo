@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
+import { Hash, ToggleLeft, Type } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { contrastRatio } from '../../../storybook-support/colorContrast';
@@ -8,7 +9,7 @@ import Paragraph from '../../../typography/Paragraph';
 import { UnorderedList } from '../../../typography/UnorderedList';
 import { expectInvalidControlToKeepFocusRing } from '../focusRingTestHelpers';
 import NativeSelectField from './Native';
-import type { SelectOption } from './shared';
+import type { SelectOption, SelectOptionGroup } from './shared';
 import StyledSelectField from './Styled';
 
 const sampleOptions: SelectOption[] = [
@@ -816,6 +817,185 @@ export const DescriptionsWrapWithinTheTrigger: Story = {
     await expect(
       Math.abs(narrowPopupBox.left - narrowTriggerBox.left),
     ).toBeLessThan(1);
+  },
+};
+
+/** Groups of options, each named by its label and marked by its icon. */
+const groupedOptions: (SelectOptionGroup & {
+  label: string;
+  options: (SelectOption & { label: string })[];
+})[] = [
+  {
+    label: 'Text',
+    icon: <Type className="size-4" />,
+    options: [
+      { value: 'text', label: 'Text Input' },
+      { value: 'text-area', label: 'Text Area' },
+    ],
+  },
+  {
+    label: 'Number',
+    icon: <Hash className="size-4" />,
+    options: [{ value: 'number', label: 'Number Input' }],
+  },
+  {
+    label: 'Boolean',
+    icon: <ToggleLeft className="size-4" />,
+    options: [
+      { value: 'boolean', label: 'Boolean Choice' },
+      { value: 'toggle', label: 'Toggle' },
+    ],
+  },
+];
+
+/**
+ * A styled select whose options are in groups. Each group is named by its
+ * label, which is drawn with the group's icon before it, and contains only
+ * its own options. The native select draws the same list as `<optgroup>`s,
+ * without the icons.
+ */
+export const GroupedOptionsWithIcons: Story = {
+  render: () => {
+    const [value, setValue] = useState<string | number>('text-area');
+    return (
+      <div className="w-80">
+        <StyledSelectField
+          aria-label="Input control"
+          name="input-control"
+          options={groupedOptions}
+          value={value}
+          onChange={(v) => setValue(v ?? '')}
+        />
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('combobox', { name: 'Input control' }),
+    );
+    const listbox = await screen.findByRole('listbox');
+    for (const group of groupedOptions) {
+      const drawn = within(listbox).getByRole('group', {
+        name: group.label,
+      });
+      await expect(
+        within(drawn)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual(group.options.map((option) => option.label));
+      const label = canvasElement.ownerDocument.getElementById(
+        drawn.getAttribute('aria-labelledby') ?? '',
+      );
+      if (label === null) throw new Error('The group has no label.');
+      await expect(label.querySelector('svg')).not.toBeNull();
+    }
+    await userEvent.click(
+      within(listbox).getByRole('option', { name: 'Toggle' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    await expect(
+      canvas.getByRole('combobox', { name: 'Input control' }),
+    ).toHaveTextContent('Toggle');
+  },
+};
+
+/** A small drawing of a control, as a preview of an option. */
+function ControlSketch({ children }: Readonly<{ children: ReactNode }>) {
+  return (
+    <span className="border-outline bg-input text-input-contrast flex h-14 w-28 items-center justify-center overflow-hidden rounded-sm border text-xs">
+      {children}
+    </span>
+  );
+}
+
+const previewedOptions: (SelectOption & { label: string })[] = [
+  {
+    value: 'boolean',
+    label: 'Boolean Choice',
+    description: 'Two buttons, such as Yes and No.',
+    preview: (
+      <ControlSketch>
+        <span className="flex gap-1">
+          <span className="rounded-sm border px-2">Yes</span>
+          <span className="rounded-sm border px-2">No</span>
+        </span>
+      </ControlSketch>
+    ),
+  },
+  {
+    value: 'toggle',
+    label: 'Toggle',
+    description: 'A switch that is off until it is turned on.',
+    preview: (
+      <ControlSketch>
+        <span className="bg-input-contrast/30 flex h-5 w-9 items-center rounded-full p-0.5">
+          <span className="bg-input size-4 rounded-full" />
+        </span>
+      </ControlSketch>
+    ),
+  },
+  {
+    value: 'yes-no',
+    label: 'Yes or no',
+    description: 'One switch, labelled Yes.',
+    preview: <ControlSketch>Toggle</ControlSketch>,
+  },
+];
+
+/**
+ * A styled select whose options each have a preview of what they make, drawn
+ * before the label while the list is open. A preview is a picture: it is not
+ * part of the option's name, which is its label alone, and typing finds an
+ * option by its label, never by text in a preview. The trigger shows the
+ * label alone.
+ */
+export const OptionsWithPreviews: Story = {
+  render: () => {
+    const [value, setValue] = useState<string | number>('boolean');
+    return (
+      <div className="w-96">
+        <StyledSelectField
+          aria-label="Answer with"
+          name="answer-with"
+          options={previewedOptions}
+          value={value}
+          onChange={(v) => setValue(v ?? '')}
+        />
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = canvasElement.ownerDocument;
+    const trigger = canvas.getByRole('combobox', { name: 'Answer with' });
+    await expect(page.querySelector('[data-option-preview]')).toBeNull();
+    await expect(trigger).toHaveTextContent(/^Boolean Choice$/);
+
+    await userEvent.click(trigger);
+    const listbox = await screen.findByRole('listbox');
+    for (const option of previewedOptions) {
+      const drawn = within(listbox).getByRole('option', {
+        name: option.label,
+      });
+      await expect(drawn).toHaveAccessibleDescription(option.description ?? '');
+      const preview = drawn.querySelector('[data-option-preview]');
+      await expect(preview).not.toBeNull();
+      await expect(preview).toHaveAttribute('inert');
+    }
+
+    // "Toggle" is written in the third option's preview: typing T finds the
+    // option whose label starts with it.
+    await userEvent.keyboard('t');
+    await waitFor(() =>
+      expect(
+        within(listbox).getByRole('option', { name: 'Toggle' }),
+      ).toHaveAttribute('data-highlighted'),
+    );
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    await expect(page.querySelector('[data-option-preview]')).toBeNull();
   },
 };
 

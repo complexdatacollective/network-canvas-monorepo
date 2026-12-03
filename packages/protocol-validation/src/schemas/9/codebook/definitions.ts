@@ -116,7 +116,7 @@ const DiscreteShapeMappingSchema = z.strictObject({
         const values = items.map((item) => JSON.stringify(item.value));
         return new Set(values).size === values.length;
       },
-      { message: 'Discrete shape mapping values must be unique' },
+      { message: 'Each value can have only one shape.' },
     ),
 });
 
@@ -141,7 +141,7 @@ const BreakpointShapeMappingSchema = z.strictObject({
         ),
       {
         message:
-          'Breakpoint thresholds must be sorted ascending with no duplicates',
+          'The ranges of values for shapes must start at different values, in order from the smallest.',
       },
     ),
 });

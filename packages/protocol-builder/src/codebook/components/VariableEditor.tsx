@@ -52,6 +52,7 @@ import {
 } from '../../localization/ProtocolLocalization.tsx';
 import type { ProtocolBuilderProtocolContext } from '../../protocol-context.ts';
 import {
+  validationSectionMessages,
   variableParametersMessages,
   variableValuesMessages,
 } from '../codebookMessages.ts';
@@ -71,6 +72,7 @@ import type {
   OptionSeed,
   VariableEditorHostOptions,
 } from '../optionRowChoice.ts';
+import { DateBoundRows } from '../validation/VariableValidationEditor.tsx';
 import {
   type BooleanAnswer,
   type BooleanAnswerIssues,
@@ -85,6 +87,7 @@ import {
 } from '../variableOptions.ts';
 import {
   DEFAULT_DATE_RESOLUTION,
+  dateResolutionOf,
   hasParameterIssues,
   parametersForShape,
   parameterShapeFor,
@@ -1278,6 +1281,31 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
             </fieldset>
           )}
 
+          {/* A date picker's earliest and latest dates, as the rules they are
+              to the participant. Stored in the settings above, so they are
+              written with them and refused by the same check at the save. */}
+          {parameterShape === 'datePicker' && (
+            <fieldset className="mb-8 min-w-0">
+              <legend className="font-heading mb-2 font-bold">
+                {intl.formatMessage(validationSectionMessages.sectionTitle)}
+              </legend>
+              <DateBoundRows
+                dateBounds={{
+                  resolution: dateResolutionOf(draft.parameters),
+                  min: boundText(readParameters(draft.parameters).min),
+                  max: boundText(readParameters(draft.parameters).max),
+                  // The block's own refusals are listed with the settings.
+                  issues: {
+                    min: parameterIssues.min ?? [],
+                    max: parameterIssues.max ?? [],
+                  },
+                  onChange: replaceParameter,
+                }}
+                readOnly={interactionDisabled}
+              />
+            </fieldset>
+          )}
+
           {/* In the dialog's fixed footer, Cancel first, which is the
               convention every other dialog in the package follows
               (`fresco-ui/dialogs/Dialog.tsx`). Portalled rather than handed up
@@ -1708,3 +1736,7 @@ function LockedOptions({
     </div>
   );
 }
+
+/** A date bound as the draft holds it, or `undefined` when there is none. */
+const boundText = (value: unknown): string | undefined =>
+  typeof value === 'string' && value !== '' ? value : undefined;

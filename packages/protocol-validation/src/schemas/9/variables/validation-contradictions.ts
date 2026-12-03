@@ -3264,10 +3264,10 @@ const INTERVAL_ORIGINS = [
  * Variable types whose interval is measured in whole numbers: datetime bounds
  * are UTC day numbers (and, on the symbolic origin, integer day offsets — see
  * `relativeDateWindowInterval`), text bounds are string lengths, categorical
- * bounds are selection counts. `number` is DELIBERATELY absent: its bounds
- * are integers (`z.number().int()` in validation.ts) but the VALUES are not —
- * the interview runtime coerces a number field with a bare `Number()`
- * (`coerceFormValues`), so 1.5 is a legal answer. `scalar` is absent for a
+ * bounds are selection counts. `number` is DELIBERATELY absent: neither its
+ * bounds nor its VALUES are integers — `minValue`/`maxValue` take decimals
+ * (validation.ts), and the interview runtime coerces a number field with a
+ * bare `Number()` (`coerceFormValues`), so 1.5 is a legal answer. `scalar` is absent for a
  * different reason: its values ARE quantised, but on the visual analog
  * scale's 0.001 grid rather than the integer one — see
  * `SCALAR_CHAIN_QUANTUM`. Read only by `chainNodeQuantum`.

@@ -1,8 +1,17 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { VARIABLE_TYPE_VALIDATIONS } from '@codaco/protocol-validation';
+
+import { enIntl } from '../../../testing/i18n.ts';
+import { getValidationLabel } from '../../variableValidation.ts';
 import VariableValidationEditor from '../VariableValidationEditor.tsx';
+
+/** A rule checkbox's name: the text of the element that labels it. */
+const accessibleName = (element: Element): string =>
+  document.getElementById(element.getAttribute('aria-labelledby') ?? '')
+    ?.textContent ?? '';
 
 const variables = {
   age: { name: 'Age', type: 'number', component: 'Number' },
@@ -25,7 +34,7 @@ describe('VariableValidationEditor', () => {
       />,
     );
 
-    await user.click(screen.getByRole('switch', { name: 'Minimum value' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Minimum value' }));
     expect(onChange).toHaveBeenLastCalledWith({ minValue: 0 });
 
     rerender(
@@ -62,7 +71,7 @@ describe('VariableValidationEditor', () => {
     );
   });
 
-  it('reports a deleted comparison target without throwing or hiding it', () => {
+  it('reports a deleted comparison target once, through the attribute picker', () => {
     render(
       <VariableValidationEditor
         entity="node"
@@ -75,21 +84,29 @@ describe('VariableValidationEditor', () => {
     );
 
     const target = screen.getByRole('combobox', {
-      name: 'Less than another attribute',
+      name: /^Less than another attribute/,
     });
-    expect(target).toHaveValue('deleted-height');
-    expect(
-      screen.getByRole('option', {
-        name: 'Deleted attribute (deleted-height)',
-      }),
-    ).toBeInTheDocument();
-    expect(target).toHaveAttribute('aria-invalid', 'true');
     expect(target).toHaveAccessibleDescription(
-      'The selected comparison attribute no longer exists.',
+      expect.stringContaining(
+        'This attribute is not available here. Choose another one.',
+      ),
     );
+    // Said by the picker alone: no second sentence on the row, and no entry
+    // standing in for the attribute.
+    expect(
+      screen.getAllByText(
+        'This attribute is not available here. Choose another one.',
+      ),
+    ).toHaveLength(1);
+    expect(
+      screen.queryByText('The selected comparison attribute no longer exists.'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Deleted attribute/)).not.toBeInTheDocument();
   });
 
-  it('offers only same-type comparison targets and omits unique for ego', () => {
+  it('chooses a comparison target from the attribute picker, among attributes of the same type', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
     const { rerender } = render(
       <VariableValidationEditor
         entity="node"
@@ -97,14 +114,26 @@ describe('VariableValidationEditor', () => {
         currentVariableId="age"
         allVariables={variables}
         value={{ lessThanVariable: null }}
-        onChange={() => undefined}
+        onChange={onChange}
       />,
     );
 
-    expect(screen.getByRole('option', { name: 'Height' })).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('combobox', { name: /^Less than another attribute/ }),
+    );
+    const listbox = await screen.findByRole('listbox');
     expect(
-      screen.queryByRole('option', { name: 'Nickname' }),
+      within(listbox).getByRole('option', { name: /Height/ }),
+    ).toBeVisible();
+    // Another type, and the attribute itself, are not offered.
+    expect(
+      within(listbox).queryByRole('option', { name: /Nickname/ }),
     ).not.toBeInTheDocument();
+    expect(
+      within(listbox).queryByRole('option', { name: /^Age/ }),
+    ).not.toBeInTheDocument();
+    await user.click(within(listbox).getByRole('option', { name: /Height/ }));
+    expect(onChange).toHaveBeenLastCalledWith({ lessThanVariable: 'height' });
 
     rerender(
       <VariableValidationEditor
@@ -117,7 +146,240 @@ describe('VariableValidationEditor', () => {
       />,
     );
     expect(
-      screen.queryByRole('switch', { name: 'Unique value' }),
+      screen.queryByRole('checkbox', { name: 'Unique value' }),
+    ).not.toBeInTheDocument();
+  });
+
+  /**
+   * A target that would make the rules impossible to satisfy is still listed,
+   * with the reason, rather than hidden: the researcher looking for it learns
+   * why they cannot have it. Choosing it changes nothing.
+   */
+  it('lists a contradicting target as unavailable, with the reason', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <VariableValidationEditor
+        entity="node"
+        variableType="number"
+        currentVariableId="age"
+        allVariables={{
+          ...variables,
+          // Pinned at most 1, so Age (at least 100) can never be less than it.
+          ceiling: {
+            name: 'Ceiling',
+            type: 'number',
+            component: 'Number',
+            validation: { maxValue: 1 },
+          },
+        }}
+        value={{ minValue: 100, lessThanVariable: null }}
+        onChange={onChange}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('combobox', { name: /^Less than another attribute/ }),
+    );
+    const listbox = await screen.findByRole('listbox');
+    const ceiling = within(listbox).getByRole('option', { name: /Ceiling/ });
+    expect(ceiling).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      within(listbox).getByRole('option', { name: /Height/ }),
+    ).not.toHaveAttribute('aria-disabled', 'true');
+    await user.click(ceiling);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('draws every rule as a checkbox, with its value box disabled until it is checked', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <VariableValidationEditor
+        entity="node"
+        variableType="number"
+        currentVariableId="age"
+        allVariables={variables}
+        value={{}}
+        onChange={onChange}
+      />,
+    );
+
+    expect(screen.queryAllByRole('switch')).toHaveLength(0);
+    const box = screen.getByRole('spinbutton', { name: 'Minimum value' });
+    expect(box).toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: 'Minimum value' }));
+    expect(onChange).toHaveBeenLastCalledWith({ minValue: 0 });
+  });
+
+  it.each([
+    ['node', 'text'],
+    ['node', 'number'],
+    ['node', 'datetime'],
+    ['node', 'boolean'],
+    ['node', 'ordinal'],
+    ['node', 'categorical'],
+    ['node', 'scalar'],
+    ['ego', 'number'],
+  ] as const)(
+    'lists the %s %s rules in the order the schema gives them',
+    (entity, variableType) => {
+      // Every comparison is on, so a comparison row is drawn even where there
+      // is no other attribute to choose.
+      const comparisons = Object.fromEntries(
+        Object.keys(VARIABLE_TYPE_VALIDATIONS[variableType])
+          .filter(
+            (rule) =>
+              rule.endsWith('Variable') ||
+              rule === 'sameAs' ||
+              rule === 'differentFrom',
+          )
+          .map((rule) => [rule, null]),
+      );
+      render(
+        <VariableValidationEditor
+          entity={entity}
+          variableType={variableType}
+          currentVariableId="subject"
+          allVariables={{}}
+          value={comparisons}
+          onChange={() => undefined}
+        />,
+      );
+
+      const expected = Object.keys(VARIABLE_TYPE_VALIDATIONS[variableType])
+        .filter((rule) => entity !== 'ego' || rule !== 'unique')
+        .map((rule) => getValidationLabel(rule, enIntl));
+      expect(
+        screen.getAllByRole('checkbox').map((box) => accessibleName(box)),
+      ).toEqual(expected);
+    },
+  );
+
+  it('offers Email address and Text pattern for a text attribute, and writes a whole pattern', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <VariableValidationEditor
+        entity="node"
+        variableType="text"
+        currentVariableId="nickname"
+        allVariables={variables}
+        value={{}}
+        onChange={onChange}
+      />,
+    );
+
+    await user.click(screen.getByRole('checkbox', { name: 'Email address' }));
+    expect(onChange).toHaveBeenLastCalledWith({ email: true });
+
+    await user.click(screen.getByRole('checkbox', { name: 'Text pattern' }));
+    expect(onChange).toHaveBeenLastCalledWith({ pattern: null });
+    rerender(
+      <VariableValidationEditor
+        entity="node"
+        variableType="text"
+        currentVariableId="nickname"
+        allVariables={variables}
+        value={{ pattern: null }}
+        onChange={onChange}
+      />,
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: 'Regular expression' }),
+      // `[[` is how user-event types one `[`.
+      '[[',
+    );
+    expect(onChange).toHaveBeenLastCalledWith({ pattern: { regex: '[' } });
+    rerender(
+      <VariableValidationEditor
+        entity="node"
+        variableType="text"
+        currentVariableId="nickname"
+        allVariables={variables}
+        value={{ pattern: { regex: '[' } }}
+        onChange={onChange}
+      />,
+    );
+    expect(
+      screen.getByRole('checkbox', { name: 'Text pattern' }),
+    ).toHaveAccessibleDescription('This is not a valid regular expression.');
+  });
+
+  it('draws the earliest and latest dates after Required, and hands each change to the host', async () => {
+    const user = userEvent.setup();
+    const onBound = vi.fn();
+    const dateVariables = {
+      met: { name: 'Met', type: 'datetime', component: 'DatePicker' },
+    };
+    const { rerender } = render(
+      <VariableValidationEditor
+        entity="node"
+        variableType="datetime"
+        currentVariableId="met"
+        allVariables={dateVariables}
+        value={{}}
+        onChange={() => undefined}
+        dateBounds={{
+          resolution: 'full',
+          min: undefined,
+          max: undefined,
+          issues: {},
+          onChange: onBound,
+        }}
+      />,
+    );
+
+    const names = screen
+      .getAllByRole('checkbox')
+      .map((box) => accessibleName(box));
+    expect(names.slice(0, 3)).toEqual([
+      'Required answer',
+      'Earliest date',
+      'Latest date',
+    ]);
+
+    await user.click(screen.getByRole('checkbox', { name: 'Earliest date' }));
+    const earliest = document.querySelector<HTMLInputElement>(
+      'input[name="validation-value-earliestDate"]',
+    );
+    if (earliest === null) throw new Error('no earliest date box');
+    expect(earliest).toBeEnabled();
+    await user.type(earliest, '2020-01-01');
+    expect(onBound).toHaveBeenLastCalledWith('min', '2020-01-01');
+
+    rerender(
+      <VariableValidationEditor
+        entity="node"
+        variableType="datetime"
+        currentVariableId="met"
+        allVariables={dateVariables}
+        value={{}}
+        onChange={() => undefined}
+        dateBounds={{
+          resolution: 'full',
+          min: '2020-01-01',
+          max: undefined,
+          issues: {},
+          onChange: onBound,
+        }}
+      />,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'Earliest date' }));
+    expect(onBound).toHaveBeenLastCalledWith('min', undefined);
+
+    rerender(
+      <VariableValidationEditor
+        entity="node"
+        variableType="datetime"
+        currentVariableId="met"
+        allVariables={dateVariables}
+        value={{}}
+        onChange={() => undefined}
+      />,
+    );
+    expect(
+      screen.queryByRole('checkbox', { name: 'Earliest date' }),
     ).not.toBeInTheDocument();
   });
 
@@ -212,7 +474,7 @@ describe('VariableValidationEditor', () => {
    * says which of the two reasons it is: nothing of the same kind to compare
    * against, or nothing that could satisfy it.
    */
-  it('says why a comparison rule cannot be switched on', () => {
+  it('says once that there is nothing to compare against, in place of the comparison rules', () => {
     render(
       <VariableValidationEditor
         entity="node"
@@ -225,11 +487,13 @@ describe('VariableValidationEditor', () => {
     );
 
     expect(
-      screen.getByRole('switch', { name: 'Different from another attribute' }),
-    ).toHaveAccessibleDescription(
-      'No other attribute of this type exists to compare against.',
-    );
-    // Said once for the group, not under each of its rules.
+      screen.queryByRole('checkbox', {
+        name: 'Different from another attribute',
+      }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('checkbox', { name: 'Same as another attribute' }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getAllByText(
         'No other attribute of this type exists to compare against.',
@@ -265,7 +529,7 @@ describe('VariableValidationEditor', () => {
     );
 
     expect(
-      screen.getByRole('switch', { name: 'Same as another attribute' }),
+      screen.getByRole('checkbox', { name: 'Same as another attribute' }),
     ).toHaveAccessibleDescription(
       'Every comparable attribute would make this rule impossible to satisfy.',
     );
@@ -299,7 +563,7 @@ describe('VariableValidationEditor', () => {
     );
 
     expect(
-      screen.getByRole('switch', { name: 'Unique value' }),
+      screen.getByRole('checkbox', { name: 'Unique value' }),
     ).not.toHaveAccessibleDescription();
 
     rerender(
@@ -323,7 +587,7 @@ describe('VariableValidationEditor', () => {
     );
 
     expect(
-      screen.getByRole('switch', { name: 'Unique value' }),
+      screen.getByRole('checkbox', { name: 'Unique value' }),
     ).toHaveAccessibleDescription(
       'This attribute has only 2 possible values. Interview preview will refuse to generate synthetic data if more than 2 entities can hold a value while ‘Must be unique’ is enabled.',
     );
@@ -349,10 +613,10 @@ describe('VariableValidationEditor', () => {
     );
 
     expect(
-      screen.getByRole('switch', { name: 'Minimum text length' }),
+      screen.getByRole('checkbox', { name: 'Minimum text length' }),
     ).toHaveAccessibleDescription('Defaults to 8 if no minimum is set.');
     expect(
-      screen.getByRole('switch', { name: 'Maximum text length' }),
+      screen.getByRole('checkbox', { name: 'Maximum text length' }),
     ).toHaveAccessibleDescription('');
 
     rerender(
@@ -393,7 +657,7 @@ describe('VariableValidationEditor', () => {
       />,
     );
 
-    const required = screen.getByRole('switch', { name: 'Required answer' });
+    const required = screen.getByRole('checkbox', { name: 'Required answer' });
     expect(required).toHaveAttribute('aria-disabled', 'true');
     expect(required).toHaveAccessibleDescription(
       'The stage always records one.',
@@ -401,7 +665,7 @@ describe('VariableValidationEditor', () => {
     await user.click(required);
     expect(onChange).not.toHaveBeenCalled();
     expect(
-      screen.getByRole('switch', { name: 'Minimum text length' }),
+      screen.getByRole('checkbox', { name: 'Minimum text length' }),
     ).not.toHaveAttribute('aria-disabled');
 
     rerender(
@@ -415,7 +679,7 @@ describe('VariableValidationEditor', () => {
         unavailableRules={unavailableRules}
       />,
     );
-    const standing = screen.getByRole('switch', { name: 'Required answer' });
+    const standing = screen.getByRole('checkbox', { name: 'Required answer' });
     expect(standing).not.toHaveAttribute('aria-disabled');
     expect(standing).toHaveAccessibleDescription(
       'The stage always records one.',
@@ -429,19 +693,27 @@ describe('VariableValidationEditor', () => {
     render(
       <VariableValidationEditor
         entity="node"
-        variableType="text"
-        currentVariableId="nickname"
-        allVariables={variables}
-        value={{}}
+        variableType="number"
+        currentVariableId="age"
+        allVariables={{
+          age: { name: 'Age', type: 'number', component: 'Number' },
+          height: {
+            name: 'Height',
+            type: 'number',
+            component: 'Number',
+            validation: { maxValue: 1 },
+          },
+        }}
+        value={{ minValue: 100 }}
         onChange={() => undefined}
-        ruleHints={{ differentFrom: 'Guidance the host wrote.' }}
+        ruleHints={{ sameAs: 'Guidance the host wrote.' }}
       />,
     );
 
     expect(
-      screen.getByRole('switch', { name: 'Different from another attribute' }),
+      screen.getByRole('checkbox', { name: 'Same as another attribute' }),
     ).toHaveAccessibleDescription(
-      'No other attribute of this type exists to compare against.',
+      'Every comparable attribute would make this rule impossible to satisfy.',
     );
   });
 
@@ -480,8 +752,8 @@ describe('VariableValidationEditor', () => {
       />,
     );
 
-    const required = screen.getByRole('switch', { name: 'Required answer' });
-    expect(required).toBeDisabled();
+    const required = screen.getByRole('checkbox', { name: 'Required answer' });
+    expect(required).toHaveAttribute('aria-readonly', 'true');
     await user.click(required);
     expect(onChange).not.toHaveBeenCalled();
   });
@@ -614,7 +886,7 @@ describe('VariableValidationEditor', () => {
     ).toHaveValue(12);
     // Leaving the box commits it, and then the rule is switched on: neither
     // carries the forty that was typed over the five.
-    await user.click(screen.getByRole('switch', { name: 'Required answer' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Required answer' }));
     expect(onChange.mock.calls.map(([map]) => map)).toEqual([
       { maxValue: 12 },
       { maxValue: 12, required: true },

@@ -30,7 +30,6 @@ import RichTextEditorField, {
   type RichTextVersionsHandle,
   RichTextVersionField,
   ToolbarButton,
-  toolbarLabelledButtonStyles,
 } from './RichTextEditor';
 
 const meta: Meta<typeof RichTextEditorField> = {
@@ -1005,7 +1004,7 @@ function ValueMenu({ insert }: { insert: RichTextInsertState }) {
     <>
       <ToolbarButton
         ref={button}
-        className={toolbarLabelledButtonStyles}
+        look="labelled"
         disabled={!insert.canInsertInline}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -1391,6 +1390,56 @@ export const TextStyleMenu: Story = {
 };
 
 /**
+ * The toolbar's selected controls, a pressed toggle and the control of an
+ * open menu alike, are filled with the primary colour, which the toolbar sets
+ * for all of them: the Text style menu's open control too.
+ */
+export const SelectedControlsOfTheToolbar: Story = {
+  render: (args) => (
+    <PageContentField
+      {...args}
+      initial={{
+        type: 'doc',
+        content: [
+          { type: 'paragraph', content: [{ type: 'text', text: 'Hello' }] },
+        ],
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const editor = await canvas.findByRole('textbox', { name: 'Page content' });
+    const bar = canvas.getByRole('toolbar');
+    // The primary colour as the toolbar resolves it.
+    const probe = canvasElement.ownerDocument.createElement('span');
+    probe.style.backgroundColor = 'var(--primary)';
+    bar.append(probe);
+    const primary = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+
+    await userEvent.click(within(editor).getByText('Hello'));
+    await userEvent.keyboard('{Control>}a{/Control}{Meta>}a{/Meta}');
+    const bold = canvas.getByRole('button', { name: 'Bold' });
+    await userEvent.click(bold);
+    await waitFor(() => expect(bold).toHaveAttribute('aria-pressed', 'true'));
+    await waitFor(() =>
+      expect(getComputedStyle(bold).backgroundColor).toBe(primary),
+    );
+
+    // The Text style menu, opened from the keyboard.
+    const trigger = canvas.getByRole('button', { name: /^Text style: / });
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+    await body.findByRole('menu');
+    await waitFor(() =>
+      expect(getComputedStyle(trigger).backgroundColor).toBe(primary),
+    );
+    await userEvent.keyboard('{Escape}');
+  },
+};
+
+/**
  * Text in English, written in an Arabic interface: the field sits in a region
  * that says the text's language, as a host marks the translation it edits.
  * The words the field writes itself, the text style's name and the
@@ -1611,7 +1660,7 @@ const logicTool: RichTextInsertTools = {
   label: 'Insert logic',
   render: (insert: RichTextInsertState) => (
     <ToolbarButton
-      className={toolbarLabelledButtonStyles}
+      look="labelled"
       disabled={!insert.canInsertVersions}
       onClick={() =>
         insert.commands.insertVersions({
@@ -1633,7 +1682,7 @@ const attributeTool: RichTextInsertTools = {
   label: 'Insert an attribute',
   render: ({ commands, canInsertInline }: RichTextInsertState) => (
     <ToolbarButton
-      className={toolbarLabelledButtonStyles}
+      look="labelled"
       disabled={!canInsertInline}
       onClick={() => commands.insertInlineValue('age')}
     >

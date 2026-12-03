@@ -11,6 +11,7 @@ import DraftValidationRulesField, {
 import { useLatest } from '../../state/useLatest.ts';
 import { validationSectionMessages } from '../codebookMessages.ts';
 import { isValidationMap, type StageRendering } from '../variableValidation.ts';
+import type { DateBounds } from './VariableValidationEditor.tsx';
 
 export type DraftVariableValidationSectionProps = Readonly<{
   /** Whose codebook the attribute will be created in. */
@@ -27,6 +28,12 @@ export type DraftVariableValidationSectionProps = Readonly<{
   allVariables: Readonly<Record<string, unknown>>;
   stageRendering?: StageRendering;
   disabled?: boolean;
+  /**
+   * The earliest and latest dates, when the row collects the attribute with
+   * the date picker. The row stores them in its own `parameters`, so it hands
+   * them over (see `DateBounds`).
+   */
+  dateBounds?: DateBounds;
 }>;
 
 /**
@@ -47,6 +54,7 @@ export default function DraftVariableValidationSection({
   allVariables,
   stageRendering,
   disabled = false,
+  dateBounds,
 }: DraftVariableValidationSectionProps) {
   const intl = useAppIntl();
 
@@ -79,8 +87,6 @@ export default function DraftVariableValidationSection({
     <Section
       title={intl.formatMessage(validationSectionMessages.sectionTitle)}
       disabled={disabled}
-      toggleable
-      defaultOpen={seeded !== undefined && Object.keys(seeded).length > 0}
     >
       <Field<typeof DraftValidationRulesField>
         name={rulesField}
@@ -92,6 +98,7 @@ export default function DraftVariableValidationSection({
         allVariables={allVariables}
         {...(stageRendering === undefined ? {} : { stageRendering })}
         {...(seeded === undefined ? {} : { initialValue: seeded })}
+        {...(dateBounds === undefined ? {} : { dateBounds })}
         {...rulesValidation}
       />
     </Section>

@@ -38,10 +38,11 @@ import { headingVariants } from '../../../typography/Heading';
 import { cx } from '../../../utils/cva';
 import { fieldSpacingVariants } from '../../Field/BaseField';
 import { insertBlockCommand } from './allowedHere';
-import { useBlockHovered } from './blockFrames';
+import { BLOCK_OWN_FRAME_PROPS, useBlockHovered } from './blockFrames';
 import { INLINE_VALUE_NODE } from './inlineValueNode';
 import { recordInsertion, takeBackInsertion } from './insertionTakeBack';
 import { PLACEHOLDER_CLASSES } from './placeholderClasses';
+import { revealInserted } from './revealInserted';
 import { SECTION_GROUP } from './sectionBlocks';
 import { VERSIONS_NODE } from './versionsNodeName';
 
@@ -103,7 +104,14 @@ export type RichTextFieldBlockViewProps = Readonly<{
   /**
    * The pointer is over the block. While it is, or while the block is
    * selected and focus is in the field (`active`), the view shows the
-   * block's tab (`BlockTab`): its attribute and its settings button.
+   * buttons of its actions row: a row of the block's own controls (its
+   * attribute, its settings and delete buttons) drawn inside the box, at its
+   * top, carrying `blockActionsProps` so that Tab and Enter on the selected
+   * block find it. The block as a whole draws no hover state.
+   *
+   * An element inside the view that carries `data-field-invalid` turns the
+   * ring of the selected block to the invalid colour: the view says when the
+   * field has a problem.
    */
   hovered: boolean;
   /** The field can be changed; a read-only or disabled one cannot. */
@@ -132,8 +140,6 @@ export type RichTextFieldBlockViewProps = Readonly<{
 export type RichTextFieldBlockInsertEvent = Readonly<{
   fieldId: string;
   origin: 'keyboard';
-  /** The new block's frame, for anchoring the attribute picker to. */
-  element: HTMLElement | null;
 }>;
 
 /**
@@ -331,8 +337,8 @@ export const fieldBlockInsertion =
   };
 
 /**
- * Puts a new field block in at the caret (`fieldBlockInsertion`), and notes
- * the insertion, so that removing the block before it has an attribute or
+ * Puts a new field block in at the caret (`fieldBlockInsertion`), scrolls it
+ * to the middle of the page (`revealInserted`), and notes the insertion, so that removing the block before it has an attribute or
  * words takes it back (`removeFieldBlock`). Gives back where the block went,
  * or null when it could not go in.
  */
@@ -348,6 +354,7 @@ export const insertFieldBlock = (
   if (position === null) return null;
   recordInsertion(editor, before, position);
   editor.view.focus();
+  revealInserted(editor, position);
   return position;
 };
 
@@ -406,7 +413,9 @@ function FieldBlockView({
       data-field-block-view=""
       data-field-id={attributes.fieldId}
       data-selected={selected || undefined}
+      data-active={active || undefined}
       data-indeterminate={indeterminate || undefined}
+      {...BLOCK_OWN_FRAME_PROPS}
       className={FIELD_BLOCK_CLASSES}
     >
       {blocks === null ? (
@@ -446,13 +455,20 @@ function FieldBlockView({
   );
 }
 
-// A field has no border or padding of its own: it is drawn as the interview
-// draws it, and only its frame marks it out (see `BlockFrameLayer`). One
-// whose attribute is not chosen yet has a dashed outline where its frame
-// would be, which takes no room. Its spacing is on the element the editor
-// draws round the view (see `addNodeView`).
-const FIELD_BLOCK_CLASSES =
-  'relative rounded-sm outline-offset-4 data-indeterminate:outline-2 data-indeterminate:outline-current/30 data-indeterminate:outline-dashed';
+// A field is drawn in a grey box, with room inside for its actions row at the
+// top. One whose attribute is not chosen yet has a dashed box. The block as a
+// whole has no hover state. The selected block (with focus in the editor)
+// has a ring outside its box in the selected colour, which turns to the
+// invalid colour while an element inside the view says the field has a
+// problem (`data-field-invalid`); the frame layer draws no other frame for it
+// (`data-block-own-frame`). Its spacing is on the element the editor draws
+// round the view (see `addNodeView`).
+const FIELD_BLOCK_CLASSES = cx(
+  'border-outline relative rounded-sm border-2 px-5 pt-4 pb-5 outline-offset-4',
+  'data-indeterminate:border-dashed data-indeterminate:border-current/30',
+  'data-selected:data-active:outline-selected data-selected:data-active:outline-2',
+  'data-selected:data-active:has-[[data-field-invalid]]:outline-destructive',
+);
 
 // The label looks as the interview's field label does, the hint as its hint.
 // An empty one shows its placeholder (`data-placeholder`, set below). An
@@ -936,12 +952,7 @@ export const createFieldBlockNodes = (
             text,
           );
           if (position === null) return true;
-          const element = editor.view.nodeDOM(position);
-          blocks.onInsert({
-            fieldId,
-            origin: 'keyboard',
-            element: element instanceof HTMLElement ? element : null,
-          });
+          blocks.onInsert({ fieldId, origin: 'keyboard' });
           return true;
         },
       };

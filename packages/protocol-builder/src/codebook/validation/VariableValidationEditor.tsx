@@ -1,35 +1,52 @@
-import { useId, useMemo, useState } from 'react';
+import { Fragment, useId, useMemo, useState } from 'react';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
+import { defineMessages, formatMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
+import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import Hint from '@codaco/fresco-ui/form/Hint';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
-  controlVariants,
-  groupSpacingVariants,
-  inputControlVariants,
-} from '@codaco/fresco-ui/styles/controlVariants';
-import Heading from '@codaco/fresco-ui/typography/Heading';
-import { cva, cx } from '@codaco/fresco-ui/utils/cva';
+  type LocalizedString,
+  type VariableType,
+  VariableTypes,
+} from '@codaco/protocol-validation';
 
-import { missingComparisonTargetMessage } from '../codebookMessages.ts';
+import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
+import type { VariablePickerOption } from '../../fields/VariablePickerField.tsx';
+import { markUnavailable } from '../attributeAvailability.ts';
+import { validationSectionMessages } from '../codebookMessages.ts';
+import { parameterFieldMessages } from '../components/VariableParameterFields.tsx';
+import {
+  type DateResolution,
+  PARAMETERS_BLOCK,
+  type ParameterIssues,
+} from '../variableParameters.ts';
 import {
   completeRuleValues,
   findOfferableReferenceTargets,
   floorIssue,
   formatCommitted,
-  getGroupedValidationsForVariableType,
+  getValidationOptionsForVariableType,
   incompleteRuleIssue,
   isRuleValueComplete,
+  isValidationWithDecimalValue,
   isValidationWithListValue,
   isValidationWithNumberValue,
   isValidationWithoutValue,
+  isValidationWithPatternValue,
+  isValidationWithTypedValue,
   parseForRule,
+  type PatternRuleDraft,
+  patternRegexIssue,
   ruleMapIssueForWrite,
   type StageRendering,
+  unansweredRuleIssue,
   type ValidationMap,
+  type ValidationOption,
   type ValidationValue,
 } from '../variableValidation.ts';
-import ValidationRule, { type TargetOption } from './ValidationRule.tsx';
+import ValidationRule, { type RuleValueControl } from './ValidationRule.tsx';
 
 type VariableValidationEditorProps = Readonly<{
   'entity': 'node' | 'edge' | 'ego';
@@ -96,6 +113,14 @@ type VariableValidationEditorProps = Readonly<{
    * so a removal the host refused can be made again; its reason still shows.
    */
   'savedRules'?: readonly string[];
+  /**
+   * The earliest and latest dates of an attribute collected with a date
+   * picker, as "Earliest date" and "Latest date" rows after Required. Given
+   * only where the control that renders the attribute HERE is the date picker
+   * (never the relative date picker), by whoever stores those `parameters` —
+   * see `DateBounds`.
+   */
+  'dateBounds'?: DateBounds;
 }>;
 
 const messages = defineMessages({
@@ -104,7 +129,7 @@ const messages = defineMessages({
     defaultMessage:
       'No other attribute of this type exists to compare against.',
     description:
-      'Shown once under the heading of the comparison rules, which the researcher cannot switch on, because the type has no other attribute of the same kind. "Attribute" is a codebook variable.',
+      'Shown once in the list of validation rules, in place of the rules that compare this attribute with another one, because the type has no other attribute of the same kind. "Attribute" is a codebook variable.',
   },
   everyComparableAttributeWouldMakeThis: {
     id: 'protocolBuilder.variableValidation.everyComparableAttributeWouldMakeThis',
@@ -119,12 +144,6 @@ const messages = defineMessages({
       '{uniqueValueCount, plural, one {This attribute has only # possible value. Interview preview will refuse to generate synthetic data if more than # entity can hold a value while ‘Must be unique’ is enabled.} other {This attribute has only # possible values. Interview preview will refuse to generate synthetic data if more than # entities can hold a value while ‘Must be unique’ is enabled.}}',
     description:
       'Shown beneath the "must be unique" rule when the attribute offers few enough answers that not every participant could hold a different one. uniqueValueCount is how many distinct answers it offers.',
-  },
-  deletedTarget: {
-    id: 'protocolBuilder.variableValidation.deletedTarget',
-    defaultMessage: 'Deleted attribute ({id})',
-    description:
-      'Entry standing in for the attribute a comparison rule points at after it has been deleted from the codebook, so the researcher can see what the rule still refers to. id is that attribute’s stored record id.',
   },
 });
 
@@ -230,10 +249,10 @@ const uniqueValueCountFor = (
  * `null` while incomplete, so a save gate can reject it and the researcher can
  * correct it instead of the rule being silently discarded.
  *
- * Architect's own rule editor (`components/Validations/Validations.tsx`) as it
- * stood: fieldset groups with a floating legend, one `ValidationRule` row per
- * rule, and each row saying what is wrong with itself rather than one verdict
- * over the whole editor.
+ * One flat list of rules, in the order the schema lists them for the type:
+ * a checkbox per rule, the rule's value at the end of its row, and each row
+ * saying what is wrong with itself rather than one verdict over the whole
+ * editor.
  */
 export default function VariableValidationEditor({
   entity,
@@ -250,6 +269,7 @@ export default function VariableValidationEditor({
   ruleHints,
   unavailableRules,
   savedRules,
+  dateBounds,
 }: VariableValidationEditorProps) {
   const intl = useAppIntl();
   const editorId = useId();
@@ -325,8 +345,8 @@ export default function VariableValidationEditor({
     }
   }
 
-  const groups = useMemo(
-    () => getGroupedValidationsForVariableType(variableType, entity, intl),
+  const options = useMemo(
+    () => getValidationOptionsForVariableType(variableType, entity, intl),
     [entity, intl, variableType],
   );
   const candidates = useMemo(
@@ -338,7 +358,11 @@ export default function VariableValidationEditor({
             isVariableMetadata(entry[1]) &&
             entry[1].type === variableType,
         )
-        .map(([id, variable]) => ({ id, name: variable.name }))
+        .map(([id, variable]) => ({
+          id,
+          name: variable.name,
+          type: variable.type,
+        }))
         .toSorted((left, right) => left.name.localeCompare(right.name)),
     [allVariables, currentVariableId, variableType],
   );
@@ -353,8 +377,7 @@ export default function VariableValidationEditor({
   const legalTargets = useMemo(() => {
     const completeValidation = completeRuleValues(value);
     return new Map<string, ReadonlySet<string>>(
-      groups
-        .flatMap(({ rules }) => rules)
+      options
         .filter(({ value: ruleKey }) => isValidationWithListValue(ruleKey))
         .map(({ value: ruleKey }) => [
           ruleKey,
@@ -375,7 +398,7 @@ export default function VariableValidationEditor({
     allVariables,
     candidateIds,
     currentVariableId,
-    groups,
+    options,
     stageRendering,
     value,
     variableType,
@@ -434,25 +457,33 @@ export default function VariableValidationEditor({
     );
   };
 
-  const handleValueExit = (ruleKey: string, text: string) => {
-    commitValue(ruleKey, text);
-    if (isRuleValueComplete(ruleKey, parseForRule(ruleKey, text))) return;
+  const reveal = (ruleKey: string) => {
     setRevealedIncomplete((current) =>
       current.has(ruleKey) ? current : new Set(current).add(ruleKey),
     );
   };
 
+  const handleValueExit = (ruleKey: string, text: string) => {
+    commitValue(ruleKey, text);
+    if (isRuleValueComplete(ruleKey, parseForRule(ruleKey, text))) return;
+    reveal(ruleKey);
+  };
+
+  const forget = (ruleKey: string) => {
+    // Switching a rule off answers the complaint about it, so switching it
+    // back on later starts from silence again.
+    setRevealedIncomplete((current) => {
+      if (!current.has(ruleKey)) return current;
+      const next = new Set(current);
+      next.delete(ruleKey);
+      return next;
+    });
+  };
+
   const toggleRule = (ruleKey: string, enabled: boolean) => {
     if (readOnly) return;
     if (!enabled) {
-      // Switching a rule off answers the complaint about it, so switching it
-      // back on later starts from silence again.
-      setRevealedIncomplete((current) => {
-        if (!current.has(ruleKey)) return current;
-        const next = new Set(current);
-        next.delete(ruleKey);
-        return next;
-      });
+      forget(ruleKey);
       commit((base) => withoutRule(base, ruleKey));
       return;
     }
@@ -469,18 +500,30 @@ export default function VariableValidationEditor({
     commit((base) => withRule(base, ruleKey, null));
   };
 
+  /** What a rule holds, as the checks below read it. */
+  const heldValue = (ruleKey: string): unknown =>
+    isValidationWithTypedValue(ruleKey)
+      ? parseForRule(ruleKey, textFor(ruleKey))
+      : value[ruleKey];
+
   /**
    * What is wrong with one rule, in the order a researcher can act on it.
    *
-   * An unanswered row first, and only once they have been told about it; then
-   * a value the rule itself cannot take; then the comparison target that is no
-   * longer there; and last the contradiction the whole map would carry with
-   * this row's value in it — which is judged over the map's COMPLETE rules, so
-   * a half-set row elsewhere does not make every row state its complaint.
+   * An expression that cannot be read first, because it is wrong however the
+   * rest of the rule is filled in; then an unanswered row, and only once they
+   * have been told about it; then a value the rule itself cannot take; and
+   * last the contradiction the whole map would carry with this row's value in
+   * it — which is judged over the map's COMPLETE rules, so a half-set row
+   * elsewhere does not make every row state its complaint. A comparison
+   * target that is no longer there is said by the attribute picker itself.
    */
   const issuesFor = (ruleKey: string): readonly string[] => {
     if (!holdsRule(value, ruleKey)) return [];
-    const parsed = parseForRule(ruleKey, textFor(ruleKey));
+    const parsed = heldValue(ruleKey);
+    if (isValidationWithPatternValue(ruleKey)) {
+      const unreadable = patternRegexIssue(parsed);
+      if (unreadable !== undefined) return [unreadable];
+    }
     if (!isRuleValueComplete(ruleKey, parsed)) {
       if (!revealedIncomplete.has(ruleKey)) return [];
       const incomplete = incompleteRuleIssue({ [ruleKey]: parsed });
@@ -493,7 +536,7 @@ export default function VariableValidationEditor({
       typeof parsed === 'string' &&
       !Object.hasOwn(allVariables, parsed)
     ) {
-      return [intl.formatMessage(missingComparisonTargetMessage)];
+      return [];
     }
     const contradiction = ruleMapIssueForWrite(
       completeRuleValues({ ...value, [ruleKey]: parsed }),
@@ -514,7 +557,7 @@ export default function VariableValidationEditor({
     const hostReason = unavailableRules?.[ruleKey];
     if (hostReason !== undefined) return hostReason;
     if (isUnavailable) {
-      // With no other attribute of the type, the group says so once.
+      // With no other attribute of the type, the list says so once.
       return candidateIds.length === 0
         ? undefined
         : intl.formatMessage(messages.everyComparableAttributeWouldMakeThis);
@@ -532,125 +575,370 @@ export default function VariableValidationEditor({
     return ruleHints?.[ruleKey];
   };
 
-  const targetOptionsFor = (ruleKey: string): TargetOption[] => {
+  /**
+   * The attributes a comparison rule can be pointed at: every attribute of the
+   * same kind, with the ones that would make the rules impossible to satisfy
+   * listed as unavailable, each with the sentence saying why. The target the
+   * rule already names is never marked, so a rule that arrives contradictory
+   * can still be read and changed.
+   */
+  const targetOptionsFor = (ruleKey: string): VariablePickerOption[] => {
     const legal = legalTargets.get(ruleKey);
-    const selected = textFor(ruleKey);
-    const offered = candidates
-      .filter(({ id }) => id === selected || legal?.has(id) !== false)
-      .map(({ id, name }) => ({ value: id, label: name }));
-    // The target a rule still points at after it was deleted from the
-    // codebook: shown so the researcher can see what the rule refers to rather
-    // than a control that has silently fallen back to its placeholder.
-    return selected !== '' && !Object.hasOwn(allVariables, selected)
-      ? [
-          ...offered,
+    const offered: VariablePickerOption[] = candidates.map(
+      ({ id, name, type }) => ({
+        value: id,
+        label: name,
+        ...(isVariableType(type) ? { type } : {}),
+      }),
+    );
+    return markUnavailable(
+      offered,
+      ({ value: targetId }) => {
+        if (legal?.has(targetId) !== false) return undefined;
+        const reason = ruleMapIssueForWrite(
+          completeRuleValues({ ...value, [ruleKey]: targetId }),
           {
-            value: selected,
-            label: intl.formatMessage(messages.deletedTarget, { id: selected }),
+            allVariables: { ...allVariables },
+            currentVariableId,
+            variableType,
           },
-        ]
-      : offered;
+          stageRendering,
+        );
+        return reason === undefined
+          ? intl.formatMessage(validationSectionMessages.targetWouldContradict)
+          : (formatMessageError(reason, intl) ?? reason);
+      },
+      textFor(ruleKey),
+    );
   };
 
-  const variants = cva({
-    composes: [controlVariants, inputControlVariants, groupSpacingVariants],
-  });
+  const noTargetHintId = `${editorId}-no-other-attribute`;
+  const firstComparison = options.find(({ value: ruleKey }) =>
+    isValidationWithListValue(ruleKey),
+  )?.value;
+
+  const ruleRow = ({ value: ruleKey, label }: ValidationOption) => {
+    const isOn = holdsRule(value, ruleKey);
+    const takesTarget = isValidationWithListValue(ruleKey);
+    // With nothing to compare against, the six comparison rows say nothing
+    // that one sentence does not say better. A rule that is already on is
+    // still drawn, so that it can be switched off.
+    if (takesTarget && candidateIds.length === 0 && !isOn) {
+      return ruleKey === firstComparison ? (
+        <div key={ruleKey} className="mb-0.5 py-1.5 last:mb-0">
+          <Hint id={noTargetHintId}>
+            {intl.formatMessage(messages.noOtherAttributeOfThisType)}
+          </Hint>
+        </div>
+      ) : null;
+    }
+    const isUnavailable =
+      !isOn &&
+      ((Object.hasOwn(unavailableRules ?? {}, ruleKey) &&
+        savedRules?.includes(ruleKey) !== true) ||
+        (takesTarget && (legalTargets.get(ruleKey)?.size ?? 0) === 0));
+    const hint = hintFor(ruleKey, isUnavailable);
+
+    const control = ((): RuleValueControl | undefined => {
+      if (isValidationWithNumberValue(ruleKey)) {
+        return {
+          kind: 'number',
+          text: textFor(ruleKey),
+          decimal: isValidationWithDecimalValue(ruleKey),
+          onTextChange: (text) =>
+            setDrafts((current) => ({ ...current, [ruleKey]: text })),
+          onCommit: (text) => commitValue(ruleKey, text),
+          onExit: (text) => handleValueExit(ruleKey, text),
+        };
+      }
+      if (takesTarget) {
+        return {
+          kind: 'attribute',
+          value: textFor(ruleKey),
+          options: targetOptionsFor(ruleKey),
+          onChange: (next) => commitValue(ruleKey, next),
+          onExit: () => {
+            if (!isRuleValueComplete(ruleKey, heldValue(ruleKey))) {
+              reveal(ruleKey);
+            }
+          },
+        };
+      }
+      return undefined;
+    })();
+
+    return (
+      <ValidationRule
+        key={ruleKey}
+        ruleKey={ruleKey}
+        label={label}
+        isOn={isOn}
+        isUnavailable={isUnavailable}
+        readOnly={readOnly}
+        {...(hint === undefined ? {} : { hint })}
+        issues={issuesFor(ruleKey)}
+        {...(control === undefined ? {} : { control })}
+        onToggle={toggleRule}
+        {...(takesTarget &&
+          candidateIds.length === 0 && { describedBy: noTargetHintId })}
+      >
+        {isValidationWithPatternValue(ruleKey) ? (
+          <PatternRuleFields
+            ruleKey={ruleKey}
+            value={value[ruleKey]}
+            readOnly={readOnly}
+            onChange={(next) =>
+              commit((base) =>
+                Object.hasOwn(base, ruleKey)
+                  ? withRule(base, ruleKey, next)
+                  : base,
+              )
+            }
+            onExit={() => {
+              if (!isRuleValueComplete(ruleKey, value[ruleKey])) {
+                reveal(ruleKey);
+              }
+            }}
+          />
+        ) : undefined}
+      </ValidationRule>
+    );
+  };
+
+  const dateRows =
+    dateBounds === undefined ? null : (
+      <DateBoundRows dateBounds={dateBounds} readOnly={readOnly} />
+    );
+  const requiredIndex = options.findIndex(
+    ({ value: ruleKey }) => ruleKey === 'required',
+  );
 
   return (
-    // The groups and their rows are spaced by their own margins.
+    // The rows are spaced by their own margins, never by a gap on the list.
     <div
-      className={cx(
-        'w-full [--rule-bg:oklch(var(--slate-blue))] [&_button]:m-0',
-        className,
-      )}
+      className={cx('w-full', className)}
       aria-describedby={fieldDescribedBy}
       aria-invalid={ariaInvalid}
+      data-validation-editor=""
     >
-      {groups.map((group) => (
-        <fieldset
-          key={group.id}
-          disabled={readOnly}
-          className={cx(
-            variants(),
-            // Apart enough for the next group's heading, which stands on its
-            // border.
-            'relative mt-4 mb-8 flex w-full min-w-0 flex-col overflow-visible whitespace-normal',
-            // When last item, remove bottom margin to avoid double spacing
-            // with whatever follows the editor.
-            'last:mb-0',
-          )}
-        >
-          <legend
-            className={cx(
-              'bg-input absolute inset-s-6 -top-4 z-10 rounded px-4 py-1',
-              "before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-1/2 before:rounded-t before:border-x-2 before:border-t-2 before:content-['']",
-            )}
-          >
-            <Heading level="label">{group.heading}</Heading>
-          </legend>
-          {group.id === 'comparisons' && candidateIds.length === 0 && (
-            <div className="pt-4">
-              <Hint id={`${editorId}-no-other-attribute`}>
-                {intl.formatMessage(messages.noOtherAttributeOfThisType)}
-              </Hint>
-            </div>
-          )}
-          {/* Requirements and limits side by side where the group is wide
-              enough for each rule's name to stay on one line; the names of
-              comparisons are too long for that. Each rule keeps its own
-              height, at the top of its row, and the last row has no margin
-              under it. */}
-          <div className="@container w-full pt-4">
-            <div
-              className={cx(
-                'grid w-full grid-cols-1 items-start gap-x-4 *:last:mb-0',
-                group.id !== 'comparisons' &&
-                  '@lg:grid-cols-2 @lg:*:nth-last-2:mb-0',
-              )}
-            >
-              {group.rules.map((rule) => {
-                const isOn = holdsRule(value, rule.value);
-                const isUnavailable =
-                  !isOn &&
-                  ((Object.hasOwn(unavailableRules ?? {}, rule.value) &&
-                    savedRules?.includes(rule.value) !== true) ||
-                    (isValidationWithListValue(rule.value) &&
-                      (legalTargets.get(rule.value)?.size ?? 0) === 0));
-
-                return (
-                  <ValidationRule
-                    key={`${editorId}-${rule.value}`}
-                    ruleKey={rule.value}
-                    label={rule.label}
-                    isOn={isOn}
-                    isUnavailable={isUnavailable}
-                    {...(() => {
-                      const hint = hintFor(rule.value, isUnavailable);
-                      return hint === undefined ? {} : { hint };
-                    })()}
-                    text={textFor(rule.value)}
-                    issues={issuesFor(rule.value)}
-                    targetOptions={targetOptionsFor(rule.value)}
-                    onToggle={toggleRule}
-                    onTextChange={(ruleKey, text) =>
-                      setDrafts((current) => ({ ...current, [ruleKey]: text }))
-                    }
-                    onCommit={commitValue}
-                    onValueExit={handleValueExit}
-                    {...(isUnavailable &&
-                      group.id === 'comparisons' &&
-                      candidateIds.length === 0 && {
-                        describedBy: `${editorId}-no-other-attribute`,
-                      })}
-                  />
-                );
-              })}
-            </div>
-          </div>
-        </fieldset>
+      {requiredIndex === -1 && dateRows}
+      {options.map((option, index) => (
+        <Fragment key={option.value}>
+          {ruleRow(option)}
+          {index === requiredIndex && dateRows}
+        </Fragment>
       ))}
     </div>
   );
 }
+
+/**
+ * The bounds of a date picker, as the host that stores them hands them over.
+ *
+ * Not rules of the map: the protocol stores them in the attribute's (or a
+ * Network Composer field's) `parameters`, where the interview reads them, and
+ * only the host knows which `parameters` those are. The editor draws them as
+ * rules, because the participant meets them as rules ("Must be on or after
+ * …"), and hands every change back.
+ */
+export type DateBounds = Readonly<{
+  resolution: DateResolution;
+  min: string | undefined;
+  max: string | undefined;
+  /** `validateParameters('datePicker', …)`'s issues, by bound. */
+  issues: ParameterIssues;
+  onChange(bound: 'min' | 'max', value: string | undefined): void;
+}>;
+
+const DATE_BOUND_ROWS = [
+  {
+    bound: 'min',
+    ruleKey: 'earliestDate',
+    label: parameterFieldMessages.minLabel,
+    unsetHint: validationSectionMessages.earliestDateUnset,
+  },
+  {
+    bound: 'max',
+    ruleKey: 'latestDate',
+    label: parameterFieldMessages.maxLabel,
+    unsetHint: validationSectionMessages.latestDateUnset,
+  },
+] as const;
+
+/** `set` with `key` in it or out of it, unchanged when it already is. */
+const setMembership = (
+  set: ReadonlySet<string>,
+  key: string,
+  member: boolean,
+): ReadonlySet<string> => {
+  if (set.has(key) === member) return set;
+  const next = new Set(set);
+  if (member) next.add(key);
+  else next.delete(key);
+  return next;
+};
+
+/**
+ * "Earliest date" and "Latest date", for an attribute collected with a date
+ * picker: drawn as rules, written to whatever `parameters` the host stores
+ * them in.
+ *
+ * A row checked with no date in it stays on, unanswered, as a number rule
+ * switched on with no number does; the host has nothing to write until it has
+ * a date. At month or year resolution, an unset bound still limits the list
+ * the participant chooses from, so the row says where that list starts or
+ * ends.
+ */
+export function DateBoundRows({
+  dateBounds,
+  readOnly = false,
+}: Readonly<{ dateBounds: DateBounds; readOnly?: boolean }>) {
+  const intl = useAppIntl();
+  /** Bounds switched on that have no date yet. */
+  const [switchedOn, setSwitchedOn] = useState<ReadonlySet<string>>(EMPTY_KEYS);
+  /** Bounds the researcher has left empty after switching them on. */
+  const [revealed, setRevealed] = useState<ReadonlySet<string>>(EMPTY_KEYS);
+  const coarse = dateBounds.resolution !== 'full';
+
+  return (
+    <>
+      {DATE_BOUND_ROWS.map(({ bound, ruleKey, label, unsetHint }) => {
+        const held = dateBounds[bound];
+        const isOn = held !== undefined || switchedOn.has(bound);
+        const name = intl.formatMessage(label);
+        const issues = [
+          ...(isOn && held === undefined && revealed.has(bound)
+            ? [unansweredRuleIssue(name)]
+            : []),
+          ...(dateBounds.issues[bound] ?? []),
+          ...(bound === 'min'
+            ? (dateBounds.issues[PARAMETERS_BLOCK] ?? [])
+            : []),
+        ];
+        return (
+          <ValidationRule
+            key={ruleKey}
+            ruleKey={ruleKey}
+            label={name}
+            isOn={isOn}
+            readOnly={readOnly}
+            {...(coarse ? { hint: intl.formatMessage(unsetHint) } : {})}
+            issues={issues}
+            control={{
+              kind: 'date',
+              resolution: dateBounds.resolution,
+              value: held ?? '',
+              onChange: (next) => {
+                setSwitchedOn((current) => setMembership(current, bound, true));
+                dateBounds.onChange(bound, next);
+              },
+              onExit: () => {
+                if (dateBounds[bound] === undefined) {
+                  setRevealed((current) => setMembership(current, bound, true));
+                }
+              },
+            }}
+            onToggle={(_ruleKey, enabled) => {
+              if (readOnly) return;
+              setSwitchedOn((current) =>
+                setMembership(current, bound, enabled),
+              );
+              if (!enabled) {
+                setRevealed((current) => setMembership(current, bound, false));
+                if (held !== undefined) dateBounds.onChange(bound, undefined);
+              }
+            }}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+/** A text pattern rule's three parts, under its row while it is on. */
+function PatternRuleFields({
+  ruleKey,
+  value,
+  readOnly,
+  onChange,
+  onExit,
+}: Readonly<{
+  ruleKey: string;
+  value: ValidationValue | undefined;
+  readOnly: boolean;
+  onChange(next: PatternRuleDraft): void;
+  onExit(): void;
+}>) {
+  const intl = useAppIntl();
+  const held = isPatternDraft(value) ? value : { regex: '' };
+  const write = (change: Partial<PatternRuleDraft>) => {
+    const next: {
+      -readonly [K in keyof PatternRuleDraft]: PatternRuleDraft[K];
+    } = { ...held, ...change };
+    if (next.hint === undefined) delete next.hint;
+    if (next.errorMessage === undefined) delete next.errorMessage;
+    onChange(next);
+  };
+
+  return (
+    <div
+      onBlur={(event) => {
+        if (
+          event.relatedTarget instanceof Node &&
+          event.currentTarget.contains(event.relatedTarget)
+        ) {
+          return;
+        }
+        onExit();
+      }}
+    >
+      <UnconnectedField
+        name={`validation-${ruleKey}-regex`}
+        label={intl.formatMessage(validationSectionMessages.patternRegexLabel)}
+        hint={intl.formatMessage(validationSectionMessages.patternRegexHint)}
+        component={InputField}
+        size="sm"
+        // An expression is the same in every language, and read from the left.
+        dir="ltr"
+        spellCheck={false}
+        autoComplete="off"
+        value={held.regex}
+        onChange={(regex: string | undefined) => write({ regex: regex ?? '' })}
+        readOnly={readOnly}
+      />
+      <UnconnectedField
+        name={`validation-${ruleKey}-hint`}
+        label={intl.formatMessage(validationSectionMessages.patternHintLabel)}
+        hint={intl.formatMessage(validationSectionMessages.patternHintHint)}
+        component={LocalizedInputField}
+        size="sm"
+        value={held.hint}
+        onChange={(hint: LocalizedString | undefined) => write({ hint })}
+        readOnly={readOnly}
+      />
+      <UnconnectedField
+        name={`validation-${ruleKey}-error-message`}
+        label={intl.formatMessage(validationSectionMessages.patternErrorLabel)}
+        hint={intl.formatMessage(validationSectionMessages.patternErrorHint)}
+        component={LocalizedInputField}
+        size="sm"
+        value={held.errorMessage}
+        onChange={(errorMessage: LocalizedString | undefined) =>
+          write({ errorMessage })
+        }
+        readOnly={readOnly}
+      />
+    </div>
+  );
+}
+
+const isPatternDraft = (value: unknown): value is PatternRuleDraft =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  typeof Reflect.get(value, 'regex') === 'string';
+
+const isVariableType = (type: string): type is VariableType =>
+  Object.hasOwn(VariableTypes, type);
 
 export type { VariableValidationEditorProps };

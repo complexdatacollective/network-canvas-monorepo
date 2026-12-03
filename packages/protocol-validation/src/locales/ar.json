@@ -120,7 +120,6 @@
   "protocolValidation.rule.minValue": "القيمة الدنيا",
   "protocolValidation.rule.parameters": "إعدادات عنصر الإدخال",
   "protocolValidation.rule.required": "إجابة مطلوبة",
-  "protocolValidation.rule.requiredAcceptsNull": "السماح بتسجيل الإجابة صراحةً على أنها مفقودة",
   "protocolValidation.rule.sameAs": "مطابقة لسمة أخرى",
   "protocolValidation.rule.unique": "قيمة فريدة"
 }

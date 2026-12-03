@@ -24,7 +24,7 @@ const PLACEMENT_PROBLEMS = {
 
 const describeProblem = (problem: AssetBlockWritingProblem): string => {
   if (problem.kind === 'noAsset') {
-    return 'A file in this document does not name an asset.';
+    return "A file in this document does not name one of the protocol's resources.";
   }
   if (problem.kind === 'unknownSetting') {
     return `A file in this document has a setting "${problem.setting}", which is not one a file can have.`;
@@ -71,7 +71,8 @@ export const findAssetBlockProblems = (
                 return [
                   ...found,
                   {
-                    message: `This document shows the file "${block.assetId}", which is not an asset in the manifest.`,
+                    message:
+                      "This document shows a file that is not one of the protocol's resources. Remove it, or choose another file.",
                     path,
                   },
                 ];
@@ -80,7 +81,8 @@ export const findAssetBlockProblems = (
                 return [
                   ...found,
                   {
-                    message: `This document shows the file "${block.assetId}", which must be an 'image', 'audio' or 'video' asset, but is of type "${asset.type}".`,
+                    message:
+                      'This document shows a file that is not an image, an audio file or a video. Remove it, or choose another file.',
                     path,
                   },
                 ];

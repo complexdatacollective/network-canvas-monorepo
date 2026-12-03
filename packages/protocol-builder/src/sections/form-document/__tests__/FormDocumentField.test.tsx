@@ -1,6 +1,12 @@
-import { renderHook, screen, waitFor, within } from '@testing-library/react';
+import {
+  fireEvent,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
@@ -18,6 +24,7 @@ import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
   giveAgeAControl,
   blockFor,
+  caretInQuestion,
   controlTriggerOf,
   editIn,
   formEditor,
@@ -30,6 +37,11 @@ const RELATIONSHIP = fixtureVariableId(
   'relationship_to_ego',
 );
 const AGE = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'age');
+// An attribute of a type that no input control collects.
+const LAYOUT = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'layout',
+);
 
 const FIXTURE = loadFixtureStage('alter-form-1');
 const RELATIONSHIP_FIELD = testId('field/relationship');
@@ -378,5 +390,160 @@ describe('saving the form', () => {
     expect(
       within(document.body).queryByRole('dialog', { name: 'Field settings' }),
     ).toBeNull();
+  });
+});
+
+/** The view of the field `fieldId` says that the field has a problem. */
+const flaggedIn = (editor: HTMLElement, fieldId: string) =>
+  blockFor(editor, fieldId).querySelector('[data-field-invalid]') !== null;
+
+describe('a field block with a problem', () => {
+  const questionless = {
+    content: { 'en-US': ENGLISH_DOCUMENT },
+    fields: [TWO_FIELDS[0], { id: AGE_FIELD, variable: AGE, prompt: {} }],
+  };
+
+  it('says so once the form’s problems are shown, for that field only, until it is put right', async () => {
+    const harness = renderStageEditor(alterFormWith(questionless));
+    await harness.opened();
+    giveAgeAControl(harness);
+    const editor = await formEditor();
+
+    expect(await harness.submit()).toBeNull();
+    await waitFor(() => expect(flaggedIn(editor, AGE_FIELD)).toBe(true));
+    expect(flaggedIn(editor, RELATIONSHIP_FIELD)).toBe(false);
+
+    await caretInQuestion(harness, editor, AGE_FIELD);
+    await harness.user.keyboard('How old are they?');
+    await waitFor(() => expect(flaggedIn(editor, AGE_FIELD)).toBe(false));
+  });
+
+  it('says so while no input control can collect its attribute', async () => {
+    const harness = renderStageEditor(
+      alterFormWith({
+        content: { 'en-US': ENGLISH_DOCUMENT },
+        fields: [
+          TWO_FIELDS[0],
+          {
+            id: AGE_FIELD,
+            variable: LAYOUT,
+            prompt: { 'en-US': 'Where are they?' },
+          },
+        ],
+      }),
+    );
+    await harness.opened();
+    const editor = await formEditor();
+    await waitFor(() => expect(flaggedIn(editor, AGE_FIELD)).toBe(true));
+    expect(flaggedIn(editor, RELATIONSHIP_FIELD)).toBe(false);
+  });
+});
+
+describe('the actions row of a field block', () => {
+  const openTwoFields = async () => {
+    const harness = renderStageEditor(
+      alterFormWith({
+        content: { 'en-US': ENGLISH_DOCUMENT },
+        fields: TWO_FIELDS,
+      }),
+    );
+    await harness.opened();
+    giveAgeAControl(harness);
+    const editor = await formEditor();
+    return { harness, editor };
+  };
+
+  it('opens the field’s settings from the attribute’s pill', async () => {
+    const { harness, editor } = await openTwoFields();
+    const pill = blockFor(
+      editor,
+      RELATIONSHIP_FIELD,
+    ).querySelector<HTMLElement>('[data-attribute-pill]');
+    if (pill === null) throw new Error('No attribute pill');
+    // Out of the Tab order: the settings button is the keyboard's way.
+    expect(pill).toHaveAttribute('tabindex', '-1');
+    await harness.user.click(pill);
+    await screen.findByRole('dialog', { name: 'Field settings' });
+  });
+
+  it('never has the field’s settings and its input control popup open together', async () => {
+    const { harness, editor } = await openTwoFields();
+    const settingsOpen = () =>
+      screen.queryByRole('dialog', { name: 'Field settings' }) !== null;
+    const controlsOpen = () =>
+      screen.queryByRole('menu', { name: 'Input control' }) !== null ||
+      screen.queryByRole('dialog', { name: 'Input control' }) !== null;
+
+    const pill = blockFor(editor, AGE_FIELD).querySelector<HTMLElement>(
+      '[data-attribute-pill]',
+    );
+    if (pill === null) throw new Error('No attribute pill');
+    await harness.user.click(pill);
+    await waitFor(() => expect(settingsOpen()).toBe(true));
+
+    await openControlMenu(harness, editor, AGE_FIELD);
+    await waitFor(() => expect(settingsOpen()).toBe(false));
+    expect(controlsOpen()).toBe(true);
+
+    // A click alone (no press first), which no popup takes as a press
+    // outside it: only the field closes the list as its settings open.
+    fireEvent.click(pill);
+    await waitFor(() => expect(settingsOpen()).toBe(true));
+    expect(controlsOpen()).toBe(false);
+  });
+});
+
+describe('what the Field button puts in', () => {
+  const centred = (spy: MockInstance<Element['scrollIntoView']>) =>
+    spy.mock.calls.flatMap((call, index) => {
+      const [options] = call;
+      const context: unknown = spy.mock.contexts[index];
+      return typeof options === 'object' &&
+        options.block === 'center' &&
+        context instanceof Element
+        ? [context]
+        : [];
+    });
+
+  it('is scrolled to the middle of the page, and not again once its attribute is chosen', async () => {
+    const harness = renderStageEditor(
+      alterFormWith({
+        content: { 'en-US': ENGLISH_DOCUMENT },
+        fields: TWO_FIELDS,
+      }),
+    );
+    await harness.opened();
+    giveAgeAControl(harness);
+    const editor = await formEditor();
+    await caretInQuestion(harness, editor, RELATIONSHIP_FIELD);
+    await harness.user.keyboard('{Escape}');
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+    try {
+      await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+      const picker = await screen.findByRole('dialog', {
+        name: 'Attribute of the new field',
+      });
+      const fieldId = picker.getAttribute('data-field-insert-picker') ?? '';
+      await waitFor(() => expect(centred(scrolled)).toHaveLength(1));
+      const [element] = centred(scrolled);
+      // The new block itself, not the line its question is on.
+      expect(element?.contains(blockFor(editor, fieldId))).toBe(true);
+      expect(element?.closest('[data-field-label]')).toBeNull();
+
+      await harness.user.click(
+        await within(picker).findByRole('option', { name: /name/ }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
+        ).toBeNull(),
+      );
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      });
+      expect(centred(scrolled)).toHaveLength(1);
+    } finally {
+      scrolled.mockRestore();
+    }
   });
 });

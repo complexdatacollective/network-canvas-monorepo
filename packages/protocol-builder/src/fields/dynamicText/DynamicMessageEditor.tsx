@@ -20,7 +20,6 @@ import RichTextEditorField, {
   type RichTextVersionsHandle,
   LogicIcon,
   ToolbarButton,
-  toolbarLabelledButtonStyles,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import {
   dynamicValueNamesIn,
@@ -530,7 +529,7 @@ export function DynamicMessageEditor({
       <AttributeMenu insert={insert} missing={missing} />
       {fields?.insertTool(insert)}
       <ToolbarButton
-        className={toolbarLabelledButtonStyles}
+        look="labelled"
         disabled={!insert.canInsertVersions || logicOption === undefined}
         onClick={() => insertInlineLogic(insert)}
       >
@@ -539,7 +538,7 @@ export function DynamicMessageEditor({
       </ToolbarButton>
       {multiLine && (
         <ToolbarButton
-          className={toolbarLabelledButtonStyles}
+          look="labelled"
           disabled={!insert.canInsertLogicBlocks || logicOption === undefined}
           onClick={insertLogicBlock}
         >

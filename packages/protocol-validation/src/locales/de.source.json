@@ -120,7 +120,6 @@
   "protocolValidation.rule.minValue": "Minimum value",
   "protocolValidation.rule.parameters": "Input control settings",
   "protocolValidation.rule.required": "Required answer",
-  "protocolValidation.rule.requiredAcceptsNull": "Allow explicit missing answers",
   "protocolValidation.rule.sameAs": "Same as another attribute",
   "protocolValidation.rule.unique": "Unique value"
 }

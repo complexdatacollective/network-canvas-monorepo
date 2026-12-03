@@ -131,7 +131,7 @@ export function FormDocumentField({
     languageName,
     pendingNow: pendingFields.pendingNow,
   });
-  const { fields, target, seam } = formFields;
+  const { fields, target, seam, problemFields } = formFields;
   const latestFields = useLatest(fields);
   const setFields = useLatest(formFields.setFields);
 
@@ -252,6 +252,7 @@ export function FormDocumentField({
                     rules,
                     writes,
                     ...(fieldsIssue !== undefined && { fieldsIssue }),
+                    problemFields,
                     ...(reveal !== undefined && {
                       reveal: {
                         fieldId: reveal,

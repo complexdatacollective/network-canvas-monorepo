@@ -12,7 +12,7 @@ import { vi } from 'vitest';
 import { inlineValuesFor } from '../../../testing/inlineValues';
 import type { RichTextAssetBlockViewProps } from '../richText/assetBlockNode';
 import { BlockDeleteButton } from '../richText/blockButtons';
-import { blockActionProps, BlockTab } from '../richText/blockFrames';
+import { blockActionProps, blockActionsProps } from '../richText/blockFrames';
 import type {
   RichTextFieldBlocks,
   RichTextFieldBlockViewProps,
@@ -99,18 +99,31 @@ function FieldView({
       data-view-selected={String(selected)}
       data-view-empty={String(empty)}
     >
-      {selected && (
-        <BlockTab selected>
-          <button
-            type="button"
-            {...blockActionProps}
-            onClick={() => openSettings(attributes.fieldId)}
-          >
-            Field settings
-          </button>
-          <BlockDeleteButton name="Delete field" onClick={remove} />
-        </BlockTab>
-      )}
+      {/* The field's actions row, inside the block, as a form editor's
+          field draws it: the attribute's pill, kept out of the Tab order,
+          then the settings button and the delete button, which are drawn
+          while the field is selected. */}
+      <div contentEditable={false} {...blockActionsProps}>
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={() => openSettings(attributes.fieldId)}
+        >
+          {attributes.variable}
+        </button>
+        {selected && (
+          <>
+            <button
+              type="button"
+              {...blockActionProps}
+              onClick={() => openSettings(attributes.fieldId)}
+            >
+              Field settings
+            </button>
+            <BlockDeleteButton name="Delete field" onClick={remove} />
+          </>
+        )}
+      </div>
       {content}
       <div data-testid="control">Answer here</div>
       {/* What a consumer's control that removes the field calls. */}

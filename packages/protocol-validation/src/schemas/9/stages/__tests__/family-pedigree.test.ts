@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { withFinishStage } from '../../../../__tests__/finishStage.ts';
 import { parseIssues } from '../../../../__tests__/schemaIssues.ts';
 import { familyPedigreeWordingIn } from '../../../../__tests__/suppliedWording.ts';
-import { testId, testVariableId } from '../../../../__tests__/testIds.ts';
+import { testId } from '../../../../__tests__/testIds.ts';
 import { formOf, withDefaultNodeLabel } from '../../../../testing/fixtures.ts';
 import { findExclusiveVariableConflicts } from '../../../../utils/findExclusiveVariableConflicts.ts';
 import { localized, localizedOptions } from '../../../../utils/test-utils.ts';
@@ -556,7 +556,8 @@ describe('FamilyPedigree in a whole protocol', () => {
       {
         path: 'stages.0.nominationPrompts.0.attribute',
         code: 'custom',
-        message: `The attribute "${testVariableId('relText')}" must be of type boolean`,
+        message:
+          'This setting needs a boolean attribute, but "RelationshipText" is a text attribute.',
       },
     ]);
     // Nor can it be the attribute marking the participant.
@@ -573,7 +574,8 @@ describe('FamilyPedigree in a whole protocol', () => {
       {
         path: 'stages.0.nominationPrompts.0.attribute',
         code: 'custom',
-        message: 'The attribute "missing" does not exist in the codebook',
+        message:
+          'This setting uses an attribute that is not in the codebook. Choose another attribute.',
       },
     ]);
   });
@@ -600,7 +602,8 @@ describe('FamilyPedigree in a whole protocol', () => {
       {
         path: 'stages.0.form.fields.0.variable',
         code: 'custom',
-        message: `Form field attribute "${testVariableId('hd')}" must define a component (input control) to be rendered as a form field.`,
+        message:
+          'The attribute "HeartDisease" has no input control, so a form cannot ask about it. Choose an input control for it.',
       },
     ]);
   });
@@ -733,7 +736,8 @@ describe('FamilyPedigree in a whole protocol', () => {
         {
           path: 'stages.0.nodeConfiguration.relationshipToParticipantAttribute',
           code: 'custom',
-          message: `The attribute "${testVariableId('relText')}" must be of type categorical`,
+          message:
+            'This setting needs a categorical attribute, but "RelationshipText" is a text attribute.',
         },
       ]);
     });

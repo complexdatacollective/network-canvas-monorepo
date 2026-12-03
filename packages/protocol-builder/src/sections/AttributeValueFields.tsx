@@ -151,6 +151,11 @@ export type AttributeValueFieldsProps = Readonly<{
    * attribute's two answers.
    */
   heading?: string;
+  /**
+   * How much room the section takes round the answers: `compact` inside a
+   * popover, such as a field's settings in a form. Defaults to `default`.
+   */
+  density?: 'default' | 'compact';
 }>;
 
 /**
@@ -182,6 +187,7 @@ export default function AttributeValueFields({
   inventedName,
   revealWhenChosenIn,
   heading,
+  density = 'default',
 }: AttributeValueFieldsProps) {
   const intl = useAppIntl();
   const choiceHeading =
@@ -285,6 +291,7 @@ export default function AttributeValueFields({
       return (
         <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey="choice">
           <Section
+            density={density}
             title={choiceHeading}
             description={intl.formatMessage(variableValuesMessages.optionsHint)}
           >
@@ -307,6 +314,7 @@ export default function AttributeValueFields({
     return inventedShape === 'boolean' ? (
       <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey="boolean">
         <Section
+          density={density}
           title={answersHeading}
           description={intl.formatMessage(variableValuesMessages.answersHint)}
         >
@@ -341,6 +349,7 @@ export default function AttributeValueFields({
     return (
       <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey="locked">
         <Section
+          density={density}
           title={choiceHeading}
           description={intl.formatMessage(variableValuesMessages.optionsHint)}
         >
@@ -356,6 +365,7 @@ export default function AttributeValueFields({
     return (
       <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey="locked">
         <Section
+          density={density}
           title={choiceHeading}
           description={intl.formatMessage(variableValuesMessages.optionsHint)}
         >
@@ -371,6 +381,7 @@ export default function AttributeValueFields({
     return (
       <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey="choice">
         <Section
+          density={density}
           title={choiceHeading}
           description={intl.formatMessage(variableValuesMessages.optionsHint)}
         >
@@ -404,6 +415,7 @@ export default function AttributeValueFields({
     return (
       <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey="heldBoolean">
         <Section
+          density={density}
           title={answersHeading}
           description={intl.formatMessage(variableValuesMessages.answersHint)}
         >
@@ -421,6 +433,7 @@ export default function AttributeValueFields({
   return (
     <RevealWhenChosen chosenIn={revealWhenChosenIn} revealKey="boolean">
       <Section
+        density={density}
         title={answersHeading}
         description={intl.formatMessage(variableValuesMessages.answersHint)}
       >

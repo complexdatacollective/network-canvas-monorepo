@@ -231,11 +231,25 @@ export function useFormFields({
     }
   });
 
-  const problem = invalid
-    ? refusedProblem(
-        formFieldProblems(fields, content, problemRules(pendingNow())),
-      )
-    : undefined;
+  // Every problem of the form's fields, judged as the refusal judges them,
+  // while the refusal is shown.
+  const problems = invalid
+    ? formFieldProblems(fields, content, problemRules(pendingNow()))
+    : [];
+  const problem = refusedProblem(problems);
+
+  // The fields that have a problem in the language being edited: their
+  // blocks are drawn as having one. Kept as one set while the same fields
+  // have problems, so the views reading it are not drawn again for nothing.
+  const problemKey = problems
+    .filter(({ locale }) => locale === editingLocale)
+    .map(({ fieldId }) => fieldId)
+    .join(' ');
+  const problemFields = useMemo(
+    (): ReadonlySet<string> =>
+      problemKey === '' ? NO_FIELDS : new Set(problemKey.split(' ')),
+    [problemKey],
+  );
 
   const problemFieldId = problem?.fieldId;
   const problemLocale = problem?.locale;
@@ -275,6 +289,12 @@ export function useFormFields({
     showErrors: field.meta.shouldShowError,
     /** Where the problem refused is answered for. */
     target,
+    /**
+     * The fields with a problem in the language being edited, while the
+     * refusal is shown: the same problems the refusal is judged from
+     * (`formFieldProblems`), never those of a field still being put in.
+     */
+    problemFields,
     /**
      * What names the form's fields to the list of problems and to a refused
      * save, carried by whatever answers for them.

@@ -6,7 +6,6 @@ import { useRef, useState } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
-import { buttonVariants } from '../../../Button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,16 +49,6 @@ const TEXT_STYLE_SAMPLES: Readonly<Record<TextStyle, string>> = {
   3: headingVariants({ level: 'h3', margin: 'none' }),
   4: headingVariants({ level: 'h4', margin: 'none' }),
 };
-
-// The control that says what kind of block the line is, and lists the others.
-// As wide whichever it names, so the controls after it stay where they are.
-const triggerStyles = buttonVariants({
-  size: 'sm',
-  color: 'default',
-  variant: 'text',
-  textStyle: 'default',
-  className: 'h-10 w-36 gap-1 px-3 text-sm [&>.lucide]:size-4',
-});
 
 /**
  * What kind of block the line is: a paragraph, or a heading of one level.
@@ -122,7 +111,13 @@ export function TextStyleMenu({
       <DropdownMenuTrigger
         disabled={unavailable}
         render={
-          <ToolbarButton className={triggerStyles} disabled={unavailable} />
+          // As wide whichever style it names, so the controls after it stay
+          // where they are.
+          <ToolbarButton
+            look="labelled"
+            className="w-36 gap-1 px-3 [&>.lucide]:size-4"
+            disabled={unavailable}
+          />
         }
       >
         <span className="sr-only" lang="en">

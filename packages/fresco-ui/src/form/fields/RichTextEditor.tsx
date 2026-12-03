@@ -124,7 +124,6 @@ import {
   EmojiMenuButton,
   formattingToolbarGroup,
   ToolbarButton,
-  toolbarButtonStyles,
   type ToolbarGroup,
   ToolbarToggleButton,
 } from './richText/EditorToolbar';
@@ -186,6 +185,7 @@ import {
   oneLineContentOf,
   oneLineDocumentOf,
 } from './richText/oneLine';
+import { revealInserted } from './richText/revealInserted';
 import {
   blockKeyDescription,
   DocumentBlocks,
@@ -314,11 +314,8 @@ export type {
   RichTextInsertTools,
   RichTextInsertTrigger,
 } from './richText/insertTools';
-export {
-  ToolbarButton,
-  toolbarButtonStyles,
-  toolbarLabelledButtonStyles,
-} from './richText/EditorToolbar';
+export { ToolbarButton } from './richText/EditorToolbar';
+export type { ToolbarLook } from './richText/EditorToolbar';
 export { insertFieldKeyShortcut } from './richText/sectionBlocks';
 export type {
   RichTextAssetBlockAttributes,
@@ -337,6 +334,7 @@ export {
   BLOCK_FRAME_OFFSET,
   BLOCK_FRAME_WIDTH,
   blockActionProps,
+  blockActionsProps,
   blockBoxProps,
   BlockTab,
 } from './richText/blockFrames';
@@ -2504,11 +2502,12 @@ export default function RichTextEditorField({
 
   // Through the same command as everything else put in at the caret
   // (`insertAtCaret`), which puts it only where it can stand.
-  // Gives back the editor it went into, and that editor's state before it,
-  // or null where it went into none.
+  // Gives back the editor it went into, that editor's state before it, and
+  // whether it replaced a typed trigger (`{` or `:`) rather than coming from
+  // the toolbar; or null where it went into none.
   const insertItem = (
     item: RichTextEmojiMenuItem,
-  ): Readonly<{ into: Editor; before: EditorState }> | null => {
+  ): Readonly<{ into: Editor; before: EditorState; typed: boolean }> | null => {
     // Where the caret is now: the editor picked in may have been replaced
     // by one holding the same document while the menu was open.
     const opened = triggered;
@@ -2542,7 +2541,7 @@ export default function RichTextEditorField({
         )
         .run();
       setCaretReturnsTo(into);
-      return { into, before };
+      return { into, before, typed: true };
     }
     // The field's editor as it is now: the one picked in may have been
     // replaced since, without yet knowing it.
@@ -2561,7 +2560,14 @@ export default function RichTextEditorField({
     const before = into.state;
     into.chain().focus().command(insertAtCaret(item.content)).run();
     setCaretReturnsTo(into);
-    return { into, before };
+    return { into, before, typed: false };
+  };
+  // What the toolbar put in is scrolled to the middle of the page; what
+  // replaced a typed trigger keeps ProseMirror's own scroll.
+  const insertItemFromMenu = (item: RichTextEmojiMenuItem) => {
+    const inserted = insertItem(item);
+    if (inserted !== null && !inserted.typed) revealInserted(inserted.into);
+    return inserted;
   };
   // The commands the consumer is given (`commandsRef`, and the insert tools'
   // `commands`): one object for the field's life, whose commands act through
@@ -2581,7 +2587,7 @@ export default function RichTextEditorField({
     drawnCommands.current = {
       insertInlineValue: (valueId, inserting = {}) => {
         if (!offersInlineValues || isDisabled) return;
-        const inserted = insertItem({
+        const inserted = insertItemFromMenu({
           id: valueId,
           label: valueId,
           content: {
@@ -2627,6 +2633,7 @@ export default function RichTextEditorField({
         recordInsertion(into, before, position);
         // Here and now: the settings that open take focus from it.
         into.view.focus();
+        revealInserted(into, position);
         return elementAt(into, position);
       },
       removeInlineValues: (valueId) => {
@@ -2816,7 +2823,7 @@ export default function RichTextEditorField({
     } catch {
       asked = Selection.atEnd(into.state.doc);
     }
-    into
+    const inserted = into
       .chain()
       .focus()
       .command(({ tr }) => {
@@ -2825,6 +2832,7 @@ export default function RichTextEditorField({
       })
       .command(assetBlockInsertion(assetId))
       .run();
+    if (inserted) revealInserted(into);
   };
   const emojiMenuContents: RichTextEmojiMenu = {
     label: intl.formatMessage(messages.emojiMenu),
@@ -2852,7 +2860,7 @@ export default function RichTextEditorField({
       // Closed by a pick, the menu hands the caret to the text the item went
       // into.
       finalFocus={() => handCaretBack(editor)}
-      onPick={insertItem}
+      onPick={insertItemFromMenu}
     />
   );
   const showHistory = options.history;
@@ -2877,7 +2885,6 @@ export default function RichTextEditorField({
     ? [
         <ToolbarButton
           key="undo"
-          className={toolbarButtonStyles}
           disabled={isDisabled || !historyState?.canUndo}
           lang="en"
           aria-label="Undo"
@@ -2887,7 +2894,6 @@ export default function RichTextEditorField({
         </ToolbarButton>,
         <ToolbarButton
           key="redo"
-          className={toolbarButtonStyles}
           disabled={isDisabled || !historyState?.canRedo}
           lang="en"
           aria-label="Redo"
@@ -2908,7 +2914,11 @@ export default function RichTextEditorField({
     // in that moment would arrive with what was true then.
     if (textStyleUnavailable || !editor.isEditable) return false;
     if (level === undefined) actOn.chain().focus().setParagraph().run();
-    else actOn.chain().focus().setHeading({ level }).run();
+    // A heading made from the toolbar is scrolled to the middle of the page,
+    // as everything the toolbar puts in is (`revealInserted`).
+    else if (actOn.chain().focus().setHeading({ level }).run()) {
+      revealInserted(actOn);
+    }
     return true;
   };
   const textStyleItems = showHeadings
@@ -2927,7 +2937,6 @@ export default function RichTextEditorField({
     options.lists.bullet && (
       <ToolbarToggleButton
         key="bullet"
-        className={toolbarButtonStyles}
         disabled={isDisabled || !available.bulletList}
         value="bullet"
         lang="en"
@@ -2939,7 +2948,6 @@ export default function RichTextEditorField({
     options.lists.ordered && (
       <ToolbarToggleButton
         key="ordered"
-        className={toolbarButtonStyles}
         disabled={isDisabled || !available.orderedList}
         value="ordered"
         lang="en"
@@ -2973,16 +2981,15 @@ export default function RichTextEditorField({
         */}
         <PopoverTrigger asChild disabled={linkUnavailable}>
           <ToolbarButton
-            className={toolbarButtonStyles}
             disabled={linkUnavailable}
             lang="en"
             aria-label={editorState.isLink ? 'Edit link' : 'Add link'}
             // No `aria-pressed`: PopoverTrigger makes this a
             // disclosure, and a disclosure must not also claim to be
             // a toggle. Whether a link is present is already carried
-            // by the accessible name above; `data-pressed` drives the
-            // selected styling without asserting an ARIA state.
-            data-pressed={editorState.isLink ? true : undefined}
+            // by the accessible name above; `selected` gives the
+            // selected look without an ARIA state.
+            selected={editorState.isLink}
             onMouseDown={(event) => {
               event.preventDefault();
               selectLinkForEditing();
@@ -3076,11 +3083,14 @@ export default function RichTextEditorField({
     showThematicBreak && (
       <ToolbarButton
         key="thematicBreak"
-        className={toolbarButtonStyles}
         disabled={isDisabled || !available.rule}
         lang="en"
         aria-label="Thematic break"
-        onClick={() => actOn.chain().focus().setHorizontalRule().run()}
+        onClick={() => {
+          if (actOn.chain().focus().setHorizontalRule().run()) {
+            revealInserted(actOn);
+          }
+        }}
       >
         <Minus />
       </ToolbarButton>
@@ -3095,7 +3105,6 @@ export default function RichTextEditorField({
       : ASSET_BLOCK_BUTTONS.map(({ kind, label, Icon }) => (
           <ToolbarButton
             key={kind}
-            className={toolbarButtonStyles}
             disabled={isDisabled || !available.assetBlock}
             lang="en"
             aria-label={label}
@@ -3154,13 +3163,21 @@ export default function RichTextEditorField({
           value={getActiveListValue()}
           onValueChange={(values: string[]) => {
             const newValue = values[0];
+            // A list made from the toolbar is scrolled to the middle of
+            // the page; one taken away is not.
             if (newValue === 'bullet') {
-              if (!editorState.isBulletList) {
-                actOn.chain().focus().toggleBulletList().run();
+              if (
+                !editorState.isBulletList &&
+                actOn.chain().focus().toggleBulletList().run()
+              ) {
+                revealInserted(actOn);
               }
             } else if (newValue === 'ordered') {
-              if (!editorState.isOrderedList) {
-                actOn.chain().focus().toggleOrderedList().run();
+              if (
+                !editorState.isOrderedList &&
+                actOn.chain().focus().toggleOrderedList().run()
+              ) {
+                revealInserted(actOn);
               }
             } else {
               if (editorState.isBulletList) {

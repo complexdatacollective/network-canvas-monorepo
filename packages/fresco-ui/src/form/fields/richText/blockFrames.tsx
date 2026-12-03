@@ -229,40 +229,30 @@ export const blockBoxProps = (boxed: boolean) =>
  * Where a block's tab stands, so that it never covers a control of its own
  * block or of the block above:
  *
- * - `above`: on the top edge of its frame, at the block's end, outside the
- *   block, so that it covers the block above rather than its own. Right
- *   after a file (a picture's resize corner, a video's controls, an audio
- *   player) it stands inside the block's bottom end corner instead, on the
- *   end of what the block draws last: for a field, the participant's
- *   control, which the editor draws only as a picture of it. The file marks
- *   the block after it (`data-follows-file`), and only the tab of that
- *   block's own view moves, not a tab inside the blocks it contains.
  * - `inside`: inside the top end corner of the block, for a picture or a
  *   video, which have no controls there.
  * - `beside`: beside the block's end, level with its middle, for an audio
  *   player, which is controls from end to end.
  */
-export type BlockTabPlacement = 'above' | 'inside' | 'beside';
+export type BlockTabPlacement = 'inside' | 'beside';
 
 /**
- * The tab of a block with settings, placed as `placement` says. It holds
- * what the block's consumer puts in it (a field's attribute, the settings
- * button, `BlockSettingsButton`, and then the delete button,
- * `BlockDeleteButton`). The first button in it is what Tab from the
- * selected block moves to; the button marked `data-block-action` (the
- * settings button) is what Enter on the selected block presses. Drawn by the block's view while its frame shows,
- * inside the element the frame is drawn round.
- *
- * What starts the tab other than a block's own round button (a field's
- * attribute) keeps clear of its rounded end.
+ * The tab of a file block (a picture, a video, an audio file), placed as
+ * `placement` says. A field draws a row of its own buttons inside its box
+ * instead (`blockActionsProps`). It holds what the block's consumer puts in
+ * it: the settings button (`BlockSettingsButton`) and then the delete button
+ * (`BlockDeleteButton`). The first button in it is what Tab from the selected
+ * block moves to; the button marked `data-block-action` (the settings button)
+ * is what Enter on the selected block presses. Drawn by the block's view
+ * while its frame shows, inside the element the frame is drawn round.
  */
 export function BlockTab({
   selected,
-  placement = 'above',
+  placement,
   children,
 }: Readonly<{
   selected: boolean;
-  placement?: BlockTabPlacement;
+  placement: BlockTabPlacement;
   children: ReactNode;
 }>) {
   return (
@@ -275,14 +265,6 @@ export function BlockTab({
         // z-10), and under the bars of the page the editor is on, which
         // stand at z-20 and above.
         'bg-input elevation-low pointer-events-auto absolute z-15 flex items-center gap-1 rounded-full border-2 p-0.5 select-none',
-        '[&>:first-child:not([data-block-button])]:ms-1.5',
-        // A block's view draws its tab as a child of its own root, which
-        // is the child of the block's line (`[data-node-view-wrapper]`).
-        // No wider than the block, less its inset at both ends, so a long
-        // attribute name is shortened (the pill truncates it) rather than
-        // running past the block's start, where the page may clip it.
-        placement === 'above' &&
-          'inset-e-3.5 bottom-[calc(100%+2px)] max-w-[calc(100%-1.75rem)] [[data-follows-file]>[data-node-view-wrapper]>*>&]:bottom-0',
         // A block being dragged shows only where it would go.
         '[[data-block-lifted]_&]:hidden',
         placement === 'inside' &&
@@ -299,6 +281,25 @@ export function BlockTab({
 
 /** Spread on the button of a block's tab that Enter on the selected block presses. */
 export const blockActionProps = { 'data-block-action': '' } as const;
+
+/**
+ * Spread on the row of a block's own buttons that its view draws inside the
+ * block (a field's attribute, settings and delete buttons), in place of a tab:
+ * Tab from the selected block moves to its first button that is a Tab stop,
+ * and Enter presses its `blockActionProps` button, as they do in a tab.
+ */
+export const blockActionsProps = { 'data-block-actions': '' } as const;
+
+const BLOCK_OWN_FRAME_ATTRIBUTE = 'data-block-own-frame';
+
+/**
+ * Spread on the element a block's view is drawn in (its line) when the block
+ * draws its own selected frame, such as a field's ring: the frame layer then
+ * draws none round it.
+ */
+export const BLOCK_OWN_FRAME_PROPS = {
+  [BLOCK_OWN_FRAME_ATTRIBUTE]: '',
+} as const;
 
 /**
  * How far outside a picture or a video its frame is drawn, in pixels, and
@@ -784,8 +785,12 @@ export function BlockFrameLayer({
     const next: Drawing = {
       // A paragraph or a heading is text, which the caret and the
       // selection already mark: only a block of another kind has a frame.
+      // A block that draws its own frame (a field's ring) is not framed
+      // again.
       selected:
-        selected === undefined || selected.node.isTextblock
+        selected === undefined ||
+        selected.node.isTextblock ||
+        lineOf(selected).hasAttribute(BLOCK_OWN_FRAME_ATTRIBUTE)
           ? null
           : frameOf(selected, origin),
       handle:

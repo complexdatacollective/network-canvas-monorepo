@@ -116,11 +116,15 @@ async function validateAttribute(options: {
   };
 
   const props: Record<string, unknown> = {
-    ...buildFieldValidationProps({
-      type: variable.type,
-      variable: variableId,
-      ...(validation !== undefined ? { validation } : {}),
-    }),
+    ...buildFieldValidationProps(
+      {
+        type: variable.type,
+        variable: variableId,
+        ...(validation !== undefined ? { validation } : {}),
+      },
+      // The protocols here are written in English alone.
+      (text) => text.en ?? '',
+    ),
     // useProtocolForm turns a datetime variable's picker parameters into
     // min/max validators — absolute for DatePicker, anchor-relative for
     // RelativeDatePicker. Those are the only validators that bound a date, so

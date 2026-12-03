@@ -7,7 +7,6 @@ import { useFieldValueFormat } from '@codaco/fresco-ui/form/ContentLocale';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import type {
   FieldValue,
-  ValidationPropsCatalogue,
   ValidFieldComponent,
 } from '@codaco/fresco-ui/form/Field/types';
 import BooleanField from '@codaco/fresco-ui/form/fields/Boolean';
@@ -40,7 +39,10 @@ import {
   useResolveLocalizedString,
 } from '../localization/ProtocolLocalizationProvider';
 import { buildDatePickerBoundProps } from './buildDatePickerBoundProps';
-import { buildFieldValidationProps } from './buildFieldValidationProps';
+import {
+  buildFieldValidationProps,
+  type FieldValidationProps,
+} from './buildFieldValidationProps';
 import { resolveRenderedControl } from './resolveRenderedControl';
 
 const fieldTypeMap: Record<ComponentType, ValidFieldComponent> = {
@@ -116,7 +118,7 @@ type ControlProps = {
   anchor?: string;
   before?: number;
   after?: number;
-} & Partial<ValidationPropsCatalogue>;
+} & FieldValidationProps;
 
 /**
  * The control a protocol field renders, with its parameters and validation
@@ -143,11 +145,14 @@ function useProtocolFieldControl(field: ProtocolFieldDefinition): Readonly<{
   if (field.validation) {
     Object.assign(
       props,
-      buildFieldValidationProps({
-        type: field.type,
-        variable: field.variable,
-        validation: field.validation,
-      }),
+      buildFieldValidationProps(
+        {
+          type: field.type,
+          variable: field.variable,
+          validation: field.validation,
+        },
+        (text) => resolve(text).text,
+      ),
     );
   }
 

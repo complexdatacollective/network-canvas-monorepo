@@ -9,7 +9,6 @@ import {
   type RichTextFieldBlocks,
   type RichTextInsertState,
   ToolbarButton,
-  toolbarLabelledButtonStyles,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import {
   createProtocolObjectId,
@@ -57,22 +56,22 @@ import { fieldTextFor, type FormFieldDraft } from './formDocumentValue.ts';
 
 /**
  * The Field button of the editor's toolbar, which puts in a field without an
- * attribute and opens the attribute list beside the button. Its key is the
- * editor's Mod-Shift-F.
+ * attribute and opens the attribute list from the new field's own pill. Its
+ * key is the editor's Mod-Shift-F.
  */
 function FieldToolbarButton({
   insert,
   onInsert,
 }: Readonly<{
   insert: RichTextInsertState;
-  onInsert: (commands: RichTextCommands, button: HTMLElement) => void;
+  onInsert: (commands: RichTextCommands) => void;
 }>) {
   const intl = useAppIntl();
   return (
     <ToolbarButton
-      className={toolbarLabelledButtonStyles}
+      look="labelled"
       disabled={!insert.canInsertFieldBlocks}
-      onClick={(event) => onInsert(insert.commands, event.currentTarget)}
+      onClick={() => onInsert(insert.commands)}
       // Mod-Shift-F, in the editor, does what the button does.
       aria-keyshortcuts={insertFieldKeyShortcut()}
       data-insert-field=""
@@ -106,6 +105,8 @@ export type FormDocumentStageEditing = Readonly<{
   onFieldStarted: (fieldId: string) => void;
   /** See `FormDocumentStageEnvironment.fieldsIssue`. */
   fieldsIssue?: Readonly<{ fieldId: string; seam: FieldErrorSeam }>;
+  /** See `FormDocumentStageEnvironment.problemFields`. */
+  problemFields?: ReadonlySet<string>;
   /**
    * A field to select as soon as its block is drawn, such as one with a
    * problem in a language that the editor has just switched to.
@@ -163,6 +164,8 @@ type FormDocumentEditorProps = Readonly<{
 
 const TRANSLATION: FormDocumentEditingEnvironment = { kind: 'translation' };
 
+const NO_PROBLEM_FIELDS: ReadonlySet<string> = new Set();
+
 /**
  * The text editor of one language's document of a form, with the form's
  * fields as blocks in it, the Field button, and the attribute list of a new
@@ -204,9 +207,17 @@ export function FormDocumentEditor({
   // The blocks drawn now, so the attribute list can finish the one it was
   // opened for.
   const blocks = useRef(new Map<string, FieldBlockHandle>());
+  // A field just put in whose attribute list opens as soon as its block is
+  // drawn.
+  const pendingPick = useRef<string | null>(null);
   const registerBlock = useCallback(
     (fieldId: string, handle: FieldBlockHandle) => {
       blocks.current.set(fieldId, handle);
+      if (pendingPick.current === fieldId) {
+        pendingPick.current = null;
+        // Once the editor has drawn the rest of the document too.
+        queueMicrotask(() => handle.openPicker());
+      }
       const reveal = latestStage()?.reveal;
       if (reveal?.fieldId === fieldId) {
         // Once the editor has drawn the rest of the document too.
@@ -285,6 +296,7 @@ export function FormDocumentEditor({
   const rules = stage?.rules;
   const writes = stage?.writes;
   const fieldsIssue = stage?.fieldsIssue;
+  const problemFields = stage?.problemFields ?? NO_PROBLEM_FIELDS;
   const editingEnvironment = useMemo(
     (): FormDocumentEditingEnvironment =>
       protocolContext === undefined ||
@@ -300,8 +312,17 @@ export function FormDocumentEditor({
             rules,
             writes,
             fieldsIssue,
+            problemFields,
           },
-    [fieldsIssue, protocolContext, rules, stageId, subject, writes],
+    [
+      fieldsIssue,
+      problemFields,
+      protocolContext,
+      rules,
+      stageId,
+      subject,
+      writes,
+    ],
   );
 
   const environment = useMemo(
@@ -315,6 +336,7 @@ export function FormDocumentEditor({
       editable,
       registerBlock,
       openPicker: setPicker,
+      pickingFor: picker?.fieldId,
       startField,
       showControlRefusal,
       takeField,
@@ -329,6 +351,7 @@ export function FormDocumentEditor({
       interfaceText,
       locale,
       localization,
+      picker?.fieldId,
       registerBlock,
       showControlRefusal,
       site,
@@ -338,19 +361,23 @@ export function FormDocumentEditor({
     ],
   );
 
-  const onInsert: RichTextFieldBlocks['onInsert'] = ({ fieldId, element }) => {
-    if (element === null) return;
+  // The Field button and Mod-Shift-F put in a field without an attribute
+  // (which scrolls it to the middle of the page), and its attribute list
+  // opens from the new block's own "Choose an attribute" pill: at once if
+  // the block is drawn, or else as soon as it is (`registerBlock`).
+  const pickAttributeFor = (fieldId: string) => {
     startField(fieldId);
-    setPicker({ fieldId, anchor: element, origin: 'block' });
+    const handle = blocks.current.get(fieldId);
+    if (handle === undefined) pendingPick.current = fieldId;
+    else handle.openPicker();
   };
-  // The Field button and Mod-Shift-F put in a field without an attribute,
-  // whose attribute list opens beside the button, or beside the new block.
-  const insertField = (into: RichTextCommands, button: HTMLElement) => {
+  const onInsert: RichTextFieldBlocks['onInsert'] = ({ fieldId }) =>
+    pickAttributeFor(fieldId);
+  const insertField = (into: RichTextCommands) => {
     const fieldId = createProtocolObjectId();
     const block = into.insertFieldBlock({ fieldId, variable: '' });
     if (block === null) return;
-    startField(fieldId);
-    setPicker({ fieldId, anchor: button, origin: 'toolbar' });
+    pickAttributeFor(fieldId);
   };
   const fieldInsertTool = (insert: RichTextInsertState) => (
     <FieldToolbarButton insert={insert} onInsert={insertField} />

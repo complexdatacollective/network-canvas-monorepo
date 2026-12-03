@@ -20,12 +20,24 @@ import { cx, type VariantProps } from '../../../utils/cva';
 import type { FieldValueProps, InjectedFieldProps } from '../../Field/types';
 import { useFormFeedback } from '../../FormFeedbackListener';
 import { getInputState } from '../../utils/getInputState';
-import { type SelectOption, selectWrapperVariants } from './shared';
+import {
+  flattenSelectOptions,
+  isSelectOptionGroup,
+  type SelectOption,
+  type SelectOptionGroup,
+  type SelectOptionOrGroup,
+  selectWrapperVariants,
+} from './shared';
 
 type SelectProps = FieldValueProps<string | number> &
   InjectedFieldProps & {
     placeholder?: string;
-    options: SelectOption[];
+    /**
+     * A flat list, or a list of labelled groups (`Select.Group`, each named
+     * by its label and drawn with its icon). Group and option may be mixed
+     * in one list; only one level of nesting is supported.
+     */
+    options: SelectOptionOrGroup[];
     className?: string;
   } & Omit<
     ComponentPropsWithoutRef<typeof Select.Root>,
@@ -78,13 +90,16 @@ function SelectField(props: SelectProps) {
 
   const { onOptionToggle } = useFormFeedback();
   const descriptionId = useId();
+  // Choosing and showing an option are about the options themselves, not
+  // about how they are grouped, so every lookup reads the flattened list.
+  const selectableOptions = flattenSelectOptions(options);
 
   // Base UI calls this only for the person's own choice.
   const handleValueChange = (newValue: unknown) => {
     if (newValue !== null && newValue !== undefined) {
       const isPrimitiveValue =
         typeof newValue === 'string' || typeof newValue === 'number';
-      const selectedOption = options.find(
+      const selectedOption = selectableOptions.find(
         (option) =>
           Object.is(option.value, newValue) ||
           (isPrimitiveValue && String(option.value) === String(newValue)),
@@ -99,7 +114,8 @@ function SelectField(props: SelectProps) {
   // so it is moved over the popups opened before it each time it opens.
   const [listOpen, setListOpen] = useState(rest.defaultOpen ?? false);
   const [portalNode, setPortalNode] = useState<HTMLDivElement | null>(null);
-  useDrawnOnTopWhenOpened(rest.open ?? listOpen, portalNode);
+  const isOpen = rest.open ?? listOpen;
+  useDrawnOnTopWhenOpened(isOpen, portalNode);
 
   // Rendering only: for one render the store can still hold the previous
   // field's value (see the render-tolerance contract on `useField`). Only a
@@ -111,8 +127,99 @@ function SelectField(props: SelectProps) {
 
   // Descriptions wrap within the trigger's width rather than setting the
   // list's width.
-  const hasDescriptions = options.some(
+  const hasDescriptions = selectableOptions.some(
     (option) => option.description !== undefined,
+  );
+
+  const renderOption = (option: SelectOption) => {
+    // Unique within the list, whichever group the option is in.
+    const index = selectableOptions.indexOf(option);
+    const label = presentationalTextValue(option.label);
+    return (
+      <Select.Item
+        key={option.value}
+        value={option.value}
+        // What typing to find an option matches: the label alone, never
+        // text drawn in its preview.
+        label={label}
+        disabled={option.disabled}
+        // A disabled option dims its label alone: its description
+        // says why it cannot be chosen, and stays readable.
+        className={dropdownItemVariants({ disabledDims: 'name' })}
+        {...(option.description !== undefined && {
+          'aria-describedby': `${descriptionId}-${index}`,
+        })}
+      >
+        {option.color !== undefined && <ColorDot color={option.color} />}
+        {/*
+          Drawn only while the list is open: Base UI can mount the list
+          before it opens, and a preview is often a whole control. Hidden
+          from assistive technology and inert, so it is neither part of the
+          option's name nor a stop of its own.
+        */}
+        {isOpen && option.preview !== undefined && (
+          <span
+            aria-hidden
+            inert
+            data-option-preview=""
+            // Dimmed with the label when the option cannot be chosen.
+            data-option-name
+            className="flex shrink-0"
+          >
+            {option.preview}
+          </span>
+        )}
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <Select.ItemText
+            className={cx(
+              'wrap-break-word whitespace-normal',
+              // A label with a description under it is the
+              // option's heading.
+              option.description !== undefined && 'font-heading font-bold',
+            )}
+            data-option-name
+            {...presentationalTextProps(option.label)}
+          >
+            {label}
+          </Select.ItemText>
+          {option.description !== undefined && (
+            <span
+              id={`${descriptionId}-${index}`}
+              // Read as the option's description rather than as
+              // part of its name.
+              aria-hidden
+              className="text-sm whitespace-normal text-current/70"
+            >
+              {option.description}
+            </span>
+          )}
+        </span>
+        <Select.ItemIndicator>
+          <Check className="h-[1.2em] w-[1.2em]" />
+        </Select.ItemIndicator>
+      </Select.Item>
+    );
+  };
+
+  const renderGroup = (group: SelectOptionGroup) => (
+    <Select.Group
+      // Keyed by label: a group carries no value, and its label is what
+      // distinguishes it from its siblings.
+      key={`group:${presentationalTextValue(group.label)}`}
+      className="[&+&]:mt-2"
+    >
+      <Select.GroupLabel className="flex items-center gap-2 px-4 py-1.5 text-sm font-semibold">
+        {group.icon !== undefined && (
+          <span aria-hidden className="flex shrink-0">
+            {group.icon}
+          </span>
+        )}
+        <span {...presentationalTextProps(group.label)}>
+          {presentationalTextValue(group.label)}
+        </span>
+      </Select.GroupLabel>
+      {group.options.map(renderOption)}
+    </Select.Group>
   );
 
   return (
@@ -164,7 +271,7 @@ function SelectField(props: SelectProps) {
                 </span>
               );
             }
-            const option = options.find(
+            const option = selectableOptions.find(
               (opt) =>
                 Object.is(opt.value, currentValue) ||
                 String(opt.value) === String(currentValue),
@@ -211,52 +318,11 @@ function SelectField(props: SelectProps) {
             })}
           >
             <Select.List className="p-1">
-              {options.map((option, index) => (
-                <Select.Item
-                  key={option.value}
-                  value={option.value}
-                  disabled={option.disabled}
-                  // A disabled option dims its label alone: its description
-                  // says why it cannot be chosen, and stays readable.
-                  className={dropdownItemVariants({ disabledDims: 'name' })}
-                  {...(option.description !== undefined && {
-                    'aria-describedby': `${descriptionId}-${index}`,
-                  })}
-                >
-                  {option.color !== undefined && (
-                    <ColorDot color={option.color} />
-                  )}
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <Select.ItemText
-                      className={cx(
-                        'wrap-break-word whitespace-normal',
-                        // A label with a description under it is the
-                        // option's heading.
-                        option.description !== undefined &&
-                          'font-heading font-bold',
-                      )}
-                      data-option-name
-                      {...presentationalTextProps(option.label)}
-                    >
-                      {presentationalTextValue(option.label)}
-                    </Select.ItemText>
-                    {option.description !== undefined && (
-                      <span
-                        id={`${descriptionId}-${index}`}
-                        // Read as the option's description rather than as
-                        // part of its name.
-                        aria-hidden
-                        className="text-sm whitespace-normal text-current/70"
-                      >
-                        {option.description}
-                      </span>
-                    )}
-                  </span>
-                  <Select.ItemIndicator>
-                    <Check className="h-[1.2em] w-[1.2em]" />
-                  </Select.ItemIndicator>
-                </Select.Item>
-              ))}
+              {options.map((option) =>
+                isSelectOptionGroup(option)
+                  ? renderGroup(option)
+                  : renderOption(option),
+              )}
             </Select.List>
           </Select.Popup>
         </Select.Positioner>

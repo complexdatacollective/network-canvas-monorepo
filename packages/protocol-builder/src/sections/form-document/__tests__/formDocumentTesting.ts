@@ -104,13 +104,13 @@ export const selectField = async (
 export const fieldSettings = async () =>
   within(await screen.findByRole('dialog', { name: 'Field settings' }));
 
-/** The settings button in the tab of the field `fieldId`, once it shows. */
+/** The settings button in the actions row of the field `fieldId`. */
 export const settingsButtonOf = (editor: HTMLElement, fieldId: string) =>
   within(blockFor(editor, fieldId)).findByRole('button', {
     name: 'Field settings',
   });
 
-/** The delete button in the tab of the field `fieldId`, once it shows. */
+/** The delete button in the actions row of the field `fieldId`. */
 export const deleteButtonOf = (editor: HTMLElement, fieldId: string) =>
   within(blockFor(editor, fieldId)).findByRole('button', {
     name: 'Delete field',
@@ -119,7 +119,7 @@ export const deleteButtonOf = (editor: HTMLElement, fieldId: string) =>
 /**
  * Opens a field's settings the way the keyboard does: Escape from its
  * question selects the field, and Enter on it presses the settings button in
- * its tab. Selecting a field opens nothing on its own.
+ * its actions row. Selecting a field opens nothing on its own.
  */
 export const openFieldSettings = async (
   harness: Harness,

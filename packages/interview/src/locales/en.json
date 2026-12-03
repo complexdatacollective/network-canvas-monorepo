@@ -131,6 +131,10 @@
     "defaultMessage": "{hasLabel, select, true {Your answer must be different from your answer to ''{label}''.} other {Your answer must be different from your earlier answer.}}",
     "description": "Error and hint for a must-differ comparison. hasLabel says whether the other question has a visible label; label is that label."
   },
+  "interview.interfaceText.validation.email": {
+    "defaultMessage": "Enter a valid email address.",
+    "description": "Error and hint shown when the answer to a question must be an email address."
+  },
   "interview.interfaceText.validation.greaterThan": {
     "defaultMessage": "{hasLabel, select, true {Your answer must be greater than your answer to ''{label}''.} other {Your answer must be greater than your earlier answer.}}",
     "description": "Error and hint for a must-be-greater comparison. hasLabel says whether the other question has a visible label; label is that label."

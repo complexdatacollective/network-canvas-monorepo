@@ -559,7 +559,8 @@ describe('findColumnMappingProblems', () => {
     expect(messages(result)).toEqual([
       {
         path: `stages.${rosterIndex}.searchOptions.matchProperties.0`,
-        message: 'The attribute "nope" does not exist in the codebook',
+        message:
+          'This setting uses an attribute that is not in the codebook. Choose another attribute.',
       },
     ]);
   });

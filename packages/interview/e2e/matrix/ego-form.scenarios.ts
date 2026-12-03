@@ -590,11 +590,7 @@ export const egoFormScenarios: InterfaceScenarios = {
 
     {
       id: 'required-validation-and-pulse',
-      covers: [
-        'validation.required',
-        'ready-for-next-pulse',
-        'validation.requiredAcceptsNull',
-      ],
+      covers: ['validation.required', 'ready-for-next-pulse'],
       build: () => {
         const synth = new SyntheticInterview();
         const stage = synth.addStage('EgoForm', {});
@@ -661,10 +657,6 @@ export const egoFormScenarios: InterfaceScenarios = {
           requiredNameVarId,
           'Ada',
         );
-
-        // `validation.requiredAcceptsNull` is declared but consumed nowhere
-        // (validation.ts:7) — there is no schema key to attach it to a
-        // variable, so it can only be documented, not exercised.
       },
     },
 

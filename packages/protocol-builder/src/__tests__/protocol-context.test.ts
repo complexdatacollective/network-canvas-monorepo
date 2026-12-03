@@ -274,7 +274,7 @@ describe('protocolContextFromSections', () => {
         sectionId: stageSectionId,
         path: ['panels', 0, 'filter', 'rules', 0, 'type'],
         message:
-          'External-data panel filters cannot use edge rules; rules must target node attributes.',
+          'A panel that lists the rows of a data file cannot filter them by their edges. Use rules about node attributes.',
       },
     ]);
     expect(context.orderedStages.map(({ id }) => id)).toEqual([SECOND_STAGE]);

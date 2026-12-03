@@ -2543,7 +2543,7 @@ describe('findValidationContradictions — fourteenth-wave Finding 1: anchorless
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((candidate) =>
-        candidate.message.includes('pin both to the same value'),
+        candidate.message.includes('their allowed ranges force the same value'),
       );
       expect(issue?.path).toEqual([
         testVariableId('a'),
@@ -2814,9 +2814,7 @@ describe('record schema conformance — contradiction refinement', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((candidate) =>
-        candidate.message.includes(
-          'minValue (10) is greater than maxValue (2)',
-        ),
+        candidate.message.includes('leave no permitted answer'),
       );
       expect(issue?.path).toEqual([
         testVariableId('a'),
@@ -2846,7 +2844,7 @@ describe('record schema conformance — contradiction refinement', () => {
         path: `${testVariableId('a')}.validation.greaterThanVariable`,
         code: 'custom',
         message:
-          'Attributes "start", "end" form an impossible comparison cycle',
+          'The comparisons for start and end form a cycle that no values can satisfy. Change a comparison to break the cycle.',
       },
     ]);
   });
@@ -2931,7 +2929,7 @@ describe('R1 — absolute floors on count-valued rules', () => {
         path: `${testVariableId('first_name')}.validation.maxLength`,
         code: 'custom',
         message:
-          'Attribute "first_name": required answers cannot satisfy maxLength (0)',
+          'The minimum and maximum rules for first_name leave no permitted answer. Adjust the bounds or the required-answer rule.',
       },
     ]);
     expect(
@@ -2979,7 +2977,7 @@ describe('R1 — absolute floors on count-valued rules', () => {
         path: `${testVariableId('colors')}.validation.maxSelected`,
         code: 'custom',
         message:
-          'Attribute "colors": required answers cannot satisfy maxSelected (0)',
+          'The minimum and maximum rules for colors leave no permitted answer. Adjust the bounds or the required-answer rule.',
       },
     ]);
     expect(
@@ -3055,7 +3053,9 @@ describe('R2 — reference target type must equal the source type', () => {
     if (!result.success) {
       expect(
         result.error.issues.some((issue) =>
-          issue.message.includes('must reference another text attribute'),
+          issue.message.includes(
+            'An attribute can only be compared with another attribute of the same type.',
+          ),
         ),
       ).toBe(true);
     }
@@ -3103,7 +3103,7 @@ describe('DatePicker parameters refinement', () => {
         path: 'parameters.min',
         code: 'custom',
         message:
-          'DatePicker "min" must be a valid YYYY date matching the picker\'s resolution',
+          'The earliest date must be a real date, written as YYYY to match the date resolution.',
       },
     ]);
   });
@@ -3118,7 +3118,7 @@ describe('DatePicker parameters refinement', () => {
         path: 'parameters.min',
         code: 'custom',
         message:
-          'DatePicker "min" must be a valid YYYY-MM-DD date matching the picker\'s resolution',
+          'The earliest date must be a real date, written as YYYY-MM-DD to match the date resolution.',
       },
     ]);
   });
@@ -3131,7 +3131,7 @@ describe('DatePicker parameters refinement', () => {
         path: 'parameters.min',
         code: 'custom',
         message:
-          'DatePicker "min" must be a valid YYYY-MM-DD date matching the picker\'s resolution',
+          'The earliest date must be a real date, written as YYYY-MM-DD to match the date resolution.',
       },
     ]);
     expect(
@@ -3143,7 +3143,7 @@ describe('DatePicker parameters refinement', () => {
         path: 'parameters.max',
         code: 'custom',
         message:
-          'DatePicker "max" must be a valid YYYY-MM date matching the picker\'s resolution',
+          'The latest date must be a real date, written as YYYY-MM to match the date resolution.',
       },
     ]);
   });
@@ -3156,7 +3156,9 @@ describe('DatePicker parameters refinement', () => {
     if (!result.success) {
       expect(
         result.error.issues.some((issue) =>
-          issue.message.includes('"min" must not be after "max"'),
+          issue.message.includes(
+            'The earliest date must not be after the latest date.',
+          ),
         ),
       ).toBe(true);
     }
@@ -3194,7 +3196,7 @@ describe('DatePicker parameters refinement', () => {
         path: 'parameters.min',
         code: 'custom',
         message:
-          'DatePicker "min" must be a valid YYYY-MM-DD date matching the picker\'s resolution',
+          'The earliest date must be a real date, written as YYYY-MM-DD to match the date resolution.',
       },
     ]);
   });
@@ -3212,7 +3214,7 @@ describe('DatePicker parameters refinement', () => {
     if (!result.success) {
       expect(
         result.error.issues.some((issue) =>
-          issue.message.includes('must use a four-digit year of 1000 or later'),
+          issue.message.includes('must be in the year 1000 or later'),
         ),
       ).toBe(true);
     }
@@ -3230,7 +3232,7 @@ describe('DatePicker parameters refinement', () => {
           path: 'parameters.max',
           code: 'custom',
           message:
-            'DatePicker "max" must use a four-digit year of 1000 or later at year/month resolution',
+            'When the date resolution is a month or a year, the latest date must be in the year 1000 or later.',
         },
       ]);
     },
@@ -3255,7 +3257,7 @@ describe('DatePicker parameters refinement', () => {
     if (!result.success) {
       expect(
         result.error.issues.some((issue) =>
-          issue.message.includes('native date input starts at year 0001'),
+          issue.message.includes('the date picker cannot show an earlier year'),
         ),
       ).toBe(true);
     }
@@ -4826,7 +4828,7 @@ describe('findValidationContradictions — Twenty-first-wave Finding 1: componen
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((candidate) =>
-        candidate.message.includes('must differ but their rules pin both'),
+        candidate.message.includes('their allowed ranges force the same value'),
       );
       expect(issue).toBeDefined();
       // Anchored at the NetworkComposer field, not the codebook variable —
@@ -4880,7 +4882,7 @@ describe('findValidationContradictions — Twenty-first-wave Finding 1: componen
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((candidate) =>
-        candidate.message.includes('must differ but their rules pin both'),
+        candidate.message.includes('their allowed ranges force the same value'),
       );
       expect(issue).toBeDefined();
       expect(issue?.path.slice(0, 2)).toEqual(['stages', 0]);
@@ -4981,7 +4983,7 @@ describe('findValidationContradictions — Twenty-first-wave Finding 1: componen
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((candidate) =>
-        candidate.message.includes('pinned values and differentFrom rules'),
+        candidate.message.includes('Change a fixed value or a comparison'),
       );
       expect(issue).toBeDefined();
       expect(issue?.path.slice(0, 2)).toEqual(['stages', 0]);
@@ -8987,7 +8989,9 @@ describe("findValidationContradictions — Thirty-third wave: scalar chains resp
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((candidate) =>
-        candidate.message.includes('comparison chain'),
+        candidate.message.includes(
+          'cannot be satisfied within their allowed ranges',
+        ),
       );
       expect(issue).toBeDefined();
     }

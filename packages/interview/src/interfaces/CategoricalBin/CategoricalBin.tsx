@@ -456,7 +456,10 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
         otherVariable,
       );
       const otherValidationProps = otherValidationMetadata
-        ? validationPropsFor(otherValidationMetadata)
+        ? validationPropsFor(
+            otherValidationMetadata,
+            (text) => resolve(text).text,
+          )
         : {};
 
       // The question is about the node just dropped, so it can name it as

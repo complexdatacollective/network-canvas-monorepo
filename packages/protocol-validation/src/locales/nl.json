@@ -119,7 +119,6 @@
   "protocolValidation.rule.minValue": "Minimale waarde",
   "protocolValidation.rule.parameters": "Instellingen voor het invoerelement",
   "protocolValidation.rule.required": "Verplicht antwoord",
-  "protocolValidation.rule.requiredAcceptsNull": "Expliciet ontbrekende antwoorden toestaan",
   "protocolValidation.rule.sameAs": "Gelijk aan een ander attribuut",
   "protocolValidation.rule.unique": "Unieke waarde",
   "protocolValidation.migrationNotes.schema9.nonBlankText": "Op verschillende plaatsen waar lege tekst, of tekst die alleen uit spaties bestond, was toegestaan, is nu tekst verplicht:"

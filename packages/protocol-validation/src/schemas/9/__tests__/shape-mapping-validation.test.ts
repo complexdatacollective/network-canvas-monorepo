@@ -197,7 +197,7 @@ describe('Shape Mapping Validation', () => {
       {
         path: `codebook.node.${testTypeId('person')}.shape.dynamic.map`,
         code: 'custom',
-        message: 'Discrete shape mapping values must be unique',
+        message: 'Each value can have only one shape.',
       },
     ]);
   });
@@ -222,7 +222,7 @@ describe('Shape Mapping Validation', () => {
         path: `codebook.node.${testTypeId('person')}.shape.dynamic.thresholds`,
         code: 'custom',
         message:
-          'Breakpoint thresholds must be sorted ascending with no duplicates',
+          'The ranges of values for shapes must start at different values, in order from the smallest.',
       },
     ]);
   });

@@ -22,7 +22,7 @@ function Block({ select }: Readonly<{ select: () => void }>) {
         className="bg-surface-1 relative h-40 w-96 rounded-sm"
         {...blockBoxProps(true)}
       >
-        <BlockTab selected>
+        <BlockTab selected placement="inside">
           <BlockSettingsPopover
             name="Image settings"
             open={open}
@@ -103,7 +103,7 @@ function BlockWithSection({ select }: Readonly<{ select: () => void }>) {
         className="bg-surface-1 relative ms-10 h-40 w-72 rounded-sm"
         {...blockBoxProps(true)}
       >
-        <BlockTab selected>
+        <BlockTab selected placement="inside">
           <BlockSettingsPopover
             name="Field settings"
             open={open}
@@ -187,7 +187,7 @@ function BlockWithLongSettings({ select }: Readonly<{ select: () => void }>) {
         className="bg-surface-1 relative ms-10 h-24 w-72 rounded-sm"
         {...blockBoxProps(true)}
       >
-        <BlockTab selected>
+        <BlockTab selected placement="inside">
           <BlockSettingsPopover
             name="Field settings"
             open={open}
@@ -246,5 +246,76 @@ export const OpenedFromTheirStart: Story = {
     const shown = viewport.getBoundingClientRect();
     await expect(firstLine.top).toBeGreaterThanOrEqual(shown.top);
     await expect(firstLine.bottom).toBeLessThanOrEqual(shown.bottom);
+  },
+};
+
+/**
+ * A block whose settings open from something other than the settings
+ * button: here the control drawn in a field, which opens the settings of
+ * that control.
+ */
+function BlockWithOwnTrigger({ select }: Readonly<{ select: () => void }>) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="p-16">
+      <div
+        className="bg-surface-1 relative w-96 rounded-sm p-4"
+        {...blockBoxProps(true)}
+      >
+        <p className="mb-2">What is your name?</p>
+        <BlockSettingsPopover
+          name="Input control"
+          open={open}
+          onOpenChange={setOpen}
+          select={select}
+          trigger={
+            <button
+              type="button"
+              className="focusable border-outline flex h-10 w-full cursor-pointer items-center rounded-sm border px-3 text-start text-current/70 hover:bg-current/5"
+            >
+              Text Input
+            </button>
+          }
+        >
+          <label className="flex flex-col gap-1">
+            Placeholder
+            <input className="text-own-direction rounded border px-2" />
+          </label>
+        </BlockSettingsPopover>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Opened from the block's own trigger, which takes the place of the
+ * settings button: pressing it selects the block and opens the settings
+ * beside it, with focus at their first control; Escape closes them and
+ * gives focus back to the trigger.
+ */
+export const OpenedFromATriggerOfTheirOwn: Story = {
+  render: (args) => <BlockWithOwnTrigger {...args} />,
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await expect(
+      canvas.queryByRole('button', { name: 'Input control' }),
+    ).toBeNull();
+    const trigger = canvas.getByRole('button', { name: 'Text Input' });
+    await expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+
+    await userEvent.click(trigger);
+    const settings = await page.findByRole('dialog', {
+      name: 'Input control',
+    });
+    await expect(args.select).toHaveBeenCalled();
+    await waitFor(() =>
+      expect(within(settings).getByRole('textbox')).toHaveFocus(),
+    );
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(trigger).toHaveFocus());
   },
 };

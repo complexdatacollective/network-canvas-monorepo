@@ -1,34 +1,62 @@
-import { useId, type KeyboardEvent } from 'react';
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useId,
+} from 'react';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppIntl } from '@codaco/app-i18n/react';
 import {
   fieldDescribedBy,
   fieldElementIds,
 } from '@codaco/fresco-ui/form/Field/fieldElements';
 import FieldErrors from '@codaco/fresco-ui/form/FieldErrors';
+import Checkbox from '@codaco/fresco-ui/form/fields/Checkbox';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
-import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import Hint from '@codaco/fresco-ui/form/Hint';
+import {
+  controlLabelVariants,
+  groupOptionVariants,
+} from '@codaco/fresco-ui/styles/controlVariants';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
-import { MULTI_SELECT_RULE_CLASSES } from '../../form/arrayFields/MultiSelect.tsx';
-import {
-  isValidationWithListValue,
-  isValidationWithNumberValue,
-} from '../variableValidation.ts';
+import VariablePickerField, {
+  type VariablePickerOption,
+} from '../../fields/VariablePickerField.tsx';
+import { dateBoundControl } from '../components/VariableParameterFields.tsx';
+import type { DateResolution } from '../variableParameters.ts';
 
-const messages = defineMessages({
-  selectTarget: {
-    id: 'protocolBuilder.variableValidation.selectTarget',
-    defaultMessage: 'Select an attribute',
-    description:
-      'The unchosen entry of the control naming which other attribute a comparison rule judges this one against.',
-  },
-});
-
-export type TargetOption = Readonly<{ label: string; value: string }>;
+/**
+ * What a rule takes as its value, drawn at the end of its row.
+ *
+ * Always drawn, so the row does not move when its box is checked: disabled
+ * and empty while the rule is off.
+ */
+export type RuleValueControl =
+  | Readonly<{
+      kind: 'number';
+      text: string;
+      /** Whether the number may be a decimal (a value, not a count). */
+      decimal: boolean;
+      onTextChange(text: string): void;
+      /** Settles a value that a stepper has just written. */
+      onCommit(text: string): void;
+      /** Settles the typed value once the researcher has left the box. */
+      onExit(text: string): void;
+    }>
+  | Readonly<{
+      kind: 'attribute';
+      value: string;
+      options: readonly VariablePickerOption[];
+      onChange(value: string): void;
+      onExit(): void;
+    }>
+  | Readonly<{
+      kind: 'date';
+      resolution: DateResolution;
+      value: string;
+      onChange(value: string | undefined): void;
+      onExit(): void;
+    }>;
 
 export type ValidationRuleProps = Readonly<{
   ruleKey: string;
@@ -36,60 +64,66 @@ export type ValidationRuleProps = Readonly<{
   isOn: boolean;
   /** Whether the rule cannot be switched on at all, with `hint` saying why. */
   isUnavailable?: boolean;
+  /** Whether nothing on the row can be changed. */
+  readOnly?: boolean;
   hint?: string;
-  text: string;
   issues: readonly string[];
-  targetOptions?: readonly TargetOption[];
+  /** What the rule takes as its value, if it takes one at the end of the row. */
+  control?: RuleValueControl;
   onToggle(ruleKey: string, nextState: boolean): void;
-  onTextChange(ruleKey: string, text: string): void;
-  onCommit(ruleKey: string, text: string): void;
-  onValueExit(ruleKey: string, text: string): void;
-  /** What else describes the rule, such as a note under its group's heading. */
+  /** What else describes the rule, such as a sentence shared by several rows. */
   describedBy?: string;
+  /**
+   * What the rule asks for under its row while it is on, for a rule whose
+   * value does not fit at the end of one line (a text pattern).
+   */
+  children?: ReactNode;
 }>;
 
-// Rows are spaced by their own margin, in a list or in two columns; the
-// list takes it away under its last row.
-const ROW_BASE =
-  'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded px-3 py-1.5 whitespace-normal transition-colors duration-300 ease-in-out';
-const ROW_ON = cx(MULTI_SELECT_RULE_CLASSES, ROW_BASE);
+/** Focus leaving the whole value control, not moving inside it. */
+const leftControl =
+  (onExit: () => void) => (event: FocusEvent<HTMLDivElement>) => {
+    if (
+      event.relatedTarget instanceof Node &&
+      event.currentTarget.contains(event.relatedTarget)
+    ) {
+      return;
+    }
+    onExit();
+  };
 
 /**
- * One validation rule: a switch, whatever value the rule takes, and what is
- * wrong with it.
+ * One validation rule: a checkbox and the rule's name, whatever value the rule
+ * takes at the end of the row, and what is wrong with it under the row.
  *
- * Architect's row (`components/Validations/ValidationRule.tsx`) as it stood,
- * connected to this package's controlled rule map rather than to a Redux form.
- * The switch carries the rule's ON state, the number box holds typing until
- * the researcher leaves it, and the comparison control offers only targets the
- * rule could actually be satisfied against.
+ * Laid out as an option of fresco-ui's `CheckboxGroup` is (one `<label>` with
+ * the checkbox and the name), with the value control a sibling of the label
+ * rather than inside it, so a label never contains two controls. Rows are
+ * spaced by their own margin, never by a gap on the list around them.
  */
 export default function ValidationRule({
   ruleKey,
   label,
   isOn,
   isUnavailable = false,
+  readOnly = false,
   hint,
-  text,
   issues,
-  targetOptions,
+  control,
   onToggle,
-  onTextChange,
-  onCommit,
-  onValueExit,
   describedBy: describedByAlso,
+  children,
 }: ValidationRuleProps) {
-  const intl = useAppIntl();
   const rowId = useId();
   // This row is not a BaseField, but it names the same elements around its
   // controls, so it takes both the IDs and the reference list from fresco-ui's
   // one owner of them rather than assembling `${rowId}-…` itself. `required`
   // is omitted because the row renders no such marker.
   const ids = fieldElementIds(rowId);
+  const checkboxId = `${rowId}-rule`;
 
   const hasIssues = issues.length > 0;
-  const takesNumber = isValidationWithNumberValue(ruleKey);
-  const takesTarget = isValidationWithListValue(ruleKey);
+  const valueDisabled = !isOn || isUnavailable;
 
   const describedBy =
     [
@@ -100,96 +134,150 @@ export default function ValidationRule({
       .join(' ') || undefined;
 
   const handleValueKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== 'Enter') return;
+    if (event.key !== 'Enter' || control?.kind !== 'number') return;
     // Never the enclosing form's submit: this box is a rule about an
     // attribute, and Enter in it means "I have finished typing this number".
     event.preventDefault();
-    onValueExit(ruleKey, text);
+    control.onExit(control.text);
   };
 
-  return (
-    <div className={cx(isOn ? ROW_ON : ROW_BASE, 'mb-2')}>
-      <div className="flex flex-1 items-center gap-3">
-        <ToggleField
-          name={`validation-${ruleKey}`}
-          value={isOn}
-          readOnly={isUnavailable}
-          aria-disabled={isUnavailable || undefined}
-          aria-labelledby={ids.label}
+  const valueControl = (() => {
+    if (control === undefined) return null;
+    if (control.kind === 'number') {
+      return (
+        <InputField
+          name={`validation-value-${ruleKey}`}
+          size="sm"
+          className="w-36"
+          aria-label={label}
+          aria-invalid={(isOn && hasIssues) || undefined}
           aria-describedby={describedBy}
-          onChange={(nextState) => {
-            if (isUnavailable) return;
-            onToggle(ruleKey, nextState === true);
+          disabled={valueDisabled}
+          readOnly={readOnly}
+          value={isOn ? control.text : ''}
+          onChange={(value: string | undefined) =>
+            control.onTextChange(value ?? '')
+          }
+          onBlur={() => control.onExit(control.text)}
+          // A step always settles a complete number, and clicking a stepper
+          // button moves focus out of the box — so the blur that follows
+          // carries the value from BEFORE the step.
+          onStep={(value: string) => control.onCommit(value)}
+          stepperLabels={{
+            increase: `Increase ${label}`,
+            decrease: `Decrease ${label}`,
           }}
+          onKeyDown={handleValueKeyDown}
+          type="number"
+          // A count is a whole number; a value bound may be a decimal, which
+          // the box takes as typed (the steppers still move it by one).
+          step={1}
+          {...(control.decimal ? { inputMode: 'decimal' as const } : {})}
         />
-        <span id={ids.label}>{label}</span>
+      );
+    }
+    if (control.kind === 'attribute') {
+      return (
+        <div className="w-64" onBlur={leftControl(control.onExit)}>
+          <VariablePickerField
+            name={`validation-value-${ruleKey}`}
+            options={control.options}
+            {...(isOn && control.value !== '' ? { value: control.value } : {})}
+            onChange={(next) => control.onChange(next ?? '')}
+            disabled={valueDisabled}
+            readOnly={readOnly}
+            aria-labelledby={ids.label}
+            aria-invalid={(isOn && hasIssues) || undefined}
+            {...(describedBy === undefined
+              ? {}
+              : { 'aria-describedby': describedBy })}
+          />
+        </div>
+      );
+    }
+    const { component: DateControl, ...dateProps } = dateBoundControl(
+      control.resolution,
+    );
+    return (
+      <div className="w-48" onBlur={leftControl(control.onExit)}>
+        <DateControl
+          {...dateProps}
+          name={`validation-value-${ruleKey}`}
+          id={`${rowId}-date`}
+          size="sm"
+          value={isOn ? control.value : ''}
+          onChange={(next: unknown) =>
+            control.onChange(
+              typeof next === 'string' && next !== '' ? next : undefined,
+            )
+          }
+          disabled={valueDisabled}
+          // The coarse bound has no disabled state of its own.
+          readOnly={readOnly || valueDisabled}
+          aria-labelledby={ids.label}
+          aria-invalid={(isOn && hasIssues) || undefined}
+          aria-describedby={describedBy}
+        />
       </div>
+    );
+  })();
 
-      {/* Under the rule's name, as wide as its column. */}
-      {isOn && takesNumber && (
-        <div className="w-full basis-full">
-          <InputField
-            name={`validation-value-${ruleKey}`}
-            className="w-full"
-            aria-label={label}
-            aria-invalid={hasIssues || undefined}
-            aria-describedby={describedBy}
-            value={text}
-            onChange={(value: string | undefined) =>
-              onTextChange(ruleKey, value ?? '')
-            }
-            onBlur={() => onValueExit(ruleKey, text)}
-            // A step always settles a complete number, and clicking a stepper
-            // button moves focus out of the box — so the blur that follows
-            // carries the value from BEFORE the step.
-            onStep={(value: string) => onCommit(ruleKey, value)}
-            stepperLabels={{
-              increase: `Increase ${label}`,
-              decrease: `Decrease ${label}`,
-            }}
-            onKeyDown={handleValueKeyDown}
-            type="number"
-            step={1}
-          />
-        </div>
-      )}
-
-      {isOn && takesTarget && (
-        <div className="w-72">
-          <NativeSelectField
-            options={[...(targetOptions ?? [])]}
-            name={`validation-value-${ruleKey}`}
-            aria-label={label}
-            aria-invalid={hasIssues || undefined}
-            aria-describedby={describedBy}
-            value={text === '' ? undefined : text}
-            onChange={(value) => {
-              const next = typeof value === 'string' ? value : '';
-              onTextChange(ruleKey, next);
-              onCommit(ruleKey, next);
-            }}
-            onBlur={() => onValueExit(ruleKey, text)}
-            placeholder={intl.formatMessage(messages.selectTarget)}
-          />
-        </div>
-      )}
-
-      {hint !== undefined && (
-        <div
+  return (
+    <div className="mb-0.5 min-w-0 last:mb-0" data-validation-rule={ruleKey}>
+      <div className="flex min-h-10 min-w-0 flex-wrap items-center">
+        <label
+          htmlFor={checkboxId}
           className={cx(
-            'w-full max-w-full min-w-0 basis-full wrap-break-word whitespace-normal',
-            // A hint is set at 70% of the text colour, which on the filled row
-            // of a rule that is on is 3.4:1 against the fill. Full strength
-            // is 5.2:1.
-            isOn && '[&>div]:text-current',
+            groupOptionVariants({
+              disabled: isUnavailable,
+              readOnly,
+            }),
+            'me-4 min-w-0 py-1.5',
           )}
         >
+          <Checkbox
+            id={checkboxId}
+            name={`validation-${ruleKey}`}
+            checked={isOn}
+            readOnly={readOnly || isUnavailable}
+            aria-readonly={readOnly || undefined}
+            aria-disabled={isUnavailable || undefined}
+            aria-labelledby={ids.label}
+            aria-describedby={describedBy}
+            onCheckedChange={(checked) => {
+              if (isUnavailable || readOnly) return;
+              onToggle(ruleKey, checked);
+            }}
+          />
+          <span
+            id={ids.label}
+            className={cx(
+              controlLabelVariants(),
+              'cursor-[inherit]',
+              isUnavailable && 'opacity-50',
+            )}
+          >
+            {label}
+          </span>
+        </label>
+        {valueControl !== null && (
+          <div className="ms-auto shrink-0">{valueControl}</div>
+        )}
+      </div>
+
+      {/* Under the rule's name, past the checkbox. */}
+      {hint !== undefined && (
+        <div className="ps-8 wrap-break-word whitespace-normal">
           <Hint id={ids.hint}>{hint}</Hint>
         </div>
       )}
 
+      {isOn && children !== undefined && (
+        <div className="ps-8 pt-2">{children}</div>
+      )}
+
       {hasIssues && (
-        <div className="mt-2 w-full max-w-full min-w-0 basis-full wrap-break-word whitespace-normal">
+        <div className="mt-2 w-full max-w-full min-w-0 wrap-break-word whitespace-normal">
           <FieldErrors id={ids.error} errors={[...issues]} show variant="box" />
         </div>
       )}

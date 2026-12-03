@@ -118,7 +118,7 @@ describe('Sociogram edges.create + highlight.allowHighlighting (#673)', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((i) =>
-        i.message.includes('highlight.variable is required'),
+        i.message.includes('needs an attribute to store the highlight in'),
       );
       expect(issue).toBeDefined();
     }
@@ -139,7 +139,7 @@ describe('Sociogram edges.create + highlight.allowHighlighting (#673)', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((i) =>
-        i.message.includes('edges must set create'),
+        i.message.includes('must create edges, show edges, or both'),
       );
       expect(issue).toBeDefined();
     }
@@ -160,7 +160,7 @@ describe('Sociogram edges.create + highlight.allowHighlighting (#673)', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((i) =>
-        i.message.includes('edges must set create'),
+        i.message.includes('must create edges, show edges, or both'),
       );
       expect(issue).toBeDefined();
     }
@@ -417,8 +417,7 @@ describe('Narrative preset label non-empty', () => {
       {
         path: 'background.concentricCircles',
         code: 'custom',
-        message:
-          'concentricCircles cannot be set when background has an image.',
+        message: 'A background with an image cannot also have circles.',
       },
     ]);
   });

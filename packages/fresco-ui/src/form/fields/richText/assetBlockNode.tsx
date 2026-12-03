@@ -5,7 +5,6 @@ import {
   mergeAttributes,
   Node as TiptapNode,
 } from '@tiptap/core';
-import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import {
@@ -267,29 +266,6 @@ const isAssetBlock = (node: unknown): boolean =>
   node.type !== null &&
   'name' in node.type &&
   node.type.name === ASSET_BLOCK_NODE;
-
-/** Marks each block that comes right after a file among its siblings. */
-const followingFiles = (doc: ProseMirrorNode): DecorationSet => {
-  const marked: Decoration[] = [];
-  const markIn = (parent: ProseMirrorNode, start: number) => {
-    let afterFile = false;
-    parent.forEach((child, offset) => {
-      const at = start + offset;
-      if (afterFile) {
-        marked.push(
-          Decoration.node(at, at + child.nodeSize, {
-            'data-follows-file': '',
-          }),
-        );
-      }
-      afterFile = isAssetBlock(child);
-      // Only blocks hold blocks: text holds none.
-      if (!child.isTextblock && !child.isLeaf) markIn(child, at + 1);
-    });
-  };
-  markIn(doc, 0);
-  return DecorationSet.create(doc, marked);
-};
 
 // Marks a block that a selection of text runs across (see the plugin below).
 const IN_SELECTED_TEXT = { inSelectedText: true } as const;
@@ -766,22 +742,6 @@ export const AssetBlockNode = TiptapNode.create({
               return false;
             });
             return DecorationSet.create(doc, marked);
-          },
-        },
-      }),
-      new Plugin<DecorationSet>({
-        key: new PluginKey('assetBlockFollowed'),
-        // The block right after a file is marked, so that what it draws
-        // over its own top edge (its tab, `BlockTab`) stays off the file's
-        // controls. Kept up only as the document changes.
-        state: {
-          init: (_config, { doc }) => followingFiles(doc),
-          apply: (tr, marked) =>
-            tr.docChanged ? followingFiles(tr.doc) : marked,
-        },
-        props: {
-          decorations(state) {
-            return this.getState(state);
           },
         },
       }),

@@ -321,6 +321,10 @@ export const VALIDATION_INTERFACE_TEXT = {
     }),
     wording: 'interview.interfaceText.validation.maxLength',
   },
+  email: {
+    ids: ['frescoUi.validation.emailError', 'frescoUi.validation.emailHint'],
+    wording: 'interview.interfaceText.validation.email',
+  },
   minValue: {
     ids: ['frescoUi.validation.minValueError'],
     contextualValues: contextualBinding({

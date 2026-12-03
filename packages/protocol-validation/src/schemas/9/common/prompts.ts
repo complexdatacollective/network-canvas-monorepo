@@ -105,7 +105,7 @@ const sociogramHighlightSchema = z
       ctx.addIssue({
         code: 'custom' as const,
         message:
-          'highlight.variable is required when allowHighlighting is enabled.',
+          'A prompt that lets the participant highlight nodes needs an attribute to store the highlight in.',
         path: ['variable'],
       });
     }
@@ -144,7 +144,7 @@ export const sociogramPromptSchema = promptSchema
       ctx.addIssue({
         code: 'custom' as const,
         message:
-          'edges must set create and/or a non-empty display; an empty edges object has no effect.',
+          'A prompt with edge settings must create edges, show edges, or both.',
         path: ['edges'],
       });
     }
@@ -244,7 +244,8 @@ export const categoricalBinPromptSchema = promptSchema
     if (prompt.otherVariable === '') {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'otherVariable must name an attribute.',
+        message:
+          'The bin for other answers must store its answers in an attribute.',
         path: ['otherVariable'],
       });
       return;
@@ -254,14 +255,15 @@ export const categoricalBinPromptSchema = promptSchema
     if (prompt.otherVariable && !prompt.otherVariablePrompt) {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'otherVariablePrompt is required when otherVariable is set.',
+        message:
+          'The bin for other answers needs a question to ask the participant.',
         path: ['otherVariablePrompt'],
       });
     }
     if (prompt.otherVariable && !prompt.otherOptionLabel) {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'otherOptionLabel is required when otherVariable is set.',
+        message: 'The bin for other answers needs a label.',
         path: ['otherOptionLabel'],
       });
     }
@@ -270,14 +272,16 @@ export const categoricalBinPromptSchema = promptSchema
     if (!prompt.otherVariable && prompt.otherOptionLabel !== undefined) {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'otherOptionLabel requires otherVariable to be set.',
+        message:
+          'A prompt without a bin for other answers cannot have a label for that bin.',
         path: ['otherOptionLabel'],
       });
     }
     if (!prompt.otherVariable && prompt.otherVariablePrompt !== undefined) {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'otherVariablePrompt requires otherVariable to be set.',
+        message:
+          'A prompt without a bin for other answers cannot have a question for that bin.',
         path: ['otherVariablePrompt'],
       });
     }

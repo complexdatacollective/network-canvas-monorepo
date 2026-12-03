@@ -242,6 +242,11 @@ const expectNoInventControl = (where: string): void => {
  * when the researcher adds a field to the form's document, and the create row
  * is inside that list (`sections/form-document/FieldInsertPicker.tsx`, tested
  * in its own right). So the form stages count only their other pickers.
+ *
+ * A validation section draws a picker for each comparison rule ("Same as",
+ * "Different from") while another attribute of the type can be compared,
+ * switched on or not: two each in the quick-add form and the network
+ * composer.
  */
 const PICKERS_REACHED: Readonly<Record<string, number>> = {
   [fixtureStageId('alter-edge-form-1')]: 0,
@@ -256,11 +261,11 @@ const PICKERS_REACHED: Readonly<Record<string, number>> = {
   [fixtureStageId('information-1')]: 0,
   [fixtureStageId('language-chooser-1')]: 0,
   [fixtureStageId('name-generator-1')]: 0,
-  [fixtureStageId('name-generator-quick-add-1')]: 1,
+  [fixtureStageId('name-generator-quick-add-1')]: 3,
   [fixtureStageId('name-generator-roster-1')]: 0,
   [fixtureStageId('narrative-1')]: 2,
   [fixtureStageId('narrative-pedigree-1')]: 1,
-  [fixtureStageId('network-composer-1')]: 3,
+  [fixtureStageId('network-composer-1')]: 5,
   [fixtureStageId('one-to-many-dyad-census-1')]: 0,
   [fixtureStageId('ordinal-bin-1')]: 1,
   [fixtureStageId('sociogram-1')]: 3,

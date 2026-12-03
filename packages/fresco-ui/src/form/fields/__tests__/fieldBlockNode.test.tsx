@@ -352,18 +352,36 @@ describe('a field block', () => {
     act(() => {
       editor.commands.setTextSelection(editor.state.doc.content.size - 1);
     });
-    press(editor, 'f', { mod: true, shift: true });
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+    try {
+      press(editor, 'f', { mod: true, shift: true });
 
-    // In place of the empty line, and the text ends with a line to type in.
-    expect(json(editor)).toEqual(
-      doc(paragraph(text('Intro')), field('new-1', ''), paragraph()),
-    );
-    expect(editor.state.selection.$from.parent.type.name).toBe('fieldLabel');
-    expect(view.onInsert).toHaveBeenCalledWith({
-      fieldId: 'new-1',
-      origin: 'keyboard',
-      element: expect.any(HTMLElement),
-    });
+      // In place of the empty line, and the text ends with a line to type in.
+      expect(json(editor)).toEqual(
+        doc(paragraph(text('Intro')), field('new-1', ''), paragraph()),
+      );
+      expect(editor.state.selection.$from.parent.type.name).toBe('fieldLabel');
+      expect(view.onInsert).toHaveBeenCalledWith({
+        fieldId: 'new-1',
+        origin: 'keyboard',
+      });
+      // The new block itself is scrolled to the middle of the page, not the
+      // question the caret is in.
+      await waitFor(() => expect(scrolled).toHaveBeenCalledOnce());
+      const [element] = scrolled.mock.contexts;
+      expect(element).toBe(
+        editor.view.nodeDOM(editor.state.doc.child(0).nodeSize),
+      );
+      expect(
+        element instanceof Element &&
+          element.querySelector('[data-field-id="new-1"]') !== null,
+      ).toBe(true);
+      expect(scrolled.mock.calls[0]?.[0]).toEqual(
+        expect.objectContaining({ block: 'center' }),
+      );
+    } finally {
+      scrolled.mockRestore();
+    }
   });
 
   it('puts the caret back where it was when a field it has just put in is removed before it is written in', async () => {

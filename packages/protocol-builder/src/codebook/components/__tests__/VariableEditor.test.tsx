@@ -1081,6 +1081,25 @@ describe('VariableEditor', () => {
  * preserved through every save and rendered by nothing.
  */
 describe('the settings the chosen input control takes', () => {
+  /**
+   * A date picker's earliest or latest date box, under its rule in the
+   * Validation fieldset: switched on first when it holds no date, because the
+   * box takes nothing while its rule is off.
+   */
+  const boundInput = async (
+    user: ReturnType<typeof userEvent.setup>,
+    label: 'Earliest date' | 'Latest date',
+  ): Promise<HTMLInputElement> => {
+    const rule = screen.getByRole('checkbox', { name: label });
+    if (rule.getAttribute('aria-checked') !== 'true') await user.click(rule);
+    const key = label === 'Earliest date' ? 'earliestDate' : 'latestDate';
+    const box = document.querySelector<HTMLInputElement>(
+      `input[name="validation-value-${key}"]`,
+    );
+    if (box === null) throw new Error(`no ${label} box`);
+    return box;
+  };
+
   const parameterProps = (
     variable: Readonly<Record<string, unknown>>,
     onSubmitDocument: VariableEditorProps['onSubmitDocument'],
@@ -1118,10 +1137,10 @@ describe('the settings the chosen input control takes', () => {
     expect(
       screen.getByRole('combobox', { name: 'Date resolution' }),
     ).toHaveValue('full');
-    fireEvent.change(screen.getByLabelText('Earliest date'), {
+    fireEvent.change(await boundInput(user, 'Earliest date'), {
       target: { value: '2020-01-01' },
     });
-    fireEvent.change(screen.getByLabelText('Latest date'), {
+    fireEvent.change(await boundInput(user, 'Latest date'), {
       target: { value: '2024-12-31' },
     });
     await user.click(screen.getByRole('button', { name: 'Save attribute' }));
@@ -1133,6 +1152,30 @@ describe('the settings the chosen input control takes', () => {
       component: 'DatePicker',
       parameters: { type: 'full', min: '2020-01-01', max: '2024-12-31' },
     });
+  });
+
+  /**
+   * The bounds are rules to the participant ("Must be on or after …"), so they
+   * are drawn as rules, in a Validation fieldset of their own; the control's
+   * settings keep only the resolution.
+   */
+  it('draws the bounds as rules under Validation, not among the control settings', () => {
+    const variable = {
+      name: 'met',
+      type: 'datetime',
+      component: 'DatePicker',
+    };
+    render(<VariableEditor {...parameterProps(variable, submitting())} />);
+
+    const settings = screen.getByRole('group', { name: 'Control settings' });
+    expect(within(settings).queryByText('Earliest date')).toBeNull();
+    const validation = screen.getByRole('group', { name: 'Validation' });
+    expect(
+      within(validation).getByRole('checkbox', { name: 'Earliest date' }),
+    ).not.toBeChecked();
+    expect(
+      within(validation).getByRole('checkbox', { name: 'Latest date' }),
+    ).toBeInTheDocument();
   });
 
   /**
@@ -1154,8 +1197,8 @@ describe('the settings the chosen input control takes', () => {
     };
     render(<VariableEditor {...parameterProps(variable, onSubmitDocument)} />);
 
-    await user.type(screen.getByLabelText('Earliest date'), '1900');
-    await user.type(screen.getByLabelText('Latest date'), '2030');
+    await user.type(await boundInput(user, 'Earliest date'), '1900');
+    await user.type(await boundInput(user, 'Latest date'), '2030');
     await user.click(screen.getByRole('button', { name: 'Save attribute' }));
 
     await waitFor(() => expect(onSubmitDocument).toHaveBeenCalledTimes(1));
@@ -1191,7 +1234,7 @@ describe('the settings the chosen input control takes', () => {
     };
     render(<VariableEditor {...parameterProps(committed, onSubmitDocument)} />);
 
-    expect(screen.getByLabelText('Latest date')).toHaveValue('4500');
+    expect(await boundInput(user, 'Latest date')).toHaveValue('4500');
 
     const name = screen.getByRole('textbox', { name: /attribute name/i });
     await user.clear(name);
@@ -1223,7 +1266,7 @@ describe('the settings the chosen input control takes', () => {
     };
     render(<VariableEditor {...parameterProps(committed, onSubmitDocument)} />);
 
-    const latest = screen.getByLabelText('Latest date');
+    const latest = await boundInput(user, 'Latest date');
     await user.clear(latest);
     await user.type(latest, '9999');
     await user.click(screen.getByRole('button', { name: 'Save attribute' }));
@@ -1250,6 +1293,7 @@ describe('the settings the chosen input control takes', () => {
     };
     render(<VariableEditor {...parameterProps(variable, onSubmitDocument)} />);
 
+    await user.click(screen.getByRole('checkbox', { name: 'Earliest date' }));
     await user.type(
       screen.getByRole('textbox', { name: 'Earliest date Year' }),
       '4500',
@@ -1465,10 +1509,10 @@ describe('the settings the chosen input control takes', () => {
     };
     render(<VariableEditor {...parameterProps(variable, onSubmitDocument)} />);
 
-    fireEvent.change(screen.getByLabelText('Earliest date'), {
+    fireEvent.change(await boundInput(user, 'Earliest date'), {
       target: { value: '2024-01-01' },
     });
-    fireEvent.change(screen.getByLabelText('Latest date'), {
+    fireEvent.change(await boundInput(user, 'Latest date'), {
       target: { value: '2020-01-01' },
     });
     await user.click(screen.getByRole('button', { name: 'Save attribute' }));
@@ -1478,11 +1522,13 @@ describe('the settings the chosen input control takes', () => {
         'The latest date cannot be earlier than the earliest date.',
       ),
     ).toBeVisible();
-    // In this package's own words, not the protocol schema's. Zod's sentence
-    // names a control and two keys — neither of which is on screen — and is
-    // hard-coded English, so a Spanish researcher would read it as it stands.
+    // In this package's own words, not the protocol schema's. The schema's
+    // sentence is hard-coded English, so a Spanish researcher would read it as
+    // it stands.
     expect(
-      screen.queryByText('DatePicker "min" must not be after "max"'),
+      screen.queryByText(
+        'The earliest date must not be after the latest date.',
+      ),
     ).toBeNull();
     expect(onSubmitDocument).not.toHaveBeenCalled();
     expect(screen.queryByText('Attribute not saved')).toBeNull();
@@ -1599,7 +1645,7 @@ describe('the settings the chosen input control takes', () => {
     // A full date is not a year, and re-deriving one would quietly widen a
     // window the researcher chose. So they go — and are said to have gone.
     const notice = await screen.findByText(
-      'The earliest and latest dates were cleared, because they were set at the previous resolution. Set them again if you still need them.',
+      'The earliest and latest dates under Validation were cleared, because they were set at the previous resolution. Set them again if you still need them.',
     );
     expect(notice).toBeVisible();
     // Said ONCE. The region is mounted before the notice arrives, because a

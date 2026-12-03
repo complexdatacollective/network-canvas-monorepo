@@ -415,7 +415,7 @@ export default function PersonForm({
     config.nameAttribute,
   );
   const { required: _required, ...nameValidationProps } = nameValidation
-    ? validationPropsFor(nameValidation)
+    ? validationPropsFor(nameValidation, (sentence) => resolve(sentence).text)
     : {};
 
   // The researcher's fields that the form asks in the language shown. A field

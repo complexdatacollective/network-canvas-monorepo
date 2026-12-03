@@ -29,6 +29,7 @@ import { insertBlockCommand } from './allowedHere';
 import { FIELD_BLOCK_NODE } from './fieldBlockNode';
 import { recordInsertion, takeBackInsertion } from './insertionTakeBack';
 import { PLACEHOLDER_CLASSES } from './placeholderClasses';
+import { revealInserted } from './revealInserted';
 import { SECTION_GROUP } from './sectionBlocks';
 
 export const LOGIC_BLOCK_NODE = 'logicBlock';
@@ -255,6 +256,7 @@ export const insertLogicBlock = (
   const position = editor.state.selection.from;
   recordInsertion(editor, before, position);
   editor.view.focus();
+  revealInserted(editor, position);
   return position;
 };
 

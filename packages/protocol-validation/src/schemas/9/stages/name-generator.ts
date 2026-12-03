@@ -28,7 +28,8 @@ export const nameGeneratorBehavioursSchema = z
     ) {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'maxNodes must be greater than or equal to minNodes.',
+        message:
+          'The maximum number of nodes cannot be smaller than the minimum number.',
         path: ['maxNodes'],
       });
     }

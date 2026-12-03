@@ -227,7 +227,6 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'Boolean-custom-options',
     'Boolean-options[].negative',
     'validation.required',
-    'validation.requiredAcceptsNull', // dead: declared, consumed nowhere
     'validation.minLength/maxLength',
     'validation.minValue/maxValue',
     'validation.minSelected/maxSelected',

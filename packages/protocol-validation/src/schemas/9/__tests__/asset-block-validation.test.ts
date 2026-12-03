@@ -57,7 +57,7 @@ describe('files shown as blocks in an Information page', () => {
       {
         path: ['stages', index, 'content', 'en'],
         message:
-          'This document shows the file "gone", which is not an asset in the manifest.',
+          "This document shows a file that is not one of the protocol's resources. Remove it, or choose another file.",
       },
     ]);
   });
@@ -71,7 +71,7 @@ describe('files shown as blocks in an Information page', () => {
       expect(issues).toEqual([
         {
           path: ['stages', index, 'content', 'en'],
-          message: `This document shows the file "${assetId}", which is not an asset in the manifest.`,
+          message: `This document shows a file that is not one of the protocol's resources. Remove it, or choose another file.`,
         },
       ]);
     },
@@ -88,7 +88,7 @@ describe('files shown as blocks in an Information page', () => {
         {
           path: ['stages', index, 'content', 'en'],
           message:
-            'This document shows the file "gone", which is not an asset in the manifest.',
+            "This document shows a file that is not one of the protocol's resources. Remove it, or choose another file.",
         },
       ]);
     },
@@ -100,7 +100,7 @@ describe('files shown as blocks in an Information page', () => {
       {
         path: ['stages', index, 'content', 'en'],
         message:
-          "This document shows the file \"roster\", which must be an 'image', 'audio' or 'video' asset, but is of type \"network\".",
+          'This document shows a file that is not an image, an audio file or a video. Remove it, or choose another file.',
       },
     ]);
   });
@@ -110,7 +110,8 @@ describe('files shown as blocks in an Information page', () => {
     expect(issues).toEqual([
       {
         path: ['stages', index, 'content', 'en'],
-        message: 'A file in this document does not name an asset.',
+        message:
+          "A file in this document does not name one of the protocol's resources.",
       },
     ]);
   });
@@ -173,7 +174,7 @@ describe('files shown as blocks in an Information page', () => {
       {
         path,
         message:
-          'This document shows the file "gone", which is not an asset in the manifest.',
+          "This document shows a file that is not one of the protocol's resources. Remove it, or choose another file.",
       },
     ]);
   });

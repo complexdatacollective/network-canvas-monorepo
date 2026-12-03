@@ -268,7 +268,7 @@ describe('the sections of an anonymisation stage', () => {
     // The minimum rule off, so this is about the maximum alone rather than
     // about a minimum that now exceeds it.
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Minimum text length' }),
+      await screen.findByRole('checkbox', { name: 'Minimum text length' }),
     );
     const maximum = await screen.findByRole('spinbutton', {
       name: /maximum text length/i,
@@ -372,7 +372,7 @@ describe('how the passphrase rules are put on screen', () => {
   it('renders the rule list under the section’s own heading, unlabelled twice', async () => {
     openEditor();
 
-    await screen.findByRole('switch', { name: 'Minimum text length' });
+    await screen.findByRole('checkbox', { name: 'Minimum text length' });
     // The rule list is still NAMED — a control a screen reader reaches has to
     // be — but the name is not a second heading a sighted researcher reads
     // immediately under the one above it. `sr-only` is fresco-ui's own answer
@@ -397,7 +397,7 @@ describe('how the passphrase rules are put on screen', () => {
     const harness = openEditor();
     const hint = `Defaults to ${DEFAULT_PASSPHRASE_MIN_LENGTH} characters if no minimum is set.`;
 
-    const minimum = await screen.findByRole('switch', {
+    const minimum = await screen.findByRole('checkbox', {
       name: 'Minimum text length',
     });
     expect(minimum).toBeChecked();
@@ -407,7 +407,7 @@ describe('how the passphrase rules are put on screen', () => {
     await waitFor(() => expect(minimum).not.toBeChecked());
     expect(minimum).toHaveAccessibleDescription(hint);
     expect(
-      screen.getByRole('switch', { name: 'Maximum text length' }),
+      screen.getByRole('checkbox', { name: 'Maximum text length' }),
     ).toHaveAccessibleDescription('');
   });
 
@@ -420,7 +420,7 @@ describe('how the passphrase rules are put on screen', () => {
   it('says a shorter maximum lowers the default minimum, and saves it', async () => {
     const harness = openWithRules({ maxLength: 6 });
 
-    const minimum = await screen.findByRole('switch', {
+    const minimum = await screen.findByRole('checkbox', {
       name: 'Minimum text length',
     });
     expect(minimum).not.toBeChecked();
@@ -436,7 +436,7 @@ describe('how the passphrase rules are put on screen', () => {
     openWithRules({ maxLength: 12 });
 
     expect(
-      await screen.findByRole('switch', { name: 'Minimum text length' }),
+      await screen.findByRole('checkbox', { name: 'Minimum text length' }),
     ).toHaveAccessibleDescription(
       `Defaults to ${DEFAULT_PASSPHRASE_MIN_LENGTH} characters if no minimum is set.`,
     );
@@ -445,7 +445,7 @@ describe('how the passphrase rules are put on screen', () => {
   it('still refuses a minimum above a maximum shorter than the default', async () => {
     const harness = openWithRules({ minLength: 9, maxLength: 6 });
 
-    await screen.findByRole('switch', { name: 'Minimum text length' });
+    await screen.findByRole('checkbox', { name: 'Minimum text length' });
     expect(await harness.submit()).toBeNull();
     expect(
       await screen.findByText(

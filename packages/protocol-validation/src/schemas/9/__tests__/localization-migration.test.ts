@@ -402,8 +402,9 @@ describe('v8 to v9 localization migration', () => {
     // Schema 8 has no Language Chooser, so a schema 8 document has none of
     // its text to wrap. The migration writes none of the wording Network
     // Canvas supplies (the interview shows it), so those texts are not
-    // wrapped either. Nor does schema 8 have a node type's own Label, or
-    // dynamic attributes, and the default Label that a node type is given
+    // wrapped either. Nor does schema 8 have a node type's own Label,
+    // dynamic attributes, or a text pattern rule (whose hint and error
+    // message are text), and the default Label that a node type is given
     // stores no wording.
     const missed = [...declarations]
       .filter(([declaration]) => !wrapped.has(declaration))
@@ -413,6 +414,7 @@ describe('v8 to v9 localization migration', () => {
           !where.includes('[type=LanguageChooser]') &&
           where !== 'protocol.codebook.node{}.label' &&
           !where.includes('.dynamicAttributes{}') &&
+          !where.includes('.validation.pattern.') &&
           !isSuppliedDeclaration(where),
       );
     expect(missed).toEqual([]);

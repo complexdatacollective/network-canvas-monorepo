@@ -78,19 +78,23 @@ const openForm = async () => {
 const fieldBlocks = (editor: HTMLElement) =>
   editor.querySelectorAll('[data-field-block-view]');
 
-// Widths that tell the Field button and a field's block apart, as what the
-// list stands beside: jsdom draws nothing, so every element is otherwise
-// 0 by 0.
+// Widths that tell the Field button, a field's "Choose an attribute" pill and
+// a field's block apart, as what the list stands beside: jsdom draws nothing,
+// so every element is otherwise 0 by 0.
 const FIELD_BUTTON_WIDTH = 87;
+const PILL_WIDTH = 151;
 const BLOCK_WIDTH = 640;
 
-/** Gives the Field button and the field blocks the widths above. */
+/** Gives the Field button, the pills and the field blocks the widths above. */
 const measureAnchors = () => {
   const measure = HTMLElement.prototype.getBoundingClientRect;
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
     function boundingRect(this: HTMLElement) {
       if (this.hasAttribute('data-insert-field')) {
         return new DOMRect(0, 0, FIELD_BUTTON_WIDTH, 32);
+      }
+      if (this.hasAttribute('data-choose-attribute')) {
+        return new DOMRect(20, 120, PILL_WIDTH, 26);
       }
       // The block's frame, or the node view that the editor draws it in.
       if (
@@ -114,39 +118,52 @@ afterEach(() => {
 });
 
 describe('the attribute list of a new field', () => {
-  it('stands beside the Field button when the button put the field in', async () => {
-    const { harness, editor } = await openForm();
-    if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
-    await selectField(harness, editor, FIRST_FIELD.id);
+  // The list opens under the new block's own "Choose an attribute" pill,
+  // which says that it is open; the Field button says nothing of it.
+  it.each([
+    {
+      insertWith: 'the Field button',
+      insert: (harness: ReturnType<typeof renderStageEditor>) =>
+        harness.user.click(screen.getByRole('button', { name: 'Field' })),
+    },
+    {
+      insertWith: 'Mod-Shift-F',
+      // jsdom is not a Mac, so Mod is Control.
+      insert: (harness: ReturnType<typeof renderStageEditor>) =>
+        harness.user.keyboard('{Control>}{Shift>}f{/Shift}{/Control}'),
+    },
+  ])(
+    'opens from the new block’s own pill when $insertWith put the field in',
+    async ({ insert }) => {
+      const { harness, editor } = await openForm();
+      if (FIRST_FIELD === undefined) {
+        throw new Error('The fixture has no field.');
+      }
+      await selectField(harness, editor, FIRST_FIELD.id);
 
-    measureAnchors();
+      measureAnchors();
 
-    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+      await insert(harness);
 
-    const picker = await insertPicker();
-    await waitFor(() =>
-      expect(anchorWidthOf(picker)).toBe(`${FIELD_BUTTON_WIDTH}px`),
-    );
-    expect(fieldBlocks(editor)).toHaveLength(3);
-  });
-
-  it('stands beside the new block when Mod-Shift-F put the field in', async () => {
-    const { harness, editor } = await openForm();
-    if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
-    await selectField(harness, editor, FIRST_FIELD.id);
-
-    measureAnchors();
-
-    // jsdom is not a Mac, so Mod is Control.
-    await harness.user.keyboard('{Control>}{Shift>}f{/Shift}{/Control}');
-
-    const picker = await insertPicker();
-    await waitFor(() => expect(anchorWidthOf(picker)).toBe(`${BLOCK_WIDTH}px`));
-    const newBlock = picker.getAttribute('data-field-insert-picker');
-    expect(
-      editor.querySelector(`[data-field-id="${newBlock ?? ''}"]`),
-    ).not.toBeNull();
-  });
+      const picker = await insertPicker();
+      await waitFor(() =>
+        expect(anchorWidthOf(picker)).toBe(`${PILL_WIDTH}px`),
+      );
+      expect(fieldBlocks(editor)).toHaveLength(3);
+      const newBlock = blockFor(
+        editor,
+        picker.getAttribute('data-field-insert-picker') ?? '',
+      );
+      const pill = within(newBlock).getByRole('button', {
+        name: 'Choose an attribute',
+      });
+      expect(pill).toHaveAttribute('aria-expanded', 'true');
+      expect(pill).toHaveAttribute('aria-haspopup', 'dialog');
+      expect(screen.getByRole('button', { name: 'Field' })).not.toHaveAttribute(
+        'aria-expanded',
+      );
+    },
+  );
 
   it('keeps the new field when its own question is pressed, and closes the list', async () => {
     const { harness, editor } = await openForm();
@@ -310,14 +327,16 @@ describe('the attribute list of a new field', () => {
     giveAgeAControl(harness);
     const editor = await formEditor();
 
-    // Selected, the field shows its tab, with the button that chooses one.
+    // Its pill chooses one.
     await selectField(harness, editor, unfinished);
-    await harness.user.click(
-      await within(blockFor(editor, unfinished)).findByRole('button', {
-        name: 'Choose an attribute',
-      }),
+    const pill = await within(blockFor(editor, unfinished)).findByRole(
+      'button',
+      { name: 'Choose an attribute' },
     );
-    expect(await insertPicker()).toHaveAttribute('data-picker-origin', 'block');
+    expect(pill).toHaveAttribute('aria-expanded', 'false');
+    await harness.user.click(pill);
+    await insertPicker();
+    expect(pill).toHaveAttribute('aria-expanded', 'true');
     await harness.user.keyboard('{Escape}');
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),

@@ -661,8 +661,8 @@ export const ScaleSettings: Story = {
  *
  * The words are the codebook schema's: the editor parses the whole entity
  * before it asks the host anything, and a rule its options can no longer
- * satisfy is refused there — so the sentence names the attribute, the rule and
- * both numbers. Everything else a refused save can raise is replaced by the
+ * satisfy is refused there — so the sentence names the attribute and says
+ * what to change. Everything else a refused save can raise is replaced by the
  * package's own copy for a save that did not happen, which is what the second
  * assertion is here to hold: "wait a moment and try again" is the wrong thing
  * to tell someone whose next save cannot succeed until they change something.
@@ -685,7 +685,7 @@ export const RefusedByContradiction: Story = {
 
     const alert = await canvas.findByRole('alert');
     await expect(alert).toHaveTextContent(
-      'Attribute "preference": minSelected (3) is greater than the number of options (2)',
+      'The minimum selection for preference exceeds the available options. Add options or reduce the minimum.',
     );
     await expect(alert).not.toHaveTextContent('Wait a moment and try again');
     await expect(alert).toHaveFocus();

@@ -184,7 +184,7 @@ export type RichTextInsertTools = Readonly<{
   /**
    * Draws the tools. Each control should be a `ToolbarButton`, so the
    * toolbar's arrow keys reach it; a labelled one is drawn with
-   * `toolbarLabelledButtonStyles`.
+   * `look="labelled"`.
    */
   render: (insert: RichTextInsertState) => ReactNode;
 }>;

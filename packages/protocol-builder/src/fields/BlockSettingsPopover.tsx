@@ -1,4 +1,5 @@
 import {
+  type ReactElement,
   type ReactNode,
   type RefObject,
   useId,
@@ -82,6 +83,49 @@ const isInDialogOver = (
   return dialog !== null && dialog !== popup;
 };
 
+// Where focus went as it left, for a close asked for by focus leaving.
+const focusedNext = (event: Event | undefined): EventTarget | null =>
+  event instanceof FocusEvent ? event.relatedTarget : null;
+
+/**
+ * Whether the settings whose panel is `panel` and whose button is `button`
+ * stay open when Base UI asks to close them for `reason`, with `event` the
+ * event that asked. What a setting opened, and the block's own controls, are
+ * part of the settings while they are open:
+ *
+ * - while `hidden`, something they opened is shown over them, and it closes
+ *   first;
+ * - a press on the block's own controls, which the settings leave uncovered
+ *   for that (the corner that resizes a picture, a player's controls), is not
+ *   a press outside them;
+ * - a press in a dialog that a setting opened over them (a question to
+ *   confirm, the rule editor) is not a press outside them, and nor is focus
+ *   moving into one as it opens: while one is open, nothing else on the page
+ *   can be used;
+ * - Escape closes only the popup that focus is in: a list that a setting
+ *   opened over the page closes, and the settings stay.
+ */
+export const keepsSettingsOpen = (
+  reason: string,
+  event: Event | undefined,
+  panel: HTMLElement | null,
+  button: HTMLElement | null,
+  hidden: boolean,
+): boolean => {
+  if (hidden) return true;
+  const target = event?.target ?? null;
+  switch (reason) {
+    case 'outside-press':
+      return isOwnControl(button, target) || isInDialogOver(panel, target);
+    case 'focus-out':
+      return isInDialogOver(panel, focusedNext(event));
+    case 'escape-key':
+      return !isInSettings(panel, button, target);
+    default:
+      return false;
+  }
+};
+
 type BlockSettingsPopoverProps = Readonly<{
   /**
    * The name of the button and of the settings, such as "Field settings".
@@ -107,6 +151,13 @@ type BlockSettingsPopoverProps = Readonly<{
   panelRef?: RefObject<HTMLElement | null>;
   /** Attributes for the settings' popup, for finding them. */
   popupProps?: Readonly<Record<`data-${string}`, string>>;
+  /**
+   * What opens the settings, in place of the block's settings button
+   * (`BlockSettingsButton`): a `<button>`, given the props and the ref that
+   * open the settings and place them beside it, such as the control drawn in
+   * a field. Enter on the selected block presses only a settings button.
+   */
+  trigger?: ReactElement;
   children: ReactNode;
 }>;
 
@@ -128,6 +179,7 @@ export function BlockSettingsPopover({
   hidden = false,
   panelRef,
   popupProps,
+  trigger,
   children,
 }: BlockSettingsPopoverProps) {
   const nameId = useId();
@@ -189,36 +241,15 @@ export function BlockSettingsPopover({
     <Popover
       open={open}
       onOpenChange={(next, details) => {
-        // What the settings opened is shown over them, and in use: a press
-        // in it is not a press outside them, and Escape in it closes only
-        // it. They close as it does, where they must.
-        if (!next && hidden) return;
-        // Nor is a press on the block's own controls, which the settings
-        // leave uncovered for that: the corner that resizes a picture, a
-        // player's controls.
         if (
           !next &&
-          details.reason === 'outside-press' &&
-          isOwnControl(buttonRef.current, details.event.target)
-        ) {
-          return;
-        }
-        // Nor is a press in a dialog that a setting opened over them (a
-        // question to confirm, the rule editor): while one is open, nothing
-        // else on the page can be pressed.
-        if (
-          !next &&
-          details.reason === 'outside-press' &&
-          isInDialogOver(panel, details.event.target)
-        ) {
-          return;
-        }
-        // Escape closes only the popup that focus is in: a list that a
-        // setting opened over the page closes, and the settings stay.
-        if (
-          !next &&
-          details.reason === 'escape-key' &&
-          !isInSettings(panel, buttonRef.current, details.event.target)
+          keepsSettingsOpen(
+            details.reason,
+            details.event,
+            panel,
+            buttonRef.current,
+            hidden,
+          )
         ) {
           return;
         }
@@ -231,7 +262,8 @@ export function BlockSettingsPopover({
         nativeButton
         // The one settings button of every block: in the selected colour
         // while its settings are open, and pressed by Enter on the block.
-        render={<BlockSettingsButton name={name} />}
+        // A block whose settings open from something else gives it here.
+        render={trigger ?? <BlockSettingsButton name={name} />}
       />
       <span ref={coveredRef} {...COVERED_PROBE_PROPS} />
       <PopoverContent

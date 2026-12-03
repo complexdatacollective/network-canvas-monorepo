@@ -78,6 +78,31 @@ describe('inserting a block', () => {
     expect(screen.getByTestId('view')).toHaveAttribute('data-active', 'true');
   });
 
+  it('scrolls the block put in to the middle of the page', async () => {
+    const pick = vi.fn(() => Promise.resolve('a1'));
+    const field = renderField({ pick, value: doc(paragraph('Hello')) });
+    const editor = await field.editor();
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+    try {
+      await field.user.click(editor);
+      await field.user.click(
+        toolbar().getByRole('button', { name: 'Insert image' }),
+      );
+      await waitFor(() => expect(scrolled).toHaveBeenCalledOnce());
+      const [element] = scrolled.mock.contexts;
+      expect(
+        element instanceof Element &&
+          element.contains(screen.getByTestId('view')),
+      ).toBe(true);
+      expect(element).not.toBe(editor);
+      expect(scrolled.mock.calls[0]?.[0]).toEqual(
+        expect.objectContaining({ block: 'center' }),
+      );
+    } finally {
+      scrolled.mockRestore();
+    }
+  });
+
   it.each(['image', 'audio', 'video'] as const)(
     'asks the picker for %s from its own button',
     async (kind) => {
@@ -453,7 +478,7 @@ function ViewWithControlsElsewhere({
   return (
     <div data-testid="view">
       {selected && active && (
-        <BlockTab selected>
+        <BlockTab selected placement="inside">
           <button
             type="button"
             {...blockActionProps}
@@ -542,7 +567,7 @@ function ViewWithoutAction({ selected, active }: RichTextAssetBlockViewProps) {
   return (
     <div data-testid="view">
       {selected && active && (
-        <BlockTab selected>
+        <BlockTab selected placement="inside">
           <button type="button">Delete block</button>
         </BlockTab>
       )}

@@ -57,7 +57,14 @@ export const ABlockOfThePage: Story = {
 
 /**
  * A logic block put in from the toolbar opens its settings at once, with one
- * part for when its rules are met and one for otherwise.
+ * part for when its rules are met and one for otherwise. "Add new rule" in
+ * the settings opens the rule editor over them, whether it is pressed with
+ * Enter or with a click: the settings stay open behind it, the new block
+ * stays in the text, and the editor is the same editor throughout.
+ *
+ * (After the play function, the mirror check draws the story afresh in each
+ * direction, which puts a new editor in place of this one. That is the check,
+ * not the editor.)
  */
 export const PutInFromTheToolbar: Story = {
   play: async ({ canvasElement }) => {
@@ -79,5 +86,46 @@ export const PutInFromTheToolbar: Story = {
     await expect(
       editor.querySelectorAll('[data-logic-branch-view]').length,
     ).toBeGreaterThanOrEqual(2);
+
+    const addRule = within(settings).getByRole('button', {
+      name: 'Add new rule',
+    });
+    const pressings = [
+      async () => {
+        addRule.focus();
+        await userEvent.keyboard('{Enter}');
+      },
+      () => userEvent.click(addRule),
+    ];
+    for (const press of pressings) {
+      await press();
+      const rules = await body.findByRole('dialog', {
+        name: 'Construct a Rule',
+      });
+      await expect(rules).toBeVisible();
+      await expect(
+        body.getByRole('dialog', { name: 'Logic block settings' }),
+      ).toBe(settings);
+      await expect(
+        // Hidden from assistive technology while the rule editor is open.
+        await canvas.findByRole('textbox', {
+          name: CONTENT_LABEL,
+          hidden: true,
+        }),
+      ).toBe(editor);
+      await expect(
+        editor.querySelectorAll('[data-logic-block-view]'),
+      ).toHaveLength(1);
+
+      await userEvent.click(
+        within(rules).getByRole('button', { name: 'Cancel' }),
+      );
+      await waitFor(() =>
+        expect(
+          body.queryByRole('dialog', { name: 'Construct a Rule' }),
+        ).toBeNull(),
+      );
+      await expect(settings).toBeInTheDocument();
+    }
   },
 };

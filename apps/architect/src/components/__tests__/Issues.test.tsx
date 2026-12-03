@@ -865,6 +865,57 @@ describe('<Issues /> problems elsewhere', () => {
     expect(screen.getAllByRole('separator')).toHaveLength(1);
   });
 
+  /**
+   * A problem elsewhere is long — it names the stage first — and the popup's
+   * own cap is the whole window, so the panel used to stretch across the
+   * screen. jsdom draws nothing, so the cap is read off the surface that
+   * holds the rows, as `Definition`'s test reads its own.
+   */
+  it('keeps the panel to a reading width, however long a row is', async () => {
+    renderStageForm({
+      children: <ElsewhereHarness elsewhere={[TOO_MANY_BINS]} />,
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Issues (1)' }));
+
+    const row = await screen.findByTestId('issue-elsewhere');
+    const dialog = screen.getByRole('dialog');
+    // The surface: the element inside the popup that holds every row.
+    const surface = dialog.firstElementChild;
+    expect(surface).toContainElement(row);
+    expect(surface).toHaveClass(
+      'max-w-[min(var(--available-width),var(--container-2xl))]',
+    );
+    expect(surface).not.toHaveClass('max-w-(--available-width)');
+  });
+
+  it('numbers every row through the content utility', async () => {
+    // jsdom computes no generated content, so the class is the oracle. An
+    // arbitrary `before:[content:…]` property loses to the `content:
+    // var(--tw-content)` that `before:[counter-increment:issue]` also
+    // writes, which left every row with an empty marker and no number;
+    // `before:content-[…]` sets `--tw-content` itself.
+    const view = renderStageForm({
+      children: <ElsewhereHarness elsewhere={[TOO_MANY_BINS]} />,
+    });
+    act(() => {
+      view.getStoreApi().getState().setErrors({ formErrors: [], fieldErrors });
+      view.reportRefusedSubmit();
+    });
+    await screen.findByRole('button', { name: 'Issues (4)' });
+
+    const rows = [
+      ...screen.getAllByTestId('issue'),
+      ...screen.getAllByTestId('issue-elsewhere'),
+    ];
+    expect(rows).toHaveLength(4);
+    for (const row of rows) {
+      const marker = row.firstElementChild;
+      expect(marker).toHaveClass("before:content-[counter(issue)_'.']");
+      expect(marker?.className).not.toContain('before:[content:');
+    }
+  });
+
   it('counts them with the problems inside the stage', async () => {
     const view = renderStageForm({
       children: <ElsewhereHarness elsewhere={[TOO_MANY_BINS]} />,
