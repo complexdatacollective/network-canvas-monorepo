@@ -435,10 +435,6 @@ function PedigreeStory({
         key={rawPayload}
         rawPayload={rawPayload}
         onSync={onSync}
-        // The passphrase is entered from the side of the screen.
-        navigationOrientation={
-          encryptedNames || encryptedFormField ? 'vertical' : undefined
-        }
       />
     </div>
   );

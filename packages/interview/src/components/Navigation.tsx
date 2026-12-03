@@ -3,252 +3,82 @@
 import { useDirection } from '@base-ui/react/direction-provider';
 import { Drawer } from '@base-ui/react/drawer';
 import {
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   Languages,
   List,
   LogOut,
 } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import {
-  type ComponentProps,
-  type Ref,
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
-import { useSelector } from 'react-redux';
+import { motion } from 'motion/react';
+import { type Ref, useCallback, useId, useRef, useState } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { AppMessage } from '@codaco/app-i18n/react';
-import { IconButton } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import Surface, { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
 import { springs } from '@codaco/fresco-ui/motion';
 import LocaleSwitcher from '@codaco/fresco-ui/navigation/LocaleSwitcher';
 import { usePortalContainer } from '@codaco/fresco-ui/PortalContainer';
 import ProgressBar from '@codaco/fresco-ui/ProgressBar';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
-import { cva, cx } from '@codaco/fresco-ui/utils/cva';
+import {
+  defineToolbarChild,
+  SegmentedToolbar,
+  ToolbarGroup,
+  ToolbarIconButton,
+  ToolbarSeparator,
+} from '@codaco/fresco-ui/SegmentedToolbar';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import { navigationMessages as messages } from '../i18n/navigationMessages';
 import { useProtocolLocale } from '../localization/ProtocolLocalizationProvider';
 import type { UnavailableStage } from '../selectors/skip-logic';
-import type { NavigationOrientation } from '../Shell';
-import { showPassphrasePrompter } from '../store/modules/ui';
 import { useSyncFlush } from '../store/SyncFlushContext';
-import { barItemMotion } from './barMotion';
-import {
-  BAR_MAIN_BUTTON,
-  BAR_OPTION_BUTTON,
-  barMainIconClassName,
-  barOptionIconClassName,
-} from './barStyles';
-import PassphrasePrompter from './PassphrasePrompter';
+import PassphrasePrompter, {
+  usePassphrasePrompter,
+} from './PassphrasePrompter';
 import ReadyToContinueAnnouncer from './ReadyToContinueAnnouncer';
 import StagesMenu, { STAGES_MENU_LIST_ID } from './StagesMenu';
-import TextSizeControl from './TextSizeControl';
+import TextSizeControl, { useTextSizeChoice } from './TextSizeControl';
 
 const describeExitError = () => <AppMessage message={messages.exitFailed} />;
 
-type ContainerCustom = Readonly<{
-  orientation: 'vertical' | 'horizontal';
-  isRtl: boolean;
-}>;
-
-// A vertical rail slides in from the screen edge it sits against: the left in
-// a left-to-right interview, the right in a right-to-left one.
-const offscreen = ({ orientation, isRtl }: ContainerCustom) => ({
-  x: orientation === 'vertical' ? (isRtl ? '100%' : '-100%') : 0,
-  y: orientation === 'horizontal' ? '100%' : 0,
-});
-
-const containerVariants = {
-  initial: (custom: ContainerCustom) => ({
-    opacity: 0,
-    ...offscreen(custom),
-  }),
-  animate: () => ({
-    opacity: 1,
-    y: 0,
-    x: 0,
-    transition: springs.glide,
-  }),
-  exit: (custom: ContainerCustom) => ({
-    opacity: 0,
-    ...offscreen(custom),
-    transition: { when: 'afterChildren' },
-  }),
-};
-
-/**
- * The bar's controls share its length. When a small screen and an enlarged
- * text size leave too little of it, they give up length together, down to a
- * touch-target floor, rather than push one another out of the bar. The
- * progress bar only grows, so by then it has already given way. The floor is
- * 44px, except on a screen under 400px along the bar (a phone on its side, for
- * a rail), where every control showing at once would not fit at that size; there
- * it is the 24px minimum target size of WCAG 2.2 AA.
- */
-const barControlVariants = cva({
-  base: 'shrink',
-  variants: {
-    orientation: {
-      vertical: 'min-h-11 [@media(max-height:400px)]:min-h-[24px]',
-      horizontal: 'min-w-11 [@media(max-width:400px)]:min-w-[24px]',
-    },
-  },
-  defaultVariants: {
-    orientation: 'vertical',
-  },
-});
-
-// IconButton's props are a union, which a plain `Omit` would flatten.
-type WithoutRef<T> = T extends unknown ? Omit<T, 'ref'> : never;
-
-/**
- * The back and forward buttons. Their press is heard once the interview has
- * moved (see `useInterviewNavigation`), so a press that is refused is not.
- */
-const NavigationButton = ({
-  ref,
-  disabled,
-  className,
-  wrapperClassName,
-  buttonRef,
-  entering,
-  layoutDependency,
-  option = false,
-  ...props
-}: WithoutRef<ComponentProps<typeof IconButton>> & {
-  // `AnimatePresence`'s popLayout mode needs the wrapper's element.
-  ref?: Ref<HTMLDivElement>;
-  buttonRef?: Ref<HTMLButtonElement>;
-  wrapperClassName?: string;
-  /** Whether the bar is appearing for the first time (see `barItemMotion`). */
-  entering: boolean;
-  /** Which optional controls the bar shows (see `barItemMotion`). */
-  layoutDependency: string;
-  /** One of the bar's optional buttons, rather than Back or Next. */
-  option?: boolean;
-}) => {
-  const reduceMotion = usePrefersReducedMotion() ?? false;
-  return (
-    <motion.div
-      ref={ref}
-      {...barItemMotion({
-        reduceMotion,
-        entering,
-        layoutDependency,
-      })}
-      className={wrapperClassName}
-    >
-      <IconButton
-        ref={buttonRef}
-        {...(option ? BAR_OPTION_BUTTON : BAR_MAIN_BUTTON)}
-        className={cx(
-          option ? barOptionIconClassName : barMainIconClassName,
-          className,
-        )}
-        disabled={disabled}
-        {...props}
-      />
-    </motion.div>
-  );
-};
-
 /**
  * Lets the participant change the interview language from any screen, with
- * the same choice a Language Chooser stage offers. Shown only when the
- * protocol declares more than one language.
+ * the same choice a Language Chooser stage offers.
  */
-const LanguageSwitcherControl = ({
-  ref,
-  orientation,
-  entering,
-  layoutDependency,
-}: {
-  ref?: Ref<HTMLDivElement>;
-  orientation: NavigationOrientation;
-  entering: boolean;
-  layoutDependency: string;
-}) => {
-  const { locale, options, setLocale } = useProtocolLocale();
-  const reduceMotion = usePrefersReducedMotion() ?? false;
-  if (options.length < 2) return null;
+const LanguageSwitcherControl = defineToolbarChild(
+  function LanguageSwitcherControl({ ref }: { ref?: Ref<HTMLButtonElement> }) {
+    const { locale, options, setLocale } = useProtocolLocale();
+    const label = 'Interview language';
+    const autonym = (
+      options.find((option) => option.locale === locale) ?? options[0]
+    )?.label;
 
-  return (
-    <motion.div
-      ref={ref}
-      {...barItemMotion({
-        reduceMotion,
-        entering,
-        layoutDependency,
-      })}
-      className={barControlVariants({ orientation })}
-    >
+    return (
       <LocaleSwitcher
         options={options}
         value={locale}
         onChange={(next) => {
           if (next !== null) setLocale(next);
         }}
-        // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
-        label="Interview language"
+        label={label}
         display="icon"
         icon={<Languages aria-hidden />}
-        {...BAR_OPTION_BUTTON}
-        className={barOptionIconClassName}
-        // A rail's popover opens beside the rail, away from the screen edge.
-        side={orientation === 'vertical' ? 'inline-end' : 'top'}
-        align="start"
+        side="top"
+        renderTrigger={
+          <ToolbarIconButton
+            ref={ref}
+            icon={<Languages aria-hidden />}
+            // The same name the switcher gives its trigger.
+            aria-label={`${label}: ${autonym}`}
+            lang="en"
+            tooltip={false}
+          />
+        }
       />
-    </motion.div>
-  );
-};
-
-const navigationVariants = cva({
-  base: 'relative flex max-h-none shrink-0 grow-0 items-center justify-between gap-2 overflow-visible rounded-none shadow-none',
-  variants: {
-    orientation: {
-      vertical: 'w-auto flex-col',
-      horizontal: 'h-auto w-full flex-row',
-    },
+    );
   },
-  defaultVariants: {
-    orientation: 'vertical',
-  },
-});
-
-// Progress is a hairline along the bar's inner edge: the top of the bottom
-// bar, and the edge of the side rail that faces the stage.
-const progressHairlineVariants = cva({
-  base: 'pointer-events-none absolute',
-  variants: {
-    orientation: {
-      vertical: 'inset-y-0 inset-e-0 w-1.5',
-      horizontal: 'inset-x-0 top-0 h-1.5',
-    },
-  },
-});
-
-// Back and Next share one pill, a surface of its own, so they read as a pair.
-// The button that opens the list of screens, when there is one, sits between
-// them. Next's fill is a step lighter than the pill. The pill does not clip,
-// so the glow on Next stays whole.
-const backNextPillVariants = cva({
-  base: 'flex items-center gap-1 overflow-visible rounded-full p-1',
-  variants: {
-    orientation: {
-      vertical: 'flex-col',
-      horizontal: 'flex-row',
-    },
-  },
-});
+);
 
 /**
  * Participant-selectable text-size multipliers. 1 is the Shell's responsive
@@ -268,7 +98,6 @@ type NavigationProps = {
   // once for each screen.
   screenId: string;
   progress: number;
-  orientation?: NavigationOrientation;
   forwardButtonRef?: Ref<HTMLButtonElement>;
   backButtonRef?: Ref<HTMLButtonElement>;
   onExit?: () => void;
@@ -276,19 +105,27 @@ type NavigationProps = {
   allowStageNavigation?: boolean;
   allowUserScaling?: boolean;
   /**
-   * Offer the interview's languages from the bar, when the protocol declares
-   * more than one. Needs a `ProtocolLocalizationProvider` around it.
+   * Offer the interview's languages from the toolbar. Only for a protocol
+   * that declares more than one; needs a `ProtocolLocalizationProvider`
+   * around it.
    */
   showLanguageSwitcher?: boolean;
   textScale?: number;
   onTextScaleChange?: (scale: number) => void;
-  className?: string;
   goToStage?: (
     targetIndex: number,
     confirmUnavailable?: (availability: UnavailableStage) => Promise<boolean>,
   ) => Promise<void>;
 };
 
+/**
+ * The interview's progress, as a strip along the top of the screen, and its
+ * controls, as a floating toolbar in the bottom corner at the end of the line
+ * (bottom right, or bottom left in a right-to-left interview). Back, the list
+ * of screens and Next form one group; Exit, the text size, the interview
+ * language and the passphrase, when they are offered, form a second group
+ * before it. Both are positioned over the stage, which fills the screen.
+ */
 const Navigation = ({
   moveBackward,
   moveForward,
@@ -297,7 +134,6 @@ const Navigation = ({
   pulseNext,
   screenId,
   progress,
-  orientation = 'vertical',
   forwardButtonRef,
   backButtonRef,
   onExit,
@@ -307,22 +143,14 @@ const Navigation = ({
   showLanguageSwitcher = false,
   textScale = 1,
   onTextScaleChange,
-  className,
   goToStage,
 }: NavigationProps) => {
   // The Shell lays the navigation out in the interview's direction, so in a
-  // right-to-left interview Back sits on the right and points right.
-  const direction = useDirection();
-  const isRtl = direction === 'rtl';
+  // right-to-left interview Back points right.
+  const isRtl = useDirection() === 'rtl';
   /* oxlint-disable direction/inline-arrow-turns -- each arrow is chosen by the direction, so neither is turned as well */
-  const BackIcon =
-    orientation === 'vertical' ? ChevronUp : isRtl ? ChevronRight : ChevronLeft;
-  const ForwardIcon =
-    orientation === 'vertical'
-      ? ChevronDown
-      : isRtl
-        ? ChevronLeft
-        : ChevronRight;
+  const BackIcon = isRtl ? ChevronRight : ChevronLeft;
+  const ForwardIcon = isRtl ? ChevronLeft : ChevronRight;
   /* oxlint-enable direction/inline-arrow-turns */
 
   const shouldReduceMotion = usePrefersReducedMotion() ?? false;
@@ -333,17 +161,10 @@ const Navigation = ({
   // one without the other would render a dead control.
   const userScalingEnabled = !!allowUserScaling && !!onTextScaleChange;
 
-  // Names the optional controls on the bar, so every control measures itself
-  // again when one comes or goes (see `barItemMotion`).
-  const passphrasePrompterShown = useSelector(showPassphrasePrompter);
-  const barLayout = [
-    onExit && 'exit',
-    userScalingEnabled && 'text-size',
-    showLanguageSwitcher && 'language',
-    passphrasePrompterShown && 'passphrase',
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const passphrase = usePassphrasePrompter();
+
+  const optionsShown =
+    !!onExit || userScalingEnabled || showLanguageSwitcher || passphrase.shown;
 
   const matchedTextScaleIndex = TEXT_SCALE_OPTIONS.findIndex(
     (scale) => scale === textScale,
@@ -355,6 +176,11 @@ const Navigation = ({
       ? TEXT_SCALE_OPTIONS.findIndex((scale) => scale === 1)
       : matchedTextScaleIndex;
   const shownTextScale = TEXT_SCALE_OPTIONS[textScaleIndex] ?? 1;
+  const textSize = useTextSizeChoice({
+    scales: TEXT_SCALE_OPTIONS,
+    value: shownTextScale,
+    onChange: (scale) => onTextScaleChange?.(scale),
+  });
   const readyDescriptionId = useId();
 
   const { confirm } = useDialog();
@@ -366,14 +192,6 @@ const Navigation = ({
   // the panel has finished sliding in; on close we flip it first and let the
   // StagesMenu report back (`handleCardsClosed`) once the cards have animated
   // out, so the panel slides away only after — never over — the stagger.
-  // True only while the bar first renders: the controls on it then wait for
-  // the bar to slide in (see `barItemMotion`).
-  const [barEntering, setBarEntering] = useState(true);
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setBarEntering(false));
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuSettled, setMenuSettled] = useState(false);
   const pendingStageRef = useRef<number | null>(null);
@@ -475,156 +293,117 @@ const Navigation = ({
 
   return (
     <>
-      <MotionSurface
-        as="nav"
-        className={cx(navigationVariants({ orientation }), className)}
-        spacing="xs"
-        shadow="xs"
-        noContainer
-        variants={containerVariants}
-        custom={{ orientation, isRtl } satisfies ContainerCustom}
-        initial="initial"
-        animate="animate"
-        exit="exit"
-      >
-        {/* Each control that can come and go has its own presence, so it
-            leaves the flow at once (popLayout) and the rest glide over. */}
-        <AnimatePresence mode="popLayout">
-          {onExit && (
-            <NavigationButton
-              entering={barEntering}
-              layoutDependency={barLayout}
-              key="exit"
-              option
-              wrapperClassName={barControlVariants({ orientation })}
-              onClick={() => void handleExit()}
-              icon={<LogOut />}
-              // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
-              aria-label={reviewMode ? 'Exit review' : 'Exit interview'}
-              lang="en"
-              data-testid="exit-button"
-            />
-          )}
-        </AnimatePresence>
-        <AnimatePresence mode="popLayout">
-          {userScalingEnabled && (
-            <motion.div
-              key="text-size"
-              {...barItemMotion({
-                reduceMotion: shouldReduceMotion,
-                entering: barEntering,
-                layoutDependency: barLayout,
-              })}
-              className={barControlVariants({ orientation })}
-            >
-              <TextSizeControl
-                scales={TEXT_SCALE_OPTIONS}
-                value={shownTextScale}
-                onChange={(scale) => onTextScaleChange?.(scale)}
-                // A rail's popup opens beside the rail, away from the screen edge.
-                side={orientation === 'vertical' ? 'inline-end' : 'top'}
-                triggerVariant={BAR_OPTION_BUTTON.variant}
-                triggerSize={BAR_OPTION_BUTTON.size}
-                triggerClassName={barOptionIconClassName}
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
-        <AnimatePresence mode="popLayout">
-          {showLanguageSwitcher && (
-            <LanguageSwitcherControl
-              entering={barEntering}
-              layoutDependency={barLayout}
-              key="language"
-              orientation={orientation}
-            />
-          )}
-        </AnimatePresence>
-        {/* The bar's features come first, then Back and Next together at
-            the end of the bar, in both orientations. */}
-        <PassphrasePrompter
-          entering={barEntering}
-          layoutDependency={barLayout}
-          orientation={orientation}
-          className={barControlVariants({ orientation })}
+      <div className="pointer-events-none absolute inset-x-0 top-[env(safe-area-inset-top)] z-40 h-1.5">
+        <ProgressBar
+          percentProgress={progress}
+          orientation="horizontal"
+          tone="success"
+          // The fill has a rounded leading end.
+          className="size-full rounded-none *:*:rounded-e-full"
         />
-        <div aria-hidden className="grow" />
-        <Surface
-          noContainer
-          spacing="none"
-          shadow="none"
-          className={backNextPillVariants({ orientation })}
+      </div>
+      <motion.nav
+        // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+        aria-label="Interview navigation"
+        lang="en"
+        className="absolute inset-e-4 bottom-[calc(--spacing(4)+env(safe-area-inset-bottom))] z-40 max-w-[calc(100%-(--spacing(8)))]"
+        initial={shouldReduceMotion ? false : { opacity: 0, y: '100%' }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={springs.glide}
+      >
+        <SegmentedToolbar
+          // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+          aria-label="Interview controls"
+          size="lg"
+          // When the toolbar is too long for the screen, Next stays in view.
+          restAt="end"
         >
-          <NavigationButton
-            entering={barEntering}
-            layoutDependency={barLayout}
-            wrapperClassName={barControlVariants({ orientation })}
-            onClick={moveBackward}
-            disabled={disableMoveBackward}
-            icon={<BackIcon />}
-            aria-label="Previous Step"
-            lang="en"
-            buttonRef={backButtonRef}
-            data-testid="previous-button"
-          />
-          <AnimatePresence mode="popLayout">
+          {optionsShown && (
+            // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+            <ToolbarGroup key="options" aria-label="Interview options">
+              {onExit && (
+                <ToolbarIconButton
+                  key="exit"
+                  onClick={() => void handleExit()}
+                  icon={<LogOut />}
+                  // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+                  aria-label={reviewMode ? 'Exit review' : 'Exit interview'}
+                  tooltip={false}
+                  data-testid="exit-button"
+                />
+              )}
+              {userScalingEnabled && (
+                <TextSizeControl key="text-size" handle={textSize.handle} />
+              )}
+              {showLanguageSwitcher && (
+                <LanguageSwitcherControl key="language" />
+              )}
+              {passphrase.shown && (
+                <PassphrasePrompter
+                  key="passphrase"
+                  onOpen={passphrase.open}
+                  descriptionId={passphrase.descriptionId}
+                />
+              )}
+            </ToolbarGroup>
+          )}
+          {optionsShown && <ToolbarSeparator key="separator" />}
+          {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
+          <ToolbarGroup key="steps" aria-label="Move through the interview">
+            <ToolbarIconButton
+              key="back"
+              ref={backButtonRef}
+              onClick={moveBackward}
+              disabled={disableMoveBackward}
+              icon={<BackIcon />}
+              aria-label="Previous Step"
+              tooltip={false}
+              data-testid="previous-button"
+            />
             {stageNavigationEnabled && (
-              <NavigationButton
-                entering={barEntering}
-                layoutDependency={barLayout}
+              <ToolbarIconButton
                 key="stages"
-                option
-                // Unfilled, as it sits in the pill between Back and Next.
-                variant="text"
-                wrapperClassName={barControlVariants({ orientation })}
                 onClick={() => setMenuOpen(true)}
                 icon={<List />}
                 aria-haspopup="dialog"
                 aria-expanded={menuOpen}
                 // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
                 aria-label="Go to another screen"
-                lang="en"
+                tooltip={false}
               />
             )}
-          </AnimatePresence>
-          <NavigationButton
-            entering={barEntering}
-            layoutDependency={barLayout}
-            // Filled, so Next stands out from Back; green once the
-            // participant can continue.
-            variant="default"
-            className={cx(
-              pulseNext &&
-                'bg-success ui-enabled:hover:bg-success outline-success',
-              pulseNext &&
-                !shouldReduceMotion &&
-                'animate-pulse-glow [--pulse-glow-spread:0.5rem]',
-            )}
-            wrapperClassName={barControlVariants({ orientation })}
-            onClick={moveForward}
-            disabled={disableMoveForward}
-            icon={<ForwardIcon className="size-8" strokeWidth="3px" />}
-            aria-label="Next Step"
-            aria-describedby={pulseNext ? readyDescriptionId : undefined}
-            lang="en"
-            buttonRef={forwardButtonRef}
-            data-testid="next-button"
-          />
-        </Surface>
-        <div className={progressHairlineVariants({ orientation })}>
-          <ProgressBar
-            percentProgress={progress}
-            orientation={orientation}
-            tone="success"
-            className="size-full rounded-none"
-          />
-        </div>
+            <ToolbarIconButton
+              key="next"
+              ref={forwardButtonRef}
+              // Filled, so Next stands out from Back; green once the
+              // participant can continue. The glow stays inside the
+              // toolbar's 5px of headroom.
+              variant="default"
+              className={cx(
+                pulseNext &&
+                  'bg-success ui-enabled:hover:bg-success outline-success',
+                pulseNext &&
+                  !shouldReduceMotion &&
+                  'animate-pulse-glow [--pulse-glow-spread:4px]',
+              )}
+              onClick={moveForward}
+              disabled={disableMoveForward}
+              icon={<ForwardIcon strokeWidth="3px" />}
+              aria-label="Next Step"
+              aria-describedby={pulseNext ? readyDescriptionId : undefined}
+              tooltip={false}
+              data-testid="next-button"
+            />
+          </ToolbarGroup>
+        </SegmentedToolbar>
         <ReadyToContinueAnnouncer
           ready={pulseNext}
           screenId={screenId}
           descriptionId={readyDescriptionId}
         />
-      </MotionSurface>
+      </motion.nav>
+      {userScalingEnabled && textSize.popover}
+      {passphrase.overlay}
       {stageNavigationEnabled && (
         <Drawer.Root
           open={menuOpen}
@@ -648,20 +427,11 @@ const Navigation = ({
               void goToStage?.(target, confirmUnavailable);
             }
           }}
-          swipeDirection={
-            orientation === 'vertical' ? (isRtl ? 'right' : 'left') : 'down'
-          }
+          swipeDirection="down"
         >
           <Drawer.Portal container={portalContainer ?? undefined}>
             <Drawer.Backdrop className="bg-overlay publish-colors fixed inset-0 backdrop-blur-xs transition-opacity duration-300 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
-            <Drawer.Viewport
-              className={cx(
-                'fixed',
-                orientation === 'vertical'
-                  ? 'inset-y-0 inset-s-0'
-                  : 'inset-x-0 bottom-0',
-              )}
-            >
+            <Drawer.Viewport className="fixed inset-x-0 bottom-0">
               <Drawer.Popup
                 aria-label="Go to another screen"
                 initialFocus={() =>
@@ -670,14 +440,11 @@ const Navigation = ({
                 className={cx(
                   'bg-surface elevation-medium flex flex-col overflow-hidden transition-transform duration-300 ease-out',
                   'data-swiping:duration-0 motion-reduce:transition-none',
-                  orientation === 'vertical'
-                    ? 'h-full w-[min(34rem,92vw)] transform-[translateX(var(--drawer-swipe-movement-x,0px))] data-ending-style:transform-[translateX(-100%)] data-starting-style:transform-[translateX(-100%)] rtl:data-ending-style:transform-[translateX(100%)] rtl:data-starting-style:transform-[translateX(100%)]'
-                    : 'max-h-[85vh] w-full transform-[translateY(var(--drawer-swipe-movement-y,0px))] data-ending-style:transform-[translateY(100%)] data-starting-style:transform-[translateY(100%)]',
+                  'max-h-[85vh] w-full transform-[translateY(var(--drawer-swipe-movement-y,0px))] data-ending-style:transform-[translateY(100%)] data-starting-style:transform-[translateY(100%)]',
                 )}
               >
                 <StagesMenu
                   onSelect={handleSelectStage}
-                  orientation={orientation}
                   open={menuSettled}
                   onClosed={handleCardsClosed}
                 />

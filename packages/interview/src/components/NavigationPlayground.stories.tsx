@@ -4,7 +4,6 @@ import { SuperJSON } from 'superjson';
 
 import type { SyntheticInterview } from '@codaco/protocol-utilities';
 
-import type { NavigationOrientation } from '../Shell';
 import { buildEncryptedNameInterview } from '../storybook-support/encryptedNameInterview';
 import StoryInterviewShell from '../storybook-support/StoryInterviewShell';
 
@@ -53,7 +52,6 @@ const SEVERAL_LANGUAGES = {
 
 type PlaygroundArgs = {
   stage: string;
-  orientation: 'auto' | NavigationOrientation;
   exit: boolean;
   textSize: boolean;
   languages: boolean;
@@ -79,9 +77,6 @@ const Playground = (args: PlaygroundArgs) => {
       <StoryInterviewShell
         key={JSON.stringify(args)}
         rawPayload={rawPayload}
-        navigationOrientation={
-          args.orientation === 'auto' ? undefined : args.orientation
-        }
         allowStageNavigation={args.stageNavigation}
         allowUserScaling={args.textSize}
         reviewMode={args.reviewMode}
@@ -110,7 +105,6 @@ const meta: Meta<PlaygroundArgs> = {
   },
   args: {
     stage: 'NameGenerator',
-    orientation: 'auto',
     exit: true,
     textSize: true,
     languages: false,
@@ -124,13 +118,6 @@ const meta: Meta<PlaygroundArgs> = {
       options: STAGE_NAMES,
       description:
         'The interface on screen. ProtectedNameGenerator adds the passphrase button.',
-    },
-    orientation: {
-      name: 'Orientation',
-      control: { type: 'inline-radio' },
-      options: ['auto', 'vertical', 'horizontal'],
-      description:
-        'Auto follows the viewport: a side rail on wide screens, a bottom bar on tall ones.',
     },
     exit: { name: 'Exit button' },
     textSize: { name: 'Text size button' },

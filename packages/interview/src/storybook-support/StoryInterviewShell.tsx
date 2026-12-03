@@ -15,7 +15,6 @@ import {
   type CompletedAction,
   type InterviewPayload,
   isValidAssetType,
-  type NavigationOrientation,
   type ResolvedAsset,
   Shell,
   type StepChangeHandler,
@@ -157,16 +156,13 @@ const StoryInterviewShell = (props: {
   rawPayload: string;
   hideNavigation?: boolean;
   allowStageNavigation?: boolean;
-  /** Force the Navigation orientation instead of deriving it from the
-   * viewport aspect ratio, so stories can demonstrate both layouts. */
-  navigationOrientation?: NavigationOrientation;
   /** Set for capture stories so dev-only UI (e.g. FamilyPedigree's
    * Dump/Load buttons) never appears in screenshots. */
   isDevelopment?: boolean;
-  /** Adds an exit action to the Navigation settings menu when provided, so
+  /** Adds an Exit button to the navigation when provided, so
    * stories can demonstrate the exit-confirmation flow. */
   onExit?: () => void;
-  /** Adds the text-size control to the Navigation settings menu. */
+  /** Adds the text-size button to the navigation. */
   allowUserScaling?: boolean;
   reviewMode?: boolean;
   initialStep?: number;
@@ -236,7 +232,6 @@ const StoryInterviewShell = (props: {
       analytics={{ installationId: 'storybook', hostApp: 'storybook' }}
       disableAnalytics={true}
       hideNavigation={props.hideNavigation}
-      navigationOrientation={props.navigationOrientation}
       allowStageNavigation={props.allowStageNavigation}
       allowUserScaling={props.allowUserScaling}
       onExit={props.onExit}

@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { SegmentedToolbar } from '@codaco/fresco-ui/SegmentedToolbar';
 import type { NcNode } from '@codaco/shared-consts';
 
 import { testId } from '../../__tests__/testIds';
@@ -22,7 +23,9 @@ import {
 import { unlockEncryption } from '../../interfaces/Anonymisation/unlockEncryption';
 import { setShowPassphrasePrompter } from '../../store/modules/ui';
 import type { StageProps } from '../../types';
-import PassphrasePrompter from '../PassphrasePrompter';
+import PassphrasePrompter, {
+  usePassphrasePrompter,
+} from '../PassphrasePrompter';
 
 class StubResizeObserver {
   observe() {}
@@ -39,6 +42,25 @@ afterEach(() => {
 });
 
 type Stages = InterviewPayload['protocol']['stages'];
+
+// As the navigation composes them: the button in a toolbar, and the dialog
+// outside it.
+function Prompter() {
+  const passphrase = usePassphrasePrompter();
+  return (
+    <>
+      <SegmentedToolbar aria-label="Interview controls">
+        {passphrase.shown && (
+          <PassphrasePrompter
+            onOpen={passphrase.open}
+            descriptionId={passphrase.descriptionId}
+          />
+        )}
+      </SegmentedToolbar>
+      {passphrase.overlay}
+    </>
+  );
+}
 
 const anonymisationStage = (
   id: string,
@@ -87,11 +109,7 @@ async function openPrompter({
   render(
     <Provider store={store}>
       <InterviewI18nProvider>
-        <PassphrasePrompter
-          orientation="vertical"
-          entering={false}
-          layoutDependency=""
-        />
+        <Prompter />
       </InterviewI18nProvider>
     </Provider>,
   );

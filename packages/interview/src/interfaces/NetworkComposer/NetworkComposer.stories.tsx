@@ -13,7 +13,6 @@ import { SuperJSON } from 'superjson';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 
-import type { NavigationOrientation } from '../../Shell';
 import { exitOffsetOf } from '../../storybook-support/drawerExit';
 import { choosePassphraseInPrompter } from '../../storybook-support/passphraseSteps';
 import StoryInterviewShell from '../../storybook-support/StoryInterviewShell';
@@ -32,10 +31,8 @@ function createComposerInterview(seed: number) {
 
 function NetworkComposerStoryWrapper({
   buildFn,
-  navigationOrientation,
 }: {
   buildFn: () => SyntheticInterview;
-  navigationOrientation?: NavigationOrientation;
 }) {
   const interview = useMemo(() => buildFn(), [buildFn]);
   const rawPayload = useMemo(
@@ -46,10 +43,7 @@ function NetworkComposerStoryWrapper({
 
   return (
     <div className="flex h-dvh w-full">
-      <StoryInterviewShell
-        rawPayload={rawPayload}
-        navigationOrientation={navigationOrientation}
-      />
+      <StoryInterviewShell rawPayload={rawPayload} />
     </div>
   );
 }
@@ -522,12 +516,7 @@ const buildEncryptedNames = () => {
  * names are then stored encrypted and shown decrypted.
  */
 export const EncryptedNames: Story = {
-  render: () => (
-    <NetworkComposerStoryWrapper
-      buildFn={buildEncryptedNames}
-      navigationOrientation="vertical"
-    />
-  ),
+  render: () => <NetworkComposerStoryWrapper buildFn={buildEncryptedNames} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const addNode = await canvas.findByRole('button', { name: /add node/i });

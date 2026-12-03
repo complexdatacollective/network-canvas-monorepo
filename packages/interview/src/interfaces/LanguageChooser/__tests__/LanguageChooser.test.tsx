@@ -365,7 +365,7 @@ describe('LanguageChooser', () => {
       liveStore().getState().session.network,
     );
     const next = screen.getByRole('button', { name: 'Next Step' });
-    expect(next).toBeEnabled();
+    expect(next).not.toHaveAttribute('aria-disabled');
 
     await user.click(within(group).getByRole('option', { name: label('es') }));
     await screen.findByRole('listbox', { name: 'Elige un idioma' });
@@ -376,7 +376,7 @@ describe('LanguageChooser', () => {
     // The same button: its name is screen reader text, which stays in
     // English.
     expect(screen.getByRole('button', { name: 'Next Step' })).toBe(next);
-    expect(next).toBeEnabled();
+    expect(next).not.toHaveAttribute('aria-disabled');
     await user.click(next);
 
     expect(

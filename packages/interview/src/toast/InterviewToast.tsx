@@ -29,7 +29,6 @@ type InterviewToastContextValue = {
   toastManager: ReturnType<typeof Toast.createToastManager>;
   forwardButtonRef: RefObject<HTMLButtonElement | null>;
   backButtonRef: RefObject<HTMLButtonElement | null>;
-  orientation: 'vertical' | 'horizontal';
 };
 
 const InterviewToastContext = createContext<InterviewToastContextValue | null>(
@@ -185,7 +184,6 @@ type InterviewToastProviderProps = {
   toastManager?: ReturnType<typeof Toast.createToastManager>;
   forwardButtonRef: RefObject<HTMLButtonElement | null>;
   backButtonRef: RefObject<HTMLButtonElement | null>;
-  orientation: 'vertical' | 'horizontal';
 };
 
 /**
@@ -198,11 +196,10 @@ export function InterviewToastProvider({
   toastManager = interviewToastManager,
   forwardButtonRef,
   backButtonRef,
-  orientation,
 }: InterviewToastProviderProps) {
   return (
     <InterviewToastContext.Provider
-      value={{ toastManager, forwardButtonRef, backButtonRef, orientation }}
+      value={{ toastManager, forwardButtonRef, backButtonRef }}
     >
       {children}
     </InterviewToastContext.Provider>

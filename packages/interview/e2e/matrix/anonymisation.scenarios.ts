@@ -530,7 +530,7 @@ export const anonymisationScenarios: InterfaceScenarios = {
 
     {
       id: 'resume-in-portrait-unlocks-through-prompter',
-      covers: ['encryptedVariable.missingPassphrase.horizontalPrompter'],
+      covers: ['encryptedVariable.missingPassphrase.portraitPrompter'],
       slow: true,
       build: () => {
         const synth = new SyntheticInterview();
@@ -569,8 +569,7 @@ export const anonymisationScenarios: InterfaceScenarios = {
         await expect(page.getByRole('option', { name: 'Alice' })).toBeVisible();
 
         // The participant resumes on a phone held upright, where the
-        // navigation is a bar along the bottom of the screen rather than a
-        // rail down its side. The key is gone from memory.
+        // navigation toolbar has the least room. The key is gone from memory.
         const portrait = { width: 390, height: 844 };
         await page.setViewportSize(portrait);
         await interview.resume();
@@ -578,19 +577,10 @@ export const anonymisationScenarios: InterfaceScenarios = {
         await expect.poll(() => stage.quickAdd.isDisabled()).toBe(true);
 
         const navigation = page.getByRole('navigation');
-        await expect
-          .poll(async () => {
-            const bar = await navigation.boundingBox();
-            return (
-              bar !== null &&
-              bar.width > bar.height &&
-              Math.round(bar.y + bar.height) === portrait.height
-            );
-          })
-          .toBe(true);
+        await expect(navigation).toBeInViewport({ ratio: 1 });
 
-        // encryptedVariable.missingPassphrase.horizontalPrompter: the prompter
-        // is in the bottom bar, wholly on screen and inside it.
+        // encryptedVariable.missingPassphrase.portraitPrompter: the prompter
+        // is in the navigation toolbar, wholly on screen and inside it.
         const prompter = navigation.getByRole('button', {
           name: 'Passphrase',
           exact: true,

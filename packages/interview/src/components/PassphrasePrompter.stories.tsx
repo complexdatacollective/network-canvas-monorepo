@@ -128,10 +128,7 @@ function InterviewFromPayload({ build }: { build: () => string }) {
   const rawPayload = useMemo(() => build(), [build]);
   return (
     <div className="flex h-dvh w-full">
-      <StoryInterviewShell
-        rawPayload={rawPayload}
-        navigationOrientation="vertical"
-      />
+      <StoryInterviewShell rawPayload={rawPayload} />
     </div>
   );
 }
@@ -143,7 +140,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          "Shown in the navigation, as a side rail or a bottom bar, when the screen needs the interview's passphrase and it is not in memory: before one has been chosen, or after the interview is resumed. The first passphrase of an interview is chosen and confirmed; any later one is accepted only if it matches it.",
+          "Shown in the navigation toolbar when the screen needs the interview's passphrase and it is not in memory: before one has been chosen, or after the interview is resumed. The first passphrase of an interview is chosen and confirmed; any later one is accepted only if it matches it.",
       },
     },
   },

@@ -16,8 +16,7 @@ const SUCCESS_MESSAGE = 'Passphrase accepted! Click "Next" to continue.';
  * field and a line saying it was chosen earlier). Once the key is in force the
  * form is replaced by a success alert. When a later stage needs the key and it
  * is not in force, the shared PassphrasePrompter (key button + dialog) appears
- * in the navigation, in both the vertical rail and the horizontal bar, in the
- * same choose or verify mode.
+ * in the navigation toolbar, in the same choose or verify mode.
  *
  * Locators cite packages/interview/src/interfaces/Anonymisation/Anonymisation.tsx
  * and packages/interview/src/components/PassphrasePrompter.tsx.

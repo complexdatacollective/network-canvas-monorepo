@@ -71,7 +71,7 @@ const lockedPayload = () =>
     },
   }) satisfies InterviewPayload;
 
-function renderHorizontalInterview(payload: InterviewPayload) {
+function renderInterview(payload: InterviewPayload) {
   render(
     <Shell
       payload={payload}
@@ -81,14 +81,13 @@ function renderHorizontalInterview(payload: InterviewPayload) {
       onRequestAsset={() => Promise.resolve('')}
       analytics={{ installationId: 'test', hostApp: 'test' }}
       disableAnalytics
-      navigationOrientation="horizontal"
     />,
   );
 }
 
-describe('the horizontal navigation bar beside answers that are locked', () => {
+describe('the navigation beside answers that are locked', () => {
   it('offers the passphrase when one can open them', async () => {
-    renderHorizontalInterview(lockedPayload());
+    renderInterview(lockedPayload());
 
     expect(
       (

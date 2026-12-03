@@ -300,14 +300,13 @@ describe('Shell interview languages', () => {
     { requested: ['ar'], back: 'chevron-right', next: 'chevron-left' },
     { requested: ['en'], back: 'chevron-left', next: 'chevron-right' },
   ])(
-    'points the horizontal Back and Next arrows along the interview direction ($requested)',
+    'points the Back and Next arrows along the interview direction ($requested)',
     async ({ requested, back, next }) => {
       render(
         <Shell
           {...handlers}
           payload={payload}
           requestedLocales={requested}
-          navigationOrientation="horizontal"
           disableAnalytics
         />,
       );

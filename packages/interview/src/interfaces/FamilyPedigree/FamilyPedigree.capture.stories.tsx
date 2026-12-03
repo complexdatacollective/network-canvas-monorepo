@@ -77,7 +77,7 @@ const threeGenerations: Family = {
  * with everyone's names and the participant as "You". A family that is
  * already drawn opens with no add menu and the side panel closed, so the
  * canvas itself is pictured. Rendered like CaptureStory — a full-viewport
- * Shell with the navigation rail hidden — but from the interface stories'
+ * Shell with the navigation hidden — but from the interface stories'
  * own interview builder, which seeds the family through the stage's
  * attributes.
  */
