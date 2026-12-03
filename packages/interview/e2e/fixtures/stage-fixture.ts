@@ -474,6 +474,25 @@ class SociogramFixture {
  *
  * Provides methods to interact with bins and drag nodes between them.
  */
+/**
+ * Read the count from a drawer button's accessible name, which begins with it
+ * ("3 unplaced", then "Expand drawer" or "Collapse drawer"). The name comes
+ * from `aria-labelledby`, and the count is in a label outside the button.
+ */
+async function readUnplacedCount(toggle: Locator): Promise<number> {
+  const name = await toggle.evaluate((element) =>
+    (element.getAttribute('aria-labelledby') ?? '')
+      .split(/\s+/)
+      .map((id) => element.ownerDocument.getElementById(id)?.textContent ?? '')
+      .join(' '),
+  );
+  const count = /^\s*(\d+)/.exec(name)?.[1];
+  if (count === undefined) {
+    throw new Error(`Drawer toggle has no count: ${name}`);
+  }
+  return Number.parseInt(count, 10);
+}
+
 class OrdinalBinFixture {
   readonly page: Page;
 
@@ -494,15 +513,7 @@ class OrdinalBinFixture {
    * Get the number of unplaced nodes from the drawer toggle.
    */
   async getUnplacedCount(): Promise<number> {
-    // The toggle shows only a chevron; its text is the screen-reader label,
-    // which begins with the count ("3 unplaced", then the expand or collapse
-    // words).
-    const text = await this.drawerToggle.textContent();
-    const count = /^\s*(\d+)/.exec(text ?? '')?.[1];
-    if (count === undefined) {
-      throw new Error(`Drawer toggle has no count: ${text ?? ''}`);
-    }
-    return Number.parseInt(count, 10);
+    return readUnplacedCount(this.drawerToggle);
   }
 
   /**
@@ -604,15 +615,7 @@ class CategoricalBinFixture {
    * Get the number of uncategorized nodes from the drawer toggle.
    */
   async getUnplacedCount(): Promise<number> {
-    // The toggle shows only a chevron; its text is the screen-reader label,
-    // which begins with the count ("3 unplaced", then the expand or collapse
-    // words).
-    const text = await this.drawerToggle.textContent();
-    const count = /^\s*(\d+)/.exec(text ?? '')?.[1];
-    if (count === undefined) {
-      throw new Error(`Drawer toggle has no count: ${text ?? ''}`);
-    }
-    return Number.parseInt(count, 10);
+    return readUnplacedCount(this.drawerToggle);
   }
 
   /**

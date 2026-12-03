@@ -348,6 +348,10 @@ function ActiveInterview({
             // prop above), so one factor scales type, spacing, and touch
             // targets coherently.
             'shell-type-ramp',
+            // The stage sits above the navigation's band. Between one stage
+            // leaving and the next arriving, the band is the only item, and
+            // `justify-end` keeps it at the bottom.
+            'flex-col justify-end',
           )}
         />
       }
@@ -372,9 +376,7 @@ function ActiveInterview({
                       // pt insets the stage below the device's top safe area
                       // (status bar/notch) so stage content never slides under
                       // it in an installed PWA; env() is 0 everywhere else.
-                      // Below that sits the navigation's progress strip. The
-                      // stage reaches the bottom of the screen, under the
-                      // navigation toolbar.
+                      // Below that sits the navigation's progress strip.
                       className={cx(
                         'flex min-h-0 min-w-0 flex-1',
                         hideNavigation

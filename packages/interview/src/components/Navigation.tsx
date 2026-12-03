@@ -306,7 +306,9 @@ const Navigation = ({
         // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
         aria-label="Interview navigation"
         lang="en"
-        className="absolute inset-e-4 bottom-[calc(--spacing(4)+env(safe-area-inset-bottom))] z-40 max-w-[calc(100%-(--spacing(8)))]"
+        // A band along the bottom of the screen, below the stage, with the
+        // toolbar at its end.
+        className="relative z-40 flex w-full shrink-0 justify-end p-4 pb-[calc(--spacing(4)+env(safe-area-inset-bottom))]"
         initial={shouldReduceMotion ? false : { opacity: 0, y: '100%' }}
         animate={{ opacity: 1, y: 0 }}
         transition={springs.glide}
