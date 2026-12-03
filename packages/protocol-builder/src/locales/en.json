@@ -2184,8 +2184,8 @@
     "description": "Read by screen readers after the name of a directed edge type in an edge type picker in Architect. pairs is the list of the pairs of node types that the edge type may connect, each written as “Person to Organisation”. Allowed connections is the name of a section in the edge type editor, and must match its translation. Read by the researcher designing the stage."
   },
   "protocolBuilder.entitySelect.edgeTypeUnavailableEdit": {
-    "defaultMessage": "Edit the edge type {edgeType}",
-    "description": "Button in the popup over an edge type that cannot be chosen in an edge type picker in Architect. It opens the editor of that edge type, where the researcher can change its allowed connections or its direction. edgeType is the name of the edge type, typed by the researcher. Styled as a link."
+    "defaultMessage": "Edit edge type",
+    "description": "Button in the popup over an edge type that cannot be chosen in an edge type picker in Architect. It opens the editor of that edge type, where the researcher can change its allowed connections or its direction."
   },
   "protocolBuilder.entitySelect.edgeTypeUnavailableEditHint": {
     "defaultMessage": "Press Tab to edit this edge type.",
@@ -2236,8 +2236,8 @@
     "description": "Shown in place of the chips when a researcher is asked to choose a node type and the protocol’s codebook defines none. A node type is a kind of network member the study records, such as a person or a place."
   },
   "protocolBuilder.entitySelect.nodeTypeUnavailableEdit": {
-    "defaultMessage": "Edit the node type {nodeType}",
-    "description": "Button in the popup over a node type that cannot be chosen in a node type picker in Architect. It opens the editor of that node type, where the researcher can change what stops it from being chosen. nodeType is the name of the node type, typed by the researcher. Styled as a link."
+    "defaultMessage": "Edit node type",
+    "description": "Button in the popup over a node type that cannot be chosen in a node type picker in Architect. It opens the editor of that node type, where the researcher can change what stops it from being chosen."
   },
   "protocolBuilder.entitySelect.nodeTypeUnavailableEditHint": {
     "defaultMessage": "Press Tab to edit this node type.",

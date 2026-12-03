@@ -388,21 +388,20 @@ const UNAVAILABLE_TITLES = defineMessages({
 
 /**
  * The button in that popup that opens the type's editor, where the researcher
- * can change what stops the type from being chosen. It names the type, because
- * it is read away from the pill it belongs to.
+ * can change what stops the type from being chosen.
  */
 const UNAVAILABLE_EDIT_LABELS = defineMessages({
   node: {
     id: 'protocolBuilder.entitySelect.nodeTypeUnavailableEdit',
-    defaultMessage: 'Edit the node type {nodeType}',
+    defaultMessage: 'Edit node type',
     description:
-      'Button in the popup over a node type that cannot be chosen in a node type picker in Architect. It opens the editor of that node type, where the researcher can change what stops it from being chosen. nodeType is the name of the node type, typed by the researcher. Styled as a link.',
+      'Button in the popup over a node type that cannot be chosen in a node type picker in Architect. It opens the editor of that node type, where the researcher can change what stops it from being chosen.',
   },
   edge: {
     id: 'protocolBuilder.entitySelect.edgeTypeUnavailableEdit',
-    defaultMessage: 'Edit the edge type {edgeType}',
+    defaultMessage: 'Edit edge type',
     description:
-      'Button in the popup over an edge type that cannot be chosen in an edge type picker in Architect. It opens the editor of that edge type, where the researcher can change its allowed connections or its direction. edgeType is the name of the edge type, typed by the researcher. Styled as a link.',
+      'Button in the popup over an edge type that cannot be chosen in an edge type picker in Architect. It opens the editor of that edge type, where the researcher can change its allowed connections or its direction.',
   },
 }) satisfies Record<RuleEntityTarget, MessageDescriptor>;
 
@@ -1087,8 +1086,10 @@ function EntityOption({
                   }
                 }}
                 type="button"
-                variant="link"
-                className="mt-2"
+                color="default"
+                size="sm"
+                icon={<Pencil aria-hidden="true" />}
+                className="mt-3"
                 onKeyDown={editKeyDown}
                 onClick={() => {
                   popup.close();
@@ -1609,14 +1610,7 @@ export default function EntityTypePickerField({
         title,
         reason,
         edit: {
-          label:
-            entityType === 'edge'
-              ? intl.formatMessage(UNAVAILABLE_EDIT_LABELS.edge, {
-                  edgeType: option.label,
-                })
-              : intl.formatMessage(UNAVAILABLE_EDIT_LABELS.node, {
-                  nodeType: option.label,
-                }),
+          label: intl.formatMessage(UNAVAILABLE_EDIT_LABELS[entityType]),
           hint: intl.formatMessage(UNAVAILABLE_EDIT_HINTS[entityType]),
           open: () =>
             typeEditor.openSession({

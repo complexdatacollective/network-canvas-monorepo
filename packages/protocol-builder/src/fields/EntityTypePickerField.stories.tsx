@@ -597,7 +597,7 @@ export const AnEdgeTypeThatCannotBeChosen: Story = {
     // Tab takes focus into the popup, and Shift+Tab brings it back.
     await userEvent.keyboard('{Tab}');
     const edit = within(popup).getByRole('button', {
-      name: 'Edit the edge type lives_with',
+      name: 'Edit edge type',
     });
     await expect(edit).toHaveFocus();
     await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
@@ -626,7 +626,7 @@ export const AnEdgeTypeThatCannotBeChosen: Story = {
       name: UNAVAILABLE_TITLE,
     });
     const editAgain = within(reopened).getByRole('button', {
-      name: 'Edit the edge type lives_with',
+      name: 'Edit edge type',
     });
     await waitFor(() => expect(editAgain).toHaveFocus());
     await userEvent.keyboard('{Enter}');
