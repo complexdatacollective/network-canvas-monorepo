@@ -1106,7 +1106,8 @@ export const AChildAddedByTouchCanBeTapped: Story = {
       options: {
         phoneLandscape: {
           name: 'Phone (landscape)',
-          styles: { width: '844px', height: '320px' },
+          // Leaves a stage about 314px high above the navigation band.
+          styles: { width: '844px', height: '424px' },
           type: 'mobile',
         },
       },
