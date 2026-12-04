@@ -19,7 +19,7 @@ Each stage's own controls also have fixed places:
 - On canvases, the prompt is in a card that floats over the canvas. The participant can drag the card, and can minimise it to a round button in the top-right corner.
 - The Name Generator's add button keeps its usual size at the start of the navigation toolbar, and rises above it.
 - On the Dyad Census and Tie Strength Census, the two people and the answers share one card.
-- On the Geospatial stage, the person being placed is on a card that collapses into the navigation toolbar, search opens from a button in the map toolbar, and "Outside selectable areas" is an icon button in the same toolbar. The map's attribution is no longer shown.
+- On the Geospatial stage, the prompt card shows the person being placed next to the prompt, with the "Outside selectable areas" button below them. The card cannot be minimised. When the participant moves to the next or previous person, the person slides in from the direction of travel. Search opens from a button in the map toolbar, and the map's attribution is no longer shown.
 - On the Narrative stage, the preset panel can be minimised into the navigation toolbar, and its sections can be expanded or collapsed.
 - On the Narrative Pedigree stage in portrait, the condition picker is at the top of the screen.
 

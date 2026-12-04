@@ -1,5 +1,6 @@
 'use client';
 
+import { useDirection } from '@base-ui/react/direction-provider';
 import type { Action } from '@reduxjs/toolkit';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import {
@@ -10,7 +11,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { motion, type Variants } from 'motion/react';
+import { AnimatePresence, motion, type Variants } from 'motion/react';
 import {
   type ComponentProps,
   lazy,
@@ -26,7 +27,9 @@ import { useDispatch } from 'react-redux';
 import type { ThunkDispatch } from 'redux-thunk';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { IconButton } from '@codaco/fresco-ui/Button';
+import { Button, IconButton } from '@codaco/fresco-ui/Button';
+import { reduced, springs } from '@codaco/fresco-ui/motion';
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import {
   defineToolbarChild,
   SegmentedToolbar,
@@ -39,13 +42,14 @@ import {
 } from '@codaco/shared-consts';
 
 import { useTrack } from '../../analytics/useTrack';
-import NodeDrawer from '../../components/NodeDrawer';
+import Node from '../../components/ConnectedNode';
 import PromptCard from '../../components/PromptCard';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { StageChrome, useStageToolbarZone } from '../../components/StageChrome';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { useContractFlags } from '../../contract/context';
 import { DynamicValueEntity } from '../../dynamicValues/DynamicValueScope';
+import { useValuesUntilExit } from '../../dynamicValues/useValuesUntilExit';
 import { writeFailureMessage } from '../../forms/writeSubmissionResult';
 import { useAssetUrl } from '../../hooks/useAssetUrl';
 import useBeforeNext from '../../hooks/useBeforeNext';
@@ -133,6 +137,43 @@ const fadeVariants: Variants = {
     opacity: 0,
     transition: { duration: 0.5, when: 'beforeChildren' },
   },
+};
+
+type NodeTransition = {
+  direction: Direction | null;
+  rtl: boolean;
+  reduceMotion: boolean;
+};
+
+// A node moves along the reading direction: the next one comes in from the
+// end as the last leaves by the start, and going back reverses it.
+const nodeOffset = (
+  { direction, rtl, reduceMotion }: NodeTransition,
+  side: 'enter' | 'exit',
+) => {
+  if (!direction || reduceMotion) return 0;
+  const towardsEnd = (direction === 'forwards') === (side === 'enter');
+  return (towardsEnd !== rtl ? 1 : -1) * 48;
+};
+
+const nodeVariants: Variants = {
+  initial: (transition: NodeTransition) => ({
+    opacity: 0,
+    x: nodeOffset(transition, 'enter'),
+  }),
+  animate: (transition: NodeTransition) => ({
+    opacity: 1,
+    x: 0,
+    transition: reduced(springs.settle, transition.reduceMotion),
+  }),
+  exit: (transition: NodeTransition) => ({
+    opacity: 0,
+    x: nodeOffset(transition, 'exit'),
+    transition: reduced(
+      { duration: 0.15, ease: 'easeIn' },
+      transition.reduceMotion,
+    ),
+  }),
 };
 
 function isUnknownRecord(value: unknown): value is Record<string, unknown> {
@@ -489,8 +530,22 @@ export default function GeospatialInterface({
     stageNodes,
   ]);
 
+  // The prompt keeps naming the person who is leaving until they have gone.
   const placing = stageNodes[navState.activeIndex];
   const placingLabel = useNodeLabel(placing);
+  const placingOnScreen = useValuesUntilExit(
+    placing?.[entityPrimaryKeyProperty],
+    {
+      attributes: { node: placing?.[entityAttributesProperty] },
+      labels: { node: placingLabel },
+      ids: { node: placing?.[entityPrimaryKeyProperty] },
+    },
+  );
+  const nodeTransition: NodeTransition = {
+    direction: navState.direction,
+    rtl: useDirection() === 'rtl',
+    reduceMotion: usePrefersReducedMotion() === true,
+  };
 
   return (
     <div className="relative flex size-full flex-col" ref={dragSafeRef}>
@@ -605,43 +660,59 @@ export default function GeospatialInterface({
               tooltip={false}
               data-testid="map-recenter"
             />
-            {stageNodes.length > 0 && (
-              <ToolbarSeparator key="outside-separator" />
-            )}
-            {stageNodes.length > 0 && (
-              <ToolbarIconButton
-                key="outside"
-                onClick={handleOutsideSelectableAreas}
-                disabled={initialSelectionValue === 'outside-selectable-areas'}
-                icon={<MapPinOff />}
-                aria-label={outsideAreasLabel}
-                lang={outsideAreasLocale}
-                data-testid="outside-selectable-areas-button"
-              />
-            )}
           </SegmentedToolbar>
         </StageChrome>
 
         {/* Like a census with no pairs, the prompt is not shown when there
             is nobody to place (a stage reached directly, such as a preview of
-            it). It asks about the person being placed, so it can name them. */}
+            it). The person being placed is beside it, and each person is
+            answered in turn: by choosing an area on the map, or with the
+            button below when they live outside every area. */}
         {stageNodes.length > 0 && (
-          <DynamicValueEntity
-            attributes={{ node: placing?.[entityAttributesProperty] }}
-            labels={{ node: placingLabel }}
-            ids={{ node: placing?.[entityPrimaryKeyProperty] }}
-          >
-            <PromptCard dragConstraints={dragSafeRef} />
+          <DynamicValueEntity {...placingOnScreen.values}>
+            <PromptCard
+              dragConstraints={dragSafeRef}
+              minimisable={false}
+              subject={
+                <AnimatePresence
+                  mode="wait"
+                  initial={false}
+                  custom={nodeTransition}
+                  onExitComplete={placingOnScreen.onExitComplete}
+                >
+                  {placing && (
+                    <motion.div
+                      key={placing[entityPrimaryKeyProperty]}
+                      className="shrink-0"
+                      variants={nodeVariants}
+                      custom={nodeTransition}
+                      initial="initial"
+                      animate="animate"
+                      exit="exit"
+                      data-testid="geospatial-placing-node"
+                    >
+                      <Node
+                        size="sm"
+                        nodeId={placing[entityPrimaryKeyProperty]}
+                        type={placing.type}
+                      />
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              }
+            >
+              <Button
+                className="w-full"
+                icon={<MapPinOff />}
+                onClick={handleOutsideSelectableAreas}
+                disabled={initialSelectionValue === 'outside-selectable-areas'}
+                lang={outsideAreasLocale}
+                data-testid="outside-selectable-areas-button"
+              >
+                {outsideAreasLabel}
+              </Button>
+            </PromptCard>
           </DynamicValueEntity>
-        )}
-        {/* The person being placed is on a card in the bottom row that
-            collapses into the navigation, as a bin stage's drawer does. */}
-        {placing && (
-          <NodeDrawer
-            nodes={[placing]}
-            selectedNodeId={placing[entityPrimaryKeyProperty]}
-            fit
-          />
         )}
       </motion.div>
     </div>

@@ -177,15 +177,15 @@ function buildCoreClickScenario(): ScenarioDefinition {
       await expect(
         page.getByText('Where does this person currently live?'),
       ).toBeVisible();
-      // The prompt card can be minimised. The answer that the person lives
-      // outside the areas on the map is a map tool, and the person being
-      // placed is on a card in the bottom row that collapses.
-      await expect(page.getByTestId('prompts-toggle')).toHaveCount(1);
+      // The prompt card stays open: the person being placed and the answer
+      // that they live outside the areas on the map are in it.
+      const promptCard = page.getByTestId('collapsible-prompts');
+      await expect(page.getByTestId('prompts-toggle')).toHaveCount(0);
       await expect(
-        page.getByTestId('outside-selectable-areas-button'),
+        promptCard.getByTestId('geospatial-placing-node'),
       ).toBeVisible();
       await expect(
-        page.getByRole('button', { name: /Collapse drawer/ }),
+        promptCard.getByTestId('outside-selectable-areas-button'),
       ).toBeVisible();
       // Author-only fields are never rendered to the participant.
       await expect(
