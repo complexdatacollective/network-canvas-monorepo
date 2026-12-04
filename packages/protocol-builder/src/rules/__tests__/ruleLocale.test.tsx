@@ -85,7 +85,7 @@ describe('a rule read in Spanish', () => {
     // reads: asserting `esIntl.formatMessage(...)` here would pass whatever
     // the catalog said, including nothing.
     expect(
-      screen.getByLabelText('Age (attribute type: number)'),
+      screen.getByLabelText('Age (attribute type: Number)'),
     ).toBeInTheDocument();
   });
 
@@ -211,12 +211,12 @@ describe('a rule being written when the language changes', () => {
     // store loses both, which is the loss a researcher would see.
     await user.click(
       screen.getByRole('radio', {
-        name: 'Ego - match one of the ego attributes.',
+        name: 'Participant - match one of the participant’s attributes.',
       }),
     );
     await chooseAttributeById(
       user,
-      await waitFor(() => attributeField('Ego attribute')),
+      await waitFor(() => attributeField('Participant attribute')),
       EGO_NAME,
     );
 

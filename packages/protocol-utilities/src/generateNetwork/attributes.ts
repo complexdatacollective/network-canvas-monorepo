@@ -8,10 +8,11 @@ import {
 
 import type { VariableEntry } from '../types.ts';
 import {
+  drawEntityAttributes,
   type EntityScopeRef,
   generateEntityAttributes,
   scopeKey,
-  uniqueSlotMembers,
+  uniqueSlotsHeldEqual,
 } from './constraints/generateEntityAttributes.ts';
 import type { EntityConstraints } from './constraints/types.ts';
 import type { GenerationContext } from './context.ts';
@@ -67,6 +68,23 @@ export function constraintsFor(
 }
 
 /**
+ * The rules of one entity scope that the interview checks at some point
+ * (`checkedConstraints`), as feasibility reads them. A value that an entity
+ * is given rather than drawn is held in the `unique` slots that these rules
+ * join to it (`uniqueSlotsHeldEqual`).
+ */
+function checkedConstraintsFor(
+  ctx: GenerationContext,
+  ref: EntityScopeRef,
+): EntityConstraints {
+  return (
+    (ref.entity === 'node'
+      ? ctx.checkedNodeConstraints?.get(ref.type)
+      : undefined) ?? constraintsFor(ctx, ref)
+  );
+}
+
+/**
  * Generates one entity's attributes as a set, so cross-variable rules are
  * satisfied against the values the same entity actually holds.
  *
@@ -74,25 +92,57 @@ export function constraintsFor(
  * and `differentFrom` rules read but which are not re-emitted; `only` narrows
  * generation to a subset of the type's variables. A partial regeneration needs
  * both, or a rule whose target sits outside the subset has nothing to resolve
- * against.
+ * against. A partial regeneration applies only the rules between the values
+ * that are present, as `generateEntityAttributes` says, with `checked` and
+ * `answers` saying which of `existing` a form checks and can change.
+ * `owner` is the id of the entity, whose claims in the `unique` slots the
+ * draw replaces.
  */
 export function generateAttributesForEntity(
   ctx: GenerationContext,
   ref: EntityScopeRef,
   index: number,
+  owner: string,
   options?: {
-    existing?: Record<string, VariableValue>;
+    existing?: Readonly<Record<string, VariableValue>>;
     only?: Set<string>;
-    preferRealisticNameVariables?: ReadonlySet<string>;
+    checked?: ReadonlySet<string>;
+    answers?: ReadonlySet<string>;
   },
 ): Record<string, VariableValue> {
-  return generateEntityAttributes(
+  return generateEntityAttributes(constraintsFor(ctx, ref), ctx, ref, index, {
+    ...options,
+    owner,
+  });
+}
+
+/**
+ * Draws a form's answers into `attributes` (`generateAttributesForEntity`).
+ * Returns the answers that the draw leaves blank, which the form removes
+ * (`answerForm`).
+ */
+export function drawAnswers(
+  ctx: GenerationContext,
+  ref: EntityScopeRef,
+  index: number,
+  owner: string,
+  attributes: Record<string, VariableValue>,
+  options: {
+    existing: Readonly<Record<string, VariableValue>>;
+    only: Set<string>;
+    checked: ReadonlySet<string>;
+    answers: ReadonlySet<string>;
+  },
+): ReadonlySet<string> {
+  const { values, blank } = drawEntityAttributes(
     constraintsFor(ctx, ref),
     ctx,
     ref,
     index,
-    options,
+    { ...options, owner },
   );
+  Object.assign(attributes, values);
+  return blank;
 }
 
 function applyRosterReservations(
@@ -104,11 +154,13 @@ function applyRosterReservations(
   if (rows.length === 0) return;
   const registry = scopeKey(ref);
 
-  for (const [slot, memberIds] of uniqueSlotMembers(constraintsFor(ctx, ref))) {
+  for (const [id, { slots }] of uniqueSlotsHeldEqual(
+    checkedConstraintsFor(ctx, ref),
+  )) {
     for (const row of rows) {
-      for (const id of memberIds) {
-        const value = row[entityAttributesProperty][id];
-        if (value === undefined || value === null) continue;
+      const value = row[entityAttributesProperty][id];
+      if (value === undefined || value === null) continue;
+      for (const slot of slots) {
         if (hold) ctx.uniqueRegistry.reserve(registry, slot, value);
         else ctx.uniqueRegistry.unreserve(registry, slot, value);
       }
@@ -171,14 +223,19 @@ export function rosterRowIsDrawable(
   ctx: GenerationContext,
   ref: EntityScopeRef,
   fixed: Record<string, VariableValue>,
+  owner: string,
 ): boolean {
   const registry = scopeKey(ref);
 
-  for (const [slot, memberIds] of uniqueSlotMembers(constraintsFor(ctx, ref))) {
-    for (const id of memberIds) {
-      const value = fixed[id];
-      if (value === undefined || value === null) continue;
-      if (ctx.uniqueRegistry.isTaken(registry, slot, value)) return false;
+  for (const [id, { slots }] of uniqueSlotsHeldEqual(
+    checkedConstraintsFor(ctx, ref),
+  )) {
+    const value = fixed[id];
+    if (value === undefined || value === null) continue;
+    for (const slot of slots) {
+      if (ctx.uniqueRegistry.isTaken(registry, slot, value, owner)) {
+        return false;
+      }
     }
   }
 
@@ -215,11 +272,11 @@ export function reservePromptFixedValues(
     const ref: EntityScopeRef = { entity: 'node', type };
     const registry = scopeKey(ref);
 
-    for (const [slot, memberIds] of uniqueSlotMembers(
-      constraintsFor(ctx, ref),
+    for (const [id, { slots }] of uniqueSlotsHeldEqual(
+      checkedConstraintsFor(ctx, ref),
     )) {
-      for (const id of memberIds) {
-        for (const { value } of byVariable.get(id)?.values() ?? []) {
+      for (const { value } of byVariable.get(id)?.values() ?? []) {
+        for (const slot of slots) {
           ctx.uniqueRegistry.reserve(registry, slot, value);
         }
       }
@@ -228,29 +285,39 @@ export function reservePromptFixedValues(
 }
 
 /**
- * Records the `unique` values an entity was given from outside the registry — a
- * roster row's, a prompt's `additionalAttributes`.
+ * Records the `unique` values that `owner`, an entity of `ref`, was given from
+ * outside the registry — a roster row's, a prompt's `additionalAttributes`, a
+ * caller's.
  *
  * Generation is handed these as existing values and draws the rest of the
- * entity around them, so nothing was ever issued for them to give back. What is
- * left is to record them: they are in the network, and a later entity issued
- * one as well would be the duplicate `unique` forbids. A group whose members
- * were fixed to values that disagree holds every one of them, so every one is
- * claimed.
+ * entity around them, so nothing was ever issued for them. What is left is to
+ * record them: they are in the network, and a later entity issued one as well
+ * would be the duplicate `unique` forbids. Each is claimed in the slot of every
+ * `unique` variable that `sameAs` can hold equal to the variable that holds it
+ * (`uniqueSlotsHeldEqual`), as it was checked and held back. A slot holds one
+ * value for each entity, so a slot whose own variable was given a value
+ * claims that one.
  */
 export function claimFixedValues(
   ctx: GenerationContext,
   ref: EntityScopeRef,
   fixed: Record<string, VariableValue>,
+  owner: string,
 ): void {
   const registry = scopeKey(ref);
+  const claims = new Map<string, VariableValue>();
 
-  for (const [slot, memberIds] of uniqueSlotMembers(constraintsFor(ctx, ref))) {
-    for (const id of memberIds) {
-      const value = fixed[id];
-      if (value !== undefined && value !== null) {
-        ctx.uniqueRegistry.claim(registry, slot, value);
-      }
+  for (const [id, { slots }] of uniqueSlotsHeldEqual(
+    checkedConstraintsFor(ctx, ref),
+  )) {
+    const value = fixed[id];
+    if (value === undefined || value === null) continue;
+    for (const slot of slots) {
+      if (slot === id || !claims.has(slot)) claims.set(slot, value);
     }
+  }
+
+  for (const [slot, value] of claims) {
+    ctx.uniqueRegistry.claim(registry, slot, value, owner);
   }
 }

@@ -140,7 +140,7 @@ describe('the editor for the stage where a participant chooses a language', () =
       ).not.toHaveAttribute('readonly'),
     );
     const heading = screen.getByRole('textbox', { name: 'Heading' });
-    expect(heading).toHaveValue('Choose a language');
+    expect(heading).toHaveTextContent('Choose a language');
     await user.clear(heading);
     await user.type(heading, 'Pick the language you prefer');
 

@@ -7,6 +7,7 @@ import {
   ProtocolEventSchema,
   type Presence,
 } from '@codaco/protocol-builder-core/contract/schemas';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import {
   sectionId,
@@ -207,12 +208,14 @@ const RACES: readonly Race[] = [
         protocolId: host.protocolId,
         requestId: nextRequestId(),
         kind: 'codebookNode',
-        document: Redacted.make({
-          name: 'Place',
-          color: 'node-color-seq-3',
-          shape: { default: 'circle' },
-          variables: {},
-        }),
+        document: Redacted.make(
+          withDefaultNodeLabel({
+            name: 'Place',
+            color: 'node-color-seq-3',
+            shape: { default: 'circle' },
+            variables: {},
+          }),
+        ),
       });
     },
     event: `revision:${PLACE}`,

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import { parseIssues } from '../../../__tests__/schemaIssues.ts';
-import { testVariableId } from '../../../__tests__/testIds.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
 import { ComponentTypes } from '../variables/types.ts';
@@ -68,7 +67,8 @@ describe('NetworkComposer cross-reference validation', () => {
       {
         path: 'stages.0.quickAdd',
         code: 'custom',
-        message: 'The attribute "missing" does not exist in the codebook',
+        message:
+          'This setting uses an attribute that is not in the codebook. Choose another attribute.',
       },
     ]);
   });
@@ -83,7 +83,8 @@ describe('NetworkComposer cross-reference validation', () => {
       {
         path: 'stages.0.layoutVariable',
         code: 'custom',
-        message: 'The attribute "missing" does not exist in the codebook',
+        message:
+          'This setting uses an attribute that is not in the codebook. Choose another attribute.',
       },
     ]);
   });
@@ -102,7 +103,9 @@ describe('NetworkComposer cross-reference validation', () => {
       expect(result.error?.issues).toContainEqual(
         expect.objectContaining({
           path: ['stages', 0, 'layoutVariable'],
-          message: `The attribute "${testVariableId(variable)}" must be of type layout`,
+          message: expect.stringMatching(
+            /^This setting needs a layout attribute, but "[^"]+" is an? \w+ attribute\.$/,
+          ),
         }),
       );
     },
@@ -134,7 +137,9 @@ describe('NetworkComposer cross-reference validation', () => {
       expect(result.error?.issues).toContainEqual(
         expect.objectContaining({
           path: ['stages', 0, 'convexHullVariable'],
-          message: `The attribute "${testVariableId(variable)}" must be of type categorical`,
+          message: expect.stringMatching(
+            /^This setting needs a categorical attribute, but "[^"]+" is an? \w+ attribute\.$/,
+          ),
         }),
       );
     },
@@ -162,7 +167,8 @@ describe('NetworkComposer cross-reference validation', () => {
       {
         path: 'stages.0.nodeForm.fields.0.variable',
         code: 'custom',
-        message: 'The attribute "missing" does not exist in the codebook',
+        message:
+          'This setting uses an attribute that is not in the codebook. Choose another attribute.',
       },
     ]);
   });
@@ -198,7 +204,8 @@ describe('NetworkComposer cross-reference validation', () => {
       {
         path: 'stages.0.edges.0.form.fields.0.variable',
         code: 'custom',
-        message: 'The attribute "age" does not exist in the codebook',
+        message:
+          'This setting uses an attribute that is not in the codebook. Choose another attribute.',
       },
     ]);
   });
@@ -278,7 +285,9 @@ describe('NetworkComposer stage-effective overlay resolution (seventh-wave Findi
     expect(result.success).toBe(false);
     if (result.success) return;
     const issue = result.error.issues.find((candidate) =>
-      candidate.message.includes('make its validation contradictory'),
+      candidate.message.includes(
+        'leave its validation rules impossible to satisfy',
+      ),
     );
     expect(issue?.path).toEqual([
       'stages',
@@ -319,7 +328,9 @@ describe('NetworkComposer stage-effective overlay resolution (seventh-wave Findi
     expect(result.success).toBe(false);
     if (result.success) return;
     const issue = result.error.issues.find((candidate) =>
-      candidate.message.includes('make its validation contradictory'),
+      candidate.message.includes(
+        'leave its validation rules impossible to satisfy',
+      ),
     );
     expect(issue?.path).toEqual([
       'stages',
@@ -483,7 +494,9 @@ describe('NetworkComposer stage-effective overlay resolution (seventh-wave Findi
     expect(result.success).toBe(false);
     if (result.success) return;
     const issue = result.error.issues.find((candidate) =>
-      candidate.message.includes('make its validation contradictory'),
+      candidate.message.includes(
+        'leave its validation rules impossible to satisfy',
+      ),
     );
     expect(issue?.path).toEqual([
       'stages',
@@ -521,7 +534,9 @@ describe('NetworkComposer stage-effective overlay resolution (seventh-wave Findi
     expect(result.success).toBe(false);
     if (result.success) return;
     const issue = result.error.issues.find((candidate) =>
-      candidate.message.includes('make its validation contradictory'),
+      candidate.message.includes(
+        'leave its validation rules impossible to satisfy',
+      ),
     );
     expect(issue?.path).toEqual([
       'stages',
@@ -555,7 +570,9 @@ describe('NetworkComposer stage-effective overlay resolution (seventh-wave Findi
     expect(result.success).toBe(false);
     if (result.success) return;
     const issue = result.error.issues.find((candidate) =>
-      candidate.message.includes('make its validation contradictory'),
+      candidate.message.includes(
+        'leave its validation rules impossible to satisfy',
+      ),
     );
     expect(issue?.path).toEqual([
       'stages',
@@ -664,9 +681,13 @@ describe('NetworkComposer stage-effective overlay contradictions (tenth-wave Fin
     expect(result.success).toBe(false);
     if (result.success) return;
     const issue = result.error.issues.find((candidate) =>
-      candidate.message.includes('make its validation contradictory'),
+      candidate.message.includes(
+        'leave its validation rules impossible to satisfy',
+      ),
     );
-    expect(issue?.message).toContain('leave no value they can share');
+    expect(issue?.message).toContain(
+      'cannot be satisfied within their allowed ranges',
+    );
     expect(issue?.path).toEqual([
       'stages',
       0,
@@ -729,7 +750,9 @@ describe('NetworkComposer stage-effective overlay contradictions (tenth-wave Fin
       result.error.issues.some(
         (candidate) =>
           candidate.path.includes('codebook') &&
-          candidate.message.includes('leave no value they can share'),
+          candidate.message.includes(
+            'cannot be satisfied within their allowed ranges',
+          ),
       ),
     ).toBe(true);
     // ...and the composer check stays silent for it.
@@ -796,9 +819,9 @@ describe('NetworkComposer stage-field component/variable-type pairing', () => {
     expect(result.success).toBe(false);
     if (result.success) return;
     const issue = result.error.issues.find((candidate) =>
-      candidate.message.includes('cannot render a number attribute'),
+      candidate.message.includes('cannot collect a number attribute'),
     );
-    expect(issue?.message).toContain('Valid controls: Number');
+    expect(issue?.message).toContain('Choose another input control.');
     expect(issue?.path).toEqual([
       'stages',
       0,
@@ -829,7 +852,7 @@ describe('NetworkComposer stage-field component/variable-type pairing', () => {
     if (result.success) return;
     expect(
       result.error.issues.some((candidate) =>
-        candidate.message.includes('cannot render a categorical attribute'),
+        candidate.message.includes('cannot collect a categorical attribute'),
       ),
     ).toBe(true);
   });
@@ -854,7 +877,7 @@ describe('NetworkComposer stage-field component/variable-type pairing', () => {
     if (result.success) return;
     expect(
       result.error.issues.some((candidate) =>
-        candidate.message.includes('cannot be rendered as a form field'),
+        candidate.message.includes('a form cannot ask about'),
       ),
     ).toBe(true);
   });
@@ -891,7 +914,7 @@ describe('NetworkComposer stage-field component/variable-type pairing', () => {
     expect(result.success).toBe(false);
     if (result.success) return;
     const issue = result.error.issues.find((candidate) =>
-      candidate.message.includes('cannot render a number attribute'),
+      candidate.message.includes('cannot collect a number attribute'),
     );
     expect(issue?.path).toEqual([
       'stages',
@@ -1030,7 +1053,7 @@ describe('NetworkComposer stage-field component/variable-type pairing', () => {
     expect(result.success).toBe(false);
     if (result.success) return;
     const issue = result.error.issues.find((candidate) =>
-      candidate.message.includes('no choice to offer'),
+      candidate.message.includes('has no options for the buttons'),
     );
     expect(issue?.path).toEqual([
       'stages',
@@ -1237,9 +1260,13 @@ describe('NetworkComposer cross-stage overlay resolution (twentieth-wave Finding
     expect(result.success).toBe(false);
     if (result.success) return;
     const issue = result.error.issues.find((candidate) =>
-      candidate.message.includes('make its validation contradictory'),
+      candidate.message.includes(
+        'leave its validation rules impossible to satisfy',
+      ),
     );
-    expect(issue?.message).toContain('store dates at different resolutions');
+    expect(issue?.message).toContain(
+      'cannot be satisfied within their allowed ranges',
+    );
   });
 
   // The partner is not overridden by ANY composer field, so its codebook
@@ -1271,9 +1298,13 @@ describe('NetworkComposer cross-stage overlay resolution (twentieth-wave Finding
     expect(result.success).toBe(false);
     if (result.success) return;
     const issue = result.error.issues.find((candidate) =>
-      candidate.message.includes('make its validation contradictory'),
+      candidate.message.includes(
+        'leave its validation rules impossible to satisfy',
+      ),
     );
-    expect(issue?.message).toContain('store dates at different resolutions');
+    expect(issue?.message).toContain(
+      'cannot be satisfied within their allowed ranges',
+    );
   });
 });
 
@@ -1359,13 +1390,17 @@ describe('NetworkComposer overlay baseline tracks the visible subset', () => {
       result.error.issues.some(
         (candidate) =>
           candidate.path.includes('codebook') &&
-          candidate.message.includes('leave no value they can share'),
+          candidate.message.includes(
+            'cannot be satisfied within their allowed ranges',
+          ),
       ),
     ).toBe(true);
     // ...and no composer form re-reports it.
     expect(
       result.error.issues.filter((candidate) =>
-        candidate.message.includes('make its validation contradictory'),
+        candidate.message.includes(
+          'leave its validation rules impossible to satisfy',
+        ),
       ),
     ).toEqual([]);
   });
@@ -1445,7 +1480,7 @@ describe('NetworkComposer overlay contradictions among non-overridden variables 
     expect(result.success).toBe(false);
     if (result.success) return;
     const composerIssues = result.error.issues.filter((candidate) =>
-      candidate.message.includes('NetworkComposer field overrides'),
+      candidate.message.includes('The settings of the Network Composer field'),
     );
     expect(composerIssues).toHaveLength(1);
     const [issue] = composerIssues;
@@ -1487,7 +1522,7 @@ describe('NetworkComposer overlay contradictions among non-overridden variables 
     expect(result.success).toBe(false);
     if (result.success) return;
     const issue = result.error.issues.find((candidate) =>
-      candidate.message.includes('NetworkComposer field overrides'),
+      candidate.message.includes('The settings of the Network Composer field'),
     );
     expect(issue?.path).toEqual([
       'stages',
@@ -1554,12 +1589,16 @@ describe('NetworkComposer overlay contradictions among non-overridden variables 
       result.error.issues.some(
         (candidate) =>
           candidate.path.includes('codebook') &&
-          candidate.message.includes('can never be satisfied'),
+          candidate.message.includes(
+            'cannot be satisfied within their allowed ranges',
+          ),
       ),
     ).toBe(true);
     expect(
       result.error.issues.filter((candidate) =>
-        candidate.message.includes('NetworkComposer field overrides'),
+        candidate.message.includes(
+          'The settings of the Network Composer field',
+        ),
       ),
     ).toEqual([]);
   });

@@ -1,0 +1,299 @@
+import { Plus } from 'lucide-react';
+import { useRef, useState } from 'react';
+
+import { defineMessages } from '@codaco/app-i18n/messages';
+import { useAppIntl } from '@codaco/app-i18n/react';
+import { Button } from '@codaco/fresco-ui/Button';
+import {
+  BlockDeleteButton,
+  LogicIcon,
+  type RichTextLogicBlocks,
+  type RichTextLogicBlockViewProps,
+  type RichTextLogicBranchLabelProps,
+} from '@codaco/fresco-ui/form/fields/RichTextEditor';
+
+import { useLanguageNaming } from '../../localization/LanguageNaming.tsx';
+import {
+  logicBlockMetaOf,
+  conditionVersionMetaOf,
+} from '../../localization/messageDocument.ts';
+import { BlockSettingsPopover } from '../BlockSettingsPopover.tsx';
+import { type TakeOut, takeOutNow } from '../takeOutOnClose.ts';
+import { VariablePill } from '../VariablePill.tsx';
+import { useDynamicTextEnvironment } from './editorEnvironment.ts';
+import {
+  caseKeysOf,
+  logicBlockStateOf,
+  missingNumberCategories,
+  numberBranchesIn,
+} from './logicBlockModel.ts';
+import {
+  logicBlockMessages,
+  LogicBlockSettings,
+  useLogicBlockRemoval,
+} from './LogicBlockPopover.tsx';
+import { logicMessages, logicOptionLabel } from './logicOptions.ts';
+import { logicWithoutRules } from './LogicSettingsControls.tsx';
+import { logicVersionLabel } from './versionLabels.ts';
+
+const messages = defineMessages({
+  addAnswer: {
+    id: 'protocolBuilder.logicBlock.addAnswer',
+    defaultMessage: 'Add a version for another answer',
+    description:
+      'Button at the foot of a logic block that has different content for each answer. It opens the block’s settings, where the researcher chooses which answers have content of their own.',
+  },
+  addNumberForms: {
+    id: 'protocolBuilder.logicBlock.addNumberForms',
+    defaultMessage: 'Add a version for each number form of {language}',
+    description:
+      'Button at the foot of a logic block that has a version for singular or plural numbers, shown when the block lacks versions for some of the number forms of the language being edited, as a block copied from another language can. It adds the missing versions, empty. language is the name of the language being edited, such as “Arabic”.',
+  },
+});
+
+/**
+ * A logic block in researcher text: its heading (what decides which branch
+ * is shown), its branches, and its settings, which open from the settings
+ * button in the heading (the same button, attached to its settings in the
+ * same way, as every other block's) and as the block is put in. Beside the
+ * settings button, the heading has the button that deletes the block, which
+ * asks first when the block has content. Like the tab of every other block,
+ * it shows only while the pointer is over the block, while the block is
+ * selected, while its settings are open, or while focus is in the heading
+ * (so that Tab from the settings button reaches it).
+ */
+function LogicBlockView({
+  meta,
+  branches,
+  content,
+  selected,
+  editable,
+  active,
+  update,
+  remove,
+  takeBack,
+  selectKeepingFocus,
+  fieldScope,
+  branchesWithContent,
+}: RichTextLogicBlockViewProps) {
+  const intl = useAppIntl();
+  const environment = useDynamicTextEnvironment();
+  const { pendingLogicBlock, setPendingLogicBlock } = environment;
+  const { name: languageName } = useLanguageNaming();
+  const [open, setOpen] = useState(false);
+  // Counts the openings of the settings, so that each starts afresh.
+  const [openings, setOpenings] = useState(0);
+  // Set while the settings ask a question over themselves.
+  const asking = useRef(false);
+  // Whether the block was put in from the toolbar as its settings opened,
+  // until they close.
+  const [justPutIn, setJustPutIn] = useState(false);
+  const state = logicBlockStateOf(meta, branches);
+  const removeBlock = useLogicBlockRemoval(
+    remove,
+    branchesWithContent,
+    (next) => {
+      asking.current = next;
+    },
+  );
+
+  const setSettingsOpen = (
+    next: boolean,
+    { takeOut = takeOutNow }: Readonly<{ takeOut?: TakeOut }> = {},
+  ) => {
+    if (!next && asking.current) return;
+    if (next && !open) setOpenings((count) => count + 1);
+    setOpen(next);
+    if (next || !justPutIn) return;
+    setJustPutIn(false);
+    // A block whose rules were never written is taken back as its settings
+    // close, as cancelling the rules of new logic leaves nothing: a
+    // condition with no rules cannot be saved. Undo does not bring it back.
+    // The keyboard stays where the researcher moved it, if they closed the
+    // settings by moving it to something else on the page.
+    if (logicWithoutRules(state, environment.conditions.values)) {
+      takeOut(takeBack);
+    }
+  };
+  const openSettings = () => setSettingsOpen(true);
+  const pill =
+    (state.option === 'answers' || state.option === 'number') &&
+    state.value !== undefined &&
+    state.value !== '' ? (
+      <VariablePill
+        {...environment.naming.pillFor(state.value)}
+        size="sm"
+        describeKind
+      />
+    ) : null;
+  const missingAnswers =
+    state.option === 'answers'
+      ? caseKeysOf(environment.choices, state.value).filter(
+          (key) => !state.answerKeys.includes(key),
+        )
+      : [];
+  // Each language is its own text, so a block copied from another language
+  // has that language's number forms.
+  const missingNumbers =
+    state.option === 'number'
+      ? missingNumberCategories(branches, environment.locale)
+      : [];
+
+  return (
+    <div
+      // Opens the settings of a block just put in from the toolbar, once it
+      // is drawn. A new function on each render, so React calls it again
+      // after the toolbar names the block.
+      ref={(node) => {
+        // The toolbar names the block by the element the editor drew it in,
+        // which contains this one.
+        if (
+          node === null ||
+          pendingLogicBlock === null ||
+          !pendingLogicBlock.contains(node)
+        ) {
+          return;
+        }
+        setPendingLogicBlock(null);
+        setJustPutIn(true);
+        openSettings();
+      }}
+      className="group/logic-block flex flex-col"
+      data-logic-block={state.option}
+    >
+      {/*
+        The heading wraps rather than cutting off what decides the block: in
+        a narrow editor the kind of logic and its attribute's pill go onto
+        the next line, and the settings button stays at the end.
+      */}
+      <div
+        contentEditable={false}
+        className="group/logic-heading bg-info/10 border-info/40 flex items-center gap-2 border-b border-dashed px-4 py-2 text-sm select-none"
+      >
+        <LogicIcon className="text-info size-4 shrink-0" />
+        <span className="text-info shrink-0 font-bold">
+          {intl.formatMessage(logicBlockMessages.title)}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
+          <span>
+            {logicOptionLabel(intl, state.option, 'content')}
+            {pill === null ? '' : ':'}
+          </span>
+          {pill !== null && (
+            <span className="max-w-full min-w-0 shrink-0">{pill}</span>
+          )}
+        </span>
+        <BlockSettingsPopover
+          name="Logic block settings"
+          open={open}
+          onOpenChange={setSettingsOpen}
+          // Selected as they open, with focus left for them to take.
+          select={selectKeepingFocus}
+        >
+          <LogicBlockSettings
+            key={openings}
+            state={state}
+            update={update}
+            branchesWithContent={branchesWithContent}
+            fieldScope={fieldScope}
+            onAsking={(next) => {
+              asking.current = next;
+            }}
+            justPutIn={justPutIn}
+          />
+        </BlockSettingsPopover>
+        {editable && environment.changesLogic && (
+          <BlockDeleteButton
+            name="Delete logic block"
+            // Hidden, not left out, so that focus in the heading shows it
+            // before Tab moves on from the settings button.
+            className={
+              (selected && active) || open
+                ? undefined
+                : 'invisible group-focus-within/logic-heading:visible group-hover/logic-block:visible'
+            }
+            onClick={async () => {
+              if (!(await removeBlock())) return;
+              // The block is gone already, and its settings with it.
+              setJustPutIn(false);
+              setOpen(false);
+            }}
+          />
+        )}
+      </div>
+      {content}
+      {editable && environment.changesLogic && missingAnswers.length > 0 && (
+        <div contentEditable={false} className="px-3 pb-2 select-none">
+          <Button
+            size="sm"
+            variant="text"
+            icon={<Plus aria-hidden />}
+            onClick={openSettings}
+          >
+            {intl.formatMessage(messages.addAnswer)}
+          </Button>
+        </div>
+      )}
+      {editable && environment.changesLogic && missingNumbers.length > 0 && (
+        <div contentEditable={false} className="px-3 pb-2 select-none">
+          <Button
+            size="sm"
+            variant="text"
+            icon={<Plus aria-hidden />}
+            onClick={() =>
+              update(
+                meta,
+                numberBranchesIn(
+                  state.value ?? '',
+                  branches,
+                  environment.locale,
+                ),
+              )
+            }
+          >
+            {intl.formatMessage(messages.addNumberForms, {
+              language: languageName(environment.locale),
+            })}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The label at the top of a branch: the case in which it is shown. */
+function LogicBranchLabel({
+  blockMeta,
+  branch,
+  index,
+}: RichTextLogicBranchLabelProps) {
+  const intl = useAppIntl();
+  const environment = useDynamicTextEnvironment();
+  const meta = logicBlockMetaOf(blockMeta) ?? { kind: 'conditions' };
+  const conditionVersion = conditionVersionMetaOf(branch.meta);
+  const label = logicVersionLabel(
+    {
+      intl,
+      naming: environment.naming,
+      locale: environment.locale,
+      conditionSentence: environment.conditionSentence,
+      hasCondition: (conditionId) =>
+        Object.hasOwn(environment.conditions.values, conditionId),
+    },
+    meta,
+    branch.key,
+    conditionVersion,
+    index,
+  );
+  return <span className="text-info text-sm font-bold">{label}</span>;
+}
+
+/** The logic blocks of researcher text, for `RichTextEditorField`. */
+export const useLogicBlocks = (): RichTextLogicBlocks => {
+  const intl = useAppIntl();
+  return {
+    View: LogicBlockView,
+    BranchLabel: LogicBranchLabel,
+    emptyBranchText: intl.formatMessage(logicMessages.emptyBranch),
+  };
+};

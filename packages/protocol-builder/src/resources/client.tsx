@@ -151,6 +151,16 @@ export function useStagedResources(): StagedResources {
   return staged;
 }
 
+const NOTHING_IMPORTED: readonly ResourceDescriptor[] = Object.freeze([]);
+
+/**
+ * What this edit has imported and not yet saved, or nothing outside an edit:
+ * for a reader that judges what a save would write, which promotes these.
+ */
+export function useStagedResourceList(): readonly ResourceDescriptor[] {
+  return useContext(StagedResourcesContext)?.staged ?? NOTHING_IMPORTED;
+}
+
 /**
  * The open edit's id, or `undefined` outside one. For readers that work with
  * or without an edit, such as a preview that should also show staged files.

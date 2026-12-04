@@ -2,9 +2,13 @@
 
 import { useEffect } from 'react';
 
-import type { LocalizedString } from '@codaco/protocol-validation';
+import type {
+  ContextualValuesOf,
+  LocalizedString,
+  NODE_TYPE_BINDING,
+} from '@codaco/protocol-validation';
 
-import { useResolveLocalizedMessage } from '../localization/ProtocolLocalizationProvider';
+import { useResolveLocalizedString } from '../localization/ProtocolLocalizationProvider';
 import useReadyForNextStage from './useReadyForNextStage';
 import { useStageSubjectName } from './useStageSubjectName';
 import useStageValidation from './useStageValidation';
@@ -29,7 +33,7 @@ function useCompletePlacement({
   required,
   notice,
 }: UseCompletePlacementOptions) {
-  const resolveMessage = useResolveLocalizedMessage();
+  const resolve = useResolveLocalizedString();
   const subject = useStageSubjectName();
   const { updateReady } = useReadyForNextStage();
 
@@ -51,7 +55,10 @@ function useCompletePlacement({
               kind: 'unplaced_nodes',
               toast: {
                 description: notice
-                  ? resolveMessage(notice, { subject }).text
+                  ? resolve(notice, {
+                      subject,
+                    } satisfies ContextualValuesOf<typeof NODE_TYPE_BINDING>)
+                      .text
                   : undefined,
                 variant: 'destructive',
                 anchor: 'forward',

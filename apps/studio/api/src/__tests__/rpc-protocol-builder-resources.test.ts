@@ -10,10 +10,11 @@ import {
   TeamId,
 } from '@codaco/studio-contract/schema/ids';
 import { ProtocolDraft } from '@codaco/studio-contract/schema/protocol';
+import { ASSET_KEY_PLACEHOLDER } from '@codaco/studio-sync/protocol-document';
 
 import { type Studio } from '../app.ts';
 import { TenantScope } from '../db/tenant.ts';
-import { ASSET_KEY_PLACEHOLDER, openAssetKey } from '../protocol/asset-keys.ts';
+import { openAssetKey } from '../protocol/asset-keys.ts';
 import { ObjectStore } from '../storage/object-store.ts';
 import { testDb } from './support/database.ts';
 import { asTheEditorShowsIt } from './support/messages.ts';
@@ -1365,6 +1366,176 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
     );
     if (listed.status !== 'ok') throw new Error(listed.failure.message);
     expect(listed.data.resources).toEqual([]);
+  });
+
+  it('answers an inspection of a staged roster with its columns in the order of the file', async () => {
+    const edit = 'edit-roster-columns';
+    const staged = await call(
+      ADA,
+      host.rpc('ResourcesStage', {
+        protocolId,
+        editId: edit,
+        requestId: 'roster-columns',
+        request: {
+          kind: 'content',
+          contentKind: 'network',
+          name: Redacted.make('Classmates'),
+          source: Redacted.make('classmates.csv'),
+          contentType: 'text/csv',
+          bytes: Redacted.make(
+            new TextEncoder().encode('surname,age\nLovelace,36\nHopper,85\n'),
+          ),
+        },
+      }),
+    );
+    if (staged.status !== 'ok') throw new Error(staged.failure.message);
+
+    const inspected = await call(
+      ADA,
+      host.rpc('ResourcesInspect', {
+        protocolId,
+        editId: edit,
+        resourceId: staged.data.descriptor.id,
+      }),
+    );
+    expect(
+      inspected.status === 'ok' &&
+        inspected.data.columns !== undefined &&
+        Redacted.value(inspected.data.columns),
+    ).toEqual([
+      {
+        heading: 'surname',
+        inferredType: { type: 'text' },
+        sampleValues: ['Lovelace', 'Hopper'],
+        storableTypes: [],
+        optionValues: ['Lovelace', 'Hopper'],
+      },
+      {
+        heading: 'age',
+        inferredType: { type: 'number' },
+        sampleValues: ['36', '85'],
+        storableTypes: ['number', 'scalar'],
+        optionValues: [36, 85],
+      },
+    ]);
+    await call(ADA, host.rpc('ResourcesDiscard', { protocolId, editId: edit }));
+  });
+
+  // A roster whose columns cannot be read is a failed inspection that the
+  // editor may ask again about, never a network without columns, which the
+  // editor reads as a file that is still being read.
+  it('refuses an inspection of a staged roster whose bytes cannot be read now, as one to try again', async () => {
+    const edit = 'edit-roster-unreadable';
+    const staged = await call(
+      ADA,
+      host.rpc('ResourcesStage', {
+        protocolId,
+        editId: edit,
+        requestId: 'roster-unreadable',
+        request: {
+          kind: 'content',
+          contentKind: 'network',
+          name: Redacted.make('Neighbours'),
+          source: Redacted.make('neighbours.csv'),
+          contentType: 'text/csv',
+          bytes: Redacted.make(
+            new TextEncoder().encode('surname,age\nLovelace,36\n'),
+          ),
+        },
+      }),
+    );
+    if (staged.status !== 'ok') throw new Error(staged.failure.message);
+
+    setStoreUnreachable(true);
+    let inspected;
+    try {
+      inspected = await call(
+        ADA,
+        host.rpc('ResourcesInspect', {
+          protocolId,
+          editId: edit,
+          resourceId: staged.data.descriptor.id,
+        }),
+      );
+    } finally {
+      setStoreUnreachable(false);
+    }
+    expect(inspected).toMatchObject({
+      status: 'failed',
+      failure: { reason: 'unavailable', retryable: true },
+    });
+    await call(ADA, host.rpc('ResourcesDiscard', { protocolId, editId: edit }));
+  });
+
+  it('answers an inspection of a committed roster with its columns in the order of the file', async () => {
+    const stage = await createStage(ADA, 'Commits a roster');
+    const staged = await call(
+      ADA,
+      host.rpc('ResourcesStage', {
+        protocolId,
+        editId: EDIT,
+        requestId: 'committed-roster-columns',
+        request: {
+          kind: 'content',
+          contentKind: 'network',
+          name: Redacted.make('Colleagues'),
+          source: Redacted.make('colleagues.csv'),
+          contentType: 'text/csv',
+          bytes: Redacted.make(
+            new TextEncoder().encode('surname,age\nLovelace,36\nHopper,85\n'),
+          ),
+        },
+      }),
+    );
+    if (staged.status !== 'ok') throw new Error(staged.failure.message);
+    const resourceId = staged.data.descriptor.id;
+    const held = await call(
+      ADA,
+      host.rpc('AcquireLock', { protocolId, sectionId: stage.sectionId }),
+    );
+    await call(
+      ADA,
+      host.rpc('Submit', {
+        protocolId,
+        requestId: randomUUID(),
+        sectionId: stage.sectionId,
+        document: Redacted.make({
+          ...Redacted.value(held.document),
+          label: inEnglish('Commits a roster'),
+        }),
+        revision: held.revision,
+        promote: { editId: EDIT, resourceIds: [resourceId] },
+      }),
+    );
+
+    const committed = await call(
+      ADA,
+      host.rpc('ResourcesInspect', { protocolId, resourceId }),
+    );
+    expect(
+      committed.status === 'ok' &&
+        committed.data.columns !== undefined &&
+        Redacted.value(committed.data.columns),
+    ).toEqual([
+      {
+        heading: 'surname',
+        inferredType: { type: 'text' },
+        sampleValues: ['Lovelace', 'Hopper'],
+        storableTypes: [],
+        optionValues: ['Lovelace', 'Hopper'],
+      },
+      {
+        heading: 'age',
+        inferredType: { type: 'number' },
+        sampleValues: ['36', '85'],
+        storableTypes: ['number', 'scalar'],
+        optionValues: [36, 85],
+      },
+    ]);
+    await call(
+      ADA,
+      host.rpc('ReleaseLock', { protocolId, sectionId: stage.sectionId }),
+    );
   });
 
   it('refuses a roster holding a character exports cannot carry, saying where it is', async () => {

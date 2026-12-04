@@ -66,9 +66,9 @@ node packages/protocol-validation/scripts/cli.js <path-to-your-protocol.json>; e
    codebook (a node and an edge can't both be named "Person").
 6. **References use record KEYS, not `name`s.** A form field's `variable`, a bin prompt's
    `variable`, a stage's `subject.type`, etc. must equal the UUID under which the variable or
-   type is registered in the codebook. Columns of a roster data file are the exception: they
-   are matched to variables by the variable's `name`, so a roster's card, sort and search
-   properties name the file's columns.
+   type is registered in the codebook. A roster data file's columns are named by their
+   headings, in the stage's `columnMapping` (§5), which maps each column to a variable key; a
+   roster's card, sort and search properties name those variable keys.
 7. **Participant-facing text is never a plain string.** It is a localized string (§2.1):
    `"text": { "en-US": "Who do you spend time with?" }`. A bare `"text": "…"` fails.
 
@@ -110,26 +110,81 @@ Every participant-facing field holds an object keyed by those tags, one entry pe
   `Pick one {or more}`. An apostrophe directly before `{`, `}`, `<`, `>` or another apostrophe
   must be doubled (`''`). Any other apostrophe is literal, so `"Don't"` needs no change.
   `escapeMessageText` from `@codaco/protocol-validation` converts plain text for you.
-- **Text on a stage can show values.** A prompt, a form field's `prompt` or `hint`, Information
-  `content` and similar text may show an answer, or choose between versions of its wording by
-  one, but only with these argument names. Each id in a name is written with its hyphens as
-  underscores (`3377af3f_3c79_41da_9b0b_6570fb519b93`).
+- **Text on a stage can show values.** A prompt, a form field's `prompt` or `hint`, the text of a
+  form, Information `content` and similar text may show a value, but only with these argument
+  names. Each id in a name is written with its hyphens as underscores
+  (`3377af3f_3c79_41da_9b0b_6570fb519b93`).
   - `<role>_<variable id>`: an attribute of `ego`, or of the `node`, `edge`, `dyadSource`,
     `dyadTarget` or `focal` entity that the stage asks about, where the stage has one.
-  - `<role>_label`: the label of one of those nodes, such as `node_label`.
-  - `node_isParticipant`: whether the node is the participant (Family Pedigree forms only).
-  - `condition_<condition id>`: whether one of the stage's `conditions` (rules keyed by UUID)
-    is met.
-  - `now`: today's date.
+  - `<role>_label`: the Label of one of those nodes, such as `node_label`, or of one of the two
+    nodes that an edge form's edge joins (`edgeFrom_label`, `edgeTo_label`).
+  - `<role>_dynamic_<dynamic attribute id>`: one of the `dynamicAttributes` of that entity's
+    type in the codebook (§3), such as `ego_dynamic_<id>`.
+  - `function_<function id>`: a use of a function, declared in the stage's `functions` (below).
+  - `condition_<condition id>`: whether one of the stage's `conditions` is met.
+  - `now`: today's date; `interviewId`, `protocolName` and `interviewLanguage`: the interview
+    attributes.
 
-  An attribute can be missing, so it may be shown only inside a version for when it has a value:
-  `{ego_<id>, select, missing {Hello!} other {Hello, {ego_<id>}!}}`. A version for one option of
-  a categorical or ordinal attribute is named by the option's `id`, with its hyphens as
-  underscores. A version for a yes/no attribute, a condition or `node_isParticipant` is named
-  `true` or `false`. The validator refuses a name or a version that the stage cannot use.
+  A value that is missing shows nothing, so write the sentence so that it still reads well
+  without the value.
 
-Localized fields include: stage `label`; prompt `text`; form `title`; form field `prompt` and `hint`;
-`introductionPanel.title` and `.text` (Ego Form only); panel `title`; Information `content`; Narrative preset `label`, each `highlight[].label` and each `edges.display[].label`; variable
+  A translatable string chooses between versions of its wording with logic, which is a `select`
+  in one of the shapes below. The rules of a condition are shared by every language, but each
+  language's text has its own logic.
+  - **Inline logic** chooses the wording of part of one line, or of part of a paragraph. Write the
+    whole sentence in each version where you can, so that each language can arrange its own
+    sentence: `{condition_<id>, select, true {Are you living or deceased?} other {{condition_<id2>, select, true {Is {node_<name id>} living or deceased?} other {Is this person living or deceased?}}}}`.
+    No version of inline logic can contain a line break.
+  - **A logic block** chooses whole paragraphs of multi-line text, such as Information `content`
+    or the text of a form. It is a `select` that stands alone, separated from the text around it
+    by blank lines.
+
+  Both use these shapes:
+  - `{condition_<id>, select, true {…} other {…}}`, or `false {…}` for a condition that is not
+    met; an `other` version that is one further such `select` is an "else if";
+  - `{<role>_<variable id>, select, missing {…} <answer> {…} other {…}}`, for a categorical,
+    ordinal or Boolean attribute. An answer is named by the option's `id`, with its hyphens as
+    underscores; an answer of a Boolean attribute is `true` or `false`;
+  - `{<role>_<variable id>, select, missing {…} other {{<role>_<variable id>, plural, one {…} other {…}}}}`,
+    for a number or scalar attribute, or the same with `function_<id>` for a function that gives
+    a number.
+
+  Each version is written in Markdown and may be empty. In the text of a form, a version of a
+  logic block may contain fields. A logic block cannot depend on a field inside it: neither the
+  attribute that it chooses by nor the rules of its condition can read the attribute of a field
+  in one of its versions, because that field is shown only when the logic block shows it. Nor can
+  they read the attribute of a field in another version of a logic block that contains it: the
+  participant sees only one version of each logic block, so that field is never shown together
+  with it.
+
+  A condition is a set of rules in the stage's `conditions`, keyed by a UUID:
+  `{"<uuid>": {"rules": [{"id": "<uuid>", "type": "ego", "options": {"attribute": "<variable id>", "operator": "EXISTS"}}]}}`.
+  A condition with a node or edge rule also needs `about` (for example `"about": "node"`), and a
+  condition with more than one rule needs `join` (`"AND"` or `"OR"`). Besides filter rules, a
+  condition's rules can be:
+  - `{"id", "type": "participant", "options": {"is": true}}`: whether the node that `about`
+    names is the participant. It is allowed only in the conditions of a Family Pedigree stage, and
+    only the fields of that stage's person form can use it. A node type's Label and every dynamic
+    attribute cannot use it.
+  - `{"id", "type": "function", "options": {"function": "<function id>", "operator": "EXISTS", "value"?}}`:
+    compares the result of one of the stage's `functions`.
+
+  A use of a function is declared in the stage's `functions`, keyed by a UUID, with its
+  parameters: `{"function": "findAttribute", "about": "node", "search": {"text": "name"}}`,
+  `{"function": "nodeNumber", "about": "node"}`, `{"function": "numberOfNodes", "nodeType": "<node key>"}`,
+  `{"function": "firstLetters", "from": {"value": "<value name, such as node_<id>>"}, "count": {"number": 1}}`
+  or `{"function": "initials", "from": {"value": "<value name>"}}`. Every parameter except
+  `nodeType` is an object with one key: `{"text": …}`, `{"pattern": …}` (a regular expression in
+  JavaScript syntax, always matched with the flags `iu`), `{"number": …}` or `{"value": "<value
+  name>"}`. `search` takes text, a pattern or a text value (at most 100 characters); `from` takes a
+  text value; `count` takes a whole number from 1 to 100 or a number value. `search` and `count`
+  cannot read an encrypted attribute, and the result of one use can be a parameter of only one
+  other use.
+
+  The validator refuses a name, an answer or a shape that the stage cannot use.
+
+Localized fields include: stage `label`; prompt `text`; form `title` and `content`; form field
+`prompt` and `hint`; a node type's own `label` and each dynamic attribute's `text` (§3); panel `title`; Information `content`; Narrative preset `label`, each `highlight[].label` and each `edges.display[].label`; variable
 `options[].label` and scalar `minLabel` / `maxLabel`; TieStrengthCensus `negativeLabel`;
 CategoricalBin `otherVariablePrompt` and `otherOptionLabel`; Anonymisation
 `explanationText`; and FamilyPedigree `censusPrompt`. The validator reports any participant-facing field left as a
@@ -151,6 +206,7 @@ All three are optional, but you must define any type a stage references.
       "shape": { "default": "circle" }, // REQUIRED: default ∈ circle|square|diamond|custom:<id>
       "customShapes": { /* optional, see §3.1 */ },
       "icon": "add-a-person",          // optional
+      "label": "default",              // REQUIRED: the Label, see below
       "variables": { /* see §4 */ }
     }
   },
@@ -164,6 +220,27 @@ All three are optional, but you must define any type a stage references.
   "ego": { "variables": { /* see §4 — but ego vars may NOT use 'unique' validation */ } }
 }
 ```
+
+- **Every node type needs a `label`.** Write `"label": "default"`: the default Label supplied by
+  Network Canvas, which shows the answer to the node's first text attribute whose name contains
+  "name" (an attribute called just `name` first), or else one whose name contains "label", or
+  otherwise "Node" followed by the node's number. It names no attribute, so it never needs
+  updating. A script that builds a node type can write it with `withDefaultNodeLabel` from
+  `@codaco/protocol-validation`. A node type can have its own Label instead: a localized string
+  of one line, written like any other text (§2.1), that can show the node's own attributes,
+  dynamic attributes and functions, today's date and the number of nodes of a type, and can
+  contain inline logic. Never remove or rename the Label.
+- **Dynamic attributes.** A node type, an edge type and `ego` may have `dynamicAttributes`,
+  keyed by a UUID: `{"<uuid>": {"name": "Preferred name", "text": {"en-US": "…"}}}`. `name` is
+  unique among the entity's variable names and dynamic attribute names, and a node type's cannot
+  be "Label". `text` is a localized string of one line, like a custom Label. Text shows one as
+  `<role>_dynamic_<id>`. A dynamic attribute is a value that stands on its own, such as a name;
+  write grammar as inline logic instead. Rules cannot read a dynamic attribute.
+- **Definitions of the codebook entity.** The inline logic and functions of a custom Label or a
+  dynamic attribute are declared in the entity's own `conditions` and `functions`, in the same
+  shapes as a stage's (§2.1), with `"about": "node"` for a node type. They can read only that
+  entity, except `numberOfNodes`, which counts the nodes of a type. A Label or dynamic
+  attribute cannot show itself, either directly or through another dynamic attribute.
 
 ### 3.1 Custom node shapes
 
@@ -278,11 +355,32 @@ key); TieStrength `edgeVariable` (must be an **ordinal edge** variable); sociogr
 Required keys per stage type used by these templates:
 
 - **Information**: `content`, the whole page as one Markdown text. A `# Heading` that opens it is the page's heading.
-- **EgoForm**: `introductionPanel:{title,text?}` (REQUIRED; shown above the questions, and `text` may be left out for a title-only panel) + `form:{fields:[{id,variable(ego key), prompt}]}` (no `title`). No other stage has an `introductionPanel` in schema 9: to explain another stage to the participant, put an **Information** stage just before it (give it the same `skipLogic` so the two are skipped together).
-- **NameGenerator**: `subject`(node) + `form:{fields:[{id,variable(node key), prompt}]}` (≥0 fields; include a name field) + `prompts:[{id,text, additionalAttributes?:[{id,variable,value}]}]` (≥1) + `behaviours?:{minNodes?,maxNodes?}`.
+- **Forms.** The form of an EgoForm, AlterForm, AlterEdgeForm, NameGenerator or FamilyPedigree
+  stage is `{"content": {…}, "fields": [{id, variable, prompt, hint?}]}` (≥1 field). `content` is
+  the text of the form in each language, written in Markdown. It places each field as a block of
+  its own, `![](field:<field id>)`, alone in its paragraph and separated from the text around it by blank
+  lines, in the order in which the participant sees the fields. Text, headings and logic blocks may
+  come between the fields. Each language's `content` must contain at least one field, and each
+  field must be in the `content` of at least one language. Languages may contain different
+  fields.
+- **EgoForm**: `form` with ego-variable fields (no `title`). Put any introduction for the
+  participant at the top of `content`, as a `# Heading` and paragraphs. No stage has an
+  `introductionPanel` in schema 9: to explain another stage to the participant, put an
+  **Information** stage just before it (give it the same `skipLogic` so the two are skipped
+  together).
+- **NameGenerator**: `subject`(node) + `form:{title, content, fields}` (`title` is the heading of
+  the dialog that shows the form; include a name field) + `prompts:[{id,text, additionalAttributes?:[{id,variable,value}]}]` (≥1) + `behaviours?:{minNodes?,maxNodes?}`.
 - **NameGeneratorQuickAdd**: `subject`(node) + `quickAdd:"<a text node-variable key>"` + `prompts:[{id,text}]` (≥1). (No `form`.)
-- **AlterForm**: `subject`(node) + `form:{fields:[{id,variable(node key),prompt}]}` + `filter?`.
-- **AlterEdgeForm**: `subject:{entity:"edge",type:"<edge key>"}` + `form:{fields:[{id,variable(edge key),prompt}]}`.
+- **NameGeneratorRoster**: `subject`(node) + `dataSource:"<asset id of a network data file>"` +
+  `columnMapping:[{column:"<heading in the file>", variable:"<node-variable key>"}]` +
+  `prompts:[{id,text}]` (≥1) + `cardOptions?`, `sortOptions?`, `searchOptions?`, which name
+  mapped variable keys. `columnMapping` says which variable of the node type stores each column
+  of the file: a column maps to one variable, a variable stores one column, and a column that is
+  not listed is not stored on the nodes. Map the column of each entry's name to a text variable
+  such as `name`, so that the default Label shows names. A side panel whose `dataSource` is a
+  data file needs a `columnMapping` too.
+- **AlterForm**: `subject`(node) + `form:{content, fields}` (node-variable fields) + `filter?`.
+- **AlterEdgeForm**: `subject:{entity:"edge",type:"<edge key>"}` + `form:{content, fields}` (edge-variable fields).
 - **OrdinalBin**: `subject`(node) + `prompts:[{id,text, variable:"<ordinal node key>", color?, bucketSortOrder?, binSortOrder?}]` (≥1).
 - **CategoricalBin**: `subject`(node) + `prompts:[{id,text, variable:"<categorical node key>", otherVariable?, otherVariablePrompt?, otherOptionLabel?}]` (≥1).
 - **Sociogram**: `subject`(node) + `prompts:[{id,text, layout:{layoutVariable:"<layout node key>"}, edges?:{create?:"<edge key>", display?:["<edge key>"]}, highlight?:{allowHighlighting?:bool, variable?:"<boolean node key>"}}]` (≥1) + `background?:{concentricCircles?:int, skewedTowardCenter?:bool, image?}`.

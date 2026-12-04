@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ProtocolBuilderGroup } from '@codaco/protocol-builder-core/contract';
 import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schemas';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { assembleProtocolSections } from '@codaco/studio-sync/protocol-document';
@@ -723,12 +724,12 @@ describe('the in-memory host', () => {
     const subject = createInMemoryHost({
       sections: {
         ...sectionsFromProtocol(FIXTURE),
-        [spare]: {
+        [spare]: nodeTypeFixture({
           name: 'Spare',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
           variables: {},
-        },
+        }),
       },
     });
 
@@ -1628,13 +1629,13 @@ function refusalData(refusal: object | undefined): unknown {
 
 describe('codebook sections written with a stage', () => {
   const INVENTED = sectionId({ kind: 'codebookNode', typeId: INVENTED_TYPE });
-  const invented = {
+  const invented = nodeTypeFixture({
     name: 'Invented',
     color: 'node-color-seq-2',
     icon: 'add-a-person',
     shape: { default: 'circle' },
     variables: {},
-  };
+  });
 
   const submitWith = async (
     subject: InMemoryHost,

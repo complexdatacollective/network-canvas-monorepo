@@ -79,8 +79,8 @@ export const nameGeneratorScenarios: InterfaceScenarios = {
         });
         synth.addNodeType({ name: 'Organisation' }); // never used by this stage
         // A distinct name (redeclaring the auto-seeded "name" var would drop
-        // the validation) that still contains "name", so getNodeLabel resolves
-        // the node label from it (rule 2 of getNodeLabelAttribute).
+        // the validation) that still contains "name", so the type's default
+        // Label shows it (Find attribute (name)).
         person.addVariable({
           id: PERSON_NAME,
           name: 'personName',
@@ -257,7 +257,8 @@ export const nameGeneratorScenarios: InterfaceScenarios = {
         expect(storedAge).toBe(30);
 
         // Bin drag deletes the node.
-        await stage.deleteNode('Unnamed');
+        // The node has no name, so its Label is its Node number.
+        await stage.deleteNode('Node 1');
         const afterDelete = await protocol.getNetworkState(
           interview.interviewId,
         );

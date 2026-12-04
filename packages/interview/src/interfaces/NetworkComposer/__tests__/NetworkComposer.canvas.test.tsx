@@ -12,6 +12,7 @@ vi.mock('../../../hooks/useAssetUrl', () => ({
 
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 import { asEntityAttributeReference } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -94,7 +95,7 @@ const stage = {
 
 const codebook = {
   node: {
-    [NODE_TYPE]: {
+    [NODE_TYPE]: withDefaultNodeLabel({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' as const },
@@ -108,7 +109,7 @@ const codebook = {
           type: 'layout' as const,
         },
       },
-    },
+    }),
   },
   edge: {
     [EDGE_TYPE]: {
@@ -202,14 +203,20 @@ function renderInterface(stageOverride: typeof stage = stage) {
   return { store };
 }
 
+/** The accessible name of a placed node without a name. */
+const PLACED_NODE = /^Node \d$/;
+
 describe('NetworkComposer canvas', () => {
-  it('renders both placed nodes as unnamed', async () => {
+  it('renders placed nodes without names by their numbers', async () => {
     renderInterface();
     // Neither node has a name, and participants never see a codebook type's
-    // name, so both render as "Unnamed".
+    // name, so each shows its number among the nodes of its type.
     await waitFor(() => {
-      const nodes = screen.getAllByRole('button', { name: 'Unnamed' });
-      expect(nodes).toHaveLength(2);
+      expect(
+        screen
+          .getAllByRole('button', { name: PLACED_NODE })
+          .map((node) => node.getAttribute('aria-label')),
+      ).toEqual(['Node 1', 'Node 2']);
     });
   });
 
@@ -219,7 +226,7 @@ describe('NetworkComposer canvas', () => {
     // Activation and dragging are declared to Node, which derives the tab
     // stop itself: focusable exactly when focusing does something.
     await waitFor(() => {
-      const nodes = screen.getAllByRole('button', { name: 'Unnamed' });
+      const nodes = screen.getAllByRole('button', { name: PLACED_NODE });
       expect(nodes).toHaveLength(2);
       for (const node of nodes) {
         expect(node.tabIndex).toBe(0);
@@ -231,7 +238,7 @@ describe('NetworkComposer canvas', () => {
     renderInterface();
 
     await waitFor(() => {
-      const nodes = screen.getAllByRole('button', { name: 'Unnamed' });
+      const nodes = screen.getAllByRole('button', { name: PLACED_NODE });
       for (const node of nodes) {
         expect(node).toHaveAttribute('aria-pressed', 'false');
       }
@@ -241,7 +248,7 @@ describe('NetworkComposer canvas', () => {
   it('keeps focus on a node selected from the keyboard', async () => {
     renderInterface();
 
-    const nodes = await screen.findAllByRole('button', { name: 'Unnamed' });
+    const nodes = await screen.findAllByRole('button', { name: PLACED_NODE });
     const node = nodes[0]!;
     node.focus();
     expect(node).toHaveFocus();
@@ -257,7 +264,7 @@ describe('NetworkComposer canvas', () => {
   it('does not apply stale pointer modifiers to a keyboard selection', async () => {
     renderInterface();
 
-    const nodes = await screen.findAllByRole('button', { name: 'Unnamed' });
+    const nodes = await screen.findAllByRole('button', { name: PLACED_NODE });
     const [first, second] = [nodes[0]!, nodes[1]!];
 
     // A shift-modified pointer tap arrives as a click still carrying the

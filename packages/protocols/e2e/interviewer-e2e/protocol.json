@@ -47,7 +47,8 @@
             "name": "layout",
             "type": "layout"
           }
-        }
+        },
+        "label": "default"
       }
     },
     "edge": {
@@ -86,15 +87,10 @@
       "label": {
         "en-US": "About you"
       },
-      "introductionPanel": {
-        "title": {
-          "en-US": "Introduction"
-        },
-        "text": {
-          "en-US": "Tell us about **you**."
-        }
-      },
       "form": {
+        "content": {
+          "en-US": "# Introduction\n\nTell us about **you**.\n\n![](field:6c796996-4804-5e39-a916-76c2f4b9125f)"
+        },
         "fields": [
           {
             "id": "6c796996-4804-5e39-a916-76c2f4b9125f",
@@ -264,9 +260,6 @@
       },
       "error": {
         "en-US": "An error occurred."
-      },
-      "unnamed": {
-        "en-US": "Unnamed"
       }
     },
     "search": {

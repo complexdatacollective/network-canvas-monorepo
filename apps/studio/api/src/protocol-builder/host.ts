@@ -21,10 +21,14 @@ import type {
   StageCodebookSection,
 } from '@codaco/protocol-builder-core/contract/schemas';
 import { retirableAssetsInSections } from '@codaco/protocol-builder-core/retired-assets';
-import { type InterfaceTextUpdate } from '@codaco/protocol-validation';
+import {
+  creationIndex,
+  type InterfaceTextUpdate,
+} from '@codaco/protocol-validation';
 import { Principal } from '@codaco/studio-contract/middleware/authenticated';
 import type { Forbidden } from '@codaco/studio-contract/schema/errors';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
+import { withPlaceholderAssetKeyEntries } from '@codaco/studio-sync/protocol-document';
 import { SYNC_TABLES } from '@codaco/studio-sync/schema';
 import {
   assembledProtocol,
@@ -59,11 +63,7 @@ import type { Database } from '../db/client.ts';
 import { sqlErrorsOnly, sqlErrorsOnlyBeside } from '../db/errors.ts';
 import { TenantScope, type TeamAccess, Transaction } from '../db/tenant.ts';
 import { RequestId } from '../http/middleware/request-id.ts';
-import {
-  sealAssetKeys,
-  stripAssetKeyValues,
-  withPlaceholderAssetKeyEntries,
-} from '../protocol/asset-keys.ts';
+import { sealAssetKeys, stripAssetKeyValues } from '../protocol/asset-keys.ts';
 import {
   lockProtocolActorMembership,
   lockProtocolDraft,
@@ -71,7 +71,6 @@ import {
 import {
   advanceDraftManifest,
   changesFinishStage,
-  creationIndex,
   fenceDraftLeases,
   isLastFinishStage,
   loadStageTypes,

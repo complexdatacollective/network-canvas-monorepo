@@ -48,7 +48,7 @@ The prompt appears above the canvas while the participant draws their family. Us
 <!-- field: nodeConfiguration.nameAttribute -->
 <!-- scene: family-pedigree-labels -->
 
-The **Name** attribute defines which attribute is used for the node's label. Names are optional. A relative left unnamed is labeled by how they are related to the participant, such as "Maternal aunt", and that label is saved as their name when the participant leaves the stage. The participant is labeled "You".
+The **Name** attribute defines which attribute is used for the node's label. Names are optional. A relative left unnamed is labeled by how they are related to the participant, such as "Maternal aunt", and that label is saved as their name when the participant leaves the stage. The participant is labeled "You", and that label is saved as their name unless they already have one.
 
 ## Record sex assigned at birth
 
@@ -88,7 +88,7 @@ With **Ask about gender identity** switched off, the question is not asked, and 
 - **Gender identity**: a circle for options with feminine words, a square for options with masculine words and a diamond for all other options.
 - **Set in the codebook**: any other shape mapping, made in the codebook.
 
-The choice changes the codebook straight away, and it applies wherever nodes of this type are drawn, including on other stages.
+The choice is saved to the codebook with the stage, when you save it, and it is discarded if you cancel your changes to the stage. Once it is saved, it applies wherever nodes of this type are drawn, including on other stages.
 
 ## Record how each person is related
 
@@ -131,11 +131,17 @@ The choice changes only the words participants read and is not reflected in the 
 ## Collect additional attributes for each person
 
 <!-- section: person-form-fields -->
-<!-- field: form.fields -->
+<!-- field: form.content -->
 
 Switch on **Additional person fields** to ask more about each family member. The participant is shown these questions for every person they add, and also for themselves.
 
-> Do: Use the dynamic attribute that determines who the question is being asked of to tailor wording to suit the question being asked of the participant or their family members.
+The questions are written as a form: one rich text document in which each question is a **field**. To add a field, choose **Field** in the toolbar. In the list that opens from the new field's **Choose an attribute** label, choose the attribute to which the answers are saved, and then type the question in the field. To change the input control of a field, click the input control. To change the attribute, options and validation of a field, hold the pointer over the field or select it, and then choose the settings button beside its attribute. The form must contain at least one field.
+
+Choose **Logic block** in the toolbar to show some questions only in some cases. When the participant saves a person, the answers to any fields that the logic hides are cleared.
+
+Read more about [forms](https://documentation.networkcanvas.com/design-protocols/key-concepts/forms).
+
+> Do: Word each question for the person that it asks about, such as "How old are you?" for the participant and "How old is this person?" for a relative. Place the cursor in the question, choose **Logic** in the toolbar, and choose **If … else**. Then add the **Participant** rule **The node is the participant**.
 
 > Avoid: Long forms with many items. Participants answer the additional person fields for every family member, so shorter forms reduce response burden and encourage more complete family trees.
 

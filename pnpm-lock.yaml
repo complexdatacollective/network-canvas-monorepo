@@ -2600,6 +2600,9 @@ importers:
       '@tiptap/extension-heading':
         specifier: ^3.32.0
         version: 3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))
+      '@tiptap/extension-horizontal-rule':
+        specifier: ^3.32.0
+        version: 3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0)
       '@tiptap/extension-ordered-list':
         specifier: ^3.32.0
         version: 3.32.0(@tiptap/extension-list@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))
@@ -3059,6 +3062,9 @@ importers:
 
   packages/network-exporters:
     dependencies:
+      '@codaco/network-query':
+        specifier: workspace:^
+        version: link:../network-query
       '@codaco/protocol-validation':
         specifier: workspace:^
         version: link:../protocol-validation

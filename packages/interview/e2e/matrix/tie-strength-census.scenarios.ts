@@ -1,4 +1,5 @@
 import { SyntheticInterview } from '@codaco/protocol-utilities';
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -793,6 +794,50 @@ export const tieStrengthCensusScenarios: InterfaceScenarios = {
         await expect(
           page.getByText('Never rendered in the interview DOM.'),
         ).toHaveCount(0);
+      },
+    },
+    {
+      // The pair on screen and the text that names it use the node type's
+      // default Label.
+      id: 'default-labels-name-the-pair',
+      covers: ['codebook.node.label=default'],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const person = synth.addNodeType({ name: 'Person' });
+        const personName = person.addVariable({ name: 'name', type: 'text' });
+        const friendship = synth.addEdgeType({ name: 'Friendship' });
+        friendship.addVariable({
+          id: STRENGTH,
+          name: 'Strength',
+          type: 'ordinal',
+          options: STRENGTH_OPTIONS,
+        });
+        const stage = synth.addStage('TieStrengthCensus', {
+          subject: { entity: 'node', type: person.id },
+        });
+        stage.addPrompt({
+          text: {
+            'en-US': `How close are {${dynamicValueNameFor({ kind: 'label', role: 'dyadSource' })}} and {${dynamicValueNameFor({ kind: 'label', role: 'dyadTarget' })}}?`,
+          },
+          createEdge: friendship.id,
+          edgeVariable: STRENGTH,
+          negativeLabel: 'Not close',
+        });
+        synth.addManualNode(stage.id, person.id, 'n0', {
+          [personName.id]: 'Kai',
+        });
+        // No name: the default Label numbers the node among its type.
+        synth.addManualNode(stage.id, person.id, 'n1', {});
+        return synth;
+      },
+      run: async ({ page }) => {
+        const tsc = new TieStrengthCensusFixture(page);
+        await tsc.waitForFirstPair();
+        expect(await tsc.getPairLabels()).toEqual(['Kai', 'Node 2']);
+        await expect(
+          page.getByText(/^How close are Kai.*and Node 2.*\?$/),
+        ).toBeVisible();
       },
     },
   ],

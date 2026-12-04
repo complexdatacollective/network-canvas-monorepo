@@ -19,83 +19,134 @@ describe('valueKey', () => {
   it('keys different selections differently', () => {
     expect(valueKey(['a', 'b'])).not.toBe(valueKey(['a', 'c']));
   });
+
+  it('keys two text answers that differ only by the spaces at either end the same, as the runtime compares them', () => {
+    expect(valueKey('jane@example.com ')).toBe(valueKey('jane@example.com'));
+    expect(valueKey(' jane@example.com')).toBe(valueKey('jane@example.com'));
+    expect(valueKey('jane@example.org')).not.toBe(valueKey('jane@example.com'));
+  });
 });
 
 describe('UniqueRegistry', () => {
   it('gives a released value back to its slot', () => {
     const registry = new UniqueRegistry();
-    registry.claim('node:person', 'band', 2);
-    expect(registry.isTaken('node:person', 'band', 2)).toBe(true);
+    registry.claim('node:person', 'band', 2, 'n1');
+    expect(registry.isTaken('node:person', 'band', 2, 'n2')).toBe(true);
 
-    registry.release('node:person', 'band', 2);
+    registry.release('node:person', 'band', 'n1');
 
-    expect(registry.isTaken('node:person', 'band', 2)).toBe(false);
+    expect(registry.isTaken('node:person', 'band', 2, 'n2')).toBe(false);
   });
 
-  it('releases by the same key it claimed, whatever the ordering', () => {
+  it('never refuses an entity the value that it holds itself', () => {
     const registry = new UniqueRegistry();
-    registry.claim('node:person', 'tags', ['a', 'b']);
+    registry.claim('node:person', 'band', 2, 'n1');
 
-    registry.release('node:person', 'tags', ['b', 'a']);
-
-    expect(registry.isTaken('node:person', 'tags', ['a', 'b'])).toBe(false);
+    expect(registry.isTaken('node:person', 'band', 2, 'n1')).toBe(false);
+    expect(registry.isTaken('node:person', 'band', 2, 'n2')).toBe(true);
   });
 
-  it('leaves an equal value held in another slot alone', () => {
+  it('holds one value for each entity in a slot, replacing its claim', () => {
+    // An answer drawn again, or drawn for a variable whose value the entity
+    // held for it while it was to come, replaces the entity's claim.
     const registry = new UniqueRegistry();
-    registry.claim('node:person', 'band', 2);
-    registry.claim('node:place', 'band', 2);
-    registry.claim('node:person', 'rank', 2);
+    registry.claim('node:person', 'band', 1, 'n1');
+    registry.claim('node:person', 'band', 2, 'n1');
 
-    registry.release('node:person', 'band', 2);
-
-    expect(registry.isTaken('node:place', 'band', 2)).toBe(true);
-    expect(registry.isTaken('node:person', 'rank', 2)).toBe(true);
+    expect(registry.isTaken('node:person', 'band', 1, 'n2')).toBe(false);
+    expect(registry.isTaken('node:person', 'band', 2, 'n2')).toBe(true);
+    expect(registry.claimedCount('node:person', 'band', 'n2')).toBe(1);
   });
 
-  it('separates claims when colons make concatenated slot names equal', () => {
+  it('keeps a value taken while another entity still holds it', () => {
+    // Two entities can hold one value written from outside the registry.
+    // Either giving it back leaves it taken for every other entity.
     const registry = new UniqueRegistry();
-    registry.claim('node:a', 'b:c', 2);
+    registry.claim('node:person', 'band', 2, 'n1');
+    registry.claim('node:person', 'band', 2, 'n2');
 
-    expect(registry.isTaken('node:a', 'b:c', 2)).toBe(true);
-    expect(registry.isTaken('node:a:b', 'c', 2)).toBe(false);
-    expect(registry.claimedCount('node:a', 'b:c')).toBe(1);
-    expect(registry.claimedCount('node:a:b', 'c')).toBe(0);
+    expect(registry.isTaken('node:person', 'band', 2, 'n1')).toBe(true);
 
-    registry.claim('node:a:b', 'c', 2);
-    registry.release('node:a', 'b:c', 2);
+    registry.release('node:person', 'band', 'n1');
 
-    expect(registry.isTaken('node:a', 'b:c', 2)).toBe(false);
-    expect(registry.isTaken('node:a:b', 'c', 2)).toBe(true);
-    expect(registry.claimedCount('node:a:b', 'c')).toBe(1);
+    expect(registry.isTaken('node:person', 'band', 2, 'n1')).toBe(true);
+    expect(registry.isTaken('node:person', 'band', 2, 'n2')).toBe(false);
+    expect(registry.isTaken('node:person', 'band', 2, 'n3')).toBe(true);
   });
 
-  it('ignores a release of a value the slot never issued', () => {
+  it('keys categorical selections the same on release', () => {
     const registry = new UniqueRegistry();
-    registry.claim('node:person', 'band', 2);
+    registry.claim('node:person', 'tags', ['a', 'b'], 'n1');
 
-    registry.release('node:person', 'band', 3);
-    registry.release('node:person', 'unclaimed', 2);
+    expect(registry.isTaken('node:person', 'tags', ['b', 'a'], 'n2')).toBe(
+      true,
+    );
 
-    expect(registry.isTaken('node:person', 'band', 2)).toBe(true);
+    registry.release('node:person', 'tags', 'n1');
+
+    expect(registry.isTaken('node:person', 'tags', ['a', 'b'], 'n2')).toBe(
+      false,
+    );
   });
 
-  it('counts a slot’s claims, per slot, and forgets a released one', () => {
+  it('releases only within the scope and variable it was claimed under', () => {
     const registry = new UniqueRegistry();
-    registry.claim('node:person', 'band', 1);
-    registry.claim('node:person', 'band', 2);
-    registry.claim('node:person', 'band', 2);
-    registry.claim('node:person', 'rank', 1);
-    registry.claim('node:place', 'band', 1);
+    registry.claim('node:person', 'band', 2, 'n1');
+    registry.claim('node:place', 'band', 2, 'n1');
+    registry.claim('node:person', 'rank', 2, 'n1');
+
+    registry.release('node:person', 'band', 'n1');
+
+    expect(registry.isTaken('node:place', 'band', 2, 'n2')).toBe(true);
+    expect(registry.isTaken('node:person', 'rank', 2, 'n2')).toBe(true);
+  });
+
+  it('separates slots when colons make concatenated slot names equal', () => {
+    const registry = new UniqueRegistry();
+    registry.claim('node:a', 'b:c', 2, 'n1');
+
+    expect(registry.isTaken('node:a', 'b:c', 2, 'n2')).toBe(true);
+    expect(registry.isTaken('node:a:b', 'c', 2, 'n2')).toBe(false);
+    expect(registry.claimedCount('node:a', 'b:c', 'n2')).toBe(1);
+    expect(registry.claimedCount('node:a:b', 'c', 'n2')).toBe(0);
+
+    registry.claim('node:a:b', 'c', 2, 'n1');
+    registry.release('node:a', 'b:c', 'n1');
+
+    expect(registry.isTaken('node:a', 'b:c', 2, 'n2')).toBe(false);
+    expect(registry.isTaken('node:a:b', 'c', 2, 'n2')).toBe(true);
+    expect(registry.claimedCount('node:a:b', 'c', 'n2')).toBe(1);
+  });
+
+  it('ignores a release by an entity that holds nothing in the slot', () => {
+    const registry = new UniqueRegistry();
+    registry.claim('node:person', 'band', 2, 'n1');
+
+    registry.release('node:person', 'band', 'n2');
+    registry.release('node:person', 'unclaimed', 'n1');
+
+    expect(registry.isTaken('node:person', 'band', 2, 'n2')).toBe(true);
+  });
+
+  it('counts the values that other entities hold, per slot', () => {
+    const registry = new UniqueRegistry();
+    registry.claim('node:person', 'band', 1, 'n1');
+    registry.claim('node:person', 'band', 2, 'n2');
+    registry.claim('node:person', 'band', 2, 'n3');
+    registry.claim('node:person', 'rank', 1, 'n1');
+    registry.claim('node:place', 'band', 1, 'n1');
     registry.reserve('node:person', 'band', 3);
 
-    expect(registry.claimedCount('node:person', 'band')).toBe(2);
-    expect(registry.claimedCount('node:person', 'rank')).toBe(1);
-    expect(registry.claimedCount('node:person', 'unclaimed')).toBe(0);
+    expect(registry.claimedCount('node:person', 'band', 'n4')).toBe(2);
+    // An entity's own value is not counted unless another entity holds it.
+    expect(registry.claimedCount('node:person', 'band', 'n1')).toBe(1);
+    expect(registry.claimedCount('node:person', 'band', 'n2')).toBe(2);
+    expect(registry.claimedCount('node:person', 'rank', 'n4')).toBe(1);
+    expect(registry.claimedCount('node:person', 'unclaimed', 'n4')).toBe(0);
 
-    registry.release('node:person', 'band', 2);
+    registry.release('node:person', 'band', 'n1');
 
-    expect(registry.claimedCount('node:person', 'band')).toBe(1);
+    expect(registry.claimedCount('node:person', 'band', 'n4')).toBe(1);
   });
 
   it('keeps a value reserved until every hold on it is given up', () => {

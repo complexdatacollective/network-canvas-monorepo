@@ -151,9 +151,15 @@ const assetsDocument = (session: ProtocolBuilderSession) =>
     (assets) => (assets === undefined ? {} : Redacted.value(assets.document)),
   );
 
+/**
+ * A committed resource's inspection, with what the assets section cannot
+ * say on its own: an API key's value, opened with the protocol's key, and a
+ * network data file's columns, read from the object store.
+ */
 const inspectWithCommittedKey = (
   session: ProtocolBuilderSession,
   resourceId: string,
+  staged: StagedImports['Service'],
 ) =>
   command(
     session.protocolId,
@@ -165,11 +171,23 @@ const inspectWithCommittedKey = (
           session,
           makeSectionId({ kind: 'assets' }),
         );
-        const outcome = committedInspection(
-          assets === undefined ? {} : Redacted.value(assets.document),
-          resourceId,
-        );
+        const document =
+          assets === undefined ? {} : Redacted.value(assets.document);
+        const outcome = committedInspection(document, resourceId);
         if (outcome.status !== 'ok') return outcome;
+        if (outcome.data.descriptor.kind === 'network') {
+          const columns = yield* staged.committedColumns(document, resourceId);
+          if (columns === undefined) return outcome;
+          // A file whose columns cannot be read is a failed inspection, never
+          // a network without columns: the editor reads that as a file that
+          // is still being read, and would refuse a save until it remounted.
+          if (columns.status === 'failed') return columns;
+          const inspected: ResourceOutcome<Inspection> = {
+            status: 'ok',
+            data: { ...outcome.data, columns: columns.data },
+          };
+          return inspected;
+        }
         if (outcome.data.descriptor.kind !== 'apikey') return outcome;
         if (outcome.data.value !== undefined) return outcome;
         const value = yield* openAssetKey(session.cipher, {
@@ -732,7 +750,8 @@ export const ProtocolBuilderHandlers: Layer.Layer<
                   staged.inspect({ session, editId }, resourceId),
                 );
           return (
-            stagedOne ?? (yield* inspectWithCommittedKey(session, resourceId))
+            stagedOne ??
+            (yield* inspectWithCommittedKey(session, resourceId, staged))
           );
         },
       ),

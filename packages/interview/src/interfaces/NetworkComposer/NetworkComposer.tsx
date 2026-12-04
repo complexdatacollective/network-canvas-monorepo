@@ -52,6 +52,7 @@ import { useAppDispatch } from '../../store/store';
 import { useInterviewToast } from '../../toast/useInterviewToast';
 import type { StageProps } from '../../types';
 import type { PassphraseNoticeStatus } from '../Anonymisation/PassphraseNotice';
+import { useNodeLabel } from '../Anonymisation/useNodeLabel';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
 import { useProtectedFormValues } from '../Anonymisation/useProtectedFormValues';
 import { interfaceMessages } from '../messages';
@@ -199,7 +200,10 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
     stage.quickAdd,
   );
   const quickAddValidationProps = quickAddValidationMetadata
-    ? validationPropsFor(quickAddValidationMetadata)
+    ? validationPropsFor(
+        quickAddValidationMetadata,
+        (text) => resolve(text).text,
+      )
     : {};
 
   // Context-dependent rules (unique, sameAs, differentFrom,
@@ -622,12 +626,14 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
         ) ?? null)
       : null;
 
-  // The drawer shows and edits plaintext, and its title is the quick-add
-  // name, so both are read through the passphrase.
+  // The drawer shows and edits plaintext, so it is read through the
+  // passphrase. Its title is the person's label, which decrypts what it
+  // shows itself.
   const drawerFields = useMemo(
-    () => [...(stage.nodeForm?.fields ?? []), { variable: stage.quickAdd }],
-    [stage.nodeForm, stage.quickAdd],
+    () => stage.nodeForm?.fields ?? [],
+    [stage.nodeForm],
   );
+  const selectedNodeLabel = useNodeLabel(selectedNode ?? undefined);
   const selectedNodeValues = useProtectedFormValues(
     selectedNode,
     drawerFields,
@@ -658,16 +664,10 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
       const ready =
         selectedNodeValues.status === 'ready' ? selectedNodeValues : undefined;
       const attributes = ready?.values ?? NO_ATTRIBUTES;
-      const rawName = attributes[stage.quickAdd];
-      const title = ready?.unavailable.includes(stage.quickAdd)
-        ? intl.formatMessage(runtimeMessages.answerUnavailable)
-        : typeof rawName === 'string' && rawName.trim() !== ''
-          ? rawName
-          : intl.formatMessage(runtimeMessages.unnamed);
       return {
         kind: 'node',
         entityId: selectedNode[entityPrimaryKeyProperty],
-        title,
+        title: selectedNodeLabel ?? '',
         form: stage.nodeForm,
         subject: stage.subject,
         attributes,

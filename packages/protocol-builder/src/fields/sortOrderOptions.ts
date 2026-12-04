@@ -52,13 +52,15 @@ const messages = defineMessages({
 
 /**
  * One property or attribute a sort rule may order by — what a caller passes
- * to `getSortOrderOptionGetter`, whether it comes from this subject's codebook
- * attributes (via `variablesForSubject`, converted to options) or from
- * external-data column headers a roster stage reads instead.
+ * to `getSortOrderOptionGetter`: one of the subject's codebook attributes (via
+ * `variablesForSubject`, converted to options), or, on a roster stage, one of
+ * the attributes that its column mapping stores.
  *
- * `type` is optional because external-data columns carry none; when it is
- * present and is `'layout'` (a codebook attribute holding a node's on-canvas
- * position, not a value a sort can compare) the option is excluded.
+ * `type` is optional because a caller that asks only whether a property is
+ * offered at all, whatever its type, passes none (the roster's check for
+ * settings that name an unmapped attribute does); when it is present and is
+ * `'layout'` (a codebook attribute holding a node's on-canvas position, not a
+ * value a sort can compare) the option is excluded.
  *
  * `disabled` marks a property that has to be SHOWN without being selectable —
  * a value a rule still names that it cannot be pointed at, whether because the
@@ -88,8 +90,8 @@ const NON_SORTABLE_TYPES = ['layout'];
  * was offered nothing to render, went blank, raised no refusal, and saved the
  * hidden rule straight back.
  *
- * A property carrying no `type` at all is sortable: external-data columns come
- * with none, and a roster orders its participants by them.
+ * A property carrying no `type` at all is sortable: it is offered whatever it
+ * holds (see `SortableProperty`).
  */
 const isSortable = ({ type }: SortableProperty): boolean =>
   !NON_SORTABLE_TYPES.includes(type ?? '');
@@ -298,7 +300,7 @@ export const unusableSortProperties = (
 /**
  * Builds the `OptionGetter` a sort-rule `MultiSelect` needs for its
  * `property` and `direction` columns — the bin/bucket sort order editors and
- * a roster stage's external-data sort options all build on this one helper.
+ * a roster stage's sort options all build on this one helper.
  *
  * Ported from Architect's two near-duplicate implementations
  * (`getSortOrderOptionGetter` for bin/bucket prompts, and

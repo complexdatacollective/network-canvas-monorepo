@@ -4,6 +4,7 @@ import {
   getLocaleMetadata,
   type Variable,
 } from '@codaco/protocol-validation';
+import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -44,12 +45,10 @@ export const encryptedVariables: Record<string, Variable> = {
   [AGE_VARIABLE]: { name: 'age', type: 'number', component: 'Number' },
 };
 
-const personDefinition = {
+const personDefinition = nodeTypeFixture({
   name: 'Person',
-  color: 'node-color-seq-1',
-  shape: { default: 'circle' },
   variables: encryptedVariables,
-} satisfies NonNullable<Codebook['node']>[string];
+});
 
 /** The id of the session every store made here runs under. */
 const SESSION_ID = 'session-1';
@@ -122,7 +121,7 @@ const nameGeneratorStages: Stages = [
     subject: { entity: 'node', type: NODE_TYPE },
     form: {
       title: { en: 'Add a person' },
-      fields: [
+      ...formOf([
         {
           id: testId('field-1'),
           variable: asEntityAttributeReference(NAME_VARIABLE),
@@ -133,9 +132,62 @@ const nameGeneratorStages: Stages = [
           variable: asEntityAttributeReference(AGE_VARIABLE),
           prompt: { en: 'Age' },
         },
-      ],
+      ]),
     },
     prompts: [{ id: testId('prompt-1'), text: { en: 'Name people' } }],
+  },
+];
+
+const nameField = {
+  id: testId('field-1'),
+  variable: asEntityAttributeReference(NAME_VARIABLE),
+  prompt: { en: 'Name' },
+};
+const ageField = {
+  id: testId('field-2'),
+  variable: asEntityAttributeReference(AGE_VARIABLE),
+  prompt: { en: 'Age' },
+};
+
+/**
+ * A form whose English document places only Age, which is not encrypted,
+ * and whose Spanish document places only Name, which is. A participant
+ * reading English is asked for no encrypted answer.
+ */
+const encryptedOnlyInSpanishForm = {
+  fields: [nameField, ageField],
+  content: {
+    ...formOf([ageField]).content,
+    ...formOf([nameField], { locale: 'es' }).content,
+  },
+};
+
+/** A name generator whose form is `encryptedOnlyInSpanishForm`. */
+export const encryptedOnlyInSpanishNameGeneratorStages: Stages = [
+  {
+    id: testId('stage-1'),
+    type: 'NameGenerator',
+    label: { en: 'Name generator' },
+    subject: { entity: 'node', type: NODE_TYPE },
+    form: { title: { en: 'Add a person' }, ...encryptedOnlyInSpanishForm },
+    prompts: [{ id: testId('prompt-1'), text: { en: 'Name people' } }],
+  },
+];
+
+/** An alter form whose form is `encryptedOnlyInSpanishForm`. */
+export const encryptedOnlyInSpanishAlterFormStages: Stages = [
+  {
+    id: testId('alter-form'),
+    type: 'AlterForm',
+    label: { en: 'Alter form' },
+    subject: { entity: 'node', type: NODE_TYPE },
+    form: encryptedOnlyInSpanishForm,
+  },
+  {
+    id: testId('next-screen'),
+    type: 'Information',
+    label: { en: 'Next screen' },
+    content: { en: '# Next screen' },
   },
 ];
 
@@ -146,20 +198,18 @@ export const alterFormStages: Stages = [
     type: 'AlterForm',
     label: { en: 'Alter form' },
     subject: { entity: 'node', type: NODE_TYPE },
-    form: {
-      fields: [
-        {
-          id: testId('field-1'),
-          variable: asEntityAttributeReference(NAME_VARIABLE),
-          prompt: { en: 'Name' },
-        },
-        {
-          id: testId('field-2'),
-          variable: asEntityAttributeReference(AGE_VARIABLE),
-          prompt: { en: 'Age' },
-        },
-      ],
-    },
+    form: formOf([
+      {
+        id: testId('field-1'),
+        variable: asEntityAttributeReference(NAME_VARIABLE),
+        prompt: { en: 'Name' },
+      },
+      {
+        id: testId('field-2'),
+        variable: asEntityAttributeReference(AGE_VARIABLE),
+        prompt: { en: 'Age' },
+      },
+    ]),
   },
   {
     id: testId('next-screen'),
@@ -171,6 +221,8 @@ export const alterFormStages: Stages = [
 
 type EncryptionStoreOptions = {
   edges?: NcEdge[];
+  /** What the person type has over its default definition, such as a Label. */
+  personType?: Partial<NonNullable<Codebook['node']>[string]>;
   edgeTypes?: Codebook['edge'];
   stageMetadata?: StageMetadata;
   /** Receives every session the interview hands the host to persist. */
@@ -187,6 +239,7 @@ export function createEncryptionStore(
   variables: Record<string, Variable> = encryptedVariables,
   {
     edges = [],
+    personType,
     edgeTypes,
     stageMetadata,
     onSync = () => Promise.resolve(),
@@ -217,7 +270,7 @@ export function createEncryptionStore(
       assets: [],
       codebook: {
         node: {
-          [NODE_TYPE]: { ...personDefinition, variables },
+          [NODE_TYPE]: { ...personDefinition, variables, ...personType },
         },
         ...(edgeTypes ? { edge: edgeTypes } : {}),
       },

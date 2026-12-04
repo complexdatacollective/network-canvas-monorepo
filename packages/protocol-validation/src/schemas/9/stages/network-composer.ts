@@ -219,7 +219,8 @@ export const networkComposerStage = withUniqueObjectIds(
         if (duplicateType) {
           ctx.addIssue({
             code: 'custom' as const,
-            message: `Network Composer edges contain duplicate type "${duplicateType}"`,
+            message:
+              'The Network Composer lists the same edge type more than once. List each edge type once.',
             path: [],
           });
         }

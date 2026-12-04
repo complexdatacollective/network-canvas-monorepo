@@ -75,9 +75,16 @@ import {
   getDecryptionScope,
   readEncryptedAttribute,
 } from '../Anonymisation/decryptionScope';
-import { readNodeLabelSource } from '../Anonymisation/nodeLabel';
+import {
+  NAMELESS_NODE,
+  NAMELESS_NODE_IN_SENTENCE,
+} from '../Anonymisation/nodeLabel';
 import { useCachedOutcomes } from '../Anonymisation/useDecryptionScope';
-import { useNodeLabel, useNodeLabeller } from '../Anonymisation/useNodeLabel';
+import {
+  useNodeLabel,
+  useNodeLabelEncryption,
+  useNodeLabeller,
+} from '../Anonymisation/useNodeLabel';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
 import CategoricalBinItem, {
   BIN_NODE_DRAG_SOURCE,
@@ -220,7 +227,14 @@ function OtherResponseNode({
   node,
   ...props
 }: Omit<ComponentProps<typeof UINode>, 'label'> & { node: NcNode }) {
-  return <UINode {...props} label={useNodeLabel(node)} />;
+  const label = useNodeLabel(node);
+  return (
+    <UINode
+      {...props}
+      label={label}
+      {...(label === '' && { ariaLabel: NAMELESS_NODE })}
+    />
+  );
 }
 
 const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
@@ -345,18 +359,21 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
   const resolveIn = useResolveLocalizedStringIn();
   const dynamicValueSources = useDynamicValueSources();
   const labelNode = useNodeLabeller(useCachedOutcomes());
+  const labelEncryption = useNodeLabelEncryption();
 
-  // The label a node shows, waiting for one that is still decrypting (such as
-  // just after the passphrase is entered), since the dialog's question is
-  // resolved once and would otherwise name the lock for as long as it is open.
+  // The label a node shows, waiting for every encrypted answer it shows that
+  // is still decrypting (such as just after the passphrase is entered), since
+  // the dialog's question is resolved once and would otherwise name the lock
+  // for as long as it is open.
   const readNodeLabel = async (node: NcNode) => {
-    const source = readNodeLabelSource(node, stageVariables);
     // oxlint-disable-next-line typescript/unbound-method -- the scope registry is keyed by this exact function, so it cannot be wrapped; Redux's getState does not read `this`
     const scope = getDecryptionScope(store.getState);
-    if (source.status === 'encrypted' && scope) {
-      await decryptInScope(scope, source.value);
+    if (scope) {
+      await Promise.all(
+        labelEncryption(node).map((value) => decryptInScope(scope, value)),
+      );
     }
-    return labelNode(node, source);
+    return labelNode(node);
   };
 
   const readOtherAnswer = async (node: NcNode, otherVariable: string) => {
@@ -439,7 +456,10 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
         otherVariable,
       );
       const otherValidationProps = otherValidationMetadata
-        ? validationPropsFor(otherValidationMetadata)
+        ? validationPropsFor(
+            otherValidationMetadata,
+            (text) => resolve(text).text,
+          )
         : {};
 
       // The question is about the node just dropped, so it can name it as
@@ -452,6 +472,7 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
             attributes: { node: node[entityAttributesProperty] },
             labels: { node: nodeLabel },
             ids: { node: node[entityPrimaryKeyProperty] },
+            types: { node: node.type },
           }),
       );
 
@@ -589,7 +610,10 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
   const selectFor = (binIndex: number) =>
     selectMode
       ? {
-          focalName: focalNode ? focalName : undefined,
+          // A person whose label is blank is named in plain words.
+          focalName: focalNode
+            ? focalName || NAMELESS_NODE_IN_SENTENCE
+            : undefined,
           focalNodeId: focalNode?.[entityPrimaryKeyProperty],
           onSelect: () => handleSelectBin(binIndex),
           onChoose: choose,

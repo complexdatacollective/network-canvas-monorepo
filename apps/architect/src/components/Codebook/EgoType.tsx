@@ -5,12 +5,22 @@ import { type IntlShape, defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import DynamicAttributeList, {
+  hasDynamicAttributeMatch,
+} from '@codaco/protocol-builder/codebook/components/DynamicAttributeList';
 import type { RootState } from '~/ducks/store';
 import { useProtocolReadOnly } from '~/hooks/useProtocolReadOnly';
 
+import { filterEntityType } from './filterEntityType';
 import { getEntityProperties } from './helpers';
 import Variables from './Variables';
 const messages = defineMessages({
+  editDynamicAttributes: {
+    id: 'architect.codebook.egoType.editDynamicAttributes',
+    defaultMessage: 'Edit dynamic attributes',
+    description:
+      'Button in the Ego attributes section of the Codebook page that opens a window for creating, editing and deleting the participant’s dynamic attributes: values, such as a nickname, that the codebook defines for the participant and that text in any stage can show.',
+  },
   addAttribute: {
     id: 'architect.codebook.egoType.addAttribute',
     defaultMessage: 'Add attribute',
@@ -44,33 +54,50 @@ type Variable = {
   usageString?: string;
 };
 type EgoTypeProps = {
+  name?: string;
   variables?: Record<string, Variable>;
+  /** The participant's codebook entry, whose dynamic attributes are listed. */
+  definition?: unknown;
   search?: string;
   unusedOnly?: boolean;
   onAddVariable?: (entity: 'ego') => void;
+  onEditEntity?: (entity: 'ego', type?: string, focus?: string) => void;
 };
 const EgoType = ({
+  name = 'Ego',
   variables = {},
+  definition,
   search = '',
   unusedOnly = false,
   onAddVariable,
+  onEditEntity,
 }: EgoTypeProps) => {
   const intl = useAppIntl();
   const readOnly = useProtocolReadOnly();
   const variableArray = Object.values(variables);
-  const term = search.trim().toLowerCase();
-  const filteredVariables = variableArray.filter((variable) => {
-    if (unusedOnly && variable.inUse) {
-      return false;
-    }
-    if (term && !variable.name.toLowerCase().includes(term)) {
-      return false;
-    }
-    return true;
-  });
+  // The participant has no type name for the search to match.
+  const { variables: filteredVariables, dynamicAttributes } = filterEntityType(
+    variableArray,
+    {
+      name: '',
+      inUse: true,
+      search,
+      unusedOnly,
+      entity: 'ego',
+      definition,
+      intl,
+    },
+  );
   return (
     <div className="py-5">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          size="sm"
+          disabled={readOnly}
+          onClick={() => onEditEntity?.('ego')}
+        >
+          {intl.formatMessage(messages.editDynamicAttributes)}
+        </Button>
         <Button
           color="primary"
           size="sm"
@@ -82,13 +109,27 @@ const EgoType = ({
       </div>
       {filteredVariables.length > 0 ? (
         <Variables variables={filteredVariables} entity="ego" />
-      ) : (
+      ) : variableArray.length === 0 ? (
         <Paragraph emphasis="muted" className="mt-5">
-          {variableArray.length === 0
-            ? intl.formatMessage(messages.noEgoAttributesYet)
-            : intl.formatMessage(messages.noEgoAttributesMatchTheCurrent)}
+          {intl.formatMessage(messages.noEgoAttributesYet)}
         </Paragraph>
+      ) : (
+        // Nothing matches only when no dynamic attribute matches either.
+        !hasDynamicAttributeMatch(dynamicAttributes) && (
+          <Paragraph emphasis="muted" className="mt-5">
+            {intl.formatMessage(messages.noEgoAttributesMatchTheCurrent)}
+          </Paragraph>
+        )
       )}
+      <div className="mt-5">
+        <DynamicAttributeList
+          name={name}
+          definition={definition}
+          matches={dynamicAttributes}
+          disabled={readOnly}
+          onEdit={(key) => onEditEntity?.('ego', undefined, key)}
+        />
+      </div>
     </div>
   );
 };
@@ -101,6 +142,7 @@ type EgoOwnProps = {
   search?: string;
   unusedOnly?: boolean;
   onAddVariable?: (entity: 'ego') => void;
+  onEditEntity?: (entity: 'ego', type?: string, focus?: string) => void;
 };
 const ConnectedEgoType = compose<
   EgoTypeProps,

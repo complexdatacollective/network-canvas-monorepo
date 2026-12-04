@@ -5,6 +5,7 @@ import { createAppIntl } from '@codaco/app-i18n/messages';
 import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-schema-version';
 import { withInterfaceText } from '@codaco/interview/supplied-wording';
 import { hashProtocol } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { interviewerCatalogSource } from '~/locales/catalogs';
 
 import { importProtocolFromFile } from '../importProtocol';
@@ -150,11 +151,11 @@ describe('importProtocolFromFile error reporting', () => {
   });
 
   it('refuses a current protocol whose codebook uses __proto__ as an id', async () => {
-    const nodeType = {
+    const nodeType = withDefaultNodeLabel({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
-    };
+    });
     // A protocol holds none of Network Canvas's interface text.
     const bytes = await buildArchive({
       'protocol.json': `{"schemaVersion":${COMPATIBLE_PROTOCOL_SCHEMA_VERSION},"name":"Proto","description":"","localization":{"defaultLocale":"en","locales":["en"]},"stages":[{"id":"c4a1e6d2-3b5f-4e8a-9d7c-2f1b0a9e8d7c","type":"FinishSession","mode":"confirmation","label":{"en":"Finish"},"content":{"en":"# Finish\\n\\nThank you."},"finishedContent":{"en":"# Finished\\n\\nThank you."},"finishLabel":{"en":"Finish"},"finishConfirmation":{"en":"Finish?"},"finishFailed":{"en":"Not finished."},"outcome":"completed"}],"codebook":{"node":{"__proto__":${JSON.stringify(nodeType)}},"edge":{},"ego":{}},"assetManifest":{}}`,

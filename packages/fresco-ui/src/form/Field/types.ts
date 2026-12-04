@@ -86,6 +86,8 @@ type CommonValidationProps = {
 type StringValidationProps = {
   minLength?: number;
   maxLength?: number;
+  /** The answer must be an email address. `false` applies no rule. */
+  email?: boolean;
   pattern?: { regex: string; hint: string; errorMessage: string };
 };
 
@@ -127,7 +129,7 @@ export type ValidationPropsCatalogue = CommonValidationProps &
 /**
  * Infers the appropriate validation props based on the field's value type.
  * - All fields get CommonValidationProps (required, custom, unique, sameAs, etc.)
- * - String fields additionally get minLength, maxLength, pattern, min, max
+ * - String fields additionally get minLength, maxLength, email, pattern, min, max
  * - Number fields additionally get minValue, maxValue, min, max
  * - Array fields additionally get minSelected, maxSelected
  */

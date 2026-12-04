@@ -28,6 +28,13 @@ export const constraintReasonMessages = defineMessages({
     description:
       'Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: invertedBounds.',
   },
+  maxLengthBelowEmail: {
+    id: 'protocolUtilities.constraint.maxLengthBelowEmail',
+    defaultMessage:
+      'The maximum length is too short for an email address. Raise the maximum length or remove the email address rule.',
+    description:
+      'Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: maxLengthBelowEmail.',
+  },
   minSelectedExceedsOptions: {
     id: 'protocolUtilities.constraint.minSelectedExceedsOptions',
     defaultMessage:

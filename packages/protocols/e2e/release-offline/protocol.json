@@ -25,7 +25,8 @@
             "name": "age",
             "type": "number"
           }
-        }
+        },
+        "label": "default"
       }
     }
   },
@@ -74,6 +75,16 @@
         "type": "6460163b-455b-5686-a58b-b4724aeb75d0"
       },
       "dataSource": "roster_data",
+      "columnMapping": [
+        {
+          "column": "name",
+          "variable": "f7b41887-de21-5d95-906a-80e8552e2219"
+        },
+        {
+          "column": "age",
+          "variable": "7a8bb50f-40e0-561c-bba8-ae976a8ae252"
+        }
+      ],
       "panelTitle": {
         "en-US": "Available to add"
       },
@@ -84,7 +95,7 @@
             "label": {
               "en-US": "Age"
             },
-            "variable": "age"
+            "variable": "7a8bb50f-40e0-561c-bba8-ae976a8ae252"
           }
         ]
       },
@@ -92,7 +103,7 @@
         "sortOrder": [
           {
             "id": "6393e61b-00a2-514a-ae86-309d4ee2a617",
-            "property": "age",
+            "property": "7a8bb50f-40e0-561c-bba8-ae976a8ae252",
             "direction": "desc"
           }
         ],
@@ -102,13 +113,16 @@
             "label": {
               "en-US": "Age"
             },
-            "variable": "age"
+            "variable": "7a8bb50f-40e0-561c-bba8-ae976a8ae252"
           }
         ]
       },
       "searchOptions": {
         "fuzziness": 0.4,
-        "matchProperties": ["name", "age"]
+        "matchProperties": [
+          "f7b41887-de21-5d95-906a-80e8552e2219",
+          "7a8bb50f-40e0-561c-bba8-ae976a8ae252"
+        ]
       },
       "prompts": [
         {
@@ -121,9 +135,6 @@
       "behaviours": {
         "minNodes": 1,
         "maxNodes": 3
-      },
-      "unnamedLabel": {
-        "en-US": "Unnamed {count}"
       }
     },
     {
@@ -230,9 +241,6 @@
       },
       "loading": {
         "en-US": "Loading…"
-      },
-      "unnamed": {
-        "en-US": "Unnamed"
       }
     },
     "search": {

@@ -1,11 +1,15 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import {
+  DEFAULT_LABEL,
   EdgeDefinitionSchema,
   EgoDefinitionSchema,
+  findValidationContradictions,
   MINIMUM_VARIABLE_OPTIONS,
   NodeDefinitionSchema,
+  type ValidationContradiction,
   type Variable,
   VariableSchema,
+  withoutUnusedTextDefinitions,
 } from '@codaco/protocol-validation';
 import {
   CodebookNameSchema,
@@ -32,6 +36,7 @@ import type {
 } from '../protocol-context.ts';
 import { isOptionType } from '../sections/collectableTypes.ts';
 import { codebookRefusalMessage } from './compoundFailureCopy.ts';
+import { describeContradiction } from './variableValidation.ts';
 
 export type { CodebookSubject } from '../protocol-context.ts';
 
@@ -143,6 +148,36 @@ export class ExportColumnConflictError extends InvalidCodebookDraftError {
     super(
       'the variable draft is invalid',
       [{ path: [path], message }],
+      message,
+    );
+  }
+}
+
+/**
+ * A write refused because it would leave validation rules that contradict
+ * each other, such as a minimum selection larger than the number of options
+ * that is left after an option is removed. Its words are the sentence that
+ * the attribute's validation section shows for the contradiction
+ * (`describeContradiction`), naming the attributes, wherever the write was
+ * made from: a change of the options, of the input control or of the rules.
+ */
+export class ValidationContradictionError extends InvalidCodebookDraftError {
+  declare readonly refusal: string;
+
+  constructor(
+    contradiction: ValidationContradiction,
+    variables: Readonly<Record<string, unknown>>,
+  ) {
+    const message = describeContradiction(contradiction, variables);
+    const anchor = contradiction.strips[0];
+    super(
+      'the variable draft is invalid',
+      [
+        {
+          path: anchor === undefined ? [] : ['validation', anchor.rule],
+          message,
+        },
+      ],
       message,
     );
   }
@@ -343,6 +378,13 @@ const validateEntityDocument = (
         ? EdgeDefinitionSchema.safeParse(document)
         : EgoDefinitionSchema.safeParse(document);
   if (!result.success) {
+    // The schema refuses contradicting rules with an English sentence for a
+    // report; the researcher is told the same in their own language.
+    const variables = isRecord(document.variables) ? document.variables : {};
+    const [contradiction] = findValidationContradictions(variables);
+    if (contradiction !== undefined) {
+      throw new ValidationContradictionError(contradiction, variables);
+    }
     throw invalidDraft(
       'the codebook entity draft is invalid',
       result.error.issues,
@@ -545,12 +587,76 @@ const variablesFromDocument = (
   return cloneDocument(variables);
 };
 
+/**
+ * A new node type's document with the default Label (`label: 'default'`)
+ * when it has no Label of its own: every node type has a Label from the
+ * moment it is created. The default Label reads fixed definitions of its own,
+ * so nothing is added to the type's conditions or functions.
+ */
+const withDefaultLabelIfMissing = (document: SectionDoc): void => {
+  if (!Object.hasOwn(document, 'label')) {
+    defineOwn(document, 'label', DEFAULT_LABEL);
+  }
+};
+
+/**
+ * The properties of an entity type that its definitions' text reads, which
+ * a save leaves out once nothing is left in them.
+ */
+const TEXT_DEFINITION_PROPERTIES = [
+  'conditions',
+  'functions',
+  'dynamicAttributes',
+] as const;
+
+/**
+ * An entity type's document as a save writes it: without the conditions and
+ * functions that no text of its Label and dynamic attributes uses any more
+ * (`withoutUnusedTextDefinitions`), and without a record of dynamic
+ * attributes that is empty. `unsetProperties` names the properties that are
+ * then absent, for an update to take out of the stored document.
+ */
+export function entityDocumentAsSaved(
+  document: CodebookEntityDraft,
+  localization: ProtocolLocalization | undefined,
+): Readonly<{ document: SectionDoc; unsetProperties: readonly string[] }> {
+  const kept = cloneDocument(
+    withoutUnusedTextDefinitions(document, localization),
+  );
+  if (
+    isRecord(kept.dynamicAttributes) &&
+    Object.keys(kept.dynamicAttributes).length === 0
+  ) {
+    delete kept.dynamicAttributes;
+  }
+  return {
+    document: kept,
+    unsetProperties: TEXT_DEFINITION_PROPERTIES.filter(
+      (key) => !Object.hasOwn(kept, key),
+    ),
+  };
+}
+
+/**
+ * The properties that the entity form owns and that `document` does not
+ * have, for an update to take out of the stored document: the custom shapes
+ * of a type left with none, and what a save left out of its definitions
+ * (`entityDocumentAsSaved`).
+ */
+export const entityPropertiesAbsentFrom = (
+  document: CodebookEntityDraft,
+): readonly string[] =>
+  ['customShapes', ...TEXT_DEFINITION_PROPERTIES].filter(
+    (key) => !Object.hasOwn(document, key),
+  );
+
 /** The whole section document a new node, edge or ego type is created from. */
 export function documentForNewEntity(input: CreateEntityEditInput): SectionDoc {
   const document = withNormalizedEntityName(cloneDocument(input.draft));
   if (!Object.hasOwn(document, 'variables')) {
     document.variables = Object.create(null);
   }
+  if (input.subject.entity === 'node') withDefaultLabelIfMissing(document);
   validateEntityDocument(input.subject, document);
   return document;
 }

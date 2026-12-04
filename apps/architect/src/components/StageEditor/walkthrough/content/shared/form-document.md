@@ -1,0 +1,54 @@
+<!--
+  Shared steps for the Form section, on every stage type whose form is
+  written in the form editor there (Ego Form, Per Alter Form, Per Alter Edge
+  Form and Name Generator using forms). Include with the line
+  "include: form-document" in an HTML comment. The Family Pedigree's
+  additional person fields use the same editor in a section with another key,
+  so FamilyPedigree.md describes them in its own steps.
+-->
+
+## Add a field for each question
+
+<!-- section: form-fields -->
+<!-- field: form.content -->
+
+The form is one rich text document. Participants read it from top to bottom, and each question in it is a **field**: a block that shows the question, its hint and its input control as participants will see them.
+
+To add a field, place the cursor where it should go and choose **Field** in the toolbar, or press Ctrl+Shift+F (⌘+Shift+F on a Mac). A list of attributes opens from the new field's **Choose an attribute** label. Choose the attribute to which the answers are saved. To create a new attribute, type its name in the search box, choose **Create**, and then choose the type of answer that it records. Then type the question in the field, and add a hint below it if participants need more guidance.
+
+Every form must contain at least one field.
+
+Read more about [forms](https://documentation.networkcanvas.com/design-protocols/key-concepts/forms).
+
+## Change the settings of a field
+
+<!-- section: form-fields -->
+<!-- field: form.content -->
+
+To change the input control that the participant answers with, click the field's input control, and then choose another in the **Input control** list. The settings of the input control itself, such as the labels at the ends of a scale or the resolution of a date, are below the list.
+
+To show the settings button and the delete button of a field, hold the pointer over the field or select it. Both buttons are beside the field's attribute. Choose the settings button, or press Enter while the field is selected, to open the settings. In the settings, you can choose the **Attribute**, edit the **Options** of a categorical or ordinal attribute, set the **Validation**, including the **Earliest date** and **Latest date** of an attribute that a Date Picker collects, and switch on **Show validation hints**. The delete button, which is marked with a bin, removes the field from the form.
+
+The input control, options and validation belong to the attribute, so a change to them applies to every form that uses the attribute. The one exception is the input control in the attribute forms of a Network Composer stage: each of their fields has its own input control, which is chosen on that stage.
+
+When the protocol has more than one language, each language has its own form, and the forms in different languages can contain different fields. A field has the same settings in every language that contains it.
+
+## Show questions only in some cases
+
+<!-- section: form-fields -->
+<!-- field: form.content -->
+
+Choose **Logic block** in the toolbar to add content that participants see only in some cases, such as questions only for participants who are students. Choose the logic, and then add text and fields to each of its versions.
+
+When the participant submits the form, the answers to any fields that the logic hides are cleared.
+
+## Show attributes in the text
+
+<!-- section: form-fields -->
+<!-- field: form.content -->
+
+Choose **Attribute** in the toolbar to show the value of an attribute in the text or in a question, such as a name that the participant gave earlier.
+
+To change the wording of a sentence or a question in different cases, place the cursor in it and choose **Logic** in the toolbar. Then write each version of the wording. To show different paragraphs or fields in different cases, use a logic block instead.
+
+Read more about [piped text](https://documentation.networkcanvas.com/design-protocols/key-concepts/piped-text).

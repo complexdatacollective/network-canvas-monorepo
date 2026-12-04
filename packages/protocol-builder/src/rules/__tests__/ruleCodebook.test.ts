@@ -6,6 +6,7 @@ import {
   type Variables,
   VariableTypesKeys,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { translationText } from '../../localization/localizedText.ts';
 import { enIntl } from '../../testing/i18n.ts';
@@ -86,8 +87,10 @@ describe('the rule variable-type catalogue', () => {
     ]);
   });
 
-  it('offers text attributes their four comparisons', () => {
+  it('offers text attributes their four comparisons, and whether it was answered', () => {
     expect(ruleOperatorOptions('text').map(({ value }) => value)).toEqual([
+      'EXISTS',
+      'NOT_EXISTS',
       'EXACTLY',
       'NOT',
       'CONTAINS',
@@ -101,6 +104,8 @@ describe('the rule variable-type catalogue', () => {
     expect(
       ruleOperatorOptions('categorical').map(({ value }) => value),
     ).toEqual([
+      'EXISTS',
+      'NOT_EXISTS',
       'EXACTLY',
       'NOT',
       'INCLUDES',
@@ -111,6 +116,8 @@ describe('the rule variable-type catalogue', () => {
       'OPTIONS_NOT_EQUALS',
     ]);
     expect(ruleOperatorOptions('ordinal').map(({ value }) => value)).toEqual([
+      'EXISTS',
+      'NOT_EXISTS',
       'EXACTLY',
       'NOT',
       'INCLUDES',
@@ -126,12 +133,14 @@ describe('the rule variable-type catalogue', () => {
  * unchanged.
  */
 describe('an operator a stored rule holds that the list leaves out', () => {
-  it('adds a presence operator the schema still accepts, selectable', () => {
-    const options = ruleOperatorOptions('number', 'EXISTS');
+  it('adds an operator the schema still accepts, selectable', () => {
+    // The schema accepts the relational operators for a date attribute, but
+    // the editor has no control for the number that they compare with.
+    const options = ruleOperatorOptions('datetime', 'GREATER_THAN');
 
     expect(options.at(-1)).toEqual({
-      value: 'EXISTS',
-      label: 'exists (no longer offered)',
+      value: 'GREATER_THAN',
+      label: 'is greater than (no longer offered)',
     });
     // The schema accepts it, so the researcher is being shown their own rule
     // rather than sent to fix something that is not wrong.
@@ -500,7 +509,7 @@ describe('the date picker a rule’s operand inherits', () => {
 describe('codebook entries that are legal but sparse', () => {
   const sparseCodebook: Readonly<Codebook> = Object.freeze({
     node: {
-      [BLANK]: {
+      [BLANK]: nodeTypeFixture({
         name: '',
         color: 'node-color-seq-4',
         shape: { default: 'circle' },
@@ -522,7 +531,7 @@ describe('codebook entries that are legal but sparse', () => {
             ],
           },
         },
-      },
+      }),
     },
     // No colour: the schema leaves an edge's colour optional.
     edge: { [PLAIN]: { name: '' } },
@@ -683,7 +692,7 @@ describe('an operand naming an option the attribute no longer offers', () => {
     // identity, so the string "1" is not the option whose value is 1.
     const numericOptions: Readonly<Codebook> = {
       node: {
-        [PERSON]: {
+        [PERSON]: nodeTypeFixture({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -705,7 +714,7 @@ describe('an operand naming an option the attribute no longer offers', () => {
               ],
             },
           },
-        },
+        }),
       },
     };
     const ordinal = ruleVariables(numericOptions, 'node', PERSON);

@@ -121,6 +121,21 @@ export class ProtocolBuilderGroup extends RpcGroup.make(
    * The write is made once for its `requestId`: a retry after a lost answer is
    * told what that attempt wrote — the revision and what it promoted — rather
    * than writing again.
+   *
+   * A stage editor checks the whole protocol that a stage write would leave
+   * before it sends one (`checkStageDraft`, which validates with
+   * `validateProtocol(protocol, { draft: true })`). So a host's own verdict on
+   * a stage write, on this call and on `Create`, must not be stricter than
+   * that draft validation, or a write the editor accepted is refused after it
+   * is sent. The editor judges the protocol the host would store: a new stage
+   * placed by `creationIndex`, an API key whose value the host withholds
+   * given the shared placeholder (`withPlaceholderAssetKeyEntries`), and, for
+   * a write whose codebook sections delete an option, the versions that the
+   * text of the whole protocol writes for that option taken out
+   * (`withoutVersionsForRemovedOptions`), as Architect stores every codebook
+   * change. Studio's host does not take them out yet, so there a deleted
+   * option's versions in other sections remain until the researcher removes
+   * them, and publishing refuses the protocol until then.
    */
   Rpc.make('Submit', {
     payload: SubmitInputSchema,

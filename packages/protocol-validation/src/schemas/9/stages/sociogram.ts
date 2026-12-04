@@ -28,7 +28,7 @@ export const sociogramStage = withUniqueObjectIds(
             ctx.addIssue({
               code: 'custom' as const,
               message:
-                'A Sociogram prompt cannot set both edges.create and highlight.allowHighlighting',
+                'A Sociogram prompt cannot both create edges and let the participant highlight nodes.',
               path: [index],
             });
           }

@@ -14,6 +14,7 @@ import {
 
 import { useCustomShapeSvgs } from '../hooks/useCustomShapeSvgs';
 import { useStageSelector } from '../hooks/useStageSelector';
+import { NAMELESS_NODE } from '../interfaces/Anonymisation/nodeLabel';
 import { useNodeLabel } from '../interfaces/Anonymisation/useNodeLabel';
 import { getNetworkNodes, resolveNodeShape } from '../selectors/session';
 import { getCodebook } from '../store/modules/protocol';
@@ -78,6 +79,8 @@ export default function ConnectedNode({
       color={nodeMeta.color}
       shape={shape}
       label={label}
+      // A node whose label is blank shows none, and is named in plain words.
+      {...(label === '' && { ariaLabel: NAMELESS_NODE })}
       ref={ref}
       {...rest}
     />

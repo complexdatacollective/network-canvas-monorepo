@@ -28,7 +28,7 @@ import type { Family } from '../model';
 import {
   type CompletenessWording,
   showPiped,
-  usePedigreePiped,
+  usePedigreeWords,
 } from '../pedigreeWords';
 
 /**
@@ -135,7 +135,7 @@ function CompletenessTracker({
   ref,
 }: CompletenessTrackerProps) {
   const intl = useAppIntl();
-  const piped = usePedigreePiped();
+  const { piped } = usePedigreeWords();
   const { text: recommendedNote } = useLocalizedString(
     completeness.recommendedNote,
   );
@@ -302,9 +302,7 @@ function CompletenessTracker({
             <ul className="flex flex-col gap-2">
               {progress.checklist.map(({ item, done }) => {
                 const values = {
-                  isYou: family.byId.get(item.personId)?.isEgo
-                    ? 'true'
-                    : 'false',
+                  isYou: family.byId.get(item.personId)?.isEgo === true,
                   name: displayName(item.personId),
                 };
                 const wording = completeness.itemText[item.kind];

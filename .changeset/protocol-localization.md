@@ -43,8 +43,7 @@ How an interview picks its language:
   highlighted attributes and drawn edge types by the translated labels the
   preset gives them, a Network Composer stage gives each edge type it lets
   participants draw a translated label of its own, and a Network Composer
-  field shows its own translated caption. A node with no name is shown as
-  "Unnamed". A form field is always captioned with its own prompt: a prompt can no
+  field shows its own translated caption. A form field is always captioned with its own prompt: a prompt can no
   longer be only spaces, so the attribute's name never stands in for it.
 
 In Architect:

@@ -14,14 +14,19 @@ import {
   assetBlocksInMarkdown,
   CurrentProtocolSchema,
   dynamicMessageParts,
+  dynamicValueNameFor,
   escapeMessageText,
+  isDefaultNodeLabel,
+  isEmailAddress,
   type LocalizedString,
   messageText,
 } from '@codaco/protocol-validation';
+import { formOf } from '@codaco/protocol-validation/testing';
 import {
   NcNetworkSchema,
   entityAttributesProperty,
   entityPrimaryKeyProperty,
+  isUnanswered,
   type NcNetwork,
 } from '@codaco/shared-consts';
 
@@ -214,6 +219,110 @@ describe('SyntheticInterview', () => {
       >;
       expect(nodeType.name).toBe('Organization');
       expect(nodeType.color).toBe('node-color-seq-3');
+    });
+
+    it('labels every node type with the default Label', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const place = si.addNodeType({ name: 'Place' });
+
+      const { node } = si.getProtocol().codebook;
+      expect(isDefaultNodeLabel(node[person.id])).toBe(true);
+      expect(isDefaultNodeLabel(node[place.id])).toBe(true);
+    });
+
+    it('gives a node type its own Label, with the conditions and functions that it reads', async () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const close = person.addVariable({ type: 'boolean', name: 'close' });
+      const IS_CLOSE = '0b1f4c2e-6a7d-4e8f-9a0b-1c2d3e4f5a6b';
+      const INITIALS = '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
+      const name = (spec: Parameters<typeof dynamicValueNameFor>[0]) =>
+        `{${dynamicValueNameFor(spec)}}`;
+      const text = {
+        'en-US': `{${dynamicValueNameFor({ kind: 'condition', conditionId: IS_CLOSE })}, select, true {Close: ${name({ kind: 'function', id: INITIALS })}} other {${name({ kind: 'function', id: INITIALS })}}}`,
+      };
+      const [nameVariable] = si.getVariableIds(person.id);
+      person.setLabel({
+        text,
+        conditions: {
+          [IS_CLOSE]: {
+            about: 'node',
+            rules: [
+              {
+                id: 'close',
+                type: 'node',
+                options: {
+                  type: person.id,
+                  attribute: close.id,
+                  operator: 'EXACTLY',
+                  value: true,
+                },
+              },
+            ],
+          },
+        },
+        functions: {
+          [INITIALS]: {
+            function: 'initials',
+            from: {
+              value: dynamicValueNameFor({
+                kind: 'attribute',
+                role: 'node',
+                variableId: nameVariable!,
+              }),
+            },
+          },
+        },
+      });
+      si.addStage('DyadCensus', {
+        subject: { entity: 'node', type: person.id },
+      }).addPrompt({ text: 'Who?' });
+
+      const protocol = si.getProtocol();
+      const definition = protocol.codebook.node[person.id] as Record<
+        string,
+        unknown
+      >;
+      expect(isDefaultNodeLabel(definition)).toBe(false);
+      expect(definition.label).toEqual(text);
+      expect(definition.conditions).toEqual({
+        [IS_CLOSE]: expect.objectContaining({
+          rules: [expect.objectContaining({ id: anObjectId, type: 'node' })],
+        }),
+      });
+      expect(Object.keys(definition.functions as object)).toEqual([INITIALS]);
+      const result = await validateSynthetic(protocol);
+      expect(result.error?.issues ?? []).toEqual([]);
+
+      person.setDefaultLabel();
+      expect(
+        isDefaultNodeLabel(si.getProtocol().codebook.node[person.id]),
+      ).toBe(true);
+    });
+
+    it('writes the uses of functions that a stage’s text shows', async () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const PEOPLE = '2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a';
+      const functions = {
+        [PEOPLE]: { function: 'numberOfNodes' as const, nodeType: person.id },
+      };
+      si.addStage('DyadCensus', {
+        subject: { entity: 'node', type: person.id },
+        functions,
+      }).addPrompt({
+        text: {
+          'en-US': `You have named {${dynamicValueNameFor({ kind: 'function', id: PEOPLE })}} people.`,
+        },
+      });
+
+      const protocol = si.getProtocol();
+      expect((protocol.stages[0] as Record<string, unknown>).functions).toEqual(
+        functions,
+      );
+      const result = await validateSynthetic(protocol);
+      expect(result.error?.issues ?? []).toEqual([]);
     });
 
     it('adds variables to node type', () => {
@@ -858,6 +967,35 @@ describe('SyntheticInterview', () => {
       const panels = stageConfig.panels as { title: LocalizedString }[];
       expect(panels).toHaveLength(1);
       expect(panels[0]!.title).toEqual({ 'en-US': 'Existing' });
+      // Nodes already in the network come from no data file.
+      expect(panels[0]).not.toHaveProperty('columnMapping');
+    });
+
+    it('maps the columns of a panel’s data file to the attributes with their headings as names', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const age = person.addVariable({ name: 'age', type: 'number' });
+      const stage = si.addStage('NameGeneratorQuickAdd', {
+        subject: { entity: 'node', type: person.id },
+      });
+      stage.addPrompt();
+      stage.addPanel({ title: 'Previous contacts', dataSource: 'contacts' });
+      stage.addPanel({
+        title: 'Classmates',
+        dataSource: 'classmates',
+        columnMapping: [{ column: 'Years', variable: age.id }],
+      });
+
+      const panels = (si.getProtocol().stages[0] as Record<string, unknown>)
+        .panels as { columnMapping?: unknown }[];
+      const [name] = si.getVariableIds(person.id);
+      expect(panels.map((panel) => panel.columnMapping)).toEqual([
+        [
+          { column: 'name', variable: name },
+          { column: 'age', variable: age.id },
+        ],
+        [{ column: 'Years', variable: age.id }],
+      ]);
     });
   });
 
@@ -887,6 +1025,99 @@ describe('SyntheticInterview', () => {
       expect(stageConfig.cardOptions).toBeDefined();
       expect(stageConfig.sortOptions).toBeDefined();
       expect(stageConfig.searchOptions).toBeDefined();
+    });
+
+    it('sorts and searches by the id of the name attribute when no attribute is given', () => {
+      const si = new SyntheticInterview();
+      const stage = si.addStage('NameGeneratorRoster', {
+        dataSource: 'externalData',
+        sortOptions: {},
+        searchOptions: {},
+      });
+      stage.addPrompt({ text: 'Select people' });
+
+      const protocol = si.getProtocol();
+      const stageConfig = protocol.stages[0] as {
+        subject: { type: string };
+        sortOptions: { sortOrder: { property: string }[] };
+        searchOptions: { matchProperties: string[] };
+      };
+      const nodeTypes = protocol.codebook.node as Record<
+        string,
+        { variables: Record<string, { name: string }> }
+      >;
+      const variables = nodeTypes[stageConfig.subject.type]?.variables ?? {};
+      const [nameId] = Object.entries(variables).find(
+        ([, variable]) => variable.name === 'name',
+      ) ?? [undefined];
+      expect(nameId).toBeDefined();
+      expect(stageConfig.sortOptions.sortOrder[0]?.property).toBe(nameId);
+      expect(stageConfig.searchOptions.matchProperties).toEqual([nameId]);
+    });
+
+    it('maps each column of its data file whose heading is an attribute’s name to that attribute, including attributes added later', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const stage = si.addStage('NameGeneratorRoster', {
+        subject: { entity: 'node', type: person.id },
+      });
+      stage.addPrompt();
+      const age = person.addVariable({ name: 'age', type: 'number' });
+
+      const [name] = si.getVariableIds(person.id);
+      expect(
+        (si.getProtocol().stages[0] as Record<string, unknown>).columnMapping,
+      ).toEqual([
+        { column: 'name', variable: name },
+        { column: 'age', variable: age.id },
+      ]);
+    });
+
+    // A data file is stored in the protocol without encryption, so
+    // validation refuses a column mapped to an encrypted attribute.
+    it('leaves encrypted attributes out of the mapping it writes for a data file', async () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      person.addVariable({ name: 'secret', type: 'text', encrypted: true });
+      si.addStage('NameGeneratorRoster', {
+        subject: { entity: 'node', type: person.id },
+      }).addPrompt();
+      const quickAdd = si.addStage('NameGeneratorQuickAdd', {
+        subject: { entity: 'node', type: person.id },
+      });
+      quickAdd.addPrompt();
+      quickAdd.addPanel({ title: 'Contacts', dataSource: 'contacts' });
+
+      const protocol = si.getProtocol();
+      const [roster, panelStage] = protocol.stages as Record<string, unknown>[];
+      const [name] = si.getVariableIds(person.id);
+      const byName = [{ column: 'name', variable: name }];
+      expect(roster!.columnMapping).toEqual(byName);
+      expect(
+        (panelStage!.panels as { columnMapping?: unknown }[])[0]!.columnMapping,
+      ).toEqual(byName);
+
+      const result = await validateSynthetic(protocol);
+      expect(
+        (result.error?.issues ?? []).filter((issue) =>
+          issue.path.includes('columnMapping'),
+        ),
+      ).toEqual([]);
+    });
+
+    it('writes the column mapping it is given', () => {
+      const si = new SyntheticInterview();
+      const person = si.addNodeType({ name: 'Person' });
+      const [name] = si.getVariableIds(person.id);
+      const mapping = [{ column: 'Full name', variable: name! }];
+      si.addStage('NameGeneratorRoster', {
+        subject: { entity: 'node', type: person.id },
+        columnMapping: mapping,
+      }).addPrompt();
+
+      expect(
+        (si.getProtocol().stages[0] as Record<string, unknown>).columnMapping,
+      ).toEqual(mapping);
     });
   });
 
@@ -973,34 +1204,57 @@ describe('SyntheticInterview', () => {
   });
 
   describe('EgoForm', () => {
-    it('carries the introduction shown above the questions', () => {
+    it('writes the heading and fields its author gives in the document', () => {
       const si = new SyntheticInterview();
-      const stage = si.addStage('EgoForm', {
-        introductionPanel: { title: 'Your details', text: 'A few questions.' },
+      const nickname = si.addEgoVariable({ type: 'text', name: 'nickname' });
+      si.addStage('EgoForm', {
+        form: {
+          fields: [
+            { component: 'Text', variable: nickname.id, prompt: 'Nickname' },
+          ],
+          content: ({ field }) =>
+            `# Your details\n\nA few questions.\n\n${field(nickname.id)}`,
+        },
       });
-      stage.addFormField({ component: 'Text', prompt: 'Nickname' });
 
       const stageConfig = si.getProtocol().stages[0] as Record<string, unknown>;
-      expect(stageConfig.introductionPanel).toEqual({
-        title: { 'en-US': 'Your details' },
-        text: { 'en-US': 'A few questions.' },
-      });
-      const form = stageConfig.form as Record<string, unknown>;
+      expect(stageConfig).not.toHaveProperty('introductionPanel');
+      const form = stageConfig.form as {
+        content: Record<string, string>;
+        fields: { id: string }[];
+      };
       expect(form).not.toHaveProperty('title');
       expect(form.fields).toHaveLength(1);
+      expect(form.content).toEqual(
+        formOf(form.fields, {
+          before: '# Your details\n\nA few questions.',
+          locale: 'en-US',
+        }).content,
+      );
     });
 
-    it('defaults the introduction title when none is given', () => {
+    it('places every field below the heading "About you" by default', () => {
       const si = new SyntheticInterview();
-      si.addStage('EgoForm').addFormField({
-        component: 'Text',
-        prompt: 'Nickname',
+      const stage = si.addStage('EgoForm');
+      stage.addFormField({ component: 'Text', prompt: 'Nickname' });
+      stage.addFormField({ component: 'Number', prompt: 'Age' });
+
+      const form = (si.getProtocol().stages[0] as Record<string, unknown>)
+        .form as { content: Record<string, string>; fields: { id: string }[] };
+      expect(form.content).toEqual(
+        formOf(form.fields, { before: '# About you', locale: 'en-US' }).content,
+      );
+    });
+
+    it('refuses a document that places a field the form does not have', () => {
+      const si = new SyntheticInterview();
+      si.addStage('EgoForm', {
+        form: { fields: [], content: ({ field }) => field('not-a-variable') },
       });
 
-      expect(
-        (si.getProtocol().stages[0] as Record<string, unknown>)
-          .introductionPanel,
-      ).toEqual({ title: { 'en-US': 'About you' } });
+      expect(() => si.getProtocol()).toThrow(
+        /no field for the variable not-a-variable/,
+      );
     });
   });
 
@@ -1920,11 +2174,11 @@ describe('addInformationStage content', () => {
       text: 'Look',
       blocks: [
         { assetId: 'img-1', description: 'A map', size: 'large' },
-        { assetId: 'vid-1', autoplay: false, loop: false, align: 'end' },
+        { assetId: 'vid-1', autoplay: false, loop: false },
       ],
     });
     expect(contentOf(synth).en).toBe(
-      '# Media\n\nLook\n\n![A map](asset:img-1?size=large)\n\n![](asset:vid-1?align=end&autoplay=false&loop=false)',
+      '# Media\n\nLook\n\n![A map](asset:img-1?size=large)\n\n![](asset:vid-1?autoplay=false&loop=false)',
     );
   });
 
@@ -2824,7 +3078,8 @@ describe('validation rules on generated nodes', () => {
     // Every Storybook story's fixture is a codebook of this shape, so a drift
     // in what it draws rewrites every visual baseline at once. These values are
     // the ones the builder produces with personal names drawn from their own
-    // deterministic stream, pinned so that moving them has to be a deliberate
+    // deterministic stream for the attributes the default Label may show
+    // ("name" and "label"), pinned so that moving them has to be a deliberate
     // act rather than a side effect of a change to the constraint machinery.
     // Date variables are left out: an open date window ends at today, which no
     // fixed expectation survives.
@@ -2876,46 +3131,46 @@ describe('validation rules on generated nodes', () => {
     expect(byName).toEqual([
       {
         name: 'Nikita Crist',
-        label: 'Nikita',
-        age: 61,
-        small: -44,
-        active: true,
+        label: 'Lilliana Wisozk',
+        age: 45,
+        small: 6,
+        active: false,
         rating: 1,
         interests: ['family'],
-        closeness: 0.06,
+        closeness: 0.6,
         position: { x: 0.1, y: 0.1 },
       },
       {
-        name: 'Lilliana Wisozk',
-        label: 'Moises',
-        age: 19,
-        small: 8,
-        active: false,
+        name: 'Collin Leffler',
+        label: 'Lola Hilll',
+        age: 29,
+        small: -44,
+        active: true,
         rating: 2,
         interests: ['work', 'school'],
-        closeness: 0.21,
+        closeness: 0.87,
         position: { x: 0.27, y: 0.33 },
       },
       {
-        name: 'Collin Leffler',
-        label: 'Emelia',
-        age: 56,
-        small: -26,
+        name: 'Ciara Bayer',
+        label: 'Art Schowalter-Haag',
+        age: 61,
+        small: -9,
         active: true,
         rating: 3,
         interests: ['school'],
-        closeness: 0.61,
+        closeness: 0.97,
         position: { x: 0.44000000000000006, y: 0.56 },
       },
       {
-        name: 'Lola Hilll',
-        label: 'Georgianna',
-        age: 51,
-        small: -4,
+        name: 'Janelle Barton',
+        label: 'Major Lockman',
+        age: 78,
+        small: -40,
         active: true,
         rating: 4,
         interests: ['neighborhood', 'family'],
-        closeness: 0.51,
+        closeness: 0.18,
         position: { x: 0.61, y: 0.79 },
       },
     ]);
@@ -3521,6 +3776,225 @@ const expectValid = (synth: SyntheticInterview) => {
   return result.data;
 };
 
+describe('email addresses, text patterns and decimal bounds on generated values', () => {
+  // As for the other rules: enough seeds that a value satisfying a rule by
+  // luck on one of them cannot pass.
+  const SEEDS = [1, 2, 7, 42, 99, 1234, 20260727];
+
+  const text = (value: unknown): string => {
+    if (typeof value !== 'string') {
+      throw new Error(`Expected text, not ${JSON.stringify(value)}`);
+    }
+    return value;
+  };
+
+  const pattern = (regex: string) => ({
+    regex,
+    hint: { 'en-US': 'Use the format shown.' },
+    errorMessage: { 'en-US': 'Your answer does not match the format.' },
+  });
+
+  it('answers each ego rule with a value that the rule accepts', () => {
+    for (const seed of SEEDS) {
+      const si = new SyntheticInterview(seed);
+      const email = si.addEgoVariable({
+        type: 'text',
+        name: 'email',
+        validation: { required: true, email: true },
+      });
+      const shortEmail = si.addEgoVariable({
+        type: 'text',
+        name: 'shortEmail',
+        validation: { required: true, email: true, maxLength: 7 },
+      });
+      const code = si.addEgoVariable({
+        type: 'text',
+        name: 'code',
+        validation: { required: true, pattern: pattern('^[A-Z]{2}\\d{4}$') },
+      });
+      const vowel = si.addEgoVariable({
+        type: 'text',
+        name: 'vowel',
+        validation: {
+          required: true,
+          pattern: pattern('[aeiou]'),
+          minLength: 8,
+          maxLength: 10,
+        },
+      });
+      const doubled = si.addEgoVariable({
+        type: 'text',
+        name: 'doubled',
+        validation: { required: true, pattern: pattern('^(\\w{2})-\\1$') },
+      });
+      const dose = si.addEgoVariable({
+        type: 'number',
+        name: 'dose',
+        validation: { required: true, minValue: 0.25, maxValue: 0.75 },
+      });
+      // Lookaheads that each ask for a kind of character anywhere in the
+      // answer, and a range of characters outside the printable ASCII ones.
+      const password = si.addEgoVariable({
+        type: 'text',
+        name: 'password',
+        validation: {
+          required: true,
+          pattern: pattern('^(?=.*[A-Z])(?=.*\\d)(?=.*[a-z]).{8,20}$'),
+        },
+      });
+      const chinese = si.addEgoVariable({
+        type: 'text',
+        name: 'chinese',
+        validation: {
+          required: true,
+          pattern: pattern('^[\\u4e00-\\u9fff]+$'),
+        },
+      });
+      si.addStage('EgoForm');
+
+      const attrs = si.getNetwork().ego[entityAttributesProperty];
+      expect(isEmailAddress(text(attrs[email.id]))).toBe(true);
+      expect(isEmailAddress(text(attrs[shortEmail.id]))).toBe(true);
+      expect(text(attrs[shortEmail.id]).length).toBeLessThanOrEqual(7);
+      expect(text(attrs[code.id])).toMatch(/^[A-Z]{2}\d{4}$/);
+      expect(text(attrs[vowel.id])).toMatch(/^.{8,10}$/);
+      expect(text(attrs[vowel.id])).toMatch(/[aeiou]/);
+      expect(text(attrs[doubled.id])).toMatch(/^(\w{2})-\1$/);
+      expect(Number(attrs[dose.id])).toBeGreaterThanOrEqual(0.25);
+      expect(Number(attrs[dose.id])).toBeLessThanOrEqual(0.75);
+      expect(text(attrs[password.id])).toMatch(
+        /^(?=.*[A-Z])(?=.*\d)(?=.*[a-z]).{8,20}$/,
+      );
+      expect(text(attrs[chinese.id])).toMatch(/^[\u4e00-\u9fff]+$/);
+    }
+  });
+
+  it('gives every node a distinct value that a unique pattern or email rule accepts', () => {
+    for (const seed of SEEDS) {
+      const si = new SyntheticInterview(seed);
+      const nt = si.addNodeType();
+      const code = nt.addVariable({
+        type: 'text',
+        name: 'code',
+        validation: { unique: true, pattern: pattern('^(red|blue)-\\d$') },
+      });
+      const email = nt.addVariable({
+        type: 'text',
+        name: 'email',
+        validation: { unique: true, email: true, maxLength: 6 },
+      });
+      si.addStage('Sociogram', {
+        subject: { entity: 'node', type: nt.id },
+        initialNodes: { count: 12 },
+      });
+
+      const nodes = si.getNetwork().nodes;
+      const codes = nodes.map(
+        (node) => node[entityAttributesProperty][code.id],
+      );
+      const emails = nodes.map(
+        (node) => node[entityAttributesProperty][email.id],
+      );
+      expect(codes.every((value) => /^(red|blue)-\d$/.test(text(value)))).toBe(
+        true,
+      );
+      expect(new Set(codes).size).toBe(nodes.length);
+      expect(emails.every((value) => isEmailAddress(text(value)))).toBe(true);
+      expect(new Set(emails).size).toBe(nodes.length);
+    }
+  });
+
+  it('holds a sameAs pair to the pattern that only one of them declares', () => {
+    for (const seed of SEEDS) {
+      const si = new SyntheticInterview(seed);
+      const code = si.addEgoVariable({
+        type: 'text',
+        name: 'code',
+        validation: { pattern: pattern('^\\d{3}-\\d{3}$') },
+      });
+      const confirm = si.addEgoVariable({
+        type: 'text',
+        name: 'confirm',
+        validation: { sameAs: code.id },
+      });
+      si.addStage('EgoForm');
+
+      const attrs = si.getNetwork().ego[entityAttributesProperty];
+      expect(text(attrs[confirm.id])).toMatch(/^\d{3}-\d{3}$/);
+      expect(attrs[confirm.id]).toBe(attrs[code.id]);
+    }
+  });
+
+  it('leaves blank an answer that no value of a permitted length matches', () => {
+    for (const seed of SEEDS) {
+      const si = new SyntheticInterview(seed);
+      const nt = si.addNodeType();
+      const code = nt.addVariable({
+        type: 'text',
+        name: 'code',
+        validation: {
+          required: true,
+          unique: true,
+          pattern: pattern('^\\d{3}$'),
+          minLength: 5,
+        },
+      });
+      const confirm = nt.addVariable({
+        type: 'text',
+        name: 'confirm',
+        validation: { required: true, sameAs: code.id },
+      });
+      // Valid, and matched by "aaa", but the generator finds no value.
+      const repeated = nt.addVariable({
+        type: 'text',
+        name: 'repeated',
+        validation: { required: true, pattern: pattern('^(?=(\\w))\\1{3}$') },
+      });
+      const label = nt.addVariable({
+        type: 'text',
+        name: 'label',
+        validation: { required: true, pattern: pattern('^[A-Z]{3}$') },
+      });
+      si.addStage('Sociogram', {
+        subject: { entity: 'node', type: nt.id },
+        initialNodes: { count: 3 },
+      });
+
+      const nodes = si.getNetwork().nodes;
+      expect(nodes).toHaveLength(3);
+      for (const node of nodes) {
+        const attributes = node[entityAttributesProperty];
+        expect(isUnanswered(attributes[code.id])).toBe(true);
+        expect(isUnanswered(attributes[confirm.id])).toBe(true);
+        expect(isUnanswered(attributes[repeated.id])).toBe(true);
+        expect(text(attributes[label.id])).toMatch(/^[A-Z]{3}$/);
+      }
+    }
+  });
+
+  // Length rules that permit no length are a contradiction in the protocol,
+  // not a pattern that the generator cannot match: they are refused with or
+  // without an email address or a pattern rule, as `generateNetwork` refuses
+  // them.
+  it.each([
+    ['an email address', { email: true, maxLength: 5 }],
+    ['a pattern', { pattern: pattern('^\\d+$'), minLength: 10, maxLength: 5 }],
+    ['no format rule', { minLength: 10, maxLength: 5 }],
+  ])('refuses length rules that permit no length, with %s', (_, validation) => {
+    for (const seed of SEEDS) {
+      const si = new SyntheticInterview(seed);
+      const nt = si.addNodeType();
+      nt.addVariable({ type: 'text', name: 'code', validation });
+      si.addStage('Sociogram', {
+        subject: { entity: 'node', type: nt.id },
+        initialNodes: { count: 2 },
+      });
+
+      expect(() => si.getNetwork()).toThrow(SyntheticDataConstraintError);
+    }
+  });
+});
+
 describe('localization', () => {
   it('declares en-US as the only language by default', () => {
     const synth = new SyntheticInterview();
@@ -3651,9 +4125,7 @@ describe('localization', () => {
   it('names an auto-created variable from the default-language caption', () => {
     const synth = new SyntheticInterview();
     synth.setLocalization({ defaultLocale: 'es', locales: ['en-US', 'es'] });
-    const stage = synth.addStage('EgoForm', {
-      introductionPanel: { title: 'Sobre ti' },
-    });
+    const stage = synth.addStage('EgoForm');
     stage.addFormField({
       component: 'Text',
       prompt: { 'en-US': 'Your nickname', 'es': "Tu apodo '{'casa'}'" },

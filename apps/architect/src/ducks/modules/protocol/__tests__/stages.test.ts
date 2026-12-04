@@ -13,7 +13,6 @@ import type { AppDispatch } from '~/ducks/store';
 import { commitStage } from '../commitStage';
 import reducer, {
   actionCreators,
-  creationIndex,
   getFamilyPedigreeNodeTypeChangeBlock,
   getInvalidSkipDestinationReferences,
   getSkipDestinationDependentStages,
@@ -81,6 +80,64 @@ describe('protocol.stages', () => {
           }),
         );
         expect(addStageToExistingState[1]).toMatchObject({ ...newStage });
+      });
+    });
+
+    // A Name Generator Roster stage, and a panel whose nodes come from a data
+    // file, must each have a column mapping, and a mapping with no columns
+    // mapped is valid. A save that dropped the empty list would leave the
+    // stage without its required mapping.
+    describe('commitStage keeps an empty column mapping', () => {
+      const roster = {
+        id: 'roster',
+        type: 'NameGeneratorRoster',
+        label: localized('Roster'),
+        dataSource: 'roster-file',
+        columnMapping: [],
+      } as unknown as Stage;
+      const nameGenerator = {
+        id: 'generator',
+        type: 'NameGenerator',
+        label: localized('Name generator'),
+        panels: [
+          {
+            id: 'panel',
+            title: localized('People from the file'),
+            dataSource: 'roster-file',
+            columnMapping: [],
+          },
+        ],
+      } as unknown as Stage;
+
+      it('when a stage is created', () => {
+        const created = reducer(
+          [],
+          commitStage({ stageId: null, stage: roster }),
+        );
+        expect(created[0]).toHaveProperty('columnMapping', []);
+
+        const withPanel = reducer(
+          [],
+          commitStage({ stageId: null, stage: nameGenerator }),
+        );
+        expect(withPanel[0]).toHaveProperty(['panels', 0, 'columnMapping'], []);
+      });
+
+      it('when a stage is saved again', () => {
+        const saved = reducer(
+          [roster, nameGenerator],
+          commitStage({ stageId: 'roster', stage: roster }),
+        );
+        expect(saved[0]).toHaveProperty('columnMapping', []);
+
+        const savedPanel = reducer(
+          [roster, nameGenerator],
+          commitStage({ stageId: 'generator', stage: nameGenerator }),
+        );
+        expect(savedPanel[1]).toHaveProperty(
+          ['panels', 0, 'columnMapping'],
+          [],
+        );
       });
     });
 
@@ -204,8 +261,10 @@ describe('protocol.stages', () => {
       });
 
       it('adds another finish stage among the finish stages, or at the end', () => {
+        // Where every host puts it (`creationIndex`): never before the first
+        // finish stage, and at the end when no place is asked for.
         const added = { ...finish, id: SECOND_FINISH_ID };
-        for (const index of [undefined, 0, 2, 10]) {
+        for (const index of [undefined, 4, 10]) {
           expect(
             ids(
               reducer(
@@ -215,14 +274,16 @@ describe('protocol.stages', () => {
             ),
           ).toEqual(['3', '9', '5', FINISH_ID, SECOND_FINISH_ID]);
         }
-        expect(
-          ids(
-            reducer(
-              withFinish,
-              commitStage({ stageId: null, stage: added, index: 3 }),
+        for (const index of [0, 2, 3]) {
+          expect(
+            ids(
+              reducer(
+                withFinish,
+                commitStage({ stageId: null, stage: added, index }),
+              ),
             ),
-          ),
-        ).toEqual(['3', '9', '5', SECOND_FINISH_ID, FINISH_ID]);
+          ).toEqual(['3', '9', '5', SECOND_FINISH_ID, FINISH_ID]);
+        }
       });
 
       it('moves stages around before the finish stage', () => {
@@ -524,31 +585,5 @@ describe('protocol.stages', () => {
       const moved = reducer(mockStages, actionCreators.moveStage(2, 0));
       expect(moved.map(({ id }) => id)).toEqual(['5', '3', '9']);
     });
-  });
-});
-
-describe('creationIndex', () => {
-  const stages = [
-    { type: 'Information' },
-    { type: 'NameGenerator' },
-    { type: 'FinishSession' },
-    { type: 'FinishSession' },
-  ] as const;
-
-  // The timeline's trailing add control asks for the very end.
-  it('adds a finish stage asked for at the end after the existing endings', () => {
-    expect(
-      creationIndex(stages, { type: 'FinishSession' }, stages.length),
-    ).toBe(4);
-  });
-
-  it('adds any other stage asked for at the end before the first ending', () => {
-    expect(creationIndex(stages, { type: 'Information' }, stages.length)).toBe(
-      2,
-    );
-  });
-
-  it('adds a finish stage where it was asked for among the endings', () => {
-    expect(creationIndex(stages, { type: 'FinishSession' }, 3)).toBe(3);
   });
 });

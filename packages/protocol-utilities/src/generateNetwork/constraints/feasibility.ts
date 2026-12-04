@@ -10,6 +10,7 @@ import type { NcNode, VariableValue } from '@codaco/shared-consts';
 
 import type { ResolvedGenerationConfig } from '../config.ts';
 import { isContentStage } from '../contentStages.ts';
+import { askedFieldsOf, readAskedForm } from '../formAnswers.ts';
 import {
   collectPromptFixedAssignments,
   countPromptFixedValues,
@@ -39,7 +40,13 @@ import {
   intersectGroupConstraints,
   propagateComparatorBounds,
 } from './groupConstraints.ts';
+import { checkedConstraints, type StageWrite } from './presence.ts';
 import { solvableComponents, solveComponent } from './solver.ts';
+import {
+  edgeVariablesAskedWhenShown,
+  egoWrites,
+  nodeWriteLineages,
+} from './stageWrites.ts';
 import {
   COMPARISON_RULES,
   type ConstrainedVariable,
@@ -49,6 +56,7 @@ import { delegatedValidationContradictions } from './validationContradictions.ts
 import {
   distinctOptionValues,
   MAX_TEXT_DRAW_LENGTH,
+  textAnswerLeftBlank,
   valueSpaceSize,
 } from './valueSpace.ts';
 
@@ -60,15 +68,27 @@ type EntityScope = {
   /** Variables of this type whose rules nothing in the interview applies. */
   unvalidated: ReadonlySet<string>;
   /**
-   * How many distinct values of one equality group entities of this type can
-   * spend between them. Asked of the group rather than of the type, because
-   * roster rows repeating one of the group's values spend it once
-   * between them. Asked of the whole group at once rather than of its members
-   * one at a time, because the members share a single value and a single
-   * `unique` slot: what turns a roster row away is any of them, so no member's
-   * count read on its own describes the group.
+   * What the stages write on each set of entities of this type, in interview
+   * order (`nodeWriteLineages`). Only the rules that the interview checks
+   * with these writes are analysed (`checkedConstraints`). Absent where every
+   * variable is given on each entity, as on an edge.
    */
-  worstCaseCountFor: (variableIds: readonly string[]) => number;
+  lineages?: readonly (readonly StageWrite[])[];
+  /**
+   * How many entities of this type can be given a value of `variableIds`,
+   * and how many distinct values they can spend between them. Asked of the
+   * variables rather than of the type, because a stage gives only the
+   * variables that it asks. Roster rows are read across `rowIds`, the whole
+   * equality group (`variableIds` unless the caller says otherwise): a row is
+   * drawn with every variable of its type present, so the group shares one
+   * value on it, a row carrying a value of any member is checked against
+   * each `unique` slot of the group (`uniqueSlotsHeldEqual`), and rows
+   * repeating one of the group's values spend it once between them.
+   */
+  worstCaseCountFor: (
+    variableIds: readonly string[],
+    rowIds?: readonly string[],
+  ) => number;
   /** Values prompts write onto this type, and how many entities can hold each. */
   fixedValues: PromptFixedValues;
   /** The values roster rows of this type carry, and where they are offered. */
@@ -241,7 +261,8 @@ function referencedByPopulationForm(
  * `edges.create` alone.
  */
 function collectReferencedScopes(stages: Stage[]): {
-  ego: boolean;
+  /** The ego variables that the schema's tags name with an ego subject. */
+  ego: ReadonlySet<string>;
   node: ReadonlySet<string>;
   edge: ReadonlySet<string>;
 } {
@@ -254,26 +275,75 @@ function collectReferencedScopes(stages: Stage[]): {
     (hit.entity === 'edge' ? edge : node).add(hit.typeId);
   }
 
-  const ego = collectEntityAttributeReferences({ stages }).some(
-    (hit) => hit.subject?.entity === 'ego',
+  const ego = new Set(
+    collectEntityAttributeReferences({ stages })
+      .filter(
+        (hit) =>
+          hit.subject?.entity === 'ego' &&
+          !namesFieldAskedWhenShown(hit.path, stages),
+      )
+      .map((hit) => hit.variableId),
   );
 
   return { ego, node, edge };
 }
 
 /**
- * Whether `generateNetwork` runs a handler that writes ego's attributes for any
- * of these stages — the ego counterpart of `worstCaseEntityCounts`' own reading
- * of the stage list, and the second of the two readers the ego scope needs.
+ * Whether a collected reference is the variable of a form field inside a
+ * logic block, which the form asks only when the block shows it.
  *
- * `handleEgoForm` is the only writer of `egoAttributes`, and it draws the
- * codebook's whole ego attribute set rather than the fields its form declares.
- * So this asks after the stage and not after the variables it names: an
- * EgoForm still mid-edit, with no field added yet, draws every ego variable all
- * the same.
+ * Such a field may never be shown, so it is no evidence that its variable is
+ * written: what must be possible before anything is drawn is only the fields
+ * that every interview asks. When it is shown, the draw answers it and fails,
+ * naming it, if its rules leave no value (`answerForm`), except for a text
+ * answer that is left blank (`textAnswerLeftBlank`).
  */
-function stagesWriteEgo(stages: Stage[]): boolean {
-  return stages.some((stage) => stage.type === 'EgoForm');
+function namesFieldAskedWhenShown(
+  path: readonly (string | number)[],
+  stages: Stage[],
+): boolean {
+  const [root, stageIndex, formKey, fieldsKey, fieldIndex] = path;
+  if (
+    root !== 'stages' ||
+    typeof stageIndex !== 'number' ||
+    formKey !== 'form' ||
+    fieldsKey !== 'fields' ||
+    typeof fieldIndex !== 'number'
+  ) {
+    return false;
+  }
+  const stage = stages[stageIndex];
+  const form = stage !== undefined && 'form' in stage ? stage.form : undefined;
+  const field = form?.fields?.[fieldIndex];
+  return (
+    field !== undefined &&
+    askedFieldsOf(readAskedForm(form)).whenShown.has(field.variable)
+  );
+}
+
+/**
+ * The ego variables that `generateNetwork` writes on every route through
+ * these stages, read from the stage list itself: the ego counterpart of
+ * `worstCaseEntityCounts`' own reading of the stage list, and the second of
+ * the two readers the ego scope needs.
+ *
+ * `handleEgoForm` is the only writer of `egoAttributes`, and it draws only the
+ * fields that its form shows, as the interview writes only those. So an ego
+ * variable that no Ego Form field names is never drawn, and one that only a
+ * field inside a logic block names is drawn only when the block shows it.
+ * `generateNetwork` passes stages whose forms list only the fields that the
+ * interview's language asks, so a field that only another language asks is
+ * not counted.
+ */
+function egoFormVariables(stages: Stage[]): ReadonlySet<string> {
+  const variables = new Set<string>();
+  for (const stage of stages) {
+    if (stage.type !== 'EgoForm') continue;
+    for (const variable of askedFieldsOf(readAskedForm(stage.form)).always) {
+      variables.add(variable);
+    }
+  }
+  return variables;
 }
 
 /**
@@ -575,11 +645,19 @@ function analyseEntity(
   scope: EntityScope,
   config: ResolvedGenerationConfig,
 ): ConstraintConflict[] {
-  const entity = buildEntityConstraints(
+  const declared = buildEntityConstraints(
     scope.variables,
     config.today,
     scope.unvalidated,
   );
+  // A rule whose target has no answer whenever it is checked never applies,
+  // so two variables that `sameAs` joins form a group only where both are
+  // present on one entity. The draw holds a value that a node is given in
+  // the `unique` slots of the same groups (`uniqueSlotsHeldEqual`).
+  const entity =
+    scope.lineages === undefined
+      ? declared
+      : checkedConstraints(declared, scope.lineages);
   const conflicts: ConstraintConflict[] = [];
 
   const { order, membersOf, groupOf, cycles } = resolveGenerationOrder(entity);
@@ -635,9 +713,9 @@ function analyseEntity(
   // it from there on is passed over, which is what the stage indices settle.
   //
   // Counted once per value however many members of the group carry it and
-  // however many rows do: the members share a single `unique` slot, so one row
-  // holding the value on two of them is one node holding it, and the second row
-  // to offer it is passed over.
+  // however many rows do: a row's value is claimed in each `unique` slot of
+  // the group, so one row holding the value on two of them is one node holding
+  // it, and the second row to offer it is passed over.
   for (const [id, carried] of scope.rosterCarriedValues) {
     if (!entity.has(id)) continue;
     const carriers = fixedByGroup.get(groupOf.get(id) ?? id);
@@ -815,27 +893,45 @@ function analyseEntity(
           'uniqueEgo',
         );
       } else {
-        // Measured against the group's intersected rules, because that is what
-        // the generator draws against: a variable held equal to a narrower one
-        // reaches only the narrower value space, however wide its own is.
+        // `unique` is this variable's own rule, so it is spent by the
+        // entities that are given this variable: a variable that `sameAs`
+        // holds equal to it takes its value only where both are present, and
+        // is then given it too. A roster row is counted for the values it
+        // carries, so three rows all carrying `a` build one node between
+        // them.
         const group = groupOf.get(id) ?? id;
-        const members = membersOf.get(group) ?? [id];
-        // Counted over the group rather than over its members one at a time.
-        // Every entity carrying any member of the group spends the group's
-        // value — a variable a form fills on nine edges spends nine, however
-        // few carry the member held equal to it — but the members' counts also
-        // constrain each other, because they share one `unique` slot: three
-        // roster rows all carrying `a` build one node between them whatever
-        // the count of a `b` they leave unset says.
-        const holders = scope.worstCaseCountFor(members);
-        const size = valueSpaceSize(groups.get(group) ?? variable, holders);
+        const holders = scope.worstCaseCountFor(
+          [id],
+          membersOf.get(group) ?? [id],
+        );
+        // Measured against the rules of the variables that are present with
+        // it, because that is what the generator draws against: a variable
+        // held equal to a narrower one reaches only the narrower value space,
+        // however wide its own is. The group holds only the members that a
+        // checked rule joins to it (`checkedConstraints`), and of those, a
+        // member that no stage always gives a value is not counted here: a
+        // field inside a logic block may never be shown, and where it is, the
+        // draw fails and names it if no value is left.
+        const members = (membersOf.get(group) ?? [id]).filter(
+          (member) =>
+            member === id ||
+            scope.worstCaseCountFor([member]) > 0 ||
+            scope.fixedValues.has(member),
+        );
+        const groupVariable =
+          intersectGroupConstraints(entity, new Map([[id, members]])).get(id) ??
+          variable;
+        const size = valueSpaceSize(groupVariable, holders);
 
+        // A text answer that the generator leaves blank claims no value, so
+        // its empty value space runs out for nobody (`textAnswerLeftBlank`).
         if (
           size !== 'unbounded' &&
+          !textAnswerLeftBlank(groupVariable.constraints) &&
           size < holders &&
-          !uniqueReported.has(group)
+          !uniqueReported.has(id)
         ) {
-          uniqueReported.add(group);
+          uniqueReported.add(id);
           report(
             members,
             ['unique'],
@@ -858,9 +954,23 @@ function analyseEntity(
         // the node fabricated in its place. Counted here rather than left to
         // `rosterRowIsDrawable`, which decides which node carries a fixed value
         // and never whether the protocol left room for it at all.
-        const spent = [...(fixedByGroup.get(group) ?? [])].filter(
-          ([, carrier]) => carrier.count > 1,
-        );
+        //
+        // Only where this variable is present with the value: one that no
+        // stage gives a value, and no prompt or row fixes, never takes it. A
+        // field that a stage asks inside a logic block may give it a value,
+        // and the draw would then hold the fixed value without being able to
+        // refuse it, so it counts as well.
+        const present =
+          holders > 0 ||
+          scope.fixedValues.has(id) ||
+          (scope.lineages ?? []).some((lineage) =>
+            lineage.some((step) => step === 'all' || step.has(id)),
+          );
+        const spent = present
+          ? [...(fixedByGroup.get(group) ?? [])].filter(
+              ([, carrier]) => carrier.count > 1,
+            )
+          : [];
         if (spent.length > 0 && !fixedReported.has(group)) {
           fixedReported.add(group);
           const detail = spent
@@ -1205,7 +1315,6 @@ export function analyseFeasibility(
     config,
     externalData,
     nodeConstraints,
-    (type) => codebook.node?.[type]?.variables,
     respectSkipLogicAndFiltering,
   );
   const promptFixed = countPromptFixedValues(stages, config, externalData);
@@ -1221,6 +1330,7 @@ export function analyseFeasibility(
     externalData,
   );
   const referenced = collectReferencedScopes(stages);
+  const lineages = nodeWriteLineages(stages);
   const scopes: EntityScope[] = [];
 
   // The network always carries an ego entity, but its attributes stay empty
@@ -1229,25 +1339,35 @@ export function analyseFeasibility(
   // variable is never applied — and analysing ego then refuses a protocol over
   // a variable the run never reaches, exactly as an unused node type did.
   //
-  // Read as a whole scope rather than variable by variable, for the reason the
-  // node and edge scopes are: `handleEgoForm` draws the codebook's whole ego
-  // attribute set rather than the fields its form declares, so an ego variable
-  // no field names is drawn all the same wherever an EgoForm exists, and has no
-  // exemption to claim.
+  // Read equality group by equality group, as a node type's variables are
+  // (`unwrittenNodeVariables`): `handleEgoForm` draws only the fields that its
+  // form shows, so an ego variable that no field names is never drawn, and the
+  // rules on it are never applied. A field inside a logic block may never be
+  // shown, so it is not counted (`egoFormVariables`): when it is shown and its
+  // rules leave it no value, the draw fails and names it, except for a text
+  // answer that is left blank (`textAnswerLeftBlank`). A group with any
+  // written member is analysed in full.
   //
-  // Both readers have to agree ego is absent, as for a node or edge type below.
-  // The schema's tags see an ego subject through a form field's `variable`,
-  // which resolves against its stage's subject; `generateNetwork`'s own
-  // dispatch sees the stage whose handler writes ego. So neither a tag dropped
-  // from the schema nor a field list still empty mid-edit can on its own delete
-  // a refusal — which matters more here than it does for a node or edge type,
-  // because dropping this scope wrongly does not make the draw fail. It makes
-  // it emit a value the rule rejects.
-  if (referenced.ego || stagesWriteEgo(stages)) {
+  // Both readers have to agree that a variable is unwritten, as for a node or
+  // edge type below. The schema's tags see an ego subject through a form
+  // field's `variable`, which resolves against its stage's subject (and also
+  // through text and rules that read an ego variable, which keeps it
+  // analysed); `generateNetwork`'s own dispatch sees the Ego Form fields whose
+  // handler writes ego. So a tag dropped from the schema cannot on its own
+  // delete a refusal — which matters more here than it does for a node or edge
+  // type, because exempting a variable wrongly does not make the draw fail. It
+  // makes it emit a value the rule rejects.
+  const egoWritten = new Set([...referenced.ego, ...egoFormVariables(stages)]);
+  if (egoWritten.size > 0) {
     scopes.push({
       entity: 'ego',
       variables: codebook.ego?.variables,
-      unvalidated: NO_UNVALIDATED_VARIABLES,
+      unvalidated: new Set(
+        equalityGroupsOf(codebook.ego?.variables, config.today)
+          .filter((members) => !members.some((id) => egoWritten.has(id)))
+          .flat(),
+      ),
+      lineages: [egoWrites(stages)],
       worstCaseCountFor: () => 1,
       // No stage fixes a value on ego: `additionalAttributes` belongs to a
       // name-generator prompt, whose subject is always a node. A roster row is a node too — it is
@@ -1314,19 +1434,22 @@ export function analyseFeasibility(
           equalityGroupsOf(definition.variables, config.today),
         ),
       ]),
+      lineages: lineages.get(type) ?? [],
       // Count only nodes that can actually carry this equality group: those
       // whose creating stage writes it, plus earlier nodes reached by a later
       // stage writer. Roster values remain row-driven.
-      worstCaseCountFor: (variableIds) =>
-        nodeCountFor(counts.node, type, variableIds),
+      worstCaseCountFor: (variableIds, rowIds) =>
+        nodeCountFor(counts.node, type, variableIds, rowIds),
       fixedValues: promptFixed.get(type) ?? NO_FIXED_VALUES,
       rosterCarriedValues: rosterCarried.get(type) ?? NO_ROSTER_VALUES,
       fixedAssignments: promptAssignments.get(type) ?? NO_FIXED_ASSIGNMENTS,
     });
   }
 
+  const edgeAskedWhenShown = edgeVariablesAskedWhenShown(stages);
   for (const [type, definition] of Object.entries(codebook.edge ?? {})) {
     if (carriesNothing('edge', type, counts.edge.has(type))) continue;
+    const askedWhenShown = edgeAskedWhenShown.get(type);
 
     scopes.push({
       entity: 'edge',
@@ -1336,10 +1459,18 @@ export function analyseFeasibility(
         : {}),
       variables: definition.variables,
       // Both binning stages take a node subject, so no edge variable is
-      // bin-assigned, and every edge a stage creates is given the type's whole
-      // attribute set.
+      // bin-assigned.
       unvalidated: NO_UNVALIDATED_VARIABLES,
-      worstCaseCountFor: () => counts.edge.get(type) ?? 0,
+      // Every edge a stage creates is given the type's variables, except the
+      // ones that forms ask only inside a logic block
+      // (`edgeVariablesAskedWhenShown`). Such a field may never be shown, so
+      // no edge is counted for it: when it is shown and its rules leave it no
+      // value, the draw fails and names it (`answerForm`), except for a text
+      // answer that is left blank (`textAnswerLeftBlank`).
+      worstCaseCountFor: (variableIds) =>
+        variableIds.some((id) => askedWhenShown?.has(id) !== true)
+          ? (counts.edge.get(type) ?? 0)
+          : 0,
       // No PROMPT writes a value onto an edge the draw did not choose:
       // `additionalAttributes` belongs to a name-generator prompt, whose subject
       // is always a node, and a census prompt's `edgeVariable` names an edge

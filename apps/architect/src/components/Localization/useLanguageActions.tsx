@@ -5,6 +5,7 @@ import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { suppliedWordingIn } from '@codaco/interview/supplied-wording';
+import { declaredTranslationText } from '@codaco/protocol-builder/localization/localizedText';
 import {
   collectLocalizedStrings,
   type LanguageChange,
@@ -12,6 +13,7 @@ import {
   type LocalizationDeclaration,
   type LocalizedStringHit,
 } from '@codaco/protocol-validation';
+import { isRecord } from '@codaco/shared-consts';
 import { useAppDispatch, useAppStore } from '~/ducks/hooks';
 import {
   addProtocolLocales,
@@ -22,12 +24,15 @@ import {
 } from '~/ducks/modules/activeProtocol';
 import {
   getLocaleRemovalImpact,
+  localeRemoval,
   type LocaleRemovalImpact,
   type LocalizedStringRewrite,
+  type RemovedFormField,
   movedLocale,
   unchangedText,
   withoutLocale,
 } from '~/ducks/modules/protocol/localeOperations';
+import { getAllVariablesByUUID } from '~/selectors/codebook';
 import { getProtocol } from '~/selectors/protocol';
 
 import { getLanguageChoices } from './languageChoices';
@@ -107,6 +112,26 @@ const messages = defineMessages({
     description:
       'Confirmation before a language is removed. count is how many translations are deleted; language is the language name.',
   },
+  removeDescriptionWithFields: {
+    id: 'architect.localization.languageActions.removeDescriptionWithFields',
+    defaultMessage:
+      '{count, plural, one {The # translation written in {language} will be deleted.} other {All # translations written in {language} will be deleted.}} {removedFields} Participants will no longer be able to choose this language.',
+    description:
+      'Confirmation before a language is removed when some form fields are only in the forms in that language. count is how many translations are deleted; language is the language name; removedFields is one or more whole sentences, one for each stage, that name the fields that will be removed (see removedFieldsOnStage).',
+  },
+  removedFieldsOnStage: {
+    id: 'architect.localization.languageActions.removedFieldsOnStage',
+    defaultMessage:
+      '{fieldCount, plural, one {The field that collects {attributes} on the “{stage}” stage is only in the {language} form, so it will be removed.} other {The fields that collect {attributes} on the “{stage}” stage are only in the {language} form, so they will be removed.}}',
+    description:
+      'One sentence in the confirmation before a language is removed, for one stage whose form has fields that are only in the form in that language. fieldCount is how many of the stage’s fields are removed; attributes is a list of the names of the attributes that those fields collect, each in quotation marks, such as “age” and “gender”; stage is the name of the stage; language is the language name.',
+  },
+  quotedAttribute: {
+    id: 'architect.localization.languageActions.quotedAttribute',
+    defaultMessage: '“{attribute}”',
+    description:
+      'The name of an attribute in quotation marks, in the list of attributes whose fields removing a language deletes. attribute is the name of the attribute.',
+  },
   removeConfirm: {
     id: 'architect.localization.languageActions.removeConfirm',
     defaultMessage: 'Remove language',
@@ -152,6 +177,23 @@ export type ReturnFocus = () => HTMLElement | null;
  * step. A dialog returns focus to `returnFocus` while it is still in the page,
  * and otherwise to `finalFocus`.
  */
+/**
+ * `fields`, in groups of the fields of one form, in the order that the
+ * first field of each form comes.
+ */
+const fieldsByForm = (
+  fields: readonly RemovedFormField[],
+): RemovedFormField[][] => {
+  const groups = new Map<string, RemovedFormField[]>();
+  for (const field of fields) {
+    const key = JSON.stringify(field.form);
+    const group = groups.get(key);
+    if (group === undefined) groups.set(key, [field]);
+    else group.push(field);
+  }
+  return [...groups.values()];
+};
+
 export const useLanguageActions = (
   finalFocus: RefObject<HTMLElement | null>,
   draft?: OpenStageDraft,
@@ -189,11 +231,50 @@ export const useLanguageActions = (
     return suppliedWordingIn({ ...protocol, stages });
   }, [draftStage, protocol]);
 
-  /** What removing `locale` would delete, unsaved stage text included. */
+  /** The name of the attribute `variable`, as the codebook has it. */
+  const attributeName = useCallback(
+    (variable: string | undefined) =>
+      variable === undefined || !protocol
+        ? undefined
+        : getAllVariablesByUUID(protocol.codebook)[variable]?.name,
+    [protocol],
+  );
+
+  /**
+   * The name of the stage that contains the form at `form`, in the
+   * protocol's default language: the open stage's unsaved name for the
+   * stage open in an editor.
+   */
+  const stageName = useCallback(
+    (form: readonly (string | number)[]) => {
+      const [root, index] = form;
+      if (root !== 'stages' || typeof index !== 'number') return '';
+      const stage =
+        draftStage?.index === index
+          ? draftStage.stage
+          : protocol?.stages[index];
+      const label = isRecord(stage) ? stage.label : undefined;
+      return declaredTranslationText(label, protocol?.localization);
+    },
+    [draftStage, protocol],
+  );
+
+  /**
+   * What removing `locale` would delete, unsaved stage text included, judged
+   * as the protocol and the open stage would be stored once it is removed
+   * (`localeRemoval`).
+   */
   const removalImpact = useCallback(
     (locale: LocaleTag): LocaleRemovalImpact =>
-      getLocaleRemovalImpact(texts, locale, suppliedWording),
-    [suppliedWording, texts],
+      getLocaleRemovalImpact(
+        texts,
+        locale,
+        suppliedWording,
+        protocol === null
+          ? undefined
+          : () => localeRemoval(protocol, locale, draftStage),
+      ),
+    [draftStage, protocol, suppliedWording, texts],
   );
 
   const declaredNow = useCallback(
@@ -357,13 +438,39 @@ export const useLanguageActions = (
     async (locale: LocaleTag, returnFocus?: ReturnFocus) => {
       if (!protocol) return;
       const language = languageName(locale);
-      const { translationCount } = removalImpact(locale);
+      const { translationCount, removedFields } = removalImpact(locale);
       await confirm({
         title: intl.formatMessage(messages.removeTitle, { language }),
-        description: intl.formatMessage(messages.removeDescription, {
-          count: translationCount,
-          language,
-        }),
+        description:
+          removedFields.length === 0
+            ? intl.formatMessage(messages.removeDescription, {
+                count: translationCount,
+                language,
+              })
+            : intl.formatMessage(messages.removeDescriptionWithFields, {
+                count: translationCount,
+                language,
+                // One sentence for each stage, which has one form in each
+                // language.
+                removedFields: fieldsByForm(removedFields)
+                  .map((fields) =>
+                    intl.formatMessage(messages.removedFieldsOnStage, {
+                      fieldCount: fields.length,
+                      attributes: intl.formatList(
+                        fields.map((field) =>
+                          intl.formatMessage(messages.quotedAttribute, {
+                            attribute:
+                              attributeName(field.variable) ?? field.fieldId,
+                          }),
+                        ),
+                        { type: 'conjunction' },
+                      ),
+                      stage: stageName(fields[0]?.form ?? []),
+                      language,
+                    }),
+                  )
+                  .join(' '),
+              }),
         confirmLabel: intl.formatMessage(messages.removeConfirm),
         intent: 'destructive',
         finalFocus: focusAfter(returnFocus),
@@ -388,6 +495,8 @@ export const useLanguageActions = (
       localizationNow,
       protocol,
       removalImpact,
+      attributeName,
+      stageName,
     ],
   );
 

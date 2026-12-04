@@ -5,12 +5,14 @@ import {
   type ConditionRole,
   type DynamicValueSiteContext,
   type LocaleTag,
-  parseDynamicValueName,
 } from '@codaco/protocol-validation';
 
 import { isRuleDraft, type RuleDraft } from '../rules/rule.ts';
 import type { RuleTargetType } from '../rules/ruleCodebook.ts';
-import { describeRule } from '../rules/ruleDescription.ts';
+import {
+  describeRule,
+  type FunctionRuleReading,
+} from '../rules/ruleDescription.ts';
 import type { ProtocolLocalization } from './localizedText.ts';
 
 /**
@@ -62,7 +64,11 @@ export const conditionAboutChoices = (
           (role === 'edge') === (subject.entity === 'edge'),
       );
 
-/** What a condition's rules may be about, given what it is asked of. */
+/**
+ * What a condition's rules may be about, given what it is asked of. A
+ * function rule is about whatever its function is read on, and is offered
+ * apart from these (`FunctionRulesProvider`).
+ */
 export const conditionTargets = (
   about: ConditionRole | undefined,
   allowEgoRules: boolean,
@@ -116,11 +122,14 @@ export const conditionSentence = (
     intl,
     localization,
     locale,
+    functions,
   }: Readonly<{
     codebook: Readonly<Codebook>;
     intl: IntlShape;
     localization?: ProtocolLocalization | undefined;
     locale?: LocaleTag | undefined;
+    /** How the condition's function rules name the functions that they compare. */
+    functions?: FunctionRuleReading | undefined;
   }>,
 ): string => {
   const rules = condition.rules
@@ -132,6 +141,7 @@ export const conditionSentence = (
           intl,
           ...(localization !== undefined && { localization }),
           ...(locale !== undefined && { locale }),
+          ...(functions !== undefined && { functions }),
         }).text,
     )
     .filter((text) => text !== '');
@@ -139,21 +149,3 @@ export const conditionSentence = (
     type: condition.join === 'OR' ? 'disjunction' : 'conjunction',
   });
 };
-
-/**
- * The id of the condition a value name in text stands for
- * (`condition_<id>`), or undefined when it stands for something else.
- */
-export const conditionIdOfName = (name: string): string | undefined => {
-  const parsed = parseDynamicValueName(name);
-  return parsed?.kind === 'condition' ? parsed.conditionId : undefined;
-};
-
-/** The ids of the conditions `names` stand for. */
-export const conditionIdsNamedBy = (names: Iterable<string>): Set<string> =>
-  new Set(
-    [...names].flatMap((name) => {
-      const conditionId = conditionIdOfName(name);
-      return conditionId === undefined ? [] : [conditionId];
-    }),
-  );

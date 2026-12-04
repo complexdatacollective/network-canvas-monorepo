@@ -7,6 +7,8 @@ import {
 } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
@@ -22,11 +24,12 @@ import {
   fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
-import { testVariableId } from '../../../testing/testId.ts';
+import { testId, testVariableId } from '../../../testing/testId.ts';
 import NameGeneratorPromptsSection from '../NameGeneratorPromptsSection.tsx';
 
 const CONTACTED = testVariableId('contacted');
 const PERSON = fixtureTypeId('node', 'person');
+const EGO_NAME = fixtureVariableId('ego', 'ego_name');
 const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
 const FLAGGED = fixtureVariableId(
   { entity: 'node', typeName: 'person' },
@@ -157,13 +160,14 @@ const searchBox = (window: HTMLElement): HTMLElement =>
     name: 'Find or create an attribute',
   });
 
-const personDefinition = (variables: Record<string, unknown>) => ({
-  name: 'person',
-  color: 'node-color-seq-1',
-  icon: 'add-a-person',
-  shape: { default: 'circle' },
-  variables,
-});
+const personDefinition = (variables: Record<string, unknown>) =>
+  withDefaultNodeLabel({
+    name: 'person',
+    color: 'node-color-seq-1',
+    icon: 'add-a-person',
+    shape: { default: 'circle' },
+    variables,
+  });
 
 describe("a name generator's prompts", () => {
   it('shows what the stage asks, and saves it unchanged', async () => {
@@ -552,18 +556,38 @@ describe("a name generator's prompts", () => {
 });
 
 describe("a name generator prompt's preview", () => {
-  it('shows the values its text fills in, and its versions, as pills', async () => {
+  /**
+   * The preview reads a prompt as the participant will, with each set of
+   * versions folded into the pill of the value that chooses between them. The
+   * inline logic here chooses by a condition of the stage, so the preview can
+   * only name it if the section reads the stage's conditions.
+   */
+  it('shows inline logic as the pill of its versions', async () => {
     const { type, fields } = loadFixtureStage('name-generator-1');
+    const named = testId('condition/named');
+    const sentence = (people: string) =>
+      `Who did you see **{now}**? Name the ${people} you saw.`;
     renderStageEditor({
       stage: {
         type,
         fields: {
           ...fields,
+          conditions: {
+            [named]: {
+              rules: [
+                {
+                  id: testId('named-rule'),
+                  type: 'ego',
+                  options: { attribute: EGO_NAME, operator: 'EXISTS' },
+                },
+              ],
+            },
+          },
           prompts: [
             {
               id: 'dated',
               text: en(
-                'Who did you see **{now}**? {now, select, missing {Anyone} other {Everyone}}',
+                `{${dynamicValueNameFor({ kind: 'condition', conditionId: named })}, select, true {${sentence('friends')}} other {${sentence('people')}}}`,
               ),
             },
           ],
@@ -572,16 +596,14 @@ describe("a name generator prompt's preview", () => {
       sections: prompts,
     });
 
-    await waitFor(() =>
-      expect(
-        document.querySelector('strong [data-token="now"]'),
-      ).toHaveTextContent('Today’s date'),
-    );
-    // Outside the editor a value's versions fold into its pill.
-    expect(
-      document.querySelectorAll('[data-token="now"]').length,
-    ).toBeGreaterThan(1);
-    expect(screen.queryByText('Everyone')).not.toBeInTheDocument();
-    expect(screen.queryByText(/\{now/)).not.toBeInTheDocument();
+    // The logic is drawn as the pill of its versions, as the editor draws it.
+    const logic = await waitFor(() => {
+      const pill = document.querySelector('[data-inline-logic-summary]');
+      expect(pill).not.toBeNull();
+      return pill;
+    });
+    expect(logic).toHaveTextContent(/Name the friends you saw\./);
+    expect(logic).toHaveTextContent(/Name the people you saw\./);
+    expect(screen.queryByText(/\{(now|condition_)/)).not.toBeInTheDocument();
   });
 });

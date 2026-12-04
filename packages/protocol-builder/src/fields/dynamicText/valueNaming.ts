@@ -1,0 +1,480 @@
+import { defineMessages, type IntlShape } from '@codaco/app-i18n/messages';
+import {
+  type InterfaceLanguage,
+  interfaceLanguage,
+} from '@codaco/fresco-ui/interfaceLanguage';
+import { optionLabelText } from '@codaco/fresco-ui/OptionLabel';
+import {
+  type PresentationalText,
+  presentationalTextValue,
+} from '@codaco/fresco-ui/PresentationalText';
+import {
+  type Codebook,
+  type ContextualBindingEntry,
+  CONTEXTUAL_VALUES,
+  type DynamicValueRole,
+  type DynamicValueSiteContext,
+  FALSE_CASE,
+  type FunctionUse,
+  type IntrinsicDynamicValue,
+  optionIdFromCaseKey,
+  type ParsedDynamicValuePath,
+  parseDynamicValueName,
+  TRUE_CASE,
+} from '@codaco/protocol-validation';
+import { isRecord } from '@codaco/shared-consts';
+
+import type { DynamicValueChoice } from '../../localization/dynamicValueCatalog.ts';
+import {
+  variablePillKindOf,
+  type VariablePillProps,
+} from '../VariablePill.tsx';
+import {
+  contextualCaseLabel,
+  contextualValueName,
+} from './contextualValueNames.ts';
+import { functionUseText, todayMessages } from './functionCatalog.ts';
+import { draftOfUse } from './functionPill.ts';
+
+export const valueNamingMessages = defineMessages({
+  protocolName: {
+    id: 'protocolBuilder.dynamicText.protocolName',
+    defaultMessage: 'Protocol name',
+    description:
+      'Name of an interview attribute that a researcher can insert into text that a participant reads: the name of the protocol (the study’s interview) that the participant is taking.',
+  },
+  interviewLanguage: {
+    id: 'protocolBuilder.dynamicText.interviewLanguage',
+    defaultMessage: 'Interview language',
+    description:
+      'Name of an interview attribute that a researcher can insert into text that a participant reads: the name of the language that the interview is shown in.',
+  },
+  interviewId: {
+    id: 'protocolBuilder.dynamicText.interviewId',
+    defaultMessage: 'Interview ID',
+    description:
+      'Name of an interview attribute that a researcher can insert into text that a participant reads: the ID that identifies the interview.',
+  },
+  deletedFunction: {
+    id: 'protocolBuilder.dynamicText.deletedFunction',
+    defaultMessage: 'Deleted function',
+    description:
+      'Shown in place of a function in a piece of text that a participant reads, when the parameters of the function are no longer in the protocol. A function is a calculation that Network Canvas provides, such as Initials or Node number.',
+  },
+  firstNodeValue: {
+    id: 'protocolBuilder.dynamicText.dyadSourceValue',
+    defaultMessage: 'First node: {attribute}',
+    description:
+      'Name of an inserted value, as it appears in the text and in the insert-a-value menu: an attribute, the Label or a dynamic attribute of the first of two nodes that the text refers to, either the first node of a pair that a question asks about together or the first of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “Label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes.',
+  },
+  secondNodeValue: {
+    id: 'protocolBuilder.dynamicText.dyadTargetValue',
+    defaultMessage: 'Second node: {attribute}',
+    description:
+      'Name of an inserted value, as it appears in the text and in the insert-a-value menu: an attribute, the Label or a dynamic attribute of the second of two nodes that the text refers to, either the second node of a pair that a question asks about together or the second of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “Label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes.',
+  },
+  label: {
+    id: 'protocolBuilder.dynamicText.label',
+    defaultMessage: 'Label',
+    description:
+      'Name of an inserted value, as it appears in the text and in the insert-a-value menu: the Label of a node, which the interview shows on the node. Every node type has a Label, a dynamic attribute that the researcher can change. Shown on its own for the node that the text refers to, and as “First node: Label” or “Second node: Label” for one of two nodes. A node is one entity in the network, which may not be a person.',
+  },
+  deletedAttribute: {
+    id: 'protocolBuilder.dynamicText.deletedAttribute',
+    defaultMessage: 'Deleted attribute',
+    description:
+      'Shown in place of a value in a piece of text that a participant reads, when the attribute that the value comes from has been deleted from the codebook. The researcher should remove the value or insert another one.',
+  },
+  deletedDynamicAttribute: {
+    id: 'protocolBuilder.dynamicText.deletedDynamicAttribute',
+    defaultMessage: 'Deleted dynamic attribute',
+    description:
+      'Shown in place of a dynamic attribute in a piece of text that a participant reads, when the dynamic attribute has been deleted from the codebook. A dynamic attribute shows a short word or phrase, such as a nickname, that is worked out for each node, edge or participant.',
+  },
+  deletedOption: {
+    id: 'protocolBuilder.dynamicText.deletedOption',
+    defaultMessage: 'Deleted option',
+    description:
+      'Label of a version of a piece of text that was written for one answer to an attribute, when that answer (one of the attribute’s options) has been deleted from the codebook.',
+  },
+  deletedCondition: {
+    id: 'protocolBuilder.dynamicText.deletedCondition',
+    defaultMessage: 'Deleted condition',
+    description:
+      'Shown in place of the rules of an “If” in a piece of text that a participant reads, when the rules that the “If” tests have been deleted from the stage.',
+  },
+  yes: {
+    id: 'protocolBuilder.dynamicText.yes',
+    defaultMessage: 'Yes',
+    description:
+      'Label of the version of a piece of text shown when a yes-or-no attribute is yes.',
+  },
+  no: {
+    id: 'protocolBuilder.dynamicText.no',
+    defaultMessage: 'No',
+    description:
+      'Label of the version of a piece of text shown when a yes-or-no attribute is no.',
+  },
+});
+
+/**
+ * The variable with the id `variableId`, wherever the codebook has it: on
+ * the participant, or on a node or edge type. Variable ids are unique across
+ * the codebook.
+ */
+const codebookVariable = (
+  codebook: Readonly<Codebook> | undefined,
+  variableId: string,
+): Record<string, unknown> | undefined => {
+  if (codebook === undefined) return undefined;
+  const owners: unknown[] = [
+    codebook.ego,
+    ...Object.values(codebook.node ?? {}),
+    ...Object.values(codebook.edge ?? {}),
+  ];
+  for (const owner of owners) {
+    const variables = isRecord(owner) ? owner.variables : undefined;
+    const variable = isRecord(variables) ? variables[variableId] : undefined;
+    if (isRecord(variable)) return variable;
+  }
+  return undefined;
+};
+
+/** What the names in a text are looked up in. */
+type NamingSources = Readonly<{
+  context: DynamicValueSiteContext;
+  codebook?: Readonly<Codebook> | undefined;
+  /** The conditions declared beside the text, by id. */
+  conditions?: Readonly<Record<string, unknown>> | undefined;
+  /** A translatable string in the language being read. */
+  labelText?: (label: unknown) => string;
+  /**
+   * The interface's language and direction, which a pill named in the
+   * interface's own words (“Today’s date”) is read in. Without it, pills
+   * carry no language.
+   */
+  interfaceLanguage?: InterfaceLanguage;
+}>;
+
+export type ValueNaming = Readonly<{
+  /** What a value that this place offers is called. */
+  valueLabel: (choice: DynamicValueChoice) => PresentationalText;
+  /**
+   * What any name the text uses is called: an attribute by its name wherever
+   * the codebook still has it, a deleted one as a deleted attribute, a node's
+   * Label as "Label", and a dynamic attribute of a codebook entity type by
+   * its name. A value of one of two nodes says which node it belongs to.
+   */
+  recordedLabel: (name: string) => PresentationalText;
+  /**
+   * What an answer of the attribute that `argument` names is called, by its
+   * case key: its option's label, "Yes" or "No", or a deleted option; or
+   * what a case of a contextual value is called. Undefined for a key that
+   * chooses no option.
+   */
+  answerLabel: (argument: string, key: string) => string | undefined;
+  /**
+   * What the version of logic on `argument` for any other answer is called,
+   * where the value says: for a Boolean contextual value, its `false` case
+   * (built-in wording gives `true` and any other value); for a categorical
+   * one, its `other` case. Undefined for any other value.
+   */
+  otherAnswerLabel: (argument: string) => string | undefined;
+  /** The attribute a value name refers to, at this place or in the codebook. */
+  variableOf: (name: string) => Record<string, unknown> | undefined;
+  /** The pill the editor draws for a value name. */
+  pillFor: (name: string) => VariablePillProps;
+  /**
+   * A value of one of two nodes (`role`), said of that node: "First node:
+   * nickname". A value of any other role is `value` as it is.
+   */
+  ofEntity: (
+    role: DynamicValueRole,
+    value: PresentationalText,
+  ) => PresentationalText;
+  /** What a node type is called: its name, or its key where it has none. */
+  nodeTypeName: (type: string) => string;
+}>;
+
+/** What each value that the interview knows is called. */
+const INTRINSIC_NAMES = {
+  now: todayMessages.name,
+  protocolName: valueNamingMessages.protocolName,
+  interviewLanguage: valueNamingMessages.interviewLanguage,
+  interviewId: valueNamingMessages.interviewId,
+} as const satisfies Record<IntrinsicDynamicValue, unknown>;
+
+export const namingFor = (
+  intl: IntlShape,
+  sources: NamingSources,
+): ValueNaming => {
+  // The two nodes of a pair, and the two nodes that an edge connects, have
+  // the same kinds of value, so a value of either says which node it belongs
+  // to; any other value is named by its own name.
+  const ofEntity = (
+    role: DynamicValueRole,
+    value: PresentationalText,
+  ): PresentationalText => {
+    if (role === 'dyadSource' || role === 'edgeFrom') {
+      return intl.formatMessage(valueNamingMessages.firstNodeValue, {
+        attribute: presentationalTextValue(value),
+      });
+    }
+    if (role === 'dyadTarget' || role === 'edgeTo') {
+      return intl.formatMessage(valueNamingMessages.secondNodeValue, {
+        attribute: presentationalTextValue(value),
+      });
+    }
+    return value;
+  };
+  // The researcher's name for an attribute or a dynamic attribute, not the
+  // interface's words.
+  const attributeLabel = (
+    role: DynamicValueRole,
+    attribute: string,
+  ): PresentationalText => ofEntity(role, { text: attribute, dir: 'auto' });
+  const labelOf = (role: DynamicValueRole): PresentationalText =>
+    ofEntity(role, intl.formatMessage(valueNamingMessages.label));
+  // The name of a dynamic attribute of the codebook entity type of `role`.
+  const codebookDynamicAttributeName = (
+    role: DynamicValueRole,
+    id: string,
+  ): string | undefined => {
+    const definitions = sources.context.dynamicAttributesFor?.(role);
+    return definitions !== undefined && Object.hasOwn(definitions, id)
+      ? definitions[id]?.name
+      : undefined;
+  };
+  const variableOfParsed = (
+    parsed: ParsedDynamicValuePath | undefined,
+  ): Record<string, unknown> | undefined => {
+    if (parsed?.kind !== 'attribute') return undefined;
+    const atSite = sources.context.variablesFor(parsed.role)?.[
+      parsed.variableId
+    ];
+    return isRecord(atSite)
+      ? atSite
+      : codebookVariable(sources.codebook, parsed.variableId);
+  };
+  const wordingText = (wording: unknown) => sources.labelText?.(wording) ?? '';
+  const functionUseOf = (id: string): FunctionUse | undefined => {
+    const functions = sources.context.functions;
+    return functions !== undefined && Object.hasOwn(functions, id)
+      ? functions[id]
+      : undefined;
+  };
+  // How the built-in wording that the text is binds a contextual value's
+  // name, where it binds it.
+  const contextualEntryOf = (
+    name: string,
+  ): ContextualBindingEntry | undefined => {
+    const binding = sources.context.contextual;
+    return binding !== undefined && Object.hasOwn(binding, name)
+      ? binding[name]
+      : undefined;
+  };
+  const nodeTypeName = (type: string): string => {
+    const definition = sources.codebook?.node?.[type];
+    return typeof definition?.name === 'string' ? definition.name : type;
+  };
+  // A use of a function, with its parameters, said of the node that it is
+  // read on where that is one of two nodes. The values that it reads are
+  // named as they are anywhere else, so each says whose it is.
+  const functionLabel = (
+    id: string,
+    seen: ReadonlySet<string>,
+  ): PresentationalText => {
+    const use = functionUseOf(id);
+    if (use === undefined || seen.has(id)) {
+      return intl.formatMessage(valueNamingMessages.deletedFunction);
+    }
+    const within = new Set([...seen, id]);
+    const text = functionUseText(intl, draftOfUse(use), {
+      valueName: (name) => {
+        const parsed = parseDynamicValueName(name);
+        return presentationalTextValue(
+          parsed?.kind === 'function'
+            ? functionLabel(parsed.id, within)
+            : recordedLabel(name),
+        );
+      },
+      nodeTypeName,
+    });
+    return 'about' in use ? ofEntity(use.about, text) : text;
+  };
+  const recordedLabel = (name: string): PresentationalText => {
+    const parsed = parseDynamicValueName(name);
+    if (parsed === undefined) return { text: name, dir: 'auto' };
+    switch (parsed.kind) {
+      case 'intrinsic':
+        return intl.formatMessage(INTRINSIC_NAMES[parsed.name]);
+      // A contextual value that the wording does not bind is shown under
+      // the name that the text uses, which a researcher can still recognise.
+      case 'contextual': {
+        const entry = contextualEntryOf(parsed.name);
+        return entry === undefined
+          ? { text: parsed.name, dir: 'auto' }
+          : contextualValueName(intl, entry.value);
+      }
+      case 'label':
+        return labelOf(parsed.role);
+      case 'condition':
+        return sources.conditions !== undefined &&
+          Object.hasOwn(sources.conditions, parsed.conditionId)
+          ? intl.formatMessage(valueNamingMessages.yes)
+          : intl.formatMessage(valueNamingMessages.deletedCondition);
+      case 'dynamicAttribute': {
+        // A codebook entity type's, by its name.
+        const named = codebookDynamicAttributeName(parsed.role, parsed.id);
+        return named === undefined
+          ? intl.formatMessage(valueNamingMessages.deletedDynamicAttribute)
+          : attributeLabel(parsed.role, named);
+      }
+      case 'function':
+        return functionLabel(parsed.id, new Set());
+      case 'attribute': {
+        const variableName = variableOfParsed(parsed)?.name;
+        return typeof variableName === 'string' && variableName !== ''
+          ? attributeLabel(parsed.role, variableName)
+          : intl.formatMessage(valueNamingMessages.deletedAttribute);
+      }
+      default: {
+        const unhandled: never = parsed;
+        throw new Error('Unhandled value name', { cause: unhandled });
+      }
+    }
+  };
+  const valueLabel = (choice: DynamicValueChoice): PresentationalText => {
+    switch (choice.kind) {
+      case 'intrinsic':
+      case 'contextual':
+      case 'condition':
+      case 'function':
+        return recordedLabel(choice.name);
+      case 'label':
+        return choice.role === undefined
+          ? recordedLabel(choice.name)
+          : labelOf(choice.role);
+      case 'dynamicAttribute':
+      case 'attribute':
+      default:
+        return choice.role === undefined
+          ? recordedLabel(choice.name)
+          : attributeLabel(
+              choice.role,
+              choice.variableName ?? choice.variableId,
+            );
+    }
+  };
+  const answerLabel = (argument: string, key: string): string | undefined => {
+    const contextual = contextualEntryOf(argument);
+    if (contextual !== undefined) {
+      return contextualCaseLabel(intl, contextual.value, key);
+    }
+    if (key === TRUE_CASE || key === FALSE_CASE) {
+      const variable = variableOfParsed(parseDynamicValueName(argument));
+      const options: unknown[] = Array.isArray(variable?.options)
+        ? variable.options
+        : [];
+      const option = options.find(
+        (each) => isRecord(each) && each.value === (key === TRUE_CASE),
+      );
+      const text = isRecord(option)
+        ? optionLabelText(wordingText(option.label))
+        : '';
+      if (text !== '') return text;
+      return intl.formatMessage(
+        key === TRUE_CASE ? valueNamingMessages.yes : valueNamingMessages.no,
+      );
+    }
+    const optionId = optionIdFromCaseKey(key);
+    if (optionId === undefined) return undefined;
+    const variable = variableOfParsed(parseDynamicValueName(argument));
+    const options: unknown[] = Array.isArray(variable?.options)
+      ? variable.options
+      : [];
+    const option = options.find(
+      (each) => isRecord(each) && each.id === optionId,
+    );
+    if (!isRecord(option)) {
+      return intl.formatMessage(valueNamingMessages.deletedOption);
+    }
+    const text = optionLabelText(wordingText(option.label));
+    return text !== '' ? text : String(option.value);
+  };
+  const otherAnswerLabel = (argument: string): string | undefined => {
+    const entry = contextualEntryOf(argument);
+    if (entry === undefined) return undefined;
+    const { type } = CONTEXTUAL_VALUES[entry.value];
+    if (type === 'boolean') {
+      return contextualCaseLabel(intl, entry.value, FALSE_CASE);
+    }
+    return type === 'categorical'
+      ? contextualCaseLabel(intl, entry.value, 'other')
+      : undefined;
+  };
+  const pillFor = (name: string): VariablePillProps => {
+    const parsed = parseDynamicValueName(name);
+    const label = recordedLabel(name);
+    // The interface's words in the interface's language; a name that
+    // someone wrote in its own direction.
+    const language =
+      sources.interfaceLanguage === undefined
+        ? {}
+        : interfaceLanguage(label, sources.interfaceLanguage);
+    const shown = { name: presentationalTextValue(label), ...language };
+    switch (parsed?.kind) {
+      // Today's date is presented as a function; the interview attributes
+      // are text.
+      case 'intrinsic':
+        return { ...shown, kind: parsed.name === 'now' ? 'function' : 'text' };
+      // A node's Label is a dynamic attribute of its type.
+      case 'label':
+        return { ...shown, kind: 'dynamic' };
+      case 'condition':
+        return { ...shown, kind: 'boolean' };
+      case 'dynamicAttribute':
+        return codebookDynamicAttributeName(parsed.role, parsed.id) ===
+          undefined
+          ? { ...shown, kind: 'dynamic', missing: true }
+          : { ...shown, kind: 'dynamic' };
+      case 'attribute': {
+        const variable = variableOfParsed(parsed);
+        return variable === undefined
+          ? { ...shown, missing: true }
+          : {
+              ...shown,
+              kind: variablePillKindOf(
+                typeof variable.type === 'string' ? variable.type : undefined,
+              ),
+            };
+      }
+      case 'function':
+        return functionUseOf(parsed.id) === undefined
+          ? { ...shown, kind: 'function', missing: true }
+          : { ...shown, kind: 'function' };
+      case 'contextual': {
+        const entry = contextualEntryOf(parsed.name);
+        return entry === undefined
+          ? { ...shown, missing: true }
+          : {
+              ...shown,
+              kind: variablePillKindOf(CONTEXTUAL_VALUES[entry.value].type),
+            };
+      }
+      case undefined:
+      default:
+        return { ...shown, missing: true };
+    }
+  };
+  return {
+    valueLabel,
+    recordedLabel,
+    answerLabel,
+    otherAnswerLabel,
+    variableOf: (name) => variableOfParsed(parseDynamicValueName(name)),
+    pillFor,
+    ofEntity,
+    nodeTypeName,
+  };
+};

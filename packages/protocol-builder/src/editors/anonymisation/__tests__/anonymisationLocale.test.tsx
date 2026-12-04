@@ -220,7 +220,9 @@ describe('the anonymisation sections, read in Spanish', () => {
     openEditor();
 
     expect(
-      await screen.findByRole('switch', { name: 'Longitud mínima del texto' }),
+      await screen.findByRole('checkbox', {
+        name: 'Longitud mínima del texto',
+      }),
     ).toHaveAccessibleDescription(
       'Si no defines un mínimo, el valor predeterminado es de 8 caracteres.',
     );

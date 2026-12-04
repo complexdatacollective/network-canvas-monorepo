@@ -10,7 +10,7 @@ const payload = {
   protocol: { hash: 'h-x' },
 } as InterviewPayload;
 
-// The shape `makeVariableUUIDReplacer` mints for an external-data row:
+// The shape `applyColumnMapping` mints for an external-data row:
 // recomputable by anyone holding the roster, and identical in every interview.
 const ROSTER_UID = 'person_pKqRz1sWm3';
 

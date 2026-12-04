@@ -24,18 +24,27 @@ import {
 
 const VARIABLE = '3377af3f-3c79-41da-9b0b-6570fb519b93';
 const CONDITION = testId('condition');
+const FUNCTION = testId('function');
+const DYNAMIC_ATTRIBUTE = testId('dynamic-attribute');
+const asName = (id: string) => id.replaceAll('-', '_');
 
 describe('the names text uses for values', () => {
   const every: ParsedDynamicValuePath[] = [
     { kind: 'intrinsic', name: 'now' },
-    { kind: 'participant', role: 'node' },
+    { kind: 'intrinsic', name: 'protocolName' },
+    { kind: 'intrinsic', name: 'interviewLanguage' },
+    { kind: 'intrinsic', name: 'interviewId' },
     { kind: 'condition', conditionId: CONDITION },
+    { kind: 'function', id: FUNCTION },
     ...DYNAMIC_VALUE_ROLES.flatMap((role): ParsedDynamicValuePath[] => [
       ...(isLabelledDynamicValueRole(role)
         ? [{ kind: 'label' as const, role }]
         : []),
       ...(isAttributeDynamicValueRole(role)
-        ? [{ kind: 'attribute' as const, role, variableId: VARIABLE }]
+        ? [
+            { kind: 'attribute' as const, role, variableId: VARIABLE },
+            { kind: 'dynamicAttribute' as const, role, id: DYNAMIC_ATTRIBUTE },
+          ]
         : []),
     ]),
   ];
@@ -58,9 +67,19 @@ describe('the names text uses for values', () => {
     expect(dynamicValueNameFor({ kind: 'label', role: 'dyadSource' })).toBe(
       'dyadSource_label',
     );
-    expect(dynamicValueNameFor({ kind: 'participant', role: 'node' })).toBe(
-      'node_isParticipant',
+    expect(dynamicValueNameFor({ kind: 'function', id: FUNCTION })).toBe(
+      `function_${asName(FUNCTION)}`,
     );
+    expect(
+      dynamicValueNameFor({
+        kind: 'dynamicAttribute',
+        role: 'dyadSource',
+        id: DYNAMIC_ATTRIBUTE,
+      }),
+    ).toBe(`dyadSource_dynamic_${asName(DYNAMIC_ATTRIBUTE)}`);
+    expect(
+      dynamicValueNameFor({ kind: 'intrinsic', name: 'interviewLanguage' }),
+    ).toBe('interviewLanguage');
     // Every name is usable in a message.
     const message = every
       .map((value) => `{${dynamicValueNameFor(value)}}`)
@@ -68,16 +87,25 @@ describe('the names text uses for values', () => {
     expect(dynamicValueReferencesIn(message)).toHaveLength(every.length);
   });
 
+  // One camelCase word names a contextual value: which ones a text may use
+  // is its binding's to say (see `contextual-values.ts`).
+  it.each(['someone', 'ego', 'count', 'isYou', 'condition', 'label'])(
+    'reads %s as the name of a contextual value',
+    (name) => {
+      expect(parseDynamicValueName(name)).toEqual({ kind: 'contextual', name });
+    },
+  );
+
   it.each([
-    'someone',
-    'ego',
+    'Count',
+    'has_name',
     'ego_',
     '_label',
     'stranger_label',
     'ego_label',
     'edge_label',
-    'ego_isParticipant',
-    'dyadSource_isParticipant',
+    // A dynamic attribute is always an entity's.
+    `dynamic_${asName(DYNAMIC_ATTRIBUTE)}`,
     `edgeFrom_${VARIABLE.replaceAll('-', '_')}`,
     'condition_',
     // The id part must be a whole UUID written with underscores.
@@ -91,8 +119,44 @@ describe('the names text uses for values', () => {
     `ego_${VARIABLE.replaceAll('-', '_').slice(1)}`,
     'condition_if1',
     `condition_${VARIABLE.replaceAll('-', '_')}_x`,
+    // An edge's two ends are nodes of any type, so text names only their
+    // label; and a dynamic attribute's id is a whole UUID too.
+    `edgeFrom_dynamic_${VARIABLE.replaceAll('-', '_')}`,
+    `edgeTo_dynamic_${VARIABLE.replaceAll('-', '_')}`,
+    `stranger_dynamic_${VARIABLE.replaceAll('-', '_')}`,
+    'node_dynamic_',
+    'node_dynamic_pronoun',
+    `node_dynamic_${VARIABLE.replaceAll('-', '_')}_x`,
+    'function_',
+    'function_today',
+    `function_${VARIABLE}`,
+    'ego_function',
+    'interview_id',
+    'protocol_name',
   ])('reads %s as naming nothing', (name) => {
     expect(parseDynamicValueName(name)).toBeUndefined();
+  });
+
+  it('never reads a dynamic attribute of an entity as one of its attributes', () => {
+    // Variable ids are codebook ids, which are UUIDs, so the word that opens a
+    // dynamic attribute's name never begins one.
+    for (const role of DYNAMIC_VALUE_ROLES.filter(
+      isAttributeDynamicValueRole,
+    )) {
+      const dynamic = dynamicValueNameFor({
+        kind: 'dynamicAttribute',
+        role,
+        id: VARIABLE,
+      });
+      const attribute = dynamicValueNameFor({
+        kind: 'attribute',
+        role,
+        variableId: VARIABLE,
+      });
+      expect(dynamic).not.toBe(attribute);
+      expect(parseDynamicValueName(dynamic)?.kind).toBe('dynamicAttribute');
+      expect(parseDynamicValueName(attribute)?.kind).toBe('attribute');
+    }
   });
 
   it('writes an option id as a case key and reads it back', () => {

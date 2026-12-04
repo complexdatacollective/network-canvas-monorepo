@@ -6,6 +6,10 @@ import type { VariableValue } from '@codaco/shared-consts';
  * selections as an order-insensitive multiset — two orderings of the same
  * options are the same value and must not both be issued.
  *
+ * A string is keyed without the spaces at either end, because the runtime
+ * compares a text answer without them (fresco-ui's `coerceToVariableType`):
+ * 'a' and 'a ' are the same answer there.
+ *
  * Exported because `differentFrom` must judge sameness by the same rule:
  * comparing raw JSON would call ['a','b'] and ['b','a'] different, and the
  * runtime would then reject the value the generator thought was fine.
@@ -33,11 +37,32 @@ export function valueKey(value: VariableValue): string {
       );
     }
   }
+  if (typeof value === 'string') return JSON.stringify(value.trim());
   return JSON.stringify(value ?? null);
 }
 
+/**
+ * The values that each `unique` slot has issued, and which entity holds each.
+ *
+ * A slot holds at most one value for each entity (a node, edge or ego id):
+ * the value that the entity holds in the slot's variable, or, while a later
+ * stage may still ask that variable, the value that the draw left for it
+ * (`presentConstraints`). Claiming a value for an entity replaces whatever the entity
+ * held in the slot, so an answer that is drawn again, cleared or overwritten
+ * never leaves the entity holding two of a slot's values. A value is taken
+ * only when another entity holds it: an entity is never refused the value
+ * that it holds itself.
+ *
+ * Two entities can hold one value. The registry never issues a value twice,
+ * but a value written onto an entity from outside it (a roster row's, a
+ * prompt's, a caller's) is recorded as it is, and is taken for every other
+ * entity.
+ */
 export class UniqueRegistry {
-  private readonly used = new Map<string, Set<string>>();
+  /** For each slot, the value key that each entity holds. */
+  private readonly held = new Map<string, Map<string, string>>();
+  /** For each slot, how many entities hold each value key. */
+  private readonly holders = new Map<string, Map<string, number>>();
   private readonly reserved = new Map<string, Map<string, number>>();
   private readonly sequences = new Map<string, number>();
 
@@ -45,52 +70,104 @@ export class UniqueRegistry {
     return JSON.stringify([scope, variableId]);
   }
 
-  isTaken(scope: string, variableId: string, value: VariableValue): boolean {
-    return (
-      this.used.get(this.slot(scope, variableId))?.has(valueKey(value)) ?? false
-    );
+  /** Whether an entity other than `owner` holds `value` in the slot. */
+  isTaken(
+    scope: string,
+    variableId: string,
+    value: VariableValue,
+    owner: string,
+  ): boolean {
+    const slot = this.slot(scope, variableId);
+    const key = valueKey(value);
+    const count = this.holders.get(slot)?.get(key) ?? 0;
+    if (count === 0) return false;
+    return count > 1 || this.held.get(slot)?.get(owner) !== key;
   }
 
   /**
-   * How many values a slot currently holds.
+   * How many values entities other than `owner` hold in a slot.
    *
    * Read by the draw as the allowance for walking past sequence positions a
    * value already occupies. Within one pass of the distinct-value sequence
-   * each of the slot's values can turn a position away at most once, so this
+   * each of those values can turn a position away at most once, so this
    * count is exactly the number of such refusals a draw can meet before the
    * sequence has offered everything it has. It is a size rather than a
    * traversal, so what a run draws never depends on the order values were
    * claimed in.
    */
-  claimedCount(scope: string, variableId: string): number {
-    return this.used.get(this.slot(scope, variableId))?.size ?? 0;
+  claimedCount(scope: string, variableId: string, owner: string): number {
+    const slot = this.slot(scope, variableId);
+    const counts = this.holders.get(slot);
+    if (counts === undefined) return 0;
+    const own = this.held.get(slot)?.get(owner);
+    const onlyOwn = own !== undefined && counts.get(own) === 1;
+    return counts.size - (onlyOwn ? 1 : 0);
   }
 
-  claim(scope: string, variableId: string, value: VariableValue): void {
-    const slot = this.slot(scope, variableId);
-    const values = this.used.get(slot) ?? new Set<string>();
-    values.add(valueKey(value));
-    this.used.set(slot, values);
+  /** Records that `owner` holds `value` in the slot, in place of its claim. */
+  claim(
+    scope: string,
+    variableId: string,
+    value: VariableValue,
+    owner: string,
+  ): void {
+    this.release(scope, variableId, owner);
+    this.hold(this.slot(scope, variableId), owner, valueKey(value));
+  }
+
+  private hold(slot: string, owner: string, key: string): void {
+    const held = this.held.get(slot) ?? new Map<string, string>();
+    held.set(owner, key);
+    this.held.set(slot, held);
+    const counts = this.holders.get(slot) ?? new Map<string, number>();
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    this.holders.set(slot, counts);
   }
 
   /**
-   * Gives a slot's value back, for an entity about to replace the one it holds.
-   *
-   * No holder is recorded. For a value the registry issued that is safe: a slot
-   * issues each of its values once, so the entity handing one back is the only
-   * one that was ever given it, and an equal value in another slot or another
-   * scope is keyed separately and left alone. It does not hold for values
-   * written onto an entity from outside the registry and claimed after the fact
-   * — a roster row's, a prompt's `additionalAttributes`, a binning stage's —
-   * where two entities can hold one value and releasing frees a value the other
-   * still holds. That can only propagate a duplicate the outside writer already
-   * created, never create the first one.
-   *
-   * Callers must release before drawing the replacement, so a redraw that lands
-   * on the same value reclaims it rather than being refused it.
+   * Notes what `owner` holds in the slots of `variableIds` and where their
+   * sequences stand, and returns a function that puts them back: a draw that
+   * is abandoned gives back the values that it claimed, and the entity holds
+   * what it held before.
    */
-  release(scope: string, variableId: string, value: VariableValue): void {
-    this.used.get(this.slot(scope, variableId))?.delete(valueKey(value));
+  checkpoint(
+    scope: string,
+    variableIds: readonly string[],
+    owner: string,
+  ): () => void {
+    const before = variableIds.map((variableId) => {
+      const slot = this.slot(scope, variableId);
+      return {
+        variableId,
+        key: this.held.get(slot)?.get(owner),
+        sequence: this.sequences.get(slot),
+      };
+    });
+    return () => {
+      for (const { variableId, key, sequence } of before) {
+        const slot = this.slot(scope, variableId);
+        this.release(scope, variableId, owner);
+        if (key !== undefined) this.hold(slot, owner, key);
+        if (sequence === undefined) this.sequences.delete(slot);
+        else this.sequences.set(slot, sequence);
+      }
+    };
+  }
+
+  /**
+   * Gives back the value that `owner` holds in the slot, if any. An equal
+   * value that another entity holds stays taken.
+   */
+  release(scope: string, variableId: string, owner: string): void {
+    const slot = this.slot(scope, variableId);
+    const held = this.held.get(slot);
+    const key = held?.get(owner);
+    if (held === undefined || key === undefined) return;
+    held.delete(owner);
+    const counts = this.holders.get(slot);
+    const count = counts?.get(key) ?? 0;
+    if (count > 1) counts?.set(key, count - 1);
+    else counts?.delete(key);
   }
 
   /**

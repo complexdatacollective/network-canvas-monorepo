@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import type { FieldValue } from '@codaco/fresco-ui/form/store/types';
 import type { StageType } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -46,15 +47,16 @@ const ASTHMA = testVariableId('asthma');
 const EDITED_STAGE_ID = 'stage-edited';
 const EDITED_SECTION = sectionId({ kind: 'stage', stageId: EDITED_STAGE_ID });
 
-const personNode = (name: string): SectionDoc => ({
-  name,
-  color: 'node-color-seq-1',
-  shape: { default: 'circle' },
-  variables: {
-    [DIABETES]: { name: 'Diabetes', type: 'boolean' },
-    [ASTHMA]: { name: 'Asthma', type: 'boolean' },
-  },
-});
+const personNode = (name: string): SectionDoc =>
+  withDefaultNodeLabel({
+    name,
+    color: 'node-color-seq-1',
+    shape: { default: 'circle' },
+    variables: {
+      [DIABETES]: { name: 'Diabetes', type: 'boolean' },
+      [ASTHMA]: { name: 'Asthma', type: 'boolean' },
+    },
+  });
 
 const informationStage = (id: string, label: string): SectionDoc => ({
   id,

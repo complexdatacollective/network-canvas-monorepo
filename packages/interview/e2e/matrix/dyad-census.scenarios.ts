@@ -1,6 +1,8 @@
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 import {
+  asEntityAttributeReference,
   createConditionId,
+  createFunctionId,
   createProtocolObjectId,
   dynamicValueNameFor,
 } from '@codaco/protocol-validation';
@@ -536,7 +538,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         });
         stage.addPrompt({
           text: {
-            'en-US': `{${first}, select, missing {Do these two} other {Do {${first}} and {${second}, select, missing {this person} other {{${second}}}}}} know each other?`,
+            'en-US': `Do {${first}} and {${second}} know each other?`,
           },
         });
         synth.addManualNode(stage.id, nodeType.id, 'n0', {
@@ -601,6 +603,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
             ],
           },
         };
+        // Each sentence is inline logic: wording chosen by its "If".
         const secondIsSamName = dynamicValueNameFor({
           kind: 'condition',
           conditionId: secondIsSam,
@@ -627,6 +630,145 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         await expect(
           page.getByText(/Second is Sam\. First has no ties\./),
         ).toBeVisible();
+      },
+    },
+    {
+      id: 'default-labels-and-functions-name-the-pair',
+      covers: ['codebook.node.label=default', 'functions'],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const nodeType = synth.addNodeType({ name: 'Person' });
+        const personName = nodeType.addVariable({ name: 'name', type: 'text' });
+        const stage = synth.addStage('DyadCensus', {
+          subject: { entity: 'node', type: nodeType.id },
+        });
+        // Node number on each node of the pair, and how many people the
+        // network has: uses of functions that the stage's text shows.
+        const firstNumber = createFunctionId();
+        const secondNumber = createFunctionId();
+        const people = createFunctionId();
+        stage.stageEntry.functions = {
+          [firstNumber]: { function: 'nodeNumber', about: 'dyadSource' },
+          [secondNumber]: { function: 'nodeNumber', about: 'dyadTarget' },
+          [people]: { function: 'numberOfNodes', nodeType: nodeType.id },
+        };
+        const name = (
+          spec: Parameters<typeof dynamicValueNameFor>[0],
+        ): string => `{${dynamicValueNameFor(spec)}}`;
+        stage.addPrompt({
+          text: {
+            'en-US': `Do ${name({ kind: 'label', role: 'dyadSource' })} and ${name({ kind: 'label', role: 'dyadTarget' })} know each other? Person ${name({ kind: 'function', id: firstNumber })} and person ${name({ kind: 'function', id: secondNumber })} of ${name({ kind: 'function', id: people })}.`,
+          },
+        });
+        synth.addManualNode(stage.id, nodeType.id, 'n0', {
+          [personName.id]: 'Alex',
+        });
+        // No name: the default Label numbers the node among its type.
+        synth.addManualNode(stage.id, nodeType.id, 'n1', {});
+        synth.addManualNode(stage.id, nodeType.id, 'n2', {
+          [personName.id]: 'Sam',
+        });
+        return synth;
+      },
+      run: async ({ page }) => {
+        const census = new DyadCensusFixture(page);
+        await census.waitForFirstPair();
+
+        // The pair's Labels: the name that Find attribute (name) finds, and
+        // "Node" with its number for the node with no name. The nodes on
+        // screen are labelled the same way.
+        await expect(
+          page.getByText(
+            /^Do Alex.*and Node 2.*know each other\? Person 1.*and person 2.*of 3.*\.$/,
+          ),
+        ).toBeVisible();
+        expect(await census.getPairLabels()).toEqual(['Alex', 'Node 2']);
+
+        // The next pair: the functions are read on its nodes.
+        await census.selectNo();
+        await census.waitForPairChange(['Alex', 'Node 2']);
+        await expect(
+          page.getByText(
+            /^Do Alex.*and Sam.*know each other\? Person 1.*and person 3.*of 3.*\.$/,
+          ),
+        ).toBeVisible();
+      },
+    },
+
+    {
+      id: 'custom-label-with-inline-logic-names-the-pair',
+      covers: ['codebook.node.label=custom'],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const nodeType = synth.addNodeType({ name: 'Person' });
+        const personName = nodeType.addVariable({ name: 'name', type: 'text' });
+        const close = nodeType.addVariable({ name: 'close', type: 'boolean' });
+        // The type's own Label: inline logic that marks a close person with
+        // a star before their name, and shows anyone else by the initials of
+        // their name.
+        const isClose = createConditionId();
+        const initials = createFunctionId();
+        const nodeName = dynamicValueNameFor({
+          kind: 'attribute',
+          role: 'node',
+          variableId: personName.id,
+        });
+        nodeType.setLabel({
+          text: {
+            'en-US': `{${dynamicValueNameFor({ kind: 'condition', conditionId: isClose })}, select, true {⭐ {${nodeName}}} other {{${dynamicValueNameFor({ kind: 'function', id: initials })}}}}`,
+          },
+          conditions: {
+            [isClose]: {
+              about: 'node',
+              rules: [
+                {
+                  id: createProtocolObjectId(),
+                  type: 'node',
+                  options: {
+                    type: nodeType.id,
+                    attribute: asEntityAttributeReference(close.id),
+                    operator: 'EXACTLY',
+                    value: true,
+                  },
+                },
+              ],
+            },
+          },
+          functions: {
+            [initials]: { function: 'initials', from: { value: nodeName } },
+          },
+        });
+        const stage = synth.addStage('DyadCensus', {
+          subject: { entity: 'node', type: nodeType.id },
+        });
+        stage.addPrompt({
+          text: {
+            'en-US': `Do {${dynamicValueNameFor({ kind: 'label', role: 'dyadSource' })}} and {${dynamicValueNameFor({ kind: 'label', role: 'dyadTarget' })}} know each other?`,
+          },
+        });
+        synth.addManualNode(stage.id, nodeType.id, 'n0', {
+          [personName.id]: 'Alex Kim',
+          [close.id]: true,
+        });
+        synth.addManualNode(stage.id, nodeType.id, 'n1', {
+          [personName.id]: 'Sam Rivera',
+          [close.id]: false,
+        });
+        return synth;
+      },
+      run: async ({ page }) => {
+        const census = new DyadCensusFixture(page);
+        await census.waitForFirstPair();
+
+        // Each node's Label chooses its own version: the close person by
+        // name with a star, the other by initials. The prompt and the nodes
+        // on screen show the same Labels.
+        await expect(
+          page.getByText(/^Do ⭐ Alex Kim.*and SR.*know each other\?$/),
+        ).toBeVisible();
+        expect(await census.getPairLabels()).toEqual(['⭐ Alex Kim', 'SR']);
       },
     },
   ],

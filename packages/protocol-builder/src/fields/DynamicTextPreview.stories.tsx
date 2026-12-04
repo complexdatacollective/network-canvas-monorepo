@@ -23,7 +23,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'How text a participant reads shows in a collapsed row of a stage editor: in the editing language, with markdown rendered as the participant will read it, each value the interview fills in shown as the pill the editor shows, and each set of versions as the pill of the value it is on, as the editor shows it folded.',
+          'How text a participant reads shows in a collapsed row of a stage editor: in the editing language, with markdown rendered as the participant will read it, and each value the interview fills in shown as the pill that the editor shows.',
       },
     },
   },
@@ -49,33 +49,9 @@ export const PlainText: Story = {
     const shown = await canvas.findByTestId('preview');
     await expect(shown).toHaveTextContent('Please answer every question.');
     await expect(shown.querySelector('strong')).toHaveTextContent('every');
-    await expect(shown.querySelector('[data-token]')).toBeNull();
-  },
-};
-
-/**
- * Text with a version for each case of a value shows only the value's pill:
- * what it says in each case is written, and read, in the editor.
- */
-export const VersionsShowAsTheirPill: Story = {
-  args: {
-    children: preview({
-      en: 'Welcome.{now, select, missing {} other { Today is {now}.}}',
-    }),
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await awaitPassiveEffects();
-
-    const shown = await canvas.findByTestId('preview');
-    // The pill names the value; its first word is held beside its icon.
-    await waitFor(async () => {
-      await expect(shown.querySelector('[data-token="now"]')).toHaveTextContent(
-        'Today’s date',
-      );
-    });
-    await expect(shown.querySelectorAll('[data-token]')).toHaveLength(1);
-    await expect(shown).not.toHaveTextContent('Today is');
+    await expect(
+      shown.querySelector('data[data-variable-pill-size]'),
+    ).toBeNull();
   },
 };
 
@@ -91,10 +67,61 @@ export const ShowingAValue: Story = {
     const shown = await canvas.findByTestId('preview');
     // The pill names the value; its first word is held beside its icon.
     await waitFor(async () => {
-      await expect(shown.querySelector('[data-token="now"]')).toHaveTextContent(
-        'Today’s date',
-      );
+      await expect(
+        shown.querySelector('data[value="Today’s date"]'),
+      ).toBeInTheDocument();
     });
     await expect(shown).toHaveTextContent(/^Welcome\. Today is .+\.$/);
+  },
+};
+
+const CONDITION = 'condition_6f1c2a4e_0b3d_4c5e_9f7a_1d2e3f4a5b6c';
+
+/**
+ * Inline logic in a row drawn on a coloured card, as a list of prompts or
+ * fields draws its rows: the pill, its logic mark and the slash between its
+ * versions are drawn in the colour of the text on the card, as the attribute
+ * pills there are. In the logic block's own colour they were all but
+ * invisible on a purple card.
+ */
+export const InlineLogicOnACard: Story = {
+  args: {
+    children: (
+      <div
+        data-testid="card"
+        className="bg-primary text-primary-contrast publish-colors rounded p-4"
+      >
+        <DynamicTextPreview
+          value={{
+            en: `{${CONDITION}, select, true {You named this person.} other {This person has no name.}}`,
+          }}
+        />
+      </div>
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    const card = await canvas.findByTestId('card');
+    const pill = await waitFor(() => {
+      const found = card.querySelector<HTMLElement>(
+        '[data-inline-logic-summary]',
+      );
+      if (found === null) throw new Error('No pill of inline logic yet.');
+      return found;
+    });
+    await expect(pill).toHaveTextContent(
+      'You named this person./This person has no name.',
+    );
+
+    const textColour = getComputedStyle(card).color;
+    const mark = pill.querySelector('svg');
+    const separator = pill.querySelector('[aria-hidden="true"]:not(svg)');
+    await expect(mark).not.toBeNull();
+    await expect(separator).toHaveTextContent('/');
+    // The mark is drawn in the card's text colour, not the logic block's
+    // blue. The slash and the pill's edge are the same colour, faded.
+    await expect(getComputedStyle(mark as Element).color).toBe(textColour);
   },
 };

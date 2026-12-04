@@ -111,6 +111,25 @@ const exportWarningMessages = defineMessages({
     description:
       'One entry in the list of renamed columns, for a column that holds one part of a variable, such as one option of a multiple-choice question. {format} is the file format: CSV, a spreadsheet format, or GraphML, a network format. {protocolName} is the name of the protocol, the study design a researcher builds. {entity} is “ego” for the column of the interview’s participant, and otherwise the column belongs to {entityTypeName}, the name the researcher gave a kind of person, place, thing or relationship. {column} is the name the column would have had, {variable} the name of the variable it comes from, and {renamedTo} the numbered name it was written under.',
   },
+  nodeLabelUnwordedTitle: {
+    id: 'networkExporters.warning.nodeLabelUnworded.title',
+    defaultMessage: 'Some nodes have no label in the GraphML files',
+    description:
+      'Heading of the warning shown after an export when the nodes of some node types were written to the GraphML files without a label. A node is a person, place or thing in the network. GraphML is a network file format.',
+  },
+  nodeLabelUnwordedDescription: {
+    id: 'networkExporters.warning.nodeLabelUnworded.description',
+    defaultMessage:
+      'These node types use the default Label, but the wording of the default Label was not given to the export, so their nodes were written without a label. The application that ran the export must pass the wording supplied by Network Canvas. The affected node types are:',
+    description:
+      'Explanation in the warning shown after an export, followed by a list of the node types whose nodes have no label in the GraphML files. A node type is a kind of person, place or thing in the network. The Label is the name that Network Canvas shows for each node; the default Label is the one that Network Canvas provides. GraphML is a network file format.',
+  },
+  nodeLabelUnwordedItem: {
+    id: 'networkExporters.warning.nodeLabelUnworded.item',
+    defaultMessage: 'The node type “{nodeTypeName}” in {protocolName}',
+    description:
+      'One entry in the list of node types whose nodes have no label in the GraphML files. {nodeTypeName} is the name the researcher gave the node type, a kind of person, place or thing. {protocolName} is the name of the protocol, the study design a researcher builds.',
+  },
 });
 
 type ExportWarningKind = ExportWarning['kind'];
@@ -131,6 +150,11 @@ const groupMessages = {
     order: 2,
     title: exportWarningMessages.columnRenamedTitle,
     description: exportWarningMessages.columnRenamedDescription,
+  },
+  'node-label-unworded': {
+    order: 3,
+    title: exportWarningMessages.nodeLabelUnwordedTitle,
+    description: exportWarningMessages.nodeLabelUnwordedDescription,
   },
 } as const satisfies Record<
   ExportWarningKind,
@@ -182,6 +206,11 @@ const formatWarningItem = (intl: IntlShape, warning: ExportWarning): string => {
           renamedTo: warning.renamedTo,
         },
       );
+    case 'node-label-unworded':
+      return intl.formatMessage(exportWarningMessages.nodeLabelUnwordedItem, {
+        nodeTypeName: stripXmlIllegalCharacters(warning.nodeTypeName),
+        protocolName: stripXmlIllegalCharacters(warning.protocolName),
+      });
     default: {
       const unhandled: never = warning;
       throw new Error('Unhandled export warning', { cause: unhandled });

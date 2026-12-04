@@ -17,6 +17,7 @@ import {
 
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/DndStoreProvider';
 import { DragFeedbackListener } from '@codaco/fresco-ui/dnd/DragFeedbackListener';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -70,14 +71,14 @@ const stageWith = (removeAfterConsideration: boolean) => ({
 
 const codebook = {
   node: {
-    [NODE_TYPE]: {
+    [NODE_TYPE]: withDefaultNodeLabel({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: {
         [NAME_VAR]: { name: 'name', type: 'text' },
       },
-    },
+    }),
   },
   edge: {
     [EDGE_TYPE]: {

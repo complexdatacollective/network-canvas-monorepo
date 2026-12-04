@@ -9,6 +9,7 @@ import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers
 
 import { useProtocolContext } from '../state/protocolContext.ts';
 import { useLatest } from '../state/useLatest.ts';
+import type { DataFileRowAttributes } from './dataFileRuleAttributes.ts';
 import {
   ruleSetAllowsEncryptedAttributes,
   ruleSetRules,
@@ -36,12 +37,22 @@ const ROW_FILTER_FIELD = 'filter';
  * The stage-level counterpart is `useRuleSetValidation`, which reads the
  * stage's form; this one is for a filter inside a row's own dialog form.
  */
-export function useRowFilterValidation(variant: RuleSetVariant) {
+export function useRowFilterValidation(
+  variant: RuleSetVariant,
+  /**
+   * The attributes that the rows of the row's data file carry, for a filter
+   * that reads those rows; see `DataFileRowAttributesProvider`. Read like the
+   * variant, because the researcher can change the mapping while the dialog
+   * is open.
+   */
+  dataFileRows?: DataFileRowAttributes,
+) {
   const protocolContext = useProtocolContext();
   const intl = useAppIntl();
   const codebook = useLatest(protocolContext.codebook);
   const currentVariant = useLatest(variant);
   const currentIntl = useLatest(intl);
+  const currentRows = useLatest(dataFileRows);
 
   return useMemo(
     () => ({
@@ -57,11 +68,14 @@ export function useRowFilterValidation(variant: RuleSetVariant) {
                   intl: currentIntl(),
                   allowEncryptedAttributes:
                     ruleSetAllowsEncryptedAttributes(currentVariant()),
+                  ...(currentRows() !== undefined && {
+                    dataFileRows: currentRows(),
+                  }),
                 },
               ),
       ]),
     }),
-    [codebook, currentIntl, currentVariant],
+    [codebook, currentIntl, currentRows, currentVariant],
   );
 }
 

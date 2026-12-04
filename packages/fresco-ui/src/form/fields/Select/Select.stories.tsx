@@ -1,13 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
+import { Hash, ToggleLeft, Type } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
+import { contrastRatio } from '../../../storybook-support/colorContrast';
 import Heading from '../../../typography/Heading';
 import Paragraph from '../../../typography/Paragraph';
 import { UnorderedList } from '../../../typography/UnorderedList';
 import { expectInvalidControlToKeepFocusRing } from '../focusRingTestHelpers';
 import NativeSelectField from './Native';
-import type { SelectOption } from './shared';
+import type { SelectOption, SelectOptionGroup } from './shared';
 import StyledSelectField from './Styled';
 
 const sampleOptions: SelectOption[] = [
@@ -630,6 +632,370 @@ export const LongUnbrokenOption: Story = {
     await expect(
       shortOption.getBoundingClientRect().width,
     ).toBeGreaterThanOrEqual(sizeTrigger.getBoundingClientRect().width - 16);
+  },
+};
+
+const describedOptions: (SelectOption & { label: string })[] = [
+  {
+    value: 'scheduled',
+    label: 'Scheduled',
+    description: 'The message is sent at a time that you choose.',
+  },
+  {
+    value: 'immediate',
+    label: 'Immediately',
+    description: 'The message is sent as soon as it is saved.',
+  },
+  { value: 'never', label: 'Never' },
+];
+
+/**
+ * A styled select whose options say what each one does. The label of an
+ * option with a description is drawn as a heading, with the description in
+ * smaller text under it; an option without one keeps the ordinary label.
+ */
+export const OptionsWithDescriptions: Story = {
+  render: () => {
+    const [value, setValue] = useState<string | number>('scheduled');
+    return (
+      <div className="w-80">
+        <StyledSelectField
+          aria-label="When to send"
+          name="when-to-send"
+          options={describedOptions}
+          value={value}
+          onChange={(v) => setValue(v ?? '')}
+        />
+        <span data-heading-sample className="font-heading sr-only">
+          Heading
+        </span>
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await document.fonts.ready;
+    await userEvent.click(
+      canvas.getByRole('combobox', { name: 'When to send' }),
+    );
+    const listbox = await screen.findByRole('listbox');
+    const sample = canvasElement.querySelector('[data-heading-sample]');
+    if (sample === null) throw new Error('No heading sample.');
+    const headingFont = getComputedStyle(sample).fontFamily;
+
+    for (const option of describedOptions) {
+      const label = within(
+        within(listbox).getByRole('option', { name: option.label }),
+      ).getByText(option.label);
+      const drawn = getComputedStyle(label);
+      if (option.description === undefined) {
+        await expect(Number(drawn.fontWeight)).toBeLessThan(700);
+        await expect(drawn.fontFamily).not.toBe(headingFont);
+      } else {
+        await expect(Number(drawn.fontWeight)).toBeGreaterThanOrEqual(700);
+        await expect(drawn.fontFamily).toBe(headingFont);
+        const description = within(listbox).getByText(option.description);
+        await expect(
+          Number(getComputedStyle(description).fontWeight),
+        ).toBeLessThan(700);
+      }
+    }
+  },
+};
+
+const unavailableReason = 'No number attribute can be used here.';
+
+const wrappingOptions: (SelectOption & { label: string })[] = [
+  {
+    value: 'branch',
+    label: 'If … else',
+    description:
+      'One version of the content when the rules that you set are met, and another version otherwise.',
+  },
+  {
+    value: 'count',
+    label: 'Content for singular or plural numbers',
+    description: unavailableReason,
+    disabled: true,
+  },
+];
+
+/** The opacity that an element and its ancestors, up to `until`, apply. */
+const opacityUpTo = (element: Element, until: Element) => {
+  let opacity = 1;
+  for (
+    let node: Element | null = element;
+    node !== null && node !== until;
+    node = node.parentElement
+  ) {
+    opacity *= Number(getComputedStyle(node).opacity);
+  }
+  return opacity;
+};
+
+/**
+ * A list whose options have descriptions keeps to its trigger's width, and is
+ * never narrower than 20rem, so a long description wraps instead of widening
+ * the list past the trigger. The list starts at the trigger's start, also
+ * when it is wider than a narrow trigger. An option that cannot be chosen
+ * dims its label alone: its description says why, and stays readable.
+ */
+export const DescriptionsWrapWithinTheTrigger: Story = {
+  render: () => (
+    <div className="ms-24 flex flex-col gap-4">
+      <div className="w-96">
+        <StyledSelectField
+          aria-label="Logic"
+          name="logic"
+          options={wrappingOptions}
+          value="branch"
+          onChange={() => undefined}
+        />
+      </div>
+      <div className="w-40">
+        <StyledSelectField
+          aria-label="Narrow logic"
+          name="narrow-logic"
+          options={wrappingOptions}
+          value="branch"
+          onChange={() => undefined}
+        />
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await document.fonts.ready;
+    const trigger = canvas.getByRole('combobox', { name: 'Logic' });
+    await userEvent.click(trigger);
+    const listbox = await screen.findByRole('listbox');
+    const popup = listbox.parentElement;
+    if (popup === null) throw new Error('No popup around the list.');
+
+    const triggerBox = trigger.getBoundingClientRect();
+    const popupBox = popup.getBoundingClientRect();
+    await expect(Math.abs(popupBox.width - triggerBox.width)).toBeLessThan(1);
+    await expect(Math.abs(popupBox.left - triggerBox.left)).toBeLessThan(1);
+
+    const [wrapping] = wrappingOptions;
+    if (wrapping?.description === undefined) throw new Error('No sentence.');
+    const sentence = within(listbox).getByText(wrapping.description);
+    await expect(sentence.getBoundingClientRect().height).toBeGreaterThan(
+      1.5 * parseFloat(getComputedStyle(sentence).lineHeight),
+    );
+
+    const unavailable = within(listbox).getByRole('option', {
+      name: 'Content for singular or plural numbers',
+    });
+    await expect(unavailable).toHaveAttribute('data-disabled');
+    const label = within(unavailable).getByText(
+      'Content for singular or plural numbers',
+    );
+    await expect(opacityUpTo(label, popup)).toBeLessThanOrEqual(0.5);
+    const reason = within(unavailable).getByText(unavailableReason);
+    await expect(opacityUpTo(reason, popup)).toBe(1);
+    await expect(
+      contrastRatio(
+        getComputedStyle(reason).color,
+        getComputedStyle(popup).backgroundColor,
+      ),
+    ).toBeGreaterThanOrEqual(4.5);
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    const narrowTrigger = canvas.getByRole('combobox', {
+      name: 'Narrow logic',
+    });
+    await userEvent.click(narrowTrigger);
+    const narrowPopup = (await screen.findByRole('listbox')).parentElement;
+    if (narrowPopup === null) throw new Error('No popup around the list.');
+    const narrowTriggerBox = narrowTrigger.getBoundingClientRect();
+    const narrowPopupBox = narrowPopup.getBoundingClientRect();
+    await expect(narrowPopupBox.width).toBeGreaterThan(
+      narrowTriggerBox.width + 1,
+    );
+    await expect(
+      Math.abs(narrowPopupBox.left - narrowTriggerBox.left),
+    ).toBeLessThan(1);
+  },
+};
+
+/** Groups of options, each named by its label and marked by its icon. */
+const groupedOptions: (SelectOptionGroup & {
+  label: string;
+  options: (SelectOption & { label: string })[];
+})[] = [
+  {
+    label: 'Text',
+    icon: <Type className="size-4" />,
+    options: [
+      { value: 'text', label: 'Text Input' },
+      { value: 'text-area', label: 'Text Area' },
+    ],
+  },
+  {
+    label: 'Number',
+    icon: <Hash className="size-4" />,
+    options: [{ value: 'number', label: 'Number Input' }],
+  },
+  {
+    label: 'Boolean',
+    icon: <ToggleLeft className="size-4" />,
+    options: [
+      { value: 'boolean', label: 'Boolean Choice' },
+      { value: 'toggle', label: 'Toggle' },
+    ],
+  },
+];
+
+/**
+ * A styled select whose options are in groups. Each group is named by its
+ * label, which is drawn with the group's icon before it, and contains only
+ * its own options. The native select draws the same list as `<optgroup>`s,
+ * without the icons.
+ */
+export const GroupedOptionsWithIcons: Story = {
+  render: () => {
+    const [value, setValue] = useState<string | number>('text-area');
+    return (
+      <div className="w-80">
+        <StyledSelectField
+          aria-label="Input control"
+          name="input-control"
+          options={groupedOptions}
+          value={value}
+          onChange={(v) => setValue(v ?? '')}
+        />
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('combobox', { name: 'Input control' }),
+    );
+    const listbox = await screen.findByRole('listbox');
+    for (const group of groupedOptions) {
+      const drawn = within(listbox).getByRole('group', {
+        name: group.label,
+      });
+      await expect(
+        within(drawn)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual(group.options.map((option) => option.label));
+      const label = canvasElement.ownerDocument.getElementById(
+        drawn.getAttribute('aria-labelledby') ?? '',
+      );
+      if (label === null) throw new Error('The group has no label.');
+      await expect(label.querySelector('svg')).not.toBeNull();
+    }
+    await userEvent.click(
+      within(listbox).getByRole('option', { name: 'Toggle' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    await expect(
+      canvas.getByRole('combobox', { name: 'Input control' }),
+    ).toHaveTextContent('Toggle');
+  },
+};
+
+/** A small drawing of a control, as a preview of an option. */
+function ControlSketch({ children }: Readonly<{ children: ReactNode }>) {
+  return (
+    <span className="border-outline bg-input text-input-contrast flex h-14 w-28 items-center justify-center overflow-hidden rounded-sm border text-xs">
+      {children}
+    </span>
+  );
+}
+
+const previewedOptions: (SelectOption & { label: string })[] = [
+  {
+    value: 'boolean',
+    label: 'Boolean Choice',
+    description: 'Two buttons, such as Yes and No.',
+    preview: (
+      <ControlSketch>
+        <span className="flex gap-1">
+          <span className="rounded-sm border px-2">Yes</span>
+          <span className="rounded-sm border px-2">No</span>
+        </span>
+      </ControlSketch>
+    ),
+  },
+  {
+    value: 'toggle',
+    label: 'Toggle',
+    description: 'A switch that is off until it is turned on.',
+    preview: (
+      <ControlSketch>
+        <span className="bg-input-contrast/30 flex h-5 w-9 items-center rounded-full p-0.5">
+          <span className="bg-input size-4 rounded-full" />
+        </span>
+      </ControlSketch>
+    ),
+  },
+  {
+    value: 'yes-no',
+    label: 'Yes or no',
+    description: 'One switch, labelled Yes.',
+    preview: <ControlSketch>Toggle</ControlSketch>,
+  },
+];
+
+/**
+ * A styled select whose options each have a preview of what they make, drawn
+ * before the label while the list is open. A preview is a picture: it is not
+ * part of the option's name, which is its label alone, and typing finds an
+ * option by its label, never by text in a preview. The trigger shows the
+ * label alone.
+ */
+export const OptionsWithPreviews: Story = {
+  render: () => {
+    const [value, setValue] = useState<string | number>('boolean');
+    return (
+      <div className="w-96">
+        <StyledSelectField
+          aria-label="Answer with"
+          name="answer-with"
+          options={previewedOptions}
+          value={value}
+          onChange={(v) => setValue(v ?? '')}
+        />
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = canvasElement.ownerDocument;
+    const trigger = canvas.getByRole('combobox', { name: 'Answer with' });
+    await expect(page.querySelector('[data-option-preview]')).toBeNull();
+    await expect(trigger).toHaveTextContent(/^Boolean Choice$/);
+
+    await userEvent.click(trigger);
+    const listbox = await screen.findByRole('listbox');
+    for (const option of previewedOptions) {
+      const drawn = within(listbox).getByRole('option', {
+        name: option.label,
+      });
+      await expect(drawn).toHaveAccessibleDescription(option.description ?? '');
+      const preview = drawn.querySelector('[data-option-preview]');
+      await expect(preview).not.toBeNull();
+      await expect(preview).toHaveAttribute('inert');
+    }
+
+    // "Toggle" is written in the third option's preview: typing T finds the
+    // option whose label starts with it.
+    await userEvent.keyboard('t');
+    await waitFor(() =>
+      expect(
+        within(listbox).getByRole('option', { name: 'Toggle' }),
+      ).toHaveAttribute('data-highlighted'),
+    );
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    await expect(page.querySelector('[data-option-preview]')).toBeNull();
   },
 };
 

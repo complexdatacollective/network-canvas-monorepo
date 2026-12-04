@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import type { Codebook, NodeDefinition } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import { testTypeId } from '../../__tests__/testIds';
 import { AnalyticsContext } from '../../analytics/AnalyticsContext';
@@ -20,7 +21,7 @@ const treeSvg = '<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="5"/></svg>';
 
 const codebook: Codebook = {
   node: {
-    [PLACE]: {
+    [PLACE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Place',
       color: 'node-color-seq-1',
       shape: { default: 'custom:home' },
@@ -28,14 +29,14 @@ const codebook: Codebook = {
         home: { name: 'Home', asset: 'home-asset' },
         tree: { name: 'Tree', asset: 'tree-asset' },
       },
-    },
-    [VENUE]: {
+    }),
+    [VENUE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Venue',
       color: 'node-color-seq-2',
       shape: { default: 'custom:house' },
       // Shares an asset with `place`.
       customShapes: { house: { name: 'House', asset: 'home-asset' } },
-    },
+    }),
   },
 };
 
@@ -225,11 +226,13 @@ describe('useCustomShapeSvgs', () => {
     const { result } = renderHook(() => useCustomShapeSvgs(), {
       wrapper: makeWrapper(onRequestAsset, {
         node: {
-          [testTypeId('person')]: {
+          [testTypeId('person')]: withDefaultNodeLabel<
+            Omit<NodeDefinition, 'label'>
+          >({
             name: 'Person',
             color: 'node-color-seq-1',
             shape: { default: 'circle' },
-          },
+          }),
         },
       }),
     });
@@ -251,12 +254,12 @@ describe('useCustomShapeSvgs', () => {
     const { unmount } = renderHook(() => useCustomShapeSvgs(), {
       wrapper: makeWrapper(onRequestAsset, {
         node: {
-          [PLACE]: {
+          [PLACE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
             name: 'Place',
             color: 'node-color-seq-1',
             shape: { default: 'custom:home' },
             customShapes: { home: { name: 'Home', asset: 'home-asset' } },
-          },
+          }),
         },
       }),
     });

@@ -128,6 +128,10 @@ type StoryOptions = {
   recordsRelationship?: boolean;
 };
 
+/** Whether the person a form describes is the participant. */
+const IS_PARTICIPANT = '3f6b2a1c-5d4e-4c8b-9a7f-2e1d0c9b8a76';
+const IS_PARTICIPANT_RULE = '4a7c3b2d-6e5f-4d9c-8b0a-3f2e1d0c9b87';
+
 /** What only the story's shell takes: how the interview is hosted. */
 type ShellOptions = {
   /** Receives the session each time the interview writes it. */
@@ -205,15 +209,16 @@ export function buildInterview({
   }
   if (withFormFields) {
     stage.addFormField({ component: 'Number', prompt: 'Age' });
-    // The question is worded for the participant when it is about them.
-    const isParticipant = dynamicValueNameFor({
-      kind: 'participant',
-      role: 'node',
+    // The question is worded for the participant when it is about them
+    // (the condition `IS_PARTICIPANT`, added to the stage below).
+    const aboutParticipant = dynamicValueNameFor({
+      kind: 'condition',
+      conditionId: IS_PARTICIPANT,
     });
     stage.addFormField({
       component: 'Boolean',
       prompt: {
-        'en-US': `{${isParticipant}, select, true {Are you still living?} other {Is this person still living?}}`,
+        'en-US': `{${aboutParticipant}, select, true {Are you still living?} other {Is this person still living?}}`,
       },
       validation: { required: true },
     });
@@ -276,6 +281,25 @@ export function buildInterview({
   }
   si.addInformationStage({ title: 'Complete', text: 'After the pedigree.' });
   const payload = si.getInterviewPayload({ currentStep: 1 });
+  if (withFormFields) {
+    const pedigree = payload.protocol.stages.find(
+      (candidate) => candidate.type === 'FamilyPedigree',
+    );
+    if (pedigree !== undefined) {
+      pedigree.conditions = {
+        [IS_PARTICIPANT]: {
+          about: 'node',
+          rules: [
+            {
+              type: 'participant',
+              id: IS_PARTICIPANT_RULE,
+              options: { is: true },
+            },
+          ],
+        },
+      };
+    }
+  }
   const standIns = (family?.people ?? [])
     .filter((person) => person.standIn)
     .map((person) => person.id);
@@ -3924,15 +3948,15 @@ export const EncryptedNames: Story = {
       expect(encryptedValues()).toHaveLength(1);
     });
 
-    // Leaving gives the parents labels, encrypted as well, which the next
-    // stage decrypts.
+    // Leaving gives the parents labels, and the participant "You", encrypted
+    // as well, which the next stage decrypts.
     await leaveForPeopleList(canvasElement);
     for (const name of ['Bea', 'Mother', 'Father']) {
       await expect(await canvas.findByText(name)).toBeInTheDocument();
     }
     await waitFor(() => {
-      expect(encryptedValues()).toHaveLength(3);
-      for (const label of ['Mother', 'Father']) {
+      expect(encryptedValues()).toHaveLength(4);
+      for (const label of ['Mother', 'Father', 'You']) {
         expect(storedAsText(label)).toBe(false);
       }
     });
@@ -4171,14 +4195,16 @@ export const WrongPassphrase: Story = {
       canvas.getByTestId('pedigree-tool-connect'),
     ).not.toHaveAttribute('aria-disabled', 'true');
 
-    // Now leaving saves the father's label, encrypted with it.
+    // Now leaving saves the father's label, and the participant's "You",
+    // encrypted with it.
     await leaveForPeopleList(canvasElement);
     for (const name of ['Julie', 'Father']) {
       await expect(await canvas.findByText(name)).toBeInTheDocument();
     }
     await waitFor(() => {
-      expect(encryptedValues()).toHaveLength(2);
+      expect(encryptedValues()).toHaveLength(3);
       expect(storedAsText('Father')).toBe(false);
+      expect(storedAsText('You')).toBe(false);
     });
   },
 };

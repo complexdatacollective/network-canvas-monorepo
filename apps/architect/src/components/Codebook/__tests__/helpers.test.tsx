@@ -4,6 +4,13 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import {
+  testId,
+  testTypeId,
+  testVariableId,
+} from '@codaco/protocol-builder/testing/testId';
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { getMockState } from '~/__tests__/helpers';
 import type { RootState } from '~/ducks/modules/root';
 
@@ -37,7 +44,7 @@ const state = {
           },
         },
         node: {
-          person: {
+          person: withDefaultNodeLabel({
             name: 'Person',
             color: 'node-color-seq-1' as const,
             shape: { default: 'circle' as const },
@@ -47,7 +54,7 @@ const state = {
                 type: 'text' as const,
               },
             },
-          },
+          }),
         },
         edge: {
           friend: {
@@ -284,7 +291,7 @@ describe('Codebook usage labels survive a dot inside a codebook record key', () 
           name: 'test',
           codebook: {
             node: {
-              person: {
+              person: withDefaultNodeLabel({
                 name: 'Person',
                 color: 'node-color-seq-1',
                 shape: { default: 'circle' },
@@ -299,7 +306,7 @@ describe('Codebook usage labels survive a dot inside a codebook record key', () 
                     type: 'number',
                   },
                 },
-              },
+              }),
             },
           },
           stages: [],
@@ -327,7 +334,7 @@ describe('Codebook usage labels survive a dot inside a codebook record key', () 
           name: 'test',
           codebook: {
             node: {
-              'person.v2': {
+              'person.v2': withDefaultNodeLabel({
                 name: 'Person',
                 color: 'node-color-seq-1',
                 shape: {
@@ -345,7 +352,7 @@ describe('Codebook usage labels survive a dot inside a codebook record key', () 
                     options: [{ label: { en: 'A' }, value: 'a' }],
                   },
                 },
-              },
+              }),
             },
           },
           stages: [],
@@ -361,6 +368,146 @@ describe('Codebook usage labels survive a dot inside a codebook record key', () 
     expect(properties?.variables.category?.inUse).toBe(true);
     expect(properties?.variables.category?.usage).toEqual([
       { label: 'Used in shape settings for "Person"' },
+    ]);
+  });
+});
+
+// A node type's Label and every entity type's dynamic attributes are codebook
+// text: an attribute that one of them shows, or chooses its wording by (through
+// one of the type's conditions or uses of a function), is in use there, and the
+// Used In cell names which one, rather than "Used elsewhere in this protocol".
+describe('Used In names the Label or dynamic attribute that uses an attribute', () => {
+  const PERSON = testTypeId('person');
+  const NICKNAME = testVariableId('nickname');
+  const MOOD = testVariableId('mood');
+  const SHY = testVariableId('shy');
+  const EGO_NICKNAME = testVariableId('ego nickname');
+  const INITIAL = testId('dynamic attribute/initial');
+  const GREETING = testId('dynamic attribute/greeting');
+  const FIRST_LETTER = testId('function/first letter');
+  const IS_SHY = testId('condition/is shy');
+  const STAGE = testId('stage/name generator');
+
+  const nodeAttribute = (variableId: string) =>
+    dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId });
+
+  const testState = getMockState({
+    activeProtocol: {
+      present: {
+        schemaVersion: 9,
+        localization: { defaultLocale: 'en', locales: ['en'] },
+        name: 'test',
+        codebook: {
+          ego: {
+            variables: {
+              [EGO_NICKNAME]: { name: 'ego_nickname', type: 'text' },
+            },
+            dynamicAttributes: {
+              [GREETING]: {
+                name: 'greeting',
+                text: {
+                  en: `Hello {${dynamicValueNameFor({ kind: 'attribute', role: 'ego', variableId: EGO_NICKNAME })}}`,
+                },
+              },
+            },
+          },
+          node: {
+            [PERSON]: {
+              name: 'Person',
+              color: 'node-color-seq-1',
+              shape: { default: 'circle' },
+              variables: {
+                [NICKNAME]: { name: 'nickname', type: 'text' },
+                [MOOD]: { name: 'mood', type: 'text' },
+                [SHY]: { name: 'shy', type: 'boolean' },
+              },
+              label: {
+                en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: IS_SHY })}, select, true {Quiet} other {{${nodeAttribute(MOOD)}}}}`,
+              },
+              conditions: {
+                [IS_SHY]: {
+                  about: 'node',
+                  rules: [
+                    {
+                      type: 'node',
+                      id: testId('rule/shy'),
+                      options: {
+                        type: PERSON,
+                        attribute: SHY,
+                        operator: 'EXACTLY',
+                        value: true,
+                      },
+                    },
+                  ],
+                },
+              },
+              functions: {
+                [FIRST_LETTER]: {
+                  function: 'firstLetters',
+                  from: { value: nodeAttribute(NICKNAME) },
+                  count: { number: 1 },
+                },
+              },
+              dynamicAttributes: {
+                [INITIAL]: {
+                  name: 'Initial',
+                  text: {
+                    en: `{${dynamicValueNameFor({ kind: 'function', id: FIRST_LETTER })}}`,
+                  },
+                },
+              },
+            },
+          },
+        },
+        stages: [
+          {
+            id: STAGE,
+            type: 'NameGenerator',
+            label: { en: 'Names' },
+            subject: { entity: 'node', type: PERSON },
+            form: { title: { en: 'Add' }, fields: [] },
+            prompts: [
+              {
+                id: testId('prompt/1'),
+                text: { en: `Who is {${nodeAttribute(MOOD)}}?` },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  }) as unknown as RootState;
+
+  const usageOf = (
+    subject: Parameters<typeof getEntityProperties>[1],
+    variableId: string,
+  ) =>
+    getEntityProperties(testState, subject)?.variables[variableId]?.usage?.map(
+      ({ label }) => label,
+    );
+
+  it('names the Label, for an attribute that it chooses its wording by through a condition', () => {
+    expect(usageOf({ entity: 'node', type: PERSON }, SHY)).toEqual([
+      'Used in the Label of "Person"',
+    ]);
+  });
+
+  it('names a dynamic attribute that shows the attribute through a function', () => {
+    expect(usageOf({ entity: 'node', type: PERSON }, NICKNAME)).toEqual([
+      'Used in the dynamic attribute "Initial" of "Person"',
+    ]);
+  });
+
+  it('names both a stage and the Label when both use the attribute', () => {
+    expect(usageOf({ entity: 'node', type: PERSON }, MOOD)).toEqual([
+      'Names',
+      'Used in the Label of "Person"',
+    ]);
+  });
+
+  it('names the participant’s dynamic attribute', () => {
+    expect(usageOf({ entity: 'ego' }, EGO_NICKNAME)).toEqual([
+      'Used in the participant’s dynamic attribute "greeting"',
     ]);
   });
 });

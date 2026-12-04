@@ -23,9 +23,10 @@ const intl = createAppIntl({ locale: 'en' });
  */
 const SHARED_NAMES: Readonly<Record<string, string>> = {
   required: 'Required answer',
-  requiredAcceptsNull: 'Allow explicit missing answers',
   minLength: 'Minimum text length',
   maxLength: 'Maximum text length',
+  email: 'Email address',
+  pattern: 'Text pattern',
   minValue: 'Minimum value',
   maxValue: 'Maximum value',
   minSelected: 'Minimum selection',

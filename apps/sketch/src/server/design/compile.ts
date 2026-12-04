@@ -8,6 +8,7 @@ import {
   createDefaultFinishSessionStage,
   type CurrentProtocolSchema,
   defaultFinishSessionText,
+  fieldBlockMarkdown,
   headingMarkdown,
   PEDIGREE_DEFAULT_GENDER_IDENTITIES,
   PEDIGREE_RELATIONSHIP_KINDS,
@@ -15,6 +16,7 @@ import {
   PEDIGREE_SEX_ASSIGNED_AT_BIRTH,
   type ProtocolObjectId,
   suppliedOptionLabels,
+  withDefaultNodeLabel,
 } from '@codaco/protocol-validation';
 import { TESTING_MAPBOX_TOKEN } from '@codaco/shared-consts';
 
@@ -26,6 +28,7 @@ import {
   assignNestedObjectIds,
   assignOptionIds,
   sketchStageId,
+  sketchVariableId,
 } from './objectIds.ts';
 import {
   type NAttribute,
@@ -211,15 +214,38 @@ const pick = (...xs: (string | undefined)[]) =>
 
 /**
  * The one text an Information screen shows: its title as the heading that
- * opens the page, then its words, which are markdown already. Either may be
- * empty.
+ * opens the page, then its words, which are markdown already, then any
+ * `blocks` (each a markdown block of its own). Any part may be empty.
  */
-const pageContent = (title: string, text: string) =>
+const pageContent = (
+  title: string,
+  text: string,
+  blocks: readonly string[] = [],
+) =>
   localized(
-    [title.trim() && headingMarkdown(title), text.trim()]
+    [title.trim() && headingMarkdown(title), text.trim(), ...blocks]
       .filter(Boolean)
       .join('\n\n'),
   );
+
+/**
+ * A form as schema 9 writes it: one document that places a block for each
+ * of its fields, in order, below the heading and words that open it, when
+ * it has them (only an Ego Form does). Each block names its field by the id
+ * the compiler gave it; `assignNestedObjectIds` points it at the field's
+ * final id.
+ */
+const formDocument = <F extends { id: string }>(
+  fields: readonly F[],
+  intro?: { title: string; text: string },
+) => ({
+  content: pageContent(
+    intro?.title ?? '',
+    intro?.text ?? '',
+    fields.map((f) => fieldBlockMarkdown(f.id)),
+  ),
+  fields,
+});
 
 const qKey = (scope: string, id: string) =>
   scope === 'ego' ? `ego/${id}` : `${scope}/${id}`;
@@ -440,13 +466,14 @@ export const compile = (
                 }),
         });
       }
-      nodes[tk] = {
+      // Every node type has the default Label, which shows the node's name.
+      nodes[tk] = withDefaultNodeLabel({
         name: n.singular,
         icon: ICONS[n.represents],
         color: `node-color-seq-${(i % 8) + 1}`,
         shape: { default: SHAPES[i % 3] },
         variables: vars,
-      };
+      });
       sourceMap.set(`codebook.node.${tk}`, `nodeTypes "${n.id}"`);
     });
     codebook.node = nodes;
@@ -708,10 +735,10 @@ export const compile = (
   const declinedStageId = d.includeConsent ? sid('consent_declined') : '';
   const label = (designId: string, fallback: string) =>
     graphemes(pick(W.stage.get(designId)?.label, fallback) || 'Stage', 50);
-  // Only an Ego Form has an introduction panel in schema 9.
+  // Only an Ego Form opens its form with a heading and words.
   const intro = (designId: string, title: string, text: string) => ({
-    title: localized(pick(W.stage.get(designId)?.title, title)),
-    text: localized(pick(W.stage.get(designId)?.text, text)),
+    title: pick(W.stage.get(designId)?.title, title),
+    text: pick(W.stage.get(designId)?.text, text),
   });
   const field = (scope: string, attrId: string) => {
     const a = attrIn(scope, attrId)!;
@@ -826,13 +853,15 @@ export const compile = (
         id: sid('consent'),
         type: 'EgoForm',
         label: localized(label('consent', 'Consent')),
-        introductionPanel: intro(
-          'consent',
-          'Taking part',
-          d.consentText ||
-            'Please read the information about this study before deciding whether to take part.',
+        form: formDocument(
+          [field('ego', 'consent')],
+          intro(
+            'consent',
+            'Taking part',
+            d.consentText ||
+              'Please read the information about this study before deciding whether to take part.',
+          ),
         ),
-        form: { fields: [field('ego', 'consent')] },
       },
       { added: 'consent' },
     );
@@ -897,12 +926,14 @@ export const compile = (
         push(
           {
             ...base(s.id, 'EgoForm', label(s.id, humanise(s.id))),
-            introductionPanel: intro(
-              s.id,
-              'About you',
-              'Please answer the following questions about yourself.',
+            form: formDocument(
+              s.attributeIds.map((a) => field('ego', a)),
+              intro(
+                s.id,
+                'About you',
+                'Please answer the following questions about yourself.',
+              ),
             ),
-            form: { fields: s.attributeIds.map((a) => field('ego', a)) },
           },
           src,
         );
@@ -912,7 +943,7 @@ export const compile = (
           withFilter({
             ...base(s.id, 'AlterForm', label(s.id, humanise(s.id))),
             subject: nodeSubject(s.nodeTypeId),
-            form: { fields: s.attributeIds.map((a) => field(scope, a)) },
+            form: formDocument(s.attributeIds.map((a) => field(scope, a))),
           }),
           src,
         );
@@ -923,9 +954,9 @@ export const compile = (
           {
             ...base(s.id, 'AlterEdgeForm', label(s.id, humanise(s.id))),
             subject: { entity: 'edge', type: relKey.get(r.id) },
-            form: {
-              fields: s.attributeIds.map((a) => field(`rel:${r.id}`, a)),
-            },
+            form: formDocument(
+              s.attributeIds.map((a) => field(`rel:${r.id}`, a)),
+            ),
           },
           src,
         );
@@ -997,7 +1028,7 @@ export const compile = (
                 title: localized(
                   pick(w?.title, `Add a ${n.singular.toLowerCase()}`),
                 ),
-                fields: [
+                ...formDocument([
                   {
                     id: `field-${nameKey}`,
                     variable: nameKey,
@@ -1006,7 +1037,7 @@ export const compile = (
                     ),
                   },
                   ...s.attributeIds.map((a) => field(scope, a)),
-                ],
+                ]),
               },
               ...panels,
             },
@@ -1014,12 +1045,22 @@ export const compile = (
           );
         } else {
           const assetId = `${s.id}_roster`;
-          // The card, sort and search settings name columns of this file,
-          // whose headings are the variables' names: the interview reads a
-          // heading or a setting as a variable id, else as a variable name.
-          // The codebook ids are only given once the protocol is built.
+          // The file's headings are the names of the type's attributes, and
+          // the column mapping stores each column in the attribute of that
+          // name; the interview keeps no other column. It names the
+          // attributes by their keys, which the codebook ids replace once the
+          // protocol is built (`assignCodebookIds`).
           const nameColumn = 'name';
           const cols = [nameColumn, ...s.attributeIds];
+          const columnMapping = cols.map((column) => ({
+            column,
+            variable: key(scope, column),
+          }));
+          // The card, sort and search settings name the mapped attributes by
+          // their ids. The codebook ids do not replace what these settings
+          // name, so they are written with the ids the keys will be given.
+          const idOf = (attributeId: string) =>
+            sketchVariableId(key(scope, attributeId));
           // at least as many rows as the stage requires the participant to pick
           const rowCount = Math.max(12, s.minNodes);
           const rows = Array.from({ length: rowCount }, (_, i) => [
@@ -1060,30 +1101,34 @@ export const compile = (
               type: 'NameGeneratorRoster',
               ...common,
               dataSource: assetId,
+              columnMapping,
               ...(s.attributeIds.length
                 ? {
                     cardOptions: {
                       additionalProperties: s.attributeIds.map((a) => ({
                         id: a,
                         label: localized(attrIn(scope, a)!.label),
-                        variable: a,
+                        variable: idOf(a),
                       })),
                     },
                   }
                 : {}),
               sortOptions: {
                 sortOrder: [
-                  { id: 'name', property: nameColumn, direction: 'asc' },
+                  { id: 'name', property: idOf(nameColumn), direction: 'asc' },
                 ],
                 sortableProperties: [
                   {
                     id: 'name',
                     label: localized('Name'),
-                    variable: nameColumn,
+                    variable: idOf(nameColumn),
                   },
                 ],
               },
-              searchOptions: { fuzziness: 0.5, matchProperties: [nameColumn] },
+              searchOptions: {
+                fuzziness: 0.5,
+                matchProperties: [idOf(nameColumn)],
+              },
             },
             src,
           );
@@ -1371,7 +1416,11 @@ export const compile = (
                 }
               : {}),
             ...(s.attributeIds.length
-              ? { form: { fields: s.attributeIds.map((a) => field(scope, a)) } }
+              ? {
+                  form: formDocument(
+                    s.attributeIds.map((a) => field(scope, a)),
+                  ),
+                }
               : {}),
             ...(s.nominationPrompts.length
               ? {

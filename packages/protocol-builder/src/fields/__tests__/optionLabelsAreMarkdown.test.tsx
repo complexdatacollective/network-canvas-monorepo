@@ -9,6 +9,7 @@ import {
   escapeMessageText,
   type LocalizedString,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -145,12 +146,13 @@ const APPLIED: CodebookWriteOutcome = {
 };
 const personDocument = (
   variables: Readonly<Record<string, unknown>> = {},
-): SectionDoc => ({
-  name: 'Person',
-  color: 'node-color-seq-1',
-  shape: { default: 'circle' },
-  variables,
-});
+): SectionDoc =>
+  withDefaultNodeLabel({
+    name: 'Person',
+    color: 'node-color-seq-1',
+    shape: { default: 'circle' },
+    variables,
+  });
 
 type SubmitDocument = (document: SectionDoc) => Promise<CodebookWriteOutcome>;
 

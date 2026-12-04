@@ -11,7 +11,7 @@ import {
   POPOVER_ARROW_PADDING,
 } from './popoverArrow';
 import { type PopupSide, usePhysicalSide } from './popupSide';
-import { usePortalContainer } from './PortalContainer';
+import { useDrawnOnTopWhenOpened, usePortalContainer } from './PortalContainer';
 import {
   dropdownItemVariants,
   proportionalLucideIconVariants,
@@ -36,24 +36,67 @@ function useDropdownMenuContext() {
   return context;
 }
 
+/**
+ * Moves the highlight that a menu opened from the keyboard starts on to its
+ * checked radio item, so the choice in use is the one Enter keeps and the
+ * one a screen reader announces first. Base UI starts on the first item.
+ */
+function useHighlightCheckedOnOpen(
+  open: boolean,
+  onItemHighlighted: React.ComponentPropsWithoutRef<
+    typeof Menu.Root
+  >['onItemHighlighted'],
+) {
+  // Set as the menu opens, and cleared by the first highlight after that.
+  const awaiting = React.useRef(false);
+  React.useLayoutEffect(() => {
+    awaiting.current = open;
+  }, [open]);
+
+  return (
+    ...[item, details]: Parameters<
+      NonNullable<
+        React.ComponentPropsWithoutRef<typeof Menu.Root>['onItemHighlighted']
+      >
+    >
+  ) => {
+    // The highlight a keyboard open starts with has no event of its own: an
+    // arrow key or the pointer highlights an item the person chose.
+    if (awaiting.current && item !== undefined) {
+      awaiting.current = false;
+      if (details.reason === 'none') {
+        const checked = item
+          .closest('[role="menu"]')
+          ?.querySelector<HTMLElement>(
+            '[role="menuitemradio"][aria-checked="true"]',
+          );
+        if (checked != null && checked !== item) checked.focus();
+      }
+    }
+    onItemHighlighted?.(item, details);
+  };
+}
+
 function DropdownMenu({
   children,
+  onItemHighlighted,
   ...props
 }: React.ComponentPropsWithoutRef<typeof Menu.Root>) {
   const [mounted, setMounted] = React.useState(false);
+  const open = props.open ?? mounted;
+  const highlight = useHighlightCheckedOnOpen(open, onItemHighlighted);
 
   return (
     // A controlled menu shows its content whenever it is open, including when
     // opened by the caller rather than by its trigger.
-    <DropdownMenuContext.Provider
-      value={{ mounted: props.open ?? mounted, setMounted }}
-    >
+    <DropdownMenuContext.Provider value={{ mounted: open, setMounted }}>
       <Menu.Root
         {...props}
-        open={props.open ?? mounted}
-        onOpenChange={(open, event) => {
-          setMounted(open);
-          props.onOpenChange?.(open, event);
+        open={open}
+        onItemHighlighted={highlight}
+        onOpenChange={(next, event) => {
+          setMounted(next);
+          props.onOpenChange?.(next, event);
         }}
       >
         {children}
@@ -66,7 +109,33 @@ const DropdownMenuTrigger = Menu.Trigger;
 
 const DropdownMenuGroup = Menu.Group;
 
-const DropdownMenuSub = Menu.SubmenuRoot;
+/**
+ * A menu is never taller than the room Base UI reports beside its trigger,
+ * and scrolls the rest, so every item can be reached however long the list.
+ */
+const MENU_SCROLL_CLASS_NAME =
+  'max-h-(--available-height) overflow-y-auto overscroll-contain';
+
+/** Whether the nested menu around is open, for its content. */
+const DropdownMenuSubContext = React.createContext<boolean | null>(null);
+
+function DropdownMenuSub({
+  onOpenChange,
+  ...props
+}: React.ComponentPropsWithoutRef<typeof Menu.SubmenuRoot>) {
+  const [open, setOpen] = React.useState(props.defaultOpen ?? false);
+  return (
+    <DropdownMenuSubContext.Provider value={props.open ?? open}>
+      <Menu.SubmenuRoot
+        {...props}
+        onOpenChange={(next, event) => {
+          setOpen(next);
+          onOpenChange?.(next, event);
+        }}
+      />
+    </DropdownMenuSubContext.Provider>
+  );
+}
 
 const DropdownMenuRadioGroup = Menu.RadioGroup;
 
@@ -99,22 +168,33 @@ const DropdownMenuSubContent = React.forwardRef<
   }
 >(({ className, sideOffset = 8, keepMounted = true, ...props }, ref) => {
   const { mounted } = useDropdownMenuContext();
+  const subOpen = React.useContext(DropdownMenuSubContext);
   const portalContainer = usePortalContainer();
+  const [portalNode, setPortalNode] = React.useState<HTMLDivElement | null>(
+    null,
+  );
+  useDrawnOnTopWhenOpened(subOpen ?? mounted, portalNode);
 
   return (
     <Menu.Portal
+      ref={setPortalNode}
       container={portalContainer ?? undefined}
       keepMounted={keepMounted}
     >
       <AnimatePresence>
         {mounted && (
           <Menu.Positioner
+            className="z-3000"
             sideOffset={sideOffset}
             arrowPadding={POPOVER_ARROW_PADDING}
           >
             <Menu.Popup
               ref={ref}
-              render={<BaseUISharedPopoverContainer className={className} />}
+              render={
+                <BaseUISharedPopoverContainer
+                  className={cx(MENU_SCROLL_CLASS_NAME, className)}
+                />
+              }
               {...props}
             />
           </Menu.Positioner>
@@ -156,15 +236,21 @@ const DropdownMenuContent = React.forwardRef<
     const { mounted } = useDropdownMenuContext();
     const portalContainer = usePortalContainer();
     const physicalSide = usePhysicalSide(side);
+    const [portalNode, setPortalNode] = React.useState<HTMLDivElement | null>(
+      null,
+    );
+    useDrawnOnTopWhenOpened(mounted, portalNode);
 
     return (
       <Menu.Portal
+        ref={setPortalNode}
         container={portalContainer ?? undefined}
         keepMounted={keepMounted}
       >
         <AnimatePresence>
           {mounted && (
             <Menu.Positioner
+              className="z-3000"
               sideOffset={sideOffset}
               side={physicalSide}
               align={align}
@@ -175,7 +261,7 @@ const DropdownMenuContent = React.forwardRef<
                 ref={ref}
                 render={
                   <BaseUISharedPopoverContainer
-                    className={className}
+                    className={cx(MENU_SCROLL_CLASS_NAME, className)}
                     arrow={
                       showArrow && (
                         <Menu.Arrow className={POPOVER_ARROW_CLASS_NAME}>

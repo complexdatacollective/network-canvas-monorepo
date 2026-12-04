@@ -9,10 +9,8 @@ import {
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
 import { testVariableId } from '../../testing/testId.ts';
-import {
-  type DynamicMessageSite,
-  DynamicMessageSummary,
-} from '../DynamicTextField.tsx';
+import { DynamicMessageSummary } from '../dynamicText/DynamicMessageSummary.tsx';
+import type { DynamicMessageSite } from '../dynamicText/messageSite.ts';
 
 const ENGLISH: ProtocolLocalization = { defaultLocale: 'en', locales: ['en'] };
 const LOCALE: LocaleTag = 'en';
@@ -29,6 +27,16 @@ const TEAM = dynamicValueNameFor({
   kind: 'attribute',
   role: 'ego',
   variableId: TEAM_ID,
+});
+
+const CONDITION = dynamicValueNameFor({
+  kind: 'condition',
+  conditionId: '11111111-1111-4111-8111-111111111111',
+});
+
+const CONDITION_2 = dynamicValueNameFor({
+  kind: 'condition',
+  conditionId: '22222222-2222-4222-8222-222222222222',
 });
 
 const renderSummary = (message: string, markdown: boolean, multiline = false) =>
@@ -56,33 +64,36 @@ describe('DynamicMessageSummary', () => {
     const summary = getByTestId('summary');
 
     const strong = summary.querySelector('strong');
-    expect(strong?.querySelector('[data-token="name"]')).toHaveTextContent(
+    expect(strong?.querySelector('data[value="name"]')).toHaveTextContent(
       'name',
     );
     const link = summary.querySelector('a');
     expect(link).toHaveAttribute('href', 'https://example.com');
     expect(link).toHaveTextContent('this site');
-    expect(
-      summary.querySelector('em [data-token="place"]'),
-    ).toBeInTheDocument();
+    expect(summary.querySelector('em data[value="place"]')).toBeInTheDocument();
     expect(summary).toHaveTextContent('Read name at this site with place');
     expect(summary.textContent).not.toMatch(/[\u{F0000}-\u{FFFFD}]/u);
   });
 
-  it('shows a set of versions as the pill of the value it is on, never its versions', () => {
+  it('shows a choice that is not inline logic as the pill of the value it is on, never its versions', () => {
     const { getByTestId } = renderSummary(
-      'You have {n, plural, one {**#** friend} other {**#** friends}}.',
+      // A name that is no value at all: a choice on one is not logic.
+      'You have {not_a_value, plural, one {**#** friend} other {**#** friends}}.',
       true,
     );
     const summary = getByTestId('summary');
 
-    expect(summary).toHaveTextContent(/^You have n\.$/);
-    expect(summary.querySelectorAll('[data-token]')).toHaveLength(1);
-    expect(summary.querySelector('[data-token="n"]')).toHaveTextContent('n');
+    expect(summary).toHaveTextContent(/^You have not_a_value\.$/);
+    expect(
+      summary.querySelectorAll('data[data-variable-pill-size]'),
+    ).toHaveLength(1);
+    expect(
+      summary.querySelector('data[value="not_a_value"]'),
+    ).toHaveTextContent('not_a_value');
     expect(summary.textContent).not.toContain('friend');
   });
 
-  it('keeps formatting that opens before a set of versions and closes after it', () => {
+  it('keeps formatting that opens before inline logic and closes after it', () => {
     const { getByTestId } = renderSummary(
       '**Hello {name, select, missing {there} other {{name}}} today**',
       true,
@@ -90,9 +101,10 @@ describe('DynamicMessageSummary', () => {
     const summary = getByTestId('summary');
 
     const strong = summary.querySelector('strong');
-    expect(strong).toHaveTextContent(/^Hello name today$/);
-    expect(strong?.querySelectorAll('[data-token="name"]')).toHaveLength(1);
-    expect(summary.textContent).not.toContain('there');
+    expect(strong).toHaveTextContent(/^Hello there\/name today$/);
+    expect(
+      strong?.querySelector('[data-inline-logic-summary] data[value="name"]'),
+    ).toBeInTheDocument();
     expect(summary.textContent).not.toContain('**');
     expect(summary.textContent).not.toMatch(/[\u{F0000}-\u{FFFFD}]/u);
   });
@@ -105,7 +117,7 @@ describe('DynamicMessageSummary', () => {
     );
     const summary = getByTestId('summary');
 
-    expect(summary.querySelector('h2 [data-token="name"]')).toBeInTheDocument();
+    expect(summary.querySelector('h2 data[value="name"]')).toBeInTheDocument();
     expect(summary.querySelectorAll('p')).toHaveLength(2);
     expect(summary.querySelector('hr')).toBeInTheDocument();
   });
@@ -116,7 +128,7 @@ describe('DynamicMessageSummary', () => {
 
     expect(summary.querySelector('p')).toBeNull();
     expect(
-      summary.querySelector('strong [data-token="name"]'),
+      summary.querySelector('strong data[value="name"]'),
     ).toBeInTheDocument();
   });
 
@@ -160,12 +172,12 @@ describe('DynamicMessageSummary', () => {
     const summary = getByTestId('summary');
     expect(summary.querySelector('strong')).toBe(null);
     expect(summary.textContent).toBe('Hi **name**');
-    expect(summary.querySelector('[data-token="name"]')).toBeInTheDocument();
+    expect(summary.querySelector('data[value="name"]')).toBeInTheDocument();
   });
 });
 
 describe('DynamicMessageSummary pills', () => {
-  it('gives an attribute’s own name its own direction, and the interface’s words the interface’s language', () => {
+  it('draws each value as the pill of its kind, an attribute’s own name in its own direction', () => {
     const { getByTestId } = render(
       <ProtocolLocalizationProvider localization={ENGLISH}>
         <div data-testid="summary">
@@ -191,22 +203,23 @@ describe('DynamicMessageSummary pills', () => {
 
     // The researcher's name, which reads in its own direction whatever the
     // interface's is.
-    const attribute = summary.querySelector(`[data-token="${TEAM}"]`);
-    expect(attribute).toHaveTextContent('team-b!');
-    expect(attribute).toHaveAttribute('dir', 'auto');
-    expect(attribute).not.toHaveAttribute('lang');
+    const attribute = summary.querySelector('data[value="team-b!"]');
+    expect(attribute).toHaveAttribute('data-attribute-type', 'text');
+    expect(attribute?.querySelector('[dir="auto"]')).toHaveTextContent(
+      'team-b!',
+    );
 
-    // A value the interface names, in the interface's language.
-    const today = summary.querySelector('[data-token="now"]');
-    expect(today).toHaveAttribute('lang', 'en');
-    expect(today).toHaveAttribute('dir', 'ltr');
+    // Today’s date, which the interview supplies, drawn as a function.
+    expect(
+      summary.querySelector('data[data-attribute-type="function"]'),
+    ).toBeInTheDocument();
   });
 });
 
 describe('DynamicMessageSummary of a value the place does not offer', () => {
-  it('says that a deleted attribute was deleted, in a pill and in a set of versions', () => {
+  it('says that a deleted attribute was deleted, in a pill and in inline logic', () => {
     const { getByTestId } = renderSummary(
-      `{${TEAM}} and {${TEAM}, select, missing {} other {known}}`,
+      `{${TEAM}} and {${CONDITION}, select, true {{${TEAM}}} other {}}`,
       false,
     );
     const summary = getByTestId('summary');
@@ -244,5 +257,164 @@ describe('DynamicMessageSummary of a value the place does not offer', () => {
       </ProtocolLocalizationProvider>,
     );
     expect(getByTestId('summary')).toHaveTextContent('Hi team');
+  });
+});
+
+describe('DynamicMessageSummary of a page with a logic block', () => {
+  it('lists each branch under the case in which it is shown', () => {
+    const { getByTestId } = renderSummary(
+      `Before\n\n{${TEAM}, select, missing {Nobody yet.} other {Thanks, {${TEAM}}.}}\n\nAfter`,
+      true,
+      true,
+    );
+    const summary = getByTestId('summary');
+
+    const branches = summary.querySelectorAll('[data-branch-summary]');
+    expect([...branches].map((branch) => branch.textContent)).toEqual([
+      'If not knownNobody yet.',
+      'Any other answerThanks, Deleted attribute.',
+    ]);
+    expect(summary).toHaveTextContent(/^Before.*After$/);
+  });
+
+  it('says that a branch with no content shows nothing, as the editor does', () => {
+    const { getByTestId } = renderSummary(
+      `Before\n\n{${TEAM}, select, missing {} other {Thanks.}}\n\nAfter`,
+      true,
+      true,
+    );
+    const branches = getByTestId('summary').querySelectorAll(
+      '[data-branch-summary]',
+    );
+    expect([...branches].map((branch) => branch.textContent)).toEqual([
+      'If not knownNothing is shown.',
+      'Any other answerThanks.',
+    ]);
+    // In the interface's language, and marked as no text of the protocol's.
+    const empty = branches[0]?.querySelector('[data-empty-version]');
+    expect(empty).toHaveClass('italic');
+  });
+
+  it('draws a branch that has words in the text it translates as waiting for its translation', () => {
+    const { getByTestId } = render(
+      <ProtocolLocalizationProvider localization={ENGLISH}>
+        <div data-testid="summary">
+          <DynamicMessageSummary
+            message={`{${TEAM}, select, missing {} other {}}`}
+            markdown
+            multiline
+            locale={LOCALE}
+            site={SITE}
+            source={`{${TEAM}, select, missing {} other {Thanks.}}`}
+            untranslatedVersion="Not translated yet."
+          />
+        </div>
+      </ProtocolLocalizationProvider>,
+    );
+    const branches = getByTestId('summary').querySelectorAll(
+      '[data-branch-summary]',
+    );
+    // Empty in the source too: nothing is shown, in any language.
+    expect([...branches].map((branch) => branch.textContent)).toEqual([
+      'If not knownNothing is shown.',
+      'Any other answerNot translated yet.',
+    ]);
+  });
+
+  it('shows the `#` of a number block’s version as the value it counts', () => {
+    const { getByTestId } = renderSummary(
+      `{${TEAM}, select, missing {None.} other {{${TEAM}, plural, one {# team} other {# teams}}}}`,
+      true,
+      true,
+    );
+    const summary = getByTestId('summary');
+
+    const branches = summary.querySelectorAll('[data-branch-summary]');
+    expect(branches).toHaveLength(3);
+    for (const branch of [...branches].slice(1)) {
+      expect(
+        branch.querySelector('data[data-variable-pill-size]'),
+      ).toBeTruthy();
+    }
+    expect(summary.textContent).not.toContain('#');
+    expect(summary.querySelector('h1')).toBeNull();
+  });
+});
+
+describe('DynamicMessageSummary of inline logic', () => {
+  it('draws it as the pill of its versions, separated by slashes, leaving out versions that show nothing', () => {
+    const { getByTestId } = renderSummary(
+      `Hello {${CONDITION}, select, true {**you**} other {{name, select, missing {} other {{name}}}}}!`,
+      true,
+    );
+    const summary = getByTestId('summary');
+    const pill = summary.querySelector('[data-inline-logic-summary]');
+    expect(pill).toHaveTextContent(/^you\/name$/);
+    expect(pill?.querySelector('strong')).toHaveTextContent('you');
+    // The nested inline logic is a pill of its own, inside the outer one.
+    expect(
+      pill?.querySelector('[data-inline-logic-summary] data[value="name"]'),
+    ).toBeInTheDocument();
+    expect(summary).toHaveTextContent(/^Hello you\/name!$/);
+    expect(summary.textContent).not.toMatch(/[\u{F0000}-\u{FFFFD}]/u);
+  });
+
+  it('lists each wording once, keeping versions that differ in bold or italic', () => {
+    const { getByTestId } = renderSummary(
+      `About you, {${CONDITION}, select, true {friend} other {{${CONDITION_2}, select, true {**friend**} other {friend }}}}`,
+      true,
+    );
+    const pill = getByTestId('summary').querySelector(
+      '[data-inline-logic-summary]',
+    );
+    expect(pill).toHaveTextContent(/^friend\/friend$/);
+    expect(pill?.querySelectorAll('strong')).toHaveLength(1);
+
+    const plain = renderSummary(
+      `Hi {${CONDITION}, select, false {there} other {there}}`,
+      false,
+    );
+    expect(
+      plain
+        .getAllByTestId('summary')[1]
+        ?.querySelector('[data-inline-logic-summary]'),
+    ).toHaveTextContent(/^there$/);
+  });
+
+  it('keeps each value, and the logic mark, on a line with the words beside it, as the editor does', () => {
+    for (const markdown of [true, false]) {
+      const { getAllByTestId, unmount } = renderSummary(
+        `Hi {${CONDITION}, select, true {Back to the study, {name} and welcome} other {Welcome to the study}}`,
+        markdown,
+      );
+      const pill = getAllByTestId('summary')[0]?.querySelector(
+        '[data-inline-logic-summary]',
+      );
+      // Nothing in the pill is kept from wrapping as a whole version.
+      expect(
+        pill?.querySelector('[data-inline-logic-version].whitespace-nowrap'),
+      ).toBeNull();
+      const runs = Array.from(
+        pill?.querySelectorAll('[data-inline-logic-together]') ?? [],
+      );
+      expect(runs.map((run) => run.textContent)).toEqual([
+        'Back',
+        'study, name and',
+      ]);
+      for (const run of runs) expect(run).toHaveClass('inline-block');
+      expect(runs[0]?.querySelector('svg')).not.toBeNull();
+      expect(runs[1]?.querySelector('data[value="name"]')).not.toBeNull();
+      unmount();
+    }
+  });
+
+  it('draws it in plain text too', () => {
+    const { getByTestId } = renderSummary(
+      `Hi {${CONDITION}, select, false {there} other {friend}}`,
+      false,
+    );
+    expect(
+      getByTestId('summary').querySelector('[data-inline-logic-summary]'),
+    ).toHaveTextContent(/^there\/friend$/);
   });
 });

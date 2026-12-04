@@ -8,6 +8,7 @@ import {
   type VariableValue,
 } from '@codaco/shared-consts';
 
+import { ENGLISH_FORMS } from '../../__tests__/englishForms.ts';
 import { generateNetwork } from '../../generateNetwork.ts';
 import type { EntityConstraints } from '../constraints/types.ts';
 
@@ -68,7 +69,6 @@ function rosterStage(count: number): Stage {
     id: 'stage-roster',
     type: 'NameGeneratorRoster',
     allAddedNotice: { en: 'There is nothing left to add from this list.' },
-    unnamedLabel: { en: 'Unnamed {count}' },
     label: 'Roster',
     subject: { entity: 'node', type: 'person' },
     prompts: [{ id: 'p1', text: 'Pick people' }],
@@ -89,6 +89,7 @@ function rowsOf(ages: number[], keyed: (index: number) => string): NcNode[] {
 
 function draw(seed: number, count: number, rows: NcNode[]): number[] {
   const { network } = generateNetwork({
+    ...ENGLISH_FORMS,
     seed,
     codebook,
     stages: [rosterStage(count)],

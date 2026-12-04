@@ -53,12 +53,6 @@ export const validationSectionMessages = defineMessages({
     description:
       'Heading of the nested section holding the rules an answer to one attribute has to satisfy. An attribute is one field the protocol records about a network member or about the participant.',
   },
-  sectionDescription: {
-    id: 'protocolBuilder.variableValidation.sectionDescription',
-    defaultMessage: 'Enable to add validation rules to the attribute.',
-    description:
-      'Description under the heading of the nested validation section, saying what switching it on does. Shown beside a switch, so it is written as an instruction about the switch.',
-  },
   rulesLabel: {
     id: 'protocolBuilder.variableValidation.rulesLabel',
     defaultMessage: 'Validation rules',
@@ -70,7 +64,67 @@ export const validationSectionMessages = defineMessages({
     defaultMessage:
       'Enable one or more validation rules to apply to this attribute.',
     description:
-      'Hint under the label of the control holding the validation rules, saying what the switches beneath it do.',
+      'Hint under the label of the control that contains the validation rules, saying what the checkboxes beneath it do.',
+  },
+  targetWouldContradict: {
+    id: 'protocolBuilder.variableValidation.targetWouldContradict',
+    defaultMessage:
+      'Comparing with this attribute would make the rules impossible to satisfy.',
+    description:
+      'Shown beside an attribute in the list of a comparison rule (such as "Greater than another attribute"), when choosing it would make the attribute’s rules contradict each other. "Attribute" is a codebook variable.',
+  },
+  earliestDateUnset: {
+    id: 'protocolBuilder.variableValidation.earliestDateUnset',
+    defaultMessage:
+      'Without an earliest date, the list of years that the participant chooses from starts in 1920.',
+    description:
+      'Guidance under the "Earliest date" rule of a date attribute collected by month or by year, saying where the participant’s list of years starts when no earliest date is set. 1920 is a year and is not translated.',
+  },
+  latestDateUnset: {
+    id: 'protocolBuilder.variableValidation.latestDateUnset',
+    defaultMessage:
+      'Without a latest date, the participant cannot choose a date after the date of the interview.',
+    description:
+      'Guidance under the "Latest date" rule of a date attribute collected by month or by year, saying that the participant cannot choose a date after the date of the interview when no latest date is set.',
+  },
+  patternRegexLabel: {
+    id: 'protocolBuilder.variableValidation.patternRegexLabel',
+    defaultMessage: 'Regular expression',
+    description:
+      'Label of the box in which the researcher writes the regular expression that a text answer must match, under the "Text pattern" validation rule.',
+  },
+  patternRegexHint: {
+    id: 'protocolBuilder.variableValidation.patternRegexHint',
+    defaultMessage:
+      'The answer must contain a match for this expression. To match the whole answer, start the expression with ^ and end it with $.',
+    description:
+      'Guidance under the regular expression of the "Text pattern" validation rule. ^ and $ are regular expression characters and are not translated.',
+  },
+  patternHintLabel: {
+    id: 'protocolBuilder.variableValidation.patternHintLabel',
+    defaultMessage: 'Hint',
+    description:
+      'Label of the field in which the researcher describes, for the participant, the answer that a text pattern rule expects.',
+  },
+  patternHintHint: {
+    id: 'protocolBuilder.variableValidation.patternHintHint',
+    defaultMessage:
+      'Describes the expected answer to the participant. It is shown with the other validation hints.',
+    description:
+      'Guidance under the hint of the "Text pattern" validation rule. Validation hints are shown under a question before the participant answers.',
+  },
+  patternErrorLabel: {
+    id: 'protocolBuilder.variableValidation.patternErrorLabel',
+    defaultMessage: 'Error message',
+    description:
+      'Label of the field in which the researcher writes the message that the participant sees when their answer does not match a text pattern rule.',
+  },
+  patternErrorHint: {
+    id: 'protocolBuilder.variableValidation.patternErrorHint',
+    defaultMessage:
+      'Shown to the participant when the answer does not match the expression.',
+    description:
+      'Guidance under the error message of the "Text pattern" validation rule.',
   },
 });
 
@@ -127,7 +181,7 @@ export const variableParametersMessages = defineMessages({
     id: 'protocolBuilder.codebookVariable.parametersLegend',
     defaultMessage: 'Control settings',
     description:
-      'Heading over the settings the input control an attribute is collected with takes — the bounds of a date, the words at each end of a sliding scale.',
+      'Heading over the settings of the input control that collects an attribute, such as the precision of a date or the words at each end of a sliding scale.',
   },
   parametersHint: {
     id: 'protocolBuilder.codebookVariable.parametersHint',

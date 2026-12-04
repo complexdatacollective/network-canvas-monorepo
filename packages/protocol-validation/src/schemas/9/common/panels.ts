@@ -4,24 +4,48 @@ import { assetReference } from '../asset-reference.ts';
 import { FilterSchema } from '../filters/index.ts';
 import { localizedString, nonBlankText } from '../localized-string.ts';
 import { protocolObjectId } from '../protocol-object-id.ts';
+import { ColumnMappingSchema } from './data-file-columns.ts';
 
-export const panelSchema = z.strictObject({
-  id: protocolObjectId('panel'),
-  title: localizedString(
-    nonBlankText(),
-    { format: 'plain', lines: 'single' },
-    {
-      dynamicValues: 'stageText',
-    },
-  ),
-  filter: FilterSchema.optional(),
-  // Either a manifest asset id or the sentinel naming the interview network
-  // itself. `ignoreValues` keeps the sentinel out of the asset usage index.
-  dataSource: z.union([
-    assetReference({ ignoreValues: ['existing'] }),
-    z.literal('existing'),
-  ]),
-});
+export const panelSchema = z
+  .strictObject({
+    id: protocolObjectId('panel'),
+    title: localizedString(
+      nonBlankText(),
+      { format: 'plain', lines: 'single' },
+      {
+        dynamicValues: 'stageText',
+      },
+    ),
+    filter: FilterSchema.optional(),
+    // Either a manifest asset id or the sentinel naming the interview network
+    // itself. `ignoreValues` keeps the sentinel out of the asset usage index.
+    dataSource: z.union([
+      assetReference({ ignoreValues: ['existing'] }),
+      z.literal('existing'),
+    ]),
+    // For a panel whose nodes come from a data file, and only for one: the
+    // columns that are stored on the nodes it adds, and the attribute of the
+    // stage's node type that each is stored in.
+    columnMapping: ColumnMappingSchema.optional(),
+  })
+  .superRefine((panel, ctx) => {
+    if (panel.dataSource === 'existing' && panel.columnMapping !== undefined) {
+      ctx.addIssue({
+        code: 'custom' as const,
+        message:
+          'This panel shows nodes from the interview network rather than from a data file, so it cannot have a column mapping.',
+        path: ['columnMapping'],
+      });
+    }
+    if (panel.dataSource !== 'existing' && panel.columnMapping === undefined) {
+      ctx.addIssue({
+        code: 'custom' as const,
+        message:
+          'This panel shows nodes from a data file, so it needs a column mapping, which says which attribute each column of the file is stored in.',
+        path: ['columnMapping'],
+      });
+    }
+  });
 
 export type Panel = z.infer<typeof panelSchema>;
 
@@ -49,7 +73,7 @@ export const panelsSchema = z
         ctx.addIssue({
           code: 'custom' as const,
           message:
-            'External-data panel filters cannot use edge rules; rules must target node attributes.',
+            'A panel that lists the rows of a data file cannot filter them by their edges. Use rules about node attributes.',
           path: [panelIndex, 'filter', 'rules', ruleIndex, 'type'],
         });
       });

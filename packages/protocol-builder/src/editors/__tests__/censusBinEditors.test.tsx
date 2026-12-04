@@ -342,7 +342,7 @@ const CASES: readonly EditorCase[] = [
       'Lógica de salto',
       'Guía para la persona entrevistadora',
     ],
-    ownedKeys: ['conditions', 'label', 'prompts', 'subject'],
+    ownedKeys: ['conditions', 'functions', 'label', 'prompts', 'subject'],
     wholeStage: {
       ...COMMON,
       label: { 'en-US': 'Full dyad census' },
@@ -379,7 +379,7 @@ const CASES: readonly EditorCase[] = [
       'Lógica de salto',
       'Guía para la persona entrevistadora',
     ],
-    ownedKeys: ['conditions', 'label', 'prompts', 'subject'],
+    ownedKeys: ['conditions', 'functions', 'label', 'prompts', 'subject'],
     wholeStage: {
       ...COMMON,
       label: { 'en-US': 'Full tie-strength census' },
@@ -415,7 +415,14 @@ const CASES: readonly EditorCase[] = [
       'Lógica de salto',
       'Guía para la persona entrevistadora',
     ],
-    ownedKeys: ['behaviours', 'conditions', 'label', 'prompts', 'subject'],
+    ownedKeys: [
+      'behaviours',
+      'conditions',
+      'functions',
+      'label',
+      'prompts',
+      'subject',
+    ],
     wholeStage: {
       ...COMMON,
       label: { 'en-US': 'Full one-to-many dyad census' },
@@ -466,7 +473,14 @@ const CASES: readonly EditorCase[] = [
       'Lógica de salto',
       'Guía para la persona entrevistadora',
     ],
-    ownedKeys: ['behaviours', 'conditions', 'label', 'prompts', 'subject'],
+    ownedKeys: [
+      'behaviours',
+      'conditions',
+      'functions',
+      'label',
+      'prompts',
+      'subject',
+    ],
     wholeStage: {
       ...COMMON,
       label: { 'en-US': 'Full ordinal bin' },
@@ -510,7 +524,14 @@ const CASES: readonly EditorCase[] = [
       'Lógica de salto',
       'Guía para la persona entrevistadora',
     ],
-    ownedKeys: ['behaviours', 'conditions', 'label', 'prompts', 'subject'],
+    ownedKeys: [
+      'behaviours',
+      'conditions',
+      'functions',
+      'label',
+      'prompts',
+      'subject',
+    ],
     wholeStage: {
       ...COMMON,
       label: { 'en-US': 'Full categorical bin' },
@@ -578,6 +599,7 @@ const CASES: readonly EditorCase[] = [
     ownedKeys: [
       'addNamePlaceholder',
       'conditions',
+      'functions',
       'label',
       'prompts',
       'quickAdd',
@@ -611,6 +633,7 @@ const CASES: readonly EditorCase[] = [
     sections: [
       'Node setup',
       'Roster source',
+      'Data file columns',
       'Prompt collection',
       'Roster panel',
       'Card display',
@@ -633,8 +656,10 @@ const CASES: readonly EditorCase[] = [
       'allAddedNotice',
       'behaviours',
       'cardOptions',
+      'columnMapping',
       'conditions',
       'dataSource',
+      'functions',
       'label',
       'maxNodesNotice',
       'minNodesNotice',
@@ -643,19 +668,22 @@ const CASES: readonly EditorCase[] = [
       'searchOptions',
       'sortOptions',
       'subject',
-      'unnamedLabel',
     ],
     wholeStage: {
       ...WITHOUT_FILTER,
       label: { 'en-US': 'Full roster name generator' },
       dataSource: 'roster_data',
+      columnMapping: [
+        { column: 'name', variable: personVariable('name') },
+        { column: 'age', variable: personVariable('age') },
+      ],
       panelTitle: { 'en-US': 'People you could add' },
       cardOptions: {
         additionalProperties: [
           {
             id: testId('card-property-1'),
             label: { 'en-US': 'Age' },
-            variable: 'age',
+            variable: personVariable('age'),
           },
         ],
       },
@@ -663,7 +691,7 @@ const CASES: readonly EditorCase[] = [
         sortOrder: [
           {
             id: testId('roster-sort-rule-1'),
-            property: 'age',
+            property: personVariable('age'),
             direction: 'desc',
           },
         ],
@@ -671,15 +699,17 @@ const CASES: readonly EditorCase[] = [
           {
             id: testId('sortable-property-1'),
             label: { 'en-US': 'Age' },
-            variable: 'age',
+            variable: personVariable('age'),
           },
         ],
       },
-      searchOptions: { fuzziness: 0.5, matchProperties: ['name', 'age'] },
+      searchOptions: {
+        fuzziness: 0.5,
+        matchProperties: [personVariable('name'), personVariable('age')],
+      },
       allAddedNotice: {
         'en-US': 'There is nothing left to add from this list.',
       },
-      unnamedLabel: { 'en-US': '{subject} {count}' },
       minNodesNotice: {
         'en-US':
           '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
@@ -753,7 +783,7 @@ describe('the census and bin editors written as section lists', () => {
       const harness = renderStageEditor({ stageId, registry: editor });
 
       await waitFor(() => expect(harness.ownedKeys()).toEqual([...ownedKeys]));
-      await harness.roundTrip({ unowned: [] });
+      await harness.roundTrip();
     },
   );
 });

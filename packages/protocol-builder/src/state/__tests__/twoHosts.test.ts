@@ -529,6 +529,7 @@ describe.each(hosts)('one contract, served $name', ({ serve }) => {
             color: 'node-color-seq-2',
             icon: 'add-a-person',
             shape: { default: 'circle' },
+            label: 'default',
             variables: {},
           }),
         },

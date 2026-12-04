@@ -9,7 +9,9 @@ import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import {
   asEntityAttributeReference,
   getLocaleMetadata,
+  type NodeDefinition,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -199,13 +201,13 @@ const walkPayload = (): InterviewPayload => ({
     codebook: {
       ego: { variables: {} },
       node: {
-        [PERSON]: {
+        [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
           icon: 'add-a-person',
           variables: { [NAME]: { name: 'Name', type: 'text' } },
-        },
+        }),
       },
       edge: {},
     },

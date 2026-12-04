@@ -1,7 +1,9 @@
 /**
  * How wide the floating Feedback button is, as a CSS custom property on the
- * document root. It sits in the bottom corner at the start edge, where the
- * action toolbar's controls would run under it at narrower widths.
+ * document root. From the tablet-landscape breakpoint up it sits in the
+ * bottom corner at the start edge, beside the action toolbar, whose controls
+ * would otherwise run under it. Below that breakpoint it sits above the
+ * toolbar, which then needs no room kept for it.
  */
 export const FLOATING_FEEDBACK_WIDTH_VARIABLE =
   '--architect-floating-feedback-width';

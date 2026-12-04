@@ -12,7 +12,10 @@ import type {
   Variable,
 } from '@codaco/protocol-validation';
 
-import { buildFieldValidationProps } from '../forms/buildFieldValidationProps';
+import {
+  buildFieldValidationProps,
+  type ResolveFieldText,
+} from '../forms/buildFieldValidationProps';
 import { resolveRenderedControl } from '../forms/resolveRenderedControl';
 import { getCodebook } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
@@ -242,13 +245,17 @@ function isRuleRecord(value: unknown): value is Record<string, unknown> {
  */
 export function validationPropsFor(
   field: ValidationSource,
+  resolveText: ResolveFieldText,
 ): Partial<ValidationPropsCatalogue> {
   const { validation } = field;
-  return buildFieldValidationProps({
-    type: field.type,
-    variable: field.variable,
-    ...(isRuleRecord(validation) ? { validation } : {}),
-  });
+  return buildFieldValidationProps(
+    {
+      type: field.type,
+      variable: field.variable,
+      ...(isRuleRecord(validation) ? { validation } : {}),
+    },
+    resolveText,
+  );
 }
 
 /**

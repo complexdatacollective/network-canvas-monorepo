@@ -759,3 +759,130 @@ export const TrailingRestOverflowing: TrailingRestStory = {
     );
   },
 };
+
+type CrowdedStory = StoryObj<
+  ComponentProps<typeof SegmentedToolbar> & { width: number }
+>;
+
+/**
+ * A toolbar whose room changes: Narrow and Widen set the width of the
+ * element that it is placed in.
+ */
+function RoomForPageActions({
+  width,
+  ...args
+}: ComponentProps<typeof SegmentedToolbar> & { width: number }) {
+  const [room, setRoom] = useState(width);
+
+  return (
+    <div className="flex flex-col items-end gap-4">
+      <div className="flex gap-2">
+        <Button size="sm" onClick={() => setRoom(380)}>
+          Narrow
+        </Button>
+        <Button size="sm" onClick={() => setRoom(width)}>
+          Widen
+        </Button>
+      </div>
+      <div className="flex justify-end" style={{ width: room }}>
+        <SegmentedToolbar {...args}>
+          <ToolbarButtonComponent
+            icon={<ArrowLeftToLine className="rtl:-scale-x-100" />}
+            collapsible
+            onClick={noop}
+          >
+            Return to Start Screen
+          </ToolbarButtonComponent>
+          <ToolbarSeparatorComponent />
+          <ToolbarButtonComponent
+            icon={<Printer />}
+            collapsible
+            badge={
+              <span className="bg-primary text-primary-contrast inline-flex min-w-6 items-center justify-center rounded-full px-1.5 text-xs leading-6 font-bold">
+                2
+              </span>
+            }
+            onClick={noop}
+          >
+            Print
+          </ToolbarButtonComponent>
+          <ToolbarSeparatorComponent />
+          <ToolbarButtonComponent
+            icon={<Download />}
+            color="success"
+            variant="default"
+            onClick={noop}
+          >
+            Download
+          </ToolbarButtonComponent>
+        </SegmentedToolbar>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Where the controls, drawn with their labels, do not fit, the collapsible
+ * controls are drawn as their icons alone (a badge stays beside its icon),
+ * so that every control is whole. Their labels stay their accessible names.
+ * Given room again, they are drawn with their labels.
+ */
+export const CollapsesWhenCrowded: CrowdedStory = {
+  args: { 'aria-label': 'Page actions', 'restAt': 'end', 'width': 640 },
+  render: (args) => <RoomForPageActions {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await document.fonts.ready;
+    const lane = canvas.getByRole('toolbar', { name: 'Page actions' });
+    const control = (name: string) =>
+      within(lane).getByRole('button', { name });
+    // Whether the label is drawn where it can be read: a label drawn as
+    // screen-reader text alone is in a box a single pixel wide.
+    const labelShown = (name: string) => {
+      const label = [control(name), ...control(name).querySelectorAll('*')]
+        .flatMap((element) => [...element.childNodes])
+        .find(
+          (node) =>
+            node.nodeType === Node.TEXT_NODE && node.textContent === name,
+        );
+      if (label?.parentElement == null) {
+        throw new Error(`No label "${name}".`);
+      }
+      return label.parentElement.getBoundingClientRect().width > 2;
+    };
+    const allWhole = () => {
+      const visible = lane.getBoundingClientRect();
+      return within(lane)
+        .getAllByRole('button')
+        .every((button) => {
+          const box = button.getBoundingClientRect();
+          return box.left >= visible.left - 1 && box.right <= visible.right + 1;
+        });
+    };
+
+    expect(labelShown('Return to Start Screen')).toBe(true);
+    expect(labelShown('Print')).toBe(true);
+    expect(allWhole()).toBe(true);
+    // A control keeps its element as it collapses, and with it focus and
+    // whatever it is the trigger of.
+    const print = control('Print');
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Narrow' }));
+    await waitFor(() => {
+      expect(labelShown('Return to Start Screen')).toBe(false);
+      expect(allWhole()).toBe(true);
+    });
+    // The badge is still drawn beside the icon; the control that cannot
+    // collapse keeps its label.
+    expect(control('Print')).toBe(print);
+    expect(within(control('Print')).getByText('2')).toBeVisible();
+    expect(labelShown('Download')).toBe(true);
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Widen' }));
+    await waitFor(() => {
+      expect(labelShown('Return to Start Screen')).toBe(true);
+      expect(labelShown('Print')).toBe(true);
+      expect(allWhole()).toBe(true);
+    });
+  },
+};

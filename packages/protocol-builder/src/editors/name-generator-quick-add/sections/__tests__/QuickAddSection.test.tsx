@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { selectIsFormDirty } from '@codaco/fresco-ui/form/store/formStoreProvider';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
@@ -335,7 +336,7 @@ describe('what a quick-add name generator records', () => {
     const field = await findPicker();
     harness.receiveCodebookUpdate({
       node: {
-        [PERSON]: {
+        [PERSON]: withDefaultNodeLabel({
           name: 'person',
           color: 'node-color-seq-1',
           icon: 'add-a-person',
@@ -352,7 +353,7 @@ describe('what a quick-add name generator records', () => {
               component: 'Text',
             },
           },
-        },
+        }),
       },
     });
 
@@ -378,7 +379,7 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
     });
 
     expect(
-      await screen.findByRole('switch', { name: 'Validation' }),
+      await screen.findByRole('checkbox', { name: 'Required answer' }),
     ).toBeInTheDocument();
     expect(
       screen.queryByText('This attribute can be left empty'),
@@ -390,32 +391,39 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
 
   /**
    * Quick add can only ever have chosen a text attribute, so the rules on
-   * offer are the schema's six for text, grouped as the codebook groups them.
+   * offer are the schema's for text, in one list, in the schema's order.
    */
-  it('offers every rule a text attribute can carry, in three groups', async () => {
+  it('offers every rule a text attribute can carry, in one list', async () => {
     renderStageEditor({
       stageId: 'name-generator-quick-add-1',
       sections: quickAdd,
     });
 
-    // `name` already carries `unique`, so the section mounts open.
-    await screen.findByRole('switch', { name: 'Validation' });
-    for (const rule of [
+    await screen.findByRole('checkbox', { name: 'Required answer' });
+    const rules = [
       'Required answer',
       'Minimum text length',
       'Maximum text length',
+      'Email address',
+      'Text pattern',
       'Unique value',
       'Different from another attribute',
       'Same as another attribute',
-    ]) {
-      expect(screen.getByRole('switch', { name: rule })).toBeInTheDocument();
+    ].map((rule) => screen.getByRole('checkbox', { name: rule }));
+    // In document order, each after the one before it.
+    for (const [index, rule] of rules.entries()) {
+      const next = rules[index + 1];
+      if (next === undefined) continue;
+      expect(
+        rule.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
     }
     for (const heading of [
       'Requirements',
       'Limits',
       'Compare to another attribute',
     ]) {
-      expect(screen.getByRole('group', { name: heading })).toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: heading })).toBeNull();
     }
   });
 
@@ -426,7 +434,7 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
     });
 
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required answer' }),
     );
     // Merged over the rules the attribute already had rather than replacing
     // them: the researcher added one rule, not a rule map.
@@ -439,7 +447,7 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
     expect(personValidation(harness, NAME)).toEqual({ unique: true });
 
     await harness.user.click(
-      screen.getByRole('switch', { name: 'Required answer' }),
+      screen.getByRole('checkbox', { name: 'Required answer' }),
     );
     await waitFor(() =>
       expect(editorValidation(harness, NAME)).toEqual({ unique: true }),
@@ -459,7 +467,7 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
     // Switching the rule on writes a length the attribute can satisfy, so the
     // map is never half-set by the act of switching it on.
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Minimum text length' }),
+      await screen.findByRole('checkbox', { name: 'Minimum text length' }),
     );
     await waitFor(() =>
       expect(editorValidation(harness, NAME)).toEqual({
@@ -476,7 +484,7 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
 
     expect(
       await screen.findByText(
-        'Enter a value for "Minimum text length", or switch the rule off.',
+        'Enter a value for "Minimum text length", or uncheck the rule.',
       ),
     ).toBeInTheDocument();
     // Nothing was kept for the empty box: a rule with no value stays on
@@ -496,30 +504,7 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
     );
   });
 
-  /**
-   * Architect clears the attribute's rules silently when the section is
-   * switched off, and its own end-to-end helper depends on that being one
-   * click (`e2e/pageobjects/editor-sections/quick-add.ts`).
-   */
-  it('clears every rule when the section is switched off, without asking', async () => {
-    const harness = renderStageEditor({
-      stageId: 'name-generator-quick-add-1',
-      sections: quickAdd,
-    });
-
-    await harness.user.click(
-      await screen.findByRole('switch', { name: 'Validation' }),
-    );
-
-    await waitFor(() =>
-      expect(
-        harness.editorCodebook().node?.[PERSON]?.variables?.[NAME],
-      ).not.toHaveProperty('validation'),
-    );
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-  });
-
-  it('mounts closed for an attribute carrying no rules', async () => {
+  it('draws every rule off for an attribute carrying no rules', async () => {
     renderStageEditor({
       stage: {
         id: 'quick-add-without-rules',
@@ -540,11 +525,11 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
     });
 
     expect(
-      await screen.findByRole('switch', { name: 'Validation' }),
-    ).toHaveAttribute('aria-checked', 'false');
+      await screen.findByRole('checkbox', { name: 'Required answer' }),
+    ).not.toBeChecked();
     expect(
-      screen.queryByRole('switch', { name: 'Required answer' }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('checkbox', { name: 'Unique value' }),
+    ).not.toBeChecked();
   });
 
   /**
@@ -560,7 +545,7 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
     });
 
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required answer' }),
     );
     expect(editorValidation(harness, NAME)).toEqual({
       unique: true,
@@ -591,7 +576,7 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
 
     expect(formIsDirty()).toBe(false);
     await first.user.click(
-      await screen.findByRole('switch', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required answer' }),
     );
     expect(formIsDirty()).toBe(true);
 
@@ -603,10 +588,10 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
       stageId: 'name-generator-quick-add-1',
       sections: quickAddWithDirtyFlag,
     });
-    await screen.findByRole('switch', { name: 'Required answer' });
+    await screen.findByRole('checkbox', { name: 'Required answer' });
     expect(editorValidation(second, NAME)).toEqual({ unique: true });
     expect(
-      screen.getByRole('switch', { name: 'Required answer' }),
+      screen.getByRole('checkbox', { name: 'Required answer' }),
     ).not.toBeChecked();
     expect(formIsDirty()).toBe(false);
   });
@@ -629,7 +614,7 @@ describe('the rules the quick-add attribute’s answers have to satisfy', () => 
     });
 
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required answer' }),
     );
     expect(editorValidation(harness, NAME)).toEqual({
       unique: true,

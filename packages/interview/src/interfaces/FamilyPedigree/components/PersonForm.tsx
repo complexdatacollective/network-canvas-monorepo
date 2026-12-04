@@ -27,7 +27,7 @@ import { optionLabelText } from '@codaco/fresco-ui/OptionLabel';
 import {
   PEDIGREE_SEX_ASSIGNED_AT_BIRTH,
   type CompleteFamilyPedigreeWording,
-  type FormField,
+  type TitlelessForm,
   type FramingId,
   type LocalizedString,
   type PedigreeParentKind,
@@ -38,11 +38,14 @@ import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   type NcNode,
+  readOwnProperty,
+  writeOwnProperty,
 } from '@codaco/shared-consts';
 
 import PassphraseEntry from '../../../components/PassphraseEntry';
 import type { LabelNode } from '../../../dynamicValues/FormDynamicValues';
 import QuestionFlow from '../../../forms/QuestionFlow';
+import { useFormDocument } from '../../../forms/useFormDocument';
 import useProtocolForm from '../../../forms/useProtocolForm';
 import { useStageSelector } from '../../../hooks/useStageSelector';
 import { useResolveLocalizedString } from '../../../localization/ProtocolLocalizationProvider';
@@ -53,7 +56,6 @@ import {
   validationPropsFor,
 } from '../../../selectors/forms';
 import { getCodebookVariablesForSubjectType } from '../../../selectors/protocol';
-import { readOwnProperty, writeOwnProperty } from '../../../utils/ownProperty';
 import { interfaceMessages } from '../../messages';
 import { RELATIVES_NOT_RECORDED } from '../completeness';
 import { formatOwnedLabel, parentTermFrom } from '../kinship';
@@ -291,7 +293,8 @@ type PersonFormProps = {
   /** The codebook's labels for the answers about sex assigned at birth and
    * the kinds of parent. */
   optionLabels: OwnedOptionLabels;
-  formFields: FormField[];
+  /** The researcher's form, asked after the built-in questions, if any. */
+  form: TitlelessForm | undefined;
   /** The stage's record of who holds a label it saved as their name, by
    * person id. Labels are given afresh, so a typed name may repeat one. */
   generatedLabels: Readonly<Record<string, string>>;
@@ -374,7 +377,7 @@ export default function PersonForm({
   framing,
   genderIdentityOptions,
   optionLabels,
-  formFields,
+  form,
   generatedLabels,
   decryptedNames,
   displayName,
@@ -412,8 +415,53 @@ export default function PersonForm({
     config.nameAttribute,
   );
   const { required: _required, ...nameValidationProps } = nameValidation
-    ? validationPropsFor(nameValidation)
+    ? validationPropsFor(nameValidation, (sentence) => resolve(sentence).text)
     : {};
+
+  // The researcher's fields that the form asks in the language shown. A field
+  // that only another language's document places is neither shown nor saved.
+  const { fields: formFields } = useFormDocument(form);
+
+  const initialResearcherValues = useMemo(() => {
+    if (!person) return undefined;
+    const values: Record<string, FieldValue> = {};
+    for (const field of formFields) {
+      const value = readOwnProperty(person.attributes, field.variable);
+      if (value !== null && value !== undefined) {
+        writeOwnProperty(values, field.variable, value);
+      }
+    }
+    return values;
+  }, [person, formFields]);
+
+  // The name, gender identity and sex questions come before the
+  // researcher's fields, whose text can show their answers as given.
+  const builtInVariables = useMemo(
+    () => [
+      ...(asksName ? [config.nameAttribute] : []),
+      ...(config.genderIdentity ? [config.genderIdentity.attribute] : []),
+      config.sexAssignedAtBirthAttribute,
+    ],
+    [
+      asksName,
+      config.nameAttribute,
+      config.genderIdentity,
+      config.sexAssignedAtBirthAttribute,
+    ],
+  );
+
+  const { formContent, toAttributePatch, passphraseNeeded, formVariables } =
+    useProtocolForm({
+      form,
+      subject: { entity: 'node', type: config.personType },
+      initialValues: initialResearcherValues,
+      currentEntityId: person?.id,
+      unavailableVariables: mode.kind === 'edit' ? mode.unavailable : undefined,
+      precedingVariables: builtInVariables,
+      labelNode,
+      isParticipant: isEgo,
+    });
+
   const baseValidationContext = useStageSelector(getValidationContext);
   const personId = person?.id;
   const nameValidationContext = useMemo<ValidationContext | undefined>(() => {
@@ -447,6 +495,9 @@ export default function PersonForm({
         }),
       },
       stageSubject,
+      // A rule naming one of the researcher's questions compares only with
+      // the answer on the form: a question that logic hides has none.
+      formVariables,
       ...(personId !== undefined ? { currentEntityId: personId } : {}),
     };
   }, [
@@ -455,47 +506,8 @@ export default function PersonForm({
     generatedLabels,
     decryptedNames,
     config.nameAttribute,
+    formVariables,
   ]);
-
-  const initialResearcherValues = useMemo(() => {
-    if (!person) return undefined;
-    const values: Record<string, FieldValue> = {};
-    for (const field of formFields) {
-      const value = readOwnProperty(person.attributes, field.variable);
-      if (value !== null && value !== undefined) {
-        writeOwnProperty(values, field.variable, value);
-      }
-    }
-    return values;
-  }, [person, formFields]);
-
-  // The name, gender identity and sex questions come before the
-  // researcher's fields, whose text can show their answers as given.
-  const builtInVariables = useMemo(
-    () => [
-      ...(asksName ? [config.nameAttribute] : []),
-      ...(config.genderIdentity ? [config.genderIdentity.attribute] : []),
-      config.sexAssignedAtBirthAttribute,
-    ],
-    [
-      asksName,
-      config.nameAttribute,
-      config.genderIdentity,
-      config.sexAssignedAtBirthAttribute,
-    ],
-  );
-
-  const { fieldComponents, toAttributePatch, passphraseNeeded } =
-    useProtocolForm({
-      fields: formFields,
-      subject: { entity: 'node', type: config.personType },
-      initialValues: initialResearcherValues,
-      currentEntityId: person?.id,
-      unavailableVariables: mode.kind === 'edit' ? mode.unavailable : undefined,
-      precedingVariables: builtInVariables,
-      labelNode,
-      isParticipant: isEgo,
-    });
 
   const handleSubmit: FormSubmitHandler = (values) => {
     const set: PersonDetails = readOwnDetails(values, config);
@@ -565,7 +577,7 @@ export default function PersonForm({
           fieldErrors: {
             [ROLE.sharedParents]: [
               text(wording.sharedParentsNotSibling, {
-                isYou: mode.anchor.isEgo ? 'true' : 'false',
+                isYou: mode.anchor.isEgo,
                 name: displayName(mode.anchor.id),
                 chosen: contentFormat.formatList(
                   request.sharedParentIds.map((id) =>
@@ -791,7 +803,7 @@ export default function PersonForm({
           {formFields.length > 0 && (
             <section data-question-step className="flex flex-col">
               <PassphraseEntry needed={passphraseNeeded} />
-              {fieldComponents}
+              {formContent}
             </section>
           )}
         </QuestionFlow>
@@ -891,7 +903,7 @@ function RelativesQuestions({
   const intl = useAppIntl();
   const { piped } = usePedigreeWords();
   const values = {
-    isYou: person.isEgo ? 'true' : 'false',
+    isYou: person.isEgo,
     name: displayName(person.id),
   };
   const options = [
@@ -1293,7 +1305,7 @@ function TwinFields({
         nameMode="opaque"
         label={showPiped(
           piped(wording.twinsLabel, {
-            isYou: isYou(person.id) ? 'true' : 'false',
+            isYou: isYou(person.id),
             name: displayName(person.id),
           }),
         )}
@@ -1642,8 +1654,7 @@ function ExistingRelationshipFields({
     return null;
   }
 
-  const isYou = (personId: string) =>
-    family.byId.get(personId)?.isEgo ? 'true' : 'false';
+  const isYou = (personId: string) => family.byId.get(personId)?.isEgo === true;
 
   return (
     <section className="flex flex-col">
@@ -1657,7 +1668,7 @@ function ExistingRelationshipFields({
             nameMode="opaque"
             label={showPiped(
               piped(wording.stillTogetherLabel, {
-                named: 'true',
+                named: true,
                 personIsYou: isYou(person.id),
                 partnerIsYou: isYou(partnerId),
                 partner: displayName(partnerId),
@@ -1805,8 +1816,8 @@ function ParentLinkFields({
    * parents, or a surrogate who carried one of their twins, recorded as
    * having carried `childId`. */
   anotherCarrier: { carrierId: string; childId: string } | undefined;
-  personIsYou: string;
-  parentIsYou: string;
+  personIsYou: boolean;
+  parentIsYou: boolean;
   parentName: string;
   personName: string;
 }) {
@@ -2397,9 +2408,9 @@ function PartnershipCurrentField({
       name={name}
       label={showPiped(
         piped(wording.stillTogetherLabel, {
-          named: 'true',
-          personIsYou: 'false',
-          partnerIsYou: partnerIsYou ? 'true' : 'false',
+          named: true,
+          personIsYou: false,
+          partnerIsYou: partnerIsYou,
           partner,
         }),
       )}
@@ -2595,7 +2606,7 @@ function ParentFields({
     joinReasons(reasonContext, siblingReasons),
     takenOver.length > 0
       ? piped(wording.standInPlaceTaken, {
-          anchorIsYou: anchor.isEgo ? 'true' : 'false',
+          anchorIsYou: anchor.isEgo,
           anchor: displayName(anchor.id),
           count: takenOver.length,
           names: takenOver.map(displayName),
@@ -2671,7 +2682,7 @@ function ParentFields({
     <Field
       component={RadioGroupField}
       name={ROLE.carriedPregnancyUnavailable}
-      label={text(wording.parentCarriedLabel, { named: 'false' })}
+      label={text(wording.parentCarriedLabel, { named: false })}
       options={carriedOptions(intl, carriedYesReason?.text)}
       hint={showPiped(carriedYesReason)}
       initialValue="no"
@@ -2686,15 +2697,14 @@ function ParentFields({
       label={showPiped(
         anchorCarrierFixed
           ? piped(wording.carriedSiblingsPregnancyLabel, {
-              single: siblingsWithoutCarrier.length === 1 ? 'true' : 'false',
+              single: siblingsWithoutCarrier.length === 1,
               count: siblingsWithoutCarrier.length,
               isYou:
-                onlySibling !== undefined && family.byId.get(onlySibling)?.isEgo
-                  ? 'true'
-                  : 'false',
+                onlySibling !== undefined &&
+                family.byId.get(onlySibling)?.isEgo === true,
               name: onlySibling === undefined ? '' : displayName(onlySibling),
             })
-          : piped(wording.parentCarriedLabel, { named: 'false' }),
+          : piped(wording.parentCarriedLabel, { named: false }),
       )}
       hint={showPiped(carriedChange)}
       {...carriedAnswer}
@@ -2711,8 +2721,8 @@ function ParentFields({
         name={aboutPerson(ROLE.replacedParentKind, givingWay)}
         label={showPiped(
           piped(wording.parentLinkKindLabel, {
-            parentIsYou: family.byId.get(givingWay)?.isEgo ? 'true' : 'false',
-            personIsYou: anchor.isEgo ? 'true' : 'false',
+            parentIsYou: family.byId.get(givingWay)?.isEgo === true,
+            personIsYou: anchor.isEgo,
             parent: displayName(givingWay),
             child: displayName(anchor.id),
           }),
@@ -2915,7 +2925,7 @@ function ChildFields({
 
   // The kinds of child are named as the participant's own when the anchor
   // is the participant.
-  const isYou = anchor.isEgo ? 'true' : 'false';
+  const isYou = anchor.isEgo;
   // Why an answer is unavailable, naming it.
   const childKindReasons = [
     anchor.sexAssignedAtBirth !== undefined &&
@@ -2935,7 +2945,7 @@ function ChildFields({
         {
           value: 'both',
           label: text(wording.biologicalParentBoth, {
-            firstIsYou: anchor.isEgo ? 'true' : 'false',
+            firstIsYou: anchor.isEgo,
             first: displayName(anchor.id),
             second: displayName(otherPartner),
           }),
@@ -2992,7 +3002,7 @@ function ChildFields({
               value: 'both',
               label: showPiped(
                 piped(wording.biologicalParentBoth, {
-                  firstIsYou: anchor.isEgo ? 'true' : 'false',
+                  firstIsYou: anchor.isEgo,
                   first: displayName(anchor.id),
                   second: displayName(otherPartner),
                 }),
@@ -3013,9 +3023,8 @@ function ChildFields({
           name={otherBiologicalField}
           label={showPiped(
             piped(wording.otherParentBiologicalLabel, {
-              otherIsYou: family.byId.get(raisedWithOtherParent)?.isEgo
-                ? 'true'
-                : 'false',
+              otherIsYou:
+                family.byId.get(raisedWithOtherParent)?.isEgo === true,
               other: displayName(raisedWithOtherParent),
             }),
           )}
@@ -3085,7 +3094,7 @@ function SiblingFields({
   const donors = anchorParentsOf('donor');
   const surrogates = anchorParentsOf('surrogate');
   const args = {
-    isYou: anchor.isEgo ? 'true' : 'false',
+    isYou: anchor.isEgo,
     name: displayName(anchor.id),
   };
   const parentLabel = (id: string) =>
@@ -3366,7 +3375,7 @@ function SiblingFields({
         label={showPiped(
           piped(wording.sharedDonorsLabel, {
             ...args,
-            hasSurrogate: surrogates.length > 0 ? 'true' : 'false',
+            hasSurrogate: surrogates.length > 0,
           }),
         )}
         options={[...donors, ...surrogates].map((id) => ({
@@ -3443,7 +3452,7 @@ function SiblingFields({
         options={SIBLING_KINDS.map((value) => ({
           value,
           // The kinds are named as the parents' children, never yours.
-          label: text(childKindWording(wording, value), { isYou: 'false' }),
+          label: text(childKindWording(wording, value), { isYou: false }),
           disabled: value === 'biological' && biologicalUnavailable,
         }))}
         required

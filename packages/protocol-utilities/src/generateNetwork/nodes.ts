@@ -4,6 +4,7 @@ import type { AdditionalAttributes, Stage } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
+  isUnanswered,
   type NcNode,
   type VariableValue,
 } from '@codaco/shared-consts';
@@ -12,6 +13,7 @@ import type { VariableEntry } from '../types.ts';
 import {
   claimFixedValues,
   definedAttributesOf,
+  drawAnswers,
   generateAttributesForEntity,
   releaseRosterValues,
   reserveRosterValues,
@@ -25,9 +27,9 @@ import {
 } from './constraints/generateEntityAttributes.ts';
 import {
   declaresNodeCollection,
-  nodeVariablesWrittenOnCreation,
-  withRuleTiedVariables,
+  nodeVariablesDrawnOnCreation,
 } from './constraints/stageWrites.ts';
+import { textFormatRuleBroken } from './constraints/textFormat.ts';
 import {
   COMPARATOR_DIRECTION,
   COMPARISON_RULES,
@@ -439,10 +441,10 @@ function rowCanBeDrawn(
  * value two nodes hold, on every seed.
  *
  * One carrier per value however many rows carry it, and however many stages
- * offer them — the rows share the group's single `unique` slot, so the second
- * row offering a value the network already holds is passed over — but that is
- * `analyseFeasibility`'s to apply, since the slot is a whole equality group's
- * rather than one variable's.
+ * offer them — a row's value is claimed in each `unique` slot of its group, so
+ * the second row offering a value the network already holds is passed over —
+ * but that is `analyseFeasibility`'s to apply, since the slots are a whole
+ * equality group's rather than one variable's.
  */
 export function countRosterCarriedValues(
   stages: Stage[],
@@ -588,19 +590,6 @@ export type BrokenFixedRule = {
 type FixedVariableValue = VariableValue | null;
 
 /**
- * Whether the interview would read a value as no answer at all. Mirrors the
- * runtime's `required` validator: a null, a blank string, a `NaN` number and an
- * empty selection are each what an untouched field holds.
- */
-function isUnanswered(value: FixedVariableValue): boolean {
-  if (value === null) return true;
-  if (typeof value === 'string') return value.trim().length === 0;
-  if (typeof value === 'number') return Number.isNaN(value);
-  if (Array.isArray(value)) return value.length === 0;
-  return false;
-}
-
-/**
  * Whether an option list offers a value.
  *
  * A categorical answer is the set of options ticked, so it is judged member by
@@ -667,6 +656,8 @@ function ownRuleBroken(
     if (minLength !== undefined && value !== '' && value.length < minLength) {
       return 'minLength';
     }
+    const formatBroken = textFormatRuleBroken(value, constraints);
+    if (formatBroken !== undefined) return formatBroken;
   }
 
   if (Array.isArray(value)) {
@@ -1000,6 +991,26 @@ export function createNodesForStage(
   existingNodeCount: number,
   stageNodeCount: number,
   roster: RosterDraw,
+  /**
+   * Settles each new node's attributes before the node is built, given the
+   * node's id, the values that the node was given rather than drawn, the nodes that this
+   * call built before it (not yet in the network), and `draw`, which draws
+   * the variables it is given, except those that the node was given, with
+   * the rules that compare them with another variable reading `answers`, and
+   * the rules of `shown`, the answers that the form shows: a name generator's
+   * form answers the fields that its logic shows (`formAnswers.ts`).
+   */
+  settleAttributes?: (
+    owner: string,
+    attributes: Record<string, VariableValue>,
+    fixed: Readonly<Record<string, VariableValue>>,
+    earlier: readonly NcNode[],
+    draw: (
+      variables: ReadonlySet<string>,
+      answers: Readonly<Record<string, VariableValue>>,
+      shown: ReadonlySet<string>,
+    ) => ReadonlySet<string>,
+  ) => void,
 ): NcNode[] {
   const nodeType = getSubjectType(stage.subject, 'node');
   if (nodeType === undefined) return [];
@@ -1048,10 +1059,7 @@ export function createNodesForStage(
   // surface) keeps the conservative whole-type fallback because its rows decide
   // which values arrive.
   const stageWrites = declaresNodeCollection(stage, prompt)
-    ? withRuleTiedVariables(
-        nodeTypeDef.variables,
-        nodeVariablesWrittenOnCreation(stage, prompt),
-      )
+    ? nodeVariablesDrawnOnCreation(stage, prompt)
     : new Set(variableIds);
   const constraints: EntityConstraints =
     ctx.entityConstraints.node.get(nodeType) ?? new Map();
@@ -1143,7 +1151,10 @@ export function createNodesForStage(
     if (roster.used.has(row[entityPrimaryKeyProperty])) return false;
 
     const fixed = fixedValuesFor(row);
-    return rosterRowIsDrawable(ctx, scope, fixed) && rulesAllow(row, fixed);
+    return (
+      rosterRowIsDrawable(ctx, scope, fixed, row[entityPrimaryKeyProperty]) &&
+      rulesAllow(row, fixed)
+    );
   };
 
   for (let i = 0; i < count; i++) {
@@ -1181,18 +1192,44 @@ export function createNodesForStage(
     // after would leave a `sameAs`, `differentFrom` or comparator spanning a
     // fixed and a drawn variable broken on the finished node.
     const hasFixed = Object.keys(fixed).length > 0;
-    const generated = generateAttributesForEntity(ctx, scope, nodeIndex, {
-      existing: definedFixed,
-      only: new Set(
-        variableIds.filter((id) => stageWrites.has(id) && !(id in fixed)),
-      ),
-    });
+    const generated = generateAttributesForEntity(
+      ctx,
+      scope,
+      nodeIndex,
+      primaryKey,
+      {
+        existing: definedFixed,
+        only: new Set(
+          variableIds.filter((id) => stageWrites.has(id) && !(id in fixed)),
+        ),
+      },
+    );
 
     const attrs: Record<string, VariableValue> = {
       ...generated,
       ...definedFixed,
     };
-    if (hasFixed) claimFixedValues(ctx, scope, definedFixed);
+    if (hasFixed) claimFixedValues(ctx, scope, definedFixed, primaryKey);
+    settleAttributes?.(
+      primaryKey,
+      attrs,
+      definedFixed,
+      newNodes,
+      (variables, answers, shown) => {
+        const only = new Set(
+          variableIds.filter((id) => variables.has(id) && !(id in fixed)),
+        );
+        if (only.size === 0) return new Set();
+        return drawAnswers(ctx, scope, nodeIndex, primaryKey, attrs, {
+          existing: answers,
+          only,
+          // The person is given the values that the node was given with the
+          // form's answers, as when it was created, so their rules apply.
+          checked: new Set([...shown, ...Object.keys(definedFixed)]),
+          answers: new Set([...shown].filter((id) => !(id in fixed))),
+        });
+      },
+    );
 
     const node: NcNode = {
       [entityPrimaryKeyProperty]: primaryKey,

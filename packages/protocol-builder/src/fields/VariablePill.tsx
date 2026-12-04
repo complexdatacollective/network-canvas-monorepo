@@ -1,0 +1,598 @@
+import type { ReactNode } from 'react';
+
+import { cva, cx } from '@codaco/fresco-ui/utils/cva';
+import type { VariableType } from '@codaco/protocol-validation';
+
+import { isVariableType } from '../rules/operators.ts';
+
+/**
+ * One attribute, drawn as its name beside the colour and mark of the kind of
+ * value it holds.
+ *
+ * The one pill for an attribute everywhere the builder shows one: the
+ * attribute pickers, the corner of a form's field block, rule summaries,
+ * Architect's codebook, and inline in researcher text, where it stands for the
+ * value the interview shows. The kind decides what can be asked about an
+ * attribute and what a rule can compare it against, so a list of three dozen
+ * attributes is unreadable without it.
+ *
+ * Two renderers share one class builder: `VariablePill` for React, and
+ * `variablePillSpec` for ProseMirror, whose inline node draws a DOM
+ * specification rather than a React tree (fresco-ui's editor takes the
+ * specification from its consumer, because the mapping from a kind of value
+ * to a colour and a mark is protocol vocabulary that fresco-ui does not know).
+ *
+ * The mark is decorative. Where the pill renders inside a `role="option"`, the
+ * row's accessible name has to be the attribute's own name, so the kind is
+ * said in words by whoever renders the pill (the picker describes each row
+ * with it), or, where nothing else says it, by `describeKind`.
+ */
+export type VariablePillKind = VariableType | 'dynamic' | 'function';
+
+/**
+ * `inline` sits in a line of text and keeps its baseline; `sm` is for a field
+ * block's corner and rule summaries; `md` for the pickers; `lg` for
+ * Architect's codebook and printable summary.
+ */
+export type VariablePillSize = 'inline' | 'sm' | 'md' | 'lg';
+
+export type VariablePillProps = Readonly<{
+  /**
+   * What the pill shows: the attribute's name (never translated), a dynamic
+   * attribute's values ("their / her / his", see `dynamicAttributePillName`),
+   * a function with its parameters ("First letters (nickname, 1)"), or the name
+   * of an interview value such as "Interview ID".
+   */
+  name: string;
+  /**
+   * The kind of value. Absent for a row that stands for something other than
+   * an attribute (a create sentinel, "Choose an attribute"), which takes the
+   * neutral charcoal accent and a question mark, neither of which claims a
+   * kind.
+   */
+  kind?: VariablePillKind;
+  /**
+   * Whether the codebook no longer describes this attribute. A reference that
+   * still names one has to be read back (the researcher cannot repair what the
+   * editor will not show), so the pill is drawn in the destructive accent:
+   * not knowing the kind and the attribute being gone are different facts,
+   * and only the second is something to fix.
+   */
+  missing?: boolean;
+  /** Defaults to `lg`. */
+  size?: VariablePillSize;
+  /**
+   * A dashed outline with no fill, for a field block whose attribute has not
+   * been chosen yet.
+   */
+  dashed?: boolean;
+  /**
+   * Adds a visually hidden statement of the kind, in English, for screen
+   * readers, where nothing else says it (an inline pill in text). Leave it off
+   * where the pill names a list row: that row's name has to be the attribute's
+   * own name.
+   */
+  describeKind?: boolean;
+  /**
+   * The language of the name, for a name in the interface's own words (an
+   * interview value such as "Today’s date", or a contextual attribute of
+   * wording that Network Canvas supplies). Absent for a name someone wrote, such as an
+   * attribute's, which has no language the editor knows.
+   */
+  lang?: string;
+  /** The direction of the name; by default, its own (`auto`). */
+  dir?: 'ltr' | 'rtl' | 'auto';
+  className?: string;
+}>;
+
+/**
+ * The mark of a function: Lucide's "square-function" (ISC licence), drawn in
+ * white, as the other marks are. Written here as a data URL, so that the pill
+ * needs no file of its own for it.
+ */
+const FUNCTION_ICON_URL = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 17c2 0 2.8-1 2.8-2.8V10c0-2 1-3.3 3.2-3"/><path d="M9 11.2h5.7"/></svg>',
+)}`;
+
+/**
+ * Where each mark is served from.
+ *
+ * `new URL(specifier, import.meta.url)` rather than an `import` of the file,
+ * because this package's source is compiled inside each consumer's own
+ * program: an `import` of a `.svg` needs an ambient module declaration that
+ * the consumer's TypeScript program would have to supply, while this form is
+ * a plain string expression that every bundler in the workspace rewrites.
+ */
+const ICON_URLS = {
+  boolean: new URL('./icons/boolean-variable.svg', import.meta.url).href,
+  categorical: new URL('./icons/categorical-variable.svg', import.meta.url)
+    .href,
+  datetime: new URL('./icons/date-variable.svg', import.meta.url).href,
+  layout: new URL('./icons/layout-variable.svg', import.meta.url).href,
+  location: new URL('./icons/location-variable.svg', import.meta.url).href,
+  number: new URL('./icons/number-variable.svg', import.meta.url).href,
+  ordinal: new URL('./icons/ordinal-variable.svg', import.meta.url).href,
+  scalar: new URL('./icons/scalar-variable.svg', import.meta.url).href,
+  text: new URL('./icons/text-variable.svg', import.meta.url).href,
+  dynamic: new URL('./icons/dynamic-variable.svg', import.meta.url).href,
+  function: FUNCTION_ICON_URL,
+} as const satisfies Record<VariablePillKind, string>;
+
+const DEFAULT_ICON_URL = new URL(
+  './icons/default-variable.svg',
+  import.meta.url,
+).href;
+
+/**
+ * The accent of each kind, set once as a custom property on the root and read
+ * by both the ring around the pill and the panel behind its mark. Written as
+ * whole class strings so that the stylesheet contains every one of them.
+ */
+const ACCENT_CLASSES = {
+  boolean: '[--variable-pill-accent:oklch(var(--neon-carrot))]',
+  categorical: '[--variable-pill-accent:oklch(var(--mustard))]',
+  datetime: '[--variable-pill-accent:oklch(var(--tomato))]',
+  layout: '[--variable-pill-accent:oklch(var(--purple-pizazz))]',
+  location: '[--variable-pill-accent:oklch(var(--slate-blue--dark))]',
+  number: '[--variable-pill-accent:oklch(var(--paradise-pink))]',
+  ordinal: '[--variable-pill-accent:oklch(var(--sea-green))]',
+  scalar: '[--variable-pill-accent:oklch(var(--kiwi))]',
+  text: '[--variable-pill-accent:oklch(var(--cerulean-blue))]',
+  dynamic: '[--variable-pill-accent:oklch(var(--navy-taupe))]',
+  function: '[--variable-pill-accent:oklch(var(--sea-serpent))]',
+} as const satisfies Record<VariablePillKind, string>;
+
+const NEUTRAL_ACCENT_CLASS = '[--variable-pill-accent:oklch(var(--charcoal))]';
+const MISSING_ACCENT_CLASS = '[--variable-pill-accent:var(--destructive)]';
+
+/**
+ * The kind of a stored type, for a caller that holds the type as a plain
+ * string (Architect's codebook): one of the protocol's types, or nothing.
+ */
+export const variablePillKindOf = (
+  type: string | undefined,
+): VariableType | undefined => (isVariableType(type) ? type : undefined);
+
+/**
+ * English names of the kinds, for screen-reader text, which stays English in
+ * every language. Written out rather than read from the codebook editor's
+ * message descriptors: an app build compiles a descriptor's `defaultMessage`
+ * to an AST, so reading it there yields no string. The attribute types match
+ * the English of `codebook/variableTypeLabels.ts`.
+ */
+const ENGLISH_KIND_NAMES = {
+  text: 'Text',
+  number: 'Number',
+  boolean: 'Boolean',
+  ordinal: 'Ordinal',
+  categorical: 'Categorical',
+  scalar: 'Scalar',
+  datetime: 'Date',
+  layout: 'Layout',
+  location: 'Location',
+  dynamic: 'Dynamic',
+  function: 'Function',
+} as const satisfies Record<VariablePillKind, string>;
+
+/** The English name of a kind, for screen-reader text. */
+export const variableKindEnglishName = (kind: VariablePillKind): string =>
+  ENGLISH_KIND_NAMES[kind];
+
+/**
+ * The kind of value a pill stands for, said in English for a screen reader
+ * after its name: what `describeKind` adds to the name that the pill already
+ * shows. Undefined for a pill that claims no kind.
+ */
+const variablePillKindDescription = ({
+  kind,
+  missing = false,
+}: Pick<VariablePillProps, 'kind' | 'missing'>): string | undefined => {
+  if (missing && kind === 'function') {
+    return '(function whose parameters are no longer in the protocol)';
+  }
+  if (missing) return '(attribute is no longer in the codebook)';
+  if (kind === undefined) return undefined;
+  if (kind === 'dynamic') return '(dynamic attribute)';
+  if (kind === 'function') return '(function)';
+  return `(attribute type: ${ENGLISH_KIND_NAMES[kind]})`;
+};
+
+/**
+ * The pill said in words, in English, for a screen reader: its name and its
+ * kind, for a caller that labels the pill itself (a rule summary).
+ */
+export const variablePillDescription = ({
+  name,
+  kind,
+  missing = false,
+}: Pick<VariablePillProps, 'name' | 'kind' | 'missing'>): string => {
+  const described = variablePillKindDescription({ kind, missing });
+  return described === undefined ? name : `${name} ${described}`;
+};
+
+type VariablePillClassNames = Readonly<{
+  root: string;
+  /** The surface behind the mark and the name. */
+  body: string;
+  mark: string;
+  icon: string;
+  name: string;
+}>;
+
+/**
+ * The classes of every part of the pill: the one source for the React pill,
+ * the ProseMirror specification, and Architect's editable pill, which draws a
+ * button and a name editor with the same parts.
+ */
+export const variablePillClassNames = ({
+  kind,
+  missing = false,
+  size = 'lg',
+  dashed = false,
+  className,
+  fill = false,
+}: Pick<
+  VariablePillProps,
+  'kind' | 'missing' | 'size' | 'dashed' | 'className'
+> & {
+  /** The name slot takes the whole width (Architect's name editor). */
+  fill?: boolean;
+}): VariablePillClassNames => {
+  const inline = size === 'inline';
+  let accent: string = NEUTRAL_ACCENT_CLASS;
+  if (missing) accent = MISSING_ACCENT_CLASS;
+  else if (kind !== undefined) accent = ACCENT_CLASSES[kind];
+
+  return {
+    root: cx(
+      // `variable-pill` is the marker class that same-area cascades and the
+      // end-to-end suite key on. `w-max` gives WebKit an explicit
+      // max-content basis; `w-fit` collapsed to the ellipsis width in Safari.
+      'variable-pill font-monospace inline-flex w-max max-w-full min-w-0 flex-nowrap rounded-full font-normal whitespace-nowrap',
+      accent,
+      dashed
+        ? 'border-2 border-dashed border-current/30'
+        : 'bg-(--variable-pill-accent)',
+      !dashed && !inline && 'effect-shadow-sm',
+      size === 'lg' && 'h-12 p-0.5 text-base',
+      size === 'md' && 'h-9 p-0.5 text-base',
+      size === 'sm' && 'h-6.5 p-px align-middle text-sm',
+      // In a line of text: no height of its own, line-height 1 and the
+      // baseline of its name, so the line it sits in keeps its height.
+      inline && 'items-baseline p-px align-baseline text-[0.86em] leading-none',
+      // Inside another pill's line (a value chosen for a function's
+      // parameter, or a function given as one), whose height is its name's
+      // alone: the padding of the root and of the name is taken back by
+      // margins as large, so the pill takes no more height than its name and
+      // the outer pill keeps the height of a pill without one.
+      inline && 'in-[.variable-pill]:-my-[calc(1px+0.12em)]',
+      // A thin edge of the surface colour around a pill in a line of text:
+      // unseen on the surfaces where text usually sits, it keeps the pill's
+      // accent ring and mark apart from a coloured background of the same
+      // colour (a text attribute's blue on an info Alert).
+      inline && !dashed && 'ring-surface ring-1',
+      className,
+    ),
+    body: cx(
+      'min-w-0 overflow-hidden rounded-[inherit]',
+      dashed ? 'text-current/70 italic' : 'text-text bg-surface',
+      inline ? 'inline-flex items-baseline' : 'grid h-full items-center',
+      size === 'lg' && 'grid-cols-[3rem_minmax(0,auto)]',
+      size === 'md' && 'grid-cols-[2.25rem_minmax(0,auto)]',
+      size === 'sm' && 'grid-cols-[1.5rem_minmax(0,auto)]',
+      fill && 'w-full grid-cols-[3rem_minmax(0,1fr)]',
+    ),
+    mark: cx(
+      'flex items-center justify-center self-stretch',
+      dashed
+        ? 'not-italic'
+        : 'border-e border-white/25 bg-(--variable-pill-accent)',
+      inline && 'inline-flex w-[1.6em] shrink-0',
+    ),
+    icon: cx(
+      'block opacity-80',
+      size === 'lg' && 'w-5',
+      size === 'md' && 'w-4',
+      size === 'sm' && 'w-3',
+      inline && 'size-[0.85em]',
+    ),
+    name: cx(
+      // A name that someone wrote reads in its own direction (`dir="auto"`),
+      // on the interface's side of the pill (`text-match-parent`).
+      'text-match-parent m-0 min-w-0 overflow-hidden break-keep text-ellipsis whitespace-nowrap',
+      size === 'lg' && 'px-6',
+      size === 'md' && 'px-4',
+      size === 'sm' && 'px-2.5',
+      inline && 'px-[0.5em] py-[0.12em]',
+    ),
+  };
+};
+
+const iconUrlFor = (kind: VariablePillKind | undefined) =>
+  kind === undefined ? DEFAULT_ICON_URL : ICON_URLS[kind];
+
+/** The mark of a dashed pill: braces, in the text colour. */
+const DASHED_MARK = '{ }';
+
+/** What the root says about itself to tests and the end-to-end suite. */
+const rootAttributes = ({
+  name,
+  kind,
+  missing,
+  size,
+}: Pick<VariablePillProps, 'name' | 'kind' | 'missing' | 'size'>) => ({
+  'value': name,
+  // The pill's own statement of the kind of value that it stands for: an
+  // accent is not something a test can assert on without asserting a colour.
+  ...(kind === undefined ? {} : { 'data-attribute-type': kind }),
+  ...(missing === true ? { 'data-attribute-missing': '' } : {}),
+  'data-variable-pill-size': size ?? 'lg',
+});
+
+/**
+ * The pill's mark and surface, with `children` in the name's place: for a
+ * caller that draws the root itself (Architect's editable pill, whose root is
+ * a button and whose name editor is an input inside the pill).
+ */
+export function VariablePillBody({
+  kind,
+  missing,
+  size,
+  dashed = false,
+  fill,
+  children,
+}: Pick<VariablePillProps, 'kind' | 'missing' | 'size' | 'dashed'> &
+  Readonly<{ fill?: boolean; children: ReactNode }>) {
+  const classes = variablePillClassNames({
+    kind,
+    missing,
+    size,
+    dashed,
+    fill,
+  });
+  return (
+    <span className={classes.body}>
+      <span aria-hidden className={classes.mark}>
+        {dashed ? (
+          DASHED_MARK
+        ) : (
+          <img className={classes.icon} src={iconUrlFor(kind)} alt="" />
+        )}
+      </span>
+      {children}
+    </span>
+  );
+}
+
+/** One attribute, drawn with React. */
+export function VariablePill(props: VariablePillProps) {
+  const { name, describeKind = false, lang, dir = 'auto' } = props;
+  const classes = variablePillClassNames(props);
+  const kindDescription = describeKind
+    ? variablePillKindDescription(props)
+    : undefined;
+  return (
+    <data className={classes.root} {...rootAttributes(props)}>
+      <VariablePillBody {...props}>
+        {/* oxlint-disable-next-line direction/typed-text-matches-parent -- the name class from `variablePillClassNames` contains `text-match-parent` */}
+        <span dir={dir} lang={lang} className={classes.name}>
+          {name}
+        </span>
+      </VariablePillBody>
+      {kindDescription !== undefined && (
+        <span className="sr-only" lang="en">
+          {` ${kindDescription}`}
+        </span>
+      )}
+    </data>
+  );
+}
+
+type DomAttributes = Readonly<Record<string, string>>;
+/** An element whose children are text or attribute-only elements. */
+type DomElement = readonly [
+  tag: string,
+  attributes: DomAttributes,
+  ...children: (string | readonly [tag: string, attributes: DomAttributes])[],
+];
+
+/**
+ * A ProseMirror DOM specification (a tag, its attributes, and its children),
+ * as deep as the pill is. Structurally a `DOMOutputSpec`, written out here so
+ * that this package does not depend on ProseMirror for a type.
+ */
+type VariablePillDomSpec = readonly [
+  tag: string,
+  attributes: DomAttributes,
+  ...children: (
+    | DomElement
+    | readonly [tag: string, attributes: DomAttributes, ...DomElement[]]
+  )[],
+];
+
+/**
+ * The same pill as `VariablePill`, as a DOM specification for the rich text
+ * editor's inline value node. The same element tree, classes and attributes.
+ */
+export const variablePillSpec = (
+  props: VariablePillProps,
+): VariablePillDomSpec => {
+  const {
+    name,
+    kind,
+    dashed = false,
+    describeKind = false,
+    lang,
+    dir = 'auto',
+  } = props;
+  const classes = variablePillClassNames(props);
+  const kindDescription = describeKind
+    ? variablePillKindDescription(props)
+    : undefined;
+  const mark: DomElement = [
+    'span',
+    { 'aria-hidden': 'true', 'class': classes.mark },
+    dashed
+      ? DASHED_MARK
+      : ['img', { class: classes.icon, src: iconUrlFor(kind), alt: '' }],
+  ];
+  const nameElement: DomElement = [
+    'span',
+    {
+      dir,
+      ...(lang !== undefined && { lang }),
+      class: classes.name,
+    },
+    name,
+  ];
+  const body = ['span', { class: classes.body }, mark, nameElement] as const;
+  return [
+    'data',
+    { class: classes.root, ...rootAttributes(props) },
+    body,
+    ...(kindDescription === undefined
+      ? []
+      : [
+          [
+            'span',
+            { class: 'sr-only', lang: 'en' },
+            ` ${kindDescription}`,
+          ] satisfies DomElement,
+        ]),
+  ];
+};
+
+/**
+ * A pill whose name the rich text editor draws itself, as a DOM
+ * specification with a content hole (`0`) in the name's place: a function's
+ * pill, whose name contains the slots of its parameters. The name is not
+ * cut short, and the focus ring of a slot shows outside it.
+ */
+type VariablePillFrameSpec = readonly [
+  tag: string,
+  attributes: DomAttributes,
+  body: readonly [
+    tag: string,
+    attributes: DomAttributes,
+    mark: DomElement,
+    name: readonly [tag: string, attributes: DomAttributes, hole: 0],
+  ],
+];
+
+export const variablePillFrameSpec = (
+  props: Omit<VariablePillProps, 'name' | 'dashed'>,
+): VariablePillFrameSpec => {
+  const { kind } = props;
+  const classes = variablePillClassNames(props);
+  return [
+    'data',
+    { class: classes.root, ...rootAttributes({ ...props, name: '' }) },
+    [
+      'span',
+      { class: cx(classes.body, 'overflow-visible') },
+      [
+        'span',
+        { 'aria-hidden': 'true', 'class': classes.mark },
+        ['img', { class: classes.icon, src: iconUrlFor(kind), alt: '' }],
+      ],
+      ['span', { class: cx(classes.name, 'overflow-visible') }, 0],
+    ],
+  ];
+};
+
+/**
+ * `sm` sits in a line of `text-sm` (the attribute picker's create row, the
+ * group headings of the input control list); `lg` stands beside a name and a
+ * one-line description (the type step of a new attribute). The icon is 0.6 of
+ * the square at both sizes.
+ */
+type VariableKindMarkSize = 'sm' | 'lg';
+
+const kindMarkVariants = cva({
+  base: 'inline-flex shrink-0 items-center justify-center rounded-sm bg-(--variable-pill-accent)',
+  variants: {
+    size: {
+      sm: 'size-5',
+      lg: 'size-8',
+    },
+  },
+  defaultVariants: { size: 'sm' },
+});
+
+const kindMarkIconVariants = cva({
+  base: 'opacity-80',
+  variants: {
+    size: {
+      sm: 'w-3',
+      lg: 'w-5',
+    },
+  },
+  defaultVariants: { size: 'sm' },
+});
+
+/**
+ * The accent square with a kind's mark, where a whole pill would be too much:
+ * the attribute picker's create row names the type that a new attribute will
+ * have with it, and the type step of a new attribute marks each type with it.
+ * Decorative: whoever renders it says the kind in words.
+ */
+export function VariableKindMark({
+  kind,
+  size = 'sm',
+  className,
+}: Readonly<{
+  kind: VariablePillKind;
+  /** Defaults to `sm`. */
+  size?: VariableKindMarkSize;
+  className?: string;
+}>) {
+  return (
+    <span
+      aria-hidden
+      data-variable-kind-mark={kind}
+      data-size={size}
+      className={cx(
+        kindMarkVariants({ size }),
+        ACCENT_CLASSES[kind],
+        className,
+      )}
+    >
+      <img
+        className={kindMarkIconVariants({ size })}
+        src={ICON_URLS[kind]}
+        alt=""
+      />
+    </span>
+  );
+}
+
+/** How many characters of a dynamic attribute's values a pill shows. */
+const DYNAMIC_NAME_LIMIT = 30;
+
+/**
+ * What a dynamic attribute's pill shows: its distinct wordings, in branch
+ * order, joined by " / " ("their / her / his"), ending in an ellipsis after
+ * about 30 characters. Counted in graphemes, so an accented letter or an
+ * emoji is never cut in half.
+ */
+export const dynamicAttributePillName = (
+  wordings: readonly string[],
+  locale?: string,
+): string => {
+  const distinct = [
+    ...new Set(
+      wordings.map((wording) => wording.trim()).filter((w) => w !== ''),
+    ),
+  ];
+  const joined = distinct.join(' / ');
+  const graphemes = [
+    ...new Intl.Segmenter(locale, { granularity: 'grapheme' }).segment(joined),
+  ].map((part) => part.segment);
+  if (graphemes.length <= DYNAMIC_NAME_LIMIT) return joined;
+  // Cut where it falls, without a separator left hanging before the ellipsis.
+  const cut = graphemes
+    .slice(0, DYNAMIC_NAME_LIMIT)
+    .join('')
+    .replace(/[\s/]+$/u, '');
+  return `${cut}…`;
+};

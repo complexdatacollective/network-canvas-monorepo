@@ -13,6 +13,8 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -174,12 +176,12 @@ const personVariables = {
   [NODE_NAME_VAR]: nodeNameVariable,
 };
 
-const personType = {
+const personType = withDefaultNodeLabel({
   name: 'Person',
   color: 'node-color-seq-1',
   shape: { default: 'circle' as const },
   variables: personVariables,
-};
+});
 
 const codebook = {
   node: { [NODE_TYPE]: personType },
@@ -434,6 +436,34 @@ describe('NetworkComposer inspector — node', () => {
         nodes.find((n) => n[entityPrimaryKeyProperty] === NODE_A_ID),
       ).toBeUndefined();
     });
+  });
+
+  it('titles the drawer with the person’s label, as their node shows it', async () => {
+    const store = makeStore(false, stage, {
+      ...codebook,
+      node: {
+        [NODE_TYPE]: {
+          ...personType,
+          // A Label of the type's own, which shows the full name.
+          label: {
+            en: `{${dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'node',
+              variableId: NODE_NAME_VAR,
+            })}}`,
+          },
+        },
+      },
+    });
+    renderInterface(store);
+
+    const nodeA = await screen.findByRole('button', { name: 'Alice Smith' });
+    act(() => {
+      tapNode(nodeA);
+    });
+    await screen.findByTestId('inspector-panel');
+
+    expect(drawerRenders.at(-1)?.title).toBe('Alice Smith');
   });
 
   it('keeps showing the person while the drawer slides away', async () => {

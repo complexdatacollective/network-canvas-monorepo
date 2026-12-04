@@ -1,3 +1,4 @@
+import { attributesLabelMayShow } from '@codaco/network-query';
 import type { StructuralCodebook } from '@codaco/protocol-validation';
 import type { VariableValue } from '@codaco/shared-consts';
 
@@ -6,7 +7,6 @@ import type { GenerationContext } from '../context.ts';
 import { addSteps } from './dateWindow.ts';
 import {
   type ComparatorEdge,
-  KEY_SEPARATOR,
   resolveGenerationOrder,
 } from './dependencyOrder.ts';
 import {
@@ -23,6 +23,7 @@ import {
   steppedNumericBound,
   tighten,
 } from './groupConstraints.ts';
+import { presentConstraints, tiedVariables } from './presence.ts';
 import {
   type SolvableComponent,
   solvableComponents,
@@ -283,7 +284,7 @@ function reserveExclusionHeadroom(
 /** A group's shared value, from whichever member already carries one. */
 function groupValue(
   memberIds: readonly string[],
-  resolved: Record<string, VariableValue>,
+  resolved: Readonly<Record<string, VariableValue>>,
 ): VariableValue | undefined {
   for (const id of memberIds) {
     const value = resolved[id];
@@ -557,14 +558,10 @@ function soleValue(
 
   const { minValue, maxValue } = constraints;
   if (minValue === undefined || maxValue === undefined) return undefined;
-  if (entry.type === 'scalar') {
-    return minValue === maxValue ? minValue : undefined;
-  }
-  if (entry.type !== 'number') return undefined;
-
-  // Numbers are drawn whole wherever the range holds a whole value.
-  const floor = Math.ceil(minValue);
-  return floor === Math.floor(maxValue) ? floor : undefined;
+  if (entry.type !== 'scalar' && entry.type !== 'number') return undefined;
+  // A number is drawn on the grid (`numberDraw`): a range leaves it one value
+  // only where its two bounds meet.
+  return minValue === maxValue ? minValue : undefined;
 }
 
 /**
@@ -617,33 +614,45 @@ function forbiddenKeys(
 }
 
 /**
- * The registry slot a group's `unique` values are issued from. Built from the
- * sorted member ids rather than the group's representative, whose identity
- * depends on the order the codebook's keys happen to be in.
+ * The `unique` variables of one group, each of which claims the group's value
+ * in a slot of its own: `unique` is a rule of the variable that declares it,
+ * so its values must differ from that variable's values on other entities,
+ * and a variable that `sameAs` holds equal to it is not held to them. A group
+ * that the draw gives one value gives it to each of these.
  */
-function slotOf(memberIds: readonly string[]): string {
-  return memberIds.toSorted().join(KEY_SEPARATOR);
+function uniqueMembers(
+  variables: EntityConstraints,
+  memberIds: readonly string[],
+): string[] {
+  return memberIds.filter(
+    (id) => variables.get(id)?.constraints.unique === true,
+  );
 }
 
 /**
- * The members of every group the registry issues values for, keyed by the slot
- * they are issued from. Callers that put a value on an entity without drawing
- * it — a roster row, a prompt's `additionalAttributes` — need this to say which
- * slot that value belongs to.
+ * For each variable, the `unique` variables that `sameAs` can hold equal to
+ * it (`slots`), itself included when it declares `unique`, and every variable
+ * of its group (`group`). A value that an entity is given rather than drawn (a
+ * roster row's, a prompt's `additionalAttributes`) is checked against, and
+ * held back in, each of those slots, because a draw of any of them alongside
+ * it takes that value. Callers pass the rules that the interview checks at
+ * some point (`checkedConstraints`), which feasibility reads too: a value is
+ * held in the slot of a variable only where the two are present on one entity
+ * when the rule that joins them is checked.
  */
-export function uniqueSlotMembers(
+export function uniqueSlotsHeldEqual(
   entity: EntityConstraints,
-): Map<string, string[]> {
-  const { membersOf } = resolveGenerationOrder(entity);
-  const groups = intersectGroupConstraints(entity, membersOf);
-  const slots = new Map<string, string[]>();
+): Map<string, { slots: string[]; group: string[] }> {
+  const { membersOf, groupOf } = resolveGenerationOrder(entity);
+  const held = new Map<string, { slots: string[]; group: string[] }>();
 
-  for (const [group, memberIds] of membersOf) {
-    if (groups.get(group)?.constraints.unique !== true) continue;
-    slots.set(slotOf(memberIds), memberIds);
+  for (const id of entity.keys()) {
+    const group = membersOf.get(groupOf.get(id) ?? id) ?? [id];
+    const slots = uniqueMembers(entity, group);
+    if (slots.length > 0) held.set(id, { slots, group });
   }
 
-  return slots;
+  return held;
 }
 
 /**
@@ -769,23 +778,113 @@ export function completionCheckFor(
  * `existing` supplies values the entity already holds, which comparison and
  * `differentFrom` rules read but which are not re-emitted. `only` narrows what
  * is generated to a subset of the entity's variables.
+ *
+ * A draw narrowed by `only` applies only the rules between the variables that
+ * are present: those it draws and those that `existing` gives a value
+ * (`presentConstraints`). The rules that a value in `existing` declares
+ * apply only when it is `checked` (every one of them, unless the caller says
+ * otherwise): a form checks the rules of the fields that it shows, and of no
+ * other answer that the entity holds. An answer of `answers`, the answers
+ * that the form shows and the participant can change, that a rule ties to a
+ * drawn variable is drawn again with it, as a participant changes the answers
+ * that the rule compares, and is emitted. The variables that a later stage
+ * may write on the entity (`ctx.writtenLater`) and that a rule ties to the
+ * draw are drawn with it, by the rules that they declare, because the
+ * interview checks those rules against the values drawn now when it asks
+ * them: the values drawn now should leave them a value. Their values are
+ * claimed like the others, so the entities drawn after this one leave them
+ * room too, and the later stage's draw replaces those claims
+ * (`UniqueRegistry`), but they are not emitted. This is a preference, never
+ * a refusal: whether a later stage asks a variable can depend on answers that
+ * do not exist yet. Where no value meets the rules of the draw with the
+ * variables to come, the draw gives back the values that it claimed and draws
+ * the present variables alone, as if no stage came after it. A later stage
+ * that asks a variable that no value can then meet is refused when it draws
+ * that variable.
+ *
+ * `owner` names the entity (its node, edge or ego id), whose claims in the
+ * `unique` slots its draws replace (`UniqueRegistry`). Without one, the draw
+ * is for a new entity that holds no claim yet.
  */
 export function generateEntityAttributes(
-  entity: EntityConstraints,
+  declared: EntityConstraints,
   ctx: GenerationContext,
   scope: EntityScopeRef,
   index: number,
-  options?: {
-    existing?: Record<string, VariableValue>;
-    only?: Set<string>;
-    /** Text variables that represent person labels even when not named `name`. */
-    preferRealisticNameVariables?: ReadonlySet<string>;
-  },
+  options?: EntityDrawOptions,
 ): Record<string, VariableValue> {
-  const { order, membersOf, groupOf } = resolveGenerationOrder(entity);
-  const only = options?.only;
+  return drawEntityAttributes(declared, ctx, scope, index, options).values;
+}
+
+type EntityDrawOptions = Readonly<{
+  existing?: Readonly<Record<string, VariableValue>>;
+  only?: Set<string>;
+  checked?: ReadonlySet<string>;
+  answers?: ReadonlySet<string>;
+  owner?: string;
+}>;
+
+/**
+ * `generateEntityAttributes`, with the answers that the draw leaves blank
+ * (`blank`): those that it emits without a value although `existing` gives
+ * them one. No value meets their rules alongside the others (a text whose
+ * patterns no value matches, say), so the participant leaves them blank, and
+ * the caller removes the values that they held.
+ */
+export function drawEntityAttributes(
+  declared: EntityConstraints,
+  ctx: GenerationContext,
+  scope: EntityScopeRef,
+  index: number,
+  options?: EntityDrawOptions,
+): { values: Record<string, VariableValue>; blank: ReadonlySet<string> } {
+  const owner = options?.owner ?? newOwner();
+  const ahead = presentDraw(declared, options, ctx.writtenLater?.(scope));
+  if (!ahead.lookahead) {
+    return drawPresent(ahead, ctx, scope, index, options, owner);
+  }
+
+  // The variables to come steer the values drawn now, and never make the draw
+  // fail: whether a later stage asks them can depend on answers that do not
+  // exist yet. Where the draw with them finds no value, it gives back what it
+  // claimed, and the present variables are drawn alone.
+  const restore = ctx.uniqueRegistry.checkpoint(
+    scopeKey(scope),
+    uniqueMembers(declared, [...declared.keys()]),
+    owner,
+  );
+  try {
+    return drawPresent(ahead, ctx, scope, index, options, owner);
+  } catch (error) {
+    if (!(error instanceof SyntheticDataConstraintError)) throw error;
+    restore();
+    return drawPresent(
+      presentDraw(declared, options, undefined),
+      ctx,
+      scope,
+      index,
+      options,
+      owner,
+    );
+  }
+}
+
+/** One draw of `drawEntityAttributes`, by the rules that `presentDraw` reads. */
+function drawPresent(
+  { entity, only, drawn }: PresentDraw,
+  ctx: GenerationContext,
+  scope: EntityScopeRef,
+  index: number,
+  options: EntityDrawOptions | undefined,
+  owner: string,
+): { values: Record<string, VariableValue>; blank: ReadonlySet<string> } {
   const existing = options?.existing;
+  const { order, membersOf, groupOf } = resolveGenerationOrder(entity);
+  // A value that the entity holds for a variable being drawn again is about to
+  // be replaced, so no rule reads it: a rule that compared it would bound the
+  // new values by one that the entity no longer holds.
   const resolved: Record<string, VariableValue> = { ...existing };
+  for (const id of drawn ?? []) delete resolved[id];
   const produced: Record<string, VariableValue> = {};
 
   const edges = groupComparatorEdges(entity, groupOf);
@@ -794,22 +893,34 @@ export function generateEntityAttributes(
   // Every group's rules are settled before any group is drawn: propagation
   // reads the bounds on both sides of each comparator, and the headroom
   // reserved in one group is read from the group drawn against it.
+  const intersected = intersectGroupConstraints(entity, membersOf);
   const { groups: propagated } = propagateComparatorBounds(
-    intersectGroupConstraints(entity, membersOf),
+    intersected,
     order,
     edges,
   );
+  // A number that the entity holds and the draw does not change bounds the
+  // groups that a comparator chain joins to it, however far along the chain
+  // they are drawn, so it is propagated as a range of one value.
+  const drawnBounds =
+    drawn === undefined
+      ? propagated
+      : propagateComparatorBounds(
+          withHeldNumbers(intersected, membersOf, drawn, resolved),
+          order,
+          edges,
+        ).groups;
   const plan: Plan = {
     variables: entity,
     membersOf,
     edges,
     groups: reserveExclusionHeadroom(
       order,
-      propagated,
+      drawnBounds,
       edges,
-      exclusionCounts(propagated, excluded),
+      exclusionCounts(drawnBounds, excluded),
     ),
-    propagated,
+    propagated: drawnBounds,
     excluded,
   };
 
@@ -827,16 +938,18 @@ export function generateEntityAttributes(
     scope,
     index,
     resolved,
-    only,
+    drawn,
+    emitted: only,
     existing,
-    preferRealisticNameVariables: options?.preferRealisticNameVariables,
+    owner,
+    realisticNames: realisticNameVariables(ctx.codebook, scope, entity),
   };
   const solved = new Map<string, VariableValue>();
   const attempted = new Set<SolvableComponent>();
 
   for (const group of order) {
     const memberIds = membersOf.get(group) ?? [group];
-    if (only && !memberIds.some((id) => only.has(id))) continue;
+    if (drawn && !memberIds.some((id) => drawn.has(id))) continue;
 
     const variable = plan.groups.get(group);
     if (variable === undefined) continue;
@@ -862,6 +975,13 @@ export function generateEntityAttributes(
       }
     }
 
+    // A group of variables to come only is given the value that the solve of
+    // its component chose with every rule in sight. The greedy draw settles
+    // one group at a time, in dependency order, where such a group can come
+    // before the answers that it bounds and leave them no value, so it leaves
+    // the group to the bounds that propagation gives them.
+    if (!emitsGroup(memberIds, state) && !solved.has(group)) continue;
+
     const value = drawGroup(
       plan,
       group,
@@ -878,8 +998,89 @@ export function generateEntityAttributes(
     }
   }
 
-  return produced;
+  const blank = new Set<string>();
+  for (const id of only ?? []) {
+    const held = existing?.[id];
+    if (entity.has(id) && !(id in produced) && held !== undefined) {
+      blank.add(id);
+    }
+  }
+  return { values: produced, blank };
 }
+
+/**
+ * `groups` with each group that the draw does not change and that holds a
+ * number in `resolved` narrowed to that number.
+ */
+function withHeldNumbers(
+  groups: Map<string, ConstrainedVariable>,
+  membersOf: Map<string, string[]>,
+  drawn: ReadonlySet<string>,
+  resolved: Readonly<Record<string, VariableValue>>,
+): Map<string, ConstrainedVariable> {
+  const pinned = new Map(groups);
+  for (const [group, variable] of groups) {
+    const memberIds = membersOf.get(group) ?? [group];
+    if (memberIds.some((id) => drawn.has(id))) continue;
+    const held = groupValue(memberIds, resolved);
+    if (typeof held !== 'number' || !isNumeric(variable)) continue;
+    pinned.set(group, {
+      ...variable,
+      constraints: { ...variable.constraints, minValue: held, maxValue: held },
+    });
+  }
+  return pinned;
+}
+
+/**
+ * What a draw narrowed to `only` reads (`presentConstraints`), what it emits
+ * and what it draws. It emits `only`, and every answer of `answers` that a
+ * rule ties to one of them, through the answers it adds: a participant who
+ * changes one answer changes the answers that the form compares with it as
+ * well, so each of them is drawn again rather than held at a value that the
+ * changed answer no longer meets. It draws those, and every variable to come
+ * (`toCome`) that a rule ties to one of them, through the variables to come
+ * it adds, so that the values that it emits leave each of them a value. A
+ * draw that is not narrowed reads every rule.
+ */
+function presentDraw(
+  declared: EntityConstraints,
+  options: EntityDrawOptions | undefined,
+  later: readonly ReadonlySet<string>[] | undefined,
+): PresentDraw {
+  const only = options?.only;
+  if (only === undefined) {
+    return { entity: declared, only, drawn: only, lookahead: false };
+  }
+
+  const held = new Set<string>();
+  for (const [id, value] of Object.entries(options?.existing ?? {})) {
+    if (!only.has(id) && value !== undefined && value !== null) held.add(id);
+  }
+  const { constraints: entity, toCome } = presentConstraints(declared, {
+    drawn: only,
+    held,
+    checked: options?.checked ?? held,
+    ...(later === undefined ? {} : { later }),
+  });
+
+  const redrawn = new Set(
+    [...(options?.answers ?? [])].filter((id) => held.has(id)),
+  );
+  const emitted =
+    redrawn.size === 0 ? only : tiedVariables(entity, only, redrawn);
+  const drawn =
+    toCome.size === 0 ? emitted : tiedVariables(entity, emitted, toCome);
+  return { entity, only: emitted, drawn, lookahead: toCome.size > 0 };
+}
+
+type PresentDraw = Readonly<{
+  entity: EntityConstraints;
+  only: ReadonlySet<string> | undefined;
+  drawn: ReadonlySet<string> | undefined;
+  /** Whether the rules read any variable to come (`toCome`). */
+  lookahead: boolean;
+}>;
 
 /**
  * Component analysis memoised by the entity-type descriptor it derives from.
@@ -913,8 +1114,8 @@ function componentsFor(
  * Groups the entity keeps values for enter as pins; groups outside the run
  * with nothing held are dropped along with their constraints, which is what
  * the greedy path does with a rule whose counterpart never resolves. Free
- * groups' domains lose whatever a unique registry has already issued — their
- * own previous values are given back first, so a redraw may keep them — and
+ * groups' domains lose whatever a unique registry has issued another entity —
+ * the entity's own values stay open to it, so a redraw may keep them — and
  * are searched in a seeded shuffle: the run stays reproducible for a seed
  * while entities land on different assignments.
  *
@@ -925,8 +1126,9 @@ function solveTractableComponent(
   tractable: TractableComponent,
   plan: Plan,
   ctx: GenerationContext,
-  { scope, resolved, only, existing }: DrawState,
+  state: DrawState,
 ): Map<string, VariableValue> | undefined {
+  const { scope, resolved, drawn, existing, owner } = state;
   const registry = scopeKey(scope);
   const pins = new Map<string, VariableValue>();
   const exclude = new Set<string>();
@@ -935,7 +1137,7 @@ function solveTractableComponent(
   for (const group of tractable.groups) {
     const memberIds = plan.membersOf.get(group) ?? [group];
 
-    if (only && !memberIds.some((id) => only.has(id))) {
+    if (drawn && !memberIds.some((id) => drawn.has(id))) {
       const held = groupValue(memberIds, resolved);
       // A null counterpart never binds a comparator, and no drawn value can
       // collide with it, so dropping the group mirrors ignoring the rule.
@@ -944,9 +1146,9 @@ function solveTractableComponent(
       continue;
     }
 
-    if (only && existing) {
+    if (drawn && existing) {
       const keeper = memberIds.find(
-        (id) => !only.has(id) && existing[id] !== undefined,
+        (id) => !drawn.has(id) && existing[id] !== undefined,
       );
       if (keeper !== undefined) {
         const held = existing[keeper];
@@ -961,31 +1163,21 @@ function solveTractableComponent(
 
   if (free.length === 0) return undefined;
 
-  const uniqueSlots = new Map<string, string>();
+  const uniqueSlots = new Map<string, string[]>();
   for (const group of free) {
-    if (plan.groups.get(group)?.constraints.unique !== true) continue;
-    uniqueSlots.set(group, slotOf(plan.membersOf.get(group) ?? [group]));
+    const slots = uniqueMembers(
+      plan.variables,
+      plan.membersOf.get(group) ?? [group],
+    );
+    if (slots.length > 0) uniqueSlots.set(group, slots);
   }
 
-  // Two unique slots inside one component cannot be allocated safely one
+  // Two unique groups inside one component cannot be allocated safely one
   // entity at a time: whichever pairing this entity takes can strand a later
   // one, and cross-entity allocation is deliberately not modelled here. The
   // greedy draw's per-slot monotonic sequences allocate those families the
   // way they always have, so the component is left to them untouched.
   if (uniqueSlots.size > 1) return undefined;
-
-  for (const group of uniqueSlots.keys()) {
-    const memberIds = plan.membersOf.get(group) ?? [group];
-    // Released before the domains are read, so a solution that lands back on
-    // the entity's own value reclaims it rather than being refused it. The
-    // greedy fallback re-releases on failure, which the registry tolerates.
-    if (existing !== undefined) {
-      const previous = groupValue(memberIds, existing);
-      if (previous !== undefined) {
-        ctx.uniqueRegistry.release(registry, slotOf(memberIds), previous);
-      }
-    }
-  }
 
   // One draw from the run's stream seeds a local shuffle, so the stream
   // advances by exactly one step per solve whatever the search does — a
@@ -1003,14 +1195,12 @@ function solveTractableComponent(
       ...(uniqueSlots.size > 0
         ? {
             restrict: (group: string, value: VariableValue): boolean => {
-              const slot = uniqueSlots.get(group);
-              if (slot === undefined) return true;
-              if (ctx.uniqueRegistry.isTaken(registry, slot, value)) {
-                return false;
-              }
-              return (
-                allowReserved ||
-                !ctx.uniqueRegistry.isReserved(registry, slot, value)
+              const slots = uniqueSlots.get(group) ?? [];
+              return slots.every(
+                (slot) =>
+                  !ctx.uniqueRegistry.isTaken(registry, slot, value, owner) &&
+                  (allowReserved ||
+                    !ctx.uniqueRegistry.isReserved(registry, slot, value)),
               );
             },
           }
@@ -1101,10 +1291,68 @@ type DrawState = {
   scope: EntityScopeRef;
   index: number;
   resolved: Record<string, VariableValue>;
-  only: Set<string> | undefined;
-  existing: Record<string, VariableValue> | undefined;
-  preferRealisticNameVariables: ReadonlySet<string> | undefined;
+  /**
+   * The variables that the draw gives a value: those that it emits and the
+   * variables to come that it draws with them. Every variable when absent.
+   */
+  drawn: ReadonlySet<string> | undefined;
+  /** The variables that the draw emits. Every variable when absent. */
+  emitted: ReadonlySet<string> | undefined;
+  existing: Readonly<Record<string, VariableValue>> | undefined;
+  /** The entity whose claims the draw replaces (`UniqueRegistry`). */
+  owner: string;
+  /** The variables that draw names (`realisticNameVariables`). */
+  realisticNames: ReadonlySet<string>;
 };
+
+/**
+ * Whether the draw emits a value for the group: whether one of its members
+ * is emitted. A group of variables to come only is drawn to leave the
+ * emitted values room, and is not emitted (`presentConstraints`).
+ */
+const emitsGroup = (memberIds: readonly string[], state: DrawState): boolean =>
+  state.emitted === undefined ||
+  memberIds.some((id) => state.emitted?.has(id) === true);
+
+let unowned = 0;
+
+/** An owner for a draw that names none: a new entity, holding no claim. */
+const newOwner = (): string => `\u0000unowned:${++unowned}`;
+
+const NO_NAMES: ReadonlySet<string> = new Set();
+
+const realisticNamesOf = new WeakMap<EntityConstraints, ReadonlySet<string>>();
+
+/**
+ * The variables of an entity that draw realistic names: the text attributes
+ * of a node type that its Label may show (`attributesLabelMayShow`). For the
+ * default Label, those that Find attribute (name) and Find attribute (label)
+ * can return. A node type without a Label reads as the default Label. An
+ * edge and the participant have no Label, so none of theirs draw names.
+ * Worked out once for each entity type's constraints.
+ */
+function realisticNameVariables(
+  codebook: StructuralCodebook,
+  scope: EntityScopeRef,
+  entity: EntityConstraints,
+): ReadonlySet<string> {
+  if (scope.entity !== 'node') return NO_NAMES;
+  const known = realisticNamesOf.get(entity);
+  if (known !== undefined) return known;
+  const textVariables = Object.fromEntries(
+    [...entity.values()]
+      .filter(({ entry }) => entry.type === 'text')
+      .map(({ entry }) => [
+        entry.id,
+        { name: entry.name, type: 'text' as const },
+      ]),
+  );
+  const names = new Set(
+    attributesLabelMayShow(codebook.node?.[scope.type] ?? {}, textVariables),
+  );
+  realisticNamesOf.set(entity, names);
+  return names;
+}
 
 /**
  * The rule names a group's members declare, so a refusal can say what was being
@@ -1165,53 +1413,85 @@ function drawGroup(
   group: string,
   variable: ConstrainedVariable,
   ctx: GenerationContext,
-  {
-    scope,
-    index,
-    resolved,
-    only,
-    existing,
-    preferRealisticNameVariables,
-  }: DrawState,
+  state: DrawState,
   solved?: VariableValue,
 ): VariableValue | undefined {
+  const { scope, index, resolved, drawn, existing, owner, realisticNames } =
+    state;
   const { membersOf } = plan;
   const memberIds = membersOf.get(group) ?? [group];
-  const { unique } = variable.constraints;
+  const slots = uniqueMembers(plan.variables, memberIds);
+  const unique = slots.length > 0;
   const registry = scopeKey(scope);
-  const slot = slotOf(memberIds);
+  // A claim replaces the one the entity held in the slot, so a redrawn group
+  // never leaves the entity holding two of a slot's values while it holds
+  // one, which would drain a value space that feasibility sized against the
+  // entity count.
   const claim = (value: VariableValue): VariableValue => {
-    if (unique) ctx.uniqueRegistry.claim(registry, slot, value);
+    for (const slot of slots) {
+      ctx.uniqueRegistry.claim(registry, slot, value, owner);
+    }
     return value;
+  };
+  const isTaken = (value: VariableValue): boolean =>
+    slots.some((slot) =>
+      ctx.uniqueRegistry.isTaken(registry, slot, value, owner),
+    );
+  const isReserved = (value: VariableValue): boolean =>
+    slots.some((slot) => ctx.uniqueRegistry.isReserved(registry, slot, value));
+  const exhausted = (): SyntheticDataConstraintError => {
+    const members: ConstrainedVariable[] = [];
+    for (const id of memberIds) {
+      const member = plan.variables.get(id);
+      if (member !== undefined) members.push(member);
+    }
+    return new SyntheticDataConstraintError(
+      [exhaustedConflict(scope, ctx.codebook, members)],
+      'this protocol declares validation rules that cannot all be satisfied together',
+    );
   };
 
   // A member that is not being regenerated keeps the value it already holds,
   // and `sameAs` makes that the whole group's value — redrawing would leave the
   // entity holding two values the rule says are one. It is claimed like a drawn
-  // value, so a later entity cannot be issued it a second time.
-  if (only && existing) {
+  // value, so a later entity cannot be issued it a second time. A member drawn
+  // now takes it too, so where another entity already holds it in a drawn
+  // member's slot, no value satisfies the group.
+  if (drawn && existing) {
     for (const id of memberIds) {
       const held = existing[id];
-      if (!only.has(id) && held !== undefined && held !== null) {
+      if (!drawn.has(id) && held !== undefined && held !== null) {
+        const drawnSlots = slots.filter((slot) => drawn.has(slot));
+        if (
+          drawnSlots.some((slot) =>
+            ctx.uniqueRegistry.isTaken(registry, slot, held, owner),
+          )
+        ) {
+          throw exhausted();
+        }
         return claim(held);
       }
     }
   }
 
-  // A value the component solve already chose. Its slot was released before
-  // the solve read the registry, so claiming is all that is left to do.
+  // A value the component solve already chose, against the values that other
+  // entities hold, so claiming is all that is left to do.
   if (solved !== undefined && solved !== null) return claim(solved);
 
-  // A group being redrawn over a value the entity already holds gives that
-  // value's slot back first. Without it the entity would occupy two of the
-  // slot's values while holding one, and a value space sized to the entity
-  // count — which feasibility accepts — runs out partway through the run.
-  // Released before the draw, not after, so a redraw that lands on the same
-  // value reclaims it: the entity's one claim is never left at zero.
-  if (unique && existing !== undefined) {
-    const previous = groupValue(memberIds, existing);
-    if (previous !== undefined && previous !== null) {
-      ctx.uniqueRegistry.release(registry, slot, previous);
+  // A value that the entity holds and the draw does not change is an answer
+  // that the participant cannot change on this form. Where the comparisons
+  // with those values leave the group nothing inside its own bounds, no value
+  // can be submitted: a value drawn without the stages to come can leave a
+  // later stage that asks the group no value (`drawEntityAttributes`), and
+  // that later stage is the one refused.
+  if (drawn !== undefined) {
+    const held: Record<string, VariableValue> = {};
+    for (const [id, value] of Object.entries(resolved)) {
+      if (!drawn.has(id)) held[id] = value;
+    }
+    const unchanged = plan.propagated.get(group) ?? variable;
+    if (applyComparatorBounds(unchanged, group, plan, held).crossed) {
+      throw exhausted();
     }
   }
 
@@ -1242,40 +1522,36 @@ function drawGroup(
     // rather than out of it. The allowance is the slot's claim count, which is
     // exactly what one pass of the sequence can meet: past it, every value the
     // sequence has to offer has been offered, and the space really is full.
-    let skips = unique ? ctx.uniqueRegistry.claimedCount(registry, slot) : 0;
+    let skips = slots.reduce(
+      (sum, slot) =>
+        sum + ctx.uniqueRegistry.claimedCount(registry, slot, owner),
+      0,
+    );
 
     for (let attempt = 0, charged = 0; charged < MAX_REDRAWS; attempt++) {
       // A redraw has to land somewhere else, so failed attempts walk the
       // distinct-value sequence; only the first draw is free to be random.
-      const seq = unique
-        ? ctx.uniqueRegistry.nextSeq(registry, slot)
-        : attempt > 0
-          ? attempt
-          : undefined;
+      const [sequence] = slots;
+      const seq =
+        sequence !== undefined
+          ? ctx.uniqueRegistry.nextSeq(registry, sequence)
+          : attempt > 0
+            ? attempt
+            : undefined;
 
       const value = ctx.valueGen.generateConstrained(bounded, index, {
         ...(seq !== undefined ? { distinctSeq: seq } : {}),
-        ...(attempt === 0
-          ? {
-              preferRealisticName:
-                preferRealisticNameVariables?.has(variable.entry.id) ?? true,
-              forceRealisticName:
-                preferRealisticNameVariables?.has(variable.entry.id) ?? false,
-            }
-          : {}),
+        realisticName: memberIds.some((id) => realisticNames.has(id)),
+        ...(attempt === 0 ? { preferRealisticName: true } : {}),
       });
       if (value === undefined) return { kind: 'undrawable' };
       const excluded = forbidden.has(valueKey(value));
-      const taken = unique && ctx.uniqueRegistry.isTaken(registry, slot, value);
+      const taken = isTaken(value);
 
       if (
         !excluded &&
         !taken &&
-        !(
-          unique &&
-          avoidReserved &&
-          ctx.uniqueRegistry.isReserved(registry, slot, value)
-        )
+        !(unique && avoidReserved && isReserved(value))
       ) {
         return { kind: 'value', value };
       }
@@ -1311,22 +1587,11 @@ function drawGroup(
   // Values reserved for roster rows still to be drawn are a precaution of the
   // same kind, and give way for the same reason: a row that is never drawn
   // holds nothing, so a value it reserved is better taken than refused.
-  const drawn = attempt(true) ?? (unique ? attempt(false) : undefined);
+  const outcome = attempt(true) ?? (unique ? attempt(false) : undefined);
 
-  if (drawn?.kind === 'undrawable') return undefined;
+  if (outcome?.kind === 'undrawable') return undefined;
 
-  if (drawn === undefined) {
-    const members: ConstrainedVariable[] = [];
-    for (const id of memberIds) {
-      const member = plan.variables.get(id);
-      if (member !== undefined) members.push(member);
-    }
+  if (outcome === undefined) throw exhausted();
 
-    throw new SyntheticDataConstraintError(
-      [exhaustedConflict(scope, ctx.codebook, members)],
-      'this protocol declares validation rules that cannot all be satisfied together',
-    );
-  }
-
-  return claim(drawn.value);
+  return claim(outcome.value);
 }

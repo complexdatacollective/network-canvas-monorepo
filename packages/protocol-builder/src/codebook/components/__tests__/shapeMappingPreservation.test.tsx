@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -34,7 +35,7 @@ const MAPPING = {
   map: [{ value: 'asian', shape: 'square' }],
 } as const;
 
-const PERSON: SectionDoc = {
+const PERSON: SectionDoc = withDefaultNodeLabel({
   name: 'Person',
   color: 'node-color-seq-1',
   icon: 'add-a-person',
@@ -58,7 +59,7 @@ const PERSON: SectionDoc = {
       ],
     },
   },
-};
+});
 
 const applied = async (): Promise<CodebookWriteOutcome> => ({
   status: 'applied',

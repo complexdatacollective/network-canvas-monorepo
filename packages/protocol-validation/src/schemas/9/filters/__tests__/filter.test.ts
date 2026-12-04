@@ -154,7 +154,7 @@ describe('how the rules in a filter combine', () => {
     expect(
       result.error?.issues.map((issue) => [issue.message, issue.path]),
     ).toContainEqual([
-      'A filter with more than one rule must say how they combine, with a join of "AND" or "OR".',
+      'A filter with more than one rule must say whether all of the rules or any one of them must be met.',
       ['join'],
     ]);
   });

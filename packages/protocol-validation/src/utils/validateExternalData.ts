@@ -24,6 +24,14 @@ const getUniqueAttributes = (items: Item[]) => {
   return Array.from(uniqueSet);
 };
 
+/**
+ * Every attribute name in an external network, of its nodes and of its edges
+ * together, for checking that each name is one an interview can use.
+ *
+ * Not the columns of a data file: edge attributes never reach a node, and the
+ * two lists are mixed here. Use `readDataFileColumns` for the columns that a
+ * stage maps to attributes.
+ */
 export const getVariableNamesFromNetwork = (network: Network) =>
   (['nodes', 'edges'] as const).flatMap((entity) =>
     getUniqueAttributes(network[entity] || []),

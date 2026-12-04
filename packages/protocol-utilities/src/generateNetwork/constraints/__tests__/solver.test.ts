@@ -6,6 +6,7 @@ import {
 } from '@codaco/protocol-validation';
 import type { VariableValue } from '@codaco/shared-consts';
 
+import { ENGLISH_FORMS } from '../../../__tests__/englishForms.ts';
 import { testId } from '../../../__tests__/testId.ts';
 import { ValueGenerator } from '../../../ValueGenerator.ts';
 import { resolveGenerationConfig } from '../../config.ts';
@@ -64,8 +65,11 @@ function contextSeeded(seed: number): GenerationContext {
     usedRosterUids: new Set(),
     externalData: undefined,
     respectSkipLogicAndFiltering: false,
+    formLanguage: ENGLISH_FORMS.formLanguage,
+    formLocalization: ENGLISH_FORMS.localization,
     uniqueRegistry: new UniqueRegistry(),
     entityConstraints: { ego: new Map(), node: new Map(), edge: new Map() },
+    edgeVariablesAskedWhenShown: new Map(),
   };
 }
 
@@ -252,10 +256,10 @@ describe('solvableComponents', () => {
     expect(domain?.[20]).toBe(10.7);
   });
 
-  it('keeps both ends of a range holding no grid point at all', () => {
-    // [0.001, 0.009] holds neither a whole value nor a two-decimal one: every
-    // draw rounds outside it and is clamped back to a bound, so those two ends
-    // are the whole domain.
+  it('enumerates a range at the decimal places of its bounds', () => {
+    // [0.001, 0.009] holds neither a whole value nor a two-decimal one, and
+    // is drawn in thousandths, as its bounds are written: every thousandth
+    // in it is in the domain, not its two ends alone.
     const bounds = { minValue: 0.001, maxValue: 0.009 };
     const entity = build({
       tiny: {
@@ -272,13 +276,17 @@ describe('solvableComponents', () => {
 
     const [component] = componentsOf(entity);
 
-    expect(component?.tractable?.domains.get('tiny')).toEqual([0.001, 0.009]);
+    expect(component?.tractable?.domains.get('tiny')).toEqual([
+      0.001, 0.002, 0.003, 0.004, 0.005, 0.006, 0.007, 0.008, 0.009,
+    ]);
   });
 
   it('enumerates each end of a mixed integer and fractional component by its own draw', () => {
-    // The draw emits whole values wherever a range holds one, so the integer
-    // end must keep the integer enumeration while the fractional end takes the
-    // grid — one component, two different sets of values.
+    // The draw gives whole values first wherever a variable with whole bounds
+    // has one, so the domain searched first for the whole end is its whole
+    // values (it reaches the decimals only when the search finds no answer in
+    // them), while the fractional end takes the grid: one component, two
+    // different sets of values.
     const entity = build({
       frac: {
         name: 'Frac',
@@ -625,17 +633,19 @@ describe('solvableComponents', () => {
       parameters: { type: 'full', min: '2024-03-01', max: '2024-03-05' },
     } as const;
     const entity = build({
+      // Numbers with whole bounds, whose whole values are searched first and
+      // which can be drawn on every hundredth between their bounds.
       a: {
         name: 'A',
         type: 'number',
-        validation: { minValue: 2, maxValue: 9 },
+        validation: { minValue: 2, maxValue: 3 },
       },
       b: {
         name: 'B',
         type: 'number',
         validation: {
           minValue: 0,
-          maxValue: 12,
+          maxValue: 4,
           greaterThanVariable: ref('a'),
         },
       },
@@ -652,7 +662,8 @@ describe('solvableComponents', () => {
       },
       // Numbers whose ranges hold no whole value, which the draw takes on the
       // decimal grid instead. Both shapes of that grid are here: one holding
-      // grid points, and one so narrow it holds none and is drawn as its two
+      // grid points, and one whose bounds have more decimal places than the
+      // grid is drawn at, so that it holds none and is drawn as its two
       // clamped ends alone.
       fracLow: {
         name: 'Frac Low',
@@ -672,15 +683,15 @@ describe('solvableComponents', () => {
         name: 'Narrow Hi',
         type: 'number',
         validation: {
-          minValue: 0.001,
-          maxValue: 0.009,
+          minValue: 0.00000000001,
+          maxValue: 0.00000000009,
           differentFrom: ref('narrowLo'),
         },
       },
       narrowLo: {
         name: 'Narrow Lo',
         type: 'number',
-        validation: { minValue: 0.001, maxValue: 0.009 },
+        validation: { minValue: 0.00000000001, maxValue: 0.00000000009 },
       },
       w: { name: 'W', ...window },
       x: {
@@ -739,7 +750,11 @@ describe('solvableComponents', () => {
         const variable = propagated.get(group);
         expect(variable).toBeDefined();
         if (variable === undefined) continue;
-        expect(tractable?.domains.get(group)?.length).toBe(
+        // Every value the draw can reach is searched, if not at first.
+        const every = tractable?.partial
+          ? tractable.completeDomains
+          : tractable?.domains;
+        expect(every?.get(group)?.length).toBe(
           valueSpaceSize(variable, Number.MAX_SAFE_INTEGER),
         );
         checked.push(group);
@@ -957,7 +972,8 @@ describe('solveComponent', () => {
   });
 
   it('proves a pigeonhole of three mutually different values over two unsatisfiable', () => {
-    const bounds = { minValue: 0, maxValue: 1 };
+    // Two hundredths, which are all that the draw reaches between them.
+    const bounds = { minValue: 0, maxValue: 0.01 };
     const entity = build({
       a: {
         name: 'A',
@@ -979,6 +995,117 @@ describe('solveComponent', () => {
     const [component] = componentsOf(entity);
 
     expect(solveComponent(component!.tractable!, {}).kind).toBe('unsat');
+  });
+
+  // A number is answered with any value between its bounds. Here the bounds
+  // that propagation writes for B (above A, below C) leave no whole number,
+  // so B is searched over its hundredths from the start.
+  it('answers with decimals what whole numbers cannot answer', () => {
+    const entity = build({
+      a: {
+        name: 'A',
+        type: 'number',
+        validation: { minValue: 0, maxValue: 1 },
+      },
+      b: {
+        name: 'B',
+        type: 'number',
+        validation: { minValue: 0, maxValue: 1, greaterThanVariable: ref('a') },
+      },
+      c: {
+        name: 'C',
+        type: 'number',
+        validation: { minValue: 1, maxValue: 1, greaterThanVariable: ref('b') },
+      },
+    });
+
+    const [component] = componentsOf(entity);
+    const verdict = solveComponent(component!.tractable!, {});
+
+    expect(verdict.kind).toBe('sat');
+    if (verdict.kind !== 'sat') return;
+    const [a, b, c] = ['a', 'b', 'c'].map((group) =>
+      Number(verdict.assignment.get(group)),
+    );
+    expect(a).toBeLessThan(b!);
+    expect(b).toBeLessThan(c!);
+    expect(Number.isInteger(b)).toBe(false);
+  });
+
+  // Whole numbers cannot give three different answers where one of them is
+  // 1 and the others lie between 0 and 1, and no bound says so: the search
+  // itself goes on to the hundredths, which are few enough to search.
+  it('searches the decimals itself where whole numbers cannot answer', () => {
+    const entity = build({
+      a: {
+        name: 'A',
+        type: 'number',
+        validation: { minValue: 0, maxValue: 1, differentFrom: ref('b') },
+      },
+      b: {
+        name: 'B',
+        type: 'number',
+        validation: { minValue: 0, maxValue: 1, differentFrom: ref('c') },
+      },
+      c: {
+        name: 'C',
+        type: 'number',
+        validation: { minValue: 1, maxValue: 1, differentFrom: ref('a') },
+      },
+    });
+
+    const [component] = componentsOf(entity);
+    const tractable = component!.tractable!;
+
+    expect(tractable.partial).toBe(true);
+    expect([...tractable.domains.values()].flat().every(Number.isInteger)).toBe(
+      true,
+    );
+    const verdict = solveComponent(tractable, {});
+    expect(verdict.kind).toBe('sat');
+    if (verdict.kind !== 'sat') return;
+    const [a, b, c] = ['a', 'b', 'c'].map((group) =>
+      Number(verdict.assignment.get(group)),
+    );
+    expect(new Set([a, b, c]).size).toBe(3);
+    expect([a, b].some((value) => !Number.isInteger(value))).toBe(true);
+  });
+
+  // The values searched first leave out the decimals of a number that
+  // prefers whole numbers, so their exhaustion proves nothing: where the
+  // decimals are too many to search too, the verdict is unknown, which sends
+  // the component to the greedy draw.
+  it('proves nothing where whole numbers fail and the decimals are too many to search', () => {
+    // Three answers between 0 and 1 that must all differ: two whole numbers
+    // cannot answer them, and their hundredths together are more than a
+    // search may hold.
+    const entity = build({
+      a: {
+        name: 'A',
+        type: 'number',
+        validation: { minValue: 0, maxValue: 1, differentFrom: ref('b') },
+      },
+      b: {
+        name: 'B',
+        type: 'number',
+        validation: { minValue: 0, maxValue: 1, differentFrom: ref('c') },
+      },
+      c: {
+        name: 'C',
+        type: 'number',
+        validation: { minValue: 0, maxValue: 1, differentFrom: ref('a') },
+      },
+    });
+
+    const [component] = componentsOf(entity);
+    const tractable = component!.tractable!;
+
+    expect(tractable.partial).toBe(true);
+    expect(tractable.completeDomains).toBeUndefined();
+    expect([...tractable.domains.values()].flat().every(Number.isInteger)).toBe(
+      true,
+    );
+    expect(solveComponent(tractable, {}).kind).toBe('unknown');
   });
 
   it('honours pins, a domain restriction, and a value ordering', () => {
@@ -1032,12 +1159,12 @@ describe('solveComponent', () => {
       a: {
         name: 'A',
         type: 'number',
-        validation: { minValue: 0, maxValue: 5, differentFrom: ref('b') },
+        validation: { minValue: 0, maxValue: 3, differentFrom: ref('b') },
       },
       b: {
         name: 'B',
         type: 'number',
-        validation: { minValue: 0, maxValue: 5 },
+        validation: { minValue: 0, maxValue: 3 },
       },
     });
     const [component] = componentsOf(entity);
@@ -1295,11 +1422,11 @@ describe('fractional number components in generation', () => {
   });
 
   it('proves a pigeonhole over two fractional values unsatisfiable', () => {
-    // [0.001, 0.009] rounds outside itself at every draw, so its two clamped
-    // ends are all three variables have; three values required to differ from
-    // each other cannot fit in two. No comparator narrows anything here, so
-    // interval propagation sees nothing wrong and the proof is the search's.
-    const bounds = { minValue: 0.001, maxValue: 0.009 };
+    // [0, 0.01] is drawn in hundredths, so its two ends are all three
+    // variables have; three values required to differ from each other cannot
+    // fit in two. No comparator narrows anything here, so interval
+    // propagation sees nothing wrong and the proof is the search's.
+    const bounds = { minValue: 0, maxValue: 0.01 };
     const entity = build({
       a: {
         name: 'A',
@@ -1319,7 +1446,7 @@ describe('fractional number components in generation', () => {
     });
 
     const [component] = componentsOf(entity);
-    expect(component?.tractable?.domains.get('a')).toEqual([0.001, 0.009]);
+    expect(component?.tractable?.domains.get('a')).toEqual([0, 0.01]);
     expect(solveComponent(component!.tractable!, {}).kind).toBe('unsat');
 
     // And the refusal costs nothing that was available: the greedy path runs

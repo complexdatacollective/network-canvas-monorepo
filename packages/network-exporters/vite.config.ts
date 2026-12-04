@@ -38,6 +38,7 @@ export default defineConfig({
     rolldownOptions: {
       external: [
         /^@codaco\/app-i18n(?:\/|$)/,
+        '@codaco/network-query',
         '@codaco/protocol-validation',
         '@codaco/shared-consts',
         '@xmldom/xmldom',

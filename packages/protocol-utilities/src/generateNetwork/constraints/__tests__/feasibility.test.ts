@@ -2,13 +2,19 @@ import { describe, expect, it } from 'vitest';
 
 import { loadCatalog } from '@codaco/app-i18n/locales';
 import { createAppIntl } from '@codaco/app-i18n/messages';
-import type { Stage, StructuralCodebook } from '@codaco/protocol-validation';
+import {
+  printContentDocument,
+  type Stage,
+  type StructuralCodebook,
+} from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
+  isUnanswered,
   type NcNode,
 } from '@codaco/shared-consts';
 
+import { ENGLISH_FORMS } from '../../../__tests__/englishForms.ts';
 import { generateNetwork } from '../../../generateNetwork.ts';
 import { protocolUtilitiesCatalogLoaders } from '../../../locales/catalogs.ts';
 import { formatConstraintConflictReason } from '../../../messages.ts';
@@ -17,7 +23,8 @@ import { CONTENT_STAGE_TYPES } from '../../contentStages.ts';
 import { describeValue } from '../describeValue.ts';
 import { SyntheticDataConstraintError } from '../error.ts';
 import { analyseFeasibility } from '../feasibility.ts';
-import { MAX_TEXT_DRAW_LENGTH } from '../valueSpace.ts';
+import { textFormatRuleBroken } from '../textFormat.ts';
+import { MAX_TEXT_DRAW_LENGTH, textFormatDrawFor } from '../valueSpace.ts';
 
 const config = resolveGenerationConfig({ today: '2026-07-27' });
 const spanishMessages = await loadCatalog(
@@ -48,6 +55,13 @@ const egoForm = {
     fields: [{ id: 'field-1', variable: 'name', prompt: 'Your name' }],
   },
 } as unknown as Stage;
+
+/** An Ego Form that asks `variable`: an Ego Form writes only what it asks. */
+const egoFormAsking = (variable: string): Stage =>
+  ({
+    ...egoForm,
+    form: { fields: [{ id: 'field-1', variable, prompt: 'Question' }] },
+  }) as unknown as Stage;
 
 function codebookWith(variables: Record<string, unknown>): StructuralCodebook {
   return {
@@ -618,9 +632,41 @@ describe('analyseFeasibility', () => {
   });
 
   it('reports a chain of comparisons too long for the range it runs in', () => {
-    // Every pair fits: `a < b` and `b < c` each have room in `[0, 1]`. The
-    // three together need three distinct values and have two.
+    // Every pair fits: `a < b` and `b < c` each have room in `[0, 0.01]`.
+    // The three together need three distinct values, and a number between
+    // those bounds can only be 0 or 0.01.
     const codebook = codebookWith({
+      a: {
+        name: 'A',
+        type: 'number',
+        validation: { minValue: 0, maxValue: 0.01 },
+      },
+      b: {
+        name: 'B',
+        type: 'number',
+        validation: { minValue: 0, maxValue: 0.01, greaterThanVariable: 'a' },
+      },
+      c: {
+        name: 'C',
+        type: 'number',
+        validation: { minValue: 0, maxValue: 0.01, greaterThanVariable: 'b' },
+      },
+    });
+
+    const conflicts = analyseFeasibility(codebook, [nameGenerator], config);
+
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]?.variableNames).toEqual(['A', 'B', 'C']);
+    expect(conflicts[0]?.rules).toEqual(['greaterThanVariable']);
+    expect(conflicts[0]?.reason).toContain('do not fit inside the bounds');
+  });
+
+  // The schema and the interview accept any number between whole bounds, so
+  // three answers on [0, 1] that each must be greater than the one before
+  // are 0, 0.5 and 1 (and a `unique` count on [1, 5] for eight people has
+  // decimals to spare). The generator accepts what the schema accepts.
+  it('accepts what decimals between whole bounds can answer', () => {
+    const chained = codebookWith({
       a: {
         name: 'A',
         type: 'number',
@@ -637,13 +683,16 @@ describe('analyseFeasibility', () => {
         validation: { minValue: 0, maxValue: 1, greaterThanVariable: 'b' },
       },
     });
+    const counted = codebookWith({
+      visits: {
+        name: 'Visits',
+        type: 'number',
+        validation: { minValue: 1, maxValue: 5, unique: true },
+      },
+    });
 
-    const conflicts = analyseFeasibility(codebook, [nameGenerator], config);
-
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]?.variableNames).toEqual(['A', 'B', 'C']);
-    expect(conflicts[0]?.rules).toEqual(['greaterThanVariable']);
-    expect(conflicts[0]?.reason).toContain('do not fit inside the bounds');
+    expect(analyseFeasibility(chained, [nameGenerator], config)).toEqual([]);
+    expect(analyseFeasibility(counted, [nameGenerator], config)).toEqual([]);
   });
 
   it('names the types, not the bounds, for a number compared against a date', () => {
@@ -675,26 +724,24 @@ describe('analyseFeasibility', () => {
   });
 
   it('reports a four-variable chain that needs one value more than it has', () => {
+    // Three hundredths: 0, 0.01 and 0.02.
+    const bounds = { minValue: 0, maxValue: 0.02 };
     const codebook = codebookWith({
-      a: {
-        name: 'A',
-        type: 'number',
-        validation: { minValue: 0, maxValue: 2 },
-      },
+      a: { name: 'A', type: 'number', validation: bounds },
       b: {
         name: 'B',
         type: 'number',
-        validation: { minValue: 0, maxValue: 2, greaterThanVariable: 'a' },
+        validation: { ...bounds, greaterThanVariable: 'a' },
       },
       c: {
         name: 'C',
         type: 'number',
-        validation: { minValue: 0, maxValue: 2, greaterThanVariable: 'b' },
+        validation: { ...bounds, greaterThanVariable: 'b' },
       },
       d: {
         name: 'D',
         type: 'number',
-        validation: { minValue: 0, maxValue: 2, greaterThanVariable: 'c' },
+        validation: { ...bounds, greaterThanVariable: 'c' },
       },
     });
 
@@ -958,13 +1005,14 @@ describe('analyseFeasibility', () => {
   it('measures a unique value space against the rules of its whole sameAs group', () => {
     // `p` alone is unbounded, so its own value space is unbounded too. The
     // generator draws the group once against the intersection, where `q` caps
-    // it at three values — which the 8 nodes this stage can produce exhaust.
+    // it at three values (0, 0.01 and 0.02) — which the 8 nodes this stage
+    // can produce exhaust.
     const codebook = codebookWith({
       p: { name: 'P', type: 'number', validation: { unique: true } },
       q: {
         name: 'Q',
         type: 'number',
-        validation: { sameAs: 'p', minValue: 0, maxValue: 2 },
+        validation: { sameAs: 'p', minValue: 0, maxValue: 0.02 },
       },
     });
 
@@ -997,7 +1045,11 @@ describe('analyseFeasibility', () => {
       },
     } as unknown as StructuralCodebook;
 
-    const conflicts = analyseFeasibility(codebook, [egoForm], config);
+    const conflicts = analyseFeasibility(
+      codebook,
+      [egoFormAsking('a')],
+      config,
+    );
 
     expect(conflicts).toHaveLength(1);
     expect(conflicts[0]?.entity).toBe('ego');
@@ -1056,7 +1108,6 @@ describe('a unique group whose members a roster populates unevenly', () => {
     id: 'stage-roster',
     type: 'NameGeneratorRoster',
     allAddedNotice: { en: 'There is nothing left to add from this list.' },
-    unnamedLabel: { en: 'Unnamed {count}' },
     maxNodesNotice: {
       en: 'You have completed this task. Click the next arrow to continue.',
     },
@@ -1117,10 +1168,15 @@ describe('values a prompt fixes', () => {
     flagged: { name: 'Flagged', type: 'boolean', validation: { unique: true } },
   });
 
-  function fixingGenerator(nodes: number, id = 'stage-fix'): Stage {
+  function fixingGenerator(
+    nodes: number,
+    id = 'stage-fix',
+    asked: string[] = [],
+  ): Stage {
     return {
       id,
       type: 'NameGenerator',
+      ...askedIn(asked),
       label: 'Name generator',
       subject: { entity: 'node', type: 'person' },
       prompts: [
@@ -1178,7 +1234,8 @@ describe('values a prompt fixes', () => {
           validation: { sameAs: 'token' },
         },
       }),
-      [fixingGenerator(2)],
+      // The form asks `token`, which takes the value that `flagged` is given.
+      [fixingGenerator(2, 'stage-fix', ['token'])],
       config,
     );
 
@@ -1248,7 +1305,6 @@ describe('values a prompt fixes', () => {
       ...fixingGenerator(2, 'stage-roster'),
       type: 'NameGeneratorRoster',
       allAddedNotice: { en: 'There is nothing left to add from this list.' },
-      unnamedLabel: { en: 'Unnamed {count}' },
     } as unknown as Stage;
 
     expect(
@@ -1266,7 +1322,6 @@ describe('values a prompt fixes', () => {
       ...fixingGenerator(2, 'stage-roster'),
       type: 'NameGeneratorRoster',
       allAddedNotice: { en: 'There is nothing left to add from this list.' },
-      unnamedLabel: { en: 'Unnamed {count}' },
     } as unknown as Stage;
 
     const conflicts = analyseFeasibility(uniqueFlag, [stage], config, {
@@ -1282,7 +1337,6 @@ describe('values a prompt fixes', () => {
       ...fixingGenerator(8, 'stage-roster'),
       type: 'NameGeneratorRoster',
       allAddedNotice: { en: 'There is nothing left to add from this list.' },
-      unnamedLabel: { en: 'Unnamed {count}' },
     } as unknown as Stage;
 
     expect(
@@ -1368,7 +1422,6 @@ describe('a value a prompt fixes and a roster row carries', () => {
     id: 'stage-roster',
     type: 'NameGeneratorRoster',
     allAddedNotice: { en: 'There is nothing left to add from this list.' },
-    unnamedLabel: { en: 'Unnamed {count}' },
     minNodesNotice: {
       en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
     },
@@ -1437,6 +1490,7 @@ describe('a value a prompt fixes and a roster row carries', () => {
 
     for (let seed = 1; seed <= 20; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: uniqueFlag,
         stages,
         seed,
@@ -1458,6 +1512,7 @@ describe('a value a prompt fixes and a roster row carries', () => {
 
     for (let seed = 1; seed <= 20; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: uniqueFlag,
         stages,
         seed,
@@ -1483,6 +1538,7 @@ describe('a value a prompt fixes and a roster row carries', () => {
 
     for (let seed = 1; seed <= 20; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: uniqueFlag,
         stages,
         seed,
@@ -1660,6 +1716,7 @@ describe('a value a prompt fixes and a roster row carries', () => {
       seed: number,
     ) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook,
         stages,
@@ -2038,14 +2095,34 @@ describe('a value one prompt fixes against its own rules', () => {
  * them. And refused only where the complete search proves no completion exists,
  * since a false refusal here blocks a protocol nothing is wrong with.
  */
+/** A name generator form that asks each of `asked` in turn. */
+const askedIn = (asked: readonly string[]) =>
+  asked.length === 0
+    ? {}
+    : {
+        form: {
+          fields: asked.map((variable) => ({
+            id: `field-${variable}`,
+            variable,
+            prompt: variable,
+          })),
+        },
+      };
+
 describe('a value one prompt fixes that the draw cannot complete', () => {
+  /**
+   * A stage whose prompts fix `values`, and whose form asks `asked`: a
+   * variable that no stage asks is absent, and no rule applies to it.
+   */
   function pinning(
     values: Record<string, boolean>[],
     type = 'NameGenerator',
+    asked: string[] = [],
   ): Stage {
     return {
       id: 'stage-pin',
       type,
+      ...askedIn(asked),
       label: 'Name generator',
       subject: { entity: 'node', type: 'person' },
       prompts: values.map((set, index) => ({
@@ -2090,7 +2167,7 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
     // above it that is still at or under 1.
     const conflicts = analyseFeasibility(
       agePair(1),
-      [pinning([{ age: true }])],
+      [pinning([{ age: true }], 'NameGenerator', ['retired'])],
       config,
     );
 
@@ -2126,7 +2203,7 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
 
     const conflicts = analyseFeasibility(
       codebook,
-      [pinning([{ [uuidKey]: true }])],
+      [pinning([{ [uuidKey]: true }], 'NameGenerator', ['retired'])],
       config,
     );
 
@@ -2140,7 +2217,11 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
     // The same shape with room above the fixed value: `retired` has 2 to 5 to
     // draw from, so the protocol generates and must not be refused.
     expect(
-      analyseFeasibility(agePair(5), [pinning([{ age: true }])], config),
+      analyseFeasibility(
+        agePair(5),
+        [pinning([{ age: true }], 'NameGenerator', ['retired'])],
+        config,
+      ),
     ).toEqual([]);
   });
 
@@ -2189,6 +2270,7 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
         },
         label: 'Name generator',
         subject: { entity: 'node', type: 'person' },
+        ...askedIn(['retired']),
         prompts: [
           {
             id: 'p1',
@@ -2211,9 +2293,14 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
       'a prompt fixes "Age" to true, and every value the draw can give "Retired" breaks a comparison against it',
     );
 
-    expect(() => generateNetwork({ codebook, stages, seed: 1 })).toThrow(
-      SyntheticDataConstraintError,
-    );
+    expect(() =>
+      generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages,
+        seed: 1,
+      }),
+    ).toThrow(SyntheticDataConstraintError);
   });
 
   it('accepts a component the search declines to analyse whose fold survives', () => {
@@ -2224,11 +2311,16 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
     // more than any other — so the emitted network is read back to show the
     // acceptance was earned rather than lucky.
     const codebook = unenumerable({ greaterThanVariable: 'age' });
-    const stages = [pinning([{ age: true }])];
+    const stages = [pinning([{ age: true }], 'NameGenerator', ['retired'])];
 
     expect(analyseFeasibility(codebook, stages, config)).toEqual([]);
 
-    const { network } = generateNetwork({ codebook, stages, seed: 1 });
+    const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
+      codebook,
+      stages,
+      seed: 1,
+    });
     expect(network.nodes.length).toBeGreaterThan(0);
     for (const node of network.nodes) {
       const attributes = node[entityAttributesProperty];
@@ -2260,10 +2352,15 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
   it('still reports the one prompt of a stage whose own values cannot be completed', () => {
     // The first prompt is fine — `retired` at 1 leaves `age` 0 to draw — and the
     // second is the reviewer's case, so every prompt has to be judged, not just
-    // the first.
+    // the first. The form asks both, so each prompt's node has both.
     const conflicts = analyseFeasibility(
       agePair(1),
-      [pinning([{ retired: true }, { age: true }])],
+      [
+        pinning([{ retired: true }, { age: true }], 'NameGenerator', [
+          'age',
+          'retired',
+        ]),
+      ],
       config,
     );
 
@@ -2464,6 +2561,7 @@ describe('a codebook scope no stage names', () => {
   it('generates that protocol rather than moving the refusal to the draw', () => {
     // The premise the acceptance rests on: the form really does reach nobody.
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed: 1,
       codebook: withArtefactContradiction,
       stages: [nameGenerator, artefactForm()],
@@ -2539,7 +2637,7 @@ describe('a codebook scope no stage names', () => {
   it('still refuses the same contradiction once an EgoForm writes ego', () => {
     const conflicts = analyseFeasibility(
       egoCodebook,
-      [nameGenerator, egoForm],
+      [nameGenerator, egoFormAsking('code')],
       config,
     );
 
@@ -2548,23 +2646,46 @@ describe('a codebook scope no stage names', () => {
     expect(conflicts[0]?.reason).toBe('minLength 10 exceeds maxLength 5');
   });
 
-  it('keeps ego for an EgoForm whose fields name no ego variable', () => {
-    // `handleEgoForm` draws the codebook's whole ego attribute set rather than
-    // the fields its form declares, so a form still empty mid-edit — or one
-    // naming other variables — draws `code` all the same. Read from the stage
-    // rather than from the references its fields carry for exactly this case:
-    // with the scope wrongly dropped the draw does not fail, it emits a value
-    // the rule rejects.
+  it('accepts a contradiction on an ego variable that no Ego Form asks', () => {
+    // `handleEgoForm` draws only the fields that its form asks, as the
+    // interview writes only those, so a form still empty mid-edit, or one that
+    // asks other variables, never draws `code`.
     const emptyForm = { ...egoForm, form: { fields: [] } } as unknown as Stage;
 
+    expect(
+      analyseFeasibility(egoCodebook, [nameGenerator, emptyForm], config),
+    ).toEqual([]);
+    expect(
+      analyseFeasibility(egoCodebook, [nameGenerator, egoForm], config),
+    ).toEqual([]);
+  });
+
+  it('refuses a contradiction on an ego variable held equal to one that a form asks', () => {
+    // `sameAs` holds the two to one value, so drawing `name` draws `code`'s
+    // value too: the group is analysed in full.
+    const grouped = {
+      ego: {
+        variables: {
+          code: {
+            ...contradiction,
+            validation: { ...contradiction.validation, sameAs: 'name' },
+          },
+          name: { name: 'Name', type: 'text' },
+        },
+      },
+      node: { person },
+    } as unknown as StructuralCodebook;
+
     const conflicts = analyseFeasibility(
-      egoCodebook,
-      [nameGenerator, emptyForm],
+      grouped,
+      [nameGenerator, egoForm],
       config,
     );
 
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]?.entity).toBe('ego');
+    expect(conflicts.map((conflict) => conflict.entity)).toContain('ego');
+    expect(conflicts.map((conflict) => conflict.reason)).toContain(
+      'minLength 10 exceeds maxLength 5',
+    );
   });
 
   it('keeps ego for a stage the schema gives an ego subject', () => {
@@ -2641,6 +2762,7 @@ describe('a codebook scope only a content stage names', () => {
 
   it('builds no node of that type, which is what the acceptance rests on', () => {
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       codebook: nodeCodebook,
       stages: [narrative()],
       seed: 1,
@@ -2669,6 +2791,7 @@ describe('a codebook scope only a content stage names', () => {
       } as unknown as Stage;
 
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         codebook,
         stages: [stage],
         seed: 1,
@@ -2696,6 +2819,7 @@ describe('a codebook scope only a content stage names', () => {
 
     expect(() =>
       generateNetwork({
+        ...ENGLISH_FORMS,
         codebook: {
           node: { person: plainPerson },
         } as unknown as StructuralCodebook,
@@ -2850,7 +2974,11 @@ describe('a text length beyond what a generated value can hold', () => {
       ego: { variables: { bio: overCap } },
     } as unknown as StructuralCodebook;
 
-    const conflicts = analyseFeasibility(codebook, [egoForm], config);
+    const conflicts = analyseFeasibility(
+      codebook,
+      [egoFormAsking('bio')],
+      config,
+    );
 
     expect(conflicts).toHaveLength(1);
     expect(conflicts[0]?.entity).toBe('ego');
@@ -2966,7 +3094,6 @@ describe('roster rows the rules turn away, at the seam the counts feed', () => {
     id: 'stage-roster',
     type: 'NameGeneratorRoster',
     allAddedNotice: { en: 'There is nothing left to add from this list.' },
-    unnamedLabel: { en: 'Unnamed {count}' },
     maxNodesNotice: {
       en: 'You have completed this task. Click the next arrow to continue.',
     },
@@ -3008,6 +3135,7 @@ describe('roster rows the rules turn away, at the seam the counts feed', () => {
     ).toEqual([]);
     expect(() =>
       generateNetwork({
+        ...ENGLISH_FORMS,
         seed: 1,
         codebook: codebook as Parameters<typeof generateNetwork>[0]['codebook'],
         stages: [roster, census],
@@ -3074,4 +3202,467 @@ describe('localized generation refusal metadata', () => {
       expect(conflict.reason).toBe(diagnostic);
     },
   );
+});
+
+describe('email addresses and text patterns', () => {
+  const pattern = (regex: string) => ({
+    regex,
+    hint: { en: 'Use the format shown.' },
+    errorMessage: { en: 'Your answer does not match the format.' },
+  });
+
+  // Valid patterns that the generator finds no answer for: one that a length
+  // rule contradicts, and two that some answers match ("aaa" and "123456")
+  // but that use a lookahead and a backreference which the generator does
+  // not read. Each such answer is left blank, on every seed, rather than the
+  // protocol being refused.
+  const LENGTH_CONTRADICTED = '^\\d{3}$';
+  const BACKREFERENCE_IN_LOOKAHEAD = '^(?=(\\w))\\1{3}$';
+  const SIX_DIGITS_LOOKAHEAD =
+    '^(?=.*\\d.*\\d.*\\d.*\\d.*\\d.*\\d)[a-z0-9]{6}$';
+
+  const blankAnswerCodebook = codebookWith({
+    // `required`, with a pattern that the length rule contradicts.
+    shortCode: {
+      name: 'Short code',
+      type: 'text',
+      validation: {
+        required: true,
+        pattern: pattern(LENGTH_CONTRADICTED),
+        minLength: 5,
+      },
+    },
+    // `unique`, with an empty value space for eight people.
+    repeated: {
+      name: 'Repeated',
+      type: 'text',
+      validation: {
+        required: true,
+        unique: true,
+        pattern: pattern(BACKREFERENCE_IN_LOOKAHEAD),
+      },
+    },
+    // A `sameAs` pair shares one value, so both answers are blank.
+    pin: {
+      name: 'PIN',
+      type: 'text',
+      validation: { pattern: pattern(SIX_DIGITS_LOOKAHEAD) },
+    },
+    confirmPin: {
+      name: 'Confirm PIN',
+      type: 'text',
+      validation: { required: true, sameAs: 'pin' },
+    },
+    // Compared against a blank answer, which the interview skips.
+    nickname: {
+      name: 'Nickname',
+      type: 'text',
+      validation: { required: true, differentFrom: 'shortCode' },
+    },
+    // A pattern that the generator can match is still answered.
+    code: {
+      name: 'Code',
+      type: 'text',
+      validation: {
+        required: true,
+        unique: true,
+        pattern: pattern('^[A-Z]{2}-\\d{3}$'),
+      },
+    },
+  });
+
+  const blankAnswerStage = {
+    id: 'stage-blank',
+    type: 'NameGenerator',
+    label: { en: 'Name generator' },
+    subject: { entity: 'node', type: 'person' },
+    form: {
+      title: { en: 'Add' },
+      content: {
+        en: printContentDocument(
+          ['f1', 'f2', 'f3', 'f4', 'f5', 'f6'].map((fieldId) => ({
+            kind: 'field' as const,
+            fieldId,
+          })),
+        ),
+      },
+      fields: [
+        { id: 'f1', variable: 'shortCode', prompt: { en: 'Short code?' } },
+        { id: 'f2', variable: 'repeated', prompt: { en: 'Repeated?' } },
+        { id: 'f3', variable: 'pin', prompt: { en: 'PIN?' } },
+        { id: 'f4', variable: 'confirmPin', prompt: { en: 'Confirm PIN?' } },
+        { id: 'f5', variable: 'nickname', prompt: { en: 'Nickname?' } },
+        { id: 'f6', variable: 'code', prompt: { en: 'Code?' } },
+      ],
+    },
+    prompts: [{ id: 'p1', text: { en: 'Name people' } }],
+    behaviours: { minNodes: 8, maxNodes: 8 },
+  } as unknown as Stage;
+
+  it('uses valid patterns that some answers match', () => {
+    expect(new RegExp(BACKREFERENCE_IN_LOOKAHEAD, 'u').test('aaa')).toBe(true);
+    expect(new RegExp(SIX_DIGITS_LOOKAHEAD, 'u').test('123456')).toBe(true);
+  });
+
+  it('accepts a protocol whose pattern answers the generator cannot find', () => {
+    expect(
+      analyseFeasibility(blankAnswerCodebook, [blankAnswerStage], config),
+    ).toEqual([]);
+  });
+
+  it.each([1, 2, 3, 42])(
+    'leaves those answers blank, and answers the rest (seed %i)',
+    (seed) => {
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook: blankAnswerCodebook,
+        stages: [blankAnswerStage],
+        seed,
+      });
+
+      expect(network.nodes).toHaveLength(8);
+      for (const node of network.nodes) {
+        const attributes = node[entityAttributesProperty];
+        for (const blank of ['shortCode', 'repeated', 'pin', 'confirmPin']) {
+          expect(isUnanswered(attributes[blank])).toBe(true);
+        }
+        expect(isUnanswered(attributes.nickname)).toBe(false);
+        expect(attributes.code).toMatch(/^[A-Z]{2}-\d{3}$/);
+      }
+      expect(
+        new Set(
+          network.nodes.map((node) => node[entityAttributesProperty].code),
+        ).size,
+      ).toBe(8);
+    },
+  );
+
+  // The value of a sameAs group meets every member's pattern, so it is drawn
+  // at a length that every pattern matches, whichever member comes first. A
+  // pattern that accepts any length draws, at its usual length, nothing that
+  // the other pattern accepts.
+  it.each([
+    { first: '^\\d+$', second: '^\\d{10}$' },
+    { first: '^\\d{10}$', second: '^\\d+$' },
+    { first: '^\\w+$', second: '^[A-Z]{2}\\d{4}$' },
+    { first: '^[A-Z]{2}\\d{4}$', second: '^\\w+$' },
+    { first: '^\\d+$', second: '^.{3}$' },
+    { first: '^.{30}$', second: '^\\d+$' },
+  ])(
+    'accepts $first and $second held equal by sameAs, and draws an answer that matches both',
+    ({ first, second }) => {
+      expect(
+        analyseFeasibility(
+          codebookWith({
+            answer: {
+              name: 'Answer',
+              type: 'text',
+              validation: { pattern: pattern(first) },
+            },
+            confirmation: {
+              name: 'Confirmation',
+              type: 'text',
+              validation: { pattern: pattern(second), sameAs: 'answer' },
+            },
+          }),
+          [nameGenerator],
+          config,
+        ),
+      ).toEqual([]);
+
+      const constraints = {
+        required: false,
+        unique: false,
+        patterns: [first, second],
+      };
+      const draw = textFormatDrawFor(constraints);
+      if (draw?.kind !== 'drawable') throw new Error('Expected a draw');
+      for (const index of [0, 1, 7, 50]) {
+        const value = draw.valueAt(index);
+        expect(new RegExp(first, 'u').test(value)).toBe(true);
+        expect(new RegExp(second, 'u').test(value)).toBe(true);
+      }
+    },
+  );
+
+  // An address is drawn at the length that a pattern on the whole answer
+  // asks for.
+  it('draws an email address as long as a pattern asks for', () => {
+    const constraints = {
+      required: false,
+      unique: false,
+      email: true,
+      patterns: ['^.{30}$'],
+    };
+    const draw = textFormatDrawFor(constraints);
+    if (draw?.kind !== 'drawable') throw new Error('Expected a draw');
+    for (const index of [0, 1, 7, 50]) {
+      const value = draw.valueAt(index);
+      expect(value).toHaveLength(30);
+      expect(textFormatRuleBroken(value, constraints)).toBeUndefined();
+    }
+  });
+
+  it('reports a maximum length shorter than any email address once, as the schema does', () => {
+    const conflicts = analyseFeasibility(
+      codebookWith({
+        email: {
+          name: 'Email',
+          type: 'text',
+          validation: { email: true, maxLength: 5 },
+        },
+      }),
+      [nameGenerator],
+      config,
+    );
+
+    expect(conflicts).toEqual([
+      expect.objectContaining({
+        variableNames: ['Email'],
+        reasonCode: 'maxLengthBelowEmail',
+      }),
+    ]);
+  });
+
+  it('counts the answers a unique pattern accepts against the nodes that need one', () => {
+    const conflicts = analyseFeasibility(
+      codebookWith({
+        answer: {
+          name: 'Answer',
+          type: 'text',
+          validation: { unique: true, pattern: pattern('^(yes|no|maybe)$') },
+        },
+      }),
+      [nameGenerator],
+      config,
+    );
+
+    expect(conflicts).toEqual([
+      expect.objectContaining({
+        variableNames: ['Answer'],
+        reasonCode: 'insufficientUniqueValues',
+      }),
+    ]);
+    expect(conflicts[0]?.reason).toMatch(/only 3 distinct values/);
+  });
+
+  // An answer exists for each of these, so generation must find one: an
+  // address on the domain that a pattern asks for, and an answer as long as a
+  // pattern asks for with no Minimum length rule repeating it.
+  it.each([
+    { validation: { email: true, pattern: pattern('\\.edu$') } },
+    { validation: { email: true, pattern: pattern('northwestern\\.edu$') } },
+    { validation: { email: true, pattern: pattern('edu') } },
+    { validation: { email: true, pattern: pattern('\\.ac\\.uk$') } },
+    { validation: { email: true, pattern: pattern('^s\\d{7}') } },
+    // A pattern on the start of the address that includes the "@".
+    { validation: { email: true, pattern: pattern('^\\d{8}@') } },
+    { validation: { email: true, pattern: pattern('^s\\d{7}@') } },
+    { validation: { email: true, pattern: pattern('^[a-z]+\\.[a-z]+@') } },
+    { validation: { email: true, pattern: pattern('\\d{7}@') } },
+    { validation: { email: true, pattern: pattern('@northwestern\\.edu$') } },
+    { validation: { pattern: pattern('^(\\S+\\s+){49}\\S+') } },
+    { validation: { pattern: pattern('^.{100,}$') } },
+    { validation: { pattern: pattern('(\\S+\\s+){49}\\S+') } },
+    { validation: { pattern: pattern('^\\p{L}+$') } },
+    { validation: { pattern: pattern('^\\p{Lu}{3}$') } },
+    // Scripts, emoji and characters outside the Basic Multilingual Plane.
+    { validation: { pattern: pattern('^\\p{Script=Hiragana}+$') } },
+    { validation: { pattern: pattern('^\\p{sc=Katakana}+$') } },
+    { validation: { pattern: pattern('^\\p{Script=Hangul}+$') } },
+    { validation: { pattern: pattern('^\\p{Script=Hebrew}+$') } },
+    { validation: { pattern: pattern('^\\p{Script=Thai}+$') } },
+    { validation: { pattern: pattern('^\\p{Emoji_Presentation}$') } },
+    { validation: { pattern: pattern('^[😀😃]$') } },
+    { validation: { pattern: pattern('^[😀-🙏]+$') } },
+    // Each emoji is two UTF-16 code units long, as the length rules count.
+    { validation: { pattern: pattern('^[😀-🙏]+$'), maxLength: 5 } },
+    { validation: { pattern: pattern('^[\\u{1F600}-\\u{1F64F}]+$') } },
+    { validation: { pattern: pattern('^[\\uD83D\\uDE00-\\uD83D\\uDE4F]+$') } },
+    { validation: { pattern: pattern('^[^\\x00-\\x7F]+$') } },
+    // A lookahead at the start that limits the length of the answer, with no
+    // Maximum length rule repeating it.
+    { validation: { pattern: pattern('^(?=.{3,10}$)\\w+$') } },
+    { validation: { pattern: pattern('^(?=.{3,11}$)[a-z]+$') } },
+    { validation: { pattern: pattern('^(?=.{6,8}$)[A-Za-z0-9]+$') } },
+    { validation: { pattern: pattern('^(?=.{5}$)[a-z]+\\d+$') } },
+    { validation: { pattern: pattern('^(?=.{3,10}$)(?!.*__)[a-z0-9_]+$') } },
+    { validation: { pattern: pattern('^(?!.{9})[A-Z0-9]+$') } },
+    { validation: { pattern: pattern('^(?!.{0,5}$)[a-z]+$') } },
+    // A lookahead that an answer of any length can avoid limits no length.
+    { validation: { pattern: pattern('^(?!\\d{9})[A-Z0-9]+$') } },
+    { validation: { email: true, pattern: pattern('^(?=.{8,14}$)') } },
+  ])(
+    'accepts $validation.pattern.regex (email: $validation.email), and draws answers that meet every rule',
+    ({ validation }) => {
+      expect(
+        analyseFeasibility(
+          codebookWith({
+            answer: { name: 'Answer', type: 'text', validation },
+          }),
+          [nameGenerator],
+          config,
+        ),
+      ).toEqual([]);
+
+      const constraints = {
+        required: false,
+        unique: false,
+        email: 'email' in validation ? validation.email : undefined,
+        patterns: [validation.pattern.regex],
+      };
+      const draw = textFormatDrawFor(constraints);
+      if (draw?.kind !== 'drawable') throw new Error('Expected a draw');
+      const expression = new RegExp(validation.pattern.regex, 'u');
+      for (const index of [0, 1, 7, 50]) {
+        const value = draw.valueAt(index);
+        expect(expression.test(value)).toBe(true);
+        expect(textFormatRuleBroken(value, constraints)).toBeUndefined();
+      }
+    },
+  );
+
+  // A backreference is read as empty when the answers of a pattern are
+  // counted, so every answer drawn from `\d{4}([-/.])\d{2}\1\d{2}` is one
+  // character longer than the length that it is counted at. A rule on the
+  // answer's length (a lookahead, a Minimum length rule, or another pattern
+  // of a `sameAs` group) must not rule out that counted length.
+  it.each([
+    { patterns: ['^(?=.{10}$)\\d{4}([-/.])\\d{2}\\1\\d{2}$'] },
+    { patterns: ['^(?=.{12}$)\\d{3}([- ])\\d{3}\\1\\d{4}$'] },
+    { patterns: ['^(?=.{4}$)(\\d)\\1{3}$'] },
+    { patterns: ['^(?=.{2,6}$)(\\d)\\1+$'] },
+    { patterns: ['^\\d{4}([-/.])\\d{2}\\1\\d{2}$'], minLength: 10 },
+    { patterns: ['^\\d{4}([-/.])\\d{2}\\1\\d{2}$', '^.{10}$'] },
+  ])(
+    'draws answers for $patterns (Minimum length: $minLength), which has a backreference',
+    ({ patterns, minLength }) => {
+      if (patterns.length === 1 && patterns[0] !== undefined) {
+        expect(
+          analyseFeasibility(
+            codebookWith({
+              answer: {
+                name: 'Answer',
+                type: 'text',
+                validation: {
+                  pattern: pattern(patterns[0]),
+                  ...(minLength === undefined ? {} : { minLength }),
+                },
+              },
+            }),
+            [nameGenerator],
+            config,
+          ),
+        ).toEqual([]);
+      }
+
+      const constraints = {
+        required: false,
+        unique: false,
+        patterns,
+        minLength,
+      };
+      const draw = textFormatDrawFor(constraints);
+      if (draw?.kind !== 'drawable') throw new Error('Expected a draw');
+      const expressions = patterns.map((regex) => new RegExp(regex, 'u'));
+      for (const index of [0, 1, 7, 50]) {
+        const value = draw.valueAt(index);
+        for (const expression of expressions) {
+          expect(expression.test(value)).toBe(true);
+        }
+        expect(value.length).toBeGreaterThanOrEqual(minLength ?? 1);
+        expect(textFormatRuleBroken(value, constraints)).toBeUndefined();
+      }
+    },
+  );
+
+  // A unique draw walks the values from the first: each must be new. In
+  // `.edu$` the dot is any character, so most addresses drawn with it are
+  // not addresses, and the ones that are must still differ.
+  it.each(['.edu$', '.edu', '\\.edu$'])(
+    'draws distinct addresses for a unique answer with the pattern %s',
+    (regex) => {
+      const constraints = {
+        required: true,
+        unique: true,
+        email: true,
+        patterns: [regex],
+      };
+      const draw = textFormatDrawFor(constraints);
+      if (draw?.kind !== 'drawable') throw new Error('Expected a draw');
+      const values = Array.from({ length: 200 }, (_, index) =>
+        draw.valueAt(index),
+      );
+      expect(new Set(values).size).toBe(200);
+      expect(draw.count).toBeGreaterThanOrEqual(200);
+      for (const value of values) {
+        expect(textFormatRuleBroken(value, constraints)).toBeUndefined();
+      }
+
+      const codebook = codebookWith({
+        email: {
+          name: 'Email',
+          type: 'text',
+          validation: {
+            email: true,
+            unique: true,
+            required: true,
+            pattern: pattern(regex),
+          },
+        },
+      });
+      const stage = {
+        id: 'stage-email',
+        type: 'NameGenerator',
+        label: { en: 'Name generator' },
+        subject: { entity: 'node', type: 'person' },
+        form: {
+          title: { en: 'Add' },
+          content: {
+            en: printContentDocument([{ kind: 'field', fieldId: 'f1' }]),
+          },
+          fields: [{ id: 'f1', variable: 'email', prompt: { en: 'Email?' } }],
+        },
+        prompts: [{ id: 'p1', text: { en: 'Name people' } }],
+        behaviours: { minNodes: 8, maxNodes: 8 },
+      } as unknown as Stage;
+      for (const seed of [1, 2, 3]) {
+        const { network } = generateNetwork({
+          ...ENGLISH_FORMS,
+          codebook,
+          stages: [stage],
+          seed,
+        });
+        const drawn = network.nodes.map(
+          (node) => node[entityAttributesProperty].email,
+        );
+        expect(drawn).toHaveLength(8);
+        expect(new Set(drawn).size).toBe(8);
+      }
+    },
+  );
+
+  it('accepts a pattern and an email address that answers can meet', () => {
+    expect(
+      analyseFeasibility(
+        codebookWith({
+          code: {
+            name: 'Code',
+            type: 'text',
+            validation: {
+              unique: true,
+              pattern: pattern('^[A-Z]{2}-\\d{3}$'),
+            },
+          },
+          email: {
+            name: 'Email',
+            type: 'text',
+            validation: { unique: true, email: true, maxLength: 6 },
+          },
+        }),
+        [nameGenerator],
+        config,
+      ),
+    ).toEqual([]);
+  });
 });

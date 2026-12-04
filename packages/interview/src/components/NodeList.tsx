@@ -1,8 +1,14 @@
 'use client';
 
 import { motion } from 'motion/react';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { useSelector } from 'react-redux';
+import {
+  memo,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 
 import { Collection } from '@codaco/fresco-ui/collection/components/Collection';
 import { useDragAndDrop } from '@codaco/fresco-ui/collection/dnd/useDragAndDrop';
@@ -16,10 +22,15 @@ import { useSafeAnimate } from '@codaco/fresco-ui/hooks/useSafeAnimate';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
-import { readNodeLabelSource } from '../interfaces/Anonymisation/nodeLabel';
+import {
+  NAMELESS_NODE,
+  type NodeLabelOptions,
+} from '../interfaces/Anonymisation/nodeLabel';
 import { useDecryptedOutcomes } from '../interfaces/Anonymisation/useDecryptionScope';
-import { useNodeLabeller } from '../interfaces/Anonymisation/useNodeLabel';
-import { makeGetCodebookVariablesForNodeType } from '../selectors/protocol';
+import {
+  useNodeLabelEncryption,
+  useNodeLabeller,
+} from '../interfaces/Anonymisation/useNodeLabel';
 import Node from './ConnectedNode';
 import {
   type DragSourceProp,
@@ -51,8 +62,20 @@ type NodeListProps = Omit<CollectionProps<NcNode>, InternalCollectionProps> & {
   selectedItemId?: string;
   nodeSize?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
   testId?: string;
-  renderItem?: CollectionProps<NcNode>['renderItem'];
+  /**
+   * The Node number of each item that is not in the network yet, by its id,
+   * such as a data file's rows. The network numbers every other item.
+   */
+  nodeNumbers?: ReadonlyMap<string, number>;
+  /**
+   * Draws an item in place of the network node the list draws by default.
+   * It is given the label the list types ahead and announces the item by,
+   * so the item shows that same label.
+   */
+  renderItem?: (node: NcNode, itemProps: ItemProps, label: string) => ReactNode;
 };
+
+const NO_LABEL_OPTIONS: NodeLabelOptions = {};
 
 const EXIT_DURATION = 0.2;
 
@@ -69,6 +92,7 @@ const NodeList = memo(
     selectedItemId,
     nodeSize = 'md',
     testId,
+    nodeNumbers,
     // Collection props with NodeList defaults
     items = NO_ITEMS,
     id,
@@ -153,57 +177,51 @@ const NodeList = memo(
       [],
     );
 
-    const getCodebookVariablesForNodeType = useSelector(
-      makeGetCodebookVariablesForNodeType,
-    );
-
     // Typeahead matches the label each node shows, read by the same function:
     // the plaintext of an encrypted name once it is decrypted, and only the
     // locked or unavailable label otherwise, so typing never finds a node by
-    // an answer it hides.
-    const labelSources = useMemo(
-      () =>
-        new Map(
-          displayItems.map((node) => [
-            node,
-            readNodeLabelSource(
-              node,
-              getCodebookVariablesForNodeType(node.type),
-            ),
-          ]),
-        ),
-      [displayItems, getCodebookVariablesForNodeType],
+    // an answer it hides. An item not in the network yet is numbered by
+    // `nodeNumbers`, which the item drawn by `renderItem` shows as well.
+    const labelOptions = useCallback(
+      (node: NcNode): NodeLabelOptions => {
+        const nodeNumber = nodeNumbers?.get(node[entityPrimaryKeyProperty]);
+        return nodeNumber === undefined ? NO_LABEL_OPTIONS : { nodeNumber };
+      },
+      [nodeNumbers],
     );
+    const labelEncryption = useNodeLabelEncryption();
     const encryptedLabels = useMemo(
       () =>
-        [...labelSources.values()].flatMap((source) =>
-          source.status === 'encrypted' ? [source.value] : [],
+        displayItems.flatMap((node) =>
+          labelEncryption(node, labelOptions(node)),
         ),
-      [labelSources],
+      [displayItems, labelEncryption, labelOptions],
     );
     const labelNode = useNodeLabeller(useDecryptedOutcomes(encryptedLabels));
 
     // A new `textOf` whenever a label changes (as each name decrypts, and when
     // the key stops being in force) has the collection read every node's
-    // typeahead text again.
+    // typeahead text again, and redraws the items `renderItem` draws.
     const typeahead = useMemo(() => {
       const texts = new Map(
         displayItems.map((node) => [
           node[entityPrimaryKeyProperty],
-          labelNode(node, labelSources.get(node)),
+          labelNode(node, labelOptions(node)),
         ]),
       );
       return {
         textOf: (node: NcNode) =>
-          texts.get(node[entityPrimaryKeyProperty]) ?? labelNode(node),
-        // A drag names one person by the label their card shows, and
-        // several people by their number.
-        nameOfKeys: (keys: readonly Key[]) =>
-          keys.length === 1
-            ? texts.get(String(keys[0]))
-            : `${keys.length} people`,
+          texts.get(node[entityPrimaryKeyProperty]) ??
+          labelNode(node, labelOptions(node)),
+        // A drag names one person by the label their card shows (one whose
+        // label is blank in plain words), and several people by their number.
+        nameOfKeys: (keys: readonly Key[]) => {
+          if (keys.length !== 1) return `${keys.length} people`;
+          const text = texts.get(String(keys[0]));
+          return text === '' ? NAMELESS_NODE : text;
+        },
       };
-    }, [displayItems, labelSources, labelNode]);
+    }, [displayItems, labelNode, labelOptions]);
 
     const nodesByKey = useMemo(
       () =>
@@ -275,6 +293,17 @@ const NodeList = memo(
       [nodeSize, onItemClick, selectedItemId],
     );
 
+    // An item drawn by `renderItem` shows the label the list types ahead and
+    // announces it by.
+    const renderItem = useMemo(
+      () =>
+        renderItemOverride === undefined
+          ? defaultRenderItem
+          : (node: NcNode, itemProps: ItemProps) =>
+              renderItemOverride(node, itemProps, typeahead.textOf(node)),
+      [renderItemOverride, defaultRenderItem, typeahead],
+    );
+
     const [animationComplete, setAnimationComplete] = useState(false);
 
     return (
@@ -298,7 +327,7 @@ const NodeList = memo(
             keyExtractor={keyExtractor}
             textValueExtractor={typeahead.textOf}
             layout={layout}
-            renderItem={renderItemOverride ?? defaultRenderItem}
+            renderItem={renderItem}
             dragAndDropHooks={dragAndDropHooks}
             className={containerClasses}
             animate={animate}

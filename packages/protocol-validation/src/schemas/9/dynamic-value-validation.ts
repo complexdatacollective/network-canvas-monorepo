@@ -1,3 +1,4 @@
+import { findContentDocumentTextProblem } from '../../localization/contentDocumentProblems.ts';
 import {
   type DynamicValueLookup,
   dynamicValueCaseKeysIn,
@@ -6,6 +7,13 @@ import {
 } from '../../localization/dynamicValueMessages.ts';
 import type { StageSubject } from './common/subjects.ts';
 import {
+  type ContextualBinding,
+  findMissingContextualValue,
+} from './contextual-values.ts';
+import { DEFAULT_NODE_LABEL_INTERFACE_TEXT } from './default-node-label.ts';
+import {
+  codebookDefinitionValueContext,
+  conditionsContextOf,
   type DynamicValueForm,
   type DynamicValueRole,
   type DynamicValueSite,
@@ -14,10 +22,17 @@ import {
   type DynamicValueVariable,
   dynamicValueAbsentRolesAt,
   dynamicValueParticipantRolesAt,
+  dynamicValuePlacedRoleAt,
   dynamicValueRolesAt,
   dynamicValueStatus,
+  dynamicValueWithheldRolesAt,
+  functionsContextOf,
+  interfaceTextValueContext,
+  type IntrinsicDynamicValue,
   parseDynamicValueName,
 } from './dynamic-values.ts';
+import type { Functions } from './functions.ts';
+
 type Path = (string | number)[];
 
 export type DynamicValueProblem = Readonly<{ path: Path; message: string }>;
@@ -83,6 +98,46 @@ const variablesOf = (
 };
 
 /**
+ * The dynamic attributes of a codebook entity type (its `dynamicAttributes`,
+ * not its Label), by id, each with its name, read leniently.
+ */
+const dynamicAttributesOf = (
+  codebook: unknown,
+  subject: StageSubject | undefined,
+): Readonly<Record<string, Readonly<{ name: string }>>> | undefined => {
+  if (subject === undefined) return undefined;
+  const definitions =
+    subject.entity === 'ego'
+      ? valueAt(codebook, ['ego', 'dynamicAttributes'])
+      : valueAt(codebook, [subject.entity, subject.type, 'dynamicAttributes']);
+  if (!isRecord(definitions)) return {};
+  return Object.fromEntries(
+    Object.entries(definitions).flatMap(([id, definition]) =>
+      isRecord(definition) && typeof definition.name === 'string'
+        ? [[id, { name: definition.name }]]
+        : [],
+    ),
+  );
+};
+
+/**
+ * The codebook entity that a role's value is read on, on a stage whose
+ * subject is `stageSubject`: the participant for `ego`, the stage's edge
+ * type for `edge`, and its node type for every other role about one node.
+ * The two ends of an edge can be nodes of any type, so they have none.
+ */
+const roleSubjectOf = (
+  role: DynamicValueRole,
+  stageSubject: StageSubject | undefined,
+): StageSubject | undefined => {
+  if (role === 'ego') return { entity: 'ego' };
+  if (role === 'edgeFrom' || role === 'edgeTo') return undefined;
+  return stageSubject?.entity === (role === 'edge' ? 'edge' : 'node')
+    ? stageSubject
+    : undefined;
+};
+
+/**
  * The subject a form field's form describes: the subject of the nearest
  * object between the stage and the site that names its own (a Network
  * Composer edge type's form), else the stage's.
@@ -132,26 +187,47 @@ export const dynamicValueContextFor = ({
   return {
     roles: dynamicValueRolesAt(valueStage, site, form),
     absentRoles: dynamicValueAbsentRolesAt(valueStage, site),
+    withheldRoles: dynamicValueWithheldRolesAt(valueStage, site),
+    ...withPlacedRole(dynamicValuePlacedRoleAt(valueStage, site)),
     participantRoles: dynamicValueParticipantRolesAt(valueStage, site, form),
     conditions: conditionsContextOf(
       isRecord(stage) ? stage.conditions : undefined,
     ),
-    variablesFor: (role) => {
-      if (role === 'ego') return variablesOf(codebook, { entity: 'ego' });
-      // An edge's ends are nodes of any type.
-      if (role === 'edgeFrom' || role === 'edgeTo') return undefined;
-      return stageSubject?.entity === (role === 'edge' ? 'edge' : 'node')
-        ? variablesOf(codebook, stageSubject)
-        : undefined;
+    ...withFunctions(
+      functionsContextOf(isRecord(stage) ? stage.functions : undefined),
+    ),
+    dynamicAttributesFor: (role) =>
+      dynamicAttributesOf(codebook, roleSubjectOf(role, stageSubject)),
+    entityTypeOf: (role) => {
+      const subject = roleSubjectOf(role, stageSubject);
+      return subject?.entity === 'ego' ? undefined : subject?.type;
     },
+    // An edge's ends are nodes of any type.
+    variablesFor: (role) =>
+      variablesOf(codebook, roleSubjectOf(role, stageSubject)),
   };
 };
+
+/** `placedRole` as the field of a site context, when there is one. */
+const withPlacedRole = (
+  placedRole: DynamicValueRole | undefined,
+): Pick<DynamicValueSiteContext, 'placedRole'> =>
+  placedRole === undefined ? {} : { placedRole };
+
+/** `functions` as the field of a site context, when there are any. */
+const withFunctions = (
+  functions: Functions | undefined,
+): Pick<DynamicValueSiteContext, 'functions'> =>
+  functions === undefined ? {} : { functions };
 
 /**
  * What any text on `stage` can show, for a place that shows the stage's text
  * rather than editing one site of it (a collapsed preview, the protocol
- * summary): every value its prompts or its forms' fields could show, the
- * ends of a Network Composer edge type's form included.
+ * summary): every value its prompts or its forms' fields could show. Only
+ * the forms that the stage has count: the form about the stage's subject,
+ * and the form of each Network Composer edge type that has one (whose
+ * ends, First node and Second node, its text can show). A stage with no edge
+ * form never offers the ends of an edge.
  */
 export const stageDynamicValueContext = ({
   codebook,
@@ -160,21 +236,31 @@ export const stageDynamicValueContext = ({
   codebook: unknown;
   stage: unknown;
 }): DynamicValueSiteContext => {
-  const contextAt = (site: DynamicValueSite) =>
-    dynamicValueContextFor({ codebook, stage, sitePath: [], site });
+  const contextAt = (
+    site: DynamicValueSite,
+    sitePath: readonly (string | number)[] = [],
+  ) => dynamicValueContextFor({ codebook, stage, sitePath, site });
   const prompt = contextAt('prompt');
   const formField = contextAt('formField');
-  const edgeForm = dynamicValueRolesAt(
-    dynamicValueStageOf(stage),
-    'formField',
-    {
-      entity: 'edge',
-      isStageSubject: false,
-    },
+  const edges = isRecord(stage) ? stage.edges : undefined;
+  const edgeForms = (Array.isArray(edges) ? edges : []).flatMap(
+    (edge: unknown, index) =>
+      isRecord(edge) && edge.form !== undefined
+        ? [
+            ...contextAt('formField', [
+              'edges',
+              index,
+              'form',
+              'fields',
+              0,
+              'label',
+            ]).roles,
+          ]
+        : [],
   );
   return {
     ...prompt,
-    roles: new Set([...prompt.roles, ...formField.roles, ...edgeForm]),
+    roles: new Set([...prompt.roles, ...formField.roles, ...edgeForms]),
     participantRoles: formField.participantRoles,
   };
 };
@@ -183,27 +269,111 @@ type SiteHit = Readonly<{
   path: Path;
   value: Readonly<Record<string, string>>;
   dynamicValues?: DynamicValueSite;
+  /** For built-in wording: its contextual values (`collectLocalizedStrings`). */
+  contextualValues?: ContextualBinding;
+  /**
+   * How the text is written (`collectLocalizedStrings` gives it). Without
+   * it, a message is not read as a document, and a choice that is not a
+   * logic block is checked as any other.
+   */
+  format?: 'plain' | 'markdown';
+  lines?: 'single' | 'multiple';
+  fieldBlocks?: true;
 }>;
+
+/**
+ * The roles that some text on a stage refers to (`roles`), and those among
+ * them whose node may be the participant (`participantRoles`): what the
+ * stage's conditions and functions may be about. A condition or a function
+ * about any other role could never be used during the interview.
+ */
+export type StageRoles = Readonly<{
+  roles: ReadonlySet<DynamicValueRole>;
+  participantRoles: ReadonlySet<DynamicValueRole>;
+}>;
+
+const NO_STAGE_ROLES: StageRoles = {
+  roles: new Set<DynamicValueRole>(),
+  participantRoles: new Set<DynamicValueRole>(),
+};
+
+/**
+ * The roles of each stage of a protocol (`StageRoles`), by its index: the
+ * union of what each site of the stage's text can show
+ * (`dynamicValueContextFor`), over the text that the stage has. A stage
+ * with no text has none. `hits` are the protocol's localized strings
+ * (`collectLocalizedStrings`).
+ */
+export const stageRolesOf = (
+  protocol: Readonly<{ codebook: unknown; stages: readonly unknown[] }>,
+  hits: readonly Pick<SiteHit, 'path' | 'dynamicValues' | 'contextualValues'>[],
+): ((stageIndex: number) => StageRoles) => {
+  const byStage = new Map<
+    number,
+    { roles: Set<DynamicValueRole>; participantRoles: Set<DynamicValueRole> }
+  >();
+  for (const hit of hits) {
+    const [root, stageIndex] = hit.path;
+    if (
+      root !== 'stages' ||
+      typeof stageIndex !== 'number' ||
+      hit.dynamicValues === undefined
+    ) {
+      continue;
+    }
+    const context = siteContextOf(
+      protocol,
+      hit.path,
+      hit.dynamicValues,
+      hit.contextualValues,
+    );
+    if (context === undefined) continue;
+    const roles = byStage.get(stageIndex) ?? {
+      roles: new Set<DynamicValueRole>(),
+      participantRoles: new Set<DynamicValueRole>(),
+    };
+    for (const role of context.roles) roles.roles.add(role);
+    for (const role of context.participantRoles ?? []) {
+      roles.participantRoles.add(role);
+    }
+    byStage.set(stageIndex, roles);
+  }
+  return (stageIndex) => byStage.get(stageIndex) ?? NO_STAGE_ROLES;
+};
+
+/** What a name that is not checked (`findSiteMessageProblem`'s `skip`) is. */
+const SKIPPED_ARGUMENT = {
+  description: 'a function',
+  cases: [],
+  numeric: true,
+  optional: true,
+} as const;
 
 /**
  * Why `message` cannot be text at a site described by `context`, or
  * undefined when it can: the first name it uses that refers to nothing, is
  * not available there, or gives a version for a case it does not have, or
  * any other misuse `findDynamicValueProblem` finds, in the order the message
- * reads. `text` is how the problem names the text: "This text", "This
- * label". Each problem names a value as a researcher knows it (see
+ * reads; then, for built-in wording, a contextual value that its binding
+ * requires and some version does not show (`findMissingContextualValue`). Each problem names a value as a researcher knows it (see
  * `DynamicValueStatus`). Meant for messages `findDynamicMessageSyntaxProblem`
  * accepts.
+ *
+ * The names in `skip` are not checked: an editor passes the functions whose
+ * parameters are being written, which the owner does not declare yet, so
+ * that their pills are not reported as functions that no longer exist.
+ * Protocol validation never passes it.
  */
 export const findSiteMessageProblem = (
   message: string,
   context: DynamicValueSiteContext,
   locale: string,
-  text = 'This text',
+  skip: ReadonlySet<string> = new Set(),
 ): string | undefined => {
   const caseKeys = dynamicValueCaseKeysIn(message);
   const looked = new Map<string, ReturnType<DynamicValueLookup>>();
   const argumentOf: DynamicValueLookup = (name) => {
+    if (skip.has(name)) return SKIPPED_ARGUMENT;
     const known = looked.get(name);
     if (known !== undefined) return known;
     const status = dynamicValueStatus(
@@ -215,38 +385,95 @@ export const findSiteMessageProblem = (
     const found =
       status.status === 'available'
         ? status.argument
-        : `${text} ${status.problem}.`;
+        : `This wording ${status.problem}.`;
     looked.set(name, found);
     return found;
   };
-  return findDynamicValueProblem(message, argumentOf, locale);
-};
-
-/**
- * The conditions a stage or a node type's label declares, as a site sees
- * them: by id, with the role each one's rules are about.
- */
-export const conditionsContextOf = (
-  conditions: unknown,
-): DynamicValueSiteContext['conditions'] => {
-  if (!isRecord(conditions)) return undefined;
-  return new Map(
-    Object.entries(conditions).map(([id, condition]) => {
-      const about = isRecord(condition) ? condition.about : undefined;
-      return [
-        id,
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- raw protocol data; `ConditionSchema` holds `about` to its roles, and a role the text is not shown with is refused where the condition is used
-        typeof about === 'string' ? { about: about as DynamicValueRole } : {},
-      ];
-    }),
+  return (
+    findDynamicValueProblem(message, argumentOf, locale) ??
+    (context.contextual === undefined
+      ? undefined
+      : findMissingContextualValue(message, context.contextual, locale))
   );
 };
 
 /**
- * Every problem with the dynamic values a protocol's stages show: at each
- * site, in each language, a name that refers to nothing (no such attribute,
- * condition or role), a value that site cannot show, a version for a case
- * the value does not have, and any misuse `findDynamicValueProblem` finds.
+ * What the default Label's wording can show (`interfaceText.messages.
+ * defaultNodeLabel`): its own contextual values, which are bound to the fixed
+ * definitions that it reads (see `default-node-label.ts`), and, as any
+ * codebook text, today's date (§19).
+ */
+const DEFAULT_NODE_LABEL_INTRINSICS: ReadonlySet<IntrinsicDynamicValue> =
+  new Set<IntrinsicDynamicValue>(['now']);
+
+/**
+ * What the text at `path` (from the protocol's root) can show: a stage's
+ * text, as its site says (`dynamicValueContextFor`); the text of a codebook
+ * entity type's dynamic attribute or of a node type's own Label
+ * (`codebookDefinitionValueContext`); or interface text
+ * (`interfaceTextValueContext`). Built-in wording can also show the
+ * contextual values of its binding (`contextual`). Undefined for text that
+ * is none of these.
+ */
+const siteContextOf = (
+  protocol: Readonly<{ codebook: unknown; stages: readonly unknown[] }>,
+  path: readonly (string | number)[],
+  site: DynamicValueSite,
+  contextual: ContextualBinding | undefined,
+): DynamicValueSiteContext | undefined => {
+  const context = ownSiteContextOf(protocol, path, site);
+  return context === undefined || contextual === undefined
+    ? context
+    : { ...context, contextual };
+};
+
+const ownSiteContextOf = (
+  protocol: Readonly<{ codebook: unknown; stages: readonly unknown[] }>,
+  path: readonly (string | number)[],
+  site: DynamicValueSite,
+): DynamicValueSiteContext | undefined => {
+  const [root, second, third] = path;
+  if (root === 'interfaceText' && site === 'interfaceText') {
+    const context = interfaceTextValueContext(undefined);
+    return second === DEFAULT_NODE_LABEL_INTERFACE_TEXT.group &&
+      third === DEFAULT_NODE_LABEL_INTERFACE_TEXT.key
+      ? { ...context, intrinsics: DEFAULT_NODE_LABEL_INTRINSICS }
+      : context;
+  }
+  if (root === 'stages' && typeof second === 'number') {
+    const stage = protocol.stages[second];
+    if (!isRecord(stage)) return undefined;
+    return dynamicValueContextFor({
+      codebook: protocol.codebook,
+      stage,
+      sitePath: path.slice(2),
+      site,
+    });
+  }
+  if (root !== 'codebook' || site !== 'codebookDefinition') return undefined;
+  if (second === 'ego') {
+    return codebookDefinitionValueContext({
+      codebook: protocol.codebook,
+      entity: 'ego',
+    });
+  }
+  if ((second === 'node' || second === 'edge') && typeof third === 'string') {
+    return codebookDefinitionValueContext({
+      codebook: protocol.codebook,
+      entity: second,
+      type: third,
+    });
+  }
+  return undefined;
+};
+
+/**
+ * Every problem with the dynamic values a protocol's stages show, that the
+ * text of its codebook entity types' dynamic attributes and node types' own
+ * Labels shows, and that its interface text shows: at each site, in each language, a name that refers to nothing (no
+ * such attribute, condition, function, dynamic attribute or role), a value
+ * that site cannot show, a version for a case the value does not have, and
+ * any misuse `findDynamicValueProblem` finds.
  *
  * `hits` are the protocol's localized strings (`collectLocalizedStrings`).
  */
@@ -259,25 +486,29 @@ export const findDynamicValueProblems = (
 ): DynamicValueProblem[] => {
   const problems: DynamicValueProblem[] = [];
   for (const hit of hits) {
-    const [root, stageIndex, ...sitePath] = hit.path;
-    if (
-      hit.dynamicValues === undefined ||
-      root !== 'stages' ||
-      typeof stageIndex !== 'number'
-    ) {
-      continue;
-    }
-    const stage = protocol.stages[stageIndex];
-    if (!isRecord(stage)) continue;
-    const context = dynamicValueContextFor({
-      codebook: protocol.codebook,
-      stage,
-      sitePath,
-      site: hit.dynamicValues,
-    });
+    if (hit.dynamicValues === undefined) continue;
+    const context = siteContextOf(
+      protocol,
+      hit.path,
+      hit.dynamicValues,
+      hit.contextualValues,
+    );
+    if (context === undefined) continue;
     for (const [locale, message] of Object.entries(hit.value)) {
-      // The field's own check reports what needs no stage.
-      if (findDynamicMessageSyntaxProblem(message) !== undefined) continue;
+      // The field's own check reports what needs no stage, and a choice
+      // that is not a logic block.
+      if (
+        findDynamicMessageSyntaxProblem(message) !== undefined ||
+        (hit.format !== undefined &&
+          hit.lines !== undefined &&
+          findContentDocumentTextProblem(message, {
+            format: hit.format,
+            lines: hit.lines,
+            fieldBlocks: hit.fieldBlocks,
+          }) !== undefined)
+      ) {
+        continue;
+      }
       const problem = findSiteMessageProblem(message, context, locale);
       if (problem !== undefined) {
         problems.push({ path: [...hit.path, locale], message: problem });

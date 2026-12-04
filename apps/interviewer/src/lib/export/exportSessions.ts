@@ -1,3 +1,4 @@
+import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 import type { ExportEvent } from '@codaco/network-exporters/events';
 import type {
   InterviewExportInput,
@@ -7,7 +8,7 @@ import type { ExportOptions } from '@codaco/network-exporters/options';
 
 import { APP_VERSION } from '../appVersion';
 import { getProtocolsByHashes, getSessionsForExport } from '../db/api';
-import type { StoredProtocol } from '../db/types';
+import { isSchema8Protocol, type StoredProtocol } from '../db/types';
 import {
   type ExportPipelineData,
   type ExportRun,
@@ -52,13 +53,35 @@ async function fetchExportInputs(
   const stored = await getProtocolsByHashes(hashes);
   const protocols: Record<string, ProtocolExportInput> = {};
   for (const protocol of stored) {
-    protocols[protocol.hash] = {
-      hash: protocol.hash,
-      name: protocol.name,
-      codebook: exportedCodebook(protocol),
-    };
+    protocols[protocol.hash] = exportedProtocol(protocol);
   }
   return { sessions, protocols };
+}
+
+/**
+ * The protocol the exporter reads. GraphML labels each node of a schema 9
+ * protocol with its type's Label, in the protocol's default language, as the
+ * protocol words it, so a schema 9 protocol hands over its languages, its own
+ * wording of Network Canvas's text and Network Canvas's wording, which words
+ * the default Label; the wording as catalogues rather than a function, because
+ * the input is posted to the export worker. A schema 8 protocol has no Labels:
+ * the exporter labels its nodes as they were labelled before schema 9, from
+ * the codebook alone.
+ */
+function exportedProtocol(protocol: StoredProtocol): ProtocolExportInput {
+  const identity = {
+    hash: protocol.hash,
+    name: protocol.name,
+    codebook: exportedCodebook(protocol),
+  };
+  if (isSchema8Protocol(protocol)) return { ...identity, schemaVersion: 8 };
+  const { localization, interfaceText } = protocol.protocol;
+  return {
+    ...identity,
+    localization,
+    ...(interfaceText !== undefined && { interfaceText }),
+    suppliedWording: SUPPLIED_WORDING,
+  };
 }
 
 /**
@@ -71,7 +94,7 @@ async function fetchExportInputs(
 function exportedCodebook(
   protocol: StoredProtocol,
 ): ProtocolExportInput['codebook'] {
-  if (protocol.schemaVersion !== 8) return protocol.codebook;
+  if (!isSchema8Protocol(protocol)) return protocol.codebook;
   // The two codebook types differ only in fields the exporter never reads.
   const codebook: unknown = protocol.codebook;
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the schema 8 and current codebook types differ only in fields the exporter never reads

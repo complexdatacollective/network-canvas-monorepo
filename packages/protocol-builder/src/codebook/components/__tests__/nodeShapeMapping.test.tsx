@@ -12,6 +12,7 @@ import {
   asEntityAttributeReference,
   NodeDefinitionSchema,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -113,13 +114,14 @@ const VARIABLES: Record<string, unknown> = {
   },
 };
 
-const person = (shape: Record<string, unknown>): SectionDoc => ({
-  name: 'Person',
-  color: 'node-color-seq-1',
-  icon: 'add-a-person',
-  shape,
-  variables: VARIABLES,
-});
+const person = (shape: Record<string, unknown>): SectionDoc =>
+  withDefaultNodeLabel({
+    name: 'Person',
+    color: 'node-color-seq-1',
+    icon: 'add-a-person',
+    shape,
+    variables: VARIABLES,
+  });
 
 const PERSON = person({ default: 'circle' });
 

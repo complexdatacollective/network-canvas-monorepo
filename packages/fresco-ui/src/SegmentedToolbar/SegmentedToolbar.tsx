@@ -15,6 +15,7 @@ import {
 } from 'motion/react';
 import * as React from 'react';
 import { useMergeRefs } from 'react-best-merge-refs';
+import { flushSync } from 'react-dom';
 
 import { Button, type ButtonProps, IconButton } from '../Button';
 import {
@@ -27,6 +28,7 @@ import { MotionSurface } from '../layout/Surface';
 import { growPresence, springs } from '../motion';
 import { Popover, PopoverContent, PopoverTrigger } from '../Popover';
 import { usePrefersReducedMotion } from '../reducedMotion';
+import { squareSizeVariants } from '../styles/controlVariants';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../Tooltip';
 import { cva, cx } from '../utils/cva';
 import {
@@ -116,6 +118,19 @@ export type ToolbarButtonProps = MotionSafeButtonProps &
   ToggleBehavior & {
     ref?: React.Ref<HTMLButtonElement>;
     size?: SegmentSize;
+    /**
+     * Drawn as its `icon` alone while the toolbar is crowded: while its
+     * controls, drawn with their labels, are wider than the room that the
+     * toolbar has. The label is then the control's accessible name, and it is
+     * shown in a tooltip. A control without an `icon` keeps its label.
+     */
+    collapsible?: boolean;
+    /**
+     * Drawn after the label, and beside the icon while the control is
+     * collapsed (`collapsible`): a count, say. Hidden from screen readers:
+     * the label says what it shows.
+     */
+    badge?: React.ReactNode;
   };
 
 type FrescoIconButtonProps = DistributiveOmit<
@@ -254,6 +269,8 @@ type ToolbarContextValue = {
   orientation: ToolbarOrientation;
   size: SegmentSize;
   reduceMotion: boolean;
+  /** Whether the collapsible controls are drawn as their icons alone. */
+  crowded: boolean;
 };
 
 const ToolbarContext = React.createContext<ToolbarContextValue | null>(null);
@@ -368,6 +385,65 @@ function useHorizontalOverflow(
   }, [settleLane, publishOverflow]);
 
   return { laneRef, frameRef };
+}
+
+/**
+ * Whether a horizontal toolbar is crowded (`ToolbarButtonProps['collapsible']`):
+ * whether its controls, drawn with their labels, are wider than its lane can
+ * be, while one of them can be drawn as its icon alone. It is measured with
+ * the labels drawn, before anything is painted: as the controls change, and
+ * as the room around the toolbar (`room`, the element that the toolbar is
+ * placed in) grows. The width is read from the controls' layout boxes
+ * (`measureRestingScrollWidth`), which their animations never move.
+ */
+function useCrowding(
+  enabled: boolean,
+  laneRef: React.RefObject<HTMLDivElement | null>,
+  roomRef: React.RefObject<HTMLElement | null>,
+  children: React.ReactNode,
+) {
+  const [crowded, setCrowded] = React.useState(false);
+  const overflows = React.useCallback(() => {
+    const lane = laneRef.current;
+    return (
+      lane !== null &&
+      lane.querySelector('[data-toolbar-collapsible]') !== null &&
+      measureRestingScrollWidth(lane) > lane.clientWidth + 1
+    );
+  }, [laneRef]);
+
+  // A new set of controls is measured with its labels first.
+  const [measuredFor, setMeasuredFor] = React.useState(children);
+  if (measuredFor !== children) {
+    setMeasuredFor(children);
+    setCrowded(false);
+  }
+
+  React.useLayoutEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- whether the controls fit is known only once they are drawn, and is measured before they are painted
+    if (enabled && !crowded && overflows()) setCrowded(true);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `children` is a re-run trigger, read through the DOM
+  }, [enabled, crowded, overflows, children]);
+
+  React.useEffect(() => {
+    const lane = laneRef.current;
+    const room = roomRef.current?.parentElement;
+    if (!enabled || !lane || !room || typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    let roomWidth = room.clientWidth;
+    const observer = new ResizeObserver(() => {
+      // More room: the labels are drawn again, and measured.
+      if (room.clientWidth > roomWidth) flushSync(() => setCrowded(false));
+      roomWidth = room.clientWidth;
+      if (overflows()) setCrowded(true);
+    });
+    observer.observe(room);
+    observer.observe(lane);
+    return () => observer.disconnect();
+  }, [enabled, laneRef, roomRef, overflows]);
+
+  return crowded;
 }
 
 function motionItemProps(reduceMotion: boolean): MotionProps {
@@ -557,9 +633,13 @@ export function ToolbarButton({
   onPressedChange,
   size: sizeProp,
   variant = 'text',
+  collapsible = false,
+  badge,
+  children,
   ...props
 }: ToolbarButtonProps) {
-  const { size, reduceMotion } = useToolbarContext('ToolbarButton');
+  const { orientation, size, reduceMotion, crowded } =
+    useToolbarContext('ToolbarButton');
   const behavior = useToolbarControlBehavior({
     disabled,
     focusableWhenDisabled,
@@ -568,19 +648,50 @@ export function ToolbarButton({
     defaultPressed,
     onPressedChange,
   });
+  const resolvedSize = sizeProp ?? size;
+  const canCollapse = collapsible && props.icon !== undefined;
+  const collapsed = canCollapse && crowded;
 
-  return renderToolbarControl(
+  const control = renderToolbarControl(
     <MotionToolbarButtonControl
       ref={ref}
       {...motionItemProps(reduceMotion)}
       {...props}
+      data-toolbar-collapsible={canCollapse || undefined}
+      data-toolbar-collapsed={collapsed || undefined}
       disabled={behavior.effectiveDisabled}
       focusableWhenDisabled={focusableWhenDisabled}
-      size={sizeProp ?? size}
+      size={resolvedSize}
       variant={variant}
-      className={cx('shrink-0 rounded-full', className)}
-    />,
+      className={cx(
+        'shrink-0 rounded-full',
+        collapsed &&
+          (badge === undefined
+            ? cx(
+                'justify-center p-0!',
+                squareSizeVariants({ size: resolvedSize }),
+              )
+            : 'justify-center px-3!'),
+        className,
+      )}
+    >
+      {collapsed ? <span className="sr-only">{children}</span> : children}
+      {badge !== undefined && <span aria-hidden>{badge}</span>}
+    </MotionToolbarButtonControl>,
     behavior,
+  );
+  if (!canCollapse) return control;
+
+  // The tooltip is there whether or not the control is collapsed, and only
+  // shown while it is: a control that collapses keeps its element, and with
+  // it focus and whatever it is the trigger of.
+  return (
+    <Tooltip disabled={!collapsed}>
+      <TooltipTrigger render={control} />
+      <TooltipContent side={orientation === 'vertical' ? 'right' : undefined}>
+        {children}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -993,15 +1104,21 @@ export function SegmentedToolbar({
     );
   };
 
-  const context = React.useMemo<ToolbarContextValue>(
-    () => ({ orientation, size, reduceMotion }),
-    [orientation, reduceMotion, size],
-  );
-
   const { laneRef, frameRef } = useHorizontalOverflow(
     orientation === 'horizontal',
     restAt,
     children,
+  );
+  const crowded = useCrowding(
+    orientation === 'horizontal',
+    laneRef,
+    surfaceRef,
+    children,
+  );
+
+  const context = React.useMemo<ToolbarContextValue>(
+    () => ({ orientation, size, reduceMotion, crowded }),
+    [orientation, reduceMotion, size, crowded],
   );
   const laneRefs = useMergeRefs({ laneRef, ref });
 

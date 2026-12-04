@@ -25,6 +25,7 @@ import {
 import { ProtocolBuilderGroup, type ProtocolBuilderTag } from '../group.ts';
 import {
   ProtocolEventSchema,
+  ResourceInspectionSchema,
   SectionIdSchema,
   StageResourceInputSchema,
   StageSectionIdSchema,
@@ -159,6 +160,134 @@ describe("a staged file's bytes on the wire", () => {
       decoded.request.kind === 'content' &&
         Redacted.value(decoded.request.bytes),
     ).toEqual(bytes);
+  });
+});
+
+describe("a data file's columns on the wire", () => {
+  const descriptor = {
+    id: 'roster',
+    kind: 'network' as const,
+    name: Redacted.make('Roster'),
+    status: 'committed' as const,
+  };
+
+  it('keep the order of the file, the type inferred for each column and its first values', () => {
+    const columns = [
+      {
+        heading: 'name',
+        inferredType: { type: 'text' as const },
+        sampleValues: ['Ada', 'Grace'],
+        storableTypes: [],
+        optionValues: ['Ada', 'Grace'],
+      },
+      {
+        heading: 'age',
+        inferredType: { type: 'number' as const },
+        sampleValues: ['36'],
+        storableTypes: ['number' as const, 'scalar' as const],
+        optionValues: [36],
+      },
+      {
+        heading: 'joined',
+        inferredType: {
+          type: 'datetime' as const,
+          resolution: 'month' as const,
+        },
+        sampleValues: [],
+        // Too many values to list as options.
+        storableTypes: ['datetime' as const],
+      },
+    ];
+    const { decoded } = overJson(ResourceInspectionSchema, {
+      descriptor,
+      columns: Redacted.make(columns),
+    });
+    expect(decoded.columns && Redacted.value(decoded.columns)).toEqual(columns);
+  });
+
+  it('refuses a column whose type is not one that a column is inferred as', () => {
+    const encodedDescriptor = { ...descriptor, name: 'Roster' };
+    expect(
+      accepts(Schema.toCodecJson(ResourceInspectionSchema), {
+        descriptor: encodedDescriptor,
+        columns: [
+          {
+            heading: 'role',
+            inferredType: { type: 'categorical' },
+            sampleValues: [],
+            storableTypes: [],
+          },
+        ],
+      }),
+    ).toBe(false);
+    expect(
+      accepts(Schema.toCodecJson(ResourceInspectionSchema), {
+        descriptor: encodedDescriptor,
+        columns: [
+          {
+            heading: 'born',
+            inferredType: { type: 'datetime' },
+            sampleValues: [],
+            storableTypes: [],
+          },
+        ],
+      }),
+    ).toBe(false);
+    expect(
+      accepts(Schema.toCodecJson(ResourceInspectionSchema), {
+        descriptor: encodedDescriptor,
+        columns: [
+          {
+            heading: 'born',
+            inferredType: { type: 'number' },
+            sampleValues: ['1990'],
+            storableTypes: ['number', 'scalar', 'datetime'],
+            optionValues: [1990],
+          },
+        ],
+      }),
+    ).toBe(true);
+    // A column without its first values is refused.
+    expect(
+      accepts(Schema.toCodecJson(ResourceInspectionSchema), {
+        descriptor: encodedDescriptor,
+        columns: [
+          {
+            heading: 'born',
+            inferredType: { type: 'number' },
+            storableTypes: [],
+          },
+        ],
+      }),
+    ).toBe(false);
+  });
+
+  it('refuses a column that does not say which attribute types can store its values', () => {
+    const encodedDescriptor = { ...descriptor, name: 'Roster' };
+    const column = {
+      heading: 'name',
+      inferredType: { type: 'text' },
+      sampleValues: ['Ada'],
+    };
+    expect(
+      accepts(Schema.toCodecJson(ResourceInspectionSchema), {
+        descriptor: encodedDescriptor,
+        columns: [column],
+      }),
+    ).toBe(false);
+    // Text and location store any value, so they are never listed.
+    expect(
+      accepts(Schema.toCodecJson(ResourceInspectionSchema), {
+        descriptor: encodedDescriptor,
+        columns: [{ ...column, storableTypes: ['text'] }],
+      }),
+    ).toBe(false);
+    expect(
+      accepts(Schema.toCodecJson(ResourceInspectionSchema), {
+        descriptor: encodedDescriptor,
+        columns: [{ ...column, storableTypes: [], optionValues: [{}] }],
+      }),
+    ).toBe(false);
   });
 });
 

@@ -304,6 +304,50 @@ const NATIVE_MIN_YEAR = Number(DATE_PICKER_EARLIEST_DATE.slice(0, 4));
 const NATIVE_MAX_YEAR = COARSE_MAX_YEAR;
 
 /**
+ * Which ends of a date picker's window are not set by the researcher and are
+ * moved away from their defaults (the start of 1920, and the date of the
+ * interview): an end is moved when the date set for the other end already
+ * lies past that default, so that the picker still offers a range. See
+ * `datePickerMovedEnds`.
+ */
+type MovedEnds = Readonly<{ min: boolean; max: boolean }>;
+
+function movedEnds(
+  authoredMin: PickerYmd | null,
+  authoredMax: PickerYmd | null,
+  now: PickerYmd,
+): MovedEnds {
+  return {
+    min:
+      authoredMin === null &&
+      authoredMax !== null &&
+      comparePickerYmd(authoredMax, DEFAULT_WINDOW_MIN) < 0,
+    max:
+      authoredMax === null &&
+      authoredMin !== null &&
+      comparePickerYmd(authoredMin, now) > 0,
+  };
+}
+
+/**
+ * Whether each end of a `DatePicker`'s window that `bounds` does not set is
+ * moved away from its default as of `today`, as `datePickerWindows` moves it:
+ * the start is moved back from 1920 when the latest date is before 1920, and
+ * the end is moved past the date of the interview when the earliest date is
+ * after it. An end that `bounds` sets is never moved.
+ */
+export function datePickerMovedEnds(
+  bounds: DatePickerBounds,
+  today: string,
+): MovedEnds {
+  return movedEnds(
+    parsePickerYmd(bounds.min),
+    parsePickerYmd(bounds.max),
+    requirePickerYmd(today),
+  );
+}
+
+/**
  * The two windows a `DatePicker` resolves `parameters.min`/`parameters.max`
  * to, on the day the reader is asking.
  *
@@ -338,15 +382,16 @@ export function datePickerWindows(
   const authoredMax = parsePickerYmd(bounds.max);
   const now = requirePickerYmd(today);
   const defaultWindowSpanYears = now.year - DEFAULT_WINDOW_MIN.year;
+  const moved = movedEnds(authoredMin, authoredMax, now);
 
   const resolvedMin: PickerYmd =
     authoredMin ??
-    (authoredMax && comparePickerYmd(authoredMax, DEFAULT_WINDOW_MIN) < 0
+    (moved.min && authoredMax !== null
       ? { year: authoredMax.year - defaultWindowSpanYears, month: 1, day: 1 }
       : DEFAULT_WINDOW_MIN);
   const resolvedMax: PickerYmd =
     authoredMax ??
-    (authoredMin && comparePickerYmd(authoredMin, now) > 0
+    (moved.max && authoredMin !== null
       ? { year: authoredMin.year + defaultWindowSpanYears, month: 12, day: 31 }
       : now);
 

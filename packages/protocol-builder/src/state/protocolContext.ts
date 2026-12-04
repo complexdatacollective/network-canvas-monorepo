@@ -222,6 +222,16 @@ export function useProtocolReading(): ProtocolReading {
 }
 
 /**
+ * The protocol as the host stores it, WITHOUT the open stage editor's
+ * codebook changes laid over it: what the editor's check of a draft starts
+ * from, laying those changes over it itself, so that the stored protocol it
+ * compares the draft with and the draft are built from the same sections.
+ */
+export function useStoredProtocolReading(): ProtocolReading {
+  return useProtocolReadingOf().reading;
+}
+
+/**
  * The tolerant read model of the protocol: its codebook, asset manifest and
  * ordered stages, with whatever could not be read reported rather than thrown.
  */

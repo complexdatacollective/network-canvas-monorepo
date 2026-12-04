@@ -13,6 +13,7 @@ import {
   type ProtocolObjectId,
   protocolObjectId,
 } from '../protocol-object-id.ts';
+import { contradictionSentence } from './contradiction-messages.ts';
 import {
   DATE_RESOLUTION,
   isIsoDate,
@@ -37,6 +38,8 @@ const textValidations = {
   required: true,
   minLength: true,
   maxLength: true,
+  email: true,
+  pattern: true,
   unique: true,
   differentFrom: true,
   sameAs: true,
@@ -67,9 +70,9 @@ const datetimeValidations = {
 } as const satisfies ValidationMask;
 
 // A scalar response is recorded on a normalised 0-1 scale, so it takes no value
-// bounds: `minValue`/`maxValue` are integers, making the only expressible pair
-// {0, 1} — the scale it already has. The comparison rules remain, since
-// comparing two scalars on the same scale is meaningful.
+// bounds: the participant sees the whole scale, and a bound would refuse part
+// of it without any mark on the scale to say which part. The comparison rules
+// remain, since comparing two scalars on the same scale is meaningful.
 const scalarValidations = {
   required: true,
   lessThanVariable: true,
@@ -230,7 +233,7 @@ export const datePickerParametersSchema = z
       if (!isValidDateAtResolution(value, resolution)) {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `DatePicker "${bound}" must be a valid ${label} date matching the picker's resolution`,
+          message: `The ${bound === 'min' ? 'earliest' : 'latest'} date must be a real date, written as ${label} to match the date resolution.`,
           path: [bound],
         });
         continue;
@@ -245,7 +248,7 @@ export const datePickerParametersSchema = z
       if (resolution !== 'full' && Number(value.slice(0, 4)) < 1000) {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `DatePicker "${bound}" must use a four-digit year of 1000 or later at year/month resolution`,
+          message: `When the date resolution is a month or a year, the ${bound === 'min' ? 'earliest' : 'latest'} date must be in the year 1000 or later.`,
           path: [bound],
         });
       }
@@ -259,7 +262,7 @@ export const datePickerParametersSchema = z
       if (resolution === 'full' && Number(value.slice(0, 4)) === 0) {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `DatePicker "${bound}" must use a year of 0001 or later — the native date input starts at year 0001`,
+          message: `The ${bound === 'min' ? 'earliest' : 'latest'} date must be in the year 1 or later, because the date picker cannot show an earlier year.`,
           path: [bound],
         });
       }
@@ -273,7 +276,7 @@ export const datePickerParametersSchema = z
     ) {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'DatePicker "min" must not be after "max"',
+        message: 'The earliest date must not be after the latest date.',
         path: ['max'],
       });
     }
@@ -300,14 +303,14 @@ export const relativeDatePickerParametersSchema = z
         ctx.addIssue({
           code: 'custom' as const,
           message:
-            'RelativeDatePicker anchor must be a valid ISO date (YYYY-MM-DD)',
+            'The anchor date must be a real date, written as YYYY-MM-DD.',
           path: ['anchor'],
         });
       } else if (Number(parameters.anchor.slice(0, 4)) === 0) {
         ctx.addIssue({
           code: 'custom' as const,
           message:
-            'RelativeDatePicker anchor must use a year of 0001 or later — the native date input starts at year 0001',
+            'The anchor date must be in the year 1 or later, because the date picker cannot show an earlier year.',
           path: ['anchor'],
         });
       }
@@ -315,14 +318,15 @@ export const relativeDatePickerParametersSchema = z
     if (parameters.before !== undefined && parameters.before < 0) {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'RelativeDatePicker "before" must not be negative',
+        message:
+          'The number of days before the anchor date cannot be negative.',
         path: ['before'],
       });
     }
     if (parameters.after !== undefined && parameters.after < 0) {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'RelativeDatePicker "after" must not be negative',
+        message: 'The number of days after the anchor date cannot be negative.',
         path: ['after'],
       });
     }
@@ -399,7 +403,7 @@ const booleanBooleanVariableSchema = baseVariableSchema
       ctx.addIssue({
         code: 'custom' as const,
         message:
-          'Boolean options must offer at least one choice when component is "Boolean"',
+          'This Boolean attribute is answered with buttons, so it needs at least one option to show as a button.',
         path: ['options'],
       });
     }
@@ -540,7 +544,7 @@ const rejectEncryptedOnNonTextNode = (
     if (variable.encrypted && variable.type !== 'text') {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'Only text attributes can be encrypted',
+        message: 'Only a text attribute can be encrypted.',
         path: [key, 'encrypted'],
       });
     }
@@ -554,7 +558,7 @@ const rejectEncrypted =
       if (variable.encrypted) {
         ctx.addIssue({
           code: 'custom' as const,
-          message: `${entity} attributes cannot be encrypted`,
+          message: `An attribute of ${entity === 'Ego' ? 'the ego' : 'an edge'} cannot be encrypted.`,
           path: [key, 'encrypted'],
         });
       }
@@ -573,7 +577,8 @@ const rejectEgoUnique = (variables: VariablesRecord, ctx: z.RefinementCtx) => {
     ) {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'Ego attributes cannot use the "unique" validation',
+        message:
+          'An attribute of the ego cannot use the Unique value rule, because there is only one ego.',
         path: [key, 'validation', 'unique'],
       });
     }
@@ -592,7 +597,10 @@ const rejectValidationContradictions = (
     const anchor = contradiction.strips[0];
     ctx.addIssue({
       code: 'custom' as const,
-      message: contradiction.message,
+      message: contradictionSentence(
+        contradiction,
+        contradiction.variableIds.map((id) => variables[id]?.name ?? id),
+      ),
       path: [anchor.variableId, 'validation', anchor.rule],
     });
   }

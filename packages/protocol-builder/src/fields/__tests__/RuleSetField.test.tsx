@@ -6,6 +6,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import { isProtocolObjectId } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { parseSectionId, sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -47,7 +48,7 @@ const stageOrderSection = sectionId({ kind: 'stageOrder' });
 const RULE_SET_FIELD = 'skipLogic.filter';
 const ADD_RULE = 'Add new skip logic rule';
 
-const personDefinition: SectionDoc = {
+const personDefinition: SectionDoc = nodeTypeFixture({
   name: 'Person',
   color: 'node-color-seq-2',
   shape: { default: 'square' },
@@ -66,7 +67,7 @@ const personDefinition: SectionDoc = {
       ],
     },
   },
-};
+});
 
 const baseSections: Record<string, SectionDoc> = {
   [settingsSection]: {
@@ -242,13 +243,13 @@ describe('the rule set field', () => {
     await openRuleEditor(user);
     await user.click(
       screen.getByRole('radio', {
-        name: 'Ego - match one of the ego attributes.',
+        name: 'Participant - match one of the participant’s attributes.',
       }),
     );
 
     const picker = await openAttributePicker(
       user,
-      await waitFor(() => attributeField('Ego attribute')),
+      await waitFor(() => attributeField('Participant attribute')),
     );
     expect(
       within(picker).getByRole('option', { name: 'EgoName' }),
@@ -376,12 +377,12 @@ describe('rule list identity', () => {
   });
 });
 
-describe('a stored rule about whether an attribute was answered', () => {
+describe('a rule about whether an attribute has an answer', () => {
   /**
-   * The editor no longer offers these operators against an attribute, but
-   * protocols authored before it stopped still hold them and have to read
-   * correctly. Architect renders them "Person where Age" / "Person without
-   * Age": the operator introduces the attribute rather than following it.
+   * The editor offers these operators against every attribute. The rule
+   * reads with the same subject as every other attribute rule, followed by
+   * its comparison: ending at the attribute ("Person where Age") read as a
+   * rule that had not been finished.
    */
   const attributePresenceRule = (operator: string): RuleDraft => ({
     id: 'rule-a',
@@ -389,18 +390,18 @@ describe('a stored rule about whether an attribute was answered', () => {
     options: { type: PERSON, attribute: AGE, operator },
   });
 
-  it('reads it as one phrase rather than repeating the operator', () => {
+  it('names the comparison after the attribute', () => {
     renderEditor(ruleSections({ rules: [attributePresenceRule('EXISTS')] }));
 
-    expect(ruleRowSentence()).toBe('Person where Age');
+    expect(ruleRowSentence()).toBe('Person where Age has an answer');
   });
 
-  it('reads its negative the same way', () => {
+  it('names its negative the same way', () => {
     renderEditor(
       ruleSections({ rules: [attributePresenceRule('NOT_EXISTS')] }),
     );
 
-    expect(ruleRowSentence()).toBe('Person without Age');
+    expect(ruleRowSentence()).toBe('Person where Age has no answer');
   });
 });
 
@@ -659,7 +660,7 @@ describe('a stored rule that does not say what it is about', () => {
 
       expect(
         screen.getByText(
-          'This rule does not say whether it is about a node, an edge, or the ego. Edit or delete the rule.',
+          'This rule does not say whether it is about a node, an edge, or the participant. Edit or delete the rule.',
         ),
       ).toBeInTheDocument();
       expect(
@@ -704,11 +705,14 @@ describe('a codebook that changes underneath the editor', () => {
     expect(await screen.findByRole('radio', { name: 'Person' })).toBeVisible();
     expect(screen.queryByRole('radio', { name: 'Place' })).toBeNull();
 
-    harness.collaboratorWrites(placeSection, {
-      name: 'Place',
-      color: 'node-color-seq-3',
-      shape: { default: 'circle' },
-    });
+    harness.collaboratorWrites(
+      placeSection,
+      nodeTypeFixture({
+        name: 'Place',
+        color: 'node-color-seq-3',
+        shape: { default: 'circle' },
+      }),
+    );
 
     expect(
       await screen.findByRole('radio', { name: 'Place' }),

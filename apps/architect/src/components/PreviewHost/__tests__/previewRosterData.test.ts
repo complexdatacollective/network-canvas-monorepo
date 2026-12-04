@@ -65,9 +65,10 @@ const rosterStage = {
   label: 'Roster',
   type: 'NameGeneratorRoster',
   allAddedNotice: { en: 'There is nothing left to add from this list.' },
-  unnamedLabel: { en: 'Unnamed {count}' },
   subject: { entity: 'node', type: PERSON },
   dataSource: 'roster',
+  // Only the Name column is mapped, so Age is not stored on the nodes.
+  columnMapping: [{ column: 'Name', variable: VAR_NAME }],
   prompts: [{ id: 'p1', text: 'Pick people' }],
 };
 
@@ -174,7 +175,7 @@ describe('makeRosterAssetResolver', () => {
 });
 
 describe('collectPreviewRosterData', () => {
-  it('builds external data keyed by stage from the protocol rosters', async () => {
+  it("builds external data keyed by stage from the protocol rosters, through each stage's column mapping", async () => {
     getAssetById.mockResolvedValue({
       id: 'roster',
       name: 'People',
@@ -189,7 +190,7 @@ describe('collectPreviewRosterData', () => {
     expect(result['stage-ngr']).toHaveLength(3);
     const [first] = result['stage-ngr']!;
     expect(first!.type).toBe(PERSON);
-    expect(first![entityAttributesProperty][VAR_NAME]).toBe('Ada');
+    expect(first![entityAttributesProperty]).toEqual({ [VAR_NAME]: 'Ada' });
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:roster');
   });
 

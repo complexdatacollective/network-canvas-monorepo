@@ -7,6 +7,7 @@ import {
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import SummaryContext from '../../SummaryContext';
 import NarrativePedigree from '../NarrativePedigree';
@@ -20,7 +21,7 @@ const protocol = {
   localization: { defaultLocale: 'en', locales: ['en'] },
   codebook: {
     node: {
-      [PERSON]: {
+      [PERSON]: nodeTypeFixture({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -30,7 +31,7 @@ const protocol = {
             type: 'boolean',
           },
         },
-      },
+      }),
     },
     edge: {},
     ego: {},

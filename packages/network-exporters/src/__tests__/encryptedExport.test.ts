@@ -6,7 +6,8 @@ import {
 } from '@xmldom/xmldom';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import type { Codebook, NodeDefinition } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -18,6 +19,7 @@ import { parseCsvRecord } from '../formatters/__tests__/namesFixture';
 import type { InterviewExportInput } from '../input';
 import type { ExportOptions } from '../options';
 import { runRecordedExport } from './exportHarness';
+import { currentProtocolWording } from './suppliedWordingFixture';
 import { testOptionId, testTypeId, testVariableId } from './testIds';
 
 const options: ExportOptions = {
@@ -35,24 +37,26 @@ const codebook: Codebook = {
     variables: { [testVariableId('e-note')]: { name: 'note', type: 'text' } },
   },
   node: {
-    [testTypeId('person')]: {
-      name: 'Person',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: {
-        [testVariableId('p-name')]: {
-          name: 'name',
-          type: 'text',
-          encrypted: true,
+    [testTypeId('person')]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>(
+      {
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: {
+          [testVariableId('p-name')]: {
+            name: 'name',
+            type: 'text',
+            encrypted: true,
+          },
+          [testVariableId('p-nickname')]: {
+            name: 'nickname',
+            type: 'text',
+            encrypted: true,
+          },
+          [testVariableId('p-city')]: { name: 'city', type: 'text' },
         },
-        [testVariableId('p-nickname')]: {
-          name: 'nickname',
-          type: 'text',
-          encrypted: true,
-        },
-        [testVariableId('p-city')]: { name: 'city', type: 'text' },
       },
-    },
+    ),
   },
   edge: {
     [testTypeId('knows')]: {
@@ -194,6 +198,7 @@ describe.each([
       hash: 'protocol-1',
       name: 'Secure protocol',
       codebook,
+      ...currentProtocolWording,
     });
     files = run.files;
     failedExports = run.result.failedExports;
@@ -265,33 +270,37 @@ const recordedCodebook: Codebook = {
     variables: { [testVariableId('e-note')]: { name: 'note', type: 'text' } },
   },
   node: {
-    [testTypeId('person')]: {
-      name: 'Person',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: {
-        [testVariableId('p-name')]: { name: 'name', type: 'text' },
-        [testVariableId('p-age')]: { name: 'age', type: 'number' },
-        [testVariableId('p-pets')]: {
-          name: 'pets',
-          type: 'categorical',
-          options: [
-            {
-              id: testOptionId('pets/cat'),
-              label: { en: 'Cat' },
-              value: 'cat',
-            },
-            {
-              id: testOptionId('pets/dog'),
-              label: { en: 'Dog' },
-              value: 'dog',
-            },
-          ],
+    [testTypeId('person')]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>(
+      {
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: {
+          [testVariableId('p-name')]: { name: 'name', type: 'text' },
+          [testVariableId('p-age')]: { name: 'age', type: 'number' },
+          [testVariableId('p-pets')]: {
+            name: 'pets',
+            type: 'categorical',
+            options: [
+              {
+                id: testOptionId('pets/cat'),
+                label: { en: 'Cat' },
+                value: 'cat',
+              },
+              {
+                id: testOptionId('pets/dog'),
+                label: { en: 'Dog' },
+                value: 'dog',
+              },
+            ],
+          },
+          [testVariableId('p-city')]: { name: 'city', type: 'text' },
         },
-        [testVariableId('p-city')]: { name: 'city', type: 'text' },
       },
-    },
-    [testTypeId('contact')]: {
+    ),
+    [testTypeId('contact')]: withDefaultNodeLabel<
+      Omit<NodeDefinition, 'label'>
+    >({
       name: 'Contact',
       color: 'node-color-seq-2',
       shape: { default: 'circle' },
@@ -302,7 +311,7 @@ const recordedCodebook: Codebook = {
           encrypted: true,
         },
       },
-    },
+    }),
   },
   edge: {
     [testTypeId('knows')]: {
@@ -406,6 +415,7 @@ describe('an export of values whose storage, not the codebook, says they are enc
       hash: 'protocol-1',
       name: 'Secure protocol',
       codebook: recordedCodebook,
+      ...currentProtocolWording,
     });
     files = run.files;
     failedExports = run.result.failedExports;

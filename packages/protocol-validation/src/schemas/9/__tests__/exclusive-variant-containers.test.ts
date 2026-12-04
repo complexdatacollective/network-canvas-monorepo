@@ -153,8 +153,7 @@ describe('the exclusive-variant containers of a stage document', () => {
       {
         path: 'stages.1.background.concentricCircles',
         code: 'custom',
-        message:
-          'concentricCircles cannot be set when background has an image.',
+        message: 'A background with an image cannot also have circles.',
       },
     ]);
   });
@@ -219,6 +218,9 @@ describe('the jointly constrained containers of a stage document', () => {
    *   only rule that reaches a categorical bin's prompt.
    * - `behaviours` is the name generators': a node-count window whose
    *   `maxNodes` falls below its `minNodes` can never be satisfied.
+   * - `panels.*` is a name generator's panel: a panel that shows the nodes
+   *   already in the network has no data file, so it cannot map a data
+   *   file's columns.
    * - `filter`, `skipLogic.filter`, `panels.*.filter` and `presets.*.filter`
    *   are `FilterSchema`:
    *   more than one rule has to say how the rules combine.
@@ -230,6 +232,7 @@ describe('the jointly constrained containers of a stage document', () => {
     expect(CONSTRAINED_CONTAINERS).toEqual([
       ['behaviours'],
       ['filter'],
+      ['panels', '*'],
       ['panels', '*', 'filter'],
       ['presets', '*', 'filter'],
       ['prompts', '*'],

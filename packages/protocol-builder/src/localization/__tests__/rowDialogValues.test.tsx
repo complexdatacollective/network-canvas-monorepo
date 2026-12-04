@@ -1,13 +1,23 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import {
-  dynamicValueNameFor,
-  optionCaseKey,
-} from '@codaco/protocol-validation';
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { alterFormStageEditor } from '../../editors/alter-form/AlterFormStageEditor.ts';
+import { defineStageEditor } from '../../editors/defineStageEditor.tsx';
 import { dyadCensusStageEditor } from '../../editors/dyad-census/DyadCensusStageEditor.ts';
+import { dyadCensusPrompts } from '../../editors/dyad-census/sections/dyadCensusPrompts.tsx';
+import {
+  type StageEditorFormContextValue,
+  useStageEditorForm,
+} from '../../form/stageEditorContext.ts';
+import {
+  caretInQuestion,
+  formEditor,
+} from '../../sections/form-document/__tests__/formDocumentTesting.ts';
+import { subjectPicker } from '../../sections/subject-picker/subjectPicker.tsx';
+import { stageFieldsOf } from '../../stageDocument.ts';
 import {
   loadFixtureStage,
   fixtureStageId,
@@ -17,26 +27,25 @@ import {
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
 import { testId } from '../../testing/testId.ts';
 
-const PERSON = fixtureTypeId('node', 'person');
 const KNOWS = fixtureTypeId('edge', 'knows');
 const CONTACT_FREQ = fixtureVariableId(
   { entity: 'node', typeName: 'person' },
   'contactFreq',
 );
+/** The first node of the pair's contactFreq, as text names it. */
+const FIRST_CONTACT_FREQ = dynamicValueNameFor({
+  kind: 'attribute',
+  role: 'dyadSource',
+  variableId: CONTACT_FREQ,
+});
 
-/** A condition on the first node of the pair, and text that tests it. */
-const LINKED = testId('condition/linked');
-const RULES = [
-  {
-    id: testId('ties'),
-    type: 'edge',
-    options: { count: 'GREATER_THAN', value: 0 },
-  },
-];
-const TESTS_LINKED = `Do they{${dynamicValueNameFor({
-  kind: 'condition',
-  conditionId: LINKED,
-})}, select, true { still} other {}} talk?`;
+/** A use of a function, the first node's number, and text that shows it. */
+const NUMBER = testId('function/number');
+const NUMBER_NAME = dynamicValueNameFor({ kind: 'function', id: NUMBER });
+const USES_NUMBER = `Is person {${NUMBER_NAME}} a friend?`;
+
+/** The name of the list that the toolbar's Attribute button opens. */
+const ATTRIBUTE_MENU = 'Insert an attribute';
 
 const openCensus = () => {
   const { id, type, fields } = loadFixtureStage('dyad-census-1');
@@ -59,22 +68,34 @@ const openCensus = () => {
   });
 };
 
-/** Opens the prompt's dialog and inserts today's date into its text. */
-const insertTodayInPrompt = async (harness: ReturnType<typeof openCensus>) => {
+type Harness = ReturnType<typeof openCensus>;
+
+/** Opens the only prompt's dialog, and hands back the dialog. */
+const openPrompt = async (harness: Harness) => {
   await harness.opened();
   await harness.user.click(screen.getByRole('button', { name: 'Edit prompt' }));
-  const dialog = within(await screen.findByRole('dialog'));
-  await harness.user.click(
-    dialog.getByRole('button', {
-      name: 'Inject piped text from interview metadata or a network attribute',
-    }),
+  return within(await screen.findByRole('dialog'));
+};
+
+/** Opens the attribute list from the toolbar of the open row's text. */
+const openAttributeMenu = async (
+  harness: Harness,
+  dialog: ReturnType<typeof within>,
+) => {
+  await harness.user.click(dialog.getByRole('button', { name: 'Attribute' }));
+  return within(await screen.findByRole('dialog', { name: ATTRIBUTE_MENU }));
+};
+
+/** Opens the prompt's dialog and inserts today's date into its text. */
+const insertTodayInPrompt = async (harness: Harness) => {
+  const dialog = await openPrompt(harness);
+  const menu = await openAttributeMenu(harness, dialog);
+  await harness.user.click(menu.getByRole('option', { name: /Today’s date/ }));
+  await waitFor(() =>
+    expect(
+      dialog.getByRole('textbox', { name: /^Prompt text/ }),
+    ).toHaveTextContent('Today’s date'),
   );
-  await harness.user.click(
-    await screen.findByRole('option', { name: /Today’s date/ }),
-  );
-  expect(
-    dialog.getByRole('textbox', { name: /^Prompt text/ }),
-  ).toHaveTextContent('Today’s date');
   return dialog;
 };
 
@@ -86,10 +107,7 @@ const promptsText = (prompts: unknown) => JSON.stringify(prompts);
 
 /**
  * What a row's dialog inserts is written into the row's text, and the row
- * reaches the stage only when the dialog saves. (An "If" also declares its
- * condition on the stage while the dialog is open, and a dialog that closes
- * without saving puts the stage's conditions back exactly as they were: see
- * `stageConditions.test.tsx`, where the rules dialog is a stand-in.)
+ * reaches the stage only when the dialog saves.
  */
 describe('values inserted in a row dialog', () => {
   it('leave the stage as it was when the dialog is cancelled', async () => {
@@ -111,6 +129,7 @@ describe('values inserted in a row dialog', () => {
       expect.objectContaining({ text: { 'en-US': 'Who do you know?' } }),
     ]);
     expect(saved?.stageDocument).not.toHaveProperty('conditions');
+    expect(saved?.stageDocument).not.toHaveProperty('functions');
   });
 
   it('are in the row’s text by name when the dialog is saved', async () => {
@@ -121,16 +140,49 @@ describe('values inserted in a row dialog', () => {
     await dialogClosed();
 
     const saved = await harness.submit();
+    // Put in before the text was clicked: at its end.
     expect(saved?.stageDocument.prompts).toEqual([
       expect.objectContaining({
-        text: { 'en-US': '{now}Who do you know?' },
+        text: { 'en-US': 'Who do you know?{now}' },
       }),
     ]);
   });
 });
 
-describe('a deleted row', () => {
-  it('takes the condition only it tested with it', async () => {
+/**
+ * The conditions and the uses of functions that a row's text names are kept
+ * on the stage, and a row dialog edits them there at once. A dialog that is
+ * cancelled puts both back as they were when it opened.
+ */
+describe('conditions and functions edited in a row dialog', () => {
+  const CONDITION = testId('condition/linked');
+  const ADDED_CONDITION = testId('condition/added');
+  const RULES = { join: 'all', rules: [] };
+  const AT_OPEN = {
+    conditions: { [CONDITION]: { about: 'dyadSource', rules: RULES } },
+  };
+  const EDITED = {
+    conditions: {
+      [CONDITION]: { about: 'dyadTarget', rules: RULES },
+      [ADDED_CONDITION]: { about: 'dyadSource', rules: RULES },
+    },
+    functions: { [NUMBER]: { function: 'nodeNumber', about: 'dyadSource' } },
+  };
+
+  /**
+   * The census, with a section that hands back the stage form, so that a
+   * test can write the stage's conditions and functions as an open row's
+   * text does.
+   */
+  const openCensusWithItsForm = () => {
+    const held: { form?: StageEditorFormContextValue } = {};
+    function Probe() {
+      const form = useStageEditorForm();
+      useLayoutEffect(() => {
+        held.form = form;
+      });
+      return null;
+    }
     const { id, type, fields } = loadFixtureStage('dyad-census-1');
     const harness = renderStageEditor({
       stage: {
@@ -138,11 +190,85 @@ describe('a deleted row', () => {
         type,
         fields: {
           ...fields,
-          conditions: { [LINKED]: { about: 'dyadSource', rules: RULES } },
+          ...AT_OPEN,
+          prompts: [
+            {
+              id: testId('dyad-census-prompt-1'),
+              text: { 'en-US': 'Who do you know?' },
+              createEdge: KNOWS,
+            },
+          ],
+        },
+      },
+      registry: defineStageEditor('DyadCensus', [
+        subjectPicker({ entity: 'node', filter: true }),
+        dyadCensusPrompts(),
+        () => <Probe />,
+      ]),
+    });
+    const form = (): StageEditorFormContextValue => {
+      if (held.form === undefined) throw new Error('No stage form mounted');
+      return held.form;
+    };
+    const stageLogic = () => {
+      const { conditions, functions } = stageFieldsOf(form().liveDraft());
+      return { conditions, functions };
+    };
+    const editInDialog = () => {
+      act(() => {
+        const { setFieldValue } = form().storeApi.getState();
+        setFieldValue('conditions', EDITED.conditions);
+        setFieldValue('functions', EDITED.functions);
+      });
+    };
+    return { harness, stageLogic, editInDialog };
+  };
+
+  it('are put back as they were when the dialog is cancelled', async () => {
+    const { harness, stageLogic, editInDialog } = openCensusWithItsForm();
+    const dialog = await openPrompt(harness);
+    editInDialog();
+    expect(stageLogic()).toEqual(EDITED);
+
+    await harness.user.click(dialog.getByRole('button', { name: 'Cancel' }));
+    const discard = screen.queryByRole('button', { name: 'Discard changes' });
+    if (discard !== null) await harness.user.click(discard);
+    await dialogClosed();
+
+    // The edited condition goes back, and what the dialog declared goes.
+    await waitFor(() =>
+      expect(stageLogic()).toEqual({ ...AT_OPEN, functions: undefined }),
+    );
+  });
+
+  it('are kept when the dialog is saved', async () => {
+    const { harness, stageLogic, editInDialog } = openCensusWithItsForm();
+    const dialog = await openPrompt(harness);
+    editInDialog();
+
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+    await dialogClosed();
+
+    expect(stageLogic()).toEqual(EDITED);
+  });
+});
+
+describe('a deleted row', () => {
+  it('takes with it the use of a function that only it showed', async () => {
+    const { id, type, fields } = loadFixtureStage('dyad-census-1');
+    const harness = renderStageEditor({
+      stage: {
+        id,
+        type,
+        fields: {
+          ...fields,
+          functions: {
+            [NUMBER]: { function: 'nodeNumber', about: 'dyadSource' },
+          },
           prompts: [
             {
               id: testId('dated'),
-              text: { 'en-US': TESTS_LINKED },
+              text: { 'en-US': USES_NUMBER },
               createEdge: KNOWS,
             },
             {
@@ -170,162 +296,43 @@ describe('a deleted row', () => {
     expect(saved?.stageDocument.prompts).toEqual([
       expect.objectContaining({ id: testId('plain') }),
     ]);
-    expect(saved?.stageDocument).not.toHaveProperty('conditions');
+    expect(saved?.stageDocument).not.toHaveProperty('functions');
   });
 });
 
 describe('a value with answers inserted in a row dialog', () => {
-  const insertAndSave = async (option: RegExp) => {
+  it('is written by its name when the value itself is shown', async () => {
     const harness = openCensus();
-    await harness.opened();
+    const dialog = await openPrompt(harness);
+    const menu = await openAttributeMenu(harness, dialog);
     await harness.user.click(
-      screen.getByRole('button', { name: 'Edit prompt' }),
-    );
-    const dialog = within(await screen.findByRole('dialog'));
-    // Wording by answer is logic, which has a menu of its own.
-    await harness.user.click(
-      dialog.getByRole('button', {
-        name: /Different wording/.test(option.source)
-          ? 'Insert logic'
-          : 'Inject piped text from interview metadata or a network attribute',
-      }),
-    );
-    await harness.user.click(
-      await screen.findByRole('option', { name: option }),
+      menu.getByRole('option', { name: /^First node: contactFreq/ }),
     );
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
     await dialogClosed();
+
     const saved = await harness.submit();
-    const variable =
-      harness.hostCodebook().node?.[PERSON]?.variables?.[CONTACT_FREQ];
-    const options = variable?.type === 'ordinal' ? variable.options : [];
-    return {
-      text: promptsText(saved?.stageDocument.prompts),
-      caseKeys: options.map((each) => optionCaseKey(each.id)),
-    };
-  };
-
-  const FIRST_CONTACT_FREQ = dynamicValueNameFor({
-    kind: 'attribute',
-    role: 'dyadSource',
-    variableId: CONTACT_FREQ,
-  });
-
-  it('is written by its name when only the value itself is shown', async () => {
-    const { text, caseKeys } = await insertAndSave(
-      /First node: contactFreq.*Ordinal/,
-    );
+    const text = promptsText(saved?.stageDocument.prompts);
     expect(text).toContain(`{${FIRST_CONTACT_FREQ}}`);
-    expect(caseKeys.length).toBeGreaterThan(0);
-    for (const key of caseKeys) expect(text).not.toContain(`${key} {`);
-  });
-
-  it('chooses each answer by its option’s id when it is shown by answer', async () => {
-    const { text, caseKeys } = await insertAndSave(
-      /First node: contactFreq.*Different wording for each answer/,
-    );
-    expect(text).toContain(`{${FIRST_CONTACT_FREQ}, select,`);
-    expect(caseKeys.length).toBeGreaterThan(0);
-    for (const key of caseKeys) expect(text).toContain(` ${key} {`);
-  });
-});
-
-describe('a value shown by answer in an open dialog', () => {
-  it('relabels its versions when an answer is renamed in the codebook', async () => {
-    const harness = openCensus();
-    await harness.opened();
-    await harness.user.click(
-      screen.getByRole('button', { name: 'Edit prompt' }),
-    );
-    const dialog = within(await screen.findByRole('dialog'));
-    await harness.user.click(
-      dialog.getByRole('button', { name: 'Insert logic' }),
-    );
-    await harness.user.click(
-      await screen.findByRole('option', {
-        name: /First node: contactFreq.*Different wording for each answer/,
-      }),
-    );
-    expect(
-      await dialog.findByRole('textbox', { name: 'Weekly' }),
-    ).toBeInTheDocument();
-
-    const person = harness.hostCodebook().node?.[PERSON];
-    if (person === undefined) throw new Error('No person type');
-    const contactFreq = person.variables?.[CONTACT_FREQ];
-    if (contactFreq?.type !== 'ordinal') throw new Error('No contactFreq');
-    harness.receiveCodebookUpdate({
-      node: {
-        [PERSON]: {
-          ...person,
-          variables: {
-            ...person.variables,
-            [CONTACT_FREQ]: {
-              ...contactFreq,
-              // The same options, by id, one of them relabelled.
-              options: contactFreq.options.map((option) =>
-                option.value === 3
-                  ? { ...option, label: { 'en-US': '**Every** week' } }
-                  : option,
-              ),
-            },
-          },
-        },
-      },
-    });
-
-    // The editor takes a new document once the researcher has left it, as
-    // they have when they rename the answer in another field.
-    await harness.user.click(dialog.getByRole('heading', { level: 2 }));
-    // The pill is folded again once the document is rebuilt.
-    const pill = await waitFor(() => {
-      const found = document.querySelector<HTMLElement>('[data-versions-pill]');
-      if (found === null) throw new Error('No pill');
-      return found;
-    });
-    await harness.user.click(pill);
-    expect(
-      await dialog.findByRole('textbox', { name: 'Every week' }),
-    ).toBeInTheDocument();
-    expect(
-      dialog.queryByRole('textbox', { name: 'Weekly' }),
-    ).not.toBeInTheDocument();
+    expect(text).not.toContain(`{${FIRST_CONTACT_FREQ}, select,`);
   });
 });
 
 describe('a yes-or-no value without labels for its answers', () => {
-  it('is listed but cannot be shown as itself, only by answer', async () => {
+  it('is listed but cannot be shown as itself', async () => {
     const harness = openCensus();
-    await harness.opened();
-    await harness.user.click(
-      screen.getByRole('button', { name: 'Edit prompt' }),
-    );
-    const dialog = within(await screen.findByRole('dialog'));
-    await harness.user.click(
-      dialog.getByRole('button', {
-        name: 'Inject piped text from interview metadata or a network attribute',
-      }),
-    );
+    const dialog = await openPrompt(harness);
+    const menu = await openAttributeMenu(harness, dialog);
 
-    const asItself = await screen.findByRole('option', {
-      name: /First node: flagged.*Add labels for its yes and no answers first/,
-    });
+    const asItself = menu.getByRole('option', { name: /^First node: flagged/ });
     expect(asItself).toHaveAttribute('aria-disabled', 'true');
+    expect(asItself).toHaveTextContent(
+      'Add labels for its yes and no answers first',
+    );
     await harness.user.click(asItself);
     expect(
       dialog.getByRole('textbox', { name: /^Prompt text/ }),
     ).not.toHaveTextContent('flagged');
-
-    // By answer it needs no labels, and is offered with the logic.
-    await harness.user.keyboard('{Escape}');
-    await harness.user.click(
-      dialog.getByRole('button', { name: 'Insert logic' }),
-    );
-    expect(
-      await screen.findByRole('option', {
-        name: /First node: flagged.*Different wording for each answer/,
-      }),
-    ).not.toHaveAttribute('aria-disabled', 'true');
   });
 });
 
@@ -352,76 +359,174 @@ describe("a census prompt's preview", () => {
     await harness.opened();
 
     await waitFor(() =>
-      expect(document.querySelector('[data-token="now"]')).toHaveTextContent(
-        'Today’s date',
-      ),
+      expect(
+        document.querySelector('data[data-attribute-type="function"]'),
+      ).toHaveTextContent('Today’s date'),
     );
     expect(screen.queryByText(/\{now\}/)).not.toBeInTheDocument();
   });
 });
 
-describe('a form field saved before fields had ids', () => {
+describe("a form's text", () => {
+  /** The fixture alter form's fields, as the stage stores them. */
+  const fixtureFields = () => {
+    const form = loadFixtureStage('alter-form-1').fields.form as {
+      fields: readonly { id: string; prompt: Record<string, string> }[];
+    };
+    return form.fields;
+  };
+
   it('offers every attribute of the node it asks about', async () => {
-    // The fixture's fields carry no ids, as a protocol saved before
-    // Architect gave them one does.
     const harness = renderStageEditor({
       stageId: fixtureStageId('alter-form-1'),
       registry: alterFormStageEditor,
     });
     await harness.opened();
-    const [first] = screen.getAllByRole('button', { name: 'Edit field' });
-    if (first === undefined) throw new Error('No field to edit');
-    await harness.user.click(first);
-    const dialog = within(await screen.findByRole('dialog'));
-    const [insert] = dialog.getAllByRole('button', {
-      name: 'Inject piped text from interview metadata or a network attribute',
-    });
-    if (insert === undefined) throw new Error('No insert button');
-    await harness.user.click(insert);
-
-    const offered = (await screen.findAllByRole('option')).map(
-      (option) => option.textContent ?? '',
+    const editor = await formEditor();
+    const [first] = fixtureFields();
+    if (first === undefined) throw new Error('The fixture has no field.');
+    await caretInQuestion(harness, editor, first.id);
+    await harness.user.click(screen.getByRole('button', { name: 'Attribute' }));
+    const menu = within(
+      await screen.findByRole('dialog', { name: ATTRIBUTE_MENU }),
     );
+
+    const offered = menu
+      .getAllByRole('option')
+      .map((option) => option.textContent ?? '');
     // The name comes from an earlier stage; the form asks for the other two,
     // the first field for relationship_to_ego itself.
     for (const attribute of ['name', 'relationship_to_ego', 'flagged']) {
       expect(offered.some((label) => label.startsWith(attribute))).toBe(true);
     }
   });
-});
 
-describe("a value inserted in a form field's question", () => {
-  it('shows in the field preview as a pill rather than crashing it', async () => {
+  it('shows a value inserted in a field’s question as a pill, and saves it by name', async () => {
     const harness = renderStageEditor({
       stageId: fixtureStageId('alter-form-1'),
       registry: alterFormStageEditor,
     });
     await harness.opened();
-    const [first] = screen.getAllByRole('button', { name: 'Edit field' });
-    if (first === undefined) throw new Error('No field to edit');
-    await harness.user.click(first);
-    const dialog = within(await screen.findByRole('dialog'));
-    const [insert] = dialog.getAllByRole('button', {
-      name: 'Inject piped text from interview metadata or a network attribute',
-    });
-    if (insert === undefined) throw new Error('No insert button');
-    await harness.user.click(insert);
+    const editor = await formEditor();
+    const [first] = fixtureFields();
+    if (first === undefined) throw new Error('The fixture has no field.');
+    await caretInQuestion(harness, editor, first.id);
+    await harness.user.click(screen.getByRole('button', { name: 'Attribute' }));
+    const menu = within(
+      await screen.findByRole('dialog', { name: ATTRIBUTE_MENU }),
+    );
     await harness.user.click(
-      await screen.findByRole('option', { name: /Today’s date/ }),
+      menu.getByRole('option', { name: /Today’s date/ }),
     );
 
-    // The preview is the interview's own field, shown with no participant to
-    // fill the value in from.
-    const preview = await dialog.findByRole('region', {
-      name: 'Interactive preview',
+    // The question is drawn as the participant sees it, the value as a pill.
+    const question = await waitFor(() => {
+      const found = editor
+        .querySelector(`[data-field-id="${first.id}"]`)
+        ?.querySelector<HTMLElement>('[data-field-label]');
+      if (found === null || found === undefined) throw new Error('No question');
+      return found;
     });
     await waitFor(() =>
-      expect(preview.querySelector('[data-token="now"]')).toHaveTextContent(
-        'Today’s date',
-      ),
+      expect(
+        question.querySelector('data[data-attribute-type="function"]'),
+      ).toHaveTextContent('Today’s date'),
     );
-    expect(preview).toHaveTextContent("What is this person's relationship");
-    expect(preview).not.toHaveTextContent('{now}');
+    expect(question).toHaveTextContent("What is this person's relationship");
+    expect(question).not.toHaveTextContent('{now}');
+
+    const saved = await harness.submit();
+    const form = saved?.stageDocument.form as
+      | { fields: { id: string; prompt: Record<string, string> }[] }
+      | undefined;
+    expect(
+      form?.fields.find((field) => field.id === first.id)?.prompt['en-US'],
+    ).toBe(`{now}${first.prompt['en-US']}`);
+  });
+});
+
+describe('a function inserted in a form’s text', () => {
+  /** Opens the Attribute menu at the start of the first field's question. */
+  const openMenu = async () => {
+    const harness = renderStageEditor({
+      stageId: fixtureStageId('alter-form-1'),
+      registry: alterFormStageEditor,
+    });
+    await harness.opened();
+    const editor = await formEditor();
+    const form = loadFixtureStage('alter-form-1').fields.form as {
+      fields: readonly { id: string; prompt: Record<string, string> }[];
+    };
+    const [first] = form.fields;
+    if (first === undefined) throw new Error('The fixture has no field.');
+    await caretInQuestion(harness, editor, first.id);
+    await harness.user.click(screen.getByRole('button', { name: 'Attribute' }));
+    const menu = within(
+      await screen.findByRole('dialog', { name: ATTRIBUTE_MENU }),
+    );
+    return { harness, first, menu };
+  };
+
+  /** The stage's uses of functions and the first field's question, saved. */
+  const savedText = async (
+    harness: Awaited<ReturnType<typeof openMenu>>['harness'],
+    fieldId: string,
+  ) => {
+    const saved = await harness.submit();
+    const document = saved?.stageDocument as
+      | {
+          functions?: Record<string, unknown>;
+          form?: { fields: { id: string; prompt: Record<string, string> }[] };
+        }
+      | undefined;
+    return {
+      functions: document?.functions ?? {},
+      prompt:
+        document?.form?.fields.find((field) => field.id === fieldId)?.prompt[
+          'en-US'
+        ] ?? '',
+    };
+  };
+
+  it('puts in a function without parameters at once, and declares it on the stage', async () => {
+    const { harness, first, menu } = await openMenu();
+    await harness.user.click(menu.getByRole('option', { name: /Node number/ }));
+
+    const { functions, prompt } = await savedText(harness, first.id);
+    const ids = Object.keys(functions);
+    expect(ids).toHaveLength(1);
+    expect(functions[ids[0]!]).toEqual({
+      function: 'nodeNumber',
+      about: 'node',
+    });
+    expect(prompt).toBe(
+      `{${dynamicValueNameFor({ kind: 'function', id: ids[0]! })}}${first.prompt['en-US']}`,
+    );
+  });
+
+  it('puts in a function with parameters at once, with the keyboard in its first parameter', async () => {
+    const { harness, first, menu } = await openMenu();
+    await harness.user.click(
+      menu.getByRole('option', { name: /Find attribute/ }),
+    );
+    const search = await screen.findByRole('textbox', {
+      name: /^Text to look for, Find attribute/,
+    });
+    await waitFor(() => expect(search).toHaveFocus());
+    await harness.user.keyboard('name{Enter}');
+
+    const { functions, prompt } = await savedText(harness, first.id);
+    const [id] = Object.keys(functions);
+    expect(functions).toEqual({
+      [id!]: {
+        function: 'findAttribute',
+        about: 'node',
+        search: { text: 'name' },
+      },
+    });
+    expect(prompt).toContain(
+      `{${dynamicValueNameFor({ kind: 'function', id: id! })}}`,
+    );
   });
 });
 
@@ -453,111 +558,12 @@ describe('a value inserted in default-language text that is translated', () => {
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
     await dialogClosed();
 
-    // Piped values are optional: the French text need not show the date.
+    // Values are optional: the French text need not show the date.
     const saved = await harness.submit();
     expect(saved).not.toBeNull();
     expect(screen.queryByText(/must show/)).not.toBeInTheDocument();
-    expect(JSON.stringify(saved?.stageDocument.prompts)).toContain(
-      'Qui connaissez-vous ?',
-    );
-  });
-});
-
-/**
- * The rules an "If" tests are kept on the stage, and editing them in a row's
- * dialog changes them there at once. The row that already tests them stays
- * on the stage whether or not the dialog saves.
- */
-describe('rules edited in a row dialog', () => {
-  const openCensusWithAnIf = () => {
-    const { id, type, fields } = loadFixtureStage('dyad-census-1');
-    return renderStageEditor({
-      stage: {
-        id,
-        type,
-        fields: {
-          ...fields,
-          conditions: { [LINKED]: { about: 'dyadSource', rules: RULES } },
-          prompts: [
-            {
-              id: testId('dyad-census-prompt-1'),
-              text: { 'en-US': TESTS_LINKED },
-              createEdge: KNOWS,
-            },
-          ],
-        },
-      },
-      registry: dyadCensusStageEditor,
-    });
-  };
-
-  /** Opens the prompt, and in it the If's rules, and asks them of the other node. */
-  const askTheOtherNode = async (
-    harness: ReturnType<typeof openCensusWithAnIf>,
-  ) => {
-    await harness.opened();
-    await harness.user.click(
-      screen.getByRole('button', { name: 'Edit prompt' }),
-    );
-    const dialog = within(await screen.findByRole('dialog'));
-    const pill = await waitFor(() => {
-      const found = document.querySelector<HTMLElement>('[data-versions-pill]');
-      if (found === null) throw new Error('No pill');
-      return found;
-    });
-    await harness.user.click(pill);
-    await harness.user.click(
-      await dialog.findByRole('button', { name: 'Edit rules' }),
-    );
-    const rules = within(
-      await screen.findByRole('dialog', {
-        name: 'Edit rules',
-      }),
-    );
-    await harness.user.selectOptions(
-      rules.getByRole('combobox', { name: /^Check rules against/ }),
-      'The second node of the pair',
-    );
-    await harness.user.click(rules.getByRole('button', { name: 'Save rules' }));
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', {
-          name: 'Edit rules',
-        }),
-      ).not.toBeInTheDocument(),
-    );
-    return dialog;
-  };
-
-  it('are put back when the dialog is cancelled', async () => {
-    const harness = openCensusWithAnIf();
-    const dialog = await askTheOtherNode(harness);
-
-    await harness.user.click(dialog.getByRole('button', { name: 'Cancel' }));
-    const discard = screen.queryByRole('button', { name: 'Discard changes' });
-    if (discard !== null) await harness.user.click(discard);
-    await dialogClosed();
-
-    await harness.user.type(
-      screen.getByRole('textbox', { name: 'Stage name' }),
-      ' again',
-    );
-    const saved = await harness.submit();
-    expect(saved?.stageDocument.conditions).toEqual({
-      [LINKED]: { about: 'dyadSource', rules: RULES },
-    });
-  });
-
-  it('are kept when the dialog is saved', async () => {
-    const harness = openCensusWithAnIf();
-    const dialog = await askTheOtherNode(harness);
-
-    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
-    await dialogClosed();
-
-    const saved = await harness.submit();
-    expect(saved?.stageDocument.conditions).toEqual({
-      [LINKED]: { about: 'dyadTarget', rules: RULES },
-    });
+    const text = promptsText(saved?.stageDocument.prompts);
+    expect(text).toContain('{now}');
+    expect(text).toContain('Qui connaissez-vous ?');
   });
 });

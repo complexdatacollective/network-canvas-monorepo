@@ -6,7 +6,6 @@ import { useRef, useState } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 
-import { buttonVariants } from '../../../Button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,7 +13,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '../../../DropdownMenu';
-import { useTokenPillLanguage } from '../../../TokenPill';
+import { useInterfaceLanguage } from '../../../interfaceLanguage';
 import { headingVariants } from '../../../typography/Heading';
 import { paragraphVariants } from '../../../typography/Paragraph';
 import { ToolbarButton } from './EditorToolbar';
@@ -51,16 +50,6 @@ const TEXT_STYLE_SAMPLES: Readonly<Record<TextStyle, string>> = {
   4: headingVariants({ level: 'h4', margin: 'none' }),
 };
 
-// The control that says what kind of block the line is, and lists the others.
-// As wide whichever it names, so the controls after it stay where they are.
-const triggerStyles = buttonVariants({
-  size: 'sm',
-  color: 'default',
-  variant: 'text',
-  textStyle: 'default',
-  className: 'h-10 w-36 gap-1 px-3 text-sm [&>.lucide]:size-4',
-});
-
 /**
  * What kind of block the line is: a paragraph, or a heading of one level.
  * One of several, so it is chosen from a list that also says which it is
@@ -74,7 +63,11 @@ export function TextStyleMenu({
 }: Readonly<{
   /** The levels of heading the field allows, besides a paragraph. */
   levels: readonly HeadingLevel[];
-  /** The line's heading level, or `undefined` for a paragraph. */
+  /**
+   * The line's heading level, or `undefined` for a paragraph. It may be a
+   * level that `levels` does not offer, in text written before the field's
+   * levels were limited or outside the editor.
+   */
   active: HeadingLevel | undefined;
   /** Nothing can be chosen: the list is closed, and its control disabled. */
   unavailable: boolean;
@@ -89,21 +82,22 @@ export function TextStyleMenu({
   // The style's name is the interface's words, drawn in the toolbar of a
   // field whose region is in the language of the text being written: it
   // says its own language and direction, as a pill's label does.
-  const labelLanguage = useTokenPillLanguage();
+  const labelLanguage = useInterfaceLanguage();
   const [open, setOpen] = useState(false);
   // Whether the list is closing because a style was chosen.
   const picked = useRef(false);
 
+  const labelOf = (style: TextStyle) =>
+    style === 'paragraph'
+      ? intl.formatMessage(messages.textStyleParagraph)
+      : intl.formatMessage(messages.textStyleHeading, { level: style });
   const styles: readonly { value: TextStyle; label: string }[] = [
-    {
-      value: 'paragraph',
-      label: intl.formatMessage(messages.textStyleParagraph),
-    },
-    ...levels.map((level) => ({
-      value: level,
-      label: intl.formatMessage(messages.textStyleHeading, { level }),
-    })),
-  ];
+    'paragraph' as const,
+    ...levels,
+  ].map((value) => ({ value, label: labelOf(value) }));
+  // The line's style is named even when the field no longer offers it, such
+  // as a larger heading than the field allows, which validation reports: the
+  // control says what the line is, not what it could be made.
   const current: TextStyle = active ?? 'paragraph';
 
   return (
@@ -117,7 +111,13 @@ export function TextStyleMenu({
       <DropdownMenuTrigger
         disabled={unavailable}
         render={
-          <ToolbarButton className={triggerStyles} disabled={unavailable} />
+          // As wide whichever style it names, so the controls after it stay
+          // where they are.
+          <ToolbarButton
+            look="labelled"
+            className="w-36 gap-1 px-3 [&>.lucide]:size-4"
+            disabled={unavailable}
+          />
         }
       >
         <span className="sr-only" lang="en">
@@ -127,7 +127,7 @@ export function TextStyleMenu({
           {...labelLanguage}
           className="text-match-parent min-w-0 flex-1 truncate"
         >
-          {styles.find((style) => style.value === current)?.label}
+          {labelOf(current)}
         </span>
         <ChevronDown aria-hidden />
       </DropdownMenuTrigger>

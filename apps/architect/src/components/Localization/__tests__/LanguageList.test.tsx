@@ -4,7 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { describe, expect, it, vi } from 'vitest';
 
-import { createProtocolObjectId } from '@codaco/protocol-validation';
+import {
+  createProtocolObjectId,
+  fieldBlockMarkdown,
+} from '@codaco/protocol-validation';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
@@ -172,6 +175,165 @@ describe('LanguageList', () => {
     const remove = removeButton('French');
     expect(remove).toHaveAttribute('aria-disabled', 'true');
     expect(remove).toHaveAccessibleDescription(STRANDED_REASON);
+  });
+
+  // Removing Spanish removes the field that only the Spanish form asks for,
+  // and its question with it, as the stage editor saves the form.
+  it('removes a language whose only copy of a text is the question of a field that only its form asks for', async () => {
+    const { store } = renderLanguageList({
+      name: 'Study',
+      schemaVersion: 9,
+      localization: { defaultLocale: 'en', locales: ['en', 'es'] },
+      assetManifest: {},
+      codebook: {
+        node: {},
+        edge: {},
+        ego: {
+          variables: {
+            name: { name: 'name', type: 'text', component: 'Text' },
+            age: { name: 'age', type: 'number', component: 'Number' },
+          },
+        },
+      },
+      stages: [
+        {
+          id: createProtocolObjectId(),
+          type: 'EgoForm',
+          label: { en: 'About you', es: 'Sobre ti' },
+          form: {
+            content: {
+              en: fieldBlockMarkdown('field-name'),
+              es: ['field-age', 'field-name']
+                .map(fieldBlockMarkdown)
+                .join('\n\n'),
+            },
+            fields: [
+              {
+                id: 'field-age',
+                variable: 'age',
+                prompt: { es: '¿Qué edad?' },
+              },
+              {
+                id: 'field-name',
+                variable: 'name',
+                prompt: { en: 'Your name?', es: '¿Su nombre?' },
+              },
+            ],
+          },
+        },
+      ],
+    } as unknown as CurrentProtocol);
+    const { confirm } = globalThis.__architectDialogMocks;
+
+    const remove = removeButton('Spanish');
+    expect(remove).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(remove);
+
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+    // The field goes with the language, and the confirmation says so.
+    expect(confirm.mock.lastCall?.[0]?.description).toBe(
+      'All 4 translations written in Spanish will be deleted. The field that collects “age” on the “About you” stage is only in the Spanish form, so it will be removed. Participants will no longer be able to choose this language.',
+    );
+    expect(getProtocol(store.getState())?.localization.locales).toEqual(['en']);
+  });
+
+  it('names the fields of each stage once, with the one form of that stage in the language', async () => {
+    const egoStage = (label: string, fields: readonly string[]) => ({
+      id: createProtocolObjectId(),
+      type: 'EgoForm',
+      label: { en: label },
+      form: {
+        content: {
+          en: fieldBlockMarkdown(`${label}-name`),
+          es: [`${label}-name`, ...fields.map((field) => `${label}-${field}`)]
+            .map(fieldBlockMarkdown)
+            .join('\n\n'),
+        },
+        fields: [
+          { id: `${label}-name`, variable: 'name', prompt: { en: 'Name?' } },
+          ...fields.map((field) => ({
+            id: `${label}-${field}`,
+            variable: field,
+            prompt: { en: `${field}?` },
+          })),
+        ],
+      },
+    });
+    renderLanguageList({
+      name: 'Study',
+      schemaVersion: 9,
+      localization: { defaultLocale: 'en', locales: ['en', 'es'] },
+      assetManifest: {},
+      codebook: {
+        node: {},
+        edge: {},
+        ego: {
+          variables: {
+            name: { name: 'name', type: 'text', component: 'Text' },
+            age: { name: 'age', type: 'number', component: 'Number' },
+            town: { name: 'town', type: 'text', component: 'Text' },
+          },
+        },
+      },
+      stages: [
+        egoStage('About you', ['age', 'town']),
+        egoStage('Where you live', ['town']),
+      ],
+    } as unknown as CurrentProtocol);
+    const { confirm } = globalThis.__architectDialogMocks;
+
+    fireEvent.click(removeButton('Spanish'));
+
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+    expect(confirm.mock.lastCall?.[0]?.description).toBe(
+      'All 2 translations written in Spanish will be deleted. The fields that collect “age” and “town” on the “About you” stage are only in the Spanish form, so they will be removed. The field that collects “town” on the “Where you live” stage is only in the Spanish form, so it will be removed. Participants will no longer be able to choose this language.',
+    );
+  });
+
+  it('names no field in the confirmation when every language’s form places the same fields', async () => {
+    renderLanguageList({
+      name: 'Study',
+      schemaVersion: 9,
+      localization: { defaultLocale: 'en', locales: ['en', 'es'] },
+      assetManifest: {},
+      codebook: {
+        node: {},
+        edge: {},
+        ego: {
+          variables: {
+            name: { name: 'name', type: 'text', component: 'Text' },
+          },
+        },
+      },
+      stages: [
+        {
+          id: createProtocolObjectId(),
+          type: 'EgoForm',
+          label: { en: 'About you', es: 'Sobre ti' },
+          form: {
+            content: {
+              en: fieldBlockMarkdown('field-name'),
+              es: fieldBlockMarkdown('field-name'),
+            },
+            fields: [
+              {
+                id: 'field-name',
+                variable: 'name',
+                prompt: { en: 'Your name?', es: '¿Su nombre?' },
+              },
+            ],
+          },
+        },
+      ],
+    } as unknown as CurrentProtocol);
+    const { confirm } = globalThis.__architectDialogMocks;
+
+    fireEvent.click(removeButton('Spanish'));
+
+    await vi.waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+    expect(confirm.mock.lastCall?.[0]?.description).toBe(
+      'All 3 translations written in Spanish will be deleted. Participants will no longer be able to choose this language.',
+    );
   });
 
   it('keeps an unavailable delete button in the tab order, and shows why on focus', async () => {

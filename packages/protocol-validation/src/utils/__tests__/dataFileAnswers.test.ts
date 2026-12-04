@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  columnCanBeStoredIn,
+  dataFileAnswer,
+  dataFileColumnValues,
+} from '../dataFileAnswers.ts';
+
+const options = (...values: (string | number | boolean)[]) =>
+  values.map((value) => ({ value }));
+
+describe('dataFileAnswer', () => {
+  it('reads a CSV cell as the type of its attribute', () => {
+    expect(dataFileAnswer({ type: 'number' }, '36', 'csv')).toBe(36);
+    expect(dataFileAnswer({ type: 'scalar' }, '0.5', 'csv')).toBe(0.5);
+    expect(dataFileAnswer({ type: 'boolean' }, 'TRUE', 'csv')).toBe(true);
+    expect(dataFileAnswer({ type: 'boolean' }, ' false ', 'csv')).toBe(false);
+    expect(dataFileAnswer({ type: 'datetime' }, '1990-04-01', 'csv')).toBe(
+      '1990-04-01',
+    );
+    expect(
+      dataFileAnswer({ type: 'layout' }, '{"x":0.25,"y":0.5}', 'csv'),
+    ).toEqual({ x: 0.25, y: 0.5 });
+    expect(dataFileAnswer({ type: 'text' }, '42', 'csv')).toBe('42');
+    expect(dataFileAnswer({ type: 'location' }, 'anything', 'csv')).toBe(
+      'anything',
+    );
+  });
+
+  it('gives no answer for a value that its attribute cannot store', () => {
+    expect(dataFileAnswer({ type: 'number' }, 'Ama', 'csv')).toBeUndefined();
+    expect(dataFileAnswer({ type: 'number' }, '0x10', 'csv')).toBeUndefined();
+    expect(dataFileAnswer({ type: 'scalar' }, 'Ama', 'csv')).toBeUndefined();
+    expect(dataFileAnswer({ type: 'boolean' }, 'yes', 'csv')).toBeUndefined();
+    expect(
+      dataFileAnswer({ type: 'datetime' }, '04/01/1990', 'csv'),
+    ).toBeUndefined();
+    expect(dataFileAnswer({ type: 'layout' }, 'Ama', 'csv')).toBeUndefined();
+    expect(
+      dataFileAnswer({ type: 'layout' }, '{"x":1}', 'csv'),
+    ).toBeUndefined();
+    expect(
+      dataFileAnswer(
+        { type: 'categorical', options: options('a') },
+        'b',
+        'csv',
+      ),
+    ).toBeUndefined();
+    expect(
+      dataFileAnswer(
+        { type: 'categorical', options: options('a') },
+        '["a","b"]',
+        'csv',
+      ),
+    ).toBeUndefined();
+  });
+
+  it('gives no answer for a blank cell', () => {
+    expect(dataFileAnswer({ type: 'text' }, '', 'csv')).toBeUndefined();
+    expect(dataFileAnswer({ type: 'number' }, null, 'json')).toBeUndefined();
+  });
+
+  it("names the attribute's own option values, each once", () => {
+    const target = { type: 'categorical', options: options('Yes', 1) };
+    expect(dataFileAnswer(target, '["Yes ","1",1]', 'csv')).toEqual(['Yes', 1]);
+    expect(dataFileAnswer(target, '1', 'csv')).toBe(1);
+    expect(
+      dataFileAnswer(
+        { type: 'ordinal', options: options('high') },
+        'high',
+        'csv',
+      ),
+    ).toBe('high');
+  });
+
+  it("keeps a JSON network's typed answers, and refuses one of the wrong type", () => {
+    expect(dataFileAnswer({ type: 'number' }, 36, 'json')).toBe(36);
+    expect(dataFileAnswer({ type: 'number' }, '36', 'json')).toBeUndefined();
+    expect(dataFileAnswer({ type: 'boolean' }, false, 'json')).toBe(false);
+    expect(dataFileAnswer({ type: 'boolean' }, 'true', 'json')).toBeUndefined();
+    expect(
+      dataFileAnswer({ type: 'layout' }, '{"x":1,"y":2}', 'json'),
+    ).toBeUndefined();
+    expect(
+      columnCanBeStoredIn(dataFileColumnValues(['true', 'false'], 'json'), {
+        type: 'boolean',
+      }),
+    ).toBe(false);
+    expect(dataFileAnswer({ type: 'layout' }, { x: 1, y: 2 }, 'json')).toEqual({
+      x: 1,
+      y: 2,
+    });
+    expect(dataFileAnswer({ type: 'layout' }, 'Ama', 'json')).toBeUndefined();
+    expect(dataFileAnswer({ type: 'text' }, 42, 'json')).toBe(42);
+  });
+});
+
+describe('columnCanBeStoredIn', () => {
+  const column = (values: unknown[], kind: 'csv' | 'json' = 'csv') =>
+    dataFileColumnValues(values, kind);
+
+  it('stores any column in a text or location attribute', () => {
+    const names = column(['Ama', 'B']);
+    expect(columnCanBeStoredIn(names, { type: 'text' })).toBe(true);
+    expect(columnCanBeStoredIn(names, { type: 'location' })).toBe(true);
+  });
+
+  it('stores a column only in an attribute that can store each of its values', () => {
+    const names = column(['Ama', 'B', '']);
+    for (const type of ['number', 'scalar', 'boolean', 'datetime', 'layout']) {
+      expect(columnCanBeStoredIn(names, { type })).toBe(false);
+    }
+    expect(
+      columnCanBeStoredIn(column(['1', '', '2.5']), { type: 'number' }),
+    ).toBe(true);
+    expect(
+      columnCanBeStoredIn(column(['true', 'False']), { type: 'boolean' }),
+    ).toBe(true);
+    expect(
+      columnCanBeStoredIn(column(['2020-01-02', '2020-03']), {
+        type: 'datetime',
+      }),
+    ).toBe(true);
+    expect(
+      columnCanBeStoredIn(column(['{"x":1,"y":2}']), { type: 'layout' }),
+    ).toBe(true);
+    expect(
+      columnCanBeStoredIn(column([{ x: 1, y: 2 }], 'json'), { type: 'layout' }),
+    ).toBe(true);
+  });
+
+  it('stores a column in a categorical or ordinal attribute when every value names an option', () => {
+    const target = { type: 'categorical', options: options('cat', 'dog') };
+    expect(columnCanBeStoredIn(column(['cat', '["cat","dog"]']), target)).toBe(
+      true,
+    );
+    expect(columnCanBeStoredIn(column(['cat', 'Ama']), target)).toBe(false);
+    expect(
+      columnCanBeStoredIn(column(['high']), {
+        type: 'ordinal',
+        options: options('low', 'high'),
+      }),
+    ).toBe(true);
+    expect(columnCanBeStoredIn(column([{ x: 1 }], 'json'), target)).toBe(false);
+  });
+
+  it('refuses a categorical attribute for a column with more values than any attribute has options', () => {
+    const many = column(Array.from({ length: 501 }, (_, index) => `v${index}`));
+    expect(many.optionValues).toBeUndefined();
+    expect(
+      columnCanBeStoredIn(many, {
+        type: 'categorical',
+        options: options('v0'),
+      }),
+    ).toBe(false);
+  });
+
+  it('stores a column with no values in any attribute', () => {
+    const empty = column(['', '  ']);
+    for (const type of ['number', 'boolean', 'datetime', 'layout']) {
+      expect(columnCanBeStoredIn(empty, { type })).toBe(true);
+    }
+    expect(
+      columnCanBeStoredIn(empty, {
+        type: 'categorical',
+        options: options('a'),
+      }),
+    ).toBe(true);
+  });
+});

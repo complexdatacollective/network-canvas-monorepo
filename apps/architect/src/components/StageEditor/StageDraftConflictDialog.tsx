@@ -6,6 +6,10 @@ import { useLocation } from 'wouter';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { AppMessage } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
+import { stageDraftProtocol } from '@codaco/protocol-builder/form/stageCheck/stageDraftProtocol';
+import { protocolSections } from '@codaco/protocol-builder/host/protocolSections';
+import { stageDraftFromDocument } from '@codaco/protocol-builder/stageDocument';
+import type { CurrentProtocol } from '@codaco/protocol-validation';
 import {
   hasOpenNestedEditor,
   useNestedEditorOpen,
@@ -19,7 +23,6 @@ import type { RootState } from '~/ducks/store';
 import { getProtocol } from '~/selectors/protocol';
 import { downloadActiveProtocol } from '~/utils/downloadActiveProtocol';
 
-import { buildProtocolWithStage } from './buildProtocolWithStage';
 import { readStageDraft } from './stageDraftBeacon';
 const messages = defineMessages({
   downloadACopy: {
@@ -160,11 +163,12 @@ const StageDraftConflictDialog = ({
     if (hasOpenNestedEditor()) return undefined;
     let cancelled = false;
 
-    // The protocol as it stands in this tab, with the draft applied: the
-    // canonical buffer — codebook edits made while the editor was open are
-    // already committed into it — and the stage exactly as the form holds it.
-    // The same shape Preview launches, so what the researcher gets is what
-    // they see.
+    // The protocol as it stands in this tab, with the draft applied exactly
+    // as the editor's check assembles it (`stageDraftProtocol`): the stage as
+    // the form holds it, placed where a save would put it, the shared words
+    // and the codebook changes a save would write. The same protocol Preview
+    // launches, so what the researcher gets is what they see. Not validated:
+    // a rescue download has to work for an unfinished stage.
     const downloadWithDraft = async (): Promise<boolean> => {
       const {
         dispatch: run,
@@ -178,16 +182,17 @@ const StageDraftConflictDialog = ({
       // the one download offered to save this work is not missing the last few
       // seconds of typing.
       const { stage, interfaceText, codebook } = readStageDraft();
-      const withDraft = stage
-        ? buildProtocolWithStage(
-            protocol,
-            stage,
-            latest.current.stageId,
-            latest.current.insertAtIndex,
-            interfaceText,
-            codebook,
-          )
-        : protocol;
+      const withDraft =
+        stage === undefined
+          ? protocol
+          : protocolWithDraft(protocol, stage, {
+              wording: interfaceText,
+              staged: codebook,
+              creation:
+                latest.current.stageId === null
+                  ? { position: latest.current.insertAtIndex }
+                  : undefined,
+            });
 
       return await downloadActiveProtocol(run, ask, withDraft);
     };
@@ -276,3 +281,38 @@ const StageDraftConflictDialog = ({
 };
 
 export default StageDraftConflictDialog;
+
+/**
+ * `protocol` with the editor's draft in it, as the editor's check assembles
+ * it. A draft the protocol could not take (no settings to build on) leaves the
+ * protocol as it is: the download still saves everything else.
+ */
+function protocolWithDraft(
+  protocol: CurrentProtocol,
+  stage: NonNullable<ReturnType<typeof readStageDraft>['stage']>,
+  {
+    wording,
+    staged,
+    creation,
+  }: Readonly<{
+    wording: ReturnType<typeof readStageDraft>['interfaceText'];
+    staged: ReturnType<typeof readStageDraft>['codebook'];
+    creation: Readonly<{ position?: number | undefined }> | undefined;
+  }>,
+): CurrentProtocol {
+  try {
+    const { identity, fields } = stageDraftFromDocument(stage);
+    const assembled = stageDraftProtocol({
+      stored: Object.fromEntries(protocolSections(protocol)),
+      identity,
+      fields,
+      wording,
+      staged,
+      creation,
+    }).protocol;
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the protocol this tab holds with the stage as the form holds it; a rescue download carries unfinished work, so it is not validated (the download refuses what it cannot write)
+    return assembled as CurrentProtocol;
+  } catch {
+    return protocol;
+  }
+}

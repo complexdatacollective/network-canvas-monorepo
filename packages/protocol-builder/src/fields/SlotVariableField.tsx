@@ -141,6 +141,12 @@ export type SlotVariableFieldProps = Readonly<{
    */
   offerValidation?: boolean;
   /**
+   * The name of the validation section's region, in place of its title
+   * ("Validation"), such as "Name validation": see the `accessibleName` of
+   * `CodebookVariableValidationSection`. Only read with `offerValidation`.
+   */
+  validationName?: string;
+  /**
    * Validation rules this slot cannot let the researcher switch on, each with
    * the sentence saying why. Only read with `offerValidation`.
    */
@@ -182,6 +188,7 @@ export default function SlotVariableField({
   draftBoundElsewhere,
   draftSlotMap = NO_CLAIMS,
   offerValidation = false,
+  validationName,
   unavailableValidationRules,
   managesOptions = false,
 }: SlotVariableFieldProps) {
@@ -425,6 +432,9 @@ export default function SlotVariableField({
         <CodebookVariableValidationSection
           subject={subject ?? undefined}
           variableId={currentValue}
+          {...(validationName !== undefined && {
+            accessibleName: validationName,
+          })}
           {...(unavailableValidationRules === undefined
             ? {}
             : { unavailableRules: unavailableValidationRules })}

@@ -1,8 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
-import { selectIsFormDirty } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 
 import { dyadCensusStageEditor } from '../../editors/dyad-census/DyadCensusStageEditor.ts';
@@ -13,62 +11,25 @@ import {
 } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
 import { testId } from '../../testing/testId.ts';
-import type { ConditionDraft } from '../conditionText.ts';
 
 const KNOWS = fixtureTypeId('edge', 'knows');
 
-const RULES: ConditionDraft = {
-  about: 'dyadSource',
-  rules: [
-    {
-      id: testId('ties'),
-      type: 'edge',
-      options: { count: 'GREATER_THAN', value: 0 },
-    },
-  ],
-};
+/** A use of a function, the first node's number, and text that shows it. */
+const NUMBER = testId('function/number');
+const NUMBER_USE = { function: 'nodeNumber', about: 'dyadSource' };
+const NUMBER_NAME = dynamicValueNameFor({ kind: 'function', id: NUMBER });
+const USES_NUMBER = `Is person {${NUMBER_NAME}} a friend?`;
 
-// The rule builder is tested on its own; here the dialog only hands back the
-// rules a researcher set, so what the stage keeps of them is what is asked.
-vi.mock('../../rules/ConditionDialog.tsx', () => ({
-  default: ({ onSave }: { onSave: (condition: ConditionDraft) => void }) => (
-    <button type="button" onClick={() => onSave(RULES)}>
-      Save rules
-    </button>
-  ),
-}));
-
-const LINKED = testId('condition/linked');
-const LINKED_NAME = dynamicValueNameFor({
-  kind: 'condition',
-  conditionId: LINKED,
-});
-const TESTS_LINKED = `Do they{${LINKED_NAME}, select, true { still} other {}} talk?`;
-
-/**
- * The stage's conditions as its form holds them right now, and whether the
- * form has unsaved changes, read the way a host reads them.
- */
+/** The stage's uses of functions as its form holds them right now. */
 function StageProbe() {
-  const conditions = useStageValue('conditions');
-  const dirty = useFormStore(selectIsFormDirty);
-  return (
-    <>
-      <p data-testid="conditions">{JSON.stringify(conditions ?? null)}</p>
-      <p data-testid="form-dirty">{dirty ? 'dirty' : 'clean'}</p>
-    </>
-  );
+  const functions = useStageValue('functions');
+  return <p data-testid="functions">{JSON.stringify(functions ?? null)}</p>;
 }
 
-const heldConditions = (): unknown =>
-  JSON.parse(screen.getByTestId('conditions').textContent ?? 'null');
-const formIsDirty = () =>
-  screen.getByTestId('form-dirty').textContent === 'dirty';
+const held = (): unknown =>
+  JSON.parse(screen.getByTestId('functions').textContent ?? 'null');
 
-const openCensus = (
-  prompt: string,
-  conditions?: Readonly<Record<string, unknown>>,
-) => {
+const openCensus = (prompt: string) => {
   const { id, type, fields } = loadFixtureStage('dyad-census-1');
   return renderStageEditor({
     stage: {
@@ -76,7 +37,7 @@ const openCensus = (
       type,
       fields: {
         ...fields,
-        ...(conditions !== undefined && { conditions }),
+        functions: { [NUMBER]: NUMBER_USE },
         prompts: [
           {
             id: testId('dyad-census-prompt-1'),
@@ -98,47 +59,15 @@ const openPrompt = async (harness: ReturnType<typeof openCensus>) => {
 };
 
 const dialogClosed = () =>
-  waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: /prompt/i }),
+    ).not.toBeInTheDocument(),
+  );
 
-describe('an "If" inserted in a row dialog that is cancelled', () => {
-  it('leaves the stage’s conditions as they were, and the stage unchanged', async () => {
-    const harness = openCensus('Who do you know?');
-    const dialog = await openPrompt(harness);
-    expect(heldConditions()).toBeNull();
-    expect(formIsDirty()).toBe(false);
-
-    await harness.user.click(
-      dialog.getByRole('textbox', { name: /^Prompt text/ }),
-    );
-    await harness.user.click(
-      dialog.getByRole('button', { name: 'Insert logic' }),
-    );
-    await harness.user.click(
-      await screen.findByRole('option', { name: /^If … else/ }),
-    );
-    await harness.user.click(
-      await screen.findByRole('button', { name: 'Save rules' }),
-    );
-    // The "If" declared its condition on the stage while the dialog was open.
-    await waitFor(() =>
-      expect(Object.values(heldConditions() ?? {})).toEqual([RULES]),
-    );
-
-    await harness.user.click(dialog.getByRole('button', { name: 'Cancel' }));
-    await harness.user.click(
-      await screen.findByRole('button', { name: 'Discard changes' }),
-    );
-    await dialogClosed();
-
-    // Nothing is left to save: not even an empty set of conditions.
-    await waitFor(() => expect(formIsDirty()).toBe(false));
-    expect(heldConditions()).toBeNull();
-  });
-});
-
-describe('an "If" removed from a row', () => {
-  it('leaves its condition on the stage until the stage is saved, which drops it', async () => {
-    const harness = openCensus(TESTS_LINKED, { [LINKED]: RULES });
+describe('a use of a function removed from a row', () => {
+  it('stays on the stage until the stage is saved, which drops it', async () => {
+    const harness = openCensus(USES_NUMBER);
     const dialog = await openPrompt(harness);
 
     const text = dialog.getByRole('textbox', { name: /^Prompt text/ });
@@ -149,13 +78,28 @@ describe('an "If" removed from a row', () => {
     await dialogClosed();
 
     // Still there while the stage is edited, so an undo or a paste elsewhere
-    // finds its rules.
-    expect(heldConditions()).toEqual({ [LINKED]: RULES });
+    // finds it.
+    expect(held()).toEqual({ [NUMBER]: NUMBER_USE });
 
     const saved = await harness.submit();
     expect(JSON.stringify(saved?.stageDocument.prompts)).not.toContain(
-      LINKED_NAME,
+      NUMBER_NAME,
     );
-    expect(saved?.stageDocument).not.toHaveProperty('conditions');
+    expect(saved?.stageDocument).not.toHaveProperty('functions');
+  });
+
+  it('is saved with the stage while a row still shows it', async () => {
+    const harness = openCensus(USES_NUMBER);
+    const dialog = await openPrompt(harness);
+
+    const text = dialog.getByRole('textbox', { name: /^Prompt text/ });
+    await harness.user.click(text);
+    await harness.user.type(text, ' Really?');
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+    await dialogClosed();
+
+    const saved = await harness.submit();
+    expect(JSON.stringify(saved?.stageDocument.prompts)).toContain(NUMBER_NAME);
+    expect(saved?.stageDocument.functions).toEqual({ [NUMBER]: NUMBER_USE });
   });
 });

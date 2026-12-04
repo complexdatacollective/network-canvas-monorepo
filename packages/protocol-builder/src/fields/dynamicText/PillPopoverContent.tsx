@@ -1,0 +1,119 @@
+import {
+  type ComponentProps,
+  createContext,
+  type ReactNode,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
+
+import { surfaceSpacingVariants } from '@codaco/fresco-ui/layout/Surface';
+import { PopoverContent } from '@codaco/fresco-ui/Popover';
+import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
+import { cx } from '@codaco/fresco-ui/utils/cva';
+
+import {
+  COVERED_PROBE_PROPS,
+  hostClearanceAt,
+} from '../assetBlocks/settingsPlacement.ts';
+
+/**
+ * Where the heading of a popover opened from a pill is drawn: above what
+ * scrolls in it. Undefined outside such a popover; null until the place is
+ * drawn.
+ */
+const HeadingSlot = createContext<HTMLElement | null | undefined>(undefined);
+
+/**
+ * The heading of a popover opened from a pill (`PillPopoverContent`), drawn
+ * above what scrolls in it, so that it stays in sight however far the
+ * content is scrolled. Outside such a popover (the same settings shown in a
+ * menu's step), it is drawn where it is.
+ */
+export function PillPopoverHeading({
+  children,
+}: Readonly<{ children: ReactNode }>) {
+  const slot = useContext(HeadingSlot);
+  if (slot === undefined) return children;
+  return slot === null ? null : createPortal(children, slot);
+}
+
+type PillPopoverContentProps = Omit<
+  ComponentProps<typeof PopoverContent>,
+  'side' | 'align' | 'spacing' | 'keepsFocus' | 'collisionPadding'
+>;
+
+type Clearance = ReturnType<typeof hostClearanceAt>;
+
+const sameClearance = (one: Clearance, other: Clearance) =>
+  one.top === other.top &&
+  one.bottom === other.bottom &&
+  one.left === other.left &&
+  one.right === other.right;
+
+/**
+ * The content of a popover opened from a pill in text (a Label, a dynamic
+ * attribute, a function, inline logic): below the pill, or above it where
+ * that leaves more of it in sight, as Base UI measures the room on each side.
+ * The room is the window, less the host's bars at its top and bottom (a
+ * title, the bar that saves the stage), which it keeps clear of as a block's
+ * settings do (`hostClearanceAt`). It is never taller than the room on its
+ * side: what does not fit scrolls within it, under its heading
+ * (`PillPopoverHeading`), which stays in sight. Tab moves round its own
+ * controls (`keepsFocus`), since it has no trigger to hand focus back to.
+ */
+export function PillPopoverContent({
+  className,
+  children,
+  ...props
+}: PillPopoverContentProps) {
+  const probeRef = useRef<HTMLSpanElement>(null);
+  const [clearance, setClearance] = useState(() => hostClearanceAt(null));
+  useLayoutEffect(() => {
+    const measure = () => {
+      const next = hostClearanceAt(probeRef.current);
+      setClearance((current) =>
+        sameClearance(current, next) ? current : next,
+      );
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, []);
+  const [headingSlot, setHeadingSlot] = useState<HTMLElement | null>(null);
+
+  return (
+    <>
+      <span ref={probeRef} {...COVERED_PROBE_PROPS} />
+      <PopoverContent
+        side="bottom"
+        align="start"
+        collisionPadding={clearance}
+        keepsFocus
+        spacing="none"
+        className={cx('flex max-h-(--available-height) flex-col', className)}
+        {...props}
+      >
+        <div
+          ref={setHeadingSlot}
+          data-pill-popover-heading=""
+          className={cx(
+            surfaceSpacingVariants({ spacing: 'md' }),
+            'shrink-0 pb-0 empty:hidden',
+          )}
+        />
+        <ScrollArea
+          className="min-h-0"
+          // Not a stop of its own: every control in it can be reached, and is
+          // scrolled to as it is.
+          tabIndex={-1}
+          viewportClassName={surfaceSpacingVariants({ spacing: 'md' })}
+        >
+          <HeadingSlot value={headingSlot}>{children}</HeadingSlot>
+        </ScrollArea>
+      </PopoverContent>
+    </>
+  );
+}

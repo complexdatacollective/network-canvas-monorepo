@@ -5,6 +5,7 @@ import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
+  creationIndex,
   isProtocolObjectId,
   type StageType,
 } from '@codaco/protocol-validation';
@@ -47,8 +48,10 @@ export type StageEditorStoryHostProps = Readonly<{
    */
   stageId: string;
   /**
-   * A stage to add to the protocol, at the end of the interview, for an
-   * interface the fixture holds no stage of.
+   * A stage to add to the protocol, for an interface the fixture holds no
+   * stage of. It goes where a host would put a new stage of its type
+   * (`creationIndex`): before the finish stage, where a participant can reach
+   * it.
    */
   stage?: Readonly<{ type: StageType; fields: SectionDoc }>;
   /** The languages the protocol declares, in place of the fixture's own. */
@@ -270,10 +273,21 @@ function storySections(
     };
     const order = sectionId({ kind: 'stageOrder' });
     const stored = sections[order]?.stages;
-    const stages = Array.isArray(stored) ? stored : [];
-    sections[order] = {
-      stages: stages.includes(stageId) ? stages : [...stages, stageId],
-    };
+    const stages = Array.isArray(stored)
+      ? stored.filter((entry): entry is string => typeof entry === 'string')
+      : [];
+    if (!stages.includes(stageId)) {
+      const types = stages.map((id) => {
+        const type = sections[sectionId({ kind: 'stage', stageId: id })]?.type;
+        return { type: typeof type === 'string' ? type : '' };
+      });
+      stages.splice(
+        creationIndex(types, { type: stage.type }, undefined),
+        0,
+        stageId,
+      );
+    }
+    sections[order] = { stages };
   }
   return sections;
 }

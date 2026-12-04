@@ -1,5 +1,5 @@
 - main:
-  - button "Unnamed"
+  - button "Node 1"
   - text: Start
   - button "Decrease value"
   - spinbutton "Start"

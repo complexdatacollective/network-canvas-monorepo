@@ -10,12 +10,17 @@ import { entityAttributesProperty, type NcNode } from '@codaco/shared-consts';
 import { useCustomShapeSvgs } from '../../../hooks/useCustomShapeSvgs';
 import { resolveNodeShape } from '../../../selectors/session';
 import { getCodebook } from '../../../store/modules/protocol';
-import { useNodeLabel } from '../../Anonymisation/useNodeLabel';
+import { NAMELESS_NODE } from '../../Anonymisation/nodeLabel';
 
 type ExternalNodeItemProps = {
   node: NcNode;
   itemProps: ItemProps;
   size?: 'xxs' | 'xs' | 'sm' | 'md' | 'lg';
+  /**
+   * The label the panel's list types ahead and announces the row by (see
+   * `NodeList`'s `renderItem`); empty where the row's Label comes out blank.
+   */
+  label: string;
   onClick?: () => void;
 };
 
@@ -23,12 +28,12 @@ export default function ExternalNodeItem({
   node,
   itemProps,
   size,
+  label,
   onClick,
 }: ExternalNodeItemProps) {
   const codebook = useSelector(getCodebook);
   const nodeTypeDefinition = codebook?.node?.[node.type];
 
-  const label = useNodeLabel(node);
   const shapeSvgs = useCustomShapeSvgs();
 
   const shape = useMemo(
@@ -53,6 +58,7 @@ export default function ExternalNodeItem({
       color={color}
       shape={shape}
       label={label}
+      {...(label === '' && { ariaLabel: NAMELESS_NODE })}
       size={size}
       // Overriding only when this component was given a handler: assigning
       // `onClick` unconditionally would write `undefined` over the one the

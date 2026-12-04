@@ -63,7 +63,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The rules an answer has to satisfy, for an attribute that does not exist yet. A form-field row that is inventing an attribute holds them here until its own save creates the attribute and writes them with it, so nothing is written to the codebook while the researcher is still authoring. Each rule is a switch with its value beside it; a rule switched on and left unanswered is kept on screen rather than quietly dropped, and the row’s save is refused while one is there.',
+          'The rules an answer has to satisfy, for an attribute that does not exist yet. A form-field row that is inventing an attribute holds them here until its own save creates the attribute and writes them with it, so nothing is written to the codebook while the researcher is still authoring. Each rule is a checkbox with its value at the end of its row; a rule switched on and left unanswered is kept on screen rather than quietly dropped, and the row’s save is refused while one is there.',
       },
     },
   },
@@ -88,12 +88,15 @@ export const NoRulesYet: Story = {
     await awaitPassiveEffects();
 
     await expect(
-      await canvas.findByRole('switch', { name: 'Required answer' }),
+      await canvas.findByRole('checkbox', { name: 'Required answer' }),
     ).not.toBeChecked();
     await expect(
-      canvas.getByRole('switch', { name: 'Minimum text length' }),
+      canvas.getByRole('checkbox', { name: 'Minimum text length' }),
     ).not.toBeChecked();
-    await expect(canvas.queryAllByRole('spinbutton')).toHaveLength(0);
+    // Each value box is drawn, and takes nothing until its rule is checked.
+    await expect(
+      canvas.getByRole('spinbutton', { name: 'Minimum text length' }),
+    ).toBeDisabled();
   },
 };
 
@@ -107,7 +110,7 @@ export const RulesTheRowHolds: Story = {
     await awaitPassiveEffects();
 
     await expect(
-      await canvas.findByRole('switch', { name: 'Required answer' }),
+      await canvas.findByRole('checkbox', { name: 'Required answer' }),
     ).toBeChecked();
     await expect(
       canvas.getByRole('spinbutton', { name: 'Minimum text length' }),
@@ -125,12 +128,14 @@ export const SwitchingARuleOn: Story = {
     await awaitPassiveEffects();
 
     await userEvent.click(
-      await canvas.findByRole('switch', { name: 'Minimum text length' }),
+      await canvas.findByRole('checkbox', { name: 'Minimum text length' }),
     );
 
-    await expect(
-      await canvas.findByRole('spinbutton', { name: 'Minimum text length' }),
-    ).toHaveValue(1);
+    const box = await canvas.findByRole('spinbutton', {
+      name: 'Minimum text length',
+    });
+    await expect(box).toHaveValue(1);
+    await expect(box).toBeEnabled();
   },
 };
 
@@ -153,19 +158,19 @@ export const ARuleLeftUnanswered: Story = {
     await userEvent.tab();
 
     await expect(
-      canvas.getByRole('switch', { name: 'Minimum text length' }),
+      canvas.getByRole('checkbox', { name: 'Minimum text length' }),
     ).toBeChecked();
     await expect(
       canvas.getByRole('spinbutton', { name: 'Minimum text length' }),
     ).toHaveAccessibleDescription(
-      'Enter a value for "Minimum text length", or switch the rule off.',
+      'Enter a value for "Minimum text length", or uncheck the rule.',
     );
   },
 };
 
 /**
- * A comparison rule with nothing of the same kind to point at cannot be
- * switched on, and says which of the two reasons it is.
+ * With nothing of the same kind to point at, the comparison rules are not
+ * drawn: one sentence says why in their place.
  */
 export const NothingToCompareAgainst: Story = {
   args: {
@@ -176,12 +181,15 @@ export const NothingToCompareAgainst: Story = {
     await awaitPassiveEffects();
 
     await expect(
-      await canvas.findByRole('switch', {
+      await canvas.findByText(
+        'No other attribute of this type exists to compare against.',
+      ),
+    ).toBeVisible();
+    await expect(
+      canvas.queryByRole('checkbox', {
         name: 'Different from another attribute',
       }),
-    ).toHaveAccessibleDescription(
-      'No other attribute of this type exists to compare against.',
-    );
+    ).toBeNull();
   },
 };
 
@@ -195,8 +203,13 @@ export const ASpectator: Story = {
     const canvas = within(canvasElement);
     await awaitPassiveEffects();
 
+    const required = await canvas.findByRole('checkbox', {
+      name: 'Required answer',
+    });
+    await expect(required).toBeChecked();
+    await expect(required).toHaveAttribute('aria-readonly', 'true');
     await expect(
-      await canvas.findByRole('switch', { name: 'Required answer' }),
+      canvas.getByRole('spinbutton', { name: 'Minimum text length' }),
     ).toBeDisabled();
   },
 };

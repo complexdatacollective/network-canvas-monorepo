@@ -7,6 +7,7 @@ import {
   type AppMessageOverride,
 } from '@codaco/app-i18n/react';
 import {
+  type ContextualValues,
   INTERFACE_TEXT_MESSAGES,
   type InterfaceText,
   type LocalizationDeclaration,
@@ -19,11 +20,11 @@ import {
   type AddedTextCatalogues,
 } from '../wording/addedText';
 import { interfaceTextShown } from '../wording/suppliedWording';
-import type { LocalizedMessageValues } from './messageFormatter';
 import {
+  ProtocolInterfaceTextProvider,
   useProtocolLocalization,
   useResolveAddedText,
-  useResolveLocalizedMessage,
+  useResolveLocalizedString,
 } from './ProtocolLocalizationProvider';
 
 /**
@@ -44,20 +45,21 @@ const shownTextById = (
 };
 
 /**
- * `values` when every one is plain text, a number or a yes-or-no, as protocol
- * text takes them. A yes-or-no is given as `true` or `false`, the case a
- * message's `select` matches it by, as the catalog's would.
+ * `values` as the contextual values of interface text, when every one is
+ * plain text, a number or a yes-or-no, as the protocol's wording takes them.
+ * A yes-or-no stays one, so that it chooses its wording's `true` version, or
+ * else its `other` one.
  */
 const plainValues = (
   values: Readonly<Record<string, unknown>> | undefined,
-): LocalizedMessageValues | undefined => {
-  const plain: Record<string, string | number> = {};
+): ContextualValues | undefined => {
+  const plain: Record<string, string | number | boolean> = {};
   for (const [name, value] of Object.entries(values ?? {})) {
-    if (typeof value === 'boolean') {
-      plain[name] = String(value);
-      continue;
-    }
-    if (typeof value !== 'string' && typeof value !== 'number') {
+    if (
+      typeof value !== 'string' &&
+      typeof value !== 'number' &&
+      typeof value !== 'boolean'
+    ) {
       return undefined;
     }
     plain[name] = value;
@@ -71,6 +73,14 @@ const plainValues = (
  * it uses ask their catalogs for them: as the protocol words them where it
  * holds them, and as Network Canvas words them where it does not. A message
  * with no text in any of the protocol's languages keeps its catalog wording.
+ *
+ * The protocol's wording shows the interview attributes (the interview's
+ * dynamic values outside a stage, `InterviewDynamicValues`) and the values
+ * the interface gives the message, as its contextual values.
+ *
+ * The protocol's interface text is also given to the protocol text that
+ * `children` show, which words the default Label with it (see
+ * `useTextFormatting`).
  *
  * Text a correction added to the interview, which no protocol holds, is shown
  * as Network Canvas words it, in the first language the participant would be
@@ -87,7 +97,7 @@ export function InterfaceTextOverlay({
   addedText?: AddedTextCatalogues;
   children: ReactNode;
 }) {
-  const resolve = useResolveLocalizedMessage();
+  const resolve = useResolveLocalizedString();
   const resolveAdded = useResolveAddedText();
   const localization = useProtocolLocalization();
   const shown = useMemo(
@@ -124,5 +134,11 @@ export function InterfaceTextOverlay({
     [shown, added, resolve, resolveAdded],
   );
 
-  return <AppIntlOverlay override={override}>{children}</AppIntlOverlay>;
+  return (
+    <AppIntlOverlay override={override}>
+      <ProtocolInterfaceTextProvider interfaceText={interfaceText}>
+        {children}
+      </ProtocolInterfaceTextProvider>
+    </AppIntlOverlay>
+  );
 }

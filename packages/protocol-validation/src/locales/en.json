@@ -11,6 +11,10 @@
     "defaultMessage": "The minimum and maximum rules for {variables} leave no permitted answer. Adjust the bounds or the required-answer rule.",
     "description": "Repair guidance for a validation contradiction. variables is a locale-formatted list of unchanged researcher-authored attribute names."
   },
+  "protocolValidation.contradiction.maxLengthBelowEmail": {
+    "defaultMessage": "The maximum length for {variables} is too short for an email address. Raise the maximum length, or remove the email address rule.",
+    "description": "Repair guidance for a validation contradiction: the text answer must be an email address, but its maximum length is shorter than the shortest email address. variables is a locale-formatted list of unchanged researcher-authored attribute names."
+  },
   "protocolValidation.contradiction.minSelectedExceedsOptions": {
     "defaultMessage": "The minimum selection for {variables} exceeds the available options. Add options or reduce the minimum.",
     "description": "Repair guidance for a validation contradiction. variables is a locale-formatted list of unchanged researcher-authored attribute names."
@@ -90,6 +94,70 @@
   "protocolValidation.file.upgradeStepFailed": {
     "defaultMessage": "This protocol could not be upgraded to the current version. Nothing has been changed on this device.",
     "description": "Researcher-facing explanation and recovery guidance for a protocol file import failure: upgradeStepFailed."
+  },
+  "protocolValidation.functions.findAttribute.name": {
+    "defaultMessage": "Find attribute",
+    "description": "Name of a function that researchers insert into wording in Architect. It shows the answer to the first text attribute of a node whose name contains the text that it looks for."
+  },
+  "protocolValidation.functions.findAttribute.search.label": {
+    "defaultMessage": "Text to look for",
+    "description": "Label of a parameter of the Find attribute function: the text, the regular expression or the value that it looks for among the names of the attributes of a node."
+  },
+  "protocolValidation.functions.findAttribute.search.placeholder": {
+    "defaultMessage": "text to look for",
+    "description": "Placeholder shown in lower case in the empty parameter of the Find attribute function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.firstLetters.count.label": {
+    "defaultMessage": "How many letters",
+    "description": "Label of a parameter of the First letters function: how many letters of the answer it keeps."
+  },
+  "protocolValidation.functions.firstLetters.count.placeholder": {
+    "defaultMessage": "how many",
+    "description": "Placeholder shown in lower case in the empty number parameter of the First letters function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.firstLetters.from.label": {
+    "defaultMessage": "Attribute",
+    "description": "Label of a parameter of the First letters function: the attribute, or other value, whose answer it takes the first letters of."
+  },
+  "protocolValidation.functions.firstLetters.from.placeholder": {
+    "defaultMessage": "attribute",
+    "description": "Placeholder shown in lower case in the empty attribute parameter of the First letters function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.firstLetters.name": {
+    "defaultMessage": "First letters",
+    "description": "Name of a function that researchers insert into wording in Architect. It shows the first letters of an answer."
+  },
+  "protocolValidation.functions.initials.from.label": {
+    "defaultMessage": "Attribute",
+    "description": "Label of the parameter of the Initials function: the attribute, or other value, whose answer it takes the initials of."
+  },
+  "protocolValidation.functions.initials.from.placeholder": {
+    "defaultMessage": "attribute",
+    "description": "Placeholder shown in lower case in the empty parameter of the Initials function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.initials.name": {
+    "defaultMessage": "Initials",
+    "description": "Name of a function that researchers insert into wording in Architect. It shows the first letter of each word of an answer."
+  },
+  "protocolValidation.functions.nodeNumber.name": {
+    "defaultMessage": "Node number",
+    "description": "Name of a function that researchers insert into wording in Architect. It shows the position of a node among the nodes of its type, in the order in which they were added."
+  },
+  "protocolValidation.functions.numberOfNodes.name": {
+    "defaultMessage": "Number of nodes",
+    "description": "Name of a function that researchers insert into wording in Architect. It shows how many nodes of one type the network contains."
+  },
+  "protocolValidation.functions.numberOfNodes.nodeType.label": {
+    "defaultMessage": "Node type",
+    "description": "Label of the parameter of the Number of nodes function: the type of the nodes that it counts."
+  },
+  "protocolValidation.functions.numberOfNodes.nodeType.placeholder": {
+    "defaultMessage": "node type",
+    "description": "Placeholder shown in lower case in the empty parameter of the Number of nodes function, and between the brackets of its name in the list of functions."
+  },
+  "protocolValidation.functions.withParameters": {
+    "defaultMessage": "{function} ({parameters})",
+    "description": "A function followed by its parameters in brackets, as in \"First letters (nickname, 1)\". function is the name of the function. parameters is the list of its parameters, or of their placeholders, already joined in the language of the interface."
   },
   "protocolValidation.migrationNotes.schema5.interviewScript": {
     "defaultMessage": "Enable an 'Interview Script' section for each stage, where notes for the interviewer can be added.",
@@ -311,6 +379,10 @@
     "defaultMessage": "If an Anonymisation stage required a minimum passphrase length longer than its maximum, no participant could choose a passphrase, so both lengths are removed and the default minimum length applies.",
     "description": "One complete Markdown bullet in schema 9 migration approval guidance: contradictoryPassphraseRules. Anonymisation is the name of the interface (stage type) that asks a participant to choose a passphrase protecting some of their answers; the lengths are the shortest and longest passphrase the researcher allowed. Preserve code identifiers and literal English defaults written into protocol data. Braces in code examples are ICU-quoted literal text."
   },
+  "protocolValidation.migrationNotes.schema9.dataFileColumns": {
+    "defaultMessage": "Each Name Generator Roster stage, and each side panel that adds nodes from a data file, now lists the columns of the file that are stored on the nodes that it adds, and the attribute in which each column is stored. Columns that are not listed are not stored. A column whose heading is the name or the ID of an attribute of the stage's node type is stored in that attribute. If that attribute is encrypted, the column is not stored, because data files are not encrypted. For each remaining column, a new attribute named after its heading is created, so the nodes keep the values in these columns. The new attribute is a Number if every value in the column is a number, a Date if every value is a date written as YYYY-MM-DD or every value is a month written as YYYY-MM, and Text otherwise. Empty values are not counted, and a column that has only empty values gets a Text attribute. If the node type already has an attribute with that name, in capital or lower-case letters, the new attribute's name ends in a number, such as \"age 2\". A column whose heading cannot be used as the name of an attribute is not stored. The card, sort and search settings of a Name Generator Roster stage now name these attributes, and a setting that named a column that is not stored is removed. A side panel also lists each column whose heading is the name of an attribute that one of its filter rules is about, and a filter rule about an attribute in which no column can be stored, such as an encrypted attribute, is removed. A column that a setting or a filter rule refers to is listed even if the data file does not have it, so that the setting or rule works as it did before the upgrade. Architect marks each of these columns as not in the data file when you edit the stage: remove it from the list and change the settings or rules that refer to it, or choose a data file that has the column. If a data file could not be read during the upgrade, a Name Generator Roster stage lists only the columns named by its settings, and a side panel lists only the columns named by its filter rules, so check the columns of each of these stages in Architect.",
+    "description": "One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. \"Name Generator Roster\" is the name Architect gives the interface; use the same name Architect uses for it. A side panel is the list beside a Name Generator stage from which participants add nodes. \"age 2\" is an example attribute name. \"Number\", \"Date\" and \"Text\" are the names Architect gives these types of attribute. YYYY-MM-DD and YYYY-MM are date formats; keep them as written."
+  },
   "protocolValidation.migrationNotes.schema9.defaultLanguage": {
     "defaultMessage": "Protocols can now be written in multiple languages. Existing protocols are presumed to be in English. If your protocol is written in another language, change its default language on the Languages page in Architect.",
     "description": "One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. \"Languages\" must match the name of the Architect page where languages are managed."
@@ -359,17 +431,25 @@
     "defaultMessage": "The screen that ends the interview is now a Finish Screen stage at the end of your protocol, so you can change its heading and text and translate them like the rest of your protocol.",
     "description": "One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. \"Finish Screen\" is the name Architect gives the stage type that ends an interview, where the participant reads closing text and presses Finish; use the same name Architect uses for it."
   },
+  "protocolValidation.migrationNotes.schema9.formDocuments": {
+    "defaultMessage": "The form of an Ego Form, Per Alter Form, Per Alter Edge Form, Name Generator or Family Pedigree stage is now one piece of text, which you edit as a single document. Each question is a field within the text, in the order in which the form showed it. The forms of a Network Composer stage are unchanged.",
+    "description": "One complete Markdown bullet in schema 9 migration approval guidance, read by a researcher upgrading a protocol: formDocuments. Ego Form, Per Alter Form, Per Alter Edge Form, Name Generator, Family Pedigree and Network Composer are names of interfaces (stage types). A form is the list of questions on a stage; a Network Composer stage keeps its forms as lists. A field is the place in the text where one question and its answer box are shown."
+  },
   "protocolValidation.migrationNotes.schema9.informationContent": {
-    "defaultMessage": "The page heading, text and media of an Information stage are now one piece of text, which you edit as a single document. The page heading is now a heading at the top of the text, and each image, audio recording or video is a block within the text, in the place it was shown before. A page heading that contained only spaces is left out, as is a file that is no longer among the protocol's resources; if the page then has nothing to show, it shows the name of the stage as its heading. A description you had written for a text item, which participants never saw, is not kept.",
+    "defaultMessage": "The page heading, text and media of an Information stage are now one piece of text, which you edit as a single document. The page heading is now a heading at the top of the text, and each image, audio recording or video is a block within the text, in the place it was shown before. Each block is centered on its line, so an audio player that was shown where a line of text starts is now centered. A page heading that contained only spaces is left out, as is a file that is no longer among the protocol's resources; if the page then has nothing to show, it shows the name of the stage as its heading. A description you had written for a text item, which participants never saw, is not kept.",
     "description": "One complete Markdown bullet in schema 9 migration approval guidance, read by a researcher upgrading a protocol: informationContent. Information is the name of an interface (stage type) that shows a page of text and media to participants. The page heading was a separate title field; the media are files the researcher added to the page. A block is an item that sits on its own line between paragraphs. The name of the stage is the name shown for the stage in the list of stages. A text item is one of the separate pieces of text the page was made of before this change; it is not one of the new blocks."
   },
   "protocolValidation.migrationNotes.schema9.introductionPanels": {
-    "defaultMessage": "Introduction panels within interfaces other than the Ego Form have been removed, so participant-facing instructions on those stages use the Information interface. The content of the introduction panel of a Per Alter Form, Per Alter Edge Form, Dyad Census or Tie-Strength Census stage is moved to a new Information stage just before it. The new stage is skipped whenever the original stage is skipped, and skip logic that jumped to the original stage now jumps to the new one.",
+    "defaultMessage": "Introduction panels have been removed from every interface. The introduction panel of an Ego Form is now the heading and text at the top of its form. On other stages, participant-facing instructions use the Information interface: the content of the introduction panel of a Per Alter Form, Per Alter Edge Form, Dyad Census or Tie-Strength Census stage is moved to a new Information stage just before it. The new stage is skipped whenever the original stage is skipped, and skip logic that jumped to the original stage now jumps to the new one.",
     "description": "One complete Markdown bullet in schema 9 migration approval guidance: introductionPanels. An introduction panel is the screen with a title and text that opened a form or census stage before its questions. An Information stage is a stage type that shows a title and text to the participant. Per Alter Form, Per Alter Edge Form, Dyad Census, Tie-Strength Census, Ego Form and Information are names of stage types; translate them as the rest of the app does. Skip logic decides whether a stage is shown. The stage name is the name shown for the stage in the list of stages."
   },
   "protocolValidation.migrationNotes.schema9.narrativePresetFilters": {
     "defaultMessage": "A Narrative stage's filter now belongs to each of its presets, so each preset can show a different part of the network. A filter on an existing Narrative stage is copied to every preset of that stage, so the stage shows the same people as before.",
     "description": "One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. \"Narrative\" is the name Architect gives the interface; use the same name Architect uses for it. A preset is one saved way of looking at the network that the stage can switch between. A filter is a set of rules that decides which people and relationships are shown."
+  },
+  "protocolValidation.migrationNotes.schema9.nodeLabels": {
+    "defaultMessage": "Every node type now has a Label, which names each node of that type wherever the interview shows it. The Label shows the answer to one of the node's text attributes whose name contains \"name\", in capital or lower-case letters. An attribute called just \"name\" is tried first, then the others in the order of the codebook, and the first one that has an answer is shown. If none has an answer, the Label looks for \"label\" in the same way. Otherwise, it shows \"Node\" followed by the node's number, such as \"Node 3\". Earlier versions could show the answer to another attribute instead, so some nodes may now be labeled differently. You can change the Label of each node type in Architect.",
+    "description": "One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. \"Label\" is the name Architect gives the dynamic attribute that names each node of a node type; use the same name Architect uses for it. \"name\", \"label\" and \"Node\" are quoted as the interview matches or shows them in English."
   },
   "protocolValidation.migrationNotes.schema9.nonBlankText": {
     "defaultMessage": "Several places that accepted empty text, or text made up only of spaces, now require some text:",
@@ -431,6 +511,10 @@
     "defaultMessage": "Participant indicator",
     "description": "Researcher-facing label for a protocol validation rule or generation constraint. The protocol identifier remains unchanged."
   },
+  "protocolValidation.rule.email": {
+    "defaultMessage": "Email address",
+    "description": "Researcher-facing label for a protocol validation rule: the answer to a text question must be an email address. The protocol identifier remains unchanged."
+  },
   "protocolValidation.rule.greaterThanOrEqualToVariable": {
     "defaultMessage": "Greater than or equal to another attribute",
     "description": "Researcher-facing label for a protocol validation rule or generation constraint. The protocol identifier remains unchanged."
@@ -475,12 +559,12 @@
     "defaultMessage": "Input control settings",
     "description": "Researcher-facing label for a protocol validation rule or generation constraint. The protocol identifier remains unchanged."
   },
+  "protocolValidation.rule.pattern": {
+    "defaultMessage": "Text pattern",
+    "description": "Researcher-facing label for a protocol validation rule: the answer to a text question must match a pattern, written as a regular expression. The protocol identifier remains unchanged."
+  },
   "protocolValidation.rule.required": {
     "defaultMessage": "Required answer",
-    "description": "Researcher-facing label for a protocol validation rule or generation constraint. The protocol identifier remains unchanged."
-  },
-  "protocolValidation.rule.requiredAcceptsNull": {
-    "defaultMessage": "Allow explicit missing answers",
     "description": "Researcher-facing label for a protocol validation rule or generation constraint. The protocol identifier remains unchanged."
   },
   "protocolValidation.rule.sameAs": {

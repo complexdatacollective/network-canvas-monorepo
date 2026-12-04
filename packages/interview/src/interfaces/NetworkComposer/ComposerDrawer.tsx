@@ -9,6 +9,8 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import CloseButton from '@codaco/fresco-ui/CloseButton';
 import { usePortalContainer } from '@codaco/fresco-ui/PortalContainer';
 
+import { NAMELESS_NODE } from '../Anonymisation/nodeLabel';
+
 type ComposerDrawerProps = {
   open: boolean;
   /** Called whenever the drawer requests to close (Escape, close button). */
@@ -141,7 +143,15 @@ export default function ComposerDrawer({
             />
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-current/10 p-4 ps-6">
               <Drawer.Title className="truncate text-lg font-semibold">
-                {title}
+                {title === '' ? (
+                  // A node whose Label comes out blank: the heading shows
+                  // nothing, but the drawer it names keeps a name.
+                  <span className="sr-only" lang="en">
+                    {NAMELESS_NODE}
+                  </span>
+                ) : (
+                  title
+                )}
               </Drawer.Title>
               <Drawer.Close
                 render={

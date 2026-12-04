@@ -73,6 +73,33 @@ const fixtures: Fixture[] = [
     },
   },
   {
+    expectedClass: 'maxLengthBelowEmail',
+    variables: {
+      a: {
+        name: 'Short address',
+        type: 'text',
+        validation: { email: true, maxLength: 5 },
+      },
+    },
+  },
+  {
+    // The email rule's shortest address against the maximum length of the
+    // attribute that it is held the same as.
+    expectedClass: 'disjointBounds',
+    variables: {
+      a: {
+        name: 'Address',
+        type: 'text',
+        validation: { email: true, sameAs: reference('b') },
+      },
+      b: {
+        name: 'Short text',
+        type: 'text',
+        validation: { maxLength: 5 },
+      },
+    },
+  },
+  {
     expectedClass: 'minSelectedExceedsOptions',
     variables: {
       a: {
@@ -245,9 +272,10 @@ function witnessStatus(
   contradiction: ValidationContradiction,
 ): WitnessStatus {
   // These classes are decided before the finite solver: sameAs contraction
-  // erases self-conflicting edges, while categorical domain construction
-  // clamps an impossible selection floor to the option count.
+  // erases self-conflicting edges, categorical domain construction clamps an
+  // impossible selection floor to the option count, and no text is solved.
   if (
+    contradiction.class === 'maxLengthBelowEmail' ||
     contradiction.class === 'conflictingReferencePair' ||
     contradiction.class === 'minSelectedExceedsOptions' ||
     contradiction.class === 'sameAsGroupConflict'
@@ -322,6 +350,7 @@ describe('validation contradiction delegation conformance', () => {
         'conflictingReferencePair',
         'disjointBounds',
         'invertedBounds',
+        'maxLengthBelowEmail',
         'minSelectedExceedsOptions',
         'oddDifferentFromCycle',
         'pinnedDifferentFromParity',
@@ -356,6 +385,10 @@ describe('validation contradiction delegation conformance', () => {
     });
     expect(statuses).toContainEqual({
       class: 'sameAsGroupConflict',
+      status: 'declined',
+    });
+    expect(statuses).toContainEqual({
+      class: 'maxLengthBelowEmail',
       status: 'declined',
     });
   });

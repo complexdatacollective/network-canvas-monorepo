@@ -1,20 +1,63 @@
 {
+  "cardOptions": {
+    "additionalProperties": [
+      {
+        "id": "id-1",
+        "label": {
+          "en": "Age"
+        },
+        "variable": "id-2"
+      }
+    ]
+  },
+  "columnMapping": [
+    {
+      "column": "name",
+      "variable": "id-3"
+    },
+    {
+      "column": "age",
+      "variable": "id-2"
+    }
+  ],
   "dataSource": "roster_data",
-  "id": "id-1",
+  "id": "id-4",
   "label": {
     "en": "Select From Roster"
   },
   "prompts": [
     {
-      "id": "id-2",
+      "id": "id-5",
       "text": {
         "en": "Choose someone from the roster"
       }
     }
   ],
+  "searchOptions": {
+    "fuzziness": 0.25,
+    "matchProperties": ["id-3"]
+  },
+  "sortOptions": {
+    "sortOrder": [
+      {
+        "direction": "asc",
+        "id": "id-6",
+        "property": "id-3"
+      }
+    ],
+    "sortableProperties": [
+      {
+        "id": "id-7",
+        "label": {
+          "en": "Age"
+        },
+        "variable": "id-2"
+      }
+    ]
+  },
   "subject": {
     "entity": "node",
-    "type": "id-3"
+    "type": "id-8"
   },
   "type": "NameGeneratorRoster"
 }

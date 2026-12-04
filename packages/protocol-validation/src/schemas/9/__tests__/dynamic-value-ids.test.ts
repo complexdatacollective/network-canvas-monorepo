@@ -41,6 +41,24 @@ const FRIEND_ID = testId(
   ]),
 );
 
+// Inline logic with a version for one option of the attribute `value`, and
+// "Who?" for any other answer.
+const wordingForOption = (value: string, optionId: string, wording: string) =>
+  `{${value}, select, missing {Who?} ${optionCaseKey(optionId)} {${wording}} other {Who?}}`;
+
+/** The English question of the first field of an alter form. */
+const firstQuestionOf = (stage: Stage | undefined) =>
+  (stage?.form as { fields: Stage[] } | undefined)?.fields[0]?.prompt as
+    | Record<string, string>
+    | undefined;
+
+// The case keys that the inline logic of an alter form's first question
+// gives a version for, where it chooses by `value`.
+const answerKeysOf = (stage: Stage | undefined, value: string) =>
+  dynamicValueReferencesIn(firstQuestionOf(stage)?.en ?? '').find(
+    (reference) => reference.name === value,
+  )?.caseKeys ?? [];
+
 const egoRule = (id: string) => ({
   id: testId(id),
   type: 'ego',
@@ -49,8 +67,9 @@ const egoRule = (id: string) => ({
 
 /**
  * The complete protocol, given its ids, with an Information stage whose
- * text chooses its wording by each of `conditionIds`, and an alter form
- * question that chooses its wording by the first option of an attribute.
+ * text chooses between versions by each of `conditionIds`, and an alter form
+ * question whose inline logic chooses between versions by the first option
+ * of an attribute.
  */
 const protocolWith = (conditionIds: readonly string[]) => {
   const protocol = withFinishStage(completeProtocol());
@@ -72,7 +91,7 @@ const protocolWith = (conditionIds: readonly string[]) => {
       .join(' '),
   };
   (alterForm.form as { fields: Stage[] }).fields[0]!.prompt = {
-    en: `{${CATEGORY}, select, missing {Who?} ${optionCaseKey(FRIEND_ID)} {Your friend?} other {Who?}}`,
+    en: wordingForOption(CATEGORY, FRIEND_ID, 'Your friend?'),
   };
   return { protocol, information, alterForm };
 };
@@ -159,7 +178,7 @@ describe('freshenProtocolFragmentIds and the text that names conditions and opti
     expect(issuesOf(withStages([firstCopy!, secondCopy!]))).toEqual([]);
   });
 
-  it('gives the options of a copied codebook new ids, and the text that chooses by them their new keys', () => {
+  it('gives the options of a copied codebook new ids, and the inline logic that chooses by them their new keys', () => {
     const { protocol } = protocolWith([testId('condition')]);
     expect(issuesOf(protocol)).toEqual([]);
     const destination = collectProtocolObjectIds(protocol).map(({ id }) => id);
@@ -180,10 +199,7 @@ describe('freshenProtocolFragmentIds and the text that names conditions and opti
       (stage) => stage.type === 'AlterForm',
     );
     if (alterForm === undefined) throw new Error('No alter form');
-    const prompt = (alterForm.form as { fields: Stage[] }).fields[0]!
-      .prompt as Record<string, string>;
-    const [category] = dynamicValueReferencesIn(String(prompt.en));
-    expect(category?.caseKeys.map(optionIdFromCaseKey)).toEqual([
+    expect(answerKeysOf(alterForm, CATEGORY).map(optionIdFromCaseKey)).toEqual([
       expect.toSatisfy((id: string) => optionIds.includes(id)),
     ]);
   });
@@ -211,7 +227,7 @@ describe('freshenProtocolFragmentIds and options that share an id', () => {
     ['taken by the destination', true],
     ['free', false],
   ])(
-    'gives each variable’s text the new id of its own option, when the shared id is %s',
+    'gives the inline logic that chooses by each variable the new id of its own option, when the shared id is %s',
     (_, taken) => {
       const { protocol, alterForm } = protocolWith([testId('condition')]);
       const strengthOptions = (
@@ -219,9 +235,9 @@ describe('freshenProtocolFragmentIds and options that share an id', () => {
       ).options as Stage[];
       // Strength's first option has the id of Category's first option.
       strengthOptions[0]!.id = FRIEND_ID;
-      const prompt = (alterForm.form as { fields: Stage[] }).fields[0]!
-        .prompt as Record<string, string>;
-      prompt.en = `${prompt.en} {${STRENGTH}, select, missing {} ${optionCaseKey(FRIEND_ID)} {Weak?} other {}}`;
+      const prompt = firstQuestionOf(alterForm);
+      if (prompt === undefined) throw new Error('No question');
+      prompt.en = `${prompt.en} ${wordingForOption(STRENGTH, FRIEND_ID, 'Weak?')}`;
 
       const { fragment } = freshenProtocolFragmentIds(
         protocol,
@@ -242,20 +258,12 @@ describe('freshenProtocolFragmentIds and options that share an id', () => {
       const copiedForm = (fragment.stages as Stage[]).find(
         (stage) => stage.type === 'AlterForm',
       );
-      const text = String(
-        (
-          (copiedForm!.form as { fields: Stage[] }).fields[0]!.prompt as Record<
-            string,
-            string
-          >
-        ).en,
-      );
-      const keysOf = (name: string) =>
-        dynamicValueReferencesIn(text).find(
-          (reference) => reference.name === name,
-        )?.caseKeys;
-      expect(keysOf(CATEGORY)).toEqual([optionCaseKey(category)]);
-      expect(keysOf(STRENGTH)).toEqual([optionCaseKey(strength)]);
+      expect(answerKeysOf(copiedForm, CATEGORY)).toEqual([
+        optionCaseKey(category),
+      ]);
+      expect(answerKeysOf(copiedForm, STRENGTH)).toEqual([
+        optionCaseKey(strength),
+      ]);
     },
   );
 });

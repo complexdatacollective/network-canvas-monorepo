@@ -22,6 +22,7 @@
   "protocolBuilder.geospatial.searchHint": "Allow participants to search the map for addresses, neighborhoods, and points of interest.",
   "protocolBuilder.geospatial.styleHint": "Choose the Mapbox basemap displayed beneath the selectable GeoJSON areas. Consider the contrast between the basemap, the configured outline color, and any place labels participants need to read.",
   "protocolBuilder.geospatial.viewDescription": "Set where the map is centered and how far it is zoomed when the stage opens.",
+  "protocolBuilder.labelPopover.everyNode": "This is the label of every {type} node. Changes apply everywhere that a {type} node is labeled: on the node, in lists of nodes, and in every stage.",
   "protocolBuilder.narrativePedigree.diseaseColorHint": "Select a color for this disease.",
   "protocolBuilder.narrativePedigree.diseaseColorLabel": "Color",
   "protocolBuilder.narrativePedigree.diseaseColorRequired": "Choose a color for this disease.",

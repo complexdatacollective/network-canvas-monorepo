@@ -12,8 +12,15 @@ import type { FormSubmissionResult } from '@codaco/fresco-ui/form/store/types';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import {
   asEntityAttributeReference,
+  type Conditions,
   type FormField,
+  printContentDocument,
+  type Stage,
 } from '@codaco/protocol-validation';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entitySecureAttributesMeta,
@@ -23,6 +30,7 @@ import {
 
 import { testId, testVariableId } from '../../../__tests__/testIds';
 import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
+import { StageDynamicValues } from '../../../dynamicValues/DynamicValueScope';
 import * as attributePatch from '../../../forms/formValuesToAttributePatch';
 import protocol from '../../../store/modules/protocol';
 import session from '../../../store/modules/session';
@@ -83,6 +91,7 @@ beforeAll(() => {
 
 const FORM_ID = 'person-form';
 const NICKNAME = testVariableId('nickname');
+const IS_PARTICIPANT = testId('condition is participant');
 const GENDER = testVariableId('gender');
 
 const nicknameField: FormField = {
@@ -100,6 +109,8 @@ type Setup = {
   /** Overrides the codebook's definition of the nickname variable. */
   nicknameVariable?: Record<string, unknown>;
   formFields?: FormField[];
+  /** The researcher's form's text, in place of one that places each field. */
+  formContent?: string;
   /** Each encrypted name decrypted, by person id. */
   decryptedNames?: ReadonlyMap<string, string>;
   optionLabels?: OwnedOptionLabels;
@@ -112,6 +123,8 @@ type Setup = {
    * fixture's own text is English, so English is declared too.
    */
   protocolLocale?: string;
+  /** The stage's conditions, which the form's logic can choose by. */
+  conditions?: Conditions;
 };
 
 /** The pedigree's side panel, editing `editing` (or adding a relative of
@@ -125,13 +138,37 @@ function renderPersonForm(
     nameValidation,
     nicknameVariable = {},
     formFields = [],
+    formContent,
     decryptedNames = new Map(),
     optionLabels = OPTION_LABELS,
     submitted = Promise.resolve({ success: true }),
     genderIdentityOptions,
     protocolLocale = 'en',
+    conditions,
   }: Setup,
 ) {
+  // The researcher's form, if the test asks one, with a document in each
+  // language the protocol declares.
+  const form =
+    formFields.length === 0
+      ? undefined
+      : {
+          fields: formFields,
+          content:
+            formContent === undefined
+              ? {
+                  ...formOf(formFields).content,
+                  ...formOf(formFields, { locale: protocolLocale }).content,
+                }
+              : { en: formContent },
+        };
+  const stage = {
+    id: 'pedigree',
+    type: 'FamilyPedigree',
+    subject: { entity: 'node', type: config.personType },
+    ...(form === undefined ? {} : { form }),
+    ...(conditions === undefined ? {} : { conditions }),
+  } as unknown as Stage;
   const store = configureStore({
     reducer: { session, protocol, ui },
     preloadedState: {
@@ -151,7 +188,7 @@ function renderPersonForm(
         localization: { defaultLocale: 'en', locales: ['en'] },
         codebook: {
           node: {
-            [config.personType]: {
+            [config.personType]: withDefaultNodeLabel({
               name: 'person',
               variables: {
                 [config.nameAttribute]: {
@@ -173,16 +210,10 @@ function renderPersonForm(
                 },
                 [GENDER]: { name: 'gender', type: 'categorical', options: [] },
               },
-            },
+            }),
           },
         },
-        stages: [
-          {
-            id: 'pedigree',
-            type: 'FamilyPedigree',
-            subject: { entity: 'node', type: config.personType },
-          },
-        ],
+        stages: [stage],
       } as never,
     },
     middleware: (getDefault) => getDefault({ serializableCheck: false }),
@@ -213,7 +244,9 @@ function renderPersonForm(
       <PedigreeWordsProvider value={pedigreeWordsIn(protocolLocale)}>
         <Provider store={store}>
           <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
-            <FormStoreProvider>{children}</FormStoreProvider>
+            <StageDynamicValues stage={stage}>
+              <FormStoreProvider>{children}</FormStoreProvider>
+            </StageDynamicValues>
           </CurrentStepProvider>
         </Provider>
       </PedigreeWordsProvider>
@@ -243,7 +276,7 @@ function renderPersonForm(
         framing="gendered"
         genderIdentityOptions={genderIdentityOptions ?? []}
         optionLabels={optionLabels}
-        formFields={formFields}
+        form={form}
         generatedLabels={{}}
         decryptedNames={decryptedNames}
         displayName={(id) => id}
@@ -331,12 +364,15 @@ describe('the person form', () => {
     }
   });
 
-  // The value the validators accepted is the value stored.
+  // The value the validators accepted is the value stored, spaces and all.
+  // The unique name differs from mum's by more than the spaces at either
+  // end: a text answer that differs only by those is the same answer, and
+  // `unique` refuses it.
   it.each([
     {
       rule: 'unique',
       validation: { unique: true },
-      typed: ' Julie ',
+      typed: ' Julia ',
     },
     {
       rule: 'a minimum length',
@@ -451,6 +487,55 @@ describe('the person form', () => {
 
     expect(await screen.findByText('Must be unique.')).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  // The name is asked by the panel itself, beside the researcher's fields,
+  // and its rules can name one of them. A field that logic hides has no
+  // answer while it is hidden, as saving leaves it: its stored answer, which
+  // saving clears, is never compared with in its place.
+  it('compares a name with a hidden researcher question as unanswered', async () => {
+    const { onSubmit, user } = renderPersonForm('sis', {
+      nodes: [person('sis', { name: 'Bea', nickname: 'Bea', sex: ['female'] })],
+      nameValidation: { differentFrom: NICKNAME },
+      formFields: [nicknameField],
+      // The nickname is asked only of the participant.
+      conditions: {
+        [IS_PARTICIPANT]: {
+          about: 'node',
+          rules: [
+            {
+              type: 'participant',
+              id: testId('rule is participant'),
+              options: { is: true },
+            },
+          ],
+        },
+      },
+      formContent: printContentDocument([
+        {
+          kind: 'logic',
+          logic: {
+            kind: 'conditions',
+            versions: [
+              {
+                conditionId: IS_PARTICIPANT,
+                when: 'met',
+                content: [{ kind: 'field', fieldId: nicknameField.id }],
+              },
+            ],
+            otherwise: [],
+          },
+        },
+      ]),
+    });
+    expect(nameField()).toHaveValue('Bea');
+    expect(screen.queryByRole('textbox', { name: /Nickname/ })).toBeNull();
+
+    await save(user);
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    const [result] = onSubmit.mock.calls[0] ?? [];
+    expect(result?.unset).toContain(NICKNAME);
   });
 
   // #2150: a researcher field is validated by the shared protocol form, which

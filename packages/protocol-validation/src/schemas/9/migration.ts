@@ -24,11 +24,17 @@ import {
   type LocalizedStringSite,
 } from '../../utils/collectLocalizedStrings.ts';
 import {
+  type DataFileColumns,
+  mapDataFileColumns,
+} from './data-file-column-migration.ts';
+import { withDefaultNodeLabel } from './default-node-label.ts';
+import {
   migrateFamilyPedigreeStages,
   migrateNarrativePedigreeStages,
 } from './family-pedigree-migration.ts';
 import { TypeLevelOperators } from './filters/filter.ts';
 import { createDefaultFinishSessionStage } from './finish-session-defaults.ts';
+import { convertFormsToDocuments } from './form-document-migration.ts';
 import { combineInformationContent } from './information-content-migration.ts';
 import {
   legacyMarkdownAsStandard,
@@ -460,8 +466,9 @@ const fallbackPanelTitle = (label: unknown, defaultLocale: string): unknown =>
  * that jumped to the stage now jumps to its introduction, so the participant
  * still reads it first.
  *
- * An Ego Form keeps its introduction panel: it shows as the heading and text
- * above the questions rather than as a screen of its own.
+ * An Ego Form's introduction panel is repaired here and kept, for
+ * `convertFormsToDocuments` to write as the heading and text at the top of
+ * its form: it showed above the questions rather than as a screen of its own.
  *
  * Schema 8 accepted a panel whose title or text was only spaces, and
  * published protocols use a body of spaces on purpose to show a panel with
@@ -625,8 +632,11 @@ const emptiedOfEncryptedComparisons = (codebook: unknown, filter: unknown) => {
 // Schema 9 refuses a rule that compares an encrypted attribute's value: rules
 // are checked without the participant's passphrase, so under schema 8 such a
 // rule only ever compared the ciphertext. A filter this leaves with no rules
-// goes, and so does skip logic left with none. An external-data panel reads
-// the researcher's own unencrypted rows, so its rules stay.
+// goes, and so does skip logic left with none. A side panel that lists a data
+// file read the researcher's own unencrypted rows, so the reason above does
+// not apply to it: its rules are left to `mapDataFileColumns`, which removes
+// each rule about an attribute that no column is stored in, encrypted ones
+// included, and whose migration note gives that reason.
 const removeEncryptedAttributeComparisons = (protocol: unknown) => {
   if (!isRecord(protocol) || !Array.isArray(protocol.stages)) return;
   const { codebook } = protocol;
@@ -645,6 +655,42 @@ const removeEncryptedAttributeComparisons = (protocol: unknown) => {
     for (const panel of stage.panels) {
       if (!isRecord(panel) || panel.dataSource !== 'existing') continue;
       if (emptiedOfEncryptedComparisons(codebook, panel.filter)) {
+        Reflect.deleteProperty(panel, 'filter');
+      }
+    }
+  }
+};
+
+// Removes a filter's rules about the participant (ego rules), and says
+// whether that left it with none. A filter that already had no rules is not
+// this step's to remove.
+const emptiedOfEgoRules = (filter: unknown) => {
+  if (!isRecord(filter) || !Array.isArray(filter.rules)) return false;
+  const rules = filter.rules.filter(
+    (rule: unknown) => !isRecord(rule) || rule.type !== 'ego',
+  );
+  if (rules.length === filter.rules.length) return false;
+  filter.rules = rules;
+  return rules.length === 0;
+};
+
+// Schema 9 refuses a rule about the participant in a filter that has no
+// participant to test: a stage's filter (and so a Narrative preset's, which
+// is copied from it), which keeps nodes and edges, and a side panel that
+// lists the rows of a data file. Schema 8 accepted one there, and the
+// interview ignored it, so removing it changes nothing that a participant
+// sees. A filter that this leaves with no rules goes.
+const removeEgoRulesFromNetworkFilters = (protocol: unknown) => {
+  if (!isRecord(protocol) || !Array.isArray(protocol.stages)) return;
+  for (const stage of protocol.stages) {
+    if (!isRecord(stage)) continue;
+    if (emptiedOfEgoRules(stage.filter)) {
+      Reflect.deleteProperty(stage, 'filter');
+    }
+    if (!Array.isArray(stage.panels)) continue;
+    for (const panel of stage.panels) {
+      if (!isRecord(panel) || panel.dataSource === 'existing') continue;
+      if (emptiedOfEgoRules(panel.filter)) {
         Reflect.deleteProperty(panel, 'filter');
       }
     }
@@ -1112,7 +1158,28 @@ const containerAt = (
   return node;
 };
 
-const migrateDocument = (input: ProtocolDocument<8>) => {
+/**
+ * Every node type in schema 9 has a Label, which names each node of the type
+ * wherever the interview shows one. Schema 8 had no Label of any kind (the
+ * interview chose an attribute to show by itself), so each node type gets the
+ * default Label (`withDefaultNodeLabel`), including any type that an earlier
+ * step created. Nothing in schema 8 text becomes logic: `localizeSite`
+ * escapes each schema 8 string, so text that looks like ICU syntax is shown
+ * as written.
+ */
+const addDefaultNodeLabels = (codebook: unknown) => {
+  if (!isRecord(codebook) || !isRecord(codebook.node)) return;
+  for (const [type, definition] of Object.entries(codebook.node)) {
+    if (isRecord(definition)) {
+      codebook.node[type] = withDefaultNodeLabel(definition);
+    }
+  }
+};
+
+const migrateDocument = (
+  input: ProtocolDocument<8>,
+  { dataFileColumns }: { dataFileColumns?: DataFileColumns },
+) => {
   const { experiments, ...doc } = input;
   const migrated = structuredClone(doc);
   // Before any repair removes or reorders a list item, so a refusal names
@@ -1131,6 +1198,8 @@ const migrateDocument = (input: ProtocolDocument<8>) => {
   removeContradictoryPassphraseRules(migrated);
   moveAnonymisationTitlesIntoText(migrated, written);
   removeEncryptedAttributeComparisons(migrated);
+  // Before the Narrative's filter is copied into its presets below.
+  removeEgoRulesFromNetworkFilters(migrated);
   // Before the pedigree conversion, which reads the options it keeps.
   remapMergedOptionValues(migrated, mergedOptionValuesOf(migrated.codebook));
   removeDuplicateOptionValues(migrated.codebook);
@@ -1138,12 +1207,17 @@ const migrateDocument = (input: ProtocolDocument<8>) => {
   // conversion adds are localized with the rest.
   migrateFamilyPedigreeStages(migrated);
   migrateNarrativePedigreeStages(migrated);
+  // Before the roster's card and sort labels are repaired below, which read
+  // the attributes that the settings now name.
+  mapDataFileColumns(migrated, dataFileColumns);
   addLegendLabels(migrated);
   // After the filters are rewritten above, which read each stage's own.
   moveNarrativeFiltersIntoPresets(migrated);
   addComposerCaptions(migrated, written);
   moveIntroductionPanelsToInformationStages(migrated, localization);
   combineInformationContent(migrated, localization, written);
+  // After the Ego Form's introduction panel is repaired above.
+  convertFormsToDocuments(migrated, localization, written);
   repairNarrativeLabels(migrated);
   repairFormTitles(migrated);
   // After the option values are normalized and the pedigree conversion has
@@ -1171,6 +1245,9 @@ const migrateDocument = (input: ProtocolDocument<8>) => {
     if (change.kind === 'set') Reflect.set(container, key, change.value);
     else Reflect.deleteProperty(container, key);
   }
+
+  // After the localization pass: the Label is schema 9 data already.
+  addDefaultNodeLabels(migrated.codebook);
 
   const assembled = {
     ...migrated,
@@ -1201,12 +1278,20 @@ const migrateDocument = (input: ProtocolDocument<8>) => {
   return withoutUnshownWording(assembled);
 };
 
+// The placeholder that declares the optional dependency: no file's columns.
+const NO_DATA_FILE_COLUMNS: DataFileColumns = {};
+
 const migrationV8toV9 = createMigration({
   from: 8,
   to: 9,
   dependencies: {},
-  notes: `- Introduction panels within interfaces other than the Ego Form have been removed, so participant-facing instructions on those stages use the Information interface. The content of the introduction panel of a Per Alter Form, Per Alter Edge Form, Dyad Census or Tie-Strength Census stage is moved to a new Information stage just before it. The new stage is skipped whenever the original stage is skipped, and skip logic that jumped to the original stage now jumps to the new one.
-- The page heading, text and media of an Information stage are now one piece of text, which you edit as a single document. The page heading is now a heading at the top of the text, and each image, audio recording or video is a block within the text, in the place it was shown before. A page heading that contained only spaces is left out, as is a file that is no longer among the protocol's resources; if the page then has nothing to show, it shows the name of the stage as its heading. A description you had written for a text item, which participants never saw, is not kept.
+  // The columns of each data file that a stage creates nodes from, by asset
+  // id (`collectDataFileColumns`). Without them, only the columns that a
+  // roster's card, sort and search settings name are mapped.
+  optionalDependencies: { dataFileColumns: NO_DATA_FILE_COLUMNS },
+  notes: `- Introduction panels have been removed from every interface. The introduction panel of an Ego Form is now the heading and text at the top of its form. On other stages, participant-facing instructions use the Information interface: the content of the introduction panel of a Per Alter Form, Per Alter Edge Form, Dyad Census or Tie-Strength Census stage is moved to a new Information stage just before it. The new stage is skipped whenever the original stage is skipped, and skip logic that jumped to the original stage now jumps to the new one.
+- The page heading, text and media of an Information stage are now one piece of text, which you edit as a single document. The page heading is now a heading at the top of the text, and each image, audio recording or video is a block within the text, in the place it was shown before. Each block is centered on its line, so an audio player that was shown where a line of text starts is now centered. A page heading that contained only spaces is left out, as is a file that is no longer among the protocol's resources; if the page then has nothing to show, it shows the name of the stage as its heading. A description you had written for a text item, which participants never saw, is not kept.
+- The form of an Ego Form, Per Alter Form, Per Alter Edge Form, Name Generator or Family Pedigree stage is now one piece of text, which you edit as a single document. Each question is a field within the text, in the order in which the form showed it. The forms of a Network Composer stage are unchanged.
 - Protocols can now be written in multiple languages. Existing protocols are presumed to be in English. If your protocol is written in another language, change its default language on the Languages page in Architect.
 - The screen that ends the interview is now a Finish Screen stage at the end of your protocol, so you can change its heading and text and translate them like the rest of your protocol.
 - Encrypted attributes are no longer experimental: the Anonymisation interface can be added in Architect like any other interface.
@@ -1233,7 +1318,9 @@ const migrationV8toV9 = createMigration({
   - A Family Pedigree stage's own wording is now part of the stage, so you can change it and translate it like the rest of your protocol: the question asking each person's name and its hint, and, where the family must be complete, the list of what is still needed. It starts with the wording the interview has always shown.
 - A Narrative stage's filter now belongs to each of its presets, so each preset can show a different part of the network. A filter on an existing Narrative stage is copied to every preset of that stage, so the stage shows the same people as before.
 - A Name Generator Roster stage now has a panel title, shown above the list of people participants choose from, so you can change it and translate it like the rest of your protocol. It starts with the heading the interview has always shown there, "Available to add".
-- Text that participants read as a single line, such as the name of a stage, a prompt, a form field question and its hint, or the label of an answer, can no longer contain line breaks. Where it did, each line break, together with any spaces around it, is replaced by a single space.`,
+- Text that participants read as a single line, such as the name of a stage, a prompt, a form field question and its hint, or the label of an answer, can no longer contain line breaks. Where it did, each line break, together with any spaces around it, is replaced by a single space.
+- Every node type now has a Label, which names each node of that type wherever the interview shows it. The Label shows the answer to one of the node's text attributes whose name contains "name", in capital or lower-case letters. An attribute called just "name" is tried first, then the others in the order of the codebook, and the first one that has an answer is shown. If none has an answer, the Label looks for "label" in the same way. Otherwise, it shows "Node" followed by the node's number, such as "Node 3". Earlier versions could show the answer to another attribute instead, so some nodes may now be labeled differently. You can change the Label of each node type in Architect.
+- Each Name Generator Roster stage, and each side panel that adds nodes from a data file, now lists the columns of the file that are stored on the nodes that it adds, and the attribute in which each column is stored. Columns that are not listed are not stored. A column whose heading is the name or the ID of an attribute of the stage's node type is stored in that attribute. If that attribute is encrypted, the column is not stored, because data files are not encrypted. For each remaining column, a new attribute named after its heading is created, so the nodes keep the values in these columns. The new attribute is a Number if every value in the column is a number, a Date if every value is a date written as YYYY-MM-DD or every value is a month written as YYYY-MM, and Text otherwise. Empty values are not counted, and a column that has only empty values gets a Text attribute. If the node type already has an attribute with that name, in capital or lower-case letters, the new attribute's name ends in a number, such as "age 2". A column whose heading cannot be used as the name of an attribute is not stored. The card, sort and search settings of a Name Generator Roster stage now name these attributes, and a setting that named a column that is not stored is removed. A side panel also lists each column whose heading is the name of an attribute that one of its filter rules is about, and a filter rule about an attribute in which no column can be stored, such as an encrypted attribute, is removed. A column that a setting or a filter rule refers to is listed even if the data file does not have it, so that the setting or rule works as it did before the upgrade. Architect marks each of these columns as not in the data file when you edit the stage: remove it from the list and change the settings or rules that refer to it, or choose a data file that has the column. If a data file could not be read during the upgrade, a Name Generator Roster stage lists only the columns named by its settings, and a side panel lists only the columns named by its filter rules, so check the columns of each of these stages in Architect.`,
   migrate: migrateDocument,
 });
 

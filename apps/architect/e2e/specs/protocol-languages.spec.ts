@@ -46,6 +46,24 @@ const WELCOME_TEXT_EN =
 /** The researcher's own texts' rows, named as the stage editor names them. */
 const WELCOME_TEXT_ROWS = ['Stage name', 'Content'];
 
+/**
+ * A row's header: the row's name, followed by "Needs translation" while a
+ * language shown has no translation of it. `flag` says whether every row must
+ * carry the tag (`'tagged'`) or may carry it or not (`'either'`, for a table
+ * whose rows differ).
+ */
+const rowHeaders = (
+  names: readonly string[],
+  flag: 'tagged' | 'either',
+): RegExp[] => {
+  const suffix =
+    flag === 'tagged' ? 'Needs translation' : '(Needs translation)?';
+  return names.map(
+    (name) =>
+      new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${suffix}$`),
+  );
+};
+
 /** Each stage text's row in the translation table. */
 const STAGE_TEXT_ROWS = [
   ...WELCOME_TEXT_ROWS,
@@ -82,7 +100,6 @@ const ALL_TEXT_ROWS = [
   'Buttons › Copied message',
   'Messages › Screen error message',
   'Messages › Error message',
-  'Messages › Unnamed label',
   'Search › Search field',
   'Search › No results message',
 ];
@@ -220,7 +237,7 @@ test('adds a language, keeps the default language from being removed, translates
   await expect(languageRows(page)).toHaveCount(1);
   await expect(english).toContainText('English');
   await expect(english.getByText('Default', { exact: true })).toBeVisible();
-  await expect(english).toContainText('30 of 30 strings translated');
+  await expect(english).toContainText('29 of 29 strings translated');
   // The translation table is there even with nothing to translate into: it
   // is where the protocol's own words for the interface are edited.
   const openTable = page.getByRole('link', {
@@ -259,7 +276,7 @@ test('adds a language, keeps the default language from being removed, translates
 
   const french = languageRow(page, 'fr');
   await expect(french).toContainText('French');
-  await expect(french).toContainText('28 of 30 strings translated');
+  await expect(french).toContainText('27 of 29 strings translated');
   await expect(french.getByText('Default', { exact: true })).toHaveCount(0);
   await expect(
     french.getByText('Missing translations', { exact: true }),
@@ -399,9 +416,11 @@ test('adds a language, keeps the default language from being removed, translates
   await expect(page).toHaveURL(
     /\/protocol\/localization\?table=open&missing=fr$/,
   );
-  await expect(page.getByText('Showing 2 of 30 strings')).toBeVisible();
+  await expect(page.getByText('Showing 2 of 29 strings')).toBeVisible();
   const table = translationTable(page);
-  await expect(table.locator('th[scope="row"]')).toHaveText(WELCOME_TEXT_ROWS);
+  await expect(table.locator('th[scope="row"]')).toHaveText(
+    rowHeaders(WELCOME_TEXT_ROWS, 'tagged'),
+  );
   // A stage is headed by its position, its name in the default language and
   // its interface, and its name links to it.
   await expect(
@@ -433,10 +452,14 @@ test('adds a language, keeps the default language from being removed, translates
   ).toHaveCount(2);
   await page.keyboard.type('Cela prend dix minutes.');
   await page.keyboard.press('Control+Enter');
-  await expect(table.locator('th[scope="row"]')).toHaveText(WELCOME_TEXT_ROWS);
+  // The rows and their tags describe the protocol as saved, like the
+  // column's count, so both rows are still tagged.
+  await expect(table.locator('th[scope="row"]')).toHaveText(
+    rowHeaders(WELCOME_TEXT_ROWS, 'tagged'),
+  );
   await expect(
     table.getByRole('columnheader', { name: /^French/ }),
-  ).toContainText('28 of 30 translated');
+  ).toContainText('27 of 29 translated');
 
   // Saving writes every translation at once, and goes back to the Languages
   // page and to the link that opened the table.
@@ -458,7 +481,7 @@ test('adds a language, keeps the default language from being removed, translates
     fr: 'Merci de votre participation.\n\nCela prend dix minutes.',
   });
   expect(translated.stages.at(-1)).toEqual(added.stages.at(-1));
-  await expect(french).toContainText('30 of 30 strings translated');
+  await expect(french).toContainText('29 of 29 strings translated');
   await expect(
     french.getByText('Missing translations', { exact: true }),
   ).toHaveCount(0);
@@ -665,13 +688,13 @@ test('opens the translation table on every missing translation from the protocol
   await expect(textsToShow(page).locator('option:checked')).toHaveText(
     'Missing in any shown language',
   );
-  await expect(page.getByText('Showing 5 of 30 strings')).toBeVisible();
+  await expect(page.getByText('Showing 5 of 29 strings')).toBeVisible();
 
   // The filter is kept in the address, and every text has a row without it.
   await textsToShow(page).selectOption({ label: 'All translations' });
   await expect(page).toHaveURL(/\/protocol\/localization\?table=open$/);
   await expect(translationTable(page).locator('th[scope="row"]')).toHaveText(
-    ALL_TEXT_ROWS,
+    rowHeaders(ALL_TEXT_ROWS, 'either'),
   );
 
   // Closed, the table leaves the Languages page it was opened over.
@@ -714,8 +737,8 @@ test('keeps a text with values clear of its formatting toolbar while it is trans
               ? {
                   ...stage,
                   content: {
-                    en: `Hello{${name}, select, missing {} other {, {${name}}}}`,
-                    fr: `Bonjour{${name}, select, missing {} other {, {${name}}}}`,
+                    en: `Hello, {${name}}`,
+                    fr: `Bonjour, {${name}}`,
                   },
                 }
               : stage,
@@ -733,7 +756,7 @@ test('keeps a text with values clear of its formatting toolbar while it is trans
   await expect(editor).toBeFocused();
 
   // The toolbar sits above the text it formats, not over it, and stays there
-  // once the value is selected and its versions open beneath it.
+  // once the value's pill is selected.
   const cell = editor.locator('xpath=ancestor::td');
   const toolbarClearsText = async () => {
     const toolbar = await cell.getByRole('toolbar').boundingBox();
@@ -745,9 +768,13 @@ test('keeps a text with values clear of its formatting toolbar while it is trans
     }
   };
   await toolbarClearsText();
-  // Folded, the value's button shows its versions after its name.
-  await editor.getByRole('button', { name: /^last_name/ }).click();
-  await expect(editor.getByLabel('If known', { exact: true })).toBeVisible();
+  const pill = editor.locator('[data-inline-value]');
+  await expect(pill.locator('data.variable-pill')).toHaveAttribute(
+    'value',
+    'last_name',
+  );
+  await pill.click();
+  await expect(pill).toHaveAttribute('data-selected', /.*/);
   await toolbarClearsText();
 });
 
@@ -790,7 +817,7 @@ for (const withValues of [false, true]) {
                       kind: 'attribute',
                       role: 'ego',
                       variableId: testVariableId('firstName'),
-                    })}, select, missing {} other {}}`
+                    })}}`
                   : block,
                 fr: block,
               },

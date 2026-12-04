@@ -1,5 +1,6 @@
 import { testId } from '../__tests__/testIds.ts';
 import type { NodeDefinition } from '../schemas/9/codebook/definitions.ts';
+import { formOf, withDefaultNodeLabel } from '../testing/fixtures.ts';
 
 /** A localized string with one translation, in the base protocol's language. */
 export const localized = (text: string, locale = 'en') => ({ [locale]: text });
@@ -32,7 +33,7 @@ export const createBaseProtocol = () => ({
       },
     },
     node: {
-      person: {
+      person: withDefaultNodeLabel({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' } as NodeDefinition['shape'],
@@ -69,8 +70,8 @@ export const createBaseProtocol = () => ({
             type: 'layout',
           },
         },
-      },
-      colleague: {
+      }),
+      colleague: withDefaultNodeLabel({
         name: 'Colleague',
         color: 'node-color-seq-2',
         shape: { default: 'circle' } as NodeDefinition['shape'],
@@ -84,7 +85,7 @@ export const createBaseProtocol = () => ({
             type: 'text',
           },
         },
-      },
+      }),
     },
     edge: {
       knows: {
@@ -136,13 +137,13 @@ export const createBaseProtocol = () => ({
       },
       form: {
         title: localized('Add person'),
-        fields: [
+        ...formOf([
           {
             id: testId('field-name'),
             variable: 'name',
             prompt: localized('Enter name'),
           },
-        ],
+        ]),
       },
       prompts: [
         {

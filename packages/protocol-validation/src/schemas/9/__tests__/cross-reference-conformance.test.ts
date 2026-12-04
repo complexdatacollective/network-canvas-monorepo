@@ -63,7 +63,7 @@ describe('Cross-reference conformance', () => {
       if (!result.success) {
         const issue = result.error.issues.find((candidate) =>
           candidate.message.includes(
-            'Canvas background image "missing-image" does not reference an asset in the manifest.',
+            "The background image of this stage is not one of the protocol's resources. Choose another image.",
           ),
         );
         expect(issue?.path).toEqual(['stages', 0, 'background', 'image']);
@@ -87,7 +87,7 @@ describe('Cross-reference conformance', () => {
       if (!result.success) {
         const issue = result.error.issues.find((candidate) =>
           candidate.message.includes(
-            `Canvas background image "roster-asset" must reference an 'image' asset`,
+            'The background image of this stage must be an image, but "Roster" is not an image. Choose another image.',
           ),
         );
         expect(issue?.path).toEqual(['stages', 0, 'background', 'image']);
@@ -121,10 +121,10 @@ describe('Cross-reference conformance', () => {
             allAddedNotice: localized(
               'There is nothing left to add from this list.',
             ),
-            unnamedLabel: localized('Unnamed {count}'),
             label: localized('Roster'),
             subject: { entity: 'node', type: 'person' },
             dataSource,
+            columnMapping: [{ column: 'name', variable: 'name' }],
             panelTitle: localized('Available to add'),
             prompts: [{ id: 'p1', text: localized('Pick someone') }],
           },
@@ -148,7 +148,7 @@ describe('Cross-reference conformance', () => {
           path: 'stages.0.dataSource',
           code: 'custom',
           message:
-            'Roster dataSource "imageAsset" must reference a \'network\' asset, but is of type "image".',
+            'The roster of this stage must be a network data file, but "logo.png" is not one. Choose another data file.',
         },
       ]);
     });
@@ -162,7 +162,7 @@ describe('Cross-reference conformance', () => {
           path: 'stages.0.dataSource',
           code: 'custom',
           message:
-            'Roster dataSource "existing" does not reference an asset in the manifest.',
+            "The roster of this stage is not one of the protocol's resources. Choose another data file.",
         },
       ]);
     });
@@ -176,7 +176,7 @@ describe('Cross-reference conformance', () => {
           path: 'stages.0.dataSource',
           code: 'custom',
           message:
-            'Roster dataSource "missingId" does not reference an asset in the manifest.',
+            "The roster of this stage is not one of the protocol's resources. Choose another data file.",
         },
       ]);
     });
@@ -265,7 +265,7 @@ describe('Cross-reference conformance', () => {
           path: 'stages.0.mapOptions.tokenAssetId',
           code: 'custom',
           message:
-            'Geospatial tokenAssetId "missing" does not reference an asset in the manifest.',
+            "The map API key of this stage is not one of the protocol's resources. Choose another resource.",
         },
       ]);
     });
@@ -279,7 +279,7 @@ describe('Cross-reference conformance', () => {
           path: 'stages.0.mapOptions.tokenAssetId',
           code: 'custom',
           message:
-            'Geospatial tokenAssetId "geoAsset" must reference an asset of type \'apikey\', but is of type "geojson".',
+            'The map API key of this stage must be an API key, but "map.geojson" is not. Choose another resource.',
         },
       ]);
     });
@@ -293,7 +293,7 @@ describe('Cross-reference conformance', () => {
           path: 'stages.0.mapOptions.dataSourceAssetId',
           code: 'custom',
           message:
-            'Geospatial dataSourceAssetId "missing" does not reference an asset in the manifest.',
+            "The map data of this stage is not one of the protocol's resources. Choose another resource.",
         },
       ]);
     });
@@ -307,7 +307,7 @@ describe('Cross-reference conformance', () => {
           path: 'stages.0.mapOptions.dataSourceAssetId',
           code: 'custom',
           message:
-            'Geospatial dataSourceAssetId "tokenAsset" must reference an asset of type \'geojson\' or \'network\', but is of type "apikey".',
+            'The map data of this stage must be a GeoJSON or network data file, but "k" is not. Choose another resource.',
         },
       ]);
     });

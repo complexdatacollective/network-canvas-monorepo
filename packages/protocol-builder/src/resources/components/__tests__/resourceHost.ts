@@ -4,6 +4,7 @@ import type { SuccessOf } from '@codaco/effect-query/types';
 import type { ProtocolBuilderRpcs } from '@codaco/protocol-builder-core/contract';
 import { ResourceDescriptorSchema } from '@codaco/protocol-builder-core/contract/schemas';
 import type { StageType } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -18,6 +19,8 @@ import type { ResourceKind } from '../../types.ts';
 
 const STAGE_ID = testId('resource-host-stage');
 export const STAGE_SECTION = sectionId({ kind: 'stage', stageId: STAGE_ID });
+/** The interview has to end at a finish stage, or no save of it is accepted. */
+const FINISH_ID = testId('resource-host-finish');
 const ASSETS_SECTION = sectionId({ kind: 'assets' });
 
 /**
@@ -106,20 +109,26 @@ export function createResourceHost(seed: ResourceHostSeed = {}): InMemoryHost {
         schemaVersion: 9,
         localization: { defaultLocale: 'en-US', locales: ['en-US'] },
       },
-      [sectionId({ kind: 'stageOrder' })]: { stages: [STAGE_ID] },
+      [sectionId({ kind: 'stageOrder' })]: { stages: [STAGE_ID, FINISH_ID] },
+      [sectionId({ kind: 'stage', stageId: FINISH_ID })]: {
+        id: FINISH_ID,
+        type: 'FinishSession',
+        label: { 'en-US': 'Finish' },
+      },
       [STAGE_SECTION]: {
         id: STAGE_ID,
         type: seed.stageType ?? 'Information',
         ...(seed.fields ?? DEFAULT_INFORMATION_FIELDS),
       },
       [ASSETS_SECTION]: assets,
-      [sectionId({ kind: 'codebookNode', typeId: testTypeId('person') })]: {
-        name: 'Person',
-        color: 'node-color-seq-1',
-        shape: { default: 'circle' },
-        variables: {},
-        ...seed.person,
-      },
+      [sectionId({ kind: 'codebookNode', typeId: testTypeId('person') })]:
+        withDefaultNodeLabel({
+          name: 'Person',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          variables: {},
+          ...seed.person,
+        }),
     },
   });
 }

@@ -6,6 +6,11 @@ import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import Section from '@codaco/fresco-ui/Section';
 import type { VariableType } from '@codaco/protocol-validation';
 
+import {
+  ANOTHER_FIELD,
+  dynamicPill,
+  useAttributeGroups,
+} from '../testing/attributePickerGroups.ts';
 import type { VariableNameScope } from './variableNameRules.ts';
 import VariablePickerField, {
   type CreateOptionOutcome,
@@ -447,4 +452,105 @@ export const ChoosingShowsTheChange: Story = {
 /** Try every interaction, including creating an attribute. */
 export const Playground: Story = {
   args: { create: 'created' },
+};
+
+function GroupedHarness() {
+  const [value, setValue] = useState<string | undefined>(undefined);
+  const groups = useAttributeGroups();
+  return (
+    <div className="mx-auto flex min-h-[48rem] w-full max-w-2xl flex-col gap-4 p-8">
+      <UnconnectedField
+        name="attribute"
+        label={FIELD_LABEL}
+        component={VariablePickerField}
+        groups={groups}
+        optionPill={dynamicPill}
+        value={value}
+        onChange={setValue}
+      />
+    </div>
+  );
+}
+
+/**
+ * Attributes under headings, in the order that every attribute list uses.
+ * One that cannot be used here stays in its group, dimmed, with the reason
+ * always shown beneath it.
+ */
+export const Groups: Story = {
+  render: () => <GroupedHarness />,
+  play: async ({ canvasElement }) => {
+    await openPopup(canvasElement);
+    const listbox = await screen.findByRole('listbox');
+
+    // The headings, in order.
+    const headings = [
+      ...listbox.querySelectorAll('[data-attribute-group]'),
+    ].map((group) => group.getAttribute('data-attribute-group'));
+    await expect(headings).toEqual(['node', 'ego', 'interview']);
+    // Headed by entity, as the Insert attribute menu heads them.
+    await expect(
+      within(listbox).getByText('Node', { selector: '[data-entity-heading]' }),
+    ).toBeVisible();
+
+    // An attribute that cannot be used stays in its own group, with its
+    // reason shown and read as its description, before anything is chosen.
+    const firstName = within(listbox).getByRole('option', {
+      name: 'first_name',
+    });
+    await expect(firstName.closest('[data-attribute-group]')).toHaveAttribute(
+      'data-attribute-group',
+      'ego',
+    );
+    await expect(firstName).toHaveAttribute('aria-disabled', 'true');
+    await expect(within(firstName).getByText(ANOTHER_FIELD)).toBeVisible();
+    await expect(firstName).toHaveAccessibleDescription(
+      expect.stringContaining(ANOTHER_FIELD),
+    );
+    // No "Not available here" heading: nothing was moved out of its group.
+    await expect(screen.queryByText('Not available here')).toBeNull();
+
+    // Choosing it selects nothing.
+    firstName.scrollIntoView({ block: 'nearest' });
+    await userEvent.click(firstName);
+    await expect(await trigger(canvasElement)).toHaveTextContent(
+      'Select an attribute',
+    );
+
+    // A dynamic attribute of the node's type is listed with the node's
+    // attributes, and its row shows its name.
+    const nickname = within(listbox).getByRole('option', { name: 'Nickname' });
+    await expect(nickname.closest('[data-attribute-group]')).toHaveAttribute(
+      'data-attribute-group',
+      'node',
+    );
+    await expect(
+      nickname.querySelector('data[data-attribute-type="dynamic"]'),
+    ).not.toBeNull();
+  },
+};
+
+/** The popup that the list of a picker is drawn in. */
+const openList = async (canvasElement: HTMLElement) => {
+  await openPopup(canvasElement);
+  const list = await screen.findByRole('listbox');
+  const popup = list.closest<HTMLElement>('[data-attribute-picker-popup]');
+  if (popup === null) throw new Error('The list is not in its popup.');
+  return popup;
+};
+
+/**
+ * The list opens at the start of the select box and is as wide as it, so the
+ * reasons for the attributes that cannot be used wrap within it.
+ */
+export const ListAsWideAsTheSelectBox: Story = {
+  play: async ({ canvasElement }) => {
+    const box = (await trigger(canvasElement)).getBoundingClientRect();
+    const popup = await openList(canvasElement);
+    await waitFor(() => {
+      const rect = popup.getBoundingClientRect();
+      expect(Math.abs(rect.width - box.width)).toBeLessThan(1);
+      expect(Math.abs(rect.left - box.left)).toBeLessThan(1);
+    });
+  },
 };

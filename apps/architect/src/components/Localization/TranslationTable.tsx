@@ -69,14 +69,12 @@ import {
 import { getProtocol } from '~/selectors/protocol';
 import { cx } from '~/utils/cva';
 
+import { pathKey, readTranslationFieldName } from './cellNames';
+import { getMissingVersions, needsTranslation } from './rowText';
+import { saveTranslations, settleSavedCells } from './saveTranslations';
 import { describePlace, type PlaceDetails, textSteps } from './textPlaces';
 import TranslationCell, { fallbackFor } from './TranslationCell';
-import {
-  clearSaveFindings,
-  readTranslationFieldName,
-  saveTranslations,
-  settleSavedCells,
-} from './translationDrafts';
+import { clearSaveFindings } from './translationDrafts';
 import {
   type MissingFilter,
   readFocusedLanguage,
@@ -140,13 +138,19 @@ const messages = defineMessages({
     id: 'architect.localization.translationTable.missingAny',
     defaultMessage: 'Missing in any shown language',
     description:
-      'Option in the menu above the translation table that shows only the localized strings with no translation into one or more of the languages whose columns are shown.',
+      'Option in the menu above the translation table that shows only the localized strings with no translation into one or more of the languages whose columns are shown, or whose translation has versions of its logic (wording that changes with the case) still to translate.',
   },
   missingLanguage: {
     id: 'architect.localization.translationTable.missingLanguage',
     defaultMessage: 'Missing {language}',
     description:
-      'Option in the menu above the translation table, one per language, that shows only the localized strings with no translation into that language. language is the language’s name, such as “French”.',
+      'Option in the menu above the translation table, one per language, that shows only the localized strings with no translation into that language, or whose translation into it has versions of its logic (wording that changes with the case) still to translate. language is the language’s name, such as “French”.',
+  },
+  needsTranslation: {
+    id: 'architect.localization.translationTable.needsTranslation',
+    defaultMessage: 'Needs translation',
+    description:
+      'Tag under the name of a row of the translation table whose localized string still needs translating into one of the languages shown: it has no translation in that language, or its translation has versions of its logic (wording that changes with the case) that are empty or missing.',
   },
   languages: {
     id: 'architect.localization.translationTable.languages',
@@ -208,14 +212,14 @@ const messages = defineMessages({
     id: 'architect.localization.translationTable.groupHeading',
     defaultMessage: '<muted>{place}</muted> · <title>{name}</title>',
     description:
-      'Heading of a group of rows in the translation table, naming the codebook entry that holds their localized strings. place is the kind of entry, such as “Node type”; name is its name, which links to it. Keep the tags around the same parts.',
+      'Heading of a group of rows in the translation table, naming the place that contains their localized strings, when nothing follows its name. place is where it is, such as “Codebook”; name is its name, such as “Participant”, which links to it. Keep the tags around the same parts.',
   },
   groupHeadingDetail: {
     id: 'architect.localization.translationTable.groupHeadingDetail',
     defaultMessage:
       '<muted>{place}</muted> · <title>{name}</title> · <muted>{detail}</muted>',
     description:
-      'Heading of a group of rows in the translation table, naming the stage that holds their localized strings. place is the stage’s position, such as “Stage 4”; name is the stage’s name, which links to it; detail is the kind of stage, such as “Name Generator”. Keep the tags around the same parts.',
+      'Heading of a group of rows in the translation table, naming the stage or codebook entry that contains their localized strings. For a stage, place is the stage’s position, such as “Stage 4”; name is the stage’s name, which links to it; detail is the kind of stage, such as “Name Generator”. For a codebook entry, place is “Codebook”; name is the name of the node type or edge type, which links to it; detail is “node type” or “edge type”. Keep the tags around the same parts.',
   },
   keyboardHelp: {
     id: 'architect.localization.translationTable.keyboardHelp',
@@ -251,9 +255,6 @@ type ShownGroup = {
 type NumberedGroup = ShownGroup & { firstRow: number };
 
 const NAME_SEPARATOR = ' › ';
-
-const isMissingIn = (row: ShownRow, locale: LocaleTag) =>
-  !Object.hasOwn(row.row.value, locale);
 
 const renderMuted = (chunks: ReactNode[]) => (
   <span className="text-current/70">{chunks}</span>
@@ -295,7 +296,17 @@ const GroupHeading = ({ group }: { group: ShownGroup }) => {
   );
 };
 
-const rowKey = (path: TranslationRow['path']) => JSON.stringify(path);
+/**
+ * Where a row of a codebook entry's group comes: a node type's Label first,
+ * then the entry's other dynamic attributes, then the wording of its
+ * attributes (their options and scale ends).
+ */
+const codebookRowRank = (row: TranslationRow): number => {
+  const [first] = row.field;
+  if (first === 'label') return 0;
+  if (first === 'dynamicAttributes') return 1;
+  return 2;
+};
 
 // Set apart from the menu's other options, which a language tag could match.
 const languageOption = (locale: LocaleTag) => `language:${locale}`;
@@ -308,16 +319,21 @@ const describeGroups = (
 ): readonly ShownGroup[] =>
   groups.map((group) => {
     const details = describePlace(intl, protocol, group.place);
+    const { heading } = details;
+    const rows =
+      group.place.kind === 'codebook' || group.place.kind === 'ego'
+        ? group.rows.toSorted((a, b) => codebookRowRank(a) - codebookRowRank(b))
+        : group.rows;
     return {
       key: group.key,
-      kind: details.kind,
-      title: details.name,
-      detail: details.interfaceName,
+      kind: heading.place,
+      title: heading.name,
+      detail: heading.detail,
       href: details.href,
-      rows: group.rows.map((row) => {
+      rows: rows.map((row) => {
         const { steps, raw } = textSteps(intl, protocol, row, details);
         return {
-          key: rowKey(row.path),
+          key: pathKey(row.path),
           row,
           name: steps.join(NAME_SEPARATOR),
           rawName: raw,
@@ -432,7 +448,13 @@ const TranslationTableRow = memo(function TranslationTableRow({
   onMove,
   measure,
 }: TranslationTableRowProps) {
+  const intl = useAppIntl();
+  const missing = useAppSelector(getMissingVersions);
   const rowId = `${groupId}-row-${currentRow}`;
+  // The cells say so to a screen reader themselves.
+  const untranslated = locales.some((locale) =>
+    needsTranslation(row.row, locale, localization.defaultLocale, missing),
+  );
   return (
     <tr
       ref={measure}
@@ -453,6 +475,19 @@ const TranslationTableRow = memo(function TranslationTableRow({
           </span>
         ) : (
           <span className="break-words">{row.name}</span>
+        )}
+        {untranslated && (
+          <Badge
+            render={<span />}
+            aria-hidden
+            data-needs-translation=""
+            size="sm"
+            tone="neutral"
+            appearance="outline"
+            className="mt-1 flex w-fit"
+          >
+            {intl.formatMessage(messages.needsTranslation)}
+          </Badge>
         )}
       </th>
       {locales.map((locale, colIndex) => (
@@ -530,6 +565,7 @@ const TranslationTableContent = ({
   const store = useAppStore();
   const groups = useAppSelector(getTranslationGroups);
   const coverage = useAppSelector(getLocalizationCoverage);
+  const missingVersions = useAppSelector(getMissingVersions);
   const baseId = useId();
   const searchId = useId();
   const filterId = useId();
@@ -585,7 +621,7 @@ const TranslationTableContent = ({
     if (cells.length > 0) {
       setKept((current) => {
         const next = new Set(current);
-        for (const { path } of cells) next.add(rowKey(path));
+        for (const { path } of cells) next.add(pathKey(path));
         return next;
       });
       setHidden((current) => {
@@ -645,11 +681,19 @@ const TranslationTableContent = ({
   const needle = deferredQuery.trim().toLocaleLowerCase(intl.locale);
 
   const shownGroups = useMemo(() => {
+    const needsTranslationIn = (row: ShownRow, locale: LocaleTag) =>
+      needsTranslation(
+        row.row,
+        locale,
+        localization.defaultLocale,
+        missingVersions,
+      );
     const matches = (group: ShownGroup, row: ShownRow) =>
       needle === '' ||
       [
         group.kind,
         group.title?.text ?? '',
+        group.detail ?? '',
         row.name,
         ...visible.map((locale) => translationText(row.row.value, locale)),
       ].some((text) => text.toLocaleLowerCase(intl.locale).includes(needle));
@@ -658,9 +702,9 @@ const TranslationTableContent = ({
         case 'all':
           return true;
         case 'any':
-          return visible.some((locale) => isMissingIn(row, locale));
+          return visible.some((locale) => needsTranslationIn(row, locale));
         case 'language':
-          return isMissingIn(row, filter.locale);
+          return needsTranslationIn(row, filter.locale);
         default: {
           const unhandled: never = filter;
           throw new Error('Unhandled missing filter', { cause: unhandled });
@@ -674,7 +718,16 @@ const TranslationTableContent = ({
       );
       return rows.length > 0 ? [{ ...group, rows }] : [];
     });
-  }, [described, visible, filter, needle, kept, intl.locale]);
+  }, [
+    described,
+    visible,
+    filter,
+    needle,
+    kept,
+    intl.locale,
+    localization.defaultLocale,
+    missingVersions,
+  ]);
   const shown = shownGroups.reduce((sum, group) => sum + group.rows.length, 0);
   const filtering = filter.kind !== 'all' || needle !== '';
 
@@ -748,7 +801,7 @@ const TranslationTableContent = ({
     for (const name of Object.keys(unfocusedErrors.errors.fieldErrors)) {
       const cell = readTranslationFieldName(name);
       if (cell === undefined) continue;
-      const key = rowItemKey(rowKey(cell.path));
+      const key = rowItemKey(pathKey(cell.path));
       const index = arranged.itemIndexes.get(key);
       if (index !== undefined && (first === undefined || index < first.index)) {
         first = { key, index };
@@ -875,16 +928,22 @@ const TranslationTableContent = ({
 
   const move = useCallback(
     (rowIndex: number, colIndex: number, delta: number): boolean => {
-      const target = tableRef.current?.querySelector<HTMLElement>(
-        `[data-row="${rowIndex + delta}"][data-col="${colIndex}"]`,
-      );
-      if (!target) return false;
-      target.focus();
-      if (target instanceof HTMLTextAreaElement) {
-        const end = target.value.length;
-        target.setSelectionRange(end, end);
+      // A cell of a string that is not used in its language cannot be
+      // edited, and is passed over to the next cell that can.
+      const find = (selector: string) =>
+        tableRef.current?.querySelector<HTMLElement>(selector) ?? null;
+      for (let row = rowIndex + delta; ; row += delta) {
+        const target = find(`[data-row="${row}"][data-col="${colIndex}"]`);
+        if (target) {
+          target.focus();
+          if (target instanceof HTMLTextAreaElement) {
+            const end = target.value.length;
+            target.setSelectionRange(end, end);
+          }
+          return true;
+        }
+        if (!find(`[data-row="${row}"]`)) return false;
       }
-      return true;
     },
     [],
   );
@@ -1188,6 +1247,7 @@ const TranslationTableContent = ({
                 (candidate) => candidate.locale === locale,
               );
               const translated = entry?.translated ?? 0;
+              const used = entry?.total ?? 0;
               const name = languageName(locale);
               return (
                 <th
@@ -1219,9 +1279,7 @@ const TranslationTableContent = ({
                         <ProgressBar
                           orientation="horizontal"
                           percentProgress={
-                            coverage.total === 0
-                              ? 0
-                              : (translated / coverage.total) * 100
+                            used === 0 ? 0 : (translated / used) * 100
                           }
                           nudge={false}
                           // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text
@@ -1235,12 +1293,12 @@ const TranslationTableContent = ({
                       >
                         {intl.formatMessage(messages.progressCount, {
                           translated,
-                          total: coverage.total,
+                          total: used,
                         })}
                       </span>
                       <span className="sr-only" lang="en">
                         {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}
-                        {`${translated} of ${coverage.total} translated`}
+                        {`${translated} of ${used} translated`}
                       </span>
                     </div>
                   </div>

@@ -2,7 +2,9 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import { DEFAULT_PASSPHRASE_MIN_LENGTH } from '@codaco/shared-consts';
+import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
@@ -19,6 +21,7 @@ import {
   fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import {
+  type RenderStageEditorOptions,
   renderStageEditor,
   type StageEditorHarness,
 } from '../../../testing/renderStageEditor.tsx';
@@ -33,10 +36,22 @@ import {
   personDocument,
   personRule,
   switchOnType,
+  withNameUnmapped,
+  withPersonTypeFields,
   withStageFields,
 } from './anonymisationFixtures.tsx';
 
 const PERSON = fixtureTypeId('node', 'person');
+
+/**
+ * The stage editor, opened on a roster that does not store its data file's
+ * "name" column in the person type's name attribute (`withNameUnmapped`).
+ */
+const renderAnonymisation = (options: RenderStageEditorOptions) =>
+  renderStageEditor({
+    ...options,
+    adapter: withNameUnmapped(options.adapter),
+  });
 const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
 const RELATIONSHIP_TO_EGO = fixtureVariableId(
   { entity: 'node', typeName: 'person' },
@@ -103,7 +118,7 @@ const hostVariable = (
 };
 
 const openEditor = (): StageEditorHarness =>
-  renderStageEditor({
+  renderAnonymisation({
     stageId: fixtureStageId('anonymisation-1'),
     registry: anonymisationStageEditor,
   });
@@ -111,7 +126,7 @@ const openEditor = (): StageEditorHarness =>
 const openWithRules = (
   validation: Readonly<{ minLength?: number; maxLength?: number }>,
 ): StageEditorHarness =>
-  renderStageEditor({
+  renderAnonymisation({
     stage: {
       id: testId('anonymisation-rules'),
       type: 'Anonymisation',
@@ -253,7 +268,7 @@ describe('the sections of an anonymisation stage', () => {
     // The minimum rule off, so this is about the maximum alone rather than
     // about a minimum that now exceeds it.
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Minimum text length' }),
+      await screen.findByRole('checkbox', { name: 'Minimum text length' }),
     );
     const maximum = await screen.findByRole('spinbutton', {
       name: /maximum text length/i,
@@ -308,7 +323,7 @@ describe('the sections of an anonymisation stage', () => {
     await waitFor(() =>
       expect(minimum).toHaveAccessibleDescription(
         expect.stringContaining(
-          'Enter a value for "Minimum text length", or switch the rule off.',
+          'Enter a value for "Minimum text length", or uncheck the rule.',
         ),
       ),
     );
@@ -317,13 +332,13 @@ describe('the sections of an anonymisation stage', () => {
     // read to call the section a problem.
     expect(
       within(screen.getByTestId('validation-field-error')).getByText(
-        'Enter a value for "Minimum text length", or switch the rule off.',
+        'Enter a value for "Minimum text length", or uncheck the rule.',
       ),
     ).toBeVisible();
     // Nowhere else: the editor has no verdict of its own to add beside them.
     expect(
       screen.getAllByText(
-        'Enter a value for "Minimum text length", or switch the rule off.',
+        'Enter a value for "Minimum text length", or uncheck the rule.',
       ),
     ).toHaveLength(2);
   });
@@ -357,7 +372,7 @@ describe('how the passphrase rules are put on screen', () => {
   it('renders the rule list under the section’s own heading, unlabelled twice', async () => {
     openEditor();
 
-    await screen.findByRole('switch', { name: 'Minimum text length' });
+    await screen.findByRole('checkbox', { name: 'Minimum text length' });
     // The rule list is still NAMED — a control a screen reader reaches has to
     // be — but the name is not a second heading a sighted researcher reads
     // immediately under the one above it. `sr-only` is fresco-ui's own answer
@@ -382,7 +397,7 @@ describe('how the passphrase rules are put on screen', () => {
     const harness = openEditor();
     const hint = `Defaults to ${DEFAULT_PASSPHRASE_MIN_LENGTH} characters if no minimum is set.`;
 
-    const minimum = await screen.findByRole('switch', {
+    const minimum = await screen.findByRole('checkbox', {
       name: 'Minimum text length',
     });
     expect(minimum).toBeChecked();
@@ -392,7 +407,7 @@ describe('how the passphrase rules are put on screen', () => {
     await waitFor(() => expect(minimum).not.toBeChecked());
     expect(minimum).toHaveAccessibleDescription(hint);
     expect(
-      screen.getByRole('switch', { name: 'Maximum text length' }),
+      screen.getByRole('checkbox', { name: 'Maximum text length' }),
     ).toHaveAccessibleDescription('');
   });
 
@@ -405,7 +420,7 @@ describe('how the passphrase rules are put on screen', () => {
   it('says a shorter maximum lowers the default minimum, and saves it', async () => {
     const harness = openWithRules({ maxLength: 6 });
 
-    const minimum = await screen.findByRole('switch', {
+    const minimum = await screen.findByRole('checkbox', {
       name: 'Minimum text length',
     });
     expect(minimum).not.toBeChecked();
@@ -421,7 +436,7 @@ describe('how the passphrase rules are put on screen', () => {
     openWithRules({ maxLength: 12 });
 
     expect(
-      await screen.findByRole('switch', { name: 'Minimum text length' }),
+      await screen.findByRole('checkbox', { name: 'Minimum text length' }),
     ).toHaveAccessibleDescription(
       `Defaults to ${DEFAULT_PASSPHRASE_MIN_LENGTH} characters if no minimum is set.`,
     );
@@ -430,7 +445,7 @@ describe('how the passphrase rules are put on screen', () => {
   it('still refuses a minimum above a maximum shorter than the default', async () => {
     const harness = openWithRules({ minLength: 9, maxLength: 6 });
 
-    await screen.findByRole('switch', { name: 'Minimum text length' });
+    await screen.findByRole('checkbox', { name: 'Minimum text length' });
     expect(await harness.submit()).toBeNull();
     expect(
       await screen.findByText(
@@ -455,7 +470,7 @@ describe('how the passphrase rules are put on screen', () => {
    * validation report.
    */
   it('says what to do about a contradiction that arrived with the protocol', async () => {
-    renderStageEditor({
+    renderAnonymisation({
       stage: {
         id: testId('anonymisation-contradictory'),
         type: 'Anonymisation',
@@ -663,7 +678,7 @@ describe('the attributes a passphrase protects', () => {
    */
   describe('an attribute a rule reads', () => {
     it('encrypts it when the rules only ask whether it is answered', async () => {
-      const harness = renderStageEditor({
+      const harness = renderAnonymisation({
         stageId: fixtureStageId('anonymisation-1'),
         registry: anonymisationStageEditor,
         adapter: withStageFields({
@@ -686,7 +701,7 @@ describe('the attributes a passphrase protects', () => {
     });
 
     it('counts only the rules that compare its answers', async () => {
-      const harness = renderStageEditor({
+      const harness = renderAnonymisation({
         stageId: fixtureStageId('anonymisation-1'),
         registry: anonymisationStageEditor,
         adapter: withStageFields({
@@ -720,7 +735,7 @@ describe('the attributes a passphrase protects', () => {
     });
 
     it('refuses to encrypt it, naming the stages whose rules read it', async () => {
-      const harness = renderStageEditor({
+      const harness = renderAnonymisation({
         stageId: fixtureStageId('anonymisation-1'),
         registry: anonymisationStageEditor,
         adapter: withStageFields({
@@ -752,11 +767,203 @@ describe('the attributes a passphrase protects', () => {
     });
 
     /**
+     * The logic of a stage's text chooses by the rules of its conditions,
+     * which read interview answers too. A rule that compares a function
+     * compares the attribute that the function reads, directly or through
+     * other functions, and each attribute that Find attribute looks at.
+     */
+    describe('in a stage’s conditions', () => {
+      const CONDITION = testId('condition');
+      const FUNCTION = testId('function');
+      const INNER = testId('inner-function');
+      const nameValue = dynamicValueNameFor({
+        kind: 'attribute',
+        role: 'node',
+        variableId: NAME,
+      });
+      const comparingFunction = {
+        [CONDITION]: {
+          rules: [
+            {
+              id: testId('rule'),
+              type: 'function',
+              options: { function: FUNCTION, operator: 'EXACTLY', value: 'A' },
+            },
+          ],
+        },
+      };
+      const refusal =
+        '"name" cannot be encrypted while a rule in "Name Generator" compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.';
+
+      const tickName = async (stageFields: SectionDoc) => {
+        const harness = renderAnonymisation({
+          stageId: fixtureStageId('anonymisation-1'),
+          registry: anonymisationStageEditor,
+          adapter: withStageFields({
+            [fixtureStageId('name-generator-1')]: stageFields,
+          }),
+        });
+        await switchOnType(harness, 'person');
+        await harness.user.click(attributeCheckbox('person', 'name'));
+        return harness;
+      };
+
+      it('counts a rule that compares its answers', async () => {
+        await tickName({
+          conditions: {
+            [CONDITION]: {
+              about: 'node',
+              rules: [personRule(testId('rule'), NAME)],
+            },
+          },
+        });
+        expect(await screen.findByText(refusal)).toBeInTheDocument();
+        expect(attributeCheckbox('person', 'name')).not.toBeChecked();
+      });
+
+      it('counts a rule on a function of a function of its answers', async () => {
+        await tickName({
+          functions: {
+            [FUNCTION]: {
+              function: 'initials',
+              from: {
+                value: dynamicValueNameFor({ kind: 'function', id: INNER }),
+              },
+            },
+            [INNER]: {
+              function: 'firstLetters',
+              count: { number: 2 },
+              from: { value: nameValue },
+            },
+          },
+          conditions: comparingFunction,
+        });
+        expect(await screen.findByText(refusal)).toBeInTheDocument();
+        expect(attributeCheckbox('person', 'name')).not.toBeChecked();
+      });
+
+      it('counts a rule on Find attribute when it looks at the attribute', async () => {
+        await tickName({
+          functions: {
+            [FUNCTION]: {
+              function: 'findAttribute',
+              about: 'node',
+              search: { text: 'name' },
+            },
+          },
+          conditions: comparingFunction,
+        });
+        expect(await screen.findByText(refusal)).toBeInTheDocument();
+        expect(attributeCheckbox('person', 'name')).not.toBeChecked();
+      });
+
+      it('encrypts it when the rule on a function only asks whether there is a result', async () => {
+        const harness = await tickName({
+          functions: {
+            [FUNCTION]: { function: 'initials', from: { value: nameValue } },
+          },
+          conditions: {
+            [CONDITION]: {
+              rules: [
+                {
+                  id: testId('rule'),
+                  type: 'function',
+                  options: { function: FUNCTION, operator: 'EXISTS' },
+                },
+              ],
+            },
+          },
+        });
+        await waitFor(() =>
+          expect(editorVariable(harness, NAME).encrypted).toBe(true),
+        );
+        expect(screen.queryByText(/cannot be encrypted/)).toBeNull();
+      });
+    });
+
+    /**
+     * A node type's Label and dynamic attributes choose their wording by the
+     * type's own conditions, whose rules read the node's answers, and the
+     * schema refuses a comparison on an encrypted attribute there too.
+     */
+    describe('in its node type’s conditions', () => {
+      const CONDITION = testId('type-condition');
+      const FUNCTION = testId('type-function');
+
+      const tickNameWithType = async (typeFields: SectionDoc) => {
+        const harness = renderAnonymisation({
+          stageId: fixtureStageId('anonymisation-1'),
+          registry: anonymisationStageEditor,
+          adapter: withPersonTypeFields(typeFields),
+        });
+        await switchOnType(harness, 'person');
+        await harness.user.click(attributeCheckbox('person', 'name'));
+        return harness;
+      };
+
+      it('refuses to encrypt it, naming the type whose Label or dynamic attributes compare it', async () => {
+        await tickNameWithType({
+          functions: {
+            [FUNCTION]: {
+              function: 'initials',
+              from: {
+                value: dynamicValueNameFor({
+                  kind: 'attribute',
+                  role: 'node',
+                  variableId: NAME,
+                }),
+              },
+            },
+          },
+          conditions: {
+            [CONDITION]: {
+              about: 'node',
+              join: 'OR',
+              rules: [
+                personRule(testId('type-rule-a'), NAME),
+                {
+                  id: testId('type-rule-b'),
+                  type: 'function',
+                  options: {
+                    function: FUNCTION,
+                    operator: 'EXACTLY',
+                    value: 'A',
+                  },
+                },
+              ],
+            },
+          },
+        });
+        expect(
+          await screen.findByText(
+            '"name" cannot be encrypted while 2 rules in the Label or dynamic attributes of the "person" node type compare its answers. Rules are checked without the participant’s passphrase, so those rules could not read the encrypted answers. Remove those rules, or change them to check only whether the attribute is answered.',
+          ),
+        ).toBeInTheDocument();
+        expect(attributeCheckbox('person', 'name')).not.toBeChecked();
+      });
+
+      it('encrypts it when the type’s rules only ask whether it is answered', async () => {
+        const harness = await tickNameWithType({
+          conditions: {
+            [CONDITION]: {
+              about: 'node',
+              rules: [answeredRule(testId('type-rule'), NAME)],
+            },
+          },
+        });
+        await waitFor(() =>
+          expect(editorVariable(harness, NAME).encrypted).toBe(true),
+        );
+        expect(screen.queryByText(/cannot be encrypted/)).toBeNull();
+      });
+    });
+
+    /**
      * A narrative stage has no filter of its own: each preset narrows the
      * network for itself, and those rules read interview answers too.
      */
     it('counts the rules in a narrative preset’s own filter', async () => {
-      const harness = renderStageEditor({
+      const harness = renderAnonymisation({
         stageId: fixtureStageId('anonymisation-1'),
         registry: anonymisationStageEditor,
         adapter: withStageFields({
@@ -794,8 +1001,11 @@ describe('the attributes a passphrase protects', () => {
      * nothing encrypts — so its rules do not stand in the way. One over the
      * interview's own network reads interview answers, and does.
      */
-    it('counts only the panels that read the interview’s own network', async () => {
-      const harness = renderStageEditor({
+    // The rows of a panel's data file never carry an encrypted attribute,
+    // since no column can be mapped to one, so the schema refuses a
+    // comparison in every panel's filter, whatever it lists.
+    it('counts the rules of every side panel', async () => {
+      const harness = renderAnonymisation({
         stageId: fixtureStageId('anonymisation-1'),
         registry: anonymisationStageEditor,
         adapter: withStageFields({
@@ -813,6 +1023,9 @@ describe('the attributes a passphrase protects', () => {
                 id: testId('panel-roster'),
                 title: { 'en-US': 'Roster' },
                 dataSource: 'roster_data',
+                columnMapping: [
+                  { column: 'relationship', variable: RELATIONSHIP_TO_EGO },
+                ],
                 filter: {
                   rules: [personRule(testId('panel-b'), RELATIONSHIP_TO_EGO)],
                 },
@@ -823,22 +1036,23 @@ describe('the attributes a passphrase protects', () => {
       });
       await switchOnType(harness, 'person');
 
+      const refusal = (attribute: string) =>
+        `"${attribute}" cannot be encrypted while a rule in "Name Generator" compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.`;
       await harness.user.click(attributeCheckbox('person', 'name'));
-      expect(
-        await screen.findByText(
-          '"name" cannot be encrypted while a rule in "Name Generator" compares its answers. Rules are checked without the participant’s passphrase, so that rule could not read the encrypted answers. Remove the rule, or change it to check only whether the attribute is answered.',
-        ),
-      ).toBeInTheDocument();
+      expect(await screen.findByText(refusal('name'))).toBeInTheDocument();
 
       await harness.user.click(
         attributeCheckbox('person', 'relationship_to_ego'),
       );
-      await waitFor(() =>
-        expect(editorVariable(harness, RELATIONSHIP_TO_EGO).encrypted).toBe(
-          true,
+      expect(
+        await screen.findByText(refusal('relationship_to_ego')),
+      ).toBeInTheDocument();
+      expect(
+        Object.hasOwn(
+          editorVariable(harness, RELATIONSHIP_TO_EGO),
+          'encrypted',
         ),
-      );
-      expect(screen.queryByText(/cannot be encrypted/)).toBeNull();
+      ).toBe(false);
     });
 
     /**
@@ -848,7 +1062,7 @@ describe('the attributes a passphrase protects', () => {
      * editor now shows it, with the tick laid over it.
      */
     it('refuses to save this stage’s own draft rule once its attribute is encrypted', async () => {
-      const harness = renderStageEditor({
+      const harness = renderAnonymisation({
         stageId: fixtureStageId('anonymisation-1'),
         registry: anonymisationStageEditor,
         adapter: withStageFields({
@@ -905,7 +1119,7 @@ describe('the attributes a passphrase protects', () => {
 
     /** Unticking is the way out of a protocol that already holds both. */
     it('still lets it be unencrypted', async () => {
-      const harness = renderStageEditor({
+      const harness = renderAnonymisation({
         stageId: fixtureStageId('anonymisation-1'),
         registry: anonymisationStageEditor,
         adapter: withStageFields(
@@ -937,13 +1151,80 @@ describe('the attributes a passphrase protects', () => {
   });
 
   /**
+   * A data file is stored in the protocol without encryption, so the protocol
+   * schema refuses a column mapped to an encrypted attribute. The tick is
+   * refused before anything is written, as it is for a rule, rather than left
+   * for the stage save to find the whole protocol invalid.
+   */
+  describe('an attribute that a data file column is mapped to', () => {
+    const refusal = (stageNames: string) =>
+      `"name" cannot be encrypted while a column of a data file in ${stageNames} is mapped to it. Data files are stored in the protocol without encryption, so their columns cannot be mapped to encrypted attributes. To encrypt this attribute, first map the column to another attribute, or leave the column unmapped.`;
+
+    it('refuses to encrypt it, naming the roster stage that maps a column to it', async () => {
+      // The fixture as it is: its roster maps the "name" column to name.
+      const harness = renderStageEditor({
+        stageId: fixtureStageId('anonymisation-1'),
+        registry: anonymisationStageEditor,
+      });
+      await switchOnType(harness, 'person');
+
+      await harness.user.click(attributeCheckbox('person', 'name'));
+
+      const notice = await screen.findByText(
+        refusal('"Name Generator Roster"'),
+      );
+      expect(notice.closest('[role]')).toHaveAttribute('role', 'status');
+      expect(attributeCheckbox('person', 'name')).not.toBeChecked();
+      expect(Object.hasOwn(editorVariable(harness, NAME), 'encrypted')).toBe(
+        false,
+      );
+    });
+
+    it('refuses it for a side panel’s mapping too, and allows an attribute that no column is mapped to', async () => {
+      const harness = renderAnonymisation({
+        stageId: fixtureStageId('anonymisation-1'),
+        registry: anonymisationStageEditor,
+        adapter: withStageFields({
+          [fixtureStageId('name-generator-1')]: {
+            panels: [
+              {
+                id: testId('panel-roster'),
+                title: { 'en-US': 'Roster' },
+                dataSource: 'roster_data',
+                columnMapping: [{ column: 'name', variable: NAME }],
+              },
+            ],
+          },
+        }),
+      });
+      await switchOnType(harness, 'person');
+
+      await harness.user.click(attributeCheckbox('person', 'name'));
+      expect(
+        await screen.findByText(refusal('"Name Generator"')),
+      ).toBeInTheDocument();
+      expect(attributeCheckbox('person', 'name')).not.toBeChecked();
+
+      await harness.user.click(
+        attributeCheckbox('person', 'relationship_to_ego'),
+      );
+      await waitFor(() =>
+        expect(editorVariable(harness, RELATIONSHIP_TO_EGO).encrypted).toBe(
+          true,
+        ),
+      );
+      expect(screen.queryByText(/cannot be encrypted/)).toBeNull();
+    });
+  });
+
+  /**
    * Nothing is locked while the researcher ticks, so a collaborator holding
    * the type cannot refuse a tick. The stage SAVE is refused by name — as a
    * notice, because a section somebody else is holding is not a fault — and
    * the tick stays in the draft for a later save.
    */
   it('refuses the stage save naming whoever holds the type, and keeps the tick', async () => {
-    const harness = renderStageEditor({
+    const harness = renderAnonymisation({
       stageId: fixtureStageId('anonymisation-1'),
       registry: anonymisationStageEditor,
       heldSections: [
@@ -976,7 +1257,7 @@ describe('the attributes a passphrase protects', () => {
    */
   describe('switching a whole type off', () => {
     const openProtecting = (): StageEditorHarness =>
-      renderStageEditor({
+      renderAnonymisation({
         stageId: fixtureStageId('anonymisation-1'),
         registry: anonymisationStageEditor,
         adapter: alreadyProtecting(NAME),
@@ -1127,7 +1408,7 @@ describe('the attributes a passphrase protects', () => {
      */
     it('does not sweep when the editor goes read-only mid-confirmation', async () => {
       const stopWriting = { now: () => undefined as void };
-      const harness = renderStageEditor({
+      const harness = renderAnonymisation({
         stageId: fixtureStageId('anonymisation-1'),
         adapter: alreadyProtecting(NAME),
         sections: (
@@ -1220,7 +1501,7 @@ describe('the attributes a passphrase protects', () => {
     });
 
     it('closes the switch once a collaborator clears the last flag', async () => {
-      const harness = renderStageEditor({
+      const harness = renderAnonymisation({
         stageId: fixtureStageId('anonymisation-1'),
         registry: anonymisationStageEditor,
         adapter: alreadyProtecting(NAME),
@@ -1272,7 +1553,7 @@ describe('the attributes a passphrase protects', () => {
      * exactly as it would if nothing had been written at all.
      */
     it('leaves the panel open when the researcher unticks the last attribute', async () => {
-      const harness = renderStageEditor({
+      const harness = renderAnonymisation({
         stageId: fixtureStageId('anonymisation-1'),
         registry: anonymisationStageEditor,
         adapter: alreadyProtecting(NAME),
@@ -1297,7 +1578,7 @@ describe('the attributes a passphrase protects', () => {
     // Opened on a protocol that already protects something, so the type's
     // panel stands open and its checkboxes are on screen to be read — which
     // is the only state in which a spectator could try to change one.
-    renderStageEditor({
+    renderAnonymisation({
       stageId: fixtureStageId('anonymisation-1'),
       registry: anonymisationStageEditor,
       readOnly: true,

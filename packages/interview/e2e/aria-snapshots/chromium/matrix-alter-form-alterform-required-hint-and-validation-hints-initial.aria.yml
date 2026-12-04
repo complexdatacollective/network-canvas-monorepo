@@ -1,5 +1,5 @@
 - main:
-  - button "Unnamed"
+  - button "Node 1"
   - text: Full name Required
   - textbox "Full name"
   - text: Nickname What friends call them

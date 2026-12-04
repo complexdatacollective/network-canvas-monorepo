@@ -7,7 +7,8 @@ import {
   createMessageError,
   formatMessageError,
 } from '@codaco/app-i18n/messages';
-import type { StageSubject } from '@codaco/protocol-validation';
+import type { NodeDefinition, StageSubject } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   type NcNetwork,
@@ -28,7 +29,7 @@ describe('Validation Functions', () => {
     stageSubject: { entity: 'node', type: 'person' } as StageSubject,
     codebook: {
       node: {
-        person: {
+        person: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -50,7 +51,7 @@ describe('Validation Functions', () => {
               type: 'number' as const,
             },
           },
-        },
+        }),
       },
     },
     network: {
@@ -296,6 +297,23 @@ describe('Validation Functions', () => {
       },
     );
 
+    // Read in Unicode mode, as a browser reads a `pattern` attribute: without
+    // it `\p{L}` is the literal text "p{L}", and every real name is refused.
+    it('reads a Unicode property escape as the characters it names', () => {
+      const validator = validations.pattern(
+        {
+          regex: '^\\p{L}+$',
+          errorMessage: 'Use letters only.',
+          hint: 'Letters only.',
+        },
+        createMockContext(),
+      )({});
+
+      expect(validator.safeParse('José').success).toBe(true);
+      expect(validator.safeParse('Παύλος').success).toBe(true);
+      expect(validator.safeParse('p{L}}').success).toBe(false);
+    });
+
     it('holds no cursor between values', () => {
       // A `test` against a stateful (global) expression alternates pass/fail
       // on identical input. Same validator instance, same value, twice.
@@ -309,6 +327,52 @@ describe('Validation Functions', () => {
       expect(() => {
         validations.pattern({ ...NMTOKEN, regex: '' }, createMockContext())({});
       }).toThrow('Regex must be specified');
+    });
+  });
+
+  describe('a decimal number bound', () => {
+    const german = () =>
+      createAppIntl({ locale: 'de', messages: catalogs.peek('de') });
+
+    it('is written with the decimal separator of the participant’s language, in the hint and the error', () => {
+      const minimum = validations.minValue(
+        0.5,
+        createMockContext(),
+        german(),
+      )({});
+      expect(z.globalRegistry.get(minimum)?.hint).toContain('0,5');
+      const tooSmall = minimum.safeParse(0.1);
+      expect(tooSmall.error?.issues[0]?.message).toContain('0,5');
+      expect(tooSmall.error?.issues[0]?.message).not.toContain('0.5');
+
+      const maximum = validations.maxValue(
+        2.75,
+        createMockContext(),
+        german(),
+      )({});
+      expect(z.globalRegistry.get(maximum)?.hint).toContain('2,75');
+      expect(maximum.safeParse(3).error?.issues[0]?.message).toContain('2,75');
+    });
+
+    it('is written in the language that the field shows its values in, where that is given', () => {
+      const minimum = validations.min(
+        1.5,
+        createMockContext(),
+        createAppIntl({ locale: 'en' }),
+        'fr',
+      )({});
+      expect(minimum.safeParse(1).error?.issues[0]?.message).toBe(
+        'Enter a value greater than or equal to 1,5.',
+      );
+    });
+
+    it('keeps the digits of a whole bound, without grouping', () => {
+      const minimum = validations.minValue(
+        1990,
+        createMockContext(),
+        german(),
+      )({});
+      expect(z.globalRegistry.get(minimum)?.hint).toContain('1990');
     });
   });
 
@@ -759,6 +823,27 @@ describe('Validation Functions', () => {
   });
 
   describe('unique', () => {
+    it('rejects a text answer that differs from one in the network only by the spaces at either end', () => {
+      const network = {
+        nodes: [
+          {
+            _uid: 'node1',
+            type: 'person',
+            [entityAttributesProperty]: { testAttribute: 'jane@example.com' },
+          },
+        ],
+        edges: [],
+        ego: { _uid: 'ego', [entityAttributesProperty]: {} },
+      } as NcNetwork;
+      const validator = validations.unique(
+        'testAttribute',
+        createMockContext({ network }),
+      )({});
+
+      expect(validator.safeParse('jane@example.com ').success).toBe(false);
+      expect(validator.safeParse('jane@example.org').success).toBe(true);
+    });
+
     it('should reject values that already exist in the network', () => {
       const mockNetwork = {
         nodes: [
@@ -1036,6 +1121,32 @@ describe('Validation Functions', () => {
       const result = validator.safeParse('differentValue');
       expect(result.success).toBe(true);
     });
+
+    // An address typed into a field with the email rule is stored without
+    // the spaces around it; the same address in a field without the rule is
+    // stored with them.
+    it('rejects a text answer that differs only by the spaces at either end', () => {
+      const validator = validations.differentFrom(
+        'testAttribute',
+        createMockContext(),
+      )({ testAttribute: 'jane@example.com' });
+
+      expect(validator.safeParse('jane@example.com ').success).toBe(false);
+      expect(validator.safeParse(' jane@example.com').success).toBe(false);
+      expect(validator.safeParse('jane@example.org ').success).toBe(true);
+    });
+
+    it('tells apart values that differ by a space at either end where the form has no codebook', () => {
+      const validator = validations.differentFrom(
+        'password',
+        undefined,
+      )({
+        password: 'sunflower ',
+      });
+
+      expect(validator.safeParse('sunflower').success).toBe(true);
+      expect(validator.safeParse('sunflower ').success).toBe(false);
+    });
   });
 
   describe('sameAs', () => {
@@ -1064,6 +1175,33 @@ describe('Validation Functions', () => {
       expect(result.success).toBe(true);
     });
 
+    it('accepts a text answer that differs only by the spaces at either end', () => {
+      const validator = validations.sameAs(
+        'testAttribute',
+        createMockContext(),
+      )({ testAttribute: 'jane@example.com' });
+
+      expect(validator.safeParse('jane@example.com ').success).toBe(true);
+      expect(validator.safeParse(' jane@example.com').success).toBe(true);
+      expect(validator.safeParse('jane@example.org ').success).toBe(false);
+    });
+
+    // A form with no codebook confirms a passphrase or a password, which is
+    // used as it was typed: a confirmation without the first entry's space
+    // confirms a different secret.
+    it('refuses a confirmation that differs by a space at either end where the form has no codebook', () => {
+      const validator = validations.sameAs(
+        'passphrase',
+        undefined,
+      )({
+        passphrase: 'sunflower ',
+      });
+
+      expect(validator.safeParse('sunflower').success).toBe(false);
+      expect(validator.safeParse(' sunflower ').success).toBe(false);
+      expect(validator.safeParse('sunflower ').success).toBe(true);
+    });
+
     it('resolves comparison fields relative to the active namespace', () => {
       const validator = validations.sameAs(
         'testAttribute',
@@ -1084,7 +1222,7 @@ describe('Validation Functions', () => {
           formValueAliases: { displayName: 'name' },
           codebook: {
             node: {
-              person: {
+              person: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
                 name: 'Person',
                 color: 'node-color-seq-1',
                 shape: { default: 'circle' },
@@ -1094,7 +1232,7 @@ describe('Validation Functions', () => {
                     type: 'text',
                   },
                 },
-              },
+              }),
             },
           },
         }),
@@ -1872,6 +2010,29 @@ describe('Validation Functions', () => {
           'Enter a valid email address.',
         );
       }
+    });
+
+    // The answer is stored as it is checked: one with spaces around it is
+    // not an email address to protocol validation, an export or the Unique
+    // value rule. An email field leaves the spaces out before it is stored.
+    it('email refuses an address with spaces before or after it, as it would be stored', () => {
+      const validator = validations.email()();
+      expect(validator.safeParse('someone@example.com').success).toBe(true);
+      expect(validator.safeParse('someone@example.com ').success).toBe(false);
+      expect(validator.safeParse(' someone@example.com').success).toBe(false);
+      expect(validator.safeParse('some one@example.com').success).toBe(false);
+    });
+
+    it('applies no email rule and promises none when email is false', async () => {
+      // `email={false}` is how a field without the rule says so, as
+      // `required={false}` is; the address check and its hint stay away.
+      const validator = validations.email(false)();
+      expect(validator.safeParse('not-an-address').success).toBe(true);
+      expect(z.globalRegistry.get(validator)?.hint).toBeUndefined();
+
+      const validate = makeValidationFunction({ email: false });
+      const result = await validate({}).safeParseAsync('not-an-address');
+      expect(result.success).toBe(true);
     });
 
     it('leaves an unanswered required numeric field with exactly one error', async () => {

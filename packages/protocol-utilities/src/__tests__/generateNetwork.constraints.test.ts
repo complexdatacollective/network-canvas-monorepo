@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Stage } from '@codaco/protocol-validation';
+import { dynamicValueNameFor, type Stage } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -10,6 +11,7 @@ import {
 import { generateNetwork } from '../generateNetwork.ts';
 import { describeValue } from '../generateNetwork/constraints/describeValue.ts';
 import { SyntheticDataConstraintError } from '../generateNetwork/constraints/error.ts';
+import { ENGLISH_FORMS } from './englishForms.ts';
 
 type Codebook = Parameters<typeof generateNetwork>[0]['codebook'];
 
@@ -65,7 +67,10 @@ function egoProtocol(variables: Record<string, unknown>): {
         type: 'EgoForm',
         label: 'About you',
         form: {
-          fields: Object.keys(variables).map((variable) => ({ variable })),
+          fields: Object.keys(variables).map((variable) => ({
+            id: `field-${variable}`,
+            variable,
+          })),
         },
       } as unknown as Stage,
     ],
@@ -88,9 +93,118 @@ function heldEqualOrdinals(a: number[], b: number[]): Record<string, unknown> {
   };
 }
 
+// A full "First Last" name, as a realistic name is drawn when nothing
+// constrains it; any other text attribute is drawn as a single word.
+const FULL_NAME = /^\S+ \S+$/;
+
+describe('realistic names follow the Label', () => {
+  // Attribute ids are UUIDs, which text names an attribute by.
+  const ALTER_NAME = 'a1a1a1a1-0000-4000-8000-000000000001';
+  const ALIAS = 'a1a1a1a1-0000-4000-8000-000000000002';
+  const NOTES = 'a1a1a1a1-0000-4000-8000-000000000003';
+  const textVariables = {
+    [ALTER_NAME]: { name: 'alter_name', type: 'text' },
+    [ALIAS]: { name: 'alias', type: 'text' },
+    [NOTES]: { name: 'notes', type: 'text' },
+  };
+
+  const drawnPeople = (personType: Record<string, unknown>) =>
+    generateNetwork({
+      ...ENGLISH_FORMS,
+      seed: 11,
+      codebook: { node: { person: personType } } as unknown as Codebook,
+      stages: [nameGeneratorStage],
+    }).network.nodes.map((node) => node[entityAttributesProperty]);
+
+  it('gives names to the text attributes the default Label may show, and to no other', () => {
+    const people = drawnPeople(
+      withDefaultNodeLabel({
+        color: 'node-color-seq-1',
+        variables: textVariables,
+      }),
+    );
+
+    expect(people).toHaveLength(5);
+    for (const person of people) {
+      expect(person[ALTER_NAME]).toMatch(FULL_NAME);
+      expect(person[ALIAS]).not.toMatch(FULL_NAME);
+      expect(person[NOTES]).not.toMatch(FULL_NAME);
+    }
+  });
+
+  it("gives names to the attributes a researcher's Label shows, whatever they are called", () => {
+    const people = drawnPeople({
+      ...withDefaultNodeLabel({
+        color: 'node-color-seq-1',
+        variables: textVariables,
+      }),
+      label: {
+        en: `{${dynamicValueNameFor({ kind: 'attribute', role: 'node', variableId: ALIAS })}} 🌟`,
+      },
+    });
+
+    expect(people).toHaveLength(5);
+    for (const person of people) {
+      expect(person[ALIAS]).toMatch(FULL_NAME);
+      expect(person[ALTER_NAME]).not.toMatch(FULL_NAME);
+    }
+  });
+
+  it('gives names to every text attribute when the Label shows Find attribute with a search taken from an answer', () => {
+    const FIND = 'a1a1a1a1-0000-4000-8000-000000000005';
+    const people = drawnPeople({
+      ...withDefaultNodeLabel({
+        color: 'node-color-seq-1',
+        variables: textVariables,
+      }),
+      label: {
+        en: `{${dynamicValueNameFor({ kind: 'function', id: FIND })}}`,
+      },
+      functions: {
+        [FIND]: {
+          function: 'findAttribute',
+          about: 'node',
+          search: {
+            value: dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'node',
+              variableId: NOTES,
+            }),
+          },
+        },
+      },
+    });
+
+    expect(people).toHaveLength(5);
+    // The answer decides which attribute it shows, so it may show any.
+    for (const person of people) {
+      expect(person[ALTER_NAME]).toMatch(FULL_NAME);
+      expect(person[ALIAS]).toMatch(FULL_NAME);
+      expect(person[NOTES]).toMatch(FULL_NAME);
+    }
+  });
+
+  it('gives the participant no names: the participant has no Label', () => {
+    const NAME = 'a1a1a1a1-0000-4000-8000-000000000004';
+    const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
+      seed: 11,
+      ...egoProtocol({ [NAME]: { name: 'name', type: 'text' } }),
+    });
+
+    expect(network.ego?.[entityAttributesProperty][NAME]).toEqual(
+      expect.any(String),
+    );
+    expect(network.ego?.[entityAttributesProperty][NAME]).not.toMatch(
+      FULL_NAME,
+    );
+  });
+});
+
 describe('generateNetwork constraint conformance', () => {
   it('keeps the fixed-seed constraint draw byte-identical', () => {
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed: 20260728,
       ...egoProtocol({
         a: {
@@ -118,6 +232,7 @@ describe('generateNetwork constraint conformance', () => {
 
   it('holds two ego variables equal when one declares sameAs the other', () => {
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed: 3,
       codebook: {
         ego: {
@@ -150,6 +265,7 @@ describe('generateNetwork constraint conformance', () => {
 
   it('issues a distinct value to every node of a unique variable', () => {
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed: 3,
       codebook: personCodebook({
         code: {
@@ -172,6 +288,7 @@ describe('generateNetwork constraint conformance', () => {
   it('throws before generating when a protocol is unsatisfiable', () => {
     expect(() =>
       generateNetwork({
+        ...ENGLISH_FORMS,
         seed: 3,
         codebook: personCodebook({
           code: {
@@ -188,6 +305,7 @@ describe('generateNetwork constraint conformance', () => {
   it('throws when a sameAs pair shares no option value, naming what each offers', () => {
     const build = () =>
       generateNetwork({
+        ...ENGLISH_FORMS,
         seed: 3,
         ...egoProtocol(heldEqualOrdinals([1, 2], [3, 4])),
       });
@@ -201,6 +319,7 @@ describe('generateNetwork constraint conformance', () => {
   it('throws identically regardless of seed', () => {
     const build = (seed: number) => () =>
       generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: personCodebook({
           band: {
@@ -223,6 +342,7 @@ describe('generateNetwork constraint conformance', () => {
 
   it('keeps AlterForm regeneration consistent with untouched attributes', () => {
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed: 3,
       codebook: personCodebook({
         low: {
@@ -269,6 +389,7 @@ describe('generateNetwork constraint conformance', () => {
     // runs out of values.
     const values = [1, 2, 3, 4, 5];
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed: 3,
       codebook: personCodebook({
         band: {
@@ -331,6 +452,7 @@ describe('generateNetwork constraint conformance', () => {
 
       for (const seed of [1, 2, 3, 4, 5]) {
         const { network } = generateNetwork({
+          ...ENGLISH_FORMS,
           seed,
           codebook: personCodebook({
             band: {
@@ -372,6 +494,7 @@ describe('generateNetwork constraint conformance', () => {
     'emits a $label date at the resolution its picker writes',
     ({ type, pattern }) => {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed: 3,
         codebook: personCodebook({
           born: {
@@ -394,6 +517,7 @@ describe('generateNetwork constraint conformance', () => {
   it('keeps a RelativeDatePicker value inside its default window', () => {
     const today = new Date().toISOString().slice(0, 10);
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed: 3,
       config: { today },
       codebook: personCodebook({
@@ -444,6 +568,7 @@ describe('generateNetwork constraint conformance', () => {
 
     for (let seed = 1; seed <= 200; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook,
         stages: [nameGeneratorStage],
@@ -514,7 +639,6 @@ describe('generateNetwork constraint conformance', () => {
         id: 'stage-roster',
         type: 'NameGeneratorRoster',
         allAddedNotice: { en: 'There is nothing left to add from this list.' },
-        unnamedLabel: { en: 'Unnamed {count}' },
         minNodesNotice: {
           en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
         },
@@ -546,6 +670,7 @@ describe('generateNetwork constraint conformance', () => {
 
     for (let seed = 1; seed <= 200; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook,
         stages,
@@ -577,6 +702,7 @@ describe('generateNetwork constraint conformance', () => {
 
   it('satisfies an edge comparison rule regenerated by AlterEdgeForm', () => {
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed: 5,
       codebook: {
         node: {
@@ -678,7 +804,11 @@ describe('scalar comparisons inside the normalised scale', () => {
   /** One seed's draw of the chain, in declaration order. */
   function drawChain(length: number, seed: number): number[] {
     const variables = ascendingScalars(length);
-    const { network } = generateNetwork({ seed, ...egoProtocol(variables) });
+    const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
+      seed,
+      ...egoProtocol(variables),
+    });
     const ego = network.ego?.[entityAttributesProperty] ?? {};
     return Object.keys(variables).map((id) => Number(ego[id]));
   }
@@ -731,7 +861,11 @@ describe('scalar comparisons inside the normalised scale', () => {
 
   it('refuses a chain of 102 rather than stepping outside the scale', () => {
     expect(() =>
-      generateNetwork({ seed: 7, ...egoProtocol(ascendingScalars(102)) }),
+      generateNetwork({
+        ...ENGLISH_FORMS,
+        seed: 7,
+        ...egoProtocol(ascendingScalars(102)),
+      }),
     ).toThrow(SyntheticDataConstraintError);
   });
 });
@@ -790,6 +924,7 @@ describe('a unique number in a range that holds no integer', () => {
     let values: number[];
     try {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         ...narrowRangeProtocol(min, max, nodes),
       });
@@ -828,17 +963,24 @@ describe('a unique number in a range that holds no integer', () => {
     return failures;
   }
 
-  // The shapes a review reported, plus the two that most nearly exhaust their
-  // space: nine values for nine nodes leaves the draw no slack at all, and
-  // eleven nodes on [0.001, 0.099] is only satisfiable because the two clamped
-  // ends are values — which is the count the other half of this fix restored.
+  // The shapes a review reported, plus those that exhaust their space: nine
+  // values for nine nodes leaves the draw no slack at all. A range is drawn
+  // at the decimal places of its bounds, as the Number Input steps it, so
+  // [0.001, 0.009] holds nine values, not its two ends alone.
   it.each([
     { min: 0.001, max: 0.099, nodes: 9 },
     { min: 0.001, max: 0.099, nodes: 11 },
     { min: 0.01, max: 0.09, nodes: 9 },
     { min: 0.1, max: 0.9, nodes: 81 },
     { min: 0.001, max: 0.009, nodes: 2 },
+    { min: 0.001, max: 0.009, nodes: 3 },
+    { min: 0.001, max: 0.009, nodes: 9 },
     { min: 10.501, max: 10.509, nodes: 2 },
+    { min: 10.501, max: 10.509, nodes: 9 },
+    // Decimal bounds around whole values: a participant may answer any decimal
+    // between them, so the range is not the one or two whole values it holds.
+    { min: 0.1, max: 1.9, nodes: 3 },
+    { min: 0.5, max: 2.5, nodes: 3 },
   ])(
     `fills [$min, $max] with $nodes distinct values, over ${SEEDS} seeds`,
     ({ min, max, nodes }) => {
@@ -851,9 +993,8 @@ describe('a unique number in a range that holds no integer', () => {
     },
   );
 
-  // Named in the review that reported the redraw defect. They pass on the
-  // current draw for a reason worth pinning: the space is eleven values rather
-  // than the nine the report assumed, so the random re-roll had slack here.
+  // Named in the review that reported the redraw defect, where the space was
+  // nine values. It is 99 values now, at the places of the bounds.
   it.each([305, 711, 3332])(
     'generates nine nodes on [0.001, 0.099] at seed %i',
     (seed) => {
@@ -864,8 +1005,8 @@ describe('a unique number in a range that holds no integer', () => {
 
 /**
  * A strict comparison between two `number` variables whose ranges hold no whole
- * value. The draw fills such a range from the two-decimal grid — plus the two
- * ends themselves where rounding leaves it — so the step a strict comparison
+ * value. The draw fills such a range from a decimal grid as fine as its bounds
+ * are written, with at least two places, so the step a strict comparison
  * puts between the two variables has to be read from that grid rather than
  * assumed to be a whole unit. A whole unit lifts the upper end's floor a
  * hundredfold past its own ceiling and refuses protocols whose every pair of
@@ -902,7 +1043,7 @@ describe('a strict comparison between numbers in fractional ranges', () => {
       a: { minValue: 0.1, maxValue: 0.9 },
       b: { minValue: 0.1, maxValue: 0.9 },
     },
-    // A range whose two ends are every value it holds.
+    // A range narrower than one hundredth, drawn in thousandths.
     {
       a: { minValue: 0.001, maxValue: 0.009 },
       b: { minValue: 0.001, maxValue: 0.009 },
@@ -916,10 +1057,16 @@ describe('a strict comparison between numbers in fractional ranges', () => {
       a: { minValue: 0, maxValue: 10 },
       b: { minValue: 0.1, maxValue: 0.2 },
     },
-    // A range that does hold whole values, where a whole unit is the step.
+    // A range that holds whole values between decimal bounds.
     {
       a: { minValue: 0.5, maxValue: 2.5 },
       b: { minValue: 0.5, maxValue: 2.5 },
+    },
+    // One whole value between decimal bounds: two answers such as 1 and 1.2
+    // satisfy the rule.
+    {
+      a: { minValue: 1, maxValue: 1.5 },
+      b: { minValue: 1, maxValue: 1.5 },
     },
   ])(
     `orders [$a.minValue, $a.maxValue] below [$b.minValue, $b.maxValue], over ${SEEDS} seeds`,
@@ -928,7 +1075,11 @@ describe('a strict comparison between numbers in fractional ranges', () => {
       const failures: string[] = [];
 
       for (let seed = 1; seed <= SEEDS; seed++) {
-        const { network } = generateNetwork({ seed, ...protocol });
+        const { network } = generateNetwork({
+          ...ENGLISH_FORMS,
+          seed,
+          ...protocol,
+        });
 
         for (const node of network.nodes) {
           const attrs = node[entityAttributesProperty];
@@ -963,9 +1114,13 @@ describe('a strict comparison between numbers in fractional ranges', () => {
       b: { minValue: 0.5, maxValue: 0.5 },
     },
   ])('refuses a pair where $why', ({ a, b }) => {
-    expect(() => generateNetwork({ seed: 7, ...comparedPair(a, b) })).toThrow(
-      SyntheticDataConstraintError,
-    );
+    expect(() =>
+      generateNetwork({
+        ...ENGLISH_FORMS,
+        seed: 7,
+        ...comparedPair(a, b),
+      }),
+    ).toThrow(SyntheticDataConstraintError);
   });
 
   it('refuses a chain longer than its fractional range can separate', () => {
@@ -998,7 +1153,12 @@ describe('a strict comparison between numbers in fractional ranges', () => {
     });
 
     expect(() =>
-      generateNetwork({ seed: 7, codebook, stages: [nameGeneratorStage] }),
+      generateNetwork({
+        ...ENGLISH_FORMS,
+        seed: 7,
+        codebook,
+        stages: [nameGeneratorStage],
+      }),
     ).toThrow(SyntheticDataConstraintError);
   });
 });
@@ -1031,10 +1191,15 @@ describe('a strict date comparison at the end of the calendar', () => {
     });
   }
 
-  /** A stage pinning `since` to the last date the picker offers. */
+  /**
+   * A stage pinning `since` to the last date the picker offers, whose form
+   * asks `until`: a variable that no stage asks is absent, and no rule applies
+   * to it.
+   */
   const pinningStage = {
     id: 'stage-1',
     type: 'NameGenerator',
+    form: { fields: [{ id: 'field-until', variable: 'until', prompt: 'U' }] },
     minNodesNotice: {
       en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
     },
@@ -1056,6 +1221,7 @@ describe('a strict date comparison at the end of the calendar', () => {
   it('refuses a window pinned at the last date the picker offers', () => {
     expect(() =>
       generateNetwork({
+        ...ENGLISH_FORMS,
         seed: 7,
         codebook: datedPair(true, {
           type: 'full',
@@ -1070,6 +1236,7 @@ describe('a strict date comparison at the end of the calendar', () => {
   it('refuses a prompt fixing the lower end of the comparison to that date', () => {
     expect(() =>
       generateNetwork({
+        ...ENGLISH_FORMS,
         seed: 7,
         codebook: datedPair(true),
         stages: [pinningStage],
@@ -1084,6 +1251,7 @@ describe('a strict date comparison at the end of the calendar', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: datedPair(false),
         stages: [pinningStage],
@@ -1131,7 +1299,11 @@ describe('cross-variable rules across a seed sweep', () => {
     };
 
     for (let seed = 1; seed <= SEEDS; seed++) {
-      const { network } = generateNetwork({ seed, ...egoProtocol(variables) });
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        seed,
+        ...egoProtocol(variables),
+      });
       const ego = network.ego?.[entityAttributesProperty] ?? {};
       const a = describeValue(ego.a);
 
@@ -1156,7 +1328,11 @@ describe('cross-variable rules across a seed sweep', () => {
     const variables = heldEqualOrdinals(offered.a, offered.b);
 
     for (let seed = 1; seed <= SEEDS; seed++) {
-      const { network } = generateNetwork({ seed, ...egoProtocol(variables) });
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        seed,
+        ...egoProtocol(variables),
+      });
       const ego = network.ego?.[entityAttributesProperty] ?? {};
 
       complain(
@@ -1225,6 +1401,7 @@ describe('cross-variable rules across a seed sweep', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook,
         stages: [nameGeneratorStage],
@@ -1313,6 +1490,7 @@ describe('cross-variable rules across a seed sweep', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook,
         stages: [nameGeneratorStage],
@@ -1346,7 +1524,7 @@ describe('cross-variable rules across a seed sweep', () => {
   it('solves the rest of a component around a prompt-fixed attribute', () => {
     // additionalAttributes fixes `flag` before anything is drawn, so the
     // solve must treat it as assigned — `twin differentFrom flag` leaves
-    // exactly one boolean for every node.
+    // exactly one boolean for every node. The form asks `twin`.
     const codebook = personCodebook({
       flag: { name: 'Flag', type: 'boolean' },
       twin: {
@@ -1358,6 +1536,7 @@ describe('cross-variable rules across a seed sweep', () => {
     const stage = {
       id: 'stage-1',
       type: 'NameGenerator',
+      form: { fields: [{ id: 'field-twin', variable: 'twin', prompt: 'T' }] },
       minNodesNotice: {
         en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
       },
@@ -1378,7 +1557,12 @@ describe('cross-variable rules across a seed sweep', () => {
 
     const failures: string[] = [];
     for (let seed = 1; seed <= 40; seed++) {
-      const { network } = generateNetwork({ seed, codebook, stages: [stage] });
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        seed,
+        codebook,
+        stages: [stage],
+      });
       for (const node of network.nodes) {
         const attrs = node[entityAttributesProperty];
         complain(
@@ -1426,6 +1610,7 @@ describe('cross-variable rules across a seed sweep', () => {
     const failures: string[] = [];
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook,
         stages: [nameGeneratorStage],
@@ -1461,11 +1646,18 @@ describe('cross-variable rules across a seed sweep', () => {
  * broken on exactly the seeds where the draw disagreed with what arrives.
  */
 describe('rules spanning a fixed and a drawn attribute', () => {
-  /** A name generator whose prompt pins `a` to false on every node it makes. */
+  /**
+   * A name generator whose prompt pins `a` to false on every node it makes.
+   * One that fabricates people asks `b` in its form: a variable that no stage
+   * asks is absent, and no rule applies to it.
+   */
   function pinningStage(fabricates: boolean): Stage {
     return {
       id: 'stage-1',
       type: fabricates ? 'NameGenerator' : 'NameGeneratorRoster',
+      ...(fabricates
+        ? { form: { fields: [{ id: 'field-b', variable: 'b', prompt: 'B' }] } }
+        : {}),
       label: 'Name generator',
       subject: { entity: 'node', type: 'person' },
       prompts: [
@@ -1488,6 +1680,7 @@ describe('rules spanning a fixed and a drawn attribute', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook,
         stages: [pinningStage(true)],
@@ -1521,6 +1714,7 @@ describe('rules spanning a fixed and a drawn attribute', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook,
         stages: [pinningStage(true)],
@@ -1576,6 +1770,7 @@ describe('rules spanning a fixed and a drawn attribute', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook,
         stages: [pinningStage(false)],
@@ -1651,6 +1846,7 @@ describe('a rule between two fixed attributes', () => {
   it('refuses a prompt fixing a sameAs pair to values that disagree', () => {
     const build = () =>
       generateNetwork({
+        ...ENGLISH_FORMS,
         seed: 3,
         codebook: sameAsPair,
         stages: [pinningBoth(false, true)],
@@ -1665,6 +1861,7 @@ describe('a rule between two fixed attributes', () => {
   it('refuses a prompt fixing a differentFrom pair to one value', () => {
     const build = () =>
       generateNetwork({
+        ...ENGLISH_FORMS,
         seed: 3,
         codebook: differentFromPair,
         stages: [pinningBoth(true, true)],
@@ -1680,6 +1877,7 @@ describe('a rule between two fixed attributes', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       expect(() =>
         generateNetwork({
+          ...ENGLISH_FORMS,
           seed,
           codebook: sameAsPair,
           stages: [pinningBoth(false, true)],
@@ -1693,6 +1891,7 @@ describe('a rule between two fixed attributes', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: sameAsPair,
         stages: [pinningBoth(false, false)],
@@ -1723,7 +1922,6 @@ describe('a rule between two fixed attributes', () => {
       id: 'stage-1',
       type: 'NameGeneratorRoster',
       allAddedNotice: { en: 'There is nothing left to add from this list.' },
-      unnamedLabel: { en: 'Unnamed {count}' },
       label: 'Roster',
       subject: { entity: 'node', type: 'person' },
       prompts: [
@@ -1781,6 +1979,7 @@ describe('a rule between two fixed attributes', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook,
         stages: [rosterStage(3)],
@@ -1830,6 +2029,7 @@ describe('a rule between two fixed attributes', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook,
         stages: [rosterStage(2)],
@@ -1876,6 +2076,7 @@ describe('a rule between two fixed attributes', () => {
     const rows = rowsOf([{ age: 1 }, { age: 1 }, { age: 1 }]);
 
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed: 3,
       codebook,
       stages: [rosterStage(2)],
@@ -1896,6 +2097,7 @@ describe('a rule between two fixed attributes', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: sameAsPair,
         stages: [rosterStage(2)],
@@ -1932,6 +2134,7 @@ describe('a rule between two fixed attributes', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: differentFromPair,
         stages: [rosterStage(2)],
@@ -1965,6 +2168,7 @@ describe('a rule between two fixed attributes', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: sameAsPair,
         stages: [rosterStage(2, ['a', false])],
@@ -2043,6 +2247,7 @@ describe('a rule between two fixed attributes', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook,
         stages: [rosterStage(3)],
@@ -2162,7 +2367,6 @@ describe('a fixed value its own rules reject', () => {
       id: 'stage-1',
       type: 'NameGeneratorRoster',
       allAddedNotice: { en: 'There is nothing left to add from this list.' },
-      unnamedLabel: { en: 'Unnamed {count}' },
       label: 'Roster',
       subject: { entity: 'node', type: 'person' },
       prompts: [{ id: 'p1', text: 'Pick people', ...extra }],
@@ -2189,6 +2393,7 @@ describe('a fixed value its own rules reject', () => {
     extra?: Record<string, unknown>,
   ): Record<string, unknown>[] {
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed,
       codebook,
       stages: [rosterStage(count, extra)],
@@ -2538,7 +2743,12 @@ describe('a fixed value its own rules reject', () => {
 
     for (const seed of [1, 2, 3, 4, 5]) {
       const build = () =>
-        generateNetwork({ seed, codebook: yearPicker, stages: [fixing] });
+        generateNetwork({
+          ...ENGLISH_FORMS,
+          seed,
+          codebook: yearPicker,
+          stages: [fixing],
+        });
 
       expect(build).toThrow(SyntheticDataConstraintError);
       expect(build).toThrow(
@@ -2674,6 +2884,7 @@ describe('a fixed value its own rules reject', () => {
 
     for (let seed = 1; seed <= 25; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook,
         stages: [panelStage],
@@ -2751,7 +2962,13 @@ describe('a fixed value its own rules reject', () => {
     } as unknown as Stage;
 
     for (const seed of [1, 2, 3, 4, 5]) {
-      const build = () => generateNetwork({ seed, codebook, stages: [fixing] });
+      const build = () =>
+        generateNetwork({
+          ...ENGLISH_FORMS,
+          seed,
+          codebook,
+          stages: [fixing],
+        });
 
       expect(build).toThrow(SyntheticDataConstraintError);
       expect(build).toThrow(
@@ -2771,10 +2988,25 @@ describe('a fixed value its own rules reject', () => {
  */
 describe('a unique value a prompt fixes', () => {
   /** A name generator pinning `flagged` on every person it creates. */
-  function fixingStage(nodes: number, id = 'stage-fix'): Stage {
+  function fixingStage(
+    nodes: number,
+    id = 'stage-fix',
+    asked: string[] = [],
+  ): Stage {
     return {
       id,
       type: 'NameGenerator',
+      ...(asked.length === 0
+        ? {}
+        : {
+            form: {
+              fields: asked.map((variable) => ({
+                id: `field-${variable}`,
+                variable,
+                prompt: variable,
+              })),
+            },
+          }),
       label: 'Name generator',
       subject: { entity: 'node', type: 'person' },
       prompts: [
@@ -2795,6 +3027,7 @@ describe('a unique value a prompt fixes', () => {
   it('refuses a stage that can create two people holding it', () => {
     const build = () =>
       generateNetwork({
+        ...ENGLISH_FORMS,
         seed: 3,
         codebook: uniqueFlag,
         stages: [fixingStage(2)],
@@ -2811,6 +3044,7 @@ describe('a unique value a prompt fixes', () => {
     // it twice, which is what `unique` counts.
     expect(() =>
       generateNetwork({
+        ...ENGLISH_FORMS,
         seed: 3,
         codebook: uniqueFlag,
         stages: [fixingStage(1, 'stage-a'), fixingStage(1, 'stage-b')],
@@ -2842,6 +3076,7 @@ describe('a unique value a prompt fixes', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: uniqueFlag,
         stages: [twoPrompts],
@@ -2862,9 +3097,11 @@ describe('a unique value a prompt fixes', () => {
 
   it('refuses it on a variable held equal to a unique one', () => {
     // `flagged` is not itself unique; it shares a value with one that is, so
-    // fixing it spends the group's value just as fixing `token` would.
+    // fixing it spends the group's value just as fixing `token` would, where
+    // the stage asks `token`.
     const build = () =>
       generateNetwork({
+        ...ENGLISH_FORMS,
         seed: 3,
         codebook: personCodebook({
           token: {
@@ -2878,7 +3115,7 @@ describe('a unique value a prompt fixes', () => {
             validation: { sameAs: 'token' },
           },
         }),
-        stages: [fixingStage(2)],
+        stages: [fixingStage(2, 'stage-fix', ['token'])],
       });
 
     expect(build).toThrow(SyntheticDataConstraintError);
@@ -2890,6 +3127,7 @@ describe('a unique value a prompt fixes', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       expect(() =>
         generateNetwork({
+          ...ENGLISH_FORMS,
           seed,
           codebook: uniqueFlag,
           stages: [fixingStage(2)],
@@ -2903,6 +3141,7 @@ describe('a unique value a prompt fixes', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: uniqueFlag,
         stages: [fixingStage(1)],
@@ -2929,6 +3168,7 @@ describe('a unique value a prompt fixes', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook,
         stages: [fixingStage(2)],
@@ -2974,6 +3214,7 @@ describe('a unique value a prompt fixes', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: uniqueFlag,
         stages,
@@ -3029,6 +3270,7 @@ describe('a unique value a prompt fixes', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: uniqueFlag,
         stages,
@@ -3080,7 +3322,12 @@ describe('a unique value a prompt fixes', () => {
     const stages = [bandStage('stage-draw', 2), bandStage('stage-fix', 1, 2)];
 
     for (let seed = 1; seed <= SEEDS; seed++) {
-      const { network } = generateNetwork({ seed, codebook, stages });
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        seed,
+        codebook,
+        stages,
+      });
       const bands = network.nodes.map((node) =>
         Number(node[entityAttributesProperty].band),
       );
@@ -3144,7 +3391,6 @@ describe('a unique value a prompt fixes', () => {
         id: 'stage-roster',
         type: 'NameGeneratorRoster',
         allAddedNotice: { en: 'There is nothing left to add from this list.' },
-        unnamedLabel: { en: 'Unnamed {count}' },
         minNodesNotice: {
           en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
         },
@@ -3174,7 +3420,6 @@ describe('a unique value a prompt fixes', () => {
         id: 'stage-fix',
         type: 'NameGeneratorRoster',
         allAddedNotice: { en: 'There is nothing left to add from this list.' },
-        unnamedLabel: { en: 'Unnamed {count}' },
         minNodesNotice: {
           en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
         },
@@ -3205,6 +3450,7 @@ describe('a unique value a prompt fixes', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook,
         stages,
@@ -3267,7 +3513,6 @@ describe('a unique value a prompt fixes', () => {
         id: 'stage-roster',
         type: 'NameGeneratorRoster',
         allAddedNotice: { en: 'There is nothing left to add from this list.' },
-        unnamedLabel: { en: 'Unnamed {count}' },
         minNodesNotice: {
           en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
         },
@@ -3307,6 +3552,7 @@ describe('a unique value a prompt fixes', () => {
       let nodes: NcNode[] = [];
       try {
         const { network } = generateNetwork({
+          ...ENGLISH_FORMS,
           seed,
           codebook,
           stages,
@@ -3356,7 +3602,6 @@ describe('a unique value a prompt fixes', () => {
       id: 'stage-roster',
       type: 'NameGeneratorRoster',
       allAddedNotice: { en: 'There is nothing left to add from this list.' },
-      unnamedLabel: { en: 'Unnamed {count}' },
       minNodesNotice: {
         en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
       },
@@ -3376,6 +3621,7 @@ describe('a unique value a prompt fixes', () => {
     } as unknown as Stage;
 
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed: 3,
       codebook: uniqueFlag,
       stages: [stage],
@@ -3425,7 +3671,6 @@ describe('a unique value two roster rows share', () => {
     id: 'stage-roster',
     type: 'NameGeneratorRoster',
     allAddedNotice: { en: 'There is nothing left to add from this list.' },
-    unnamedLabel: { en: 'Unnamed {count}' },
     minNodesNotice: {
       en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
     },
@@ -3440,6 +3685,7 @@ describe('a unique value two roster rows share', () => {
 
   function bandsFor(seed: number, bands: number[]): number[] {
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed,
       codebook: banded,
       stages: [rosterStage],
@@ -3539,6 +3785,7 @@ describe('a prompt the stage node ceiling leaves nothing for', () => {
     let reached = 0;
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: plainPair,
         stages: [pinningSecondPrompt(minNodes, maxNodes)],
@@ -3564,6 +3811,7 @@ describe('a prompt the stage node ceiling leaves nothing for', () => {
       let nodes: NcNode[] = [];
       try {
         nodes = generateNetwork({
+          ...ENGLISH_FORMS,
           seed,
           codebook: differentFromPair,
           stages: [pinningSecondPrompt(1, 1)],
@@ -3599,6 +3847,7 @@ describe('a prompt the stage node ceiling leaves nothing for', () => {
 
     const build = () =>
       generateNetwork({
+        ...ENGLISH_FORMS,
         seed: 3,
         codebook: differentFromPair,
         stages: [pinningSecondPrompt(1, 2)],
@@ -3614,6 +3863,7 @@ describe('a prompt the stage node ceiling leaves nothing for', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       expect(() =>
         generateNetwork({
+          ...ENGLISH_FORMS,
           seed,
           codebook: differentFromPair,
           stages: [pinningSecondPrompt(1, 2)],
@@ -3645,6 +3895,7 @@ describe('a prompt the stage node ceiling leaves nothing for', () => {
       let reached = 0;
       for (let seed = 1; seed <= SEEDS; seed++) {
         const { network } = generateNetwork({
+          ...ENGLISH_FORMS,
           seed,
           codebook: plainPair,
           stages: [stage],
@@ -3701,7 +3952,6 @@ describe('roster values held against an earlier stage', () => {
       id,
       type: 'NameGeneratorRoster',
       allAddedNotice: { en: 'There is nothing left to add from this list.' },
-      unnamedLabel: { en: 'Unnamed {count}' },
       minNodesNotice: {
         en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
       },
@@ -3739,6 +3989,7 @@ describe('roster values held against an earlier stage', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: uniqueFlag,
         stages: [fabricatingStage('stage-fab'), rosterStage('stage-roster')],
@@ -3781,6 +4032,7 @@ describe('roster values held against an earlier stage', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook,
         stages: [rosterStage('stage-roster'), fabricatingStage('stage-fab')],
@@ -3824,6 +4076,7 @@ describe('roster values held against an earlier stage', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook,
         stages: [
@@ -3915,6 +4168,7 @@ describe('a variable a roster row and a prompt both settle', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: uniqueFlag,
         stages: [stageOf('stage-panel', 'NameGenerator', false)],
@@ -3940,6 +4194,7 @@ describe('a variable a roster row and a prompt both settle', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: uniqueFlag,
         stages: [stageOf('stage-roster', 'NameGeneratorRoster', false)],
@@ -3968,6 +4223,7 @@ describe('a variable a roster row and a prompt both settle', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: uniqueFlag,
         stages: [
@@ -4003,6 +4259,7 @@ describe('a variable a roster row and a prompt both settle', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: uniqueFlag,
         stages: [
@@ -4054,7 +4311,6 @@ describe('two roster rows a caller gave one primary key', () => {
     id: 'stage-roster',
     type: 'NameGeneratorRoster',
     allAddedNotice: { en: 'There is nothing left to add from this list.' },
-    unnamedLabel: { en: 'Unnamed {count}' },
     minNodesNotice: {
       en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
     },
@@ -4082,6 +4338,7 @@ describe('two roster rows a caller gave one primary key', () => {
   function complaintsFor(seed: number, ages: number[]): string[] {
     const failures: string[] = [];
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed,
       codebook: aged,
       stages: [rosterStage],
@@ -4133,6 +4390,7 @@ describe('two roster rows a caller gave one primary key', () => {
 
     for (let seed = 1; seed <= SEEDS; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: aged,
         stages: [rosterStage],

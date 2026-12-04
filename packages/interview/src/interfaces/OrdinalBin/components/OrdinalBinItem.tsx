@@ -25,6 +25,7 @@ import { updateNode } from '../../../store/modules/session';
 import { useAppDispatch } from '../../../store/store';
 import { useInterviewToast } from '../../../toast/useInterviewToast';
 import { getEntityAttributes } from '../../../utils/networkEntities';
+import { NAMELESS_NODE_IN_SENTENCE } from '../../Anonymisation/nodeLabel';
 import { useNodeLabel } from '../../Anonymisation/useNodeLabel';
 import type { OrdinalBinItem as OrdinalBinItemType } from '../useOrdinalBins';
 
@@ -293,7 +294,7 @@ const OrdinalBinItem = memo((props: OrdinalBinItemProps) => {
           aria-disabled={!select.focalNode || undefined}
           aria-label={
             select.focalNode
-              ? `Place ${focalName} in ${spokenLabel}`
+              ? `Place ${focalName || NAMELESS_NODE_IN_SENTENCE} in ${spokenLabel}`
               : spokenLabel
           }
         >

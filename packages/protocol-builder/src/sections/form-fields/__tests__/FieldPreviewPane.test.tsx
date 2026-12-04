@@ -45,13 +45,15 @@ import { testVariableId } from '../../../testing/testId.ts';
  * mounting this pane alone over a real host would be mounting a whole editor —
  * and what these tests are about is the pane, not the plumbing. The integration
  * criteria (the two named regions, a question appearing as it is typed, the
- * control changing, an option added in the codebook) are asserted in
- * `FormFieldsSection.test.tsx`, through the real dialog over the real host.
+ * control changing, an option added in the codebook) are asserted in the
+ * network composer's own tests, through the real dialog over the real host.
  *
  * `vi.hoisted` because `vi.mock`'s factory runs before the module body.
  */
 const mocks = await vi.hoisted(async () => {
   const testIds = await import('../../../testing/testId.ts');
+  const { withDefaultNodeLabel } =
+    await import('@codaco/protocol-validation/testing');
   const ids = {
     PERSON_TYPE: testIds.testTypeId('person'),
     AGE: testIds.testVariableId('age'),
@@ -59,7 +61,7 @@ const mocks = await vi.hoisted(async () => {
     SATISFACTION: testIds.testVariableId('satisfaction'),
     CONSENTS: testIds.testVariableId('consents'),
   };
-  const person = {
+  const person = withDefaultNodeLabel({
     name: 'Person',
     color: 'node-color-seq-1' as const,
     shape: { default: 'circle' as const },
@@ -92,7 +94,7 @@ const mocks = await vi.hoisted(async () => {
         validation: { required: true },
       },
     },
-  };
+  });
   const context: ProtocolBuilderProtocolContext = {
     codebook: { node: { [ids.PERSON_TYPE]: person } },
     assets: {},

@@ -11,19 +11,28 @@ import { testTypeId, testVariableId } from '../../../../__tests__/testIds';
 import { TestProtocolLocalization } from '../../../__tests__/TestProtocolLocalization';
 import BinSummary from '../BinSummary';
 
-// Label resolution is `useNodeLabel`'s job and needs the whole session store to
-// exercise. What BinSummary owns is how the resolved label and the count of
-// everything else are laid out relative to each other.
+// Label resolution is `useNodeLabeller`'s and `useNodeLabel`'s job and needs
+// the whole session store to exercise (BinSummary.encryption.test.tsx does).
+// What BinSummary owns is which node it names, and how that label and the
+// count of everything else are laid out relative to each other.
 vi.mock('../../../Anonymisation/useNodeLabel', async () => {
   const { entityAttributesProperty: attributes } =
     await import('@codaco/shared-consts');
   const { testVariableId: variableId } =
     await import('../../../../__tests__/testIds');
+  const labelNode = (node: NcNode) =>
+    (node[attributes][variableId('name')] as string | undefined) ?? '';
   return {
-    useNodeLabel: (node?: NcNode) =>
-      node?.[attributes]?.[variableId('name')] as string | undefined,
+    useNodeLabeller: () => labelNode,
+    useNodeLabel: (node: NcNode | undefined) =>
+      node === undefined ? undefined : labelNode(node),
+    useNodeLabelEncryption: () => () => [],
   };
 });
+
+vi.mock('../../../Anonymisation/useDecryptionScope', () => ({
+  useDecryptedOutcomes: () => () => undefined,
+}));
 
 const LONG_LABEL =
   'Aleksandra Konstantina Kowalczyk-Nowakowska de la Fuente y Villanueva';
@@ -90,5 +99,26 @@ describe('BinSummary', () => {
 
     const count = screen.getByText('أمل').nextElementSibling;
     expect(count?.textContent).toMatch(/\+٣$/);
+  });
+
+  it('names the first node whose label is not blank and counts every other node', () => {
+    render(
+      <BinSummary
+        nodes={[makeNode('', 0), makeNode('Ada', 1), makeNode('Bea', 2)]}
+      />,
+    );
+
+    // Three people: one is named, so the other two are counted. Naming no one
+    // and showing "+2" would read as a bin of two.
+    const paragraph = screen.getByText('Ada').closest('p');
+    expect(paragraph?.textContent).toBe('Ada +2');
+  });
+
+  it('shows the total with no sign when no node in the bin has a label', () => {
+    render(<BinSummary nodes={[makeNode('', 0), makeNode('  ', 1)]} />);
+
+    const count = screen.getByText('2');
+    expect(count.closest('p')?.textContent).toBe('2');
+    expect(screen.queryByText(/\+/)).not.toBeInTheDocument();
   });
 });

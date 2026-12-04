@@ -54,7 +54,11 @@ import type {
   StepChangeMeta,
   SyncHandler,
 } from './contract/types';
-import { StageDynamicValues } from './dynamicValues/DynamicValueScope';
+import { DecryptLockedAnswers } from './dynamicValues/DecryptLockedAnswers';
+import {
+  InterviewDynamicValues,
+  StageDynamicValues,
+} from './dynamicValues/DynamicValueScope';
 import useInterviewNavigation from './hooks/useInterviewNavigation';
 import useMediaQuery from './hooks/useMediaQuery';
 import { InterviewI18nProvider } from './i18n/InterviewI18nProvider';
@@ -269,14 +273,16 @@ function CompletedShell({
           id="stage"
           data-interview-completed=""
         >
-          <StageDynamicValues stage={stage}>
-            <CompletedInterview
-              stage={stage}
-              focusOnMount={focusOnMount}
-              finished={finished}
-              actions={actions}
-            />
-          </StageDynamicValues>
+          <DecryptLockedAnswers>
+            <StageDynamicValues stage={stage}>
+              <CompletedInterview
+                stage={stage}
+                focusOnMount={focusOnMount}
+                finished={finished}
+                actions={actions}
+              />
+            </StageDynamicValues>
+          </DecryptLockedAnswers>
         </div>
       </DirectionProvider>
     </ThemedRegion>
@@ -430,12 +436,14 @@ function ActiveInterview({
                         )}
                         <StageErrorBoundary>
                           {canRenderStage && CurrentInterface && (
-                            <StageDynamicValues key={stage.id} stage={stage}>
-                              <CurrentInterface
-                                stage={stage}
-                                getNavigationHelpers={getNavigationHelpers}
-                              />
-                            </StageDynamicValues>
+                            <DecryptLockedAnswers key={stage.id}>
+                              <StageDynamicValues stage={stage}>
+                                <CurrentInterface
+                                  stage={stage}
+                                  getNavigationHelpers={getNavigationHelpers}
+                                />
+                              </StageDynamicValues>
+                            </DecryptLockedAnswers>
                           )}
                         </StageErrorBoundary>
                       </div>
@@ -561,9 +569,11 @@ function InterviewLocalization({
         localePreference={localePreference}
         onLocalePreferenceChange={handleLocalePreferenceChange}
       >
-        <InterfaceTextOverlay interfaceText={interfaceText}>
-          {children}
-        </InterfaceTextOverlay>
+        <InterviewDynamicValues>
+          <InterfaceTextOverlay interfaceText={interfaceText}>
+            {children}
+          </InterfaceTextOverlay>
+        </InterviewDynamicValues>
       </ProtocolLocalizationProvider>
     </InterviewI18nProvider>
   );

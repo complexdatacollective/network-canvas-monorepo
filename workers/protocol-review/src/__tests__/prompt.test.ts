@@ -33,6 +33,90 @@ describe('the protocol reference', () => {
       'every stage after the first FinishSession must itself be a FinishSession',
     );
   });
+
+  // packages/protocol-validation/src/schemas/9/codebook/definitions.ts makes
+  // every node type's `label` required, and Architect cannot delete or rename
+  // it: a fix that removes it, or rewrites its logic, leaves the protocol
+  // invalid or changes how every person of the type is labelled.
+  it('forbids removing or renaming a node type’s Label, and keeps its logic', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      'Never remove or rename the Label, and never replace one with the other.',
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      "keep its placeholders and its inline logic's select, keys and braces exactly as written",
+    );
+    expect(PROTOCOL_REFERENCE).toContain(
+      'A new node type gets "label": "default".',
+    );
+  });
+
+  // The roster's column mapping decides which columns of a data file are
+  // stored on the nodes it creates (common/data-file-columns.ts).
+  it('forbids changing a data file’s column mapping', () => {
+    expect(PROTOCOL_REFERENCE).toContain('Never change a columnMapping');
+  });
+
+  // Stage dynamic attributes and `node_isParticipant` were removed from
+  // schema 9: the model must not be told to write them.
+  it('describes no stage dynamic attribute or participant placeholder', () => {
+    expect(PROTOCOL_REFERENCE).not.toMatch(/\{dynamic_</u);
+    expect(PROTOCOL_REFERENCE).not.toContain('isParticipant');
+  });
+
+  // A participant rule is valid only in a Family Pedigree stage's conditions,
+  // for its person form; codebook text has no stage, so it cannot ask
+  // whether a node is the participant.
+  it('confines the participant rule to a Family Pedigree person form', () => {
+    expect(PROTOCOL_REFERENCE).toContain(
+      'only the conditions of a Family Pedigree stage, used by the text of its person form, may contain one, and never those of a codebook entity',
+    );
+  });
+});
+
+describe('the validation rules in the protocol reference', () => {
+  const rowOf = (type: string) =>
+    PROTOCOL_REFERENCE.split('\n').find((line) =>
+      line.startsWith(`| ${type} |`),
+    ) ?? '';
+
+  // packages/protocol-validation/src/schemas/9/variables/validation.ts:
+  // `minValue` and `maxValue` are any finite number.
+  it('does not limit the bounds of a number to whole numbers', () => {
+    expect(rowOf('number')).toContain('minValue, maxValue');
+    expect(rowOf('number')).not.toMatch(/\(whole numbers\)/u);
+  });
+
+  // variables/variable.ts gives text attributes `email` and `pattern`
+  // (`PatternRuleSchema`: `regex`, and the required `hint` and
+  // `errorMessage`), and `SHORTEST_EMAIL_ADDRESS` is 6 characters.
+  it('lists the email address and text pattern rules of a text attribute', () => {
+    const text = rowOf('text');
+    expect(text).toContain('email');
+    expect(text).toContain('"regex", "hint": {…}, "errorMessage": {…}');
+    expect(text).toContain('maxLength must then be at least 6');
+  });
+
+  // validation.ts compiles every pattern with `TEXT_PATTERN_FLAGS` ('u'), and
+  // `PatternRuleSchema` refuses a `regex` that does not compile with it.
+  it('says that a text pattern is read in Unicode mode, with advice that holds there', () => {
+    const text = rowOf('text');
+    expect(text).toContain('Unicode mode (the u flag)');
+    // The expressions that the reference calls invalid are refused in
+    // Unicode mode, and the one that it suggests in their place is not.
+    const compiles = (source: string) => {
+      try {
+        return new RegExp(source, 'u') instanceof RegExp;
+      } catch {
+        return false;
+      }
+    };
+    for (const invalid of ['\\-', '[\\w-.]']) {
+      expect(text).toContain(invalid);
+      expect(compiles(invalid)).toBe(false);
+    }
+    expect(text).toContain('[\\w.-]');
+    expect(compiles('[\\w.-]')).toBe(true);
+  });
 });
 
 describe('the review message', () => {

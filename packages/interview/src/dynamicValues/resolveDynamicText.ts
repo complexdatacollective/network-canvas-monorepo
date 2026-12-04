@@ -3,310 +3,69 @@ import {
   isolatedArgumentNames,
   POP_DIRECTIONAL_ISOLATE,
 } from '@codaco/app-i18n/messages';
-import isUnanswered from '@codaco/fresco-ui/form/validation/utils/isUnanswered';
 import { getMarkdownAttributeValues } from '@codaco/fresco-ui/RenderMarkdown';
 import {
+  type AttributeReading,
+  type DynamicTextPart,
+  type DynamicValueFormatters as TextFormatters,
+  resolveTextParts,
+  type TextSources,
+} from '@codaco/network-query';
+import {
   ASCII_PUNCTUATION,
-  type Conditions,
   DYNAMIC_VALUE_MARKER,
   type DynamicValueReference,
   type DynamicValueRole,
-  type DynamicValueState,
-  dynamicMessageParts,
-  dynamicValueCaseOf,
   dynamicValueReferencesIn,
-  INTRINSIC_DYNAMIC_VALUES,
+  inlineMarkdownText,
   type IntrinsicDynamicValue,
-  isSameOptionValue,
   type LocaleTag,
-  type LocalizedString,
   markdownTree,
-  type ParsedDynamicValuePath,
   type Variable,
 } from '@codaco/protocol-validation';
-import { textDirectionOf } from '@codaco/shared-consts';
+import {
+  boundedCache,
+  type TextDirection,
+  textDirectionOf,
+} from '@codaco/shared-consts';
 
-import type { ContentFormat } from '../localization/contentFormat';
-import type { ConnectivityIndex } from '../nodeLabels/connectivity';
-import { readOwnProperty } from '../utils/ownProperty';
-import { conditionHolds } from './conditions';
+export type { DynamicTextPart } from '@codaco/network-query';
 
 /**
- * Everything a stage's text can show at one place in the interview: the
- * values the interview itself knows, the attributes of each entity on screen
- * there, with the codebook variables that describe them, and the label each
- * node on screen shows. Text names each of these directly (see
+ * Everything a stage's text can show at one place in the interview: what
+ * logic reads there (`LogicSources`: the values the interview itself knows,
+ * the attributes of each entity on screen, with the codebook variables that
+ * describe them, its entity type, the label each node on screen shows, and
+ * the conditions and functions the text can read), the codebook, whose
+ * entity types' dynamic attributes text shows, and the network that
+ * functions read. Text names each of these directly (see
  * `parseDynamicValueName`). Built by `DynamicValueScope`; a role with no
  * attributes or label is not on screen, so a value about it reads as
  * missing.
+ *
+ * `readStoredAttribute` is how the interview reads an attribute that may be
+ * stored encrypted, for the entities on screen in these sources: it gives
+ * the plaintext of one that is decrypted already. `withDynamicValueEntities`
+ * binds it to the entities as `readAttribute`.
  */
-export type DynamicValueSources = Readonly<{
-  intrinsics: Readonly<Record<IntrinsicDynamicValue, unknown>>;
-  attributes: Readonly<
-    Partial<Record<DynamicValueRole, Readonly<Record<string, unknown>>>>
-  >;
-  labels: Readonly<Partial<Record<DynamicValueRole, string>>>;
-  /**
-   * Whether each node on screen that may be the participant is (see
-   * `node_isParticipant`); a role without an entry reads as missing.
-   */
-  participants?: Readonly<Partial<Record<DynamicValueRole, boolean>>>;
-  /**
-   * The conditions the text can choose its wording by, by id (the stage's,
-   * or a node type label's), with what they are asked of here: the id of
-   * each entity on screen that is saved in the network, the node type its
-   * node roles are of, and how the network's nodes are connected.
-   */
-  conditions?: Conditions | undefined;
-  entityIds?: Readonly<Partial<Record<DynamicValueRole, string>>>;
-  nodeType?: string | undefined;
-  connectivity?: ConnectivityIndex | undefined;
-  /**
-   * Conditions already judged, by id, for a caller that judges them itself
-   * (a node's label, which follows each one closely). A condition without an
-   * entry is judged from `conditions`.
-   */
-  conditionFacts?: Readonly<Record<string, boolean>>;
-  variablesFor: (
-    role: DynamicValueRole,
-  ) => Readonly<Record<string, Variable>> | undefined;
-}>;
+export type DynamicValueSources = TextSources &
+  Readonly<{
+    intrinsics: Readonly<Partial<Record<IntrinsicDynamicValue, unknown>>>;
+    variablesFor: (
+      role: DynamicValueRole,
+    ) => Readonly<Record<string, Variable>> | undefined;
+    readStoredAttribute?: (
+      sources: DynamicValueSources,
+      role: DynamicValueRole,
+      variableId: string,
+    ) => AttributeReading;
+  }>;
 
 /**
- * A value as one message reads it: missing, or present, with the raw value
- * and what it is, for choosing its versions and for formatting.
+ * How values are written, in the language the participant reads (see
+ * `@codaco/network-query`'s `DynamicValueFormatters`).
  */
-type ResolvedDynamicValue =
-  | Readonly<{ missing: true }>
-  | Readonly<{
-      missing: false;
-      value: unknown;
-      /** The codebook variable, for an attribute. */
-      variable?: Variable;
-      /** The intrinsic, for a value the interview knows. */
-      intrinsic?: IntrinsicDynamicValue;
-    }>;
-
-const MISSING: ResolvedDynamicValue = { missing: true };
-
-/**
- * Missing as the interview's forms judge an answer missing: null, undefined,
- * text of only spaces, NaN and an empty list. 0 and false are answers.
- */
-const isMissing = isUnanswered;
-
-/**
- * The value a name in a message stands for, here. A name that stands for
- * nothing (`parsed` undefined) reads as missing, as does a value about a role
- * that is not on screen and a condition the text's stage does not declare.
- */
-const resolveDynamicValue = (
-  parsed: ParsedDynamicValuePath | undefined,
-  sources: DynamicValueSources,
-): ResolvedDynamicValue => {
-  if (parsed === undefined) return MISSING;
-  if (parsed.kind === 'intrinsic') {
-    const value = sources.intrinsics[parsed.name];
-    return isMissing(value)
-      ? MISSING
-      : { missing: false, value, intrinsic: parsed.name };
-  }
-  if (parsed.kind === 'label') {
-    // A node on screen always has a label, and its text is shown as the node
-    // shows it, even when that is only spaces.
-    const label = sources.labels[parsed.role];
-    return label === undefined ? MISSING : { missing: false, value: label };
-  }
-  if (parsed.kind === 'participant') {
-    const isParticipant = sources.participants?.[parsed.role];
-    return isParticipant === undefined
-      ? MISSING
-      : { missing: false, value: isParticipant };
-  }
-  if (parsed.kind === 'condition') {
-    const { conditionId } = parsed;
-    const judged =
-      sources.conditionFacts === undefined
-        ? undefined
-        : readOwnProperty(sources.conditionFacts, conditionId);
-    const condition =
-      sources.conditions === undefined
-        ? undefined
-        : readOwnProperty(sources.conditions, conditionId);
-    const met =
-      judged ??
-      (condition === undefined
-        ? undefined
-        : conditionHolds(condition, sources));
-    return met === undefined ? MISSING : { missing: false, value: met };
-  }
-  // An entity's attributes can be keyed by a roster column's heading as well
-  // as by variable ids, so only an own value counts.
-  const attributes = sources.attributes[parsed.role];
-  const value =
-    attributes === undefined
-      ? undefined
-      : readOwnProperty(attributes, parsed.variableId);
-  if (isMissing(value)) return MISSING;
-  const variables = sources.variablesFor(parsed.role);
-  const variable =
-    variables === undefined
-      ? undefined
-      : readOwnProperty(variables, parsed.variableId);
-  return {
-    missing: false,
-    value,
-    ...(variable !== undefined && { variable }),
-  };
-};
-
-/** How values are written, in the language the participant reads. */
-export type DynamicValueFormatters = Readonly<{
-  format: ContentFormat;
-  /** A protocol-authored label, such as an option's, as text. */
-  resolveLabel: (label: LocalizedString) => string;
-  /** "Yes" and "No", for a true or false value with no option labels. */
-  booleanWords: Readonly<{ yes: string; no: string }>;
-}>;
-
-const DATE_ONLY = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/;
-const ISO_INSTANT =
-  /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?$/;
-
-const dateFormats = new Map<string, Intl.DateTimeFormat>();
-const dateFormat = (
-  locale: string,
-  options: Intl.DateTimeFormatOptions,
-): Intl.DateTimeFormat => {
-  const key = `${locale}|${JSON.stringify(options)}`;
-  let formatter = dateFormats.get(key);
-  if (formatter === undefined) {
-    formatter = new Intl.DateTimeFormat(locale, options);
-    dateFormats.set(key, formatter);
-  }
-  return formatter;
-};
-
-/**
- * The UTC day a stored year, month and day name, or undefined when they name
- * none: a day that is not on the calendar (`2024-02-31`) would roll over into
- * another, and year 0 is before the first a date picker offers.
- */
-const calendarDate = (
-  year: string,
-  month = '01',
-  day = '01',
-): Date | undefined => {
-  // Date.UTC reads years 0-99 as 1900-1999; setUTCFullYear takes the year as
-  // written.
-  const date = new Date(0);
-  date.setUTCFullYear(Number(year), Number(month) - 1, Number(day));
-  return Number(year) >= 1 &&
-    date.getUTCMonth() === Number(month) - 1 &&
-    date.getUTCDate() === Number(day)
-    ? date
-    : undefined;
-};
-
-/**
- * A date as the participant's language writes it. A date picker stores a day
- * (`2024-03-05`), a month (`2024-03`) or a year (`2024`), which are calendar
- * dates rather than instants, so they are formatted in UTC and never shift a
- * day with the participant's time zone. Anything else is read as an instant.
- */
-const formatDate = (value: unknown, locale: string): string => {
-  if (typeof value === 'string') {
-    const match = DATE_ONLY.exec(value);
-    if (match) {
-      const [, year = '', month, day] = match;
-      const date = calendarDate(year, month, day);
-      // Shown as stored rather than as a different date.
-      if (date === undefined) return value;
-      return dateFormat(locale, {
-        timeZone: 'UTC',
-        year: 'numeric',
-        ...(month !== undefined && { month: 'long' }),
-        ...(day !== undefined && { day: 'numeric' }),
-      }).format(date);
-    }
-  }
-  // Only a full ISO date and time on the calendar is read as an instant: the
-  // engine's own parser accepts other text (`2024-1`) and invents the parts it
-  // lacks, and rolls an impossible day over into another.
-  const instant = typeof value === 'string' ? ISO_INSTANT.exec(value) : null;
-  const date =
-    value instanceof Date
-      ? value
-      : typeof value === 'number'
-        ? new Date(value)
-        : instant && calendarDate(instant[1] ?? '', instant[2], instant[3])
-          ? new Date(instant.input)
-          : undefined;
-  if (date === undefined || Number.isNaN(date.getTime())) return String(value);
-  return dateFormat(locale, { dateStyle: 'long' }).format(date);
-};
-
-const optionLabel = (
-  variable: Variable | undefined,
-  value: unknown,
-  formatters: DynamicValueFormatters,
-): string | undefined => {
-  if (variable === undefined || !('options' in variable)) return undefined;
-  const option = variable.options?.find((candidate) =>
-    isSameOptionValue(value, candidate.value),
-  );
-  return option === undefined
-    ? undefined
-    : formatters.resolveLabel(option.label);
-};
-
-const formatOne = (
-  value: unknown,
-  variable: Variable | undefined,
-  formatters: DynamicValueFormatters,
-): string => {
-  const label = optionLabel(variable, value, formatters);
-  if (label !== undefined) return label;
-  // A valid protocol never shows a yes/no attribute without labels as words
-  // (`dynamicValueUnshowableReason`); the interface's Yes and No only keep
-  // text readable if one reaches the interview anyway.
-  if (typeof value === 'boolean') {
-    return value ? formatters.booleanWords.yes : formatters.booleanWords.no;
-  }
-  if (typeof value === 'number') return formatters.format.formatNumber(value);
-  return String(value);
-};
-
-/**
- * A present value as text in the participant's language: numbers and dates
- * in its formats, an option by its label, a list in its list pattern, and
- * text as written.
- */
-const formatDynamicValue = (
-  resolved: Extract<ResolvedDynamicValue, { missing: false }>,
-  formatters: DynamicValueFormatters,
-): string => {
-  const { value, variable, intrinsic } = resolved;
-  const type =
-    intrinsic === undefined
-      ? variable?.type
-      : INTRINSIC_DYNAMIC_VALUES[intrinsic].type;
-  if (type === 'datetime') {
-    return formatDate(value, formatters.format.locale);
-  }
-  if (Array.isArray(value)) {
-    return formatters.format.formatList(
-      value.map((item) => formatOne(item, variable, formatters)),
-    );
-  }
-  return formatOne(value, variable, formatters);
-};
-
-/**
- * A piece of resolved text: words of the message, or a value in it, with the
- * name the message gives it and its text.
- */
-export type DynamicTextPart = string | Readonly<{ name: string; text: string }>;
+export type DynamicValueFormatters = TextFormatters;
 
 export type DynamicText = Readonly<{
   parts: readonly DynamicTextPart[];
@@ -320,54 +79,85 @@ export type DynamicText = Readonly<{
 }>;
 
 /**
- * In development, says which names a message uses that stand for nothing. Such a
- * name reads as missing, so the participant sees no sign of it, and only a
- * protocol that skipped validation can contain one. Names only, never
- * values, so that no participant's answer reaches the console. Given only
- * for a message that is resolved as text, once per message: a message that
- * is merely scanned (`showsDynamicValues`) may be interface wording, whose
- * own arguments, such as `count`, are not values. `import.meta.env` is
- * Vite's, and absent in hosts that build this source another way.
+ * In development, says which names a message uses that stand for nothing,
+ * including a contextual value that the place showing built-in wording does
+ * not supply. Such a name reads as missing, so the participant sees no sign
+ * of it, and only a protocol that skipped validation, or a place that
+ * forgets a value, can cause one. Names only, never values, so that no
+ * participant's answer reaches the console. Given only for a message that is
+ * resolved as text, once per message: a message that is merely scanned
+ * (`showsDynamicValues`) is not shown yet, so the values of the place that
+ * will show it are not known. `import.meta.env` is Vite's, and absent in
+ * hosts that build this source another way.
  */
 const warnedMessages = new Set<string>();
-const warnOfUnknownNames = (
-  message: string,
-  references: readonly DynamicValueReference[],
-) => {
+const warnOfUnknownNames = (message: string, unknown: readonly string[]) => {
   if (!import.meta.env?.DEV || warnedMessages.has(message)) return;
   warnedMessages.add(message);
-  const unknown = references.flatMap(({ name, parsed }) =>
-    parsed === undefined ? [name] : [],
-  );
-  if (unknown.length === 0) return;
   // eslint-disable-next-line no-console
   console.warn(
     `[interview] Text uses ${unknown.map((name) => `"${name}"`).join(', ')}, which ${unknown.length === 1 ? 'refers' : 'refer'} to no value, and is read as missing. Validation refuses a protocol whose text does this.`,
   );
 };
 
-const referencesByMessage = new Map<string, readonly DynamicValueReference[]>();
-const referencesIn = (message: string): readonly DynamicValueReference[] => {
-  let references = referencesByMessage.get(message);
-  if (references === undefined) {
-    references = dynamicValueReferencesIn(message);
-    referencesByMessage.set(message, references);
-  }
-  return references;
+/**
+ * The values `message` refers to. A stage's text is scanned again each time
+ * the stage is shown, mostly from messages that have not changed, so
+ * readings are kept (`boundedCache`).
+ */
+const referencesIn: (message: string) => readonly DynamicValueReference[] =
+  boundedCache(500, dynamicValueReferencesIn);
+
+/**
+ * `parts` as one sentence, read in a language written in `direction`. Each
+ * value is bidi-isolated as a protocol message's values are (see
+ * `isolatedArgumentNames`). Wording (a dynamic attribute or Label) is the
+ * researcher's text in the sentence's own language, so it is not isolated
+ * itself: it shows its words without markup, as its `text` does, with the
+ * values it shows isolated in turn.
+ */
+const sentenceOf = (
+  parts: readonly DynamicTextPart[],
+  direction: TextDirection,
+): string => {
+  const isolated = isolatedArgumentNames(
+    Object.fromEntries(
+      parts.flatMap((part) =>
+        typeof part === 'string' || part.wording === true
+          ? []
+          : [[part.name, part.text]],
+      ),
+    ),
+    direction,
+  );
+  return parts
+    .map((part) => {
+      if (typeof part === 'string') return part;
+      if (part.wording === true) {
+        return sentenceOf(inlineMarkdownText(part.parts), direction);
+      }
+      return isolated.has(part.name)
+        ? `${FIRST_STRONG_ISOLATE}${part.text}${POP_DIRECTIONAL_ISOLATE}`
+        : part.text;
+    })
+    .join('');
 };
 
 /**
+ * The words that `parts` show, without markup, as one line read in
+ * `locale`, with each value bidi-isolated as in `sentenceOf`: how a node's
+ * Label is shown (see `readNodeLabel`).
+ */
+export const plainSentenceOf = (
+  parts: readonly DynamicTextPart[],
+  locale: LocaleTag,
+): string => sentenceOf(inlineMarkdownText(parts), textDirectionOf(locale));
+
+/**
  * The version of `message` (written in `locale`) that the values at this
- * place read, with each value it shows formatted. Each name the message uses
- * is read for what it stands for (see `parseDynamicValueName`). Selects and
- * plurals on a value are decided here, so a participant's value never
- * reaches ICU matching: a select takes `missing` for a missing value, else
- * the case the value chooses among the select's own (see
- * `dynamicValueCaseOf`), else `other`.
- *
- * A name that stands for nothing reads as missing, as validation would have
- * refused it. Undefined when the message shows no values, or does not parse:
- * such a message is formatted as any other.
+ * place read, with each value it shows formatted (see `resolveTextParts`).
+ * Undefined when the message shows no values, or does not parse: such a
+ * message is formatted as any other.
  */
 export const resolveDynamicText = (
   message: string,
@@ -376,73 +166,17 @@ export const resolveDynamicText = (
   formatters: DynamicValueFormatters,
 ): DynamicText | undefined => {
   if (!message.includes('{')) return undefined;
-  const references = referencesIn(message);
-  if (references.length === 0) return undefined;
-  warnOfUnknownNames(message, references);
-
-  const resolved = new Map<string, ResolvedDynamicValue>(
-    references.map(({ name, parsed }) => [
-      name,
-      resolveDynamicValue(parsed, sources),
-    ]),
-  );
-  const stateOf = (
-    name: string,
-    caseKeys: readonly string[],
-  ): DynamicValueState => {
-    const value = resolved.get(name);
-    if (value === undefined || value.missing) return { missing: true };
-    const { variable } = value;
-    const key = dynamicValueCaseOf(
-      value.value,
-      variable !== undefined && 'options' in variable ? variable : undefined,
-      caseKeys,
-    );
-    return {
-      missing: false,
-      ...(key !== undefined && { case: key }),
-      ...(typeof value.value === 'number' && { count: value.value }),
-    };
-  };
-
-  const parts = dynamicMessageParts(message, locale, stateOf).flatMap(
-    (part): DynamicTextPart[] => {
-      if (typeof part === 'string') return [part];
-      const value = resolved.get(part.argument);
-      // Validation shows a value only where it is present; one that is
-      // missing anyway (a role not on screen) shows nothing.
-      if (value === undefined || value.missing) return [];
-      return [
-        { name: part.argument, text: formatDynamicValue(value, formatters) },
-      ];
-    },
-  );
-  const isolated = isolatedArgumentNames(
-    Object.fromEntries(
-      parts.flatMap((part) =>
-        typeof part === 'string' ? [] : [[part.name, part.text]],
-      ),
-    ),
-    textDirectionOf(locale),
-  );
-  return {
-    parts,
-    text: parts
-      .map((part) =>
-        typeof part === 'string'
-          ? part
-          : isolated.has(part.name)
-            ? `${FIRST_STRONG_ISOLATE}${part.text}${POP_DIRECTIONAL_ISOLATE}`
-            : part.text,
-      )
-      .join(''),
-  };
+  if (referencesIn(message).length === 0) return undefined;
+  const parts = resolveTextParts(message, locale, sources, formatters, {
+    onUnknownNames: warnOfUnknownNames,
+  });
+  return { parts, text: sentenceOf(parts, textDirectionOf(locale)) };
 };
 
 /**
  * Whether any text in `value` (a stage, read as raw protocol data) shows or
- * chooses its wording by a value. A message's other arguments, such as the
- * values the interface gives a Family Pedigree's words, are not values.
+ * chooses its wording by a value, a contextual value of built-in wording
+ * included.
  */
 export const showsDynamicValues = (value: unknown): boolean => {
   if (typeof value === 'string') {
@@ -730,7 +464,12 @@ export const markdownSource = ({
 }: Readonly<{ text: string; parts?: readonly DynamicTextPart[] }>): string => {
   if (parts === undefined) return text;
   const dropped = valuesInAttributes(parts);
-  return joinMarkdownParts(parts, (part, index) =>
-    dropped.has(index) ? '' : literalMarkdown(part.text),
-  );
+  return joinMarkdownParts(parts, (part, index) => {
+    if (dropped.has(index)) return '';
+    // A dynamic attribute's version is the researcher's markdown, with its
+    // own values written as text.
+    return part.wording === true
+      ? markdownSource({ text: part.text, parts: part.parts })
+      : literalMarkdown(part.text);
+  });
 };

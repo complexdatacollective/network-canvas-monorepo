@@ -343,7 +343,12 @@ export const getNetworkEdges = createSelector(
   (network) => network?.edges ?? [],
 );
 
-export const makeGetNodeById = createSelector(
+// Explicit signature: the enlarged codebook types make the inferred selector
+// type too large for TS to serialize (TS7056).
+export const makeGetNodeById: (
+  state: RootState,
+  currentStep: number,
+) => (nodeId: NcNode[EntityPrimaryKey]) => NcNode | null = createSelector(
   getNetworkNodes,
   (nodes) => (nodeId: NcNode[EntityPrimaryKey]) => {
     if (!nodes) {

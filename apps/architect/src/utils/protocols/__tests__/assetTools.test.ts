@@ -4,6 +4,8 @@ import { getAssetById } from '~/utils/assetUtils';
 
 import {
   getGeoJsonVariables,
+  getNetworkColumns,
+  getNetworkVariables,
   readGeoJsonFeatureProperties,
 } from '../assetTools';
 
@@ -64,6 +66,75 @@ describe('getGeoJsonVariables', () => {
     );
 
     await expect(getGeoJsonVariables('asset-3')).resolves.toEqual([]);
+  });
+});
+
+const namedAsset = (name: string, text: string) =>
+  ({ name, data: new Blob([text]) }) as unknown as Awaited<
+    ReturnType<typeof getAssetById>
+  >;
+
+describe('getNetworkColumns', () => {
+  beforeEach(() => {
+    mockedGetAssetById.mockReset();
+  });
+
+  it('reads the headings of a CSV file in the order of the file, each with the type inferred from its values', async () => {
+    mockedGetAssetById.mockResolvedValue(
+      namedAsset('roster.csv', 'surname,age,born\nLovelace,36,1815-12-10\n'),
+    );
+
+    await expect(getNetworkColumns('roster')).resolves.toEqual([
+      {
+        heading: 'surname',
+        inferredType: { type: 'text' },
+        sampleValues: ['Lovelace'],
+        storableTypes: [],
+        optionValues: ['Lovelace'],
+      },
+      {
+        heading: 'age',
+        inferredType: { type: 'number' },
+        sampleValues: ['36'],
+        storableTypes: ['number', 'scalar'],
+        optionValues: [36],
+      },
+      {
+        heading: 'born',
+        inferredType: { type: 'datetime', resolution: 'full' },
+        sampleValues: ['1815-12-10'],
+        storableTypes: ['datetime'],
+        optionValues: ['1815-12-10'],
+      },
+    ]);
+    await expect(getNetworkVariables('roster')).resolves.toEqual([
+      'surname',
+      'age',
+      'born',
+    ]);
+  });
+
+  it('reads the attribute names of a JSON network’s nodes, and not of its edges', async () => {
+    mockedGetAssetById.mockResolvedValue(
+      namedAsset(
+        'network.json',
+        JSON.stringify({
+          nodes: [{ attributes: { name: 'Ada', age: 36 } }],
+          edges: [{ from: 'a', to: 'b', attributes: { weight: 2 } }],
+        }),
+      ),
+    );
+
+    await expect(getNetworkVariables('network')).resolves.toEqual([
+      'name',
+      'age',
+    ]);
+  });
+
+  it('reads nothing from a file whose name is not a data file’s', async () => {
+    mockedGetAssetById.mockResolvedValue(namedAsset('picture.png', ''));
+
+    await expect(getNetworkColumns('picture')).resolves.toBeNull();
   });
 });
 

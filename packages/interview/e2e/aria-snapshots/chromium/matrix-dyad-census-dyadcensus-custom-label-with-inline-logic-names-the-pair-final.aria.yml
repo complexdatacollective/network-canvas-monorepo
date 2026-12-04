@@ -1,0 +1,16 @@
+- main:
+  - text: ⭐ Alex Kim and SR
+  - button "⭐ Alex Kim"
+  - button "SR"
+  - status:
+    - heading "Do ⭐ Alex Kim and SR know each other?" [level=2]
+  - radiogroup "⭐ Alex Kim and SR Do ⭐ Alex Kim and SR know each other?":
+    - radio "Yes"
+    - radio "No"
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

@@ -208,14 +208,8 @@ describe('addNode', () => {
       expect(result.type).toBe('NETWORK/ADD_NODE/fulfilled');
     });
 
-    describe('unknown attributes (external data scenario)', () => {
-      /**
-       * This is the core scenario: external roster data contains attributes
-       * that don't have corresponding codebook variables.
-       * These pass through makeVariableUUIDReplacer with their original keys.
-       */
-
-      it('rejects unknown attributes by default', async () => {
+    describe('unknown attributes', () => {
+      it('rejects unknown attributes', async () => {
         // Setup
         const store = createTestStore({
           codebookVariables: {
@@ -243,72 +237,6 @@ describe('addNode', () => {
         expect(
           (result as { error: { message: string } }).error.message,
         ).toContain('do not exist in protocol codebook');
-      });
-
-      it('allows unknown attributes when allowUnknownAttributes: true', async () => {
-        // Setup
-        const store = createTestStore({
-          codebookVariables: {
-            [VAR_1]: { name: 'firstName' },
-          },
-        });
-
-        // Execute - simulates external data with attributes not in codebook
-        const result = await store.dispatch(
-          addNode({
-            type: NODE_TYPE,
-            attributeData: {
-              [VAR_1]: 'John', // Known attribute
-              name: 'John Doe', // Unknown - from CSV column
-              first_language: 'English', // Unknown - from CSV column
-            },
-            allowUnknownAttributes: true,
-            currentStep: 0,
-          }),
-        );
-
-        // Verify
-        expect(result.type).toBe('NETWORK/ADD_NODE/fulfilled');
-        expect(
-          (result.payload as { attributeData: Record<string, unknown> })
-            .attributeData,
-        ).toMatchObject({
-          [VAR_1]: 'John',
-          name: 'John Doe',
-          first_language: 'English',
-        });
-      });
-
-      it('preserves all attributes when allowUnknownAttributes is true', async () => {
-        // Setup
-        const store = createTestStore({
-          codebookVariables: {
-            [VAR_1]: { name: 'firstName' },
-          },
-        });
-
-        // Execute
-        const result = await store.dispatch(
-          addNode({
-            type: NODE_TYPE,
-            attributeData: {
-              [VAR_1]: 'John',
-              externalField: 'external value',
-              anotherField: 123,
-            },
-            allowUnknownAttributes: true,
-            currentStep: 0,
-          }),
-        );
-
-        // Verify
-        expect(result.type).toBe('NETWORK/ADD_NODE/fulfilled');
-        const payload = result.payload as {
-          attributeData: Record<string, unknown>;
-        };
-        expect(payload.attributeData[VAR_1]).toBe('John');
-        expect(payload.attributeData.externalField).toBe('external value');
-        expect(payload.attributeData.anotherField).toBe(123);
       });
     });
   });

@@ -13,6 +13,29 @@ const ENGLISH = { defaultLocale: 'en', locales: ['en'] } as const;
 const ENGLISH_AND_FRENCH = { defaultLocale: 'en', locales: ['en', 'fr'] };
 
 describe('the stage document an editor saves', () => {
+  it('leaves out the input control chosen for a form field before its attribute', () => {
+    const document = stageDocument(
+      { id: 'stage-1', type: 'EgoForm' },
+      {
+        form: {
+          content: { en: '![](field:f1)\n\n![](field:f2)' },
+          fields: [
+            { id: 'f1', variable: '', component: 'Number' },
+            { id: 'f2', variable: 'age', prompt: { en: 'How old?' } },
+          ],
+        },
+      },
+    );
+
+    expect(document.form).toEqual({
+      content: { en: '![](field:f1)\n\n![](field:f2)' },
+      fields: [
+        { id: 'f1', variable: '' },
+        { id: 'f2', variable: 'age', prompt: { en: 'How old?' } },
+      ],
+    });
+  });
+
   it('drops a setting whose configuration is off', () => {
     expect(
       stageDocument(

@@ -6,6 +6,7 @@ import {
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
 import type { Codebook, CurrentProtocol } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { ArchitectI18nProvider } from '~/i18n/ArchitectI18nProvider';
 
 import Rule from '../Rule';
@@ -24,7 +25,7 @@ const EGO_AGE = testVariableId('egoAge');
 
 const codebook = {
   node: {
-    [PERSON]: {
+    [PERSON]: withDefaultNodeLabel({
       name: 'Person',
       color: 'node-color-seq-1',
       iconVariant: 'add-a-person',
@@ -40,7 +41,7 @@ const codebook = {
           ],
         },
       },
-    },
+    }),
   },
   edge: {
     [FRIEND]: {
@@ -92,19 +93,19 @@ const sentence = (rule: unknown) => {
  * the first case below.
  */
 it.each([
-  // The ego's own attribute, asked about only for whether it was answered.
-  // Architect's deleted copy said "Ego where EgoName", which reads as a
-  // clause with nothing after it; the builder's rule list has always said
-  // "has", and the summary now says what the list says.
+  // The ego's own attribute, asked about only for whether it has an answer.
+  // The comparison follows the attribute, as in every other ego rule: ending
+  // at the attribute ("Participant has EgoName") read as a rule that had not
+  // been finished.
   [
     'ego attribute presence',
     { type: 'ego', options: { attribute: EGO_NAME, operator: 'EXISTS' } },
-    'Ego has EgoName',
+    'Participant has EgoName that has an answer',
   ],
   [
     'ego attribute absence',
     { type: 'ego', options: { attribute: EGO_NAME, operator: 'NOT_EXISTS' } },
-    'Ego without EgoName',
+    'Participant has EgoName that has no answer',
   ],
   [
     'ego attribute comparison',
@@ -112,7 +113,7 @@ it.each([
       type: 'ego',
       options: { attribute: EGO_AGE, operator: 'GREATER_THAN', value: 30 },
     },
-    'Ego has EgoAge that is greater than 30',
+    'Participant has EgoAge that is greater than 30',
   ],
   [
     'node type presence',
@@ -130,7 +131,7 @@ it.each([
       type: 'node',
       options: { type: PERSON, attribute: AGE, operator: 'EXISTS' },
     },
-    'Person where Age',
+    'Person where Age has an answer',
   ],
   [
     'node attribute absence',
@@ -138,7 +139,7 @@ it.each([
       type: 'node',
       options: { type: PERSON, attribute: AGE, operator: 'NOT_EXISTS' },
     },
-    'Person without Age',
+    'Person where Age has no answer',
   ],
   [
     'node attribute comparison',

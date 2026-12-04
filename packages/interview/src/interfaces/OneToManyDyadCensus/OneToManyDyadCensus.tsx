@@ -333,6 +333,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     attributes: { focal: source?.[entityAttributesProperty] },
     labels: { focal: focalLabel },
     ids: { focal: focalId },
+    types: { focal: source?.type },
   });
 
   // The focal person is joined to the top edge of the card that contains the

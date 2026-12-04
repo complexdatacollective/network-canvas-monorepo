@@ -26,7 +26,7 @@ Spanish no longer gets a Spanish protocol inside French buttons.
 - Interface text gains an `interviewer` group for the words only an interviewer
   sees (leaving the review of a finished interview, showing a screen that
   earlier answers hid), and the interview's remaining built-in words: copying
-  debug information, loading, unnamed nodes, and a failed exit.
+  debug information, loading, the default label of a node, and a failed exit.
 - Words that every stage of one type shows alike are held once in interface
   text, in a group named for that stage type: `familyPedigree`,
   `categoricalBin`, `quickAdd` (the quick-add name box's placeholder),

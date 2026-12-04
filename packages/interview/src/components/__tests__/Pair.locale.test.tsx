@@ -69,4 +69,22 @@ describe('pair accessibility language', () => {
       screen.getByRole('group', { name: 'First item and second item' }),
     ).toBeInTheDocument();
   });
+
+  it('names nodes whose Labels come out blank by their place in the pair', () => {
+    render(
+      <InterviewI18nProvider>
+        <fieldset aria-labelledby="pair-name">
+          <Pair
+            fromNode={person('a', '')}
+            toNode={person('b', '')}
+            edgeColor="edge-color-seq-1"
+            labelId="pair-name"
+          />
+        </fieldset>
+      </InterviewI18nProvider>,
+    );
+    expect(
+      screen.getByRole('group', { name: 'First item and second item' }),
+    ).toBeInTheDocument();
+  });
 });

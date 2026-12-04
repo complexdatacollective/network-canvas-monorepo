@@ -122,13 +122,20 @@ const inputVariants = cva({
 // unless -webkit-text-fill-color pins them. Keep this on the actual <input>:
 // InputField's public className belongs to the wrapper and cannot match an
 // input-only pseudo-element.
+//
+// Unlike a ::placeholder, the empty date's format hint is text an accessibility
+// checker measures, so it is drawn at 70% of the input's contrast colour rather
+// than 50%: at 50% it measures 3.0:1 on the default light input, under the
+// 4.5:1 that WCAG AA asks of text, and at 70% it measures at least 5.1:1 in
+// every theme. Both selects, Combobox and IconPicker draw their placeholders at the
+// same strength for the same reason.
 const emptyDateInputClass = cx(
-  'text-input-contrast/50 italic',
-  '[&::-webkit-datetime-edit]:text-input-contrast/50',
+  'text-input-contrast/70 italic',
+  '[&::-webkit-datetime-edit]:text-input-contrast/70',
   '[&::-webkit-datetime-edit]:italic',
   // The Tailwind theme is inline, so --color-input-contrast is compiled away;
   // --input-contrast is the theme-scope variable that exists at runtime.
-  '[&::-webkit-datetime-edit]:[-webkit-text-fill-color:color-mix(in_oklab,var(--input-contrast)_50%,transparent)]',
+  '[&::-webkit-datetime-edit]:[-webkit-text-fill-color:color-mix(in_oklab,var(--input-contrast)_70%,transparent)]',
 );
 
 // The width each field size's stepper needs to stay square: the wrapper's

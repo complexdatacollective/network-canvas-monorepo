@@ -23,7 +23,7 @@ vi.mock('../../analytics/useTrack', () => ({
 }));
 
 vi.mock('../../localization/ProtocolLocalizationProvider', () => ({
-  useResolveLocalizedMessage: () => (value: { en: string }) => ({
+  useResolveLocalizedString: () => (value: { en: string }) => ({
     text: value.en,
   }),
 }));

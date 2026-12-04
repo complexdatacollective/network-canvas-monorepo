@@ -132,28 +132,39 @@ describe('the copy this package invented and Architect never showed', () => {
  * every such sentence belongs here whichever editor it is shown in, so one
  * sweep catches the next rename.
  */
-const SENTENCES_THAT_NAME_A_CONTROL = [
+// A menu entry whose name is put together from two messages: a prefix such
+// as "First node: {attribute}" and the name it is given.
+type ComposedName = Readonly<{ template: string; attribute: string }>;
+
+const FIRST_NODE_LABEL: ComposedName = {
+  template: 'protocolBuilder.dynamicText.dyadSourceValue',
+  attribute: 'protocolBuilder.dynamicText.label',
+};
+
+const SECOND_NODE_LABEL: ComposedName = {
+  template: 'protocolBuilder.dynamicText.dyadTargetValue',
+  attribute: 'protocolBuilder.dynamicText.label',
+};
+
+const SENTENCES_THAT_NAME_A_CONTROL: readonly Readonly<{
+  sentence: string;
+  names: readonly (string | ComposedName)[];
+}>[] = [
   // The census guidance no longer says what Architect said: it called the
   // nodes "people" and, for a Tie-Strength Census, asked for a yes or no
   // answer the scale does not give. It now sends the researcher to the piped
   // text menu, so it has to name that menu's entries as the menu does.
   {
     sentence: 'protocolBuilder.censusPrompts.dyadGuidance',
-    names: [
-      'protocolBuilder.dynamicText.firstNodeLabel',
-      'protocolBuilder.dynamicText.secondNodeLabel',
-    ],
+    names: [FIRST_NODE_LABEL, SECOND_NODE_LABEL],
   },
   {
     sentence: 'protocolBuilder.censusPrompts.oneToManyGuidance',
-    names: ['protocolBuilder.dynamicText.nodeLabel'],
+    names: ['protocolBuilder.dynamicText.label'],
   },
   {
     sentence: 'protocolBuilder.censusPrompts.tieStrengthPromptTextHint',
-    names: [
-      'protocolBuilder.dynamicText.firstNodeLabel',
-      'protocolBuilder.dynamicText.secondNodeLabel',
-    ],
+    names: [FIRST_NODE_LABEL, SECOND_NODE_LABEL],
   },
   {
     sentence: 'protocolBuilder.alterLimits.noEndAnswered',
@@ -180,7 +191,7 @@ const SENTENCES_THAT_NAME_A_CONTROL = [
       'protocolBuilder.searchOptions.toleranceClose',
     ],
   },
-] as const;
+];
 
 // Lower-cased on both sides: a label is capitalised as a heading and these
 // sentences quote it mid-sentence, in English and in Spanish alike.
@@ -196,19 +207,28 @@ const spanishWords = (id: string): string => {
   return entry.toLowerCase();
 };
 
+const nameIn = (
+  words: (id: string) => string,
+  name: string | ComposedName,
+): string =>
+  typeof name === 'string'
+    ? words(name)
+    : words(name.template).replace('{attribute}', words(name.attribute));
+
 describe('the copy Architect has no element for still names what is on screen', () => {
   it.each(SENTENCES_THAT_NAME_A_CONTROL)(
     '$sentence names the controls it sends the researcher to',
     ({ sentence, names }) => {
-      for (const label of names) {
+      for (const name of names) {
+        const label = typeof name === 'string' ? name : name.template;
         expect(
           englishWords(sentence),
           `${sentence} (en) does not name ${label}`,
-        ).toContain(englishWords(label));
+        ).toContain(nameIn(englishWords, name));
         expect(
           spanishWords(sentence),
           `${sentence} (es) does not name ${label}`,
-        ).toContain(spanishWords(label));
+        ).toContain(nameIn(spanishWords, name));
       }
     },
   );

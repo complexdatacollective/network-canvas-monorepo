@@ -10,6 +10,7 @@ import {
   type CurrentProtocol,
   ProtocolObjectIdSchema,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 const PERSON_TYPE_ID = testTypeId('person');
 const NAME_VARIABLE_ID = testVariableId('name');
@@ -62,14 +63,14 @@ export const reviewProtocol = (): CurrentProtocol =>
     assetManifest: {},
     codebook: {
       node: {
-        [PERSON_TYPE_ID]: {
+        [PERSON_TYPE_ID]: nodeTypeFixture({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
           variables: {
             [NAME_VARIABLE_ID]: { name: 'name', type: 'text' },
           },
-        },
+        }),
       },
       edge: {},
       ego: {},

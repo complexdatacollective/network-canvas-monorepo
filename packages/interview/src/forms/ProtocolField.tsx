@@ -1,7 +1,9 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { createElement, type ReactNode, useId, useMemo, useState } from 'react';
 
+import { useAppIntl } from '@codaco/app-i18n/react';
+import { useFieldValueFormat } from '@codaco/fresco-ui/form/ContentLocale';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import type {
   FieldValue,
@@ -19,11 +21,17 @@ import TextAreaField from '@codaco/fresco-ui/form/fields/TextArea';
 import ToggleButtonGroupField from '@codaco/fresco-ui/form/fields/ToggleButtonGroup';
 import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import VisualAnalogScaleField from '@codaco/fresco-ui/form/fields/VisualAnalogScale';
+import Hint from '@codaco/fresco-ui/form/Hint';
 import type { ValidationContext } from '@codaco/fresco-ui/form/store/types';
-import type {
-  ComponentType,
-  LocalizedString,
-  Variable,
+import {
+  filterValidationProps,
+  makeValidationHints,
+} from '@codaco/fresco-ui/form/validation/helpers';
+import {
+  type ComponentType,
+  decimalPlaces,
+  type LocalizedString,
+  type Variable,
 } from '@codaco/protocol-validation';
 
 import { DynamicMarkdown } from '../dynamicValues/DynamicText';
@@ -94,35 +102,55 @@ export const shownLabel = ({ text, parts }: ResolvedProtocolText): ReactNode =>
 const shownHint = ({ text, parts }: ResolvedProtocolText): ReactNode =>
   parts === undefined ? text : <DynamicMarkdown parts={parts} />;
 
-type ProtocolFieldProps = {
-  field: ProtocolFieldDefinition;
-  name?: string;
-  /** Shown in place of the field's authored label. */
-  label?: ReactNode;
-  /** Shown in place of the field's authored hint. */
-  hint?: ReactNode;
-  initialValue?: FieldValue;
-  autoFocus?: boolean;
-  validationContext?: ValidationContext;
+/** The props a protocol field's control takes, besides its name and value. */
+type ControlProps = {
+  showValidationHints?: boolean;
+  options?: (Omit<ProtocolFieldOption, 'label'> & {
+    label: string;
+  })[];
+  useColumns?: boolean;
+  type?: string;
+  minLabel?: string;
+  maxLabel?: string;
+  min?: string | number;
+  max?: string | number;
+  anchor?: string;
+  before?: number;
+  after?: number;
+  step?: number;
+} & Partial<ValidationPropsCatalogue>;
+
+/**
+ * What a number control's steppers move the answer by, from 0, where its
+ * minimum or maximum is a decimal: the largest power of ten that each bound
+ * is a multiple of, so that every bound, and the answers between them, can
+ * be stepped to. Undefined where both are whole numbers, or absent: the
+ * steppers then move by one.
+ */
+const numberStepFor = (
+  validation: Readonly<Record<string, unknown>> | undefined,
+): number | undefined => {
+  const places = Math.max(
+    0,
+    ...[validation?.minValue, validation?.maxValue]
+      .filter(
+        (bound): bound is number =>
+          typeof bound === 'number' && Number.isFinite(bound),
+      )
+      .map(decimalPlaces),
+  );
+  return places === 0 ? undefined : Number(`1e-${places}`);
 };
 
 /**
- * Render one protocol-authored field with the same component resolution,
- * parameters, and validation adapter used by the interview form interfaces.
- *
- * Keeping this as the primitive beneath `useProtocolForm` lets authoring tools
- * mount a faithful isolated preview without reconstructing the interview's
- * control map or validation semantics.
+ * The control a protocol field renders, with its parameters and validation
+ * props: one resolution, shared by the interview's field and the control
+ * Architect shows inside a form's field block, so the two never differ.
  */
-export default function ProtocolField({
-  field,
-  name = field.variable,
-  label,
-  hint,
-  initialValue,
-  autoFocus,
-  validationContext,
-}: ProtocolFieldProps) {
+function useProtocolFieldControl(field: ProtocolFieldDefinition): Readonly<{
+  component: ValidFieldComponent;
+  props: ControlProps;
+}> {
   const resolve = useResolveLocalizedString();
   const { component, optionsApply } = resolveRenderedControl({
     type: field.type,
@@ -130,50 +158,23 @@ export default function ProtocolField({
     validation: field.validation,
   });
 
-  const props: {
-    name: string;
-    nameMode: 'opaque';
-    label: ReactNode;
-    hint?: ReactNode | string;
-    showValidationHints?: boolean;
-    options?: (Omit<ProtocolFieldOption, 'label'> & {
-      label: string;
-    })[];
-    useColumns?: boolean;
-    type?: string;
-    minLabel?: string;
-    maxLabel?: string;
-    min?: string | number;
-    max?: string | number;
-    anchor?: string;
-    before?: number;
-    after?: number;
-    initialValue?: FieldValue;
-    autoFocus?: boolean;
-    validationContext?: ValidationContext;
-  } & Partial<ValidationPropsCatalogue> = {
-    name,
-    nameMode: 'opaque',
-    label: label ?? shownLabel(resolve(field.label)),
-    ...(hint !== undefined
-      ? { hint }
-      : field.hint !== undefined && { hint: shownHint(resolve(field.hint)) }),
+  const props: ControlProps = {
     ...(field.showValidationHints !== undefined && {
       showValidationHints: field.showValidationHints,
     }),
-    ...(initialValue !== undefined && { initialValue }),
-    ...(autoFocus !== undefined && { autoFocus }),
-    ...(validationContext !== undefined && { validationContext }),
   };
 
   if (field.validation) {
     Object.assign(
       props,
-      buildFieldValidationProps({
-        type: field.type,
-        variable: field.variable,
-        validation: field.validation,
-      }),
+      buildFieldValidationProps(
+        {
+          type: field.type,
+          variable: field.variable,
+          validation: field.validation,
+        },
+        (text) => resolve(text).text,
+      ),
     );
   }
 
@@ -193,8 +194,17 @@ export default function ProtocolField({
     }
   }
 
-  if (field.type === 'number') props.type = 'number';
+  if (field.type === 'number') {
+    props.type = 'number';
+    const step = numberStepFor(field.validation);
+    if (step !== undefined) props.step = step;
+  }
   if (field.type === 'scalar') props.type = 'range';
+  // An answer that has to be an email address is typed in an email field, so
+  // that a tablet shows its email keyboard. The spaces that a paste or a
+  // keyboard suggestion adds around the address are left out by every field
+  // with the rule (`useField`), whatever its control.
+  if (component === 'Text' && props.email === true) props.type = 'email';
 
   if (component === 'VisualAnalogScale' && field.parameters) {
     const { minLabel, maxLabel } = field.parameters;
@@ -226,6 +236,143 @@ export default function ProtocolField({
     }),
   );
 
-  const FieldComponent = fieldTypeMap[component];
-  return <Field {...props} component={FieldComponent} />;
+  return { component: fieldTypeMap[component], props };
+}
+
+type ProtocolFieldProps = {
+  field: ProtocolFieldDefinition;
+  name?: string;
+  /** Shown in place of the field's authored label. */
+  label?: ReactNode;
+  /** Shown in place of the field's authored hint. */
+  hint?: ReactNode;
+  initialValue?: FieldValue;
+  autoFocus?: boolean;
+  validationContext?: ValidationContext;
+};
+
+/**
+ * Render one protocol-authored field with the same component resolution,
+ * parameters, and validation adapter used by the interview form interfaces.
+ *
+ * Keeping this as the primitive beneath `useProtocolForm` lets authoring tools
+ * mount a faithful isolated preview without reconstructing the interview's
+ * control map or validation semantics.
+ */
+export default function ProtocolField({
+  field,
+  name = field.variable,
+  label,
+  hint,
+  initialValue,
+  autoFocus,
+  validationContext,
+}: ProtocolFieldProps) {
+  const resolve = useResolveLocalizedString();
+  const { component, props } = useProtocolFieldControl(field);
+
+  return (
+    <Field
+      {...props}
+      name={name}
+      nameMode="opaque"
+      label={label ?? shownLabel(resolve(field.label))}
+      {...(hint !== undefined
+        ? { hint }
+        : field.hint !== undefined && { hint: shownHint(resolve(field.hint)) })}
+      {...(initialValue !== undefined && { initialValue })}
+      {...(autoFocus !== undefined && { autoFocus })}
+      {...(validationContext !== undefined && { validationContext })}
+      component={component}
+    />
+  );
+}
+
+type ProtocolFieldControlProps = Readonly<{
+  field: ProtocolFieldDefinition;
+  /**
+   * The id of the element that names the control: the question, which the
+   * caller draws above it.
+   */
+  labelledBy?: string;
+  /** The answer the control starts with. */
+  initialValue?: FieldValue;
+  disabled?: boolean;
+  readOnly?: boolean;
+  /**
+   * What the comparison rules (`sameAs`, `greaterThanVariable`, …) name
+   * their target with, for their validation hints.
+   */
+  validationContext?: ValidationContext;
+}>;
+
+/**
+ * A protocol field's control as the participant meets it, without its
+ * question or hint: the validation hints (when the field shows them) and the
+ * control itself, with the field's component, options, parameters and
+ * validation resolved exactly as the interview resolves them. Belongs to no
+ * form: its answer is kept here, so a caller that draws the question itself
+ * (Architect's field block, whose question and hint are text that the
+ * researcher edits) can show the control without registering an answer in a
+ * form of its own.
+ */
+export function ProtocolFieldControl({
+  field,
+  labelledBy,
+  initialValue,
+  disabled,
+  readOnly,
+  validationContext,
+}: ProtocolFieldControlProps) {
+  const id = useId();
+  const intl = useAppIntl();
+  const valueLocale = useFieldValueFormat().locale;
+  const { component, props } = useProtocolFieldControl(field);
+  const [value, setValue] = useState<FieldValue | undefined>(initialValue);
+  const required = props.required === true;
+  const hintId = `${id}-hint`;
+  const { showValidationHints, ...controlProps } = props;
+
+  const validationSummary = useMemo(
+    () =>
+      showValidationHints
+        ? makeValidationHints(
+            { ...controlProps, validationContext },
+            intl,
+            valueLocale,
+          )
+        : undefined,
+    // The props are rebuilt on every render; the field they come from is not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [showValidationHints, field, validationContext, intl, valueLocale],
+  );
+
+  // Laid out as the interview's field lays out its hint and control
+  // (`BaseField`): in plain blocks, so that a control takes its own size. A
+  // flex column would stretch a Toggle's switch across the whole width.
+  return (
+    <div data-protocol-field-control="">
+      {validationSummary !== undefined && (
+        <div className="mb-2">
+          <Hint id={hintId} validationSummary={validationSummary} />
+        </div>
+      )}
+      <div>
+        {createElement(component, {
+          ...filterValidationProps(controlProps),
+          id,
+          'name': field.variable,
+          value,
+          'onChange': setValue,
+          disabled,
+          readOnly,
+          'aria-required': required,
+          ...(labelledBy !== undefined && { 'aria-labelledby': labelledBy }),
+          ...(validationSummary !== undefined && {
+            'aria-describedby': hintId,
+          }),
+        })}
+      </div>
+    </div>
+  );
 }

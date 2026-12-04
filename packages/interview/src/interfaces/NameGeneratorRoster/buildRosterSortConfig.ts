@@ -8,7 +8,6 @@ import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import type { getNodeVariables } from '../../selectors/interface';
 import { mapNCType } from '../../utils/createSorter';
-import { convertNamesToUUIDs } from './helpers';
 
 type NodeVariables = ReturnType<typeof getNodeVariables>;
 
@@ -18,6 +17,18 @@ type RosterSortOptions = {
   sortOrder?: ProtocolSortRule[];
   sortableProperties?: { label: string; variable: string }[];
 };
+
+/**
+ * The codebook's definition of an attribute, read as an own property only, so
+ * an id such as `constructor` names nothing on `Object.prototype`.
+ */
+const codebookVariable = (
+  nodeVariables: NodeVariables,
+  variableId: string,
+): NodeVariables[string] | undefined =>
+  Object.hasOwn(nodeVariables, variableId)
+    ? nodeVariables[variableId]
+    : undefined;
 
 /**
  * The ordered option values (rank) of an ordinal/categorical variable, used to
@@ -38,9 +49,10 @@ const getHierarchy = (
 
 /**
  * Builds a Collection sort rule from a single protocol sort rule. A '*'
- * property is passed through as the scalar insertion-order property; everything
- * else is resolved to its attribute path and typed from the codebook (ordinal
- * and categorical variables carry their option order as `hierarchy`).
+ * property is passed through as the scalar insertion-order property; every
+ * other property is an attribute that the column mapping stores, read at its
+ * attribute path and typed from the codebook (ordinal and categorical
+ * variables carry their option order as `hierarchy`).
  */
 const buildSortRule = (
   rule: ProtocolSortRule,
@@ -50,13 +62,12 @@ const buildSortRule = (
     return { property: '*', direction: rule.direction, type: 'number' };
   }
 
-  const uuid = convertNamesToUUIDs(nodeVariables, [rule.property])[0]!;
-  const variableDef = nodeVariables[uuid];
+  const variableDef = codebookVariable(nodeVariables, rule.property);
   const type: CollectionSortType = mapNCType(variableDef?.type);
   const hierarchy = getHierarchy(variableDef);
 
   return {
-    property: ['data', entityAttributesProperty, uuid],
+    property: ['data', entityAttributesProperty, rule.property],
     direction: rule.direction,
     type,
     ...(hierarchy ? { hierarchy } : {}),
@@ -64,21 +75,20 @@ const buildSortRule = (
 };
 
 /**
- * Resolves a sortable property (participant-toggleable sort) to its attribute
- * path and codebook type, carrying option order for ordinal/categorical
- * variables.
+ * Resolves a sortable property (participant-toggleable sort), an attribute
+ * that the column mapping stores, to its attribute path and codebook type,
+ * carrying option order for ordinal/categorical variables.
  */
 const buildSortableProperty = (
   { variable, label }: { label: string; variable: string },
   nodeVariables: NodeVariables,
 ): SortableProperty => {
-  const uuid = convertNamesToUUIDs(nodeVariables, [variable])[0]!;
-  const variableDef = nodeVariables[uuid];
+  const variableDef = codebookVariable(nodeVariables, variable);
   const type: CollectionSortType = mapNCType(variableDef?.type);
   const hierarchy = getHierarchy(variableDef);
 
   return {
-    property: ['data', entityAttributesProperty, uuid],
+    property: ['data', entityAttributesProperty, variable],
     label,
     type,
     ...(hierarchy ? { hierarchy } : {}),

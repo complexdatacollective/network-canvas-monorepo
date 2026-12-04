@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import { VariableSchema } from '@codaco/protocol-validation';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
+import { defaultControlFill } from '../../codebook/useCodebookVariableEdits.ts';
 import { testTypeId, testVariableId } from '../../testing/testId.ts';
 import {
   mergeEdit,
+  mergeSection,
   NOTHING_STAGED,
   overlaySection,
   stageSectionChange,
@@ -254,5 +257,512 @@ describe('stageSectionChange', () => {
         throw new Error('refused');
       }),
     ).toThrow('refused');
+  });
+});
+
+describe('a value that the editor fills on its own initiative', () => {
+  const COMPONENT = ['variables', AGE, 'component'];
+  const withControl =
+    (component: string) => (document: Record<string, unknown>) => {
+      const variables = document.variables as Record<
+        string,
+        Record<string, unknown>
+      >;
+      return {
+        ...document,
+        variables: {
+          ...variables,
+          [AGE]: { ...variables[AGE], component },
+        },
+      };
+    };
+  const componentIn = (document: unknown) =>
+    (document as { variables: Record<string, { component?: string }> })
+      .variables[AGE]?.component;
+
+  // A collaborator gives the attribute a control before the stage is saved.
+  const chosenMeanwhile = withControl('Toggle')(person());
+
+  it('gives way to a value that a collaborator writes there meanwhile', () => {
+    const staged = stageSectionChange(
+      NOTHING_STAGED,
+      PERSON,
+      person(),
+      withControl('Number'),
+      undefined,
+      [{ path: COMPONENT }],
+    );
+    if (staged === 'gone') throw new Error('unreachable');
+    const entry = staged[PERSON];
+    if (entry === undefined) throw new Error('nothing staged');
+
+    expect(componentIn(overlaySection(entry, person()))).toBe('Number');
+    expect(componentIn(overlaySection(entry, chosenMeanwhile))).toBe('Toggle');
+  });
+
+  it('stays a fill through a later change by the researcher to something else', () => {
+    const first = stageSectionChange(
+      NOTHING_STAGED,
+      PERSON,
+      person(),
+      withControl('Number'),
+      undefined,
+      [{ path: COMPONENT }],
+    );
+    if (first === 'gone') throw new Error('unreachable');
+    const second = stageSectionChange(first, PERSON, person(), (document) => ({
+      ...document,
+      color: 'node-color-seq-5',
+    }));
+    if (second === 'gone') throw new Error('unreachable');
+    const entry = second[PERSON];
+    if (entry === undefined) throw new Error('nothing staged');
+
+    const shown = overlaySection(entry, chosenMeanwhile);
+    expect(componentIn(shown)).toBe('Toggle');
+    expect(shown?.color).toBe('node-color-seq-5');
+  });
+
+  it('is the researcher’s choice once the researcher writes another value there', () => {
+    const first = stageSectionChange(
+      NOTHING_STAGED,
+      PERSON,
+      person(),
+      withControl('Number'),
+      undefined,
+      [{ path: COMPONENT }],
+    );
+    if (first === 'gone') throw new Error('unreachable');
+    const chosen = stageSectionChange(
+      first,
+      PERSON,
+      person(),
+      withControl('VisualAnalogScale'),
+    );
+    if (chosen === 'gone') throw new Error('unreachable');
+    const entry = chosen[PERSON];
+    if (entry === undefined) throw new Error('nothing staged');
+
+    expect(entry.fills).toBeUndefined();
+    expect(componentIn(overlaySection(entry, chosenMeanwhile))).toBe(
+      'VisualAnalogScale',
+    );
+  });
+});
+
+describe('a default control that gives way to a collaborator’s', () => {
+  const ATTRIBUTE = testVariableId('attribute');
+  const section = (attribute: Record<string, unknown>) => ({
+    name: 'Person',
+    color: 'node-color-seq-1',
+    variables: { [ATTRIBUTE]: { name: 'attribute', ...attribute } },
+  });
+  const attributeIn = (document: unknown) =>
+    (document as { variables: Record<string, Record<string, unknown>> })
+      .variables[ATTRIBUTE];
+  const withAttribute =
+    (change: Record<string, unknown>) =>
+    (document: Record<string, unknown>) => ({
+      ...document,
+      variables: {
+        [ATTRIBUTE]: { ...attributeIn(document), ...change },
+      },
+    });
+
+  /**
+   * The researcher's edit: the field gives the attribute (`held`) its
+   * default control, as the editor records it (`defaultControlFill`), then
+   * the researcher writes `then`.
+   */
+  const edit = (
+    held: Record<string, unknown>,
+    component: string,
+    then: Record<string, unknown>,
+  ) => {
+    const base = section(held);
+    const filled = stageSectionChange(
+      NOTHING_STAGED,
+      PERSON,
+      base,
+      withAttribute({ component }),
+      undefined,
+      [defaultControlFill(ATTRIBUTE)],
+    );
+    if (filled === 'gone') throw new Error('unreachable');
+    const written = stageSectionChange(
+      filled,
+      PERSON,
+      base,
+      withAttribute(then),
+    );
+    if (written === 'gone') throw new Error('unreachable');
+    const entry = written[PERSON];
+    if (entry === undefined) throw new Error('nothing staged');
+    return entry;
+  };
+
+  it('keeps the collaborator’s date control with its own settings, not the default’s dates', () => {
+    const entry = edit({ type: 'datetime' }, 'DatePicker', {
+      parameters: { min: '2000-01-02' },
+    });
+    const saved = attributeIn(
+      mergeSection(
+        entry,
+        section({
+          type: 'datetime',
+          component: 'RelativeDatePicker',
+          parameters: { before: 30 },
+        }),
+      ),
+    );
+
+    expect(saved).toEqual({
+      name: 'attribute',
+      type: 'datetime',
+      component: 'RelativeDatePicker',
+      parameters: { before: 30 },
+    });
+    expect(VariableSchema.safeParse(saved).success).toBe(true);
+    // Where nobody else chose a control, the researcher's dates are kept.
+    expect(
+      attributeIn(mergeSection(entry, section({ type: 'datetime' }))),
+    ).toMatchObject({
+      component: 'DatePicker',
+      parameters: { min: '2000-01-02' },
+    });
+  });
+
+  it('keeps the collaborator’s switch without the answers written for the default’s choice', () => {
+    const answers = [
+      { label: { 'en-US': 'Yes' }, value: true },
+      { label: { 'en-US': 'No' }, value: false },
+    ];
+    const entry = edit({ type: 'boolean' }, 'Boolean', { options: answers });
+    const saved = attributeIn(
+      mergeSection(entry, section({ type: 'boolean', component: 'Toggle' })),
+    );
+
+    expect(saved).toEqual({
+      name: 'attribute',
+      type: 'boolean',
+      component: 'Toggle',
+    });
+    expect(VariableSchema.safeParse(saved).success).toBe(true);
+  });
+
+  it('keeps the researcher’s options of a categorical attribute, whatever its control', () => {
+    const options = [
+      { label: { 'en-US': 'Red' }, value: 'red' },
+      { label: { 'en-US': 'Blue' }, value: 'blue' },
+    ];
+    const entry = edit({ type: 'categorical', options: [] }, 'CheckboxGroup', {
+      options,
+    });
+
+    expect(
+      attributeIn(
+        mergeSection(
+          entry,
+          section({
+            type: 'categorical',
+            component: 'ToggleButtonGroup',
+            options: [],
+          }),
+        ),
+      ),
+    ).toMatchObject({ component: 'ToggleButtonGroup', options });
+  });
+});
+
+describe('a record whose parts only mean something together', () => {
+  const pattern = (regex: string, hint: string, errorMessage: string) => ({
+    regex,
+    hint: { en: hint },
+    errorMessage: { en: errorMessage },
+  });
+  const withRule = (rule: unknown) => ({
+    variables: { [NAME]: { name: 'name', type: 'text', validation: rule } },
+  });
+
+  it('keeps a text pattern rule whole, as one person wrote it', () => {
+    const base = withRule({
+      pattern: pattern('^\\d{5}$', 'Five digits', 'Enter five digits'),
+    });
+    // The researcher changes only the expression.
+    const edited = withRule({
+      pattern: pattern('^\\d{5}-\\d{4}$', 'Five digits', 'Enter five digits'),
+    });
+    const current = withRule({
+      pattern: pattern(
+        '^[A-Z]{3}$',
+        'Three capital letters',
+        'Enter three capital letters',
+      ),
+      required: true,
+    });
+
+    expect(mergeEdit(base, edited, current)).toEqual(
+      withRule({
+        pattern: pattern('^\\d{5}-\\d{4}$', 'Five digits', 'Enter five digits'),
+        required: true,
+      }),
+    );
+  });
+
+  it('keeps a date picker’s settings whole, so its dates match its resolution', () => {
+    const picker = (parameters: Record<string, unknown>) => ({
+      variables: {
+        [AGE]: {
+          name: 'met_on',
+          type: 'datetime',
+          component: 'DatePicker',
+          parameters,
+        },
+      },
+    });
+    const merged = mergeEdit(
+      picker({}),
+      picker({ min: '2000-01-02' }),
+      picker({ type: 'year', min: '2001' }),
+    );
+
+    expect(merged).toEqual(picker({ min: '2000-01-02' }));
+    expect(
+      VariableSchema.safeParse(
+        (merged as { variables: Record<string, unknown> }).variables[AGE],
+      ).success,
+    ).toBe(true);
+  });
+
+  it('keeps a collaborator’s change to a part of a date picker’s settings that the researcher left, at the same resolution', () => {
+    const picker = (parameters: Record<string, unknown>) => ({
+      variables: {
+        [AGE]: {
+          name: 'met_on',
+          type: 'datetime',
+          component: 'DatePicker',
+          parameters,
+        },
+      },
+    });
+
+    expect(
+      mergeEdit(
+        picker({}),
+        picker({ min: '2000-01-01' }),
+        picker({ max: '2020-12-31' }),
+      ),
+    ).toEqual(picker({ min: '2000-01-01', max: '2020-12-31' }));
+  });
+
+  it('keeps the translations of a Visual Analog Scale’s labels that a collaborator added', () => {
+    const scale = (parameters: Record<string, unknown>) => ({
+      variables: {
+        [AGE]: {
+          name: 'closeness',
+          type: 'scalar',
+          component: 'VisualAnalogScale',
+          parameters,
+        },
+      },
+    });
+    const merged = mergeEdit(
+      scale({ minLabel: { en: 'Not close' }, maxLabel: { en: 'Very close' } }),
+      // The researcher changes only the English minimum label.
+      scale({
+        minLabel: { en: 'Not at all close' },
+        maxLabel: { en: 'Very close' },
+      }),
+      scale({
+        minLabel: { en: 'Not close', es: '[es] Not close' },
+        maxLabel: { en: 'Very close', es: '[es] Very close' },
+      }),
+    );
+
+    expect(merged).toEqual(
+      scale({
+        minLabel: { en: 'Not at all close', es: '[es] Not close' },
+        maxLabel: { en: 'Very close', es: '[es] Very close' },
+      }),
+    );
+  });
+
+  it('keeps the translations of a text pattern rule’s messages that a collaborator added, for the same expression', () => {
+    const base = withRule({
+      pattern: pattern('^\\d{5}$', 'Five digits', 'Enter five digits'),
+    });
+    // The researcher changes only the English hint.
+    const edited = withRule({
+      pattern: pattern('^\\d{5}$', 'A five-digit code', 'Enter five digits'),
+    });
+    const current = withRule({
+      pattern: {
+        regex: '^\\d{5}$',
+        hint: { en: 'Five digits', es: '[es] Five digits' },
+        errorMessage: { en: 'Enter five digits', es: '[es] Enter five digits' },
+      },
+    });
+
+    expect(mergeEdit(base, edited, current)).toEqual(
+      withRule({
+        pattern: {
+          regex: '^\\d{5}$',
+          hint: { en: 'A five-digit code', es: '[es] Five digits' },
+          errorMessage: {
+            en: 'Enter five digits',
+            es: '[es] Enter five digits',
+          },
+        },
+      }),
+    );
+  });
+});
+
+describe('the values written for an attribute’s control', () => {
+  const dated = (attribute: Record<string, unknown>) => ({
+    variables: {
+      [AGE]: { name: 'met_on', type: 'datetime', ...attribute },
+    },
+  });
+  const savedAttribute = (merged: unknown) =>
+    (merged as { variables: Record<string, unknown> }).variables[AGE];
+
+  it('keeps the settings of the control that the researcher chose, not the old control’s that a collaborator wrote', () => {
+    const merged = mergeEdit(
+      dated({ component: 'DatePicker', parameters: { min: '2000-01-01' } }),
+      dated({ component: 'RelativeDatePicker', parameters: { before: 30 } }),
+      dated({
+        component: 'DatePicker',
+        parameters: { min: '2000-01-01', max: '2010-01-01' },
+      }),
+    );
+
+    expect(merged).toEqual(
+      dated({ component: 'RelativeDatePicker', parameters: { before: 30 } }),
+    );
+    expect(VariableSchema.safeParse(savedAttribute(merged)).success).toBe(true);
+  });
+
+  it('does not keep the old control’s settings where the attribute had none before the edit', () => {
+    const merged = mergeEdit(
+      dated({ component: 'DatePicker' }),
+      dated({ component: 'RelativeDatePicker', parameters: { before: 30 } }),
+      dated({ component: 'DatePicker', parameters: { max: '2010-01-01' } }),
+    );
+
+    expect(merged).toEqual(
+      dated({ component: 'RelativeDatePicker', parameters: { before: 30 } }),
+    );
+  });
+
+  it('does not keep the old control’s settings where the researcher wrote none for the new control', () => {
+    expect(
+      mergeEdit(
+        dated({ component: 'DatePicker' }),
+        dated({ component: 'RelativeDatePicker' }),
+        dated({ component: 'DatePicker', parameters: { max: '2010-01-01' } }),
+      ),
+    ).toEqual(dated({ component: 'RelativeDatePicker' }));
+  });
+
+  it('keeps a collaborator’s control with its own settings, not the researcher’s settings for the old control', () => {
+    const merged = mergeEdit(
+      dated({ component: 'DatePicker', parameters: { min: '2000-01-01' } }),
+      dated({
+        component: 'DatePicker',
+        parameters: { min: '2000-01-01', max: '2010-01-01' },
+      }),
+      dated({
+        component: 'RelativeDatePicker',
+        parameters: { anchor: '2020-06-01' },
+      }),
+    );
+
+    expect(merged).toEqual(
+      dated({
+        component: 'RelativeDatePicker',
+        parameters: { anchor: '2020-06-01' },
+      }),
+    );
+    expect(VariableSchema.safeParse(savedAttribute(merged)).success).toBe(true);
+  });
+
+  // Clearing a control's last setting writes the attribute without
+  // `parameters`; a setting that a collaborator added meanwhile was never
+  // cleared by the researcher.
+  it('keeps a collaborator’s setting where the researcher cleared the control’s only setting', () => {
+    const merged = mergeEdit(
+      dated({ component: 'DatePicker', parameters: { min: '2000-01-01' } }),
+      dated({ component: 'DatePicker' }),
+      dated({
+        component: 'DatePicker',
+        parameters: { min: '2000-01-01', max: '2010-01-01' },
+      }),
+    );
+
+    expect(merged).toEqual(
+      dated({ component: 'DatePicker', parameters: { max: '2010-01-01' } }),
+    );
+    expect(VariableSchema.safeParse(savedAttribute(merged)).success).toBe(true);
+  });
+
+  it('keeps a collaborator’s days where the researcher cleared a Relative Date Picker’s only setting', () => {
+    expect(
+      mergeEdit(
+        dated({
+          component: 'RelativeDatePicker',
+          parameters: { anchor: '2020-06-01' },
+        }),
+        dated({ component: 'RelativeDatePicker' }),
+        dated({
+          component: 'RelativeDatePicker',
+          parameters: { anchor: '2020-06-01', before: 30 },
+        }),
+      ),
+    ).toEqual(
+      dated({ component: 'RelativeDatePicker', parameters: { before: 30 } }),
+    );
+  });
+
+  it('leaves no settings where the researcher cleared the only one and nobody added another', () => {
+    expect(
+      mergeEdit(
+        dated({ component: 'DatePicker', parameters: { min: '2000-01-01' } }),
+        dated({ component: 'DatePicker' }),
+        dated({ component: 'DatePicker', parameters: { min: '2000-01-01' } }),
+      ),
+    ).toEqual(dated({ component: 'DatePicker' }));
+  });
+
+  it('does not keep a collaborator’s date written at another resolution where the researcher cleared the only setting', () => {
+    expect(
+      mergeEdit(
+        dated({ component: 'DatePicker', parameters: { min: '2000-01-01' } }),
+        dated({ component: 'DatePicker' }),
+        dated({
+          component: 'DatePicker',
+          parameters: { type: 'year', max: '2010' },
+        }),
+      ),
+    ).toEqual(dated({ component: 'DatePicker' }));
+  });
+
+  it('keeps a Boolean Choice’s answers that the researcher wrote, where a collaborator chose a switch before the researcher chose the choice', () => {
+    const answers = [
+      { label: { en: 'Yes' }, value: true },
+      { label: { en: 'No' }, value: false },
+    ];
+    const answered = (attribute: Record<string, unknown>) => ({
+      variables: { [AGE]: { name: 'smokes', type: 'boolean', ...attribute } },
+    });
+    const merged = mergeEdit(
+      answered({ component: 'Toggle' }),
+      answered({ component: 'Boolean', options: answers }),
+      answered({ component: 'Toggle' }),
+    );
+
+    expect(merged).toEqual(
+      answered({ component: 'Boolean', options: answers }),
+    );
   });
 });

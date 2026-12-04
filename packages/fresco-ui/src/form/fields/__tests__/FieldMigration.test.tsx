@@ -52,7 +52,7 @@ describe('Select migration contracts', () => {
     const select = screen.getByRole('combobox');
     expect(select).toHaveValue('0');
     expect(select).not.toHaveClass('italic');
-    expect(select).not.toHaveClass('text-current/50');
+    expect(select).not.toHaveClass('text-current/70');
   });
 
   it.each([undefined, null, ''])(
@@ -70,7 +70,7 @@ describe('Select migration contracts', () => {
 
       const select = screen.getByRole('combobox');
       expect(select).toHaveValue('');
-      expect(select).toHaveClass('italic', 'text-current/50');
+      expect(select).toHaveClass('italic', 'text-current/70');
     },
   );
 

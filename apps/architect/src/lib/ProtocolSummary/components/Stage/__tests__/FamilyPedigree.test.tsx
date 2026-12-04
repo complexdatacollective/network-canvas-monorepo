@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -6,10 +7,16 @@ import {
   testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import {
+  type CurrentProtocol,
+  stageDynamicValueContext,
+} from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import SummaryContext from '../../SummaryContext';
+import { SummaryDynamicValuesContext } from '../../SummaryText';
 import FamilyPedigree from '../FamilyPedigree';
+import { stageWordingSites } from '../stageWordingSites';
 
 const PERSON = testTypeId('person');
 const GENDER = testVariableId('gender');
@@ -21,7 +28,7 @@ const protocol = {
   localization: { defaultLocale: 'en', locales: ['en'] },
   codebook: {
     node: {
-      [PERSON]: {
+      [PERSON]: nodeTypeFixture({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -48,7 +55,7 @@ const protocol = {
             ],
           },
         },
-      },
+      }),
     },
     edge: {},
     ego: {},
@@ -57,13 +64,39 @@ const protocol = {
   stages: [],
 } satisfies CurrentProtocol;
 
+/**
+ * The section as a stage of the summary draws it: with what the stage's text
+ * can show, and how each of its texts is written (see `Stage`).
+ */
+const PedigreeSummary = (
+  props: Omit<ComponentProps<typeof FamilyPedigree>, 'wordingSites'>,
+) => {
+  const stage = {
+    type: 'FamilyPedigree',
+    ...(props.completeness !== null && { completeness: props.completeness }),
+    ...(props.wording !== null && { wording: props.wording }),
+  };
+  return (
+    <SummaryDynamicValuesContext
+      value={{
+        context: stageDynamicValueContext({
+          codebook: protocol.codebook,
+          stage,
+        }),
+      }}
+    >
+      <FamilyPedigree {...props} wordingSites={stageWordingSites(stage)} />
+    </SummaryDynamicValuesContext>
+  );
+};
+
 describe('Protocol Summary family pedigree', () => {
   it('lists the words each gender identity option takes, neutral where none is given', () => {
     render(
       <SummaryContext.Provider
         value={{ protocol, protocolName: protocol.name, index: [] }}
       >
-        <FamilyPedigree
+        <PedigreeSummary
           personType={PERSON}
           prompt={null}
           nodeConfiguration={{
@@ -101,7 +134,7 @@ describe('Protocol Summary family pedigree', () => {
       <SummaryContext.Provider
         value={{ protocol, protocolName: protocol.name, index: [] }}
       >
-        <FamilyPedigree
+        <PedigreeSummary
           personType={PERSON}
           prompt={null}
           nodeConfiguration={{
@@ -127,7 +160,7 @@ describe('Protocol Summary family pedigree', () => {
       <SummaryContext.Provider
         value={{ protocol, protocolName: protocol.name, index: [] }}
       >
-        <FamilyPedigree
+        <PedigreeSummary
           personType={PERSON}
           prompt={null}
           nodeConfiguration={{ nameAttribute: NAME }}
@@ -154,7 +187,7 @@ describe('Protocol Summary family pedigree', () => {
       <SummaryContext.Provider
         value={{ protocol, protocolName: protocol.name, index: [] }}
       >
-        <FamilyPedigree
+        <PedigreeSummary
           personType={PERSON}
           prompt={null}
           nodeConfiguration={{ nameAttribute: NAME }}
@@ -181,7 +214,7 @@ describe('Protocol Summary family pedigree', () => {
       <SummaryContext.Provider
         value={{ protocol, protocolName: protocol.name, index: [] }}
       >
-        <FamilyPedigree
+        <PedigreeSummary
           personType={PERSON}
           prompt={null}
           nodeConfiguration={{ nameAttribute: NAME }}
@@ -204,7 +237,7 @@ describe('Protocol Summary family pedigree', () => {
       <SummaryContext.Provider
         value={{ protocol, protocolName: protocol.name, index: [] }}
       >
-        <FamilyPedigree
+        <PedigreeSummary
           personType={PERSON}
           prompt={null}
           nodeConfiguration={null}
@@ -268,7 +301,7 @@ describe('Protocol Summary family pedigree', () => {
       <SummaryContext.Provider
         value={{ protocol, protocolName: protocol.name, index: [] }}
       >
-        <FamilyPedigree
+        <PedigreeSummary
           personType={PERSON}
           prompt={null}
           nodeConfiguration={{
@@ -288,25 +321,26 @@ describe('Protocol Summary family pedigree', () => {
 
     expect(screen.getByText('What is their name?')).toBeInTheDocument();
     expect(screen.getByText('A nickname is fine.')).toBeInTheDocument();
-    // A text that is nothing but a version for each case is written out, a
-    // line for each, as the editor lists it open: never the syntax it is
-    // stored in, and never only a pill hiding the words.
-    const parents = [...document.querySelectorAll('[data-version-summary]')];
+    // Built-in wording reads as the stage editor shows it: its logic as the
+    // versions it chooses between, each with its words, never the syntax it
+    // is stored in.
+    const parents = [
+      ...document.querySelectorAll('[data-inline-logic-version]'),
+    ];
     expect(parents.map((version) => version.textContent)).toEqual([
-      expect.stringMatching(/Add your parents$/),
-      expect.stringMatching(/Parents of Name$/),
+      'Add your parents',
+      'Parents of Person’s name',
     ]);
-    expect(document.querySelector('[data-token="isYou"]')).toBeNull();
-    // A placeholder is a pill inside the line, so each line is found by the
-    // words it reads as.
+    // A contextual attribute is a pill inside the line, named as the
+    // Attribute menu names it, so each line is found by the words it reads as.
     const line = (text: string) =>
       screen.getAllByText(
         (_, element) =>
           element?.textContent === text &&
-          element.querySelector('[data-token="name"]') !== null &&
-          [...element.children].every((child) => child.tagName === 'SPAN'),
+          element.querySelector('data[value="Person’s name"]') !== null &&
+          [...element.children].every((child) => child.tagName === 'DATA'),
       )[0];
-    expect(line('About Name')).toBeInTheDocument();
+    expect(line('About Person’s name')).toBeInTheDocument();
     expect(screen.queryByText(/isYou/)).toBeNull();
     expect(screen.getByText('You may skip these.')).toBeInTheDocument();
 
@@ -314,7 +348,7 @@ describe('Protocol Summary family pedigree', () => {
       <SummaryContext.Provider
         value={{ protocol, protocolName: protocol.name, index: [] }}
       >
-        <FamilyPedigree
+        <PedigreeSummary
           personType={PERSON}
           prompt={null}
           nodeConfiguration={null}
@@ -334,7 +368,7 @@ describe('Protocol Summary family pedigree', () => {
       <SummaryContext.Provider
         value={{ protocol, protocolName: protocol.name, index: [] }}
       >
-        <FamilyPedigree
+        <PedigreeSummary
           personType={PERSON}
           prompt={null}
           nodeConfiguration={null}

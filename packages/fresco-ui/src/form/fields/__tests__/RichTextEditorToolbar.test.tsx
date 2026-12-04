@@ -1,8 +1,20 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { inlineValuesFor } from '../../../testing/inlineValues';
+import { withMod } from '../../../testing/modKey';
+import { withSafeTypingIntoRichText } from '../../../testing/withSafeTypingIntoRichText';
 import { headingVariants } from '../../../typography/Heading';
 import { paragraphVariants } from '../../../typography/Paragraph';
+import { ToolbarButton } from '../RichTextEditor';
 import {
   doc,
   type FieldProps,
@@ -10,6 +22,18 @@ import {
   paragraph,
   renderField,
 } from './richTextEditorField';
+import {
+  doc as sectionsDoc,
+  json,
+  paragraph as sectionsParagraph,
+  renderSections,
+  text,
+  value,
+} from './sectionEditor';
+
+/** A text of one line, as the sections' editor writes it. */
+const line = (...content: Parameters<typeof sectionsParagraph>) =>
+  sectionsDoc(sectionsParagraph(...content));
 
 const toolbar = () => within(screen.getByRole('toolbar'));
 // What a control is called: its label, or failing that the words it shows.
@@ -22,9 +46,16 @@ const textStyle = () =>
 
 const everything: Partial<FieldProps> = {
   toolbarOptions: { links: true, thematicBreak: true },
-  tokens: [{ id: 'name', label: 'Name' }],
-  insertMenu: { label: 'Insert a value', items: [] },
-  logicMenu: { label: 'Insert logic', items: [] },
+  inlineValues: inlineValuesFor({ name: 'Name' }),
+  insertTools: {
+    label: 'Insert an attribute or logic block',
+    render: () => (
+      <>
+        <ToolbarButton look="labelled">Attribute</ToolbarButton>
+        <ToolbarButton look="labelled">Logic block</ToolbarButton>
+      </>
+    ),
+  },
 };
 
 describe('the toolbar of a multi-line field', () => {
@@ -39,9 +70,9 @@ describe('the toolbar of a multi-line field', () => {
       'History',
       'Formatting',
       'Lists',
-      'Insert',
+      'Insert a link, break or emoji',
+      'Insert an attribute or logic block',
       'Insert a file',
-      'Insert a placeholder',
     ]);
   });
 
@@ -64,11 +95,11 @@ describe('the toolbar of a multi-line field', () => {
       'Add link',
       'Thematic break',
       'Insert emoji',
+      'Attribute',
+      'Logic block',
       'Insert image',
       'Insert audio',
       'Insert video',
-      'Insert a value',
-      'Insert logic',
     ].map((name) => buttons.indexOf(name));
     expect(inOrder).not.toContain(-1);
     expect(inOrder).toEqual(inOrder.toSorted((a, b) => a - b));
@@ -78,10 +109,16 @@ describe('the toolbar of a multi-line field', () => {
     expect(group('History')).toEqual(['Undo', 'Redo']);
     expect(group('Formatting')).toEqual(['Bold', 'Italic']);
     expect(group('Lists')).toEqual(['Bullet list', 'Numbered list']);
-    expect(group('Insert')).toEqual([
+    expect(group('Insert a link, break or emoji')).toEqual([
       'Add link',
       'Thematic break',
       'Insert emoji',
+    ]);
+    // The consumer's insert tools are one entry of their group, however
+    // many controls they draw, and their group takes the consumer's name.
+    expect(group('Insert an attribute or logic block')).toEqual([
+      'Attribute',
+      'Logic block',
     ]);
     expect(group('Insert a file')).toEqual([
       'Insert image',
@@ -144,17 +181,20 @@ describe('the toolbar of a multi-line field', () => {
       'Bold',
       'Bullet list',
       'Add link',
+      'Attribute',
       'Insert image',
-      'Insert a value',
     ];
     for (const button of toolbar().getAllByRole('button')) {
       const [name] = names([button]);
-      // Each control is one piece with the space before it.
+      // The first control of a group is one piece with the rule before it;
+      // every other control sits right after the one before it.
       const lead = button.previousElementSibling;
-      expect(lead).toHaveAttribute('aria-hidden', 'true');
-      expect(lead?.childElementCount, name ?? '').toBe(
-        firstOfAGroup.includes(name ?? '') ? 1 : 0,
-      );
+      if (firstOfAGroup.includes(name ?? '')) {
+        expect(lead, name ?? '').toHaveAttribute('data-toolbar-divider');
+        expect(lead).toHaveAttribute('aria-hidden', 'true');
+      } else {
+        expect(lead?.hasAttribute('data-toolbar-divider') ?? false).toBe(false);
+      }
     }
   });
 
@@ -206,6 +246,47 @@ describe('the text style of a line', () => {
     expect(
       styles.filter((style) => style.getAttribute('aria-checked') === 'true'),
     ).toEqual([screen.getByRole('menuitemradio', { name: 'Heading 2' })]);
+  });
+
+  // A form shown under a title offers only the levels below it (Architect's
+  // `richTextToolbarFor`), and keeps a larger heading that it already
+  // contains, for validation to report.
+  describe('in a field that offers only Heading 3 and Heading 4', () => {
+    const BELOW_A_TITLE = {
+      headings: { h1: false, h2: false, h3: true, h4: true },
+    };
+
+    it('lists a paragraph, Heading 3 and Heading 4', async () => {
+      const field = renderField({
+        toolbarOptions: BELOW_A_TITLE,
+        value: doc(paragraph('Words')),
+      });
+      const editor = await field.editor();
+      await field.user.click(within(editor).getByText('Words'));
+
+      await field.user.click(textStyle());
+      const styles = await screen.findAllByRole('menuitemradio');
+      expect(styles.map((style) => style.textContent)).toEqual([
+        'Paragraph',
+        'Heading 3',
+        'Heading 4',
+      ]);
+    });
+
+    it('names a larger heading that the text contains, and leaves it as it is', async () => {
+      const field = renderField({
+        toolbarOptions: BELOW_A_TITLE,
+        value: doc(heading(1, 'Title'), paragraph('Words')),
+      });
+      const editor = await field.editor();
+      await field.user.click(within(editor).getByText('Title'));
+
+      await waitFor(() => {
+        expect(textStyle()).toHaveAccessibleName('Text style: Heading 1');
+      });
+      expect(within(editor).getByText('Title').tagName).toBe('H1');
+      expect(field.onChange).not.toHaveBeenCalled();
+    });
   });
 
   it('sets each style’s name in that style, as a line of it is set without its spacing', async () => {
@@ -267,7 +348,7 @@ describe('the text style of a line', () => {
   });
 
   // A field that cannot be edited changes nothing: whatever its toolbar had
-  // open when it became so closes, as its link and insert menus do.
+  // open when it became so closes, as its link and emoji menus do.
   it.each([{ disabled: true }, { readOnly: true }])(
     'closes its list, and changes nothing, once the field cannot be edited (%j)',
     async (unavailable) => {
@@ -342,7 +423,9 @@ describe('the toolbar without media', () => {
     });
     await field.editor();
 
-    expect(screen.queryByRole('group', { name: 'Insert' })).toBeNull();
+    expect(
+      screen.queryByRole('group', { name: 'Insert a link, break or emoji' }),
+    ).toBeNull();
   });
 });
 
@@ -350,12 +433,12 @@ describe('the toolbar of a single-line field', () => {
   it('has only what a line can hold, and ignores assetBlocks', async () => {
     const field = renderField({
       singleLine: true,
-      tokens: [{ id: 'name', label: 'Name' }],
+      inlineValues: inlineValuesFor({ name: 'Name' }),
       pick: vi.fn(() => Promise.resolve('a1')),
     });
     await field.editor();
 
-    // The one placeholder and the emoji button each stand alone.
+    // The emoji button stands alone.
     expect(names(toolbar().getAllByRole('group'))).toEqual([
       'History',
       'Formatting',
@@ -366,7 +449,377 @@ describe('the toolbar of a single-line field', () => {
       'Bold',
       'Italic',
       'Insert emoji',
-      'Insert “Name”',
     ]);
+  });
+});
+
+// One setting decides both what the toolbar offers and what the text can
+// hold: a mark without its button cannot be made from the keyboard either.
+describe('the marks a field allows', () => {
+  const boldHello = doc({
+    type: 'paragraph',
+    content: [{ type: 'text', text: 'Hello', marks: [{ type: 'bold' }] }],
+  });
+
+  it('makes nothing bold or italic where the toolbar offers neither', async () => {
+    const field = renderField({
+      singleLine: true,
+      toolbarOptions: { bold: false, italic: false },
+      value: boldHello,
+    });
+    const editor = await field.editor();
+    expect(toolbar().queryByRole('button', { name: 'Bold' })).toBeNull();
+    expect(toolbar().queryByRole('button', { name: 'Italic' })).toBeNull();
+    // A value given with a bold word shows it plain.
+    expect(editor.querySelector('strong')).toBeNull();
+
+    await field.user.click(editor);
+    await field.user.keyboard(' and **this** and *that*');
+    await waitFor(() => expect(editor).toHaveTextContent(/\*\*this\*\*/));
+    await field.user.keyboard(withMod('a'));
+    await field.user.keyboard(withMod('b'));
+    await field.user.keyboard(withMod('i'));
+
+    expect(editor).toHaveTextContent(/\*\*this\*\* and \*that\*/);
+    expect(editor.querySelector('strong, em')).toBeNull();
+  });
+
+  it('offers bold and italic on one line where they are allowed, by button and by key', async () => {
+    const field = renderField({
+      singleLine: true,
+      toolbarOptions: { bold: true, italic: true },
+      value: doc(paragraph('Hello')),
+    });
+    const editor = await field.editor();
+    expect(toolbar().getByRole('button', { name: 'Bold' })).toBeInTheDocument();
+    expect(
+      toolbar().getByRole('button', { name: 'Italic' }),
+    ).toBeInTheDocument();
+
+    await field.user.click(editor);
+    await field.user.keyboard(withMod('a'));
+    await field.user.keyboard(withMod('b'));
+    await waitFor(() =>
+      expect(editor.querySelector('strong')).toHaveTextContent('Hello'),
+    );
+    await field.user.keyboard(withMod('i'));
+    await waitFor(() =>
+      expect(editor.querySelector('em')).toHaveTextContent('Hello'),
+    );
+  });
+});
+
+// A class that repaints a control as the pointer goes over it.
+const HOVER_FILL = /(?:^|\s|:)hover:(?:bg|text)-/;
+
+describe('selected controls of the toolbar', () => {
+  it('keeps a pressed toggle filled under the pointer, and gives it back its hover fill once released', async () => {
+    const field = renderField({
+      ...everything,
+      value: doc(paragraph('Hello')),
+    });
+    const editor = await field.editor();
+    await field.user.click(within(editor).getByText('Hello'));
+    await field.user.keyboard(withMod('a'));
+
+    const bold = toolbar().getByRole('button', { name: 'Bold' });
+    // Not pressed: filled at once as the pointer reaches it.
+    expect(bold.className).toContain('ui-enabled:hover:bg-(--component-text)');
+    expect(bold.className).toContain('ui-enabled:hover:duration-0');
+    await field.user.click(bold);
+    await waitFor(() => expect(bold).toHaveAttribute('aria-pressed', 'true'));
+    expect(bold.className).not.toMatch(HOVER_FILL);
+
+    await field.user.click(bold);
+    await waitFor(() => expect(bold).toHaveAttribute('aria-pressed', 'false'));
+    expect(bold.className).toContain('ui-enabled:hover:bg-(--component-text)');
+  });
+
+  it('keeps the control of an open menu or popover filled under the pointer', async () => {
+    const field = renderField({
+      ...everything,
+      value: doc(paragraph('Hello')),
+    });
+    const editor = await field.editor();
+    await field.user.click(within(editor).getByText('Hello'));
+
+    for (const name of [/^Text style: /, 'Insert emoji']) {
+      const control = toolbar().getByRole('button', { name });
+      expect(control.className).toMatch(HOVER_FILL);
+      await field.user.click(control);
+      await waitFor(() =>
+        expect(control).toHaveAttribute('aria-expanded', 'true'),
+      );
+      expect(control.className).not.toMatch(HOVER_FILL);
+      await field.user.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(control).toHaveAttribute('aria-expanded', 'false'),
+      );
+      expect(control.className).toMatch(HOVER_FILL);
+    }
+  });
+
+  it('draws the link control as selected while the caret is in a link, without saying it is pressed', async () => {
+    const field = renderField({
+      ...everything,
+      value: doc({
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: 'Read ' },
+          {
+            type: 'text',
+            text: 'this',
+            marks: [{ type: 'link', attrs: { href: 'https://example.com' } }],
+          },
+        ],
+      }),
+    });
+    const editor = await field.editor();
+    await field.user.click(within(editor).getByText('this'));
+
+    const link = await toolbar().findByRole('button', { name: 'Edit link' });
+    expect(link).not.toHaveAttribute('aria-pressed');
+    expect(link.className.split(/\s+/)).toContain('bg-selected');
+    expect(link.className).not.toMatch(HOVER_FILL);
+  });
+
+  it('sets the selected colour once, on the toolbar, and on none of its controls', async () => {
+    const field = renderField({
+      ...everything,
+      pick: vi.fn(() => Promise.resolve(undefined)),
+    });
+    await field.editor();
+
+    const bar = screen.getByRole('toolbar');
+    expect(bar.className.split(/\s+/)).toEqual(
+      expect.arrayContaining([
+        '[--selected:var(--primary)]',
+        '[--selected-contrast:var(--primary-contrast)]',
+      ]),
+    );
+    const buttons = within(bar).getAllByRole('button');
+    expect(buttons.length).toBeGreaterThan(5);
+    for (const button of buttons) {
+      expect(button.className).not.toMatch(
+        /data-pressed:|data-popup-open:|(?:^|\s|:)bg-primary(?:\s|$)/,
+      );
+    }
+  });
+});
+
+/**
+ * Each element the page was asked to scroll to the middle of what it shows
+ * (`revealInserted`), in order.
+ */
+const watchCentring = () => {
+  const spy = vi.spyOn(Element.prototype, 'scrollIntoView');
+  return {
+    centred: () =>
+      spy.mock.calls.flatMap((call, index) => {
+        const [options] = call;
+        const context: unknown = spy.mock.contexts[index];
+        return typeof options === 'object' &&
+          (options.block === 'center' || options.block === 'start') &&
+          context instanceof Element
+          ? [context]
+          : [];
+      }),
+    restore: () => spy.mockRestore(),
+  };
+};
+
+/** Waits for the next frames, by which a scroll asked for has been made. */
+const nextFrames = () =>
+  new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  });
+
+describe('what the toolbar puts in', () => {
+  it('is scrolled to the middle of the page: a rule, a heading, a list', async () => {
+    const field = renderField({
+      ...everything,
+      value: doc(paragraph('Hello'), paragraph('World')),
+    });
+    const editor = await field.editor();
+    const watch = watchCentring();
+    try {
+      await field.user.click(within(editor).getByText('Hello'));
+
+      await field.user.click(
+        toolbar().getByRole('button', { name: 'Thematic break' }),
+      );
+      await waitFor(() => expect(watch.centred()).toHaveLength(1));
+      // The rule itself, not the line after it that the caret moves to.
+      expect(watch.centred()[0]).toBe(within(editor).getByRole('separator'));
+
+      await field.user.click(within(editor).getByText('World'));
+      await field.user.click(textStyle());
+      await field.user.click(
+        await screen.findByRole('menuitemradio', { name: 'Heading 2' }),
+      );
+      await waitFor(() => expect(watch.centred()).toHaveLength(2));
+      expect(watch.centred()[1]?.tagName).toBe('H2');
+
+      await field.user.click(within(editor).getByText('Hello'));
+      await field.user.click(
+        toolbar().getByRole('button', { name: 'Bullet list' }),
+      );
+      await waitFor(() => expect(watch.centred()).toHaveLength(3));
+      // The list made, not the line in it.
+      expect(watch.centred()[2]).toBe(within(editor).getByRole('list'));
+      expect(watch.centred()[2]).toHaveTextContent('Hello');
+
+      // Turning the list off, and Bold, put nothing in. (Once the button
+      // says the list is on: pressed before, it would make another.)
+      const bullets = toolbar().getByRole('button', { name: 'Bullet list' });
+      await waitFor(() =>
+        expect(bullets).toHaveAttribute('aria-pressed', 'true'),
+      );
+      await field.user.click(bullets);
+      await waitFor(() =>
+        expect(bullets).toHaveAttribute('aria-pressed', 'false'),
+      );
+      await field.user.keyboard(withMod('a'));
+      await field.user.click(toolbar().getByRole('button', { name: 'Bold' }));
+      await nextFrames();
+      expect(watch.centred()).toHaveLength(3);
+    } finally {
+      watch.restore();
+    }
+  });
+
+  it('is scrolled to the middle of the page: a list of several lines as a whole, a line that joins a list as its item', async () => {
+    const user = userEvent.setup();
+    const watch = watchCentring();
+    try {
+      const made = renderSections({
+        value: sectionsDoc(
+          sectionsParagraph(text('One')),
+          sectionsParagraph(text('Two')),
+        ),
+      });
+      const both = await made.editor();
+      act(() => {
+        both.commands.setTextSelection({
+          from: 1,
+          to: both.state.doc.content.size - 1,
+        });
+      });
+      await user.click(
+        toolbar().getByRole('button', { name: 'Numbered list' }),
+      );
+      await waitFor(() => expect(watch.centred()).toHaveLength(1));
+      const list = within(both.view.dom).getByRole('list');
+      expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+      expect(watch.centred()[0]).toBe(list);
+      cleanup();
+
+      const joined = renderSections({
+        value: sectionsDoc(
+          {
+            type: 'bulletList',
+            content: [
+              { type: 'listItem', content: [sectionsParagraph(text('One'))] },
+            ],
+          },
+          sectionsParagraph(text('Two')),
+        ),
+      });
+      const after = await joined.editor();
+      act(() => {
+        after.commands.setTextSelection(after.state.doc.content.size - 1);
+      });
+      await user.click(toolbar().getByRole('button', { name: 'Bullet list' }));
+      await waitFor(() => expect(watch.centred()).toHaveLength(2));
+      const items = within(after.view.dom).getAllByRole('listitem');
+      expect(items).toHaveLength(2);
+      expect(watch.centred()[1]).toBe(items[1]);
+    } finally {
+      watch.restore();
+    }
+  });
+
+  it('is scrolled to the middle of the page: an emoji from its menu', async () => {
+    const field = renderField({ ...everything, value: doc(paragraph('Hi')) });
+    const editor = await field.editor();
+    const watch = watchCentring();
+    try {
+      await field.user.click(within(editor).getByText('Hi'));
+      await field.user.click(
+        toolbar().getByRole('button', { name: 'Insert emoji' }),
+      );
+      const search = await screen.findByRole('combobox', { name: 'Search' });
+      await field.user.type(search, 'hospital');
+      await field.user.click(await screen.findByRole('option', { name: /🏥/ }));
+      await waitFor(() => expect(editor).toHaveTextContent('🏥'));
+      await waitFor(() => expect(watch.centred()).toHaveLength(1));
+      expect(watch.centred()[0]?.tagName).toBe('P');
+    } finally {
+      watch.restore();
+    }
+  });
+
+  it('is scrolled to the middle of the page: a value, unless it replaces a typed trigger', async () => {
+    const watch = watchCentring();
+    try {
+      const fromToolbar = renderSections({ value: line(text('Hi ')) });
+      const first = await fromToolbar.editor();
+      act(() => {
+        first.commands.setTextSelection(4);
+      });
+      act(() => {
+        fromToolbar.commands().insertInlineValue('name');
+      });
+      await waitFor(() => expect(watch.centred()).toHaveLength(1));
+      expect(watch.centred()[0]?.tagName).toBe('P');
+      cleanup();
+
+      const typed = renderSections({ value: line(text('Hi ')) });
+      const second = await typed.editor();
+      act(() => {
+        second.commands.setTextSelection(4);
+      });
+      act(() => {
+        second.view.someProp('handleTextInput', (handle) =>
+          handle(second.view, 4, 4, '{', () => second.state.tr),
+        );
+        second.commands.insertContent('{');
+      });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(typed.insert().trigger).not.toBe(null);
+      act(() => {
+        typed.commands().insertInlineValue('name');
+      });
+      await waitFor(() =>
+        expect(json(second)).toEqual(line(text('Hi '), value('name'))),
+      );
+      await nextFrames();
+      expect(watch.centred()).toHaveLength(1);
+    } finally {
+      watch.restore();
+    }
+  });
+
+  it.each([
+    { typed: '---', drawn: 'hr' },
+    { typed: '# Title', drawn: 'h1' },
+  ])('is not scrolled when it is typed ($typed)', async ({ typed, drawn }) => {
+    const field = renderField({
+      ...everything,
+      value: doc({ type: 'paragraph' }),
+    });
+    const editor = await field.editor();
+    const user = withSafeTypingIntoRichText(field.user);
+    const watch = watchCentring();
+    try {
+      await user.type(editor, typed);
+      await waitFor(() => expect(editor.querySelector(drawn)).not.toBeNull());
+      await nextFrames();
+      expect(watch.centred()).toEqual([]);
+    } finally {
+      watch.restore();
+    }
   });
 });

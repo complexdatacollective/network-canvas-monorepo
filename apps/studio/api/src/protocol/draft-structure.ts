@@ -3,6 +3,7 @@ import { Effect, Result, Schema } from 'effect';
 import type { SqlError } from 'effect/sql';
 
 import {
+  creationIndex,
   findTimelineStructureProblems,
   isEntityTypeId,
   isFinishSessionStage,
@@ -175,31 +176,6 @@ export const loadStageTypes: (
     return timelineStageOf(hash === undefined ? undefined : byHash.get(hash));
   });
 }, sqlErrorsOnly);
-
-/**
- * Where a stage being created goes, following Architect's rule: a stage that
- * is not itself a finish stage is never put after a finish stage, where no
- * participant could reach it, so a position at or past the first finish stage
- * — or no position at all — puts it just before that stage. A finish stage
- * goes at the end when no position is given (`requested` is then the end),
- * and never before the first finish stage, where it would cut the stages
- * between the two off: a position above it puts the new one at the first
- * finish stage's place, ahead of it among the protocol's endings. A draft with
- * no finish stage yet gets its first at the end.
- */
-export const creationIndex = (
-  stages: readonly TimelineStage[],
-  stage: TimelineStage,
-  requested: number,
-): number => {
-  const firstFinish = stages.findIndex(isFinishSessionStage);
-  if (isFinishSessionStage(stage)) {
-    return firstFinish === -1
-      ? stages.length
-      : Math.max(requested, firstFinish);
-  }
-  return firstFinish === -1 ? requested : Math.min(requested, firstFinish);
-};
 
 /**
  * Whether rewriting a stage as `after` turns a finish stage into another kind

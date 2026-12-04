@@ -2,6 +2,7 @@ export type ConstraintReasonCode =
   | 'requiredEmptySelection'
   | 'requiredEmptyText'
   | 'invertedBounds'
+  | 'maxLengthBelowEmail'
   | 'minSelectedExceedsOptions'
   | 'conflictingReferencePair'
   | 'strictComparatorCycle'

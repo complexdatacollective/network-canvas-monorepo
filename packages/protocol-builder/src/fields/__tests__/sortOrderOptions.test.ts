@@ -134,16 +134,16 @@ describe('getSortOrderOptionGetter', () => {
     });
   });
 
-  describe('untyped sortable properties (external-data columns)', () => {
-    const mockExternalDataPropertyOptions = [
+  describe('untyped sortable properties', () => {
+    const mockUntypedPropertyOptions = [
       { label: 'Name', value: '1234-1234-1234-1' },
       { label: 'Age', value: '1234-1234-1234-2' },
       { label: 'Favourite Color', value: '1234-1234-1234-3' },
     ];
 
-    it('options for `property` include every column, since none carry a type', () => {
+    it('options for `property` include every property, since none carry a type', () => {
       const sortOrderOptionGetter = getSortOrderOptionGetter(
-        mockExternalDataPropertyOptions,
+        mockUntypedPropertyOptions,
         enIntl,
       );
 
@@ -167,7 +167,7 @@ describe('getSortOrderOptionGetter', () => {
 
     it('options for `direction`', () => {
       const sortOrderOptionGetter = getSortOrderOptionGetter(
-        mockExternalDataPropertyOptions,
+        mockUntypedPropertyOptions,
         enIntl,
       );
 

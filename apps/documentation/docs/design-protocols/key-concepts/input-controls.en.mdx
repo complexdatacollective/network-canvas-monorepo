@@ -13,17 +13,41 @@ navOrder: 7
 
 When creating [forms](/en/design-protocols/key-concepts/forms) in Architect, you must select an input control for each field. The input control you choose determines both the user interface that participants will see and the type of data that will be collected.
 
+<AppOnly app="current">
+
+To choose the input control of a field, click the field's input control in the form editor.
+
+</AppOnly>
+
 Input controls are designed to make data entry intuitive and reduce participant burden while ensuring data quality. Choosing the appropriate input control for your variable is an important part of protocol design.
 
 ## How Input Controls Work
 
-Each input control is associated with a specific variable type. When you create a new variable and select an input control for it, the variable type is set automatically based on the control you choose.
+Each input control is associated with a specific variable type.
+
+<AppOnly app="current">
+
+When you create an attribute for a field, you choose the type of answer that it records, and the attribute is given the first input control for that type. If you choose the field's input control before its attribute, an attribute that you create is given the type that the control collects. In the attribute forms of a [Network Composer](/en/design-protocols/interface-documentation/network-composer) stage, you are not asked for the type: you choose the input control of a new attribute, and the attribute is given the type that the control collects.
+
+<TipBox danger>
+
+Once an attribute's type is set, it cannot be changed. You can still choose another input control for the attribute, as long as the new input control collects the same type. The input control belongs to the attribute, so the change applies to every form that uses the attribute. The attribute forms of a [Network Composer](/en/design-protocols/interface-documentation/network-composer) stage are the exception: each of their fields has its own input control, which is chosen on the stage.
+
+</TipBox>
+
+</AppOnly>
+
+<AppOnly app="classic">
+
+When you create a new variable and select an input control for it, the variable type is set automatically based on the control you choose.
 
 <TipBox danger>
 
 Once a variable type has been set by choosing its input control, it cannot be changed later. You may still adjust the specific input control on different forms, as long as the new input control is compatible with the variable type.
 
 </TipBox>
+
+</AppOnly>
 
 For example, if you create a variable using a Text Input control (creating a text/string variable), you can later use a Text Area control for the same variable, since both work with text data. However, you cannot change it to a Number Input, as that would require a different variable type.
 

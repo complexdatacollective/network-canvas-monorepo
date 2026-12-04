@@ -109,7 +109,8 @@ const renamedAttributeName = (
  * `renames` names for it, and points every reference to each at its new id:
  * every site `schema` tags as an entity type reference or an entity
  * attribute reference, including each attribute text that shows dynamic
- * values names (`ego_<id>`), whose name in the text is rewritten.
+ * values names (`ego_<id>`), whose name in the text is rewritten, and the
+ * attribute that a dynamic attribute's logic reads.
  * `root` is changed in place: it must be a copy the caller owns.
  *
  * Every reference is resolved against the document as it was before any
@@ -118,8 +119,7 @@ const renamedAttributeName = (
  * resolves to, as reference validation resolves it, so one key used by two
  * entities can be given two new ids. One whose entity cannot be resolved is
  * renamed only where exactly one entity has a variable with its key. A
- * reference that names nothing in the codebook, and a column of an external
- * data source (`dataSourceColumn`), are left as they are.
+ * reference that names nothing in the codebook is left as it is.
  */
 export const rewriteCodebookIds = (
   schema: z.ZodType,
@@ -180,7 +180,7 @@ export const rewriteCodebookIds = (
         writes.push({ path: hit.path, value: renamed });
       continue;
     }
-    if (!isAttributeHit(hit) || hit.dataSourceColumn) continue;
+    if (!isAttributeHit(hit)) continue;
     const owner = hit.subject ?? filterRuleOwner(root, hit.path);
     const renamed =
       owner === undefined
@@ -193,6 +193,10 @@ export const rewriteCodebookIds = (
     }
     const newName = renamedAttributeName(hit.inMessage.name, renamed);
     if (newName === undefined) continue;
+    if (hit.asName) {
+      writes.push({ path: hit.path, value: newName });
+      continue;
+    }
     const key = JSON.stringify(hit.path);
     const entry = messageRenames.get(key) ?? {
       path: hit.path,

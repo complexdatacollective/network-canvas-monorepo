@@ -9,6 +9,7 @@
 export const OPTION_INVENTORY: Record<string, readonly string[]> = {
   CategoricalBin: [
     'conditions',
+    'functions',
     'dynamicValues',
     'label',
     'interviewScript',
@@ -45,6 +46,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
   ],
   AlterForm: [
     'conditions',
+    'functions',
     'dynamicValues',
     'label',
     'interviewScript',
@@ -85,6 +87,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
   ],
   AlterEdgeForm: [
     'conditions',
+    'functions',
     'dynamicValues',
     'label',
     'interviewScript',
@@ -135,6 +138,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
   ],
   Anonymisation: [
     'conditions',
+    'functions',
     'dynamicValues',
     'explanationText',
     'label',
@@ -168,6 +172,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
   ],
   DyadCensus: [
     'conditions',
+    'functions',
     'dynamicValues',
     'label',
     'interviewScript',
@@ -187,12 +192,17 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'zero-pairs-force-skip',
     'codebook.edge.color',
     'codebook.node.color-shape',
+    'codebook.node.label=default',
+    'codebook.node.label=custom',
   ],
   EgoForm: [
     'conditions',
+    'functions',
     'dynamicValues',
-    'introductionPanel.title',
-    'introductionPanel.text',
+    'form.content',
+    'form.content.logic-block-shows-field',
+    'form.content.hidden-answer-cleared-on-submit',
+    'form.content.field-in-one-language-only',
     'form.fields-ordering-and-prompt',
     'form.fields[].hint',
     'form.fields[].showValidationHints',
@@ -217,8 +227,9 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'Boolean-custom-options',
     'Boolean-options[].negative',
     'validation.required',
-    'validation.requiredAcceptsNull', // dead: declared, consumed nowhere
     'validation.minLength/maxLength',
+    'validation.email',
+    'validation.pattern',
     'validation.minValue/maxValue',
     'validation.minSelected/maxSelected',
     'validation.sameAs',
@@ -241,6 +252,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
   ],
   OrdinalBin: [
     'conditions',
+    'functions',
     'dynamicValues',
     'label',
     'interviewScript',
@@ -261,6 +273,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
   ],
   NameGenerator: [
     'conditions',
+    'functions',
     'dynamicValues',
     'subject',
     'form',
@@ -295,6 +308,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
   ],
   NetworkComposer: [
     'conditions',
+    'functions',
     'dynamicValues',
     'label',
     'interviewScript',
@@ -332,6 +346,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
   ],
   Narrative: [
     'conditions',
+    'functions',
     'dynamicValues',
     'label',
     'interviewScript',
@@ -359,6 +374,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
   ],
   OneToManyDyadCensus: [
     'conditions',
+    'functions',
     'dynamicValues',
     'subject.type',
     'behaviours.removeAfterConsideration',
@@ -371,9 +387,11 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'interviewScript',
     'filter',
     'skipLogic',
+    'codebook.node.label=default',
   ],
   Sociogram: [
     'conditions',
+    'functions',
     'dynamicValues',
     'label',
     'interviewScript',
@@ -399,6 +417,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
   ],
   TieStrengthCensus: [
     'conditions',
+    'functions',
     'dynamicValues',
     'label',
     'interviewScript',
@@ -418,9 +437,11 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'pre-selection',
     'sibling-prompt-scoping',
     'stage-completion',
+    'codebook.node.label=default',
   ],
   NameGeneratorRoster: [
     'conditions',
+    'functions',
     'dynamicValues',
     'label',
     'panelTitle',
@@ -430,6 +451,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'dataSource',
     'dataSource=csv',
     'dataSource=error',
+    'columnMapping',
     'cardOptions',
     'cardOptions.additionalProperties',
     'sortOptions',
@@ -446,19 +468,19 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'maxNodesNotice',
     'externalDataError',
     'allAddedNotice',
-    'unnamedLabel',
     'searchLabel',
     'searchNoMatch',
     'prompts[].id',
     'prompts[].text',
     'prompts[].additionalAttributes',
     'remove-node-round-trip',
-    'encrypted-variable-passphrase-gate',
-    'label-fallback-heuristic',
+    'encrypted-attribute-asks-no-passphrase',
+    'column-mapping-default-label',
     'exhausted-roster-empty-state',
   ],
   NameGeneratorQuickAdd: [
     'conditions',
+    'functions',
     'dynamicValues',
     'label',
     'interviewScript',
@@ -490,6 +512,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
   ],
   FamilyPedigree: [
     'conditions',
+    'functions',
     'dynamicValues',
     'label',
     'interviewScript',
@@ -637,6 +660,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
   ],
   FinishSession: [
     'conditions',
+    'functions',
     'dynamicValues',
     'stage.type',
     'stage.id',
@@ -673,6 +697,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
   ],
   Geospatial: [
     'conditions',
+    'functions',
     'dynamicValues',
     'label',
     'interviewScript',
@@ -711,6 +736,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
   ],
   Information: [
     'conditions',
+    'functions',
     'dynamicValues',
     'content',
     'content.heading',
@@ -719,7 +745,6 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
     'asset-block.audio',
     'asset-block.video',
     'asset-block.size',
-    'asset-block.align',
     'asset-block.autoplay',
     'asset-block.loop',
     'asset-block.description',
@@ -733,6 +758,7 @@ export const OPTION_INVENTORY: Record<string, readonly string[]> = {
   ],
   NarrativePedigree: [
     'conditions',
+    'functions',
     'dynamicValues',
     'type',
     'id',

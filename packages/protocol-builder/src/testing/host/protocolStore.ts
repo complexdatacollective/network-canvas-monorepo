@@ -10,7 +10,10 @@ import type {
   StageCodebookSection,
 } from '@codaco/protocol-builder-core/contract/schemas';
 import { retirableAssetsInSections } from '@codaco/protocol-builder-core/retired-assets';
-import { type InterfaceTextUpdate } from '@codaco/protocol-validation';
+import {
+  creationIndex,
+  type InterfaceTextUpdate,
+} from '@codaco/protocol-validation';
 import { contentHash, type SectionDoc } from '@codaco/studio-sync/apply';
 import {
   validateSection,
@@ -398,7 +401,7 @@ export class InMemoryProtocolStore {
     }
     const order =
       kind === 'stage' && id !== undefined
-        ? this.#orderWithStage(id, position)
+        ? this.#orderWithStage(id, created, position)
         : undefined;
     const writes: SectionWrite[] = [[target, created], ...codebookWrites];
     if (order !== undefined) writes.push([STAGE_ORDER, order]);
@@ -754,11 +757,27 @@ export class InMemoryProtocolStore {
     return blocked;
   }
 
-  #orderWithStage(stageId: string, position: number | undefined): SectionDoc {
+  /**
+   * The stage order with a created stage in it, placed as every host places
+   * one (`creationIndex`): never where no participant could reach it.
+   */
+  #orderWithStage(
+    stageId: string,
+    stage: SectionDoc,
+    position: number | undefined,
+  ): SectionDoc {
     const order = this.read(STAGE_ORDER).document;
     const stages = stageList(order);
-    const at = position === undefined ? stages.length : position;
-    stages.splice(at, 0, stageId);
+    const types = stages.map((id) => ({
+      type: stageTypeOf(
+        this.#sections.get(sectionId({ kind: 'stage', stageId: id }))?.document,
+      ),
+    }));
+    stages.splice(
+      creationIndex(types, { type: stageTypeOf(stage) }, position),
+      0,
+      stageId,
+    );
     return { ...order, stages };
   }
 
@@ -931,6 +950,10 @@ function createdSectionId(
   return kind === 'stage'
     ? sectionId({ kind: 'stage', stageId: id })
     : sectionId({ kind, typeId: id });
+}
+
+function stageTypeOf(stage: SectionDoc | undefined): string {
+  return typeof stage?.type === 'string' ? stage.type : '';
 }
 
 function stageList(order: SectionDoc): string[] {

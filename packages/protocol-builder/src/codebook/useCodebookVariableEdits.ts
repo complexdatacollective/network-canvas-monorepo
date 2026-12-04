@@ -1,5 +1,5 @@
 import { isEqual } from 'es-toolkit';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { defineMessages, formatMessageError } from '@codaco/app-i18n/messages';
 import type { IntlShape } from '@codaco/app-i18n/messages';
@@ -21,7 +21,11 @@ import {
   type CodebookSubject,
   type ProtocolBuilderProtocolContext,
 } from '../protocol-context.ts';
-import { useProtocolContext } from '../state/protocolContext.ts';
+import {
+  useProtocolContext,
+  useProtocolReading,
+} from '../state/protocolContext.ts';
+import type { SectionFill } from '../state/stagedCodebook.ts';
 import { useLatest } from '../state/useLatest.ts';
 import { codebookRefusalMessage } from './compoundFailureCopy.ts';
 import {
@@ -31,6 +35,7 @@ import {
   DuplicateVariableNameError,
   ExportColumnConflictError,
   InvalidCodebookDraftError,
+  ValidationContradictionError,
   MissingVariableError,
   sectionIdForCodebookSubject,
 } from './editing.ts';
@@ -102,6 +107,14 @@ export type SetVariableComponent = (
   variableId: string,
   component: string,
   authored?: ParametersToWrite,
+  /**
+   * The control is the attribute's default, which the editor writes on its
+   * own initiative where the attribute has no control (`'default'`), not one
+   * that the researcher chose: it is written only while the attribute has
+   * none, and a control that a collaborator gives the attribute meanwhile
+   * stands.
+   */
+  chosenBy?: 'researcher' | 'default',
 ) => Promise<SetVariableComponentOutcome>;
 
 const messages = defineMessages({
@@ -265,7 +278,10 @@ const refusalMessage = (
   if (error instanceof DuplicateVariableNameError) {
     return intl.formatMessage(messages.nameTaken);
   }
-  if (error instanceof ExportColumnConflictError) {
+  if (
+    error instanceof ExportColumnConflictError ||
+    error instanceof ValidationContradictionError
+  ) {
     return readRefusal(error.refusal, intl);
   }
   if (error instanceof MissingVariableError) {
@@ -429,7 +445,7 @@ export function useSetVariableComponent(
   const intl = useAppIntl();
 
   return useCallback(
-    async (variableId, component, authored) => {
+    async (variableId, component, authored, chosenBy = 'researcher') => {
       if (subject === undefined) {
         return {
           status: 'refused',
@@ -451,82 +467,96 @@ export function useSetVariableComponent(
       }
 
       let refusal: string | undefined;
-      const outcome = await write(subject, (authoritativeDocument) => {
-        const variables = authoritativeDocument.variables;
-        const current =
-          typeof variables === 'object' && variables !== null
-            ? Reflect.get(variables, variableId)
-            : undefined;
-        if (typeof current !== 'object' || current === null) {
-          refusal = intl.formatMessage(messages.missingVariable);
-          throw new MissingVariableError(variableId);
-        }
+      const outcome = await write(
+        subject,
+        (authoritativeDocument) => {
+          const variables = authoritativeDocument.variables;
+          const current =
+            typeof variables === 'object' && variables !== null
+              ? Reflect.get(variables, variableId)
+              : undefined;
+          if (typeof current !== 'object' || current === null) {
+            refusal = intl.formatMessage(messages.missingVariable);
+            throw new MissingVariableError(variableId);
+          }
+          // A default fills only an attribute that has no control.
+          if (
+            chosenBy === 'default' &&
+            Reflect.get(current, 'component') !== undefined
+          ) {
+            return authoritativeDocument;
+          }
 
-        // What a control shows, and what it is configured WITH, both go with it
-        // when it is replaced by one that cannot carry them. Two blocks, one
-        // rule, and both are the codebook refusing the variable rather than a
-        // stale setting left lying about — so a write that left either behind
-        // would be refused with it.
-        //
-        // `options`: `Boolean` names the two answers a participant chooses
-        // between, while `Toggle` is a switch whose variable schema has no
-        // `options` key at all.
-        //
-        // `parameters`: datetime is split into two variable schemas keyed on
-        // `component`, and each is a `strictObject` — a `DatePicker`'s
-        // `{type: 'year'}` is not a key a `RelativeDatePicker` may hold. So the
-        // block is re-shaped to what the NEW control takes, and dropped when
-        // nothing it takes was authored.
-        //
-        // Architect clears the same properties from the same fact, in
-        // `clearInapplicableCodebookProperties`.
-        const type = Reflect.get(current, 'type');
-        const nextShape = parameterShapeFor(type, component);
-        const parametersMoved =
-          nextShape !==
-          parameterShapeFor(type, Reflect.get(current, 'component'));
-        const parameters =
-          nextShape === null
-            ? undefined
-            : parametersForShape(
-                nextShape,
-                authored === undefined
-                  ? Reflect.get(current, 'parameters')
-                  : authored.parameters,
-              );
-        const parametersReplaced = parametersMoved || authored !== undefined;
+          // What a control shows, and what it is configured WITH, both go with it
+          // when it is replaced by one that cannot carry them. Two blocks, one
+          // rule, and both are the codebook refusing the variable rather than a
+          // stale setting left lying about — so a write that left either behind
+          // would be refused with it.
+          //
+          // `options`: `Boolean` names the two answers a participant chooses
+          // between, while `Toggle` is a switch whose variable schema has no
+          // `options` key at all.
+          //
+          // `parameters`: datetime is split into two variable schemas keyed on
+          // `component`, and each is a `strictObject` — a `DatePicker`'s
+          // `{type: 'year'}` is not a key a `RelativeDatePicker` may hold. So the
+          // block is re-shaped to what the NEW control takes, and dropped when
+          // nothing it takes was authored.
+          //
+          // Architect clears the same properties from the same fact, in
+          // `clearInapplicableCodebookProperties`.
+          const type = Reflect.get(current, 'type');
+          const nextShape = parameterShapeFor(type, component);
+          const parametersMoved =
+            nextShape !==
+            parameterShapeFor(type, Reflect.get(current, 'component'));
+          const parameters =
+            nextShape === null
+              ? undefined
+              : parametersForShape(
+                  nextShape,
+                  authored === undefined
+                    ? Reflect.get(current, 'parameters')
+                    : authored.parameters,
+                );
+          const parametersReplaced = parametersMoved || authored !== undefined;
 
-        try {
-          return documentWithUpdatedVariable({
-            subject,
-            authoritativeDocument,
-            variableId,
-            draft: {
-              component,
-              ...(parametersReplaced && parameters !== undefined
-                ? { parameters }
-                : {}),
-            },
-            replaceProperties: [
-              ...(optionsShapeFor(type, component) === null ? ['options'] : []),
-              ...(parametersReplaced ? ['parameters'] : []),
-            ],
-          });
-        } catch (error: unknown) {
-          refusal = refusalMessage(
-            error,
-            {
-              name: Reflect.get(current, 'name'),
-              type,
-              component,
-              authorsOptions: false,
-            },
-            intl.formatMessage(messages.refusedControlUnchanged),
-            intl,
-          );
-          throw error;
-        }
-      });
+          try {
+            return documentWithUpdatedVariable({
+              subject,
+              authoritativeDocument,
+              variableId,
+              draft: {
+                component,
+                ...(parametersReplaced && parameters !== undefined
+                  ? { parameters }
+                  : {}),
+              },
+              replaceProperties: [
+                ...(optionsShapeFor(type, component) === null
+                  ? ['options']
+                  : []),
+                ...(parametersReplaced ? ['parameters'] : []),
+              ],
+            });
+          } catch (error: unknown) {
+            refusal = refusalMessage(
+              error,
+              {
+                name: Reflect.get(current, 'name'),
+                type,
+                component,
+                authorsOptions: false,
+              },
+              intl.formatMessage(messages.refusedControlUnchanged),
+              intl,
+            );
+            throw error;
+          }
+        },
+        undefined,
+        chosenBy === 'default' ? [defaultControlFill(variableId)] : undefined,
+      );
 
       if (outcome.status === 'applied') return { status: 'written' };
       return {
@@ -537,6 +567,16 @@ export function useSetVariableComponent(
     [intl, protocolContext, subject, write],
   );
 }
+
+/**
+ * The default control that the editor writes for `variableId`, as a fill
+ * (`SectionFill`). A control that a collaborator gives the attribute before
+ * the stage is saved stands, with its own settings and answers, which the
+ * ones written for the default would not fit.
+ */
+export const defaultControlFill = (variableId: string): SectionFill => ({
+  path: ['variables', variableId, 'component'],
+});
 
 export type SetVariableOptions = (
   /**
@@ -761,18 +801,48 @@ export function useWhereTheAnswerLands(
  *
  * Memoised on the definition the protocol context holds, so it changes exactly
  * when the codebook does rather than on every render.
+ *
+ * `undefined` until the protocol has been read, for the participant as for a
+ * node or edge type: an absent participant section is an empty one only once
+ * the read has said it is absent (`codebookDocument`). Before then, an editor
+ * would open the participant as empty, and saving it would delete what the
+ * participant has.
  */
 export function useCodebookSectionDocument(
   subject: CodebookSubject | undefined,
 ): SectionDoc | undefined {
   const protocolContext = useProtocolContext();
+  const read = useProtocolReading().status === 'read';
   return useMemo(
     () =>
-      subject === undefined
+      subject === undefined || (subject.entity === 'ego' && !read)
         ? undefined
         : codebookDocument(protocolContext, subject),
-    [protocolContext, subject],
+    [protocolContext, subject, read],
   );
+}
+
+/**
+ * The section document a codebook editor opens against: the live one
+ * (`useCodebookSectionDocument`) while it exists, and otherwise the first one
+ * that the editor saw, kept for the case where the section goes. A
+ * collaborator deleting the type takes the document away under a researcher
+ * who is mid-edit; what they have on screen is still their own work, so it
+ * stays, and the save is refused for the reason it is actually refused.
+ *
+ * `undefined` until the protocol has been read, so an editor mounts with the
+ * stored section rather than with the empty one that a protocol still being
+ * read has.
+ */
+export function useOpenedCodebookSectionDocument(
+  subject: CodebookSubject | undefined,
+): SectionDoc | undefined {
+  const liveDocument = useCodebookSectionDocument(subject);
+  const [openedDocument, setOpenedDocument] = useState(liveDocument);
+  if (openedDocument === undefined && liveDocument !== undefined) {
+    setOpenedDocument(liveDocument);
+  }
+  return liveDocument ?? openedDocument;
 }
 
 /** Which control the cache currently says an attribute is collected with. */

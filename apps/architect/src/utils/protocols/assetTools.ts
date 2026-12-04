@@ -3,10 +3,12 @@
 import { get } from 'es-toolkit/compat';
 
 import {
+  dataFileKindOf,
   findCollidingAttributeNames,
   findRosterCharacterProblems,
   getVariableNamesFromNetwork,
   type Network,
+  readDataFileColumns,
   readRosterCsv,
   type RosterFormat,
   validateNames,
@@ -96,18 +98,34 @@ export const networkReader = withExtensionSwitch({
   json: readJsonNetwork,
 });
 
-export const getNetworkVariables = async (assetId: string) => {
+/**
+ * The columns of a network data file, in the order of the file, each with the
+ * type inferred from its values: the headings of a CSV file, or the attribute
+ * names of a JSON network's nodes in the order in which they first appear.
+ * Read with protocol-validation's `readDataFileColumns`, the reader that the
+ * 8→9 migration uses, so a stage maps the columns that the migration mapped.
+ *
+ * `null` for a file whose name says it is not a data file.
+ */
+export const getNetworkColumns = async (assetId: string) => {
   const asset = await getAssetById(assetId);
   if (!asset) {
     throw new MissingAssetDataError(assetId);
   }
 
-  const network = await networkReader(asset.name, assetId);
-
-  if (!network) {
+  const kind = dataFileKindOf(asset.name);
+  if (kind === undefined) {
     return null;
   }
-  return getVariableNamesFromNetwork(network);
+  const content =
+    typeof asset.data === 'string' ? asset.data : await asset.data.text();
+  return readDataFileColumns({ content, kind });
+};
+
+/** The headings of a network data file's columns, in the order of the file. */
+export const getNetworkVariables = async (assetId: string) => {
+  const columns = await getNetworkColumns(assetId);
+  return columns === null ? null : columns.map(({ heading }) => heading);
 };
 
 type ValidationResult = {
