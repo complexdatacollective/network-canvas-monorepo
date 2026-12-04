@@ -111,6 +111,16 @@ const NARROW = testId('narrow');
 /** From 5 to 14, at most Narrow, and different from Narrow. */
 const UNDER = testId('under');
 
+/** Unique, may only be 1, and must be the same as Twin of Sole. */
+const SOLE = testId('sole');
+/** No rules of its own. */
+const SOLE_TWIN = testId('sole-twin');
+
+/** Unique, from 5 to 14. */
+const SPREAD = testId('spread');
+/** May only be 5, and must be at least Spread. */
+const CAPPED = testId('capped');
+
 /** The same variables on edges, which need ids of their own. */
 const EDGE_A = testId('edge-a');
 const EDGE_B = testId('edge-b');
@@ -317,6 +327,29 @@ const variables = {
         errorMessage: en('Type only y'),
       },
       sameAs: XS,
+    },
+  },
+  [SOLE]: {
+    name: 'sole',
+    type: 'number',
+    component: 'Number',
+    validation: { unique: true, minValue: 1, maxValue: 1, sameAs: SOLE_TWIN },
+  },
+  [SOLE_TWIN]: { name: 'sole_twin', type: 'number', component: 'Number' },
+  [SPREAD]: {
+    name: 'spread',
+    type: 'number',
+    component: 'Number',
+    validation: { unique: true, minValue: 5, maxValue: 14 },
+  },
+  [CAPPED]: {
+    name: 'capped',
+    type: 'number',
+    component: 'Number',
+    validation: {
+      minValue: 5,
+      maxValue: 5,
+      greaterThanOrEqualToVariable: SPREAD,
     },
   },
   [NARROW]: {
@@ -1135,6 +1168,110 @@ describe('an answer drawn before a later stage asks a rule against it', () => {
         expect(node[UNDER]).toBe(5);
       }
     }
+  });
+});
+
+describe('a later stage steers the answers drawn now and never refuses them', () => {
+  it('when a logic block that never shows the later answer would leave none', () => {
+    // Twin of Sole is answered when each of two people is added. The Alter
+    // Form shows Sole, which is unique, may only be 1 and must be the same
+    // as Twin, only when Never is true, and no stage asks Never. Drawing the
+    // Twins to leave Sole a value would leave the second person none, but
+    // the form never asks Sole, so both people can answer Twin.
+    const stages = [
+      nameGenerator([field(NAME), field(SOLE_TWIN)], [NAME, SOLE_TWIN], 2),
+      alterForm(
+        'may-show-sole',
+        [whenTrue('node', NEVER, [field(SOLE, 'sole-')])],
+        [SOLE],
+        'sole-',
+      ),
+    ];
+    const nodes = generated(stages, nodesOf, 2);
+    for (const node of nodes) {
+      expect(node).not.toHaveProperty(SOLE);
+      expect(typeof node[SOLE_TWIN]).toBe('number');
+    }
+  });
+
+  it('and the later stage that asks the answer is the one refused', () => {
+    // The Alter Form asks Sole of both people, and only one person can
+    // answer 1. That is refused before anything is drawn, for Sole's own
+    // rules, and not when the Twins are drawn.
+    const stages = [
+      nameGenerator([field(NAME), field(SOLE_TWIN)], [NAME, SOLE_TWIN], 2),
+      alterForm('asks-sole', [field(SOLE, 'sole-')], [SOLE], 'sole-'),
+    ];
+    expectValid(stages);
+    for (const seed of SEEDS) {
+      let refusal: unknown;
+      try {
+        generateNetwork({
+          ...ENGLISH_FORMS,
+          codebook,
+          stages,
+          seed,
+          config: { nodeCount: { min: 2, max: 2 } },
+        });
+      } catch (error) {
+        refusal = error;
+      }
+      expect(refusal).toBeInstanceOf(SyntheticDataConstraintError);
+      const { conflicts } = refusal as SyntheticDataConstraintError;
+      expect(conflicts).toEqual([
+        expect.objectContaining({
+          variableIds: expect.arrayContaining([SOLE]),
+          reasonCode: 'insufficientUniqueValues',
+        }),
+      ]);
+    }
+  });
+
+  it('and the later stage is refused when the answers drawn now leave it no value', () => {
+    // Spread is answered when each of two people is added. The Alter Form
+    // asks Capped, which may only be 5 and must be at least Spread, so each
+    // Spread must be 5, and Spread is unique. The second person's Spread is
+    // drawn without Capped, and the Alter Form, which cannot change Spread,
+    // is refused for Capped. When a logic block that never shows Capped asks
+    // it instead, nothing is refused.
+    const asked = [
+      nameGenerator([field(NAME), field(SPREAD)], [NAME, SPREAD], 2),
+      alterForm('asks-capped', [field(CAPPED, 'capped-')], [CAPPED], 'capped-'),
+    ];
+    expectValid(asked);
+    for (const seed of SEEDS) {
+      let refusal: unknown;
+      try {
+        generateNetwork({
+          ...ENGLISH_FORMS,
+          codebook,
+          stages: asked,
+          seed,
+          config: { nodeCount: { min: 2, max: 2 } },
+        });
+      } catch (error) {
+        refusal = error;
+      }
+      expect(refusal).toBeInstanceOf(SyntheticDataConstraintError);
+      expect((refusal as SyntheticDataConstraintError).conflicts).toEqual([
+        expect.objectContaining({
+          variableIds: [CAPPED],
+          reasonCode: 'drawExhausted',
+        }),
+      ]);
+    }
+
+    const hidden = [
+      nameGenerator([field(NAME), field(SPREAD)], [NAME, SPREAD], 2),
+      alterForm(
+        'may-show-capped',
+        [whenTrue('node', NEVER, [field(CAPPED, 'capped-')])],
+        [CAPPED],
+        'capped-',
+      ),
+    ];
+    const nodes = generated(hidden, nodesOf, 2);
+    for (const node of nodes) expect(node).not.toHaveProperty(CAPPED);
   });
 });
 

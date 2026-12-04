@@ -111,15 +111,47 @@ export class UniqueRegistry {
     value: VariableValue,
     owner: string,
   ): void {
-    const slot = this.slot(scope, variableId);
     this.release(scope, variableId, owner);
-    const key = valueKey(value);
+    this.hold(this.slot(scope, variableId), owner, valueKey(value));
+  }
+
+  private hold(slot: string, owner: string, key: string): void {
     const held = this.held.get(slot) ?? new Map<string, string>();
     held.set(owner, key);
     this.held.set(slot, held);
     const counts = this.holders.get(slot) ?? new Map<string, number>();
     counts.set(key, (counts.get(key) ?? 0) + 1);
     this.holders.set(slot, counts);
+  }
+
+  /**
+   * Notes what `owner` holds in the slots of `variableIds` and where their
+   * sequences stand, and returns a function that puts them back: a draw that
+   * is abandoned gives back the values that it claimed, and the entity holds
+   * what it held before.
+   */
+  checkpoint(
+    scope: string,
+    variableIds: readonly string[],
+    owner: string,
+  ): () => void {
+    const before = variableIds.map((variableId) => {
+      const slot = this.slot(scope, variableId);
+      return {
+        variableId,
+        key: this.held.get(slot)?.get(owner),
+        sequence: this.sequences.get(slot),
+      };
+    });
+    return () => {
+      for (const { variableId, key, sequence } of before) {
+        const slot = this.slot(scope, variableId);
+        this.release(scope, variableId, owner);
+        if (key !== undefined) this.hold(slot, owner, key);
+        if (sequence === undefined) this.sequences.delete(slot);
+        else this.sequences.set(slot, sequence);
+      }
+    };
   }
 
   /**

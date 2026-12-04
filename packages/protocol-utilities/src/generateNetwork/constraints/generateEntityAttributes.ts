@@ -791,10 +791,16 @@ export function completionCheckFor(
  * may write on the entity (`ctx.writtenLater`) and that a rule ties to the
  * draw are drawn with it, by the rules that they declare, because the
  * interview checks those rules against the values drawn now when it asks
- * them: the values drawn now must leave them a value. Their values are
+ * them: the values drawn now should leave them a value. Their values are
  * claimed like the others, so the entities drawn after this one leave them
  * room too, and the later stage's draw replaces those claims
- * (`UniqueRegistry`), but they are not emitted.
+ * (`UniqueRegistry`), but they are not emitted. This is a preference, never
+ * a refusal: whether a later stage asks a variable can depend on answers that
+ * do not exist yet. Where no value meets the rules of the draw with the
+ * variables to come, the draw gives back the values that it claimed and draws
+ * the present variables alone, as if no stage came after it. A later stage
+ * that asks a variable that no value can then meet is refused when it draws
+ * that variable.
  *
  * `owner` names the entity (its node, edge or ego id), whose claims in the
  * `unique` slots its draws replace (`UniqueRegistry`). Without one, the draw
@@ -832,12 +838,47 @@ export function drawEntityAttributes(
   index: number,
   options?: EntityDrawOptions,
 ): { values: Record<string, VariableValue>; blank: ReadonlySet<string> } {
-  const existing = options?.existing;
-  const { entity, only, drawn } = presentDraw(
-    declared,
-    options,
-    ctx.writtenLater?.(scope),
+  const owner = options?.owner ?? newOwner();
+  const ahead = presentDraw(declared, options, ctx.writtenLater?.(scope));
+  if (!ahead.lookahead) {
+    return drawPresent(ahead, ctx, scope, index, options, owner);
+  }
+
+  // The variables to come steer the values drawn now, and never make the draw
+  // fail: whether a later stage asks them can depend on answers that do not
+  // exist yet. Where the draw with them finds no value, it gives back what it
+  // claimed, and the present variables are drawn alone.
+  const restore = ctx.uniqueRegistry.checkpoint(
+    scopeKey(scope),
+    uniqueMembers(declared, [...declared.keys()]),
+    owner,
   );
+  try {
+    return drawPresent(ahead, ctx, scope, index, options, owner);
+  } catch (error) {
+    if (!(error instanceof SyntheticDataConstraintError)) throw error;
+    restore();
+    return drawPresent(
+      presentDraw(declared, options, undefined),
+      ctx,
+      scope,
+      index,
+      options,
+      owner,
+    );
+  }
+}
+
+/** One draw of `drawEntityAttributes`, by the rules that `presentDraw` reads. */
+function drawPresent(
+  { entity, only, drawn }: PresentDraw,
+  ctx: GenerationContext,
+  scope: EntityScopeRef,
+  index: number,
+  options: EntityDrawOptions | undefined,
+  owner: string,
+): { values: Record<string, VariableValue>; blank: ReadonlySet<string> } {
+  const existing = options?.existing;
   const { order, membersOf, groupOf } = resolveGenerationOrder(entity);
   // A value that the entity holds for a variable being drawn again is about to
   // be replaced, so no rule reads it: a rule that compared it would bound the
@@ -900,7 +941,7 @@ export function drawEntityAttributes(
     drawn,
     emitted: only,
     existing,
-    owner: options?.owner ?? newOwner(),
+    owner,
     realisticNames: realisticNameVariables(ctx.codebook, scope, entity),
   };
   const solved = new Map<string, VariableValue>();
@@ -1006,13 +1047,11 @@ function presentDraw(
   declared: EntityConstraints,
   options: EntityDrawOptions | undefined,
   later: readonly ReadonlySet<string>[] | undefined,
-): {
-  entity: EntityConstraints;
-  only: ReadonlySet<string> | undefined;
-  drawn: ReadonlySet<string> | undefined;
-} {
+): PresentDraw {
   const only = options?.only;
-  if (only === undefined) return { entity: declared, only, drawn: only };
+  if (only === undefined) {
+    return { entity: declared, only, drawn: only, lookahead: false };
+  }
 
   const held = new Set<string>();
   for (const [id, value] of Object.entries(options?.existing ?? {})) {
@@ -1032,8 +1071,16 @@ function presentDraw(
     redrawn.size === 0 ? only : tiedVariables(entity, only, redrawn);
   const drawn =
     toCome.size === 0 ? emitted : tiedVariables(entity, emitted, toCome);
-  return { entity, only: emitted, drawn };
+  return { entity, only: emitted, drawn, lookahead: toCome.size > 0 };
 }
+
+type PresentDraw = Readonly<{
+  entity: EntityConstraints;
+  only: ReadonlySet<string> | undefined;
+  drawn: ReadonlySet<string> | undefined;
+  /** Whether the rules read any variable to come (`toCome`). */
+  lookahead: boolean;
+}>;
 
 /**
  * Component analysis memoised by the entity-type descriptor it derives from.
@@ -1430,6 +1477,23 @@ function drawGroup(
   // A value the component solve already chose, against the values that other
   // entities hold, so claiming is all that is left to do.
   if (solved !== undefined && solved !== null) return claim(solved);
+
+  // A value that the entity holds and the draw does not change is an answer
+  // that the participant cannot change on this form. Where the comparisons
+  // with those values leave the group nothing inside its own bounds, no value
+  // can be submitted: a value drawn without the stages to come can leave a
+  // later stage that asks the group no value (`drawEntityAttributes`), and
+  // that later stage is the one refused.
+  if (drawn !== undefined) {
+    const held: Record<string, VariableValue> = {};
+    for (const [id, value] of Object.entries(resolved)) {
+      if (!drawn.has(id)) held[id] = value;
+    }
+    const unchanged = plan.propagated.get(group) ?? variable;
+    if (applyComparatorBounds(unchanged, group, plan, held).crossed) {
+      throw exhausted();
+    }
+  }
 
   const forbidden = forbiddenKeys(group, plan, resolved);
 
