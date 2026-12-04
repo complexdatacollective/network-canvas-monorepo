@@ -409,7 +409,7 @@ function arabicInterview() {
             .click();
           await expect(
             page.getByTestId('narrative-pedigree-condition'),
-          ).toHaveText('السكري');
+          ).toHaveAccessibleName('السكري');
         },
       },
     ],

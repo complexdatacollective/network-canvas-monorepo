@@ -151,7 +151,7 @@ const conditionKey = (page: Page) =>
 async function chooseCondition(page: Page, name: string) {
   await conditionPicker(page).click();
   await page.getByRole('menuitemradio', { name, exact: true }).click();
-  await expect(conditionPicker(page)).toHaveText(name);
+  await expect(conditionPicker(page)).toHaveAccessibleName(name);
 }
 
 // A researcher's own wording for the key, its tools and the snapshot heading,
@@ -341,7 +341,9 @@ export const narrativePedigreeScenarios: InterfaceScenarios = {
       },
       run: async ({ page }) => {
         // No condition is shown until one is chosen, so there is no key.
-        await expect(conditionPicker(page)).toHaveText(SELECT_CONDITION);
+        await expect(conditionPicker(page)).toHaveAccessibleName(
+          SELECT_CONDITION,
+        );
         await expect(conditionKey(page)).toHaveCount(0);
         await expect(
           page.getByRole('region', { name: 'Your family' }),
@@ -391,7 +393,9 @@ export const narrativePedigreeScenarios: InterfaceScenarios = {
         ).toHaveCount(0);
         await expect(page.locator('[data-dimmed="true"]')).toHaveCount(0);
 
-        await expect(conditionPicker(page)).toHaveText(SELECT_CONDITION);
+        await expect(conditionPicker(page)).toHaveAccessibleName(
+          SELECT_CONDITION,
+        );
         await chooseCondition(page, "Huntington's Disease");
         await expect(
           page.locator('[data-node-id="grandparent"] [data-notation-status]'),
@@ -508,7 +512,7 @@ export const narrativePedigreeScenarios: InterfaceScenarios = {
         );
         await expect(
           page
-            .getByRole('toolbar', { name: 'Interview controls' })
+            .getByRole('toolbar', { name: 'Pedigree tools' })
             .getByRole('button', { name: 'Clear focus' }),
         ).toBeVisible();
       },
@@ -1116,7 +1120,7 @@ export const narrativePedigreeScenarios: InterfaceScenarios = {
 
         // The condition picker offers every condition in the stage's own
         // words, not the words Network Canvas supplies.
-        await expect(conditionPicker(page)).toHaveText(
+        await expect(conditionPicker(page)).toHaveAccessibleName(
           SELECT_CONDITION_WORDING,
         );
         await expect(

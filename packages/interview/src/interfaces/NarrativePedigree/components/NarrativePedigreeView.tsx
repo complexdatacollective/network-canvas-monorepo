@@ -32,7 +32,6 @@ import {
 } from '../../../components/StageChrome';
 import { useDynamicValueSources } from '../../../dynamicValues/DynamicValueScope';
 import { useCustomShapeSvgs } from '../../../hooks/useCustomShapeSvgs';
-import useMediaQuery from '../../../hooks/useMediaQuery';
 import { useNodeMeasurement } from '../../../hooks/useNodeMeasurement';
 import { useStageSelector } from '../../../hooks/useStageSelector';
 import {
@@ -633,17 +632,15 @@ export default function NarrativePedigreeView({
   }, [keyShown, showWholeFamily]);
 
   const toolbarZone = useStageToolbarZone();
-  const portrait = useMediaQuery('(orientation: portrait)');
   // The toolbar's labels run a step smaller than a large toolbar's own text.
-  const conditionControl = (side: 'top' | 'bottom') => (
+  const { metadata: interviewLocale } = useProtocolLocale();
+  const conditionControl = (
     <ConditionControl
       key="condition"
-      className="text-base"
       lang={interviewLocale.locale}
       words={conditionControlWords}
       diseases={diseases}
       selectedDiseaseId={selectedDiseaseId}
-      side={side}
       onSelect={(id) => {
         setSelectedDiseaseId(id);
         // Focusing requires a single shown condition; clear it on return to
@@ -654,7 +651,6 @@ export default function NarrativePedigreeView({
       }}
     />
   );
-  const { metadata: interviewLocale } = useProtocolLocale();
 
   const zoomToolbar = (
     // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- delegated: + and − zoom while focus is on any of the toolbar's own buttons.
@@ -898,38 +894,37 @@ export default function NarrativePedigreeView({
         )}
       </div>
 
-      {/* The navigation's own labels are in English, so the segments that
-          the stage adds to it are marked with the interview's language. */}
-      <StageChrome zone="cluster">
-        {diseases.length > 0 && !portrait && conditionControl('top')}
-        {focalId !== null && (
+      {/* The stage's own tools are in a vertical toolbar against the start
+          edge, as on the Family Pedigree, in every orientation. Its labels
+          are in the interview's language. */}
+      <div className="pointer-events-none absolute inset-s-4 top-1/2 z-20 -translate-y-1/2 *:pointer-events-auto">
+        <SegmentedToolbar
+          aria-label="Pedigree tools"
+          lang="en"
+          orientation="vertical"
+          size="lg"
+        >
+          {diseases.length > 0 && conditionControl}
+          {focalId !== null && (
+            <ToolbarIconButton
+              key="clear-focus"
+              lang={interviewLocale.locale}
+              aria-label={clearFocusText}
+              icon={<RotateCcw />}
+              onClick={() => setFocalId(null)}
+            />
+          )}
           <ToolbarIconButton
-            key="clear-focus"
+            key="snapshot"
             lang={interviewLocale.locale}
-            aria-label={clearFocusText}
-            icon={<RotateCcw />}
-            onClick={() => setFocalId(null)}
+            aria-label={saveSnapshotText}
+            icon={<Camera />}
+            onClick={() => setIsCapturing(true)}
+            data-testid="narrative-pedigree-snapshot"
           />
-        )}
-        <ToolbarIconButton
-          key="snapshot"
-          lang={interviewLocale.locale}
-          aria-label={saveSnapshotText}
-          icon={<Camera />}
-          onClick={() => setIsCapturing(true)}
-          data-testid="narrative-pedigree-snapshot"
-        />
-      </StageChrome>
+        </SegmentedToolbar>
+      </div>
       <StageChrome zone={toolbarZone}>{zoomToolbar}</StageChrome>
-      {/* In portrait the cluster has no room for the condition, so it is at
-          the top centre. */}
-      {diseases.length > 0 && portrait && (
-        <div className="pointer-events-none absolute inset-x-20 top-[calc(--spacing(4)+env(safe-area-inset-top))] z-30 flex justify-center *:pointer-events-auto">
-          <SegmentedToolbar aria-label="Condition" lang="en" size="md">
-            {conditionControl('bottom')}
-          </SegmentedToolbar>
-        </div>
-      )}
 
       {selectedDisease ? (
         <ResizableFlexPanel

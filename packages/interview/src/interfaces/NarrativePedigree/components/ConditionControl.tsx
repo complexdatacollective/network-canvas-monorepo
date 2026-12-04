@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { Dna } from 'lucide-react';
 import type { Ref } from 'react';
 
 import {
@@ -9,7 +9,7 @@ import {
 } from '@codaco/fresco-ui/DropdownMenu';
 import {
   defineToolbarChild,
-  ToolbarButton,
+  ToolbarIconButton,
   ToolbarMenu,
 } from '@codaco/fresco-ui/SegmentedToolbar';
 
@@ -29,14 +29,10 @@ type ConditionControlProps = {
   diseases: Disease[];
   selectedDiseaseId: string | null;
   onSelect: (id: string | null) => void;
-  /** Classes for the toolbar button. */
-  className?: string;
-  /** The language of the button's text, when it differs from its toolbar's. */
+  /** The language of the button's name, when it differs from its toolbar's. */
   lang?: string;
   /** Forwarded to the toolbar button. */
   ref?: Ref<HTMLButtonElement>;
-  /** Where the menu opens: above the button, or below it at the top. */
-  side?: 'top' | 'bottom';
 };
 
 // Radio values: the choice of no condition, and each condition by its id
@@ -55,21 +51,18 @@ function ColourDot({ color }: { color: string }) {
 }
 
 /**
- * The condition the pedigree shows, in the navigation cluster, or at the top
- * centre in portrait, where the cluster has no room for it. Its button
- * shows the chosen condition beside its colour; it opens a menu of every
- * condition as radio items, and choosing one applies at once and closes the
- * menu.
+ * The condition the pedigree shows, in the stage's vertical toolbar. Its
+ * button takes the chosen condition's colour and is named after it, in its
+ * tooltip too; it opens a menu of every condition as radio items beside the
+ * toolbar, and choosing one applies at once and closes the menu.
  */
 function ConditionControl({
   words,
   diseases,
   selectedDiseaseId,
   onSelect,
-  className,
   lang,
   ref,
-  side = 'top',
 }: ConditionControlProps) {
   const selected =
     selectedDiseaseId === null
@@ -80,28 +73,16 @@ function ConditionControl({
     <ToolbarMenu
       ref={ref}
       trigger={
-        <ToolbarButton
+        <ToolbarIconButton
           data-testid="narrative-pedigree-condition"
-          className={className}
           lang={lang}
-        >
-          <span className="flex min-w-0 items-center gap-2">
-            {selected && <ColourDot color={selected.color} />}
-            {/* A long name is cut short with an ellipsis, so the toolbar
-                keeps its width; the menu shows every name in full. */}
-            <span className="max-w-48 min-w-0 truncate">
-              {selected?.label ?? words.selectCondition}
-            </span>
-            {side === 'top' ? (
-              <ChevronUp aria-hidden className="size-4 shrink-0" />
-            ) : (
-              <ChevronDown aria-hidden className="size-4 shrink-0" />
-            )}
-          </span>
-        </ToolbarButton>
+          aria-label={selected?.label ?? words.selectCondition}
+          icon={<Dna />}
+          className={selected ? 'text-white' : undefined}
+          style={selected ? { backgroundColor: selected.color } : undefined}
+        />
       }
       contentProps={{
-        side,
         // A long list scrolls within the space beside the toolbar.
         className:
           'flex max-h-(--available-height) max-w-[calc(100vw-2rem)] flex-col',

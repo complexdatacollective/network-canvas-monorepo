@@ -698,7 +698,7 @@ describe('NarrativePedigreeView — node mode selection', () => {
     ).toHaveAccessibleDescription('Condition <b>A</b>: Affected');
     expect(
       screen.getByTestId('narrative-pedigree-condition'),
-    ).toHaveTextContent('Condition <b>A</b>');
+    ).toHaveAccessibleName('Condition <b>A</b>');
     expect(
       screen.getByRole('button', { name: 'Quitar el foco' }),
     ).toBeInTheDocument();
@@ -788,11 +788,7 @@ describe('NarrativePedigreeView — condition colours', () => {
     });
 
     await userEvent.click(conditionOption);
-    expect(
-      screen
-        .getByTestId('narrative-pedigree-condition')
-        .querySelector('span[aria-hidden][style]'),
-    ).toHaveStyle({
+    expect(screen.getByTestId('narrative-pedigree-condition')).toHaveStyle({
       backgroundColor: 'var(--node-3)',
     });
     await waitFor(() =>
