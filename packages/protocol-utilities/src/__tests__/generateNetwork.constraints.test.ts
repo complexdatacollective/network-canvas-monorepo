@@ -1191,10 +1191,15 @@ describe('a strict date comparison at the end of the calendar', () => {
     });
   }
 
-  /** A stage pinning `since` to the last date the picker offers. */
+  /**
+   * A stage pinning `since` to the last date the picker offers, whose form
+   * asks `until`: a variable that no stage asks is absent, and no rule applies
+   * to it.
+   */
   const pinningStage = {
     id: 'stage-1',
     type: 'NameGenerator',
+    form: { fields: [{ id: 'field-until', variable: 'until', prompt: 'U' }] },
     minNodesNotice: {
       en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
     },
@@ -1519,7 +1524,7 @@ describe('cross-variable rules across a seed sweep', () => {
   it('solves the rest of a component around a prompt-fixed attribute', () => {
     // additionalAttributes fixes `flag` before anything is drawn, so the
     // solve must treat it as assigned — `twin differentFrom flag` leaves
-    // exactly one boolean for every node.
+    // exactly one boolean for every node. The form asks `twin`.
     const codebook = personCodebook({
       flag: { name: 'Flag', type: 'boolean' },
       twin: {
@@ -1531,6 +1536,7 @@ describe('cross-variable rules across a seed sweep', () => {
     const stage = {
       id: 'stage-1',
       type: 'NameGenerator',
+      form: { fields: [{ id: 'field-twin', variable: 'twin', prompt: 'T' }] },
       minNodesNotice: {
         en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
       },
@@ -1640,11 +1646,18 @@ describe('cross-variable rules across a seed sweep', () => {
  * broken on exactly the seeds where the draw disagreed with what arrives.
  */
 describe('rules spanning a fixed and a drawn attribute', () => {
-  /** A name generator whose prompt pins `a` to false on every node it makes. */
+  /**
+   * A name generator whose prompt pins `a` to false on every node it makes.
+   * One that fabricates people asks `b` in its form: a variable that no stage
+   * asks is absent, and no rule applies to it.
+   */
   function pinningStage(fabricates: boolean): Stage {
     return {
       id: 'stage-1',
       type: fabricates ? 'NameGenerator' : 'NameGeneratorRoster',
+      ...(fabricates
+        ? { form: { fields: [{ id: 'field-b', variable: 'b', prompt: 'B' }] } }
+        : {}),
       label: 'Name generator',
       subject: { entity: 'node', type: 'person' },
       prompts: [
@@ -2975,10 +2988,25 @@ describe('a fixed value its own rules reject', () => {
  */
 describe('a unique value a prompt fixes', () => {
   /** A name generator pinning `flagged` on every person it creates. */
-  function fixingStage(nodes: number, id = 'stage-fix'): Stage {
+  function fixingStage(
+    nodes: number,
+    id = 'stage-fix',
+    asked: string[] = [],
+  ): Stage {
     return {
       id,
       type: 'NameGenerator',
+      ...(asked.length === 0
+        ? {}
+        : {
+            form: {
+              fields: asked.map((variable) => ({
+                id: `field-${variable}`,
+                variable,
+                prompt: variable,
+              })),
+            },
+          }),
       label: 'Name generator',
       subject: { entity: 'node', type: 'person' },
       prompts: [
@@ -3069,7 +3097,8 @@ describe('a unique value a prompt fixes', () => {
 
   it('refuses it on a variable held equal to a unique one', () => {
     // `flagged` is not itself unique; it shares a value with one that is, so
-    // fixing it spends the group's value just as fixing `token` would.
+    // fixing it spends the group's value just as fixing `token` would, where
+    // the stage asks `token`.
     const build = () =>
       generateNetwork({
         ...ENGLISH_FORMS,
@@ -3086,7 +3115,7 @@ describe('a unique value a prompt fixes', () => {
             validation: { sameAs: 'token' },
           },
         }),
-        stages: [fixingStage(2)],
+        stages: [fixingStage(2, 'stage-fix', ['token'])],
       });
 
     expect(build).toThrow(SyntheticDataConstraintError);

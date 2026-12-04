@@ -25,8 +25,13 @@ import {
 } from './generateNetwork/constraints/composerRenderings.ts';
 import { SyntheticDataConstraintError } from './generateNetwork/constraints/error.ts';
 import { analyseFeasibility } from './generateNetwork/constraints/feasibility.ts';
+import { checkedConstraints } from './generateNetwork/constraints/presence.ts';
 import { reachableStagesForFeasibility } from './generateNetwork/constraints/reachableStages.ts';
-import { edgeVariablesAskedWhenShown } from './generateNetwork/constraints/stageWrites.ts';
+import {
+  edgeVariablesAskedWhenShown,
+  nodeWriteLineages,
+  writtenAfter,
+} from './generateNetwork/constraints/stageWrites.ts';
 import type { EntityConstraints } from './generateNetwork/constraints/types.ts';
 import { UniqueRegistry } from './generateNetwork/constraints/uniqueRegistry.ts';
 import { isContentStage } from './generateNetwork/contentStages.ts';
@@ -207,6 +212,15 @@ export function generateNetwork(
       ]),
     );
 
+  const nodeConstraints = constraintsByType(renderedCodebook.node);
+  // What the reachable stages write on the nodes that each one creates, as
+  // feasibility reads it, so both hold a value that a node is given in the
+  // same `unique` slots (`uniqueSlotsHeldEqual`).
+  const lineages = nodeWriteLineages(feasibilityStages);
+  // The stage that is running, which says what a later stage may write.
+  let running = 0;
+  const later = writtenAfter(stages, new Set(feasibilityStages));
+
   // The rendered codebook throughout, so no reader can pick up a control the
   // interview will not use. Ego is untouched by it: a composer's subject is
   // always a node, and its edge forms name edge types.
@@ -225,9 +239,16 @@ export function generateNetwork(
         renderedCodebook.ego?.variables,
         resolvedConfig.today,
       ),
-      node: constraintsByType(renderedCodebook.node),
+      node: nodeConstraints,
       edge: constraintsByType(renderedCodebook.edge),
     },
+    checkedNodeConstraints: new Map(
+      [...nodeConstraints].map(([type, constraints]) => [
+        type,
+        checkedConstraints(constraints, lineages.get(type) ?? []),
+      ]),
+    ),
+    writtenLater: (ref) => later(ref, running),
     // From the stages that feasibility read, so the edges' draw and the
     // feasibility count agree about which variables a new edge is given. A
     // stage that feasibility left out is one that no route reaches.
@@ -270,6 +291,7 @@ export function generateNetwork(
 
   for (let i = 0; i < stages.length; i++) {
     const stage = stages[i]!;
+    running = i;
     // Captured before the switch narrows `stage`, so the exhaustive-default
     // branch can still name an unsupported runtime type.
     const stageType = stage.type;
@@ -385,6 +407,9 @@ export function generateNetwork(
 
     releaseExternalRosterValues(ctx, stage);
   }
+
+  // No stage runs after the last one.
+  running = stages.length;
 
   // Applied as a post-pass: node creation populates every codebook variable, and
   // later stages may rewrite the same variable, so values must be cleared after

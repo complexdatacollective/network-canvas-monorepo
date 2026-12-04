@@ -249,9 +249,10 @@ describe('a unique variable a binning stage and a form both write', () => {
   });
 
   // A `sameAs` sibling the bin did not write still carries the value the
-  // registry issued, so the claim is the node's and stays put — releasing it
-  // would offer somebody else a value this node is still holding.
-  it('keeps the claim a sameAs sibling still carries', () => {
+  // registry issued. `unique` is band's own rule, so the value was claimed in
+  // band's slot alone, and the sibling holds no claim on it: the bin's write
+  // gives it back, and band's values stay distinct whatever the sibling holds.
+  it('keeps band unique when a sameAs sibling still carries its old value', () => {
     const echoed: Shape = { ...SWEPT, echoed: true };
     const failures: string[] = [];
 
@@ -267,11 +268,11 @@ describe('a unique variable a binning stage and a form both write', () => {
         codebook,
         stages,
       });
-      const echoes: VariableValue[] = network.nodes.map((node) =>
-        requiredAttribute(node[entityAttributesProperty], 'bandEcho'),
+      const bands: VariableValue[] = network.nodes.map((node) =>
+        requiredAttribute(node[entityAttributesProperty], 'band'),
       );
-      if (new Set(echoes.map(valueKey)).size !== echoes.length) {
-        failures.push(`seed ${seed}: echoes ${JSON.stringify(echoes)}`);
+      if (new Set(bands.map(valueKey)).size !== bands.length) {
+        failures.push(`seed ${seed}: bands ${JSON.stringify(bands)}`);
       }
     }
 

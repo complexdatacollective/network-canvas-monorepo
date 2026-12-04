@@ -278,12 +278,17 @@ type FormAnswering = AnswerClaims &
     /**
      * Draws the answers to the fields of `variables` into `attributes`, with
      * the rules that compare them with another variable reading `answers`
-     * (`readableAnswers`).
+     * (`readableAnswers`). `shown` are the variables of the fields that the
+     * form shows and has answered: the interview checks their rules with the
+     * drawn ones when the form is submitted, and the participant can change
+     * them (`generateEntityAttributes`). Returns the answers that the draw
+     * leaves blank, whose values the form gives back and removes.
      */
     draw: (
       variables: ReadonlySet<string>,
       answers: Readonly<Record<string, VariableValue>>,
-    ) => void;
+      shown: ReadonlySet<string>,
+    ) => ReadonlySet<string>;
     /**
      * Removes the answers to `variables` from `attributes`. Their unique
      * values have been given back already (`release`).
@@ -315,20 +320,19 @@ const clearedAnswers = (
 };
 
 /**
- * The values that a rule of a shown field compares with while a form shows
- * `shown`: every value of the entity except the answers that the form clears
- * (`clearedAnswers`). While a form is on screen, the interview reads no
+ * The values that a draw reads: every value of the entity except the
+ * answers in `unread`. While a form is on screen, the interview reads no
  * answer for a field that the form asks but hides, whatever is stored, so a
  * rule that compares with that field passes (`getComparisonValue` in
  * `@codaco/fresco-ui`).
  */
 const readableAnswers = (
   attributes: Readonly<Record<string, VariableValue>>,
-  cleared: ReadonlySet<string>,
+  unread: ReadonlySet<string>,
 ): Readonly<Record<string, VariableValue>> => {
-  if (cleared.size === 0) return attributes;
+  if (unread.size === 0) return attributes;
   const readable = { ...attributes };
-  for (const variable of cleared) delete readable[variable];
+  for (const variable of unread) delete readable[variable];
   return readable;
 };
 
@@ -349,10 +353,13 @@ const readableAnswers = (
  * things:
  *
  * - the draw is judged only by the other answers and the values that the
- *   form does not ask (`readableAnswers`);
+ *   form does not ask (`readableAnswers`): an answer that the form hides is
+ *   absent, so none of its rules apply to the draw, not even through a
+ *   `sameAs` rule (`presentConstraints`). So is the stored answer to a field
+ *   that the form shows and has not answered yet: the participant can still
+ *   change it, and it is drawn when its turn comes;
  * - the unique value of each answer that the form now hides is given back
- *   (`release`), unless a value that the entity keeps still holds it, so a
- *   field that the form shows can be issued it;
+ *   (`release`), so a field that the form shows can be issued it;
  * - when the form is submitted, the answers that it hides are removed
  *   (`discard`).
  *
@@ -360,12 +367,14 @@ const readableAnswers = (
  * was hidden were not judged against it, so the form may now fail the rules
  * that compare them with it. A participant changes an answer to fix that,
  * and the generator draws the answer that is shown again once more, against
- * every answer that the form now shows. An answer whose field has not been
- * answered on this form yet is drawn when its turn comes. Either draw claims
- * the value that it takes, so the value that was given back is not claimed
- * again. Each answer is drawn again at most once, so a form whose logic
- * keeps hiding and showing the same field still ends: after that, an answer
- * that is shown again keeps its value, which is claimed again (`reclaim`).
+ * every answer that the form now shows; an answer that a `sameAs` rule joins
+ * to it is drawn again with it (`generateEntityAttributes`). An answer whose
+ * field has not been answered on this form yet is drawn when its turn comes.
+ * Either draw claims the value that it takes, so the value that was given
+ * back is not claimed again. Each answer is drawn again at most once, so a
+ * form whose logic keeps hiding and showing the same field still ends: after
+ * that, an answer that is shown again keeps its value, which is claimed again
+ * (`reclaim`).
  */
 export function answerForm(
   {
@@ -394,13 +403,11 @@ export function answerForm(
   const drawnAgain = new Set<string>();
   /**
    * The answers that the form hides while it shows `shown`, with the
-   * registry's claims brought in line with them, and the values that a rule
-   * of a shown field compares with. A field whose answer is shown again is
-   * marked as not answered, so it is drawn again.
+   * registry's claims brought in line with them. A field whose answer is
+   * shown again is marked as not answered, so it is drawn again.
    */
   const hideAnswers = (shown: readonly string[]) => {
     const cleared = clearedAnswers(reading, attributes, shown, kept);
-    const readable = readableAnswers(attributes, cleared);
     const keptAgain = new Set<string>();
     for (const variable of hidden) {
       if (cleared.has(variable)) continue;
@@ -416,37 +423,66 @@ export function answerForm(
     }
     if (keptAgain.size > 0) reclaim(keptAgain);
     const newlyHidden = new Set([...cleared].filter((v) => !hidden.has(v)));
-    if (newlyHidden.size > 0) release(newlyHidden, readable);
+    if (newlyHidden.size > 0) release(newlyHidden);
     hidden = cleared;
-    return { cleared, readable };
+    return { cleared, showing: shown };
   };
 
   const drawFields = (
     fieldIds: readonly string[],
-    readable: Readonly<Record<string, VariableValue>>,
+    { cleared, showing }: ReturnType<typeof hideAnswers>,
   ) => {
+    // The answers that the form shows when these are drawn: every field
+    // answered so far whose answer it does not hide.
+    const shown = new Set<string>();
+    for (const fieldId of answered) {
+      const variable = reading.fieldVariables.get(fieldId);
+      if (variable !== undefined && !cleared.has(variable)) shown.add(variable);
+    }
     const variables = new Set<string>();
     for (const fieldId of fieldIds) {
       answered.add(fieldId);
       const variable = reading.fieldVariables.get(fieldId);
       if (variable !== undefined) variables.add(variable);
     }
-    if (variables.size > 0) draw(variables, readable);
+    for (const variable of variables) shown.delete(variable);
+    // The answers that the draw does not read: those that the form hides,
+    // and those of the fields that it shows but has not answered yet, which
+    // the participant can still change. Each of those is drawn when its turn
+    // comes, with the answers that a rule ties to it.
+    const unread = new Set(cleared);
+    for (const fieldId of showing) {
+      if (answered.has(fieldId)) continue;
+      const variable = reading.fieldVariables.get(fieldId);
+      if (
+        variable !== undefined &&
+        !kept.has(variable) &&
+        !shown.has(variable) &&
+        !variables.has(variable)
+      ) {
+        unread.add(variable);
+      }
+    }
+    if (variables.size === 0) return;
+    const blank = draw(variables, readableAnswers(attributes, unread), shown);
+    if (blank.size > 0) {
+      release(blank);
+      discard(blank);
+    }
   };
 
   const always = [...reading.fieldVariables.keys()].filter(
     (fieldId) => places.get(fieldId) === '',
   );
   if (alwaysAnswered) for (const fieldId of always) answered.add(fieldId);
-  else if (always.length > 0) {
-    drawFields(always, hideAnswers(shownNow()).readable);
-  }
+  else if (always.length > 0) drawFields(always, hideAnswers(shownNow()));
 
   // Each round draws at least one field, and a field is drawn again at most
   // once, so the rounds end.
   for (;;) {
     const showing = shownNow();
-    const { cleared, readable } = hideAnswers(showing);
+    const hiding = hideAnswers(showing);
+    const { cleared } = hiding;
     const shown = showing.filter(
       (fieldId) =>
         reading.fieldVariables.has(fieldId) && !answered.has(fieldId),
@@ -459,7 +495,7 @@ export function answerForm(
     const place = places.get(next);
     drawFields(
       shown.filter((fieldId) => places.get(fieldId) === place),
-      readable,
+      hiding,
     );
   }
 }

@@ -16,7 +16,7 @@ import {
   type VariableValue,
 } from '@codaco/shared-consts';
 
-import { generateAttributesForEntity } from './attributes.ts';
+import { drawAnswers, generateAttributesForEntity } from './attributes.ts';
 import type { EntityScopeRef } from './constraints/generateEntityAttributes.ts';
 import { withRuleTiedVariables } from './constraints/stageWrites.ts';
 import { valueKey } from './constraints/uniqueRegistry.ts';
@@ -27,13 +27,12 @@ import type {
 } from './context.ts';
 import { createEdgesForPairs } from './edges.ts';
 import { getStageFilteredEdges, getStageFilteredNodes } from './filtering.ts';
-import { answerForm, askedFieldsOf, readForm } from './formAnswers.ts';
+import { answerForm, readForm } from './formAnswers.ts';
 import { createNodesForStage, type RosterDraw } from './nodes.ts';
 import { getSubjectType } from './subject.ts';
 import {
-  type AnswerClaims,
   answerClaims,
-  releaseUnlessHeld,
+  release,
   type UniqueSlot,
   uniqueSlotFor,
 } from './uniqueClaims.ts';
@@ -66,24 +65,25 @@ export function handleNameGenerators(
     reading === undefined || nodeType === undefined
       ? undefined
       : (
+          owner: string,
           attributes: Record<string, VariableValue>,
           fixed: Readonly<Record<string, VariableValue>>,
           earlier: readonly NcNode[],
           draw: (
             variables: ReadonlySet<string>,
             answers: Readonly<Record<string, VariableValue>>,
-          ) => void,
+            shown: ReadonlySet<string>,
+          ) => ReadonlySet<string>,
         ) => {
           // The network as the interview has it while the node is added: with
           // the nodes added before it, on this stage too, and not the node.
           const network = networkOf([...draft.nodes, ...earlier]);
-          const { whenShown } = askedFieldsOf(reading);
-          const variables = ctx.codebook.node?.[nodeType]?.variables;
           answerForm(
             {
               ...answerClaims(
                 ctx,
                 { entity: 'node', type: nodeType },
+                owner,
                 attributes,
               ),
               reading,
@@ -104,25 +104,9 @@ export function handleNameGenerators(
               // The interview gives the person the prompt's attributes with
               // the form's answers, whatever the form shows.
               kept: new Set(Object.keys(fixed)),
-              // With the variables that rules tie to the fields and that the
-              // node does not hold yet, as on creation, but no field of
-              // another logic block. A field's answer that the node holds is
-              // one that the form showed again, and is drawn again.
-              draw: (fields, answers) =>
-                draw(
-                  new Set(
-                    [
-                      ...withRuleTiedVariables(
-                        variables,
-                        fields,
-                        new Set([...whenShown].filter((v) => !fields.has(v))),
-                      ),
-                    ].filter(
-                      (v) => fields.has(v) || !Object.hasOwn(attributes, v),
-                    ),
-                  ),
-                  answers,
-                ),
+              // A field's answer that the node holds is one that the form
+              // showed again, and is drawn again.
+              draw,
               discard: (hidden) => removeAnswers(attributes, hidden),
             },
             { alwaysAnswered: true },
@@ -220,21 +204,25 @@ export function handleSociogram(
         }
 
         // A highlight is a write onto an existing node. When its variable is
-        // tied to another value, or is unique across nodes, redraw the whole
-        // connected component so both the finished attributes and the unique
-        // registry continue to describe the same valid assignment.
+        // tied to another value, or is unique across nodes, it is drawn
+        // against the values that the node holds, so both the finished
+        // attributes and the unique registry continue to describe the same
+        // valid assignment. The stage writes no other variable: one that a
+        // rule ties to the highlight and the node does not hold is absent,
+        // and its rules do not apply (`presentConstraints`).
         Object.assign(
           node[entityAttributesProperty],
-          generateAttributesForEntity(ctx, scope, nodeIndex, {
-            existing: existingForRegeneration(
-              node,
-              node[entityAttributesProperty],
-              connected,
-            ),
-            only: connected,
-          }),
+          generateAttributesForEntity(
+            ctx,
+            scope,
+            nodeIndex,
+            node[entityPrimaryKeyProperty],
+            {
+              existing: node[entityAttributesProperty],
+              only: new Set([highlightVariable]),
+            },
+          ),
         );
-        clearOutOfBandWrites(node, connected);
       }
     }
   }
@@ -344,16 +332,18 @@ export function handleTieStrengthCensus(
       // pair that already has an edge dispatches `updateEdge` with just
       // `{ [edgeVariable]: value }`, and the reducer merges it into whatever
       // the edge already held. Regeneration goes through the draw machinery,
-      // which releases the value it is replacing before drawing another.
+      // whose claim replaces the edge's claim on the value it held.
       const answered = [...created, ...reused];
       for (let edgeIdx = 0; edgeIdx < answered.length; edgeIdx++) {
-        const attrs = answered[edgeIdx]!.edge[entityAttributesProperty];
+        const { edge } = answered[edgeIdx]!;
+        const attrs = edge[entityAttributesProperty];
         Object.assign(
           attrs,
           generateAttributesForEntity(
             ctx,
             { entity: 'edge', type: createEdgeType },
             edgeIdx,
+            edge[entityPrimaryKeyProperty],
             { existing: attrs, only: new Set([edgeVariable]) },
           ),
         );
@@ -378,24 +368,6 @@ export function handleTieStrengthCensus(
 }
 
 /**
- * The variables each node holds a value for that the `unique` registry did not
- * issue it — today a binning stage's prompt variable, the only attribute
- * written outside a form that a `unique` rule can reach (layout and location
- * variables take no validation at all).
- *
- * Read where a node is regenerated: the release a redraw makes gives back the
- * value the registry issued that node, and a value listed here is not one of
- * them.
- *
- * Keyed by the node itself rather than threaded through {@link
- * GenerationContext}, so it lives exactly as long as the nodes of the run that
- * wrote it. Every entry is unreachable once its run's network is, and the only
- * other entry point that builds a context — `SyntheticInterview`'s direct draw —
- * runs no stage handler and so has nothing to carry.
- */
-const outOfBandWrites = new WeakMap<NcNode, Set<string>>();
-
-/**
  * Writes the value a binning stage's interaction decides onto a node, and
  * squares the `unique` registry with it.
  *
@@ -405,15 +377,12 @@ const outOfBandWrites = new WeakMap<NcNode, Set<string>>();
  * two nodes sharing a bin is an arrangement the interface offers rather than a
  * duplicate to be prevented (49142e017).
  *
- * What the write does do is take off the node whatever the registry issued it
- * for that variable, and two things follow from that. The displaced value is
- * given back, because no node holds it any more and leaving it claimed drains a
- * space feasibility sized against the entity count. And the variable is recorded
- * as one the registry did not issue: a later form regenerating it is handed the
- * value the node currently holds, and would otherwise release a claim that is
- * not this node's — where two bin assignments collided, releasing that value for
- * the second node frees the first node's claim and the draw can issue it a
- * second time.
+ * What the write does do is overwrite the value the node held, so the node's
+ * claim on it is given back: no node holds it any more, and leaving it claimed
+ * drains a space feasibility sized against the entity count. A bin landing on
+ * the value the node already carried displaces nothing, and the claim still
+ * describes what the node holds. The claim is the node's own, so giving it back
+ * never frees a value that another node holds.
  */
 function assignBinValue(
   ctx: GenerationContext,
@@ -428,26 +397,8 @@ function assignBinValue(
   attrs[variableId] = value;
 
   if (uniqueSlot === undefined) return;
-
-  const written = outOfBandWrites.get(node) ?? new Set<string>();
-  // A value an earlier bin wrote was never issued to this node, so there is
-  // nothing of this node's for this write to displace.
-  const wasIssued = previous !== undefined && !written.has(variableId);
-
-  // A bin landing on the value the node already carried displaces nothing: the
-  // registry's claim still describes what the node holds, and the redraw a later
-  // form makes should give it back as it always did.
-  if (wasIssued && valueKey(value) === valueKey(previous)) return;
-
-  written.add(variableId);
-  outOfBandWrites.set(node, written);
-
-  if (!wasIssued) return;
-
-  // Where a `sameAs` sibling still carries the issued value the claim stays;
-  // dropping this variable from a later regeneration's `existing` is what
-  // points the redraw's release at the sibling.
-  releaseUnlessHeld(ctx, scope, attrs, uniqueSlot, previous);
+  if (previous !== undefined && valueKey(value) === valueKey(previous)) return;
+  release(ctx, scope, uniqueSlot, node[entityPrimaryKeyProperty]);
 }
 
 export function handleOrdinalBin(
@@ -544,18 +495,17 @@ export function handleEgoForm(
   if (reading.fieldVariables.size === 0) return;
   const scope: EntityScopeRef = { entity: 'ego' };
   answerForm({
-    ...answerClaims(ctx, scope, draft.egoAttributes),
+    ...answerClaims(ctx, scope, draft.egoUid, draft.egoAttributes),
     reading,
     attributes: draft.egoAttributes,
     subjects: { ...formSourcesOf(ctx, draft, stage), answers: 'ego' },
-    draw: (variables, answers) =>
-      Object.assign(
-        draft.egoAttributes,
-        generateAttributesForEntity(ctx, scope, 0, {
-          existing: answers,
-          only: new Set(variables),
-        }),
-      ),
+    draw: (variables, answers, shown) =>
+      drawAnswers(ctx, scope, 0, draft.egoUid, draft.egoAttributes, {
+        existing: answers,
+        only: new Set(variables),
+        checked: shown,
+        answers: shown,
+      }),
     discard: (variables) => removeAnswers(draft.egoAttributes, variables),
   });
 }
@@ -624,79 +574,6 @@ function removeAnswers(
   for (const variable of variables) delete attributes[variable];
 }
 
-/**
- * The claims on the unique values of a node's answers (`answerClaims`). A
- * value that a binning stage wrote was never issued to the node, so it is
- * neither given back nor claimed again.
- */
-function nodeAnswerClaims(
-  ctx: GenerationContext,
-  scope: EntityScopeRef,
-  node: NcNode,
-): AnswerClaims {
-  return answerClaims(
-    ctx,
-    scope,
-    node[entityAttributesProperty],
-    (variable) => outOfBandWrites.get(node)?.has(variable) !== true,
-  );
-}
-
-/**
- * Removes the answers to `variables` from a node, as the interview clears the
- * answers to the fields that a form hides. A value that a binning stage wrote
- * is gone with them, so the variables are no longer written out of band.
- */
-function discardNodeAnswers(
-  node: NcNode,
-  variables: ReadonlySet<string>,
-): void {
-  removeAnswers(node[entityAttributesProperty], variables);
-  clearOutOfBandWrites(node, variables);
-}
-
-/**
- * The values of `node` that a regeneration resolves against (`values`, the
- * node's attributes or those of them that a form lets its rules read), with
- * the ones a stage wrote out of band dropped from the variables being redrawn.
- *
- * A redraw gives a `unique` slot's value back before drawing the replacement,
- * and reads that value from `existing`. That is right for a value the registry
- * issued this entity, and wrong for one a binning stage wrote: the registry's
- * claim on such a value, if it holds one at all, belongs to whichever entity was
- * issued it, so handing it back frees a value somebody else still carries. A
- * variable being redrawn contributes nothing else through `existing` — a
- * comparison or `differentFrom` rule resolves against the *other* variables'
- * values — so dropping it costs the draw nothing.
- */
-function existingForRegeneration(
-  node: NcNode,
-  values: Readonly<Record<string, VariableValue>>,
-  regenerated: ReadonlySet<string>,
-): Readonly<Record<string, VariableValue>> {
-  const written = outOfBandWrites.get(node);
-  if (written === undefined) return values;
-
-  const dropped = [...written].filter((id) => regenerated.has(id));
-  if (dropped.length === 0) return values;
-
-  const existing = { ...values };
-  for (const id of dropped) delete existing[id];
-  return existing;
-}
-
-/** Marks regenerated variables as the registry's again, now it has issued them. */
-function clearOutOfBandWrites(
-  node: NcNode,
-  regenerated: ReadonlySet<string>,
-): void {
-  const written = outOfBandWrites.get(node);
-  if (written === undefined) return;
-
-  for (const id of regenerated) written.delete(id);
-  if (written.size === 0) outOfBandWrites.delete(node);
-}
-
 export function handleAlterForm(
   ctx: GenerationContext,
   draft: NetworkDraft,
@@ -718,7 +595,7 @@ export function handleAlterForm(
     const node = subjectNodes[nodeIndex]!;
     const attributes = node[entityAttributesProperty];
     answerForm({
-      ...nodeAnswerClaims(ctx, scope, node),
+      ...answerClaims(ctx, scope, node[entityPrimaryKeyProperty], attributes),
       reading,
       attributes,
       subjects: {
@@ -732,17 +609,21 @@ export function handleAlterForm(
         ),
         answers: 'node',
       },
-      draw: (variables, answers) => {
-        Object.assign(
+      draw: (variables, answers, shown) =>
+        drawAnswers(
+          ctx,
+          scope,
+          nodeIndex,
+          node[entityPrimaryKeyProperty],
           attributes,
-          generateAttributesForEntity(ctx, scope, nodeIndex, {
-            existing: existingForRegeneration(node, answers, variables),
+          {
+            existing: answers,
             only: new Set(variables),
-          }),
-        );
-        clearOutOfBandWrites(node, variables);
-      },
-      discard: (variables) => discardNodeAnswers(node, variables),
+            checked: shown,
+            answers: shown,
+          },
+        ),
+      discard: (variables) => removeAnswers(attributes, variables),
     });
   }
 }
@@ -800,17 +681,23 @@ export function handleAlterEdgeForm(
       answers: 'edge' as const,
     };
     answerForm({
-      ...answerClaims(ctx, scope, attrs),
+      ...answerClaims(ctx, scope, edge[entityPrimaryKeyProperty], attrs),
       reading,
       attributes: attrs,
       subjects,
-      draw: (variables, answers) =>
-        Object.assign(
+      draw: (variables, answers, shown) =>
+        drawAnswers(
+          ctx,
+          scope,
+          edgeIndex,
+          edge[entityPrimaryKeyProperty],
           attrs,
-          generateAttributesForEntity(ctx, scope, edgeIndex, {
+          {
             existing: answers,
             only: new Set(variables),
-          }),
+            checked: shown,
+            answers: shown,
+          },
         ),
       discard: (variables) => removeAnswers(attrs, variables),
     });

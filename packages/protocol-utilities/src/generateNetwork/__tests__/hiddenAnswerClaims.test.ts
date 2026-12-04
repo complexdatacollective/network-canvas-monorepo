@@ -41,7 +41,8 @@ import { uniqueSlotFor } from '../uniqueClaims.ts';
 // it, and clears it when the form is submitted. So the unique value of such
 // an answer does not stop a field that the form shows from taking that
 // value. Here A is unique and may only be 1, and B must be the same as A:
-// when a form hides A and shows B, B must be able to take 1.
+// when a form hides A and shows B, A is absent, so B is held to none of A's
+// rules, and the form is answered.
 
 type Codebook = Parameters<typeof generateNetwork>[0]['codebook'];
 
@@ -287,7 +288,7 @@ describe('a unique answer that the form hides does not block an answer that it s
       ),
     ];
     for (const node of generated(stages, nodesOf)) {
-      expect(node[B]).toBe(1);
+      expect(typeof node[B]).toBe('number');
       expect(node).not.toHaveProperty(A);
     }
   });
@@ -312,7 +313,7 @@ describe('a unique answer that the form hides does not block an answer that it s
     const edges = generated(stages, edgesOf);
     expect(edges).toHaveLength(SEEDS.length);
     for (const edge of edges) {
-      expect(edge[B]).toBe(1);
+      expect(typeof edge[B]).toBe('number');
       expect(edge).not.toHaveProperty(A);
     }
   });
@@ -336,7 +337,7 @@ describe('a unique answer that the form hides does not block an answer that it s
     // Some people are asked B, so the check below is read.
     expect(nodes.some((node) => node[HIDE_A] === true)).toBe(true);
     for (const node of nodes) {
-      if (node[HIDE_A] === true) expect(node[B]).toBe(1);
+      if (node[HIDE_A] === true) expect(typeof node[B]).toBe('number');
       else expect(node).not.toHaveProperty(B);
       expect(node).not.toHaveProperty(A);
     }
@@ -512,10 +513,12 @@ describe('the registry claims the unique values of the answers that a form keeps
     const slot = uniqueSlotFor(ctx, scope, variable);
     expect(slot).toBeDefined();
     expect(value).toBeDefined();
-    return ctx.uniqueRegistry.isTaken(registry, slot!.slot, value!);
+    return ctx.uniqueRegistry.isTaken(registry, slot!.slot, value!, 'other');
   };
 
-  it('keeps the claim on a hidden answer while a sameAs sibling that the form does not hide holds the value', () => {
+  it('gives back the claim on a hidden answer, though a sameAs sibling that the form does not hide holds the value', () => {
+    // `unique` is Rank's own rule, and Rank no longer holds the value, so
+    // nothing holds it to the rule.
     for (const seed of SEEDS) {
       const ctx = contextFor(seed);
       const draft = peopleFor(ctx, 1);
@@ -540,7 +543,7 @@ describe('the registry claims the unique values of the answers that a form keeps
       );
       expect(person).not.toHaveProperty(RANK);
       expect(person[RANK_TWIN]).toBe(value);
-      expect(isClaimed(ctx, RANK, value)).toBe(true);
+      expect(isClaimed(ctx, RANK, value)).toBe(false);
     }
   });
 
@@ -569,11 +572,12 @@ describe('the registry claims the unique values of the answers that a form keeps
     }
   });
 
-  /** The values that the registry claims in Level's slot. */
+  /** The values that the registry claims in Level's slot, for anyone. */
   const levelClaims = (ctx: GenerationContext) =>
     ctx.uniqueRegistry.claimedCount(
       registry,
       uniqueSlotFor(ctx, scope, LEVEL)!.slot,
+      'other',
     );
 
   it('claims only the value that an answer shown again takes when it is drawn again', () => {
@@ -599,11 +603,17 @@ describe('the registry claims the unique values of the answers that a form keeps
       if (person[K] === true) {
         shownAgain += 1;
         expect(person[LEVEL]).toBe(person[LEVEL_TWIN]);
-      } else expect(person).not.toHaveProperty(LEVEL);
-      expect(levelClaims(ctx)).toBe(1);
-      expect(isClaimed(ctx, LEVEL, person[LEVEL_TWIN])).toBe(true);
+        expect(levelClaims(ctx)).toBe(1);
+        expect(isClaimed(ctx, LEVEL, person[LEVEL])).toBe(true);
+      } else {
+        // Level is cleared, and its twin declares no unique rule, so the
+        // person claims no level at all.
+        expect(person).not.toHaveProperty(LEVEL);
+        expect(levelClaims(ctx)).toBe(0);
+      }
     }
     expect(shownAgain).toBeGreaterThan(0);
+    expect(shownAgain).toBeLessThan(SEEDS.length);
   });
 
   it('claims only the value that an answer shown again after it was answered takes', () => {
@@ -661,9 +671,11 @@ describe('the registry claims the unique values of the answers that a form keeps
     }
   });
 
-  it('keeps the claim on the value that a shown sameAs sibling takes from a hidden answer', () => {
-    // A may only be 1, so B, which must be the same as A, takes the 1 that
-    // the form gave back when it hid A.
+  it('gives back the value of a hidden answer, and holds a shown sameAs sibling to none of its rules', () => {
+    // A may only be 1. The form hides A, so it gives A's 1 back, and B,
+    // which must be the same as A, is drawn while A is absent: it is held to
+    // neither A's bounds nor A's unique rule, and claims nothing.
+    const bs = new Set<VariableValue | undefined>();
     for (const seed of SEEDS) {
       const ctx = contextFor(seed);
       const draft = peopleFor(ctx, 1);
@@ -677,9 +689,11 @@ describe('the registry claims the unique values of the answers that a form keeps
       );
       const person = attributesOf(draft.nodes[0]!);
       expect(person).not.toHaveProperty(A);
-      expect(person[B]).toBe(1);
-      expect(isClaimed(ctx, A, 1)).toBe(true);
+      expect(typeof person[B]).toBe('number');
+      expect(isClaimed(ctx, A, 1)).toBe(false);
+      bs.add(person[B]);
     }
+    expect([...bs].some((b) => b !== 1)).toBe(true);
   });
 
   it('never gives back a value that a binning stage wrote, whose claim is another person’s', () => {

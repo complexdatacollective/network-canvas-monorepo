@@ -12,6 +12,7 @@ import type { Stage } from '@codaco/protocol-validation';
 
 import { askedFieldsOf, readAskedForm } from '../formAnswers.ts';
 import { getSubjectType } from '../subject.ts';
+import type { StageWrite } from './presence.ts';
 
 const CROSS_VARIABLE_RULES = [
   'sameAs',
@@ -23,10 +24,6 @@ const CROSS_VARIABLE_RULES = [
 ] as const;
 
 type VariableLike = unknown;
-
-export type NodeVariablesFor = (
-  nodeType: string,
-) => Record<string, VariableLike> | undefined;
 
 function setOf(values: readonly (string | undefined)[]): Set<string> {
   return new Set(values.filter((value): value is string => Boolean(value)));
@@ -59,16 +56,16 @@ function promptFixedVariables(stage: Stage, prompt?: CreationPrompt): string[] {
 
 /**
  * `seeds` plus every variable tied to one of them by a cross-variable rule,
- * transitively and in both directions, except `untied`: a variable there is
- * neither added nor followed.
+ * transitively and in both directions.
  *
- * Used to settle every variable a rule ties to one a stage writes, so the
- * generator and the feasibility counter agree about which values are written.
+ * Says whether a variable that a stage writes takes part in a rule, so that
+ * it is drawn by the rules rather than at random. Only the variables that the
+ * stage writes are drawn: a variable tied to them that the entity does not
+ * hold is absent, and no rule applies to it (`presentConstraints`).
  */
 export function withRuleTiedVariables(
   variables: Record<string, VariableLike> | undefined,
   seeds: ReadonlySet<string>,
-  untied: ReadonlySet<string> = new Set(),
 ): Set<string> {
   const tied = new Set(seeds);
   if (!variables) return tied;
@@ -101,7 +98,7 @@ export function withRuleTiedVariables(
     const id = pending.pop();
     if (id === undefined) break;
     for (const partner of [...partnersOf(id), ...(inbound.get(id) ?? [])]) {
-      if (tied.has(partner) || untied.has(partner) || !(partner in variables)) {
+      if (tied.has(partner) || !(partner in variables)) {
         continue;
       }
       tied.add(partner);
@@ -127,11 +124,14 @@ function creationFormFields(stage: Stage) {
 }
 
 /**
- * The node variables a creating stage fills on every node it creates. A field
- * of its form inside a logic block is answered only when the block shows it,
- * so it is not among them (`answerForm`).
+ * The node variables that a creating stage draws on every node it creates,
+ * as both the draw and the feasibility count read them. A field of its form
+ * inside a logic block is answered only when the block shows it, so it is not
+ * among them (`answerForm`). Nor is a variable that a rule ties to one of
+ * them: the stage does not ask it, so it is absent, and its rules do not
+ * apply (`presentConstraints`).
  */
-function nodeVariablesWrittenOnCreation(
+export function nodeVariablesDrawnOnCreation(
   stage: Stage,
   prompt?: CreationPrompt,
 ): Set<string> {
@@ -192,27 +192,8 @@ export function declaresNodeCollection(
 ): boolean {
   if (stage.type === 'NameGeneratorRoster') return false;
   return (
-    nodeVariablesWrittenOnCreation(stage, prompt).size > 0 ||
+    nodeVariablesDrawnOnCreation(stage, prompt).size > 0 ||
     (creationFormFields(stage)?.whenShown.size ?? 0) > 0
-  );
-}
-
-/**
- * The node variables that a creating stage draws on every node it creates,
- * as both the draw and the feasibility count read them: what it writes
- * (`nodeVariablesWrittenOnCreation`) and the variables that rules tie to
- * those. A field that its form asks only when logic shows it is drawn when
- * it is shown, so no rule pulls it in here.
- */
-export function nodeVariablesDrawnOnCreation(
-  variables: Record<string, VariableLike> | undefined,
-  stage: Stage,
-  prompt?: CreationPrompt,
-): Set<string> {
-  return withRuleTiedVariables(
-    variables,
-    nodeVariablesWrittenOnCreation(stage, prompt),
-    creationFormFields(stage)?.whenShown,
   );
 }
 
@@ -361,4 +342,167 @@ export function lastExistingWriterByType(
   }
 
   return byType;
+}
+
+/**
+ * What a creating stage may write on each node it creates, for each of its
+ * prompts: every field of its form, inside a logic block or not, and every
+ * value the prompt gives. A roster stage, or one that declares no collection,
+ * gives every variable (`declaresNodeCollection`), as `createNodesForStage`
+ * does.
+ */
+function nodeWritesOnCreation(
+  stage: Stage,
+): { type: string; written: StageWrite }[] {
+  const type = nodeTypeOf(stage);
+  if (type === undefined) return [];
+
+  const writtenFor = (prompt?: CreationPrompt): StageWrite =>
+    declaresNodeCollection(stage, prompt)
+      ? new Set([
+          ...nodeVariablesDrawnOnCreation(stage, prompt),
+          ...(creationFormFields(stage)?.whenShown ?? []),
+        ])
+      : 'all';
+
+  if (
+    stage.type === 'NameGenerator' ||
+    stage.type === 'NameGeneratorQuickAdd' ||
+    stage.type === 'NameGeneratorRoster'
+  ) {
+    return stage.prompts.map((prompt) => ({
+      type,
+      written: writtenFor(prompt),
+    }));
+  }
+  if (stage.type === 'NetworkComposer') {
+    return [{ type, written: writtenFor() }];
+  }
+  return [];
+}
+
+/** A key for an entity scope: the ego, or a node or edge type. */
+function scopeKeyOf(ref: WriteScope): string {
+  return ref.entity === 'ego' ? 'ego' : `${ref.entity}:${ref.type}`;
+}
+
+type WriteScope =
+  | Readonly<{ entity: 'ego' }>
+  | Readonly<{ entity: 'node' | 'edge'; type: string }>;
+
+/**
+ * What a stage may write onto entities that existed before it ran, for each
+ * scope: every field that its form may show, inside a logic block or not.
+ */
+function writesOnExisting(
+  stage: Stage,
+): { ref: WriteScope; written: Set<string> }[] {
+  const writes: { ref: WriteScope; written: Set<string> }[] = [];
+  const nodeType = nodeTypeOf(stage);
+  if (nodeType !== undefined) {
+    const written = nodeVariablesWrittenOnExisting(stage);
+    if (stage.type === 'AlterForm') {
+      for (const id of askedFieldsOf(readAskedForm(stage.form)).whenShown) {
+        written.add(id);
+      }
+    }
+    if (written.size > 0) {
+      writes.push({ ref: { entity: 'node', type: nodeType }, written });
+    }
+  }
+
+  if (stage.type === 'EgoForm') {
+    const asked = askedFieldsOf(readAskedForm(stage.form));
+    writes.push({
+      ref: { entity: 'ego' },
+      written: new Set([...asked.always, ...asked.whenShown]),
+    });
+  } else if (stage.type === 'AlterEdgeForm') {
+    const type = getSubjectType(stage.subject, 'edge');
+    const asked = askedFieldsOf(readAskedForm(stage.form));
+    if (type !== undefined) {
+      writes.push({
+        ref: { entity: 'edge', type },
+        written: new Set([...asked.always, ...asked.whenShown]),
+      });
+    }
+  } else if (stage.type === 'TieStrengthCensus') {
+    // An answer on a pair that already has an edge is written onto that edge.
+    for (const prompt of stage.prompts) {
+      if (prompt.createEdge && prompt.edgeVariable) {
+        writes.push({
+          ref: { entity: 'edge', type: prompt.createEdge },
+          written: new Set([prompt.edgeVariable]),
+        });
+      }
+    }
+  }
+  return writes;
+}
+
+/**
+ * For each node type, what the stages write on each set of nodes that one
+ * stage creates (one for each prompt), in interview order: what the creating
+ * stage writes on them, then what each later stage may write on them. Read by
+ * `checkedConstraints`, which keeps the rules that the interview checks.
+ */
+export function nodeWriteLineages(
+  stages: readonly Stage[],
+): Map<string, StageWrite[][]> {
+  const lineages = new Map<string, StageWrite[][]>();
+  const open: { type: string; lineage: StageWrite[] }[] = [];
+
+  for (const stage of stages) {
+    for (const { ref, written } of writesOnExisting(stage)) {
+      if (ref.entity !== 'node') continue;
+      for (const { type, lineage } of open) {
+        if (type === ref.type) lineage.push(written);
+      }
+    }
+    for (const { type, written } of nodeWritesOnCreation(stage)) {
+      const lineage: StageWrite[] = [written];
+      open.push({ type, lineage });
+      lineages.set(type, [...(lineages.get(type) ?? []), lineage]);
+    }
+  }
+  return lineages;
+}
+
+/** What the Ego Forms may write on the ego, in interview order. */
+export function egoWrites(stages: readonly Stage[]): StageWrite[] {
+  return stages.flatMap((stage) =>
+    writesOnExisting(stage)
+      .filter(({ ref }) => ref.entity === 'ego')
+      .map(({ written }) => written),
+  );
+}
+
+/**
+ * What each of the stages after each one may write onto an entity of a scope
+ * that exists by then, in interview order, read for the stage at `index` of
+ * `stages`: one set for each form or prompt that writes on the scope. Only
+ * the stages of `reachable` are read: one that no route reaches writes
+ * nothing.
+ */
+export function writtenAfter(
+  stages: readonly Stage[],
+  reachable: ReadonlySet<Stage>,
+): (ref: WriteScope, index: number) => readonly ReadonlySet<string>[] {
+  const after: Map<string, ReadonlySet<string>[]>[] = [];
+  let following = new Map<string, ReadonlySet<string>[]>();
+  for (let index = stages.length - 1; index >= 0; index--) {
+    after[index] = following;
+    const stage = stages[index];
+    if (stage === undefined || !reachable.has(stage)) continue;
+    const writes = writesOnExisting(stage);
+    if (writes.length === 0) continue;
+    following = new Map(following);
+    for (const { ref, written } of writes.toReversed()) {
+      const key = scopeKeyOf(ref);
+      following.set(key, [written, ...(following.get(key) ?? [])]);
+    }
+  }
+
+  const none: readonly ReadonlySet<string>[] = [];
+  return (ref, index) => after[index]?.get(scopeKeyOf(ref)) ?? none;
 }

@@ -78,7 +78,7 @@ import {
 import {
   type EntityScopeRef,
   scopeKey,
-  uniqueSlotMembers,
+  uniqueSlotsHeldEqual,
 } from './generateNetwork/constraints/generateEntityAttributes.ts';
 import {
   COMPARISON_RULES,
@@ -2119,8 +2119,14 @@ export class SyntheticInterview {
         ctx,
         { entity: 'node', type: nodeEntry.type },
         explicit,
+        nodeEntry.uid,
       );
-      claimFixedValues(ctx, { entity: 'node', type: nodeEntry.type }, explicit);
+      claimFixedValues(
+        ctx,
+        { entity: 'node', type: nodeEntry.type },
+        explicit,
+        nodeEntry.uid,
+      );
     }
 
     // Edges take the same pass, against their own registry scope: `unique` is
@@ -2137,8 +2143,14 @@ export class SyntheticInterview {
         ctx,
         { entity: 'edge', type: edgeEntry.type },
         explicit,
+        edgeEntry.uid,
       );
-      claimFixedValues(ctx, { entity: 'edge', type: edgeEntry.type }, explicit);
+      claimFixedValues(
+        ctx,
+        { entity: 'edge', type: edgeEntry.type },
+        explicit,
+        edgeEntry.uid,
+      );
     }
 
     const ncNodes = this.nodes.map((nodeEntry, index) => {
@@ -2158,6 +2170,7 @@ export class SyntheticInterview {
               ctx,
               { entity: 'node', type: nodeEntry.type },
               index,
+              nodeEntry.uid,
               {
                 existing: explicit,
                 only: new Set(
@@ -2226,6 +2239,7 @@ export class SyntheticInterview {
               ctx,
               { entity: 'edge', type: edgeEntry.type },
               index,
+              edgeEntry.uid,
               {
                 existing: explicit,
                 only: new Set(
@@ -2281,9 +2295,14 @@ export class SyntheticInterview {
     this.refuseContradictoryFixedValues(ctx, { entity: 'ego' }, egoExplicit);
     this.refuseUnsupportedEgoConstraints(ctx);
 
-    const drawnEgo = generateAttributesForEntity(ctx, { entity: 'ego' }, 0, {
-      existing: egoExplicit,
-    });
+    const egoUid = `ego-${this.seed}`;
+    const drawnEgo = generateAttributesForEntity(
+      ctx,
+      { entity: 'ego' },
+      0,
+      egoUid,
+      { existing: egoExplicit },
+    );
     this.refuseUndrawableValues(ctx, { entity: 'ego' }, drawnEgo, egoExplicit);
 
     const egoAttributes: Record<string, VariableValue> = {};
@@ -2294,7 +2313,7 @@ export class SyntheticInterview {
 
     const network: NcNetwork = {
       ego: {
-        [entityPrimaryKeyProperty]: `ego-${this.seed}`,
+        [entityPrimaryKeyProperty]: egoUid,
         [entityAttributesProperty]: egoAttributes,
       },
       nodes: ncNodes,
@@ -2546,18 +2565,18 @@ export class SyntheticInterview {
   /**
    * Refuses a `unique` value the caller wrote onto two entities of one type.
    *
-   * `UniqueRegistry.claim` keys a set, so claiming one value twice reports
-   * nothing, and a variable the caller set outright is excluded from the draw
+   * `UniqueRegistry.claim` records a second entity holding a value without
+   * objecting, and a variable the caller set outright is excluded from the draw
    * that would otherwise have objected — both duplicates would be copied into
    * the network unchanged. Which is the point, as it is for a prompt fixing a
    * `unique` value on a stage that creates two people: the values and the
    * entities holding them are both the caller's, so whether two of them hold
    * one value is settled before any drawing, on every seed.
    *
-   * Read against what earlier entities claimed rather than per variable,
-   * because variables held equal by `sameAs` are issued from one slot: a single
-   * entity setting every member of such a group to one value spends one claim
-   * between them and is no duplicate.
+   * Read against what earlier entities claimed in the slot of each `unique`
+   * variable that `sameAs` holds equal to the one set (`uniqueSlotsHeldEqual`):
+   * a single entity setting every member of such a group to one value claims
+   * it once in each slot and is no duplicate.
    *
    * Nodes and edges share this because they share the rule: `unique` is
    * declared per variable and scoped per type, and which of the two carries the
@@ -2567,31 +2586,36 @@ export class SyntheticInterview {
     ctx: GenerationContext,
     ref: { entity: 'node' | 'edge'; type: string },
     fixed: Record<string, VariableValue>,
+    owner: string,
   ): void {
     const constraints = ctx.entityConstraints[ref.entity].get(ref.type);
     if (!constraints) return;
 
     const registry = scopeKey(ref);
 
-    for (const [slot, memberIds] of uniqueSlotMembers(constraints)) {
-      for (const id of memberIds) {
-        const value = fixed[id];
-        if (value === undefined) continue;
-        if (!ctx.uniqueRegistry.isTaken(registry, slot, value)) continue;
+    for (const [id, { slots, group }] of uniqueSlotsHeldEqual(constraints)) {
+      const value = fixed[id];
+      if (value === undefined) continue;
+      if (
+        !slots.some((slot) =>
+          ctx.uniqueRegistry.isTaken(registry, slot, value, owner),
+        )
+      )
+        continue;
+      const memberIds = [...group];
 
-        throw new SyntheticDataConstraintError(
-          [
-            this.conflict(ref, [...memberIds], ['unique'], {
-              reasonCode: 'duplicateFixedValues',
-              // Reported as the key the collision was judged on rather than
-              // the value as written: it is what the registry compared, and a
-              // layout or categorical value has no useful `String()` form.
-              reason: `the caller sets ${memberIds.length > 1 ? 'these variables, which are held equal,' : 'this'} to ${valueKey(value)} on two ${ref.entity}s, but unique allows one ${ref.entity} to hold a value`,
-            }),
-          ],
-          "this interview fixes values that its protocol's rules do not allow",
-        );
-      }
+      throw new SyntheticDataConstraintError(
+        [
+          this.conflict(ref, memberIds, ['unique'], {
+            reasonCode: 'duplicateFixedValues',
+            // Reported as the key the collision was judged on rather than
+            // the value as written: it is what the registry compared, and a
+            // layout or categorical value has no useful `String()` form.
+            reason: `the caller sets ${memberIds.length > 1 ? 'these variables, which are held equal,' : 'this'} to ${valueKey(value)} on two ${ref.entity}s, but unique allows one ${ref.entity} to hold a value`,
+          }),
+        ],
+        "this interview fixes values that its protocol's rules do not allow",
+      );
     }
   }
 

@@ -1403,7 +1403,6 @@ describe('generateNetwork with a filtered writer on existing nodes', () => {
       config,
       undefined,
       undefined,
-      undefined,
       true,
     );
 

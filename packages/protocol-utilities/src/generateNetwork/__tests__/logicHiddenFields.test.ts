@@ -542,8 +542,11 @@ describe('a field that logic shows for some entities', () => {
     const outcomes = SEEDS.map((seed) => attempt([stage], codebook(1), seed));
     for (const outcome of outcomes) {
       if (outcome.network === undefined) {
+        // B must differ from A, which the form shows, so A is drawn again
+        // with B, as a participant would change it. A may only be 1, and
+        // the draw of the two fails at A.
         expect(outcome.conflicts).toMatchObject([
-          { reasonCode: 'drawExhausted', variableNames: ['b'] },
+          { reasonCode: 'drawExhausted', variableNames: ['a'] },
         ]);
         continue;
       }

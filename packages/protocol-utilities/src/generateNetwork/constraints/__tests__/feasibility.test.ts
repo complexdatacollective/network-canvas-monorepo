@@ -1168,10 +1168,15 @@ describe('values a prompt fixes', () => {
     flagged: { name: 'Flagged', type: 'boolean', validation: { unique: true } },
   });
 
-  function fixingGenerator(nodes: number, id = 'stage-fix'): Stage {
+  function fixingGenerator(
+    nodes: number,
+    id = 'stage-fix',
+    asked: string[] = [],
+  ): Stage {
     return {
       id,
       type: 'NameGenerator',
+      ...askedIn(asked),
       label: 'Name generator',
       subject: { entity: 'node', type: 'person' },
       prompts: [
@@ -1229,7 +1234,8 @@ describe('values a prompt fixes', () => {
           validation: { sameAs: 'token' },
         },
       }),
-      [fixingGenerator(2)],
+      // The form asks `token`, which takes the value that `flagged` is given.
+      [fixingGenerator(2, 'stage-fix', ['token'])],
       config,
     );
 
@@ -2089,14 +2095,34 @@ describe('a value one prompt fixes against its own rules', () => {
  * them. And refused only where the complete search proves no completion exists,
  * since a false refusal here blocks a protocol nothing is wrong with.
  */
+/** A name generator form that asks each of `asked` in turn. */
+const askedIn = (asked: readonly string[]) =>
+  asked.length === 0
+    ? {}
+    : {
+        form: {
+          fields: asked.map((variable) => ({
+            id: `field-${variable}`,
+            variable,
+            prompt: variable,
+          })),
+        },
+      };
+
 describe('a value one prompt fixes that the draw cannot complete', () => {
+  /**
+   * A stage whose prompts fix `values`, and whose form asks `asked`: a
+   * variable that no stage asks is absent, and no rule applies to it.
+   */
   function pinning(
     values: Record<string, boolean>[],
     type = 'NameGenerator',
+    asked: string[] = [],
   ): Stage {
     return {
       id: 'stage-pin',
       type,
+      ...askedIn(asked),
       label: 'Name generator',
       subject: { entity: 'node', type: 'person' },
       prompts: values.map((set, index) => ({
@@ -2141,7 +2167,7 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
     // above it that is still at or under 1.
     const conflicts = analyseFeasibility(
       agePair(1),
-      [pinning([{ age: true }])],
+      [pinning([{ age: true }], 'NameGenerator', ['retired'])],
       config,
     );
 
@@ -2177,7 +2203,7 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
 
     const conflicts = analyseFeasibility(
       codebook,
-      [pinning([{ [uuidKey]: true }])],
+      [pinning([{ [uuidKey]: true }], 'NameGenerator', ['retired'])],
       config,
     );
 
@@ -2191,7 +2217,11 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
     // The same shape with room above the fixed value: `retired` has 2 to 5 to
     // draw from, so the protocol generates and must not be refused.
     expect(
-      analyseFeasibility(agePair(5), [pinning([{ age: true }])], config),
+      analyseFeasibility(
+        agePair(5),
+        [pinning([{ age: true }], 'NameGenerator', ['retired'])],
+        config,
+      ),
     ).toEqual([]);
   });
 
@@ -2240,6 +2270,7 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
         },
         label: 'Name generator',
         subject: { entity: 'node', type: 'person' },
+        ...askedIn(['retired']),
         prompts: [
           {
             id: 'p1',
@@ -2280,7 +2311,7 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
     // more than any other — so the emitted network is read back to show the
     // acceptance was earned rather than lucky.
     const codebook = unenumerable({ greaterThanVariable: 'age' });
-    const stages = [pinning([{ age: true }])];
+    const stages = [pinning([{ age: true }], 'NameGenerator', ['retired'])];
 
     expect(analyseFeasibility(codebook, stages, config)).toEqual([]);
 
@@ -2321,10 +2352,15 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
   it('still reports the one prompt of a stage whose own values cannot be completed', () => {
     // The first prompt is fine — `retired` at 1 leaves `age` 0 to draw — and the
     // second is the reviewer's case, so every prompt has to be judged, not just
-    // the first.
+    // the first. The form asks both, so each prompt's node has both.
     const conflicts = analyseFeasibility(
       agePair(1),
-      [pinning([{ retired: true }, { age: true }])],
+      [
+        pinning([{ retired: true }, { age: true }], 'NameGenerator', [
+          'age',
+          'retired',
+        ]),
+      ],
       config,
     );
 

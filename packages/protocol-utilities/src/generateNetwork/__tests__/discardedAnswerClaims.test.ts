@@ -252,7 +252,8 @@ describe('answerClaims', () => {
   const TODAY = '2026-07-27';
   const scope = { entity: 'node', type: PERSON } as const;
 
-  // RANK_TWIN must equal RANK, so the two are issued from one slot.
+  // RANK_TWIN must equal RANK, but only RANK declares unique, so RANK's
+  // values are claimed in a slot of its own.
   const contextFor = (): GenerationContext => {
     const book = codebook({ sameAs: RANK });
     return {
@@ -281,27 +282,26 @@ describe('answerClaims', () => {
 
   /**
    * Gives back the values of `variables` for a node that holds 1 in both,
-   * while it keeps the others, and says if 1 is still issued.
+   * and says if 1 is still issued.
    */
   const stillIssuedAfterReleasing = (variables: string[]): boolean => {
     const ctx = contextFor();
+    expect(uniqueSlotFor(ctx, scope, RANK_TWIN)).toBeUndefined();
     const slot = uniqueSlotFor(ctx, scope, RANK);
-    expect(new Set(slot?.memberIds)).toEqual(new Set([RANK, RANK_TWIN]));
-    ctx.uniqueRegistry.claim(scopeKey(scope), slot!.slot, 1);
+    expect(slot).toEqual({ slot: RANK });
+    ctx.uniqueRegistry.claim(scopeKey(scope), slot!.slot, 1, 'person');
 
     const attributes = { [RANK]: 1, [RANK_TWIN]: 1 };
-    const holding = Object.fromEntries(
-      Object.entries(attributes).filter(([id]) => !variables.includes(id)),
-    );
-    answerClaims(ctx, scope, attributes).release(new Set(variables), holding);
-    return ctx.uniqueRegistry.isTaken(scopeKey(scope), slot!.slot, 1);
+    answerClaims(ctx, scope, 'person', attributes).release(new Set(variables));
+    return ctx.uniqueRegistry.isTaken(scopeKey(scope), slot!.slot, 1, 'other');
   };
 
-  it('keeps a value that a sameAs sibling still holds', () => {
-    expect(stillIssuedAfterReleasing([RANK])).toBe(true);
+  it('gives back the value of an answer that a sameAs sibling still holds', () => {
+    // The sibling declares no unique rule, so nothing holds the value to it.
+    expect(stillIssuedAfterReleasing([RANK])).toBe(false);
   });
 
-  it('gives a value back once no sibling holds it', () => {
-    expect(stillIssuedAfterReleasing([RANK, RANK_TWIN])).toBe(false);
+  it('gives back nothing for a sibling that declares no unique rule', () => {
+    expect(stillIssuedAfterReleasing([RANK_TWIN])).toBe(true);
   });
 });

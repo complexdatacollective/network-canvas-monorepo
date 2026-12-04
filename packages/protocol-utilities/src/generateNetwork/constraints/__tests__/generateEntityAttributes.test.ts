@@ -1625,7 +1625,7 @@ describe('generateEntityAttributes', () => {
 
     const ctx = makeContext(5);
     for (let value = 0; value < 20_000; value++) {
-      ctx.uniqueRegistry.claim('node:person', 'badge', value);
+      ctx.uniqueRegistry.claim('node:person', 'badge', value, `node-${value}`);
     }
 
     const attrs = generateEntityAttributes(
@@ -1668,6 +1668,7 @@ describe('generateEntityAttributes', () => {
         'node:person',
         'badge',
         Number((value / 100).toFixed(2)),
+        `node-${value}`,
       );
     }
 
@@ -1763,9 +1764,9 @@ describe('generateEntityAttributes', () => {
 
   it('leaves a regenerated value claimed when the redraw lands back on it', () => {
     // One option, so the redraw can only land on the value the entity already
-    // holds. Giving the slot back without reclaiming it would leave the
-    // registry believing nothing is taken, and the next entity would be
-    // issued the value this one is still holding.
+    // holds. The entity is not refused its own value, and a redraw that left
+    // the slot empty would let the next entity be issued the value this one
+    // is still holding.
     const entity = buildEntityConstraints(
       {
         band: {
@@ -1791,6 +1792,7 @@ describe('generateEntityAttributes', () => {
         ctx,
         { entity: 'node', type: 'person' },
         0,
+        { owner: 'first' },
       ).band,
     ).toBe(1);
 
@@ -1802,6 +1804,7 @@ describe('generateEntityAttributes', () => {
       {
         existing: { band: 1 },
         only: new Set(['band']),
+        owner: 'first',
       },
     );
 
@@ -1818,10 +1821,8 @@ describe('generateEntityAttributes', () => {
 
   it('releases only the value the regenerating entity itself held', () => {
     // Two scopes hold the same two values, so a person and a place legitimately
-    // hold equal ones. Regenerating the place must give back the place's slot
-    // and leave the person's alone — which is why no holder is recorded: within
-    // one slot a value is only ever issued once, so its holder is the only
-    // entity that can be handing it back.
+    // hold equal ones. Regenerating the place replaces the place's claim in its
+    // own slot and leaves the person's alone.
     const entity = buildEntityConstraints(
       {
         band: {
@@ -1863,6 +1864,7 @@ describe('generateEntityAttributes', () => {
       ctx,
       { entity: 'node', type: 'place' },
       0,
+      { owner: 'place' },
     );
 
     expect(new Set([first.band, second.band]).size).toBe(2);
@@ -1876,6 +1878,7 @@ describe('generateEntityAttributes', () => {
       {
         existing: { band: requiredAttribute(place, 'band') },
         only: new Set(['band']),
+        owner: 'place',
       },
     );
 

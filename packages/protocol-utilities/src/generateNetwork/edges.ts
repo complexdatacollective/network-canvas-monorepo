@@ -114,17 +114,19 @@ export function createEdgesForPairs(
       }
 
       if (ctx.valueGen.randomFloat(0, 1) < probability) {
+        const id = uuid();
         const attrs = generateAttributesForEntity(
           ctx,
           scope,
           created.length,
+          id,
           only === undefined ? undefined : { only },
         );
 
         created.push({
           indices: [i, j],
           edge: {
-            [entityPrimaryKeyProperty]: uuid(),
+            [entityPrimaryKeyProperty]: id,
             type: edgeType,
             from,
             to,

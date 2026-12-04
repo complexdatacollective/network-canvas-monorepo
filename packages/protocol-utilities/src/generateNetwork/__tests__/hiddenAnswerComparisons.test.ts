@@ -296,17 +296,9 @@ describe('a rule never compares with an answer that the form hides', () => {
         whenMissing('ego', NEVER, [field(B)]),
       ]),
     ];
-    // An edge is given A when it is created, and B unless every form that
-    // asks B asks it inside a logic block, as the later form does.
-    expectBothValuesOfA(
-      [
-        people,
-        dyadCensus,
-        first,
-        alterEdgeForm('later-edge-form', [whenTrue('ego', NEVER, [field(B)])]),
-      ],
-      edgesOf,
-    );
+    // The later form asks A with B, so the rule of B is never checked
+    // against the A that the first form draws, which takes either value.
+    expectBothValuesOfA([people, dyadCensus, first], edgesOf);
     for (const edge of generated(stages, edgesOf)) {
       expect(edge[B]).toBe(1);
       expect(edge).not.toHaveProperty(A);

@@ -20,7 +20,6 @@ import {
   declaresNodeCollection,
   lastExistingWriterByType,
   nodeVariablesDrawnOnCreation,
-  type NodeVariablesFor,
 } from './stageWrites.ts';
 import type { EntityConstraints } from './types.ts';
 import { valueKey } from './uniqueRegistry.ts';
@@ -319,10 +318,10 @@ function rosterValueCount(rows: RosterRows, variableId: string): number {
 /**
  * The same count read across a whole equality group rather than one member.
  *
- * A drawn row claims every value it carries into the group's single `unique`
- * slot — `claimFixedValues` walks `uniqueSlotMembers`, which keys the slot by
- * the group — and `rosterRowIsDrawable` passes over any later row carrying a
- * value that slot already holds. Two drawn rows therefore share no value
+ * A drawn row claims every value it carries into each `unique` slot of the
+ * group — `claimFixedValues` walks `uniqueSlotsHeldEqual` — and
+ * `rosterRowIsDrawable` passes over any later row carrying a value one of
+ * those slots already holds. Two drawn rows therefore share no value
  * between them, so the rows carrying any of the group's values can build at
  * most as many nodes as there are distinct values among them, and at most as
  * many as there are such rows. Rows carrying none of them are the unset case
@@ -371,9 +370,9 @@ function rosterGroupValueCount(
  * equality group `variableIds`.
  *
  * Every member of the group bounds the whole group on its own, by the argument
- * {@link rosterValueCount} makes: the members share one `unique` slot, so a
- * drawn row's value for any member is what a later row carrying that same value
- * is turned away by. Reading the group as a whole bounds it again, and neither
+ * {@link rosterValueCount} makes: a drawn row's value for any member is claimed
+ * in each `unique` slot of the group, so it is what a later row carrying that
+ * same value is turned away by. Reading the group as a whole bounds it again, and neither
  * reading dominates the other — a group whose members are populated unevenly is
  * tightest per member, while rows spreading one value across different members
  * are tightest read together. Both are upper bounds on the same quantity, so
@@ -406,14 +405,14 @@ function nodeTotal(tally: NodeTally): number {
 }
 
 /**
- * How many distinct values of the equality group `variableIds` nodes of `type`
- * can spend between them — one variable, or every member of a group held to a
- * single value.
+ * How many distinct values of `variableIds` nodes of `type` can spend between
+ * them — one variable, or every member of a group held to a single value.
  *
- * Fabricated nodes each draw their own value, so they spend one apiece. Roster
- * rows do not: see {@link rosterCarrierCount}, which counts what they can spend
- * as the rows the run could actually draw rather than as the rows it was
- * handed.
+ * Fabricated nodes each draw their own value, so they spend one apiece, and
+ * are counted where a stage gives one of `variableIds`. Roster rows do not:
+ * see {@link rosterCarrierCount}, which counts what they can spend as the rows
+ * the run could actually draw rather than as the rows it was handed, read
+ * across `rowIds` (the whole equality group, where it differs).
  *
  * Per group rather than per type, because which rows repeat a value is a
  * question about the variables in play — a roster whose `nickname` column is
@@ -424,6 +423,7 @@ export function nodeCountFor(
   counts: NodeCounts,
   type: string,
   variableIds: readonly string[],
+  rowIds: readonly string[] = variableIds,
 ): number {
   const tally = counts.get(type);
   if (tally === undefined) return 0;
@@ -459,10 +459,7 @@ export function nodeCountFor(
 
   return (
     fabricated +
-    Math.min(
-      tally.rosterDrawn,
-      rosterCarrierCount(tally.rosterRows, variableIds),
-    )
+    Math.min(tally.rosterDrawn, rosterCarrierCount(tally.rosterRows, rowIds))
   );
 }
 
@@ -576,7 +573,6 @@ export function worstCaseEntityCounts(
   config: GenerationConfig,
   externalData?: Record<string, NcNode[]>,
   nodeConstraints?: NodeConstraintsFor,
-  nodeVariables?: NodeVariablesFor,
   respectSkipLogicAndFiltering = false,
 ): WorstCaseCounts {
   const base = new Map<string, number>();
@@ -679,13 +675,12 @@ export function worstCaseEntityCounts(
           : undefined;
 
       if (pool === undefined) {
-        const variables = nodeVariables?.(nodeType);
         const writes =
           stage.type === 'NetworkComposer'
             ? [
                 {
                   count: maxNodes,
-                  variables: nodeVariablesDrawnOnCreation(variables, stage),
+                  variables: nodeVariablesDrawnOnCreation(stage),
                 },
               ]
             : stage.type === 'NameGeneratorRoster'
@@ -694,7 +689,7 @@ export function worstCaseEntityCounts(
                   .map((prompt, promptIndex) => ({
                     count: fabricatedPromptNodeCeiling(promptIndex, bounds),
                     variables: declaresNodeCollection(stage, prompt)
-                      ? nodeVariablesDrawnOnCreation(variables, stage, prompt)
+                      ? nodeVariablesDrawnOnCreation(stage, prompt)
                       : ('all' as const),
                   }))
                   .filter(({ count }) => count > 0);

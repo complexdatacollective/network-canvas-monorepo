@@ -40,8 +40,13 @@ import {
   intersectGroupConstraints,
   propagateComparatorBounds,
 } from './groupConstraints.ts';
+import { checkedConstraints, type StageWrite } from './presence.ts';
 import { solvableComponents, solveComponent } from './solver.ts';
-import { edgeVariablesAskedWhenShown } from './stageWrites.ts';
+import {
+  edgeVariablesAskedWhenShown,
+  egoWrites,
+  nodeWriteLineages,
+} from './stageWrites.ts';
 import {
   COMPARISON_RULES,
   type ConstrainedVariable,
@@ -63,15 +68,27 @@ type EntityScope = {
   /** Variables of this type whose rules nothing in the interview applies. */
   unvalidated: ReadonlySet<string>;
   /**
-   * How many distinct values of one equality group entities of this type can
-   * spend between them. Asked of the group rather than of the type, because
-   * roster rows repeating one of the group's values spend it once
-   * between them. Asked of the whole group at once rather than of its members
-   * one at a time, because the members share a single value and a single
-   * `unique` slot: what turns a roster row away is any of them, so no member's
-   * count read on its own describes the group.
+   * What the stages write on each set of entities of this type, in interview
+   * order (`nodeWriteLineages`). Only the rules that the interview checks
+   * with these writes are analysed (`checkedConstraints`). Absent where every
+   * variable is given on each entity, as on an edge.
    */
-  worstCaseCountFor: (variableIds: readonly string[]) => number;
+  lineages?: readonly (readonly StageWrite[])[];
+  /**
+   * How many entities of this type can be given a value of `variableIds`,
+   * and how many distinct values they can spend between them. Asked of the
+   * variables rather than of the type, because a stage gives only the
+   * variables that it asks. Roster rows are read across `rowIds`, the whole
+   * equality group (`variableIds` unless the caller says otherwise): a row is
+   * drawn with every variable of its type present, so the group shares one
+   * value on it, a row carrying a value of any member is checked against
+   * each `unique` slot of the group (`uniqueSlotsHeldEqual`), and rows
+   * repeating one of the group's values spend it once between them.
+   */
+  worstCaseCountFor: (
+    variableIds: readonly string[],
+    rowIds?: readonly string[],
+  ) => number;
   /** Values prompts write onto this type, and how many entities can hold each. */
   fixedValues: PromptFixedValues;
   /** The values roster rows of this type carry, and where they are offered. */
@@ -628,11 +645,19 @@ function analyseEntity(
   scope: EntityScope,
   config: ResolvedGenerationConfig,
 ): ConstraintConflict[] {
-  const entity = buildEntityConstraints(
+  const declared = buildEntityConstraints(
     scope.variables,
     config.today,
     scope.unvalidated,
   );
+  // A rule whose target has no answer whenever it is checked never applies,
+  // so two variables that `sameAs` joins form a group only where both are
+  // present on one entity. The draw holds a value that a node is given in
+  // the `unique` slots of the same groups (`uniqueSlotsHeldEqual`).
+  const entity =
+    scope.lineages === undefined
+      ? declared
+      : checkedConstraints(declared, scope.lineages);
   const conflicts: ConstraintConflict[] = [];
 
   const { order, membersOf, groupOf, cycles } = resolveGenerationOrder(entity);
@@ -688,9 +713,9 @@ function analyseEntity(
   // it from there on is passed over, which is what the stage indices settle.
   //
   // Counted once per value however many members of the group carry it and
-  // however many rows do: the members share a single `unique` slot, so one row
-  // holding the value on two of them is one node holding it, and the second row
-  // to offer it is passed over.
+  // however many rows do: a row's value is claimed in each `unique` slot of
+  // the group, so one row holding the value on two of them is one node holding
+  // it, and the second row to offer it is passed over.
   for (const [id, carried] of scope.rosterCarriedValues) {
     if (!entity.has(id)) continue;
     const carriers = fixedByGroup.get(groupOf.get(id) ?? id);
@@ -868,20 +893,34 @@ function analyseEntity(
           'uniqueEgo',
         );
       } else {
-        // Measured against the group's intersected rules, because that is what
-        // the generator draws against: a variable held equal to a narrower one
-        // reaches only the narrower value space, however wide its own is.
+        // `unique` is this variable's own rule, so it is spent by the
+        // entities that are given this variable: a variable that `sameAs`
+        // holds equal to it takes its value only where both are present, and
+        // is then given it too. A roster row is counted for the values it
+        // carries, so three rows all carrying `a` build one node between
+        // them.
         const group = groupOf.get(id) ?? id;
-        const members = membersOf.get(group) ?? [id];
-        // Counted over the group rather than over its members one at a time.
-        // Every entity carrying any member of the group spends the group's
-        // value — a variable a form fills on nine edges spends nine, however
-        // few carry the member held equal to it — but the members' counts also
-        // constrain each other, because they share one `unique` slot: three
-        // roster rows all carrying `a` build one node between them whatever
-        // the count of a `b` they leave unset says.
-        const holders = scope.worstCaseCountFor(members);
-        const groupVariable = groups.get(group) ?? variable;
+        const holders = scope.worstCaseCountFor(
+          [id],
+          membersOf.get(group) ?? [id],
+        );
+        // Measured against the rules of the variables that are present with
+        // it, because that is what the generator draws against: a variable
+        // held equal to a narrower one reaches only the narrower value space,
+        // however wide its own is. The group holds only the members that a
+        // checked rule joins to it (`checkedConstraints`), and of those, a
+        // member that no stage always gives a value is not counted here: a
+        // field inside a logic block may never be shown, and where it is, the
+        // draw fails and names it if no value is left.
+        const members = (membersOf.get(group) ?? [id]).filter(
+          (member) =>
+            member === id ||
+            scope.worstCaseCountFor([member]) > 0 ||
+            scope.fixedValues.has(member),
+        );
+        const groupVariable =
+          intersectGroupConstraints(entity, new Map([[id, members]])).get(id) ??
+          variable;
         const size = valueSpaceSize(groupVariable, holders);
 
         // A text answer that the generator leaves blank claims no value, so
@@ -890,9 +929,9 @@ function analyseEntity(
           size !== 'unbounded' &&
           !textAnswerLeftBlank(groupVariable.constraints) &&
           size < holders &&
-          !uniqueReported.has(group)
+          !uniqueReported.has(id)
         ) {
-          uniqueReported.add(group);
+          uniqueReported.add(id);
           report(
             members,
             ['unique'],
@@ -915,9 +954,23 @@ function analyseEntity(
         // the node fabricated in its place. Counted here rather than left to
         // `rosterRowIsDrawable`, which decides which node carries a fixed value
         // and never whether the protocol left room for it at all.
-        const spent = [...(fixedByGroup.get(group) ?? [])].filter(
-          ([, carrier]) => carrier.count > 1,
-        );
+        //
+        // Only where this variable is present with the value: one that no
+        // stage gives a value, and no prompt or row fixes, never takes it. A
+        // field that a stage asks inside a logic block may give it a value,
+        // and the draw would then hold the fixed value without being able to
+        // refuse it, so it counts as well.
+        const present =
+          holders > 0 ||
+          scope.fixedValues.has(id) ||
+          (scope.lineages ?? []).some((lineage) =>
+            lineage.some((step) => step === 'all' || step.has(id)),
+          );
+        const spent = present
+          ? [...(fixedByGroup.get(group) ?? [])].filter(
+              ([, carrier]) => carrier.count > 1,
+            )
+          : [];
         if (spent.length > 0 && !fixedReported.has(group)) {
           fixedReported.add(group);
           const detail = spent
@@ -1262,7 +1315,6 @@ export function analyseFeasibility(
     config,
     externalData,
     nodeConstraints,
-    (type) => codebook.node?.[type]?.variables,
     respectSkipLogicAndFiltering,
   );
   const promptFixed = countPromptFixedValues(stages, config, externalData);
@@ -1278,6 +1330,7 @@ export function analyseFeasibility(
     externalData,
   );
   const referenced = collectReferencedScopes(stages);
+  const lineages = nodeWriteLineages(stages);
   const scopes: EntityScope[] = [];
 
   // The network always carries an ego entity, but its attributes stay empty
@@ -1314,6 +1367,7 @@ export function analyseFeasibility(
           .filter((members) => !members.some((id) => egoWritten.has(id)))
           .flat(),
       ),
+      lineages: [egoWrites(stages)],
       worstCaseCountFor: () => 1,
       // No stage fixes a value on ego: `additionalAttributes` belongs to a
       // name-generator prompt, whose subject is always a node. A roster row is a node too — it is
@@ -1380,11 +1434,12 @@ export function analyseFeasibility(
           equalityGroupsOf(definition.variables, config.today),
         ),
       ]),
+      lineages: lineages.get(type) ?? [],
       // Count only nodes that can actually carry this equality group: those
       // whose creating stage writes it, plus earlier nodes reached by a later
       // stage writer. Roster values remain row-driven.
-      worstCaseCountFor: (variableIds) =>
-        nodeCountFor(counts.node, type, variableIds),
+      worstCaseCountFor: (variableIds, rowIds) =>
+        nodeCountFor(counts.node, type, variableIds, rowIds),
       fixedValues: promptFixed.get(type) ?? NO_FIXED_VALUES,
       rosterCarriedValues: rosterCarried.get(type) ?? NO_ROSTER_VALUES,
       fixedAssignments: promptAssignments.get(type) ?? NO_FIXED_ASSIGNMENTS,
