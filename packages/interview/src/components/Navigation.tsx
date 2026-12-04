@@ -163,6 +163,9 @@ const Navigation = ({
 
   const passphrase = usePassphrasePrompter();
   const stageSegments = useChromeZone('cluster');
+  // A stage's main action set into the toolbar is a segment's size, so the
+  // toolbar takes larger segments while there is one, to give it room.
+  const hasClusterAction = useChromeZone('clusterAction').length > 0;
   const topRowRef = useHeightReporter(onTopRowHeightChange);
   const clusterRef = useHeightReporter(onClusterHeightChange);
   const bottomRowRef = useHeightReporter(onBottomRowHeightChange);
@@ -423,12 +426,19 @@ const Navigation = ({
           <SegmentedToolbar
             // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
             aria-label="Interview controls"
-            size="lg"
+            size={hasClusterAction ? 'xl' : 'lg'}
             // When the toolbar is too long for the screen, Next stays in view.
             restAt="end"
-            // Room at its start for a stage's main action set into it.
-            className="ps-[calc(--spacing(1.5)+var(--cluster-action,0px))]"
+            // Room at its start for a stage's main action set into it, and
+            // above and below it for the badge on the action's top edge.
+            className={cx(
+              'ps-[calc(--spacing(1.5)+var(--cluster-action,0px))]',
+              hasClusterAction && 'py-3',
+            )}
           >
+            {/* Divides the stage's main action, set into the start, from
+                the rest. */}
+            {hasClusterAction && <ToolbarSeparator key="action-separator" />}
             {stageGroup}
             {stageGroup && <ToolbarSeparator key="separator" />}
             {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}

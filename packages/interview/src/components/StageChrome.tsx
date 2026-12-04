@@ -4,6 +4,7 @@ import { AnimatePresence, type HTMLMotionProps, motion } from 'motion/react';
 import {
   Children,
   createContext,
+  type CSSProperties,
   type ReactNode,
   useCallback,
   useContext,
@@ -30,9 +31,9 @@ import { useContentLocale } from '../localization/ProtocolLocalizationProvider';
  * - `aboveBottomStart`: a row above the bottom start corner, for the same
  *   toolbars when the bottom row has no room for them (see
  *   `useStageToolbarZone`). The centre item then takes a row of its own too.
- * - `clusterAction`: the stage's main action at its own size, as the Name
- *   Generator's add button: lifted over the start of the navigation cluster,
- *   rising above it. The cluster makes room for it through `--cluster-action`.
+ * - `clusterAction`: the stage's main action, as the Name Generator's add
+ *   button, at the size of the navigation cluster's segments: set into the
+ *   start of the cluster, which makes room for it through `--cluster-action`.
  * - `bottomCentre`: one stage-level item centred in the bottom row: the open
  *   node drawer, the scroll button, the bin or a hint. Several stack upwards
  *   from the bottom of the row.
@@ -167,9 +168,26 @@ export function StageChromeBottomRow({
   const aboveBottomStart = useChromeZone('aboveBottomStart');
   const bottomCentre = useChromeZone('bottomCentre');
   const clusterAction = useChromeZone('clusterAction');
+  // The action's width, measured, since it grows while it opens a field
+  // beside it. The cluster makes room for all of it.
+  const [actionWidth, setActionWidth] = useState(0);
+  const measureAction = useCallback((element: HTMLElement | null) => {
+    if (!element) return undefined;
+    setActionWidth(element.getBoundingClientRect().width);
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setActionWidth(entry.borderBoxSize?.[0]?.inlineSize ?? 0);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   // The row's own name is English; the stage's controls are in the
   // interview's language.
   const contentLocale = useContentLocale();
+
+  const clusterStyle: CSSProperties & { '--cluster-action': string } = {
+    '--cluster-action': `calc(${actionWidth}px + var(--spacing) * 1.5)`,
+  };
 
   // Watches whether everything fits in the row. When it overflows, a stage's
   // toolbar moves up a row (`useStageToolbarZone`), and comes back
@@ -251,19 +269,28 @@ export function StageChromeBottomRow({
         <AnimatePresence initial={false}>{bottomCentre}</AnimatePresence>
       </div>
       <div
-        className={cx(
-          'pointer-events-auto flex min-w-0 items-end justify-end',
-          clusterAction.length > 0 && '[--cluster-action:--spacing(38)]',
-        )}
+        className="pointer-events-auto flex min-w-0 items-end justify-end"
+        // The cluster's start padding leaves the action's width and a gap.
+        style={clusterAction.length > 0 ? clusterStyle : undefined}
       >
         {clusterAction.length > 0 && (
           <div
+            ref={measureAction}
             lang={contentLocale}
             // Without a cluster to overlap it simply stands in the corner.
+            // Over one, it is pulled back by its own width and the cluster's
+            // border and padding, so it sits inside the cluster's start.
             className={cx(
               'relative z-10 flex flex-none',
-              children !== undefined && '-me-34 mb-3.5',
+              children !== undefined && 'items-center self-stretch',
             )}
+            style={
+              children !== undefined
+                ? {
+                    marginInlineEnd: `calc(-${actionWidth}px - var(--spacing) * 2)`,
+                  }
+                : undefined
+            }
           >
             {clusterAction}
           </div>

@@ -37,6 +37,9 @@ import {
   actionIconClass,
   actionPlusBadgeVariants,
   actionPlusIconClass,
+  clusterActionBadgeClass,
+  clusterActionCircleClass,
+  clusterActionPlusIconClass,
 } from '../../../components/actionButtonVariants';
 import { addButtonName } from '../../../components/addButtonName';
 import PassphraseEntry from '../../../components/PassphraseEntry';
@@ -231,14 +234,15 @@ const NodeForm = (props: NodeFormProps) => {
           disabled={disabled}
           aria-label={addButtonName(icon)}
           lang="en"
-          className="focusable relative aspect-square size-28 rounded-full"
+          className="focusable relative block aspect-square size-20 rounded-full"
         >
           <motion.div
             ref={circleRef}
             data-toggle-circle
             className={cx(
               actionCircleVariants(),
-              'relative aspect-square size-28 transition-[background-color,filter] duration-300',
+              clusterActionCircleClass,
+              'relative aspect-square transition-[background-color,filter] duration-300',
               disabled ? 'cursor-not-allowed saturate-0' : 'cursor-pointer',
             )}
             style={{ backgroundColor: 'var(--primary)' }}
@@ -249,8 +253,12 @@ const NodeForm = (props: NodeFormProps) => {
               )}
             </motion.div>
           </motion.div>
-          <motion.div className={actionPlusBadgeVariants()}>
-            <Plus className={actionPlusIconClass} />
+          <motion.div
+            className={cx(actionPlusBadgeVariants(), clusterActionBadgeClass)}
+          >
+            <Plus
+              className={cx(actionPlusIconClass, clusterActionPlusIconClass)}
+            />
           </motion.div>
         </button>
       </StageChrome>

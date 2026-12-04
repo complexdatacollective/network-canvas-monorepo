@@ -37,7 +37,7 @@ import {
   setHorizontalOverflowVariables,
 } from '../utils/horizontalOverflow';
 
-export type SegmentSize = 'sm' | 'md' | 'lg';
+export type SegmentSize = 'sm' | 'md' | 'lg' | 'xl';
 export type ToolbarOrientation = 'horizontal' | 'vertical';
 export type Position = { x: number; y: number };
 export type ToolbarRestPosition = 'start' | 'end';
@@ -867,6 +867,7 @@ const dragHandleSizes: Record<SegmentSize, string> = {
   sm: 'p-1 [&_svg]:size-4',
   md: 'p-1.5 [&_svg]:size-5',
   lg: 'p-2 [&_svg]:size-6',
+  xl: 'p-2.5 [&_svg]:size-7',
 };
 
 /**

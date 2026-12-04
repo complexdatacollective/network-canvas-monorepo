@@ -29,6 +29,8 @@ type StoryArgs = {
   panel2NodeCount: number;
   /** Per-panel title overrides (index-aligned); falls back to `Panel N`. */
   panelTitles?: string[];
+  /** The node type's icon, shown on the add button. */
+  nodeIcon?: string;
 };
 
 type PanelHost = {
@@ -88,7 +90,10 @@ function buildInterview(args: StoryArgs): {
 } {
   const interview = new SyntheticInterview();
 
-  const nodeType = interview.addNodeType({ name: 'Person' });
+  const nodeType = interview.addNodeType({
+    name: 'Person',
+    ...(args.nodeIcon ? { icon: args.nodeIcon } : {}),
+  });
   const nameVar = nodeType.addVariable({ type: 'text', name: 'Name' });
 
   interview.addInformationStage({
@@ -226,6 +231,20 @@ const meta: Meta<StoryArgs> = {
     maxNodes: {
       control: 'number',
       description: 'Max node constraint (0 = no limit)',
+    },
+    nodeIcon: {
+      control: 'select',
+      options: [
+        'add-a-person',
+        'add-a-place',
+        'add-a-context',
+        'add-a-relationship',
+        'Car',
+        'Building',
+        'PawPrint',
+      ],
+      description:
+        'Icon of the node type, shown on the add button: a Network Canvas illustration or a Lucide icon',
     },
   },
   args: {
