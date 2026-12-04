@@ -339,7 +339,7 @@ export const KeyboardOperation: Story = {
     );
     await expect(
       canvas.getByTestId('narrative-pedigree-condition'),
-    ).toHaveTextContent('Breast Cancer');
+    ).toHaveAccessibleName('Breast Cancer');
     const youNow = canvas.getByRole('button', { name: 'Focus on You' });
     youNow.focus();
     await expect(youNow).toHaveFocus();

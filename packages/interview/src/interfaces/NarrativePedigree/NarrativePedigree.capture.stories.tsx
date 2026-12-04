@@ -56,7 +56,7 @@ export const Capture: StoryObj = {
     );
     await expect(
       canvas.getByTestId('narrative-pedigree-condition'),
-    ).toHaveTextContent('Haemophilia A');
+    ).toHaveAccessibleName('Haemophilia A');
     // The picker's button takes focus back once a choice is made; the
     // picture shouldn't carry its focus ring.
     canvas.getByTestId('narrative-pedigree-condition').blur();
