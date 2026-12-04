@@ -58,6 +58,9 @@ const Prompts = ({
 
   const promptsClasses = cx(
     'text-surface-contrast flex w-full flex-col items-center leading-tight font-normal text-balance',
+    // A heading at the top of the screen clears the session controls at the
+    // top start, on both sides, so it stays centred.
+    !small && 'px-(--interview-top-start,0px)',
     className,
   );
 

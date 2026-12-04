@@ -272,8 +272,68 @@ export default function QuickAddField({
   }, [checked, submissionCount, fieldProps.value]);
 
   return (
-    // The field opens in the navigation, after the button, widening it.
+    // The field opens in the navigation, before the button, widening it.
     <motion.div className="relative flex items-center gap-2">
+      <AnimatePresence>
+        {checked && (
+          <motion.div
+            // Grows from the button towards the start, widening the
+            // navigation around it.
+            className="overflow-hidden"
+            initial={{ width: 0, opacity: 0 }}
+            animate={{ width: 'auto', opacity: 1 }}
+            exit={{ width: 0, opacity: 0 }}
+          >
+            <div className="w-72 max-w-[calc(100vw-var(--spacing)*60)] p-1">
+              <Tooltip open={showErrors && !!meta.errors?.length}>
+                <TooltipTrigger render={<div className="w-full" />}>
+                  <Tooltip open={showTooltip && !showErrors}>
+                    <TooltipTrigger render={<div className="w-full" />}>
+                      <InputField
+                        ref={inputRef}
+                        type="text"
+                        autoFocus
+                        placeholder={placeholder}
+                        // Not wrapped in a BaseField, so nothing renders a
+                        // label for it: it is named by the researcher's own
+                        // words asking for a name.
+                        aria-label={placeholder}
+                        id={id}
+                        name={targetVariable}
+                        data-testid="quick-add-input"
+                        {...fieldProps}
+                        className="w-full"
+                        value={typedText}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                      />
+                    </TooltipTrigger>
+                    <TooltipContent
+                      align="center"
+                      className="max-w-md text-sm"
+                      sideOffset={25}
+                    >
+                      {hint}
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipTrigger>
+                <TooltipContent
+                  align="center"
+                  className="bg-destructive text-destructive-contrast max-w-md text-sm"
+                  arrowClassName="[&_path]:fill-destructive"
+                  sideOffset={10}
+                >
+                  {meta.errors?.[0] && (
+                    <Paragraph margin="none">
+                      <AppErrorMessage error={meta.errors[0]} />
+                    </Paragraph>
+                  )}
+                </TooltipContent>
+              </Tooltip>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <Toggle
         pressed={checked}
         onPressedChange={(pressed) => {
@@ -391,66 +451,6 @@ export default function QuickAddField({
           </button>
         }
       />
-      <AnimatePresence>
-        {checked && (
-          <motion.div
-            // Grows from the button towards the end, widening the
-            // navigation around it.
-            className="overflow-hidden"
-            initial={{ width: 0, opacity: 0 }}
-            animate={{ width: 'auto', opacity: 1 }}
-            exit={{ width: 0, opacity: 0 }}
-          >
-            <div className="w-72 max-w-[calc(100vw-var(--spacing)*60)] p-1">
-              <Tooltip open={showErrors && !!meta.errors?.length}>
-                <TooltipTrigger render={<div className="w-full" />}>
-                  <Tooltip open={showTooltip && !showErrors}>
-                    <TooltipTrigger render={<div className="w-full" />}>
-                      <InputField
-                        ref={inputRef}
-                        type="text"
-                        autoFocus
-                        placeholder={placeholder}
-                        // Not wrapped in a BaseField, so nothing renders a
-                        // label for it: it is named by the researcher's own
-                        // words asking for a name.
-                        aria-label={placeholder}
-                        id={id}
-                        name={targetVariable}
-                        data-testid="quick-add-input"
-                        {...fieldProps}
-                        className="w-full"
-                        value={typedText}
-                        onChange={handleChange}
-                        onBlur={handleBlur}
-                      />
-                    </TooltipTrigger>
-                    <TooltipContent
-                      align="center"
-                      className="max-w-md text-sm"
-                      sideOffset={25}
-                    >
-                      {hint}
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipTrigger>
-                <TooltipContent
-                  align="center"
-                  className="bg-destructive text-destructive-contrast max-w-md text-sm"
-                  arrowClassName="[&_path]:fill-destructive"
-                  sideOffset={10}
-                >
-                  {meta.errors?.[0] && (
-                    <Paragraph margin="none">
-                      <AppErrorMessage error={meta.errors[0]} />
-                    </Paragraph>
-                  )}
-                </TooltipContent>
-              </Tooltip>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </motion.div>
   );
 }

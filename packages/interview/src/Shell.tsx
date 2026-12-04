@@ -137,6 +137,7 @@ type InterviewProps = {
 type TextScaleStyle = CSSProperties & { '--interview-text-scale': number };
 type ChromeStyle = TextScaleStyle & {
   '--interview-top-row': string;
+  '--interview-top-start': string;
   '--interview-bottom-row': string;
   '--interview-bottom-row-full': string;
 };
@@ -331,17 +332,25 @@ function ActiveInterview({
   // can keep its content clear of them (`pb-(--interview-bottom-row)`).
   //
   // - `--interview-top-row`: the row with Exit.
+  // - `--interview-top-start`: how far the session controls at the top start
+  //   reach from the edge, with a gap after them, for a heading at the top
+  //   that must clear them on both sides to stay centred.
   // - `--interview-bottom-row`: the row with the navigation cluster, the same
   //   on every screen, for content that must not move when a drawer opens.
   // - `--interview-bottom-row-full`: the whole bottom row, which grows with an
   //   open drawer or a tall bottom-start control, for content that moves
   //   up out of their way.
   const [topRowHeight, setTopRowHeight] = useState(0);
+  const [sessionControlsWidth, setSessionControlsWidth] = useState(0);
   const [clusterHeight, setClusterHeight] = useState(0);
   const [bottomRowHeight, setBottomRowHeight] = useState(0);
   const chromeStyle: ChromeStyle = {
     '--interview-text-scale': textScale,
     '--interview-top-row': hideNavigation ? '0px' : `${topRowHeight}px`,
+    '--interview-top-start':
+      hideNavigation || sessionControlsWidth === 0
+        ? '0px'
+        : `calc(${sessionControlsWidth}px + var(--spacing) * 8)`,
     '--interview-bottom-row': hideNavigation
       ? '0px'
       : `calc(${clusterHeight}px + var(--spacing) * 8 + env(safe-area-inset-bottom))`,
@@ -470,6 +479,7 @@ function ActiveInterview({
                   textScale={textScale}
                   onTextScaleChange={onTextScaleChange}
                   onTopRowHeightChange={setTopRowHeight}
+                  onSessionControlsWidthChange={setSessionControlsWidth}
                   onClusterHeightChange={setClusterHeight}
                   onBottomRowHeightChange={setBottomRowHeight}
                 />

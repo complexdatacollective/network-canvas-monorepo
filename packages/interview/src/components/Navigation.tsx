@@ -63,6 +63,28 @@ function useHeightReporter(report?: (height: number) => void) {
 }
 
 /**
+ * Reports an element's width whenever it changes, and 0 once it has gone.
+ */
+function useWidthReporter(report?: (width: number) => void) {
+  return useCallback(
+    (element: HTMLElement | null) => {
+      if (!element || !report || typeof ResizeObserver === 'undefined') {
+        return undefined;
+      }
+      const observer = new ResizeObserver(([entry]) => {
+        if (entry) report(entry.borderBoxSize?.[0]?.inlineSize ?? 0);
+      });
+      observer.observe(element);
+      return () => {
+        observer.disconnect();
+        report(0);
+      };
+    },
+    [report],
+  );
+}
+
+/**
  * Participant-selectable text-size multipliers. 1 is the Shell's responsive
  * default; the bounds mirror classic Interviewer's Interface Scale setting.
  * The Shell snaps a host's `initialTextScale` to this list so the stepped
@@ -98,6 +120,8 @@ type NavigationProps = {
    * bottom-start control.
    */
   onTopRowHeightChange?: (height: number) => void;
+  /** The width of the session controls at the top start: Exit and the rest. */
+  onSessionControlsWidthChange?: (width: number) => void;
   onClusterHeightChange?: (height: number) => void;
   onBottomRowHeightChange?: (height: number) => void;
   textScale?: number;
@@ -139,6 +163,7 @@ const Navigation = ({
   allowUserScaling,
   showLanguageSwitcher = false,
   onTopRowHeightChange,
+  onSessionControlsWidthChange,
   onClusterHeightChange,
   onBottomRowHeightChange,
   textScale = 1,
@@ -167,6 +192,7 @@ const Navigation = ({
   // toolbar takes larger segments while there is one, to give it room.
   const hasClusterAction = useChromeZone('clusterAction').length > 0;
   const topRowRef = useHeightReporter(onTopRowHeightChange);
+  const sessionControlsRef = useWidthReporter(onSessionControlsWidthChange);
   const clusterRef = useHeightReporter(onClusterHeightChange);
   const bottomRowRef = useHeightReporter(onBottomRowHeightChange);
 
@@ -374,37 +400,39 @@ const Navigation = ({
           ref={topRowRef}
           className="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start gap-2 p-4 pt-[calc(--spacing(4)+env(safe-area-inset-top))] *:pointer-events-auto"
         >
-          {onExit && (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <IconButton
-                    variant="glass"
-                    className="border-current/20"
-                    onClick={() => void handleExit()}
-                    icon={<LogOut />}
-                    // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
-                    aria-label={reviewMode ? 'Exit review' : 'Exit interview'}
-                    lang="en"
-                    data-testid="exit-button"
-                  />
-                }
-              />
-              <TooltipContent>
-                <AppMessage
-                  message={
-                    reviewMode ? messages.exitReview : messages.exitInterview
+          <div ref={sessionControlsRef} className="flex items-start gap-2">
+            {onExit && (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <IconButton
+                      variant="glass"
+                      className="border-current/20"
+                      onClick={() => void handleExit()}
+                      icon={<LogOut />}
+                      // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+                      aria-label={reviewMode ? 'Exit review' : 'Exit interview'}
+                      lang="en"
+                      data-testid="exit-button"
+                    />
                   }
                 />
-              </TooltipContent>
-            </Tooltip>
-          )}
-          {displayOptionsButton}
-          <AnimatePresence initial={false}>
-            {passphrase.keyShown && (
-              <PassphraseKeyButton key="key" prompter={passphrase} />
+                <TooltipContent>
+                  <AppMessage
+                    message={
+                      reviewMode ? messages.exitReview : messages.exitInterview
+                    }
+                  />
+                </TooltipContent>
+              </Tooltip>
             )}
-          </AnimatePresence>
+            {displayOptionsButton}
+            <AnimatePresence initial={false}>
+              {passphrase.keyShown && (
+                <PassphraseKeyButton key="key" prompter={passphrase} />
+              )}
+            </AnimatePresence>
+          </div>
         </div>
         <div className="pointer-events-none absolute inset-x-0 top-[calc(--spacing(4)+env(safe-area-inset-top))] z-40 flex justify-center px-32">
           <AnimatePresence initial={false}>
