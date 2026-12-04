@@ -404,10 +404,12 @@ export const narrativePedigreeScenarios: InterfaceScenarios = {
           page.locator('[data-node-id="grandparent"] [data-filled-shape]'),
         ).toHaveCount(1);
         // Architect persists a node palette token; the runtime resolves it to
-        // the matching theme variable for both CSS and SVG consumers.
-        await expect(
-          conditionPicker(page).locator('span[aria-hidden][style]'),
-        ).toHaveAttribute('style', 'background-color: var(--node-1);');
+        // the matching theme variable for both CSS and SVG consumers. The
+        // condition's button takes its colour.
+        await expect(conditionPicker(page)).toHaveAttribute(
+          'style',
+          'background-color: var(--node-1);',
+        );
         await expect(
           page.locator('[data-node-id="grandparent"] [data-filled-shape]'),
         ).toHaveAttribute('fill', 'var(--node-1)');
