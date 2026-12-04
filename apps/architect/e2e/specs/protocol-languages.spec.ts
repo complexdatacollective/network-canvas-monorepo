@@ -68,6 +68,8 @@ const ALL_TEXT_ROWS = [
   'Interview navigation › Back button',
   'Interview navigation › Continue button',
   'Interview navigation › Exit failed message',
+  'Interview navigation › Text size heading',
+  'Interview navigation › Language heading',
   'Interviewer controls › Exit review button',
   'Interviewer controls › Exit review question',
   'Interviewer controls › Exit review explanation',
@@ -220,7 +222,7 @@ test('adds a language, keeps the default language from being removed, translates
   await expect(languageRows(page)).toHaveCount(1);
   await expect(english).toContainText('English');
   await expect(english.getByText('Default', { exact: true })).toBeVisible();
-  await expect(english).toContainText('30 of 30 strings translated');
+  await expect(english).toContainText('32 of 32 strings translated');
   // The translation table is there even with nothing to translate into: it
   // is where the protocol's own words for the interface are edited.
   const openTable = page.getByRole('link', {
@@ -259,7 +261,7 @@ test('adds a language, keeps the default language from being removed, translates
 
   const french = languageRow(page, 'fr');
   await expect(french).toContainText('French');
-  await expect(french).toContainText('28 of 30 strings translated');
+  await expect(french).toContainText('30 of 32 strings translated');
   await expect(french.getByText('Default', { exact: true })).toHaveCount(0);
   await expect(
     french.getByText('Missing translations', { exact: true }),
@@ -399,7 +401,7 @@ test('adds a language, keeps the default language from being removed, translates
   await expect(page).toHaveURL(
     /\/protocol\/localization\?table=open&missing=fr$/,
   );
-  await expect(page.getByText('Showing 2 of 30 strings')).toBeVisible();
+  await expect(page.getByText('Showing 2 of 32 strings')).toBeVisible();
   const table = translationTable(page);
   await expect(table.locator('th[scope="row"]')).toHaveText(WELCOME_TEXT_ROWS);
   // A stage is headed by its position, its name in the default language and
@@ -436,7 +438,7 @@ test('adds a language, keeps the default language from being removed, translates
   await expect(table.locator('th[scope="row"]')).toHaveText(WELCOME_TEXT_ROWS);
   await expect(
     table.getByRole('columnheader', { name: /^French/ }),
-  ).toContainText('28 of 30 translated');
+  ).toContainText('30 of 32 translated');
 
   // Saving writes every translation at once, and goes back to the Languages
   // page and to the link that opened the table.
@@ -458,7 +460,7 @@ test('adds a language, keeps the default language from being removed, translates
     fr: 'Merci de votre participation.\n\nCela prend dix minutes.',
   });
   expect(translated.stages.at(-1)).toEqual(added.stages.at(-1));
-  await expect(french).toContainText('30 of 30 strings translated');
+  await expect(french).toContainText('32 of 32 strings translated');
   await expect(
     french.getByText('Missing translations', { exact: true }),
   ).toHaveCount(0);
@@ -665,7 +667,7 @@ test('opens the translation table on every missing translation from the protocol
   await expect(textsToShow(page).locator('option:checked')).toHaveText(
     'Missing in any shown language',
   );
-  await expect(page.getByText('Showing 5 of 30 strings')).toBeVisible();
+  await expect(page.getByText('Showing 5 of 32 strings')).toBeVisible();
 
   // The filter is kept in the address, and every text has a row without it.
   await textsToShow(page).selectOption({ label: 'All translations' });
