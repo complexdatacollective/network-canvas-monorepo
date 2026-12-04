@@ -81,6 +81,7 @@
   "interview.narrativePedigree.keyMayDevelop": "可能罹患此病症",
   "interview.narrativePedigree.keyNotKnown": "不明",
   "interview.narrativePedigree.keyWillDevelop": "將會罹患此病症",
+  "interview.navigation.displayOptions": "顯示選項",
   "interview.navigation.exitFailed": "無法儲存您的回答，因此訪談尚未關閉。請再試一次。如果問題持續發生，請聯絡研究團隊。",
   "interview.navigation.exitInterview": "離開訪談",
   "interview.navigation.exitInterviewDescription": "系統會儲存您目前的回答，您可以稍後再繼續。",

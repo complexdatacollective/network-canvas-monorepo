@@ -17,6 +17,11 @@ import {
 } from '@codaco/fresco-ui/popoverArrow';
 import { usePortalContainer } from '@codaco/fresco-ui/PortalContainer';
 import SegmentedSwitcher from '@codaco/fresco-ui/SegmentedSwitcher';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@codaco/fresco-ui/Tooltip';
 import Eyebrow from '@codaco/fresco-ui/typography/Eyebrow';
 
 import { navigationMessages as messages } from '../i18n/navigationMessages';
@@ -100,6 +105,13 @@ export function useDisplayOptions({
     // With one language, the options are the text size alone, and the button
     // says so.
     icon: showLanguages ? <Languages /> : <ALargeSmall />,
+    // The tooltip names what the button opens: both, or the one there is.
+    tooltip:
+      textSize && showLanguages
+        ? messages.displayOptions
+        : textSize
+          ? messages.textSize
+          : messages.language,
     popover: shown && (
       <Popover.Root handle={handle}>
         <Popover.Portal container={portalContainer ?? undefined}>
@@ -172,19 +184,28 @@ export default function DisplayOptionsButton({
   options,
 }: DisplayOptionsButtonProps) {
   return (
-    <Popover.Trigger
-      handle={options.handle}
-      render={
-        <IconButton
-          ref={ref}
-          variant="glass"
-          className="border-current/20"
-          icon={options.icon}
-          aria-label="Display options"
-          lang="en"
-          data-testid="display-options-button"
-        />
-      }
-    />
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Popover.Trigger
+            handle={options.handle}
+            render={
+              <IconButton
+                ref={ref}
+                variant="glass"
+                className="border-current/20"
+                icon={options.icon}
+                aria-label="Display options"
+                lang="en"
+                data-testid="display-options-button"
+              />
+            }
+          />
+        }
+      />
+      <TooltipContent>
+        <AppMessage message={options.tooltip} />
+      </TooltipContent>
+    </Tooltip>
   );
 }

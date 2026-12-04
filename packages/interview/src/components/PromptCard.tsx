@@ -111,7 +111,9 @@ export default function PromptCard({
   return (
     <div
       className={cx(
-        'pointer-events-none absolute inset-x-4 top-4 z-10 flex justify-end',
+        // In portrait, as on a phone, it is below the row with Exit, which is
+        // too narrow to have it beside them.
+        'pointer-events-none absolute inset-x-4 top-4 z-10 flex justify-end portrait:top-[max(var(--interview-top-row,0px),--spacing(4))]',
         !isMinimised && 'portrait:justify-center',
       )}
     >

@@ -81,6 +81,7 @@
   "interview.narrativePedigree.keyMayDevelop": "Pode desenvolver esta condição",
   "interview.narrativePedigree.keyNotKnown": "Desconhecido",
   "interview.narrativePedigree.keyWillDevelop": "Desenvolverá esta condição",
+  "interview.navigation.displayOptions": "Opções de exibição",
   "interview.navigation.exitFailed": "Não foi possível salvar suas respostas, por isso a entrevista não foi fechada. Tente novamente. Se o problema continuar, entre em contato com a equipe responsável pelo estudo.",
   "interview.navigation.exitInterview": "Sair da entrevista",
   "interview.navigation.exitInterviewDescription": "Suas respostas até agora serão salvas, e você poderá continuar depois.",

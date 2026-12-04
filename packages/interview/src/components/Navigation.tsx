@@ -20,6 +20,11 @@ import {
   ToolbarIconButton,
   ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@codaco/fresco-ui/Tooltip';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import { navigationMessages as messages } from '../i18n/navigationMessages';
@@ -367,16 +372,29 @@ const Navigation = ({
           className="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start gap-2 p-4 pt-[calc(--spacing(4)+env(safe-area-inset-top))] *:pointer-events-auto"
         >
           {onExit && (
-            <IconButton
-              variant="glass"
-              className="border-current/20"
-              onClick={() => void handleExit()}
-              icon={<LogOut />}
-              // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
-              aria-label={reviewMode ? 'Exit review' : 'Exit interview'}
-              lang="en"
-              data-testid="exit-button"
-            />
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <IconButton
+                    variant="glass"
+                    className="border-current/20"
+                    onClick={() => void handleExit()}
+                    icon={<LogOut />}
+                    // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+                    aria-label={reviewMode ? 'Exit review' : 'Exit interview'}
+                    lang="en"
+                    data-testid="exit-button"
+                  />
+                }
+              />
+              <TooltipContent>
+                <AppMessage
+                  message={
+                    reviewMode ? messages.exitReview : messages.exitInterview
+                  }
+                />
+              </TooltipContent>
+            </Tooltip>
           )}
           {displayOptionsButton}
           <AnimatePresence initial={false}>

@@ -11,7 +11,7 @@ The interview's navigation has a new layout. Progress is shown as a green strip 
 
 The navigation is a floating toolbar in the bottom-right corner of the screen, or in the bottom-left corner in a right-to-left language. It contains Back, the button that opens the list of screens, and Next, which turns green when the participant can continue. When a screen is too narrow for every button, the toolbar scrolls and keeps Next in view. In Interviewer, the hint under **Allow stage navigation** in Settings says that the list button between the arrows opens the list of stages.
 
-Exit, Display options and the passphrase key are separate buttons in the top-left corner of the screen, or the top-right corner in a right-to-left language. Display options opens a menu with the text size and, when the protocol has more than one language, the interview language, each under its own heading. When some answers are encrypted, a banner with a yellow border at the top of the screen asks for the passphrase.
+Exit, Display options and the passphrase key are separate buttons in the top-left corner of the screen, or the top-right corner in a right-to-left language. Exit and Display options show their names when the pointer rests on them. Display options opens a menu with the text size and, when the protocol has more than one language, the interview language, each under its own heading. When some answers are encrypted, a banner with a yellow border at the top of the screen asks for the passphrase.
 
 Each stage's own controls also have fixed places:
 

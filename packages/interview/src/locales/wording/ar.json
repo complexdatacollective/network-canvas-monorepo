@@ -81,6 +81,7 @@
   "interview.narrativePedigree.keyMayDevelop": "احتمال الإصابة بهذه الحالة الصحية مستقبلًا",
   "interview.narrativePedigree.keyNotKnown": "حالة الإصابة غير معروفة",
   "interview.narrativePedigree.keyWillDevelop": "الإصابة بهذه الحالة الصحية مستقبلًا",
+  "interview.navigation.displayOptions": "خيارات العرض",
   "interview.navigation.exitFailed": "تعذّر حفظ إجاباتك، لذا لم تُغلق المقابلة. يُرجى إعادة المحاولة. إذا استمرت المشكلة، يُرجى التواصل مع القائمين على الدراسة.",
   "interview.navigation.exitInterview": "الخروج من المقابلة",
   "interview.navigation.exitInterviewDescription": "ستُحفظ إجاباتك حتى الآن، ويمكنك المتابعة لاحقًا.",

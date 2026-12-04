@@ -61,6 +61,10 @@ export const NAVIGATION_INTERFACE_TEXT = {
     ids: ['interview.navigation.language'],
     wording: 'interview.navigation.language',
   },
+  displayOptions: {
+    ids: ['interview.navigation.displayOptions'],
+    wording: 'interview.navigation.displayOptions',
+  },
 } as const satisfies Readonly<Record<string, InterfaceTextEntry>>;
 
 export const INTERVIEWER_INTERFACE_TEXT = {
