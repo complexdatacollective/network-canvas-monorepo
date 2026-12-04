@@ -80,7 +80,14 @@ const compiled = (source: string): RegExp => {
  * unique draw walks them, give distinct values (`SCAN_REACH`).
  */
 export type TextFormatDraw =
-  | { kind: 'unsatisfiable' }
+  /**
+   * The length rules permit no length: a minimum above the maximum, or a
+   * maximum shorter than the shortest email address. No rule about the shape
+   * of the answer is involved.
+   */
+  | { kind: 'noLength' }
+  /** Lengths are permitted, but the draw found no value that meets every rule. */
+  | { kind: 'unmatched' }
   | {
       kind: 'drawable';
       count: number;
@@ -206,7 +213,7 @@ function planDraw(
     email === true ? SHORTEST_EMAIL_ADDRESS.length : 0,
   );
   const top = Math.min(maxLength ?? ceiling, ceiling);
-  if (floor > top) return { kind: 'unsatisfiable' };
+  if (floor > top) return { kind: 'noLength' };
 
   // A value is drawn from the strings of one rule (an address, or the
   // matches of one pattern) and must meet every other rule as well, so it
@@ -248,7 +255,7 @@ function planDraw(
         best === undefined || entry.estimate > best.estimate ? entry : best,
       undefined,
     );
-  if (chosen === undefined) return { kind: 'unsatisfiable' };
+  if (chosen === undefined) return { kind: 'unmatched' };
 
   const { option, witness, estimate } = chosen;
   const found: string[] = [];

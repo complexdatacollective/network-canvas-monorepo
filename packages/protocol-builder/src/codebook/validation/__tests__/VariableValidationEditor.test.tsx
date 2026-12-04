@@ -11,9 +11,37 @@ import {
 } from '../../variableValidation.ts';
 import VariableValidationEditor from '../VariableValidationEditor.tsx';
 
+/**
+ * An expression that Unicode mode refuses, for which the part that it refuses
+ * is treated as not found, since no expression is known for which the
+ * locator cannot find it.
+ */
+const PART_NOT_FOUND = String.raw`^\@$`;
+
+vi.mock('../../unicodeModeFault.ts', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../unicodeModeFault.ts')>();
+  return {
+    ...actual,
+    unicodeModeRefusedPart: (source: string) =>
+      source === PART_NOT_FOUND
+        ? undefined
+        : actual.unicodeModeRefusedPart(source),
+  };
+});
+
 /** The guidance under the box in which a pattern's expression is typed. */
 const REGEX_GUIDANCE =
   'The answer must contain a match for this expression. To match the whole answer, start the expression with ^ and end it with $.';
+
+const NOT_VALID_IN_UNICODE_MODE =
+  'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode.';
+const SEE_FIELD_VALIDATION =
+  'To learn more, see "Text Field Validation" on the "Field Validation" page of the Network Canvas documentation.';
+
+/** The refusal of an expression whose first part refused in Unicode mode is `part`. */
+const refusedPart = (part: string): string =>
+  `${NOT_VALID_IN_UNICODE_MODE} The first part of the expression that Unicode mode does not accept is "${part}". ${SEE_FIELD_VALIDATION}`;
 
 /** A rule checkbox's name: the text of the element that labels it. */
 const accessibleName = (element: Element): string =>
@@ -467,80 +495,33 @@ describe('VariableValidationEditor', () => {
 
   // Every reader compiles the expression in Unicode mode, which refuses some
   // expressions that a browser's console and most online testers accept. The
-  // refusal names the part that Unicode mode refuses (`unicodeModeFault`):
-  // - a backslash before a character that is neither a letter nor one with
-  //   a special meaning, which is written alone;
-  // - \<, \>, \` or \' outside square brackets, which match a position in
-  //   R, grep and sed and the character elsewhere: both rewrites are given;
-  // - the anchors \A, \Z and \z of other kinds of regular expression, which
-  //   are rewritten as ^ and $;
-  // - another backslash before a letter, which is named without a rewrite:
-  //   writing the letter alone would match the letter where the researcher
-  //   meant something else;
-  // - a range that begins or ends with a shorthand character class (as in a
-  //   widely copied email expression), whose hyphen is escaped;
-  // - a bracket on its own, which is escaped.
-  // For anything else, including a "]" first in square brackets, which is
-  // a member of them in other kinds of regular expression, it says only that
-  // the expression is not valid in that mode.
+  // refusal quotes the first part that Unicode mode refuses
+  // (`unicodeModeRefusedPart`) where that part is found, and points to the
+  // documentation.
   it.each([
     {
       regex: String.raw`^\d{3}\-\d{4}$`,
-      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a backslash must either begin an escape, such as \d, or come before a character that has a special meaning, such as . or $. "\-" is neither, so it is not accepted. Write "-" instead.`,
-    },
-    {
-      regex: String.raw`^a\@b$`,
-      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a backslash must either begin an escape, such as \d, or come before a character that has a special meaning, such as . or $. "\@" is neither, so it is not accepted. Write "@" instead.`,
+      refusal: refusedPart(String.raw`\-`),
     },
     {
       regex: String.raw`^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$`,
-      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a range in square brackets cannot begin or end with a shorthand character class, such as \w or \d, so "\w-\." is not accepted. To match a hyphen, write "\w\-\.".`,
+      refusal: refusedPart(String.raw`\w-\.`),
     },
     {
       regex: String.raw`^[\w\-\.]+@([\w-]+\.)+[\w-]{2,4}$`,
       refusal: undefined,
     },
+    { regex: String.raw`^{[0-9]+}$`, refusal: refusedPart('{') },
+    { regex: String.raw`^[^]]+$`, refusal: refusedPart(']') },
+    { regex: String.raw`\A[a-z]+\z`, refusal: refusedPart(String.raw`\A`) },
+    { regex: String.raw`^\p{Foo}$`, refusal: refusedPart(String.raw`\p{Foo}`) },
     {
-      regex: String.raw`^[A-Z]{3}}$`,
-      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a "}" that is not part of a quantifier, such as "{2,4}", is not accepted. To match the character itself, write "\}".`,
+      regex: '[\u{1F600}-\\uFFFF]',
+      refusal: refusedPart('\u{1F600}-\\uFFFF'),
     },
     {
-      regex: String.raw`^{[0-9]+}$`,
-      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a "{" that is not part of a quantifier, such as "{2,4}", is not accepted. To match the character itself, write "\{".`,
-    },
-    {
-      regex: String.raw`^[a-z]+]$`,
-      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a "]" that does not close square brackets is not accepted. To match the character itself, write "\]".`,
-    },
-    {
-      regex: String.raw`\A[a-z]+\z`,
-      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. JavaScript regular expressions have no "\A" escape, so it is not accepted. To match the start of the answer, write "^" instead.`,
-    },
-    {
-      regex: String.raw`^\d{5}\Z`,
-      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. JavaScript regular expressions have no "\Z" escape, so it is not accepted. To match the end of the answer, write "$" instead.`,
-    },
-    {
-      regex: String.raw`^\h+$`,
-      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. JavaScript regular expressions have no "\h" escape, so it is not accepted. If the expression was written for another programming language, rewrite that part of it in JavaScript syntax.`,
-    },
-    {
-      regex: String.raw`\<[A-Z]{2}\d{4}\>`,
-      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. JavaScript regular expressions have no "\<" escape, so it is not accepted. In R, grep and sed, "\<" matches the start of a word. To match the start of a word in any alphabet, write "(?<![\p{L}\p{M}\p{N}_])(?=[\p{L}\p{M}\p{N}_])" instead. In most other kinds of regular expression, "\<" matches "<". To match that character, write "<" instead.`,
-    },
-    {
-      regex: String.raw`^O\'Brien$`,
-      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. JavaScript regular expressions have no "\'" escape, so it is not accepted. In grep and sed, "\'" matches the end of the text. To match the end of the answer, write "$" instead. In most other kinds of regular expression, "\'" matches "'". To match that character, write "'" instead.`,
-    },
-    {
-      regex: String.raw`^[^]]+$`,
-      refusal:
-        'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode.',
-    },
-    {
-      regex: String.raw`^\p{Foo}$`,
-      refusal:
-        'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode.',
+      regex: PART_NOT_FOUND,
+      refusal: `${NOT_VALID_IN_UNICODE_MODE} ${SEE_FIELD_VALIDATION}`,
     },
     { regex: '[', refusal: 'This is not a valid regular expression.' },
     { regex: String.raw`^\d{3}-\d{4}$`, refusal: undefined },

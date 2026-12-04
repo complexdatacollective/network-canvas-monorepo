@@ -33,6 +33,7 @@ import {
   SCALAR_DECIMAL_PLACES,
   SCALAR_DOMAIN,
   selectionSizeRange,
+  textAnswerLeftBlank,
   textDrawLength,
   textFormatDrawFor,
 } from './generateNetwork/constraints/valueSpace.ts';
@@ -248,11 +249,14 @@ export class ValueGenerator {
         // fitted to a length afterwards. A realistic name is still preferred
         // where it happens to satisfy them.
         //
-        // Where no string satisfies them, the value is drawn as plain text
-        // below, as a value under contradictory length rules is: the
+        // Where the length rules permit a length but the draw finds no such
+        // string, the answer is left blank (`textAnswerLeftBlank`). Where the
+        // length rules permit no length at all, the value is drawn as plain
+        // text below, as a value under contradictory length rules is: the
         // feasibility pass refuses such a protocol before anything is drawn,
         // and a builder that draws without it reads the value back against
         // its rules and refuses it there, naming the rule it breaks.
+        if (textAnswerLeftBlank(constraints)) return undefined;
         const format = textFormatDrawFor(constraints);
         if (format?.kind === 'drawable') {
           if (nameVariable && opts?.preferRealisticName === true) {

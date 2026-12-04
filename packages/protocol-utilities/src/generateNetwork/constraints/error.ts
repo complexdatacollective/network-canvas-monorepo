@@ -3,7 +3,6 @@ export type ConstraintReasonCode =
   | 'requiredEmptyText'
   | 'invertedBounds'
   | 'maxLengthBelowEmail'
-  | 'textFormatUnmatched'
   | 'minSelectedExceedsOptions'
   | 'conflictingReferencePair'
   | 'strictComparatorCycle'

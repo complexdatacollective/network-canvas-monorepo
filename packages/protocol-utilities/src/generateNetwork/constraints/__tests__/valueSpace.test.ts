@@ -15,6 +15,7 @@ import {
   numberDrawValueAt,
   MAX_TEXT_DRAW_LENGTH,
   selectionSizeRange,
+  textAnswerLeftBlank,
   textDrawLength,
   valueSpaceSize,
 } from '../valueSpace.ts';
@@ -909,5 +910,52 @@ describe('valueSpaceSize', () => {
     expect(
       valueSpaceSize(make({ id: 'v', name: 'V', type: 'location' }), 100),
     ).toBe('unbounded');
+  });
+});
+
+describe('textAnswerLeftBlank', () => {
+  const textRules = (
+    validation: Parameters<typeof buildVariableConstraints>[0]['validation'],
+  ): ConstrainedVariable['constraints'] =>
+    make({ id: 'v', name: 'V', type: 'text', validation }).constraints;
+  const pattern = (regex: string) => ({
+    regex,
+    hint: { 'en-US': 'Use the format shown.' },
+    errorMessage: { 'en-US': 'Your answer does not match the format.' },
+  });
+
+  it('is true where the length rules permit a length but no value matches', () => {
+    // Valid patterns that the generator does not match: one contradicted by
+    // a minimum length, one with a backreference to a lookahead.
+    expect(
+      textAnswerLeftBlank(
+        textRules({ pattern: pattern('^\\d{3}$'), minLength: 5 }),
+      ),
+    ).toBe(true);
+    expect(
+      textAnswerLeftBlank(textRules({ pattern: pattern('^(?=(\\w))\\1{3}$') })),
+    ).toBe(true);
+  });
+
+  it('is false where the length rules permit no length at all', () => {
+    // A contradiction in the protocol, refused as it is without an email
+    // address or a pattern rule.
+    expect(textAnswerLeftBlank(textRules({ email: true, maxLength: 5 }))).toBe(
+      false,
+    );
+    expect(
+      textAnswerLeftBlank(
+        textRules({ pattern: pattern('^\\d+$'), minLength: 10, maxLength: 5 }),
+      ),
+    ).toBe(false);
+  });
+
+  it('is false where a value matches, and where there is no format rule', () => {
+    expect(
+      textAnswerLeftBlank(textRules({ pattern: pattern('^[A-Z]{2}-\\d{3}$') })),
+    ).toBe(false);
+    expect(
+      textAnswerLeftBlank(textRules({ minLength: 10, maxLength: 5 })),
+    ).toBe(false);
   });
 });

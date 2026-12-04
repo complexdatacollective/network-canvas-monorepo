@@ -26,6 +26,7 @@ import {
   NcNetworkSchema,
   entityAttributesProperty,
   entityPrimaryKeyProperty,
+  isUnanswered,
   type NcNetwork,
 } from '@codaco/shared-consts';
 
@@ -3924,30 +3925,72 @@ describe('email addresses, text patterns and decimal bounds on generated values'
     }
   });
 
-  it('refuses a pattern that no answer of a permitted length matches', () => {
-    const si = new SyntheticInterview(42);
-    const nt = si.addNodeType();
-    nt.addVariable({
-      type: 'text',
-      name: 'code',
-      validation: { pattern: pattern('^\\d{3}$'), minLength: 5 },
-    });
-    si.addStage('Sociogram', {
-      subject: { entity: 'node', type: nt.id },
-      initialNodes: { count: 2 },
-    });
+  it('leaves blank an answer that no value of a permitted length matches', () => {
+    for (const seed of SEEDS) {
+      const si = new SyntheticInterview(seed);
+      const nt = si.addNodeType();
+      const code = nt.addVariable({
+        type: 'text',
+        name: 'code',
+        validation: {
+          required: true,
+          unique: true,
+          pattern: pattern('^\\d{3}$'),
+          minLength: 5,
+        },
+      });
+      const confirm = nt.addVariable({
+        type: 'text',
+        name: 'confirm',
+        validation: { required: true, sameAs: code.id },
+      });
+      // Valid, and matched by "aaa", but the generator finds no value.
+      const repeated = nt.addVariable({
+        type: 'text',
+        name: 'repeated',
+        validation: { required: true, pattern: pattern('^(?=(\\w))\\1{3}$') },
+      });
+      const label = nt.addVariable({
+        type: 'text',
+        name: 'label',
+        validation: { required: true, pattern: pattern('^[A-Z]{3}$') },
+      });
+      si.addStage('Sociogram', {
+        subject: { entity: 'node', type: nt.id },
+        initialNodes: { count: 3 },
+      });
 
-    expect(() => si.getNetwork()).toThrow(SyntheticDataConstraintError);
-    try {
-      si.getNetwork();
-    } catch (error) {
-      expect(error).toBeInstanceOf(SyntheticDataConstraintError);
-      expect((error as SyntheticDataConstraintError).conflicts).toContainEqual(
-        expect.objectContaining({
-          variableNames: ['code'],
-          rules: ['pattern'],
-        }),
-      );
+      const nodes = si.getNetwork().nodes;
+      expect(nodes).toHaveLength(3);
+      for (const node of nodes) {
+        const attributes = node[entityAttributesProperty];
+        expect(isUnanswered(attributes[code.id])).toBe(true);
+        expect(isUnanswered(attributes[confirm.id])).toBe(true);
+        expect(isUnanswered(attributes[repeated.id])).toBe(true);
+        expect(text(attributes[label.id])).toMatch(/^[A-Z]{3}$/);
+      }
+    }
+  });
+
+  // Length rules that permit no length are a contradiction in the protocol,
+  // not a pattern that the generator cannot match: they are refused with or
+  // without an email address or a pattern rule, as `generateNetwork` refuses
+  // them.
+  it.each([
+    ['an email address', { email: true, maxLength: 5 }],
+    ['a pattern', { pattern: pattern('^\\d+$'), minLength: 10, maxLength: 5 }],
+    ['no format rule', { minLength: 10, maxLength: 5 }],
+  ])('refuses length rules that permit no length, with %s', (_, validation) => {
+    for (const seed of SEEDS) {
+      const si = new SyntheticInterview(seed);
+      const nt = si.addNodeType();
+      nt.addVariable({ type: 'text', name: 'code', validation });
+      si.addStage('Sociogram', {
+        subject: { entity: 'node', type: nt.id },
+        initialNodes: { count: 2 },
+      });
+
+      expect(() => si.getNetwork()).toThrow(SyntheticDataConstraintError);
     }
   });
 });

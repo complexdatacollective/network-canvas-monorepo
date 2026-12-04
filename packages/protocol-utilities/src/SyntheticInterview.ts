@@ -2685,7 +2685,9 @@ export class SyntheticInterview {
    * `minLength: 10` under `maxLength: 5` arrives as a ten-character string and a
    * `sameAs` pair whose ranges do not overlap arrives outside one of them.
    * Reading each drawn value back against its own rules catches both, exactly
-   * for the entities that exist.
+   * for the entities that exist. A text answer that the draw leaves blank
+   * because it finds no value for a pattern (`textAnswerLeftBlank`) is not a
+   * value, so it is not judged here.
    *
    * Variables the caller's own values reach are left out. A written value is
    * kept whatever its bounds say (see

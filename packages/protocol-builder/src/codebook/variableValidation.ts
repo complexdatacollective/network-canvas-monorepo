@@ -23,7 +23,7 @@ import {
 } from '@codaco/protocol-validation/messages';
 
 import type { CodebookSubject } from '../protocol-context.ts';
-import { unicodeModeFault } from './unicodeModeFault.ts';
+import { unicodeModeRefusedPart } from './unicodeModeFault.ts';
 import {
   hasConflictingUse as roleMapHasConflictingUse,
   type VariableRoleMap,
@@ -102,58 +102,16 @@ const messages = defineMessages({
   patternInvalidInUnicodeMode: {
     id: 'protocolBuilder.variableValidation.patternInvalidInUnicodeMode',
     defaultMessage:
-      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode.',
+      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. To learn more, see "Text Field Validation" on the "Field Validation" page of the Network Canvas documentation.',
     description:
-      'Refusal shown under the regular expression of a text pattern rule when the expression is valid in ordinary JavaScript but not in Unicode mode (the u flag), which Network Canvas uses to read every pattern, for a reason that the other refusals about Unicode mode do not name. Unicode mode is the standard name of that mode of regular expressions.',
+      'Refusal shown under the regular expression of a text pattern rule when the expression is valid in ordinary JavaScript but not in Unicode mode (the u flag), which Network Canvas uses to read every pattern, and the part of the expression that Unicode mode does not accept cannot be found. Unicode mode is the standard name of that mode of regular expressions. "Field Validation" is the title of a page of the Network Canvas documentation, and "Text Field Validation" is the title of a section on that page. Where the documentation is translated into the same language, use the titles from the translated page.',
   },
-  patternEscapeInUnicodeMode: {
-    id: 'protocolBuilder.variableValidation.patternEscapeInUnicodeMode',
+  patternPartInvalidInUnicodeMode: {
+    id: 'protocolBuilder.variableValidation.patternPartInvalidInUnicodeMode',
     defaultMessage:
-      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a backslash must either begin an escape, such as \\d, or come before a character that has a special meaning, such as . or $. "{escape}" is neither, so it is not accepted. Write "{character}" instead.',
+      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. The first part of the expression that Unicode mode does not accept is "{part}". To learn more, see "Text Field Validation" on the "Field Validation" page of the Network Canvas documentation.',
     description:
-      'Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because it has a backslash that neither begins an escape nor comes before a character that has a special meaning. escape is that backslash and character, such as \\- or \\@, and character is the character alone, such as - or @. \\d, . and $ are regular expression syntax and are not translated. Unicode mode is the standard name of that mode of regular expressions.',
-  },
-  patternAnchorInUnicodeMode: {
-    id: 'protocolBuilder.variableValidation.patternAnchorInUnicodeMode',
-    defaultMessage:
-      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. JavaScript regular expressions have no "{escape}" escape, so it is not accepted. To match the {edge, select, start {start} other {end}} of the answer, write "{anchor}" instead.',
-    description:
-      'Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because it contains \\A, \\Z or \\z, which other kinds of regular expression (such as those of Python, Ruby and PCRE) use to match the start or the end of the text. escape is that part, such as \\A. edge is start or end, and anchor is the JavaScript character that matches there: ^ for the start, $ for the end. The answer is the text that the participant types. Unicode mode is the standard name of that mode of regular expressions.',
-  },
-  patternBoundaryEscapeInUnicodeMode: {
-    id: 'protocolBuilder.variableValidation.patternBoundaryEscapeInUnicodeMode',
-    defaultMessage:
-      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. JavaScript regular expressions have no "{escape}" escape, so it is not accepted. {boundary, select, wordStart {In R, grep and sed, "{escape}" matches the start of a word. To match the start of a word in any alphabet, write "{replacement}" instead.} wordEnd {In R, grep and sed, "{escape}" matches the end of a word. To match the end of a word in any alphabet, write "{replacement}" instead.} textStart {In grep and sed, "{escape}" matches the start of the text. To match the start of the answer, write "{replacement}" instead.} other {In grep and sed, "{escape}" matches the end of the text. To match the end of the answer, write "{replacement}" instead.}} In most other kinds of regular expression, "{escape}" matches "{character}". To match that character, write "{character}" instead.',
-    description:
-      "Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because it contains \\<, \\>, \\` or \\' outside square brackets. These have two meanings in other kinds of regular expression: in R, grep and sed they match the start or the end of a word (\\< and \\>) or of the text (\\` and \\'), and in most others they match the character after the backslash. escape is that part, such as \\<, and character is the character alone, such as <. boundary says which position the part matches in R, grep and sed, and replacement is the part of a JavaScript regular expression that matches there, which is regular expression syntax: for the start or the end of a word, lookarounds that treat a letter of any alphabet, a digit or _ as part of a word, such as (?<![\\p{L}\\p{M}\\p{N}_])(?=[\\p{L}\\p{M}\\p{N}_]); for the text, ^ or $. The answer is the text that the participant types. Unicode mode is the standard name of that mode of regular expressions.",
-  },
-  patternLetterEscapeInUnicodeMode: {
-    id: 'protocolBuilder.variableValidation.patternLetterEscapeInUnicodeMode',
-    defaultMessage:
-      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. JavaScript regular expressions have no "{escape}" escape, so it is not accepted. If the expression was written for another programming language, rewrite that part of it in JavaScript syntax.',
-    description:
-      'Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because it contains a backslash before a letter that does not make an escape in JavaScript, such as \\h or \\Q. Other programming languages give some of these escapes a meaning. escape is that part, such as \\h. Unicode mode is the standard name of that mode of regular expressions.',
-  },
-  patternClassRangeInUnicodeMode: {
-    id: 'protocolBuilder.variableValidation.patternClassRangeInUnicodeMode',
-    defaultMessage:
-      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a range in square brackets cannot begin or end with a shorthand character class, such as \\w or \\d, so "{range}" is not accepted. To match a hyphen, write "{fixed}".',
-    description:
-      'Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because a range in square brackets begins or ends with a shorthand character class. range is that part of the expression, such as \\w-., and fixed is the same part with a backslash before the hyphen, such as \\w\\-., which matches a hyphen. \\w and \\d are regular expression syntax and are not translated. A shorthand character class is the standard name of \\w, \\d and \\s.',
-  },
-  patternBraceInUnicodeMode: {
-    id: 'protocolBuilder.variableValidation.patternBraceInUnicodeMode',
-    defaultMessage:
-      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a "{brace}" that is not part of a quantifier, such as "{quantifier}", is not accepted. To match the character itself, write "{escaped}".',
-    description:
-      'Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because it has a curly bracket that is not part of a quantifier. brace is that bracket, { or }; quantifier is an example of a quantifier, written in regular expression syntax; escaped is the bracket with a backslash before it. A quantifier is the standard name of the part of a regular expression that says how many times the part before it is repeated.',
-  },
-  patternSquareBracketInUnicodeMode: {
-    id: 'protocolBuilder.variableValidation.patternSquareBracketInUnicodeMode',
-    defaultMessage:
-      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a "]" that does not close square brackets is not accepted. To match the character itself, write "\\]".',
-    description:
-      'Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because it has a closing square bracket with no opening square bracket before it. ] and \\] are regular expression syntax and are not translated.',
+      'Refusal shown under the regular expression of a text pattern rule when the expression is valid in ordinary JavaScript but not in Unicode mode (the u flag), which Network Canvas uses to read every pattern. part is the first part of the expression that Unicode mode does not accept, copied from the expression, such as \\-, \\A, { or ]. It is regular expression syntax and is not translated. Unicode mode is the standard name of that mode of regular expressions. "Field Validation" is the title of a page of the Network Canvas documentation, and "Text Field Validation" is the title of a section on that page. Where the documentation is translated into the same language, use the titles from the translated page.',
   },
   incompleteValueRule: {
     id: 'protocolBuilder.variableValidation.incompleteValueRule',
@@ -478,56 +436,17 @@ const compilesWithoutFlags = (source: string): boolean => {
 };
 
 /**
- * The refusal of an expression that only Unicode mode refuses, which names
- * the part that it refuses where that part is one of the common faults
- * (`unicodeModeFault`), and otherwise says only that the expression is not
- * valid in that mode.
+ * The refusal of an expression that only Unicode mode refuses, which quotes
+ * the first part that Unicode mode refuses where that part is found
+ * (`unicodeModeRefusedPart`).
  */
 const unicodeModeRefusal = (source: string): string => {
-  const fault = unicodeModeFault(source);
-  if (fault === undefined) {
-    return createMessageError(messages.patternInvalidInUnicodeMode);
-  }
-  if (fault.kind === 'escape') {
-    return createMessageError(messages.patternEscapeInUnicodeMode, {
-      escape: fault.escape,
-      character: fault.character,
-    });
-  }
-  if (fault.kind === 'anchor') {
-    return createMessageError(messages.patternAnchorInUnicodeMode, {
-      escape: fault.escape,
-      edge: fault.edge,
-      anchor: fault.anchor,
-    });
-  }
-  if (fault.kind === 'boundaryEscape') {
-    return createMessageError(messages.patternBoundaryEscapeInUnicodeMode, {
-      escape: fault.escape,
-      character: fault.character,
-      boundary: fault.boundary,
-      replacement: fault.replacement,
-    });
-  }
-  if (fault.kind === 'letterEscape') {
-    return createMessageError(messages.patternLetterEscapeInUnicodeMode, {
-      escape: fault.escape,
-    });
-  }
-  if (fault.kind === 'classRange') {
-    return createMessageError(messages.patternClassRangeInUnicodeMode, {
-      range: fault.range,
-      fixed: fault.fixed,
-    });
-  }
-  if (fault.bracket === ']') {
-    return createMessageError(messages.patternSquareBracketInUnicodeMode);
-  }
-  return createMessageError(messages.patternBraceInUnicodeMode, {
-    brace: fault.bracket,
-    quantifier: '{2,4}',
-    escaped: `\\${fault.bracket}`,
-  });
+  const refused = unicodeModeRefusedPart(source);
+  return refused === undefined
+    ? createMessageError(messages.patternInvalidInUnicodeMode)
+    : createMessageError(messages.patternPartInvalidInUnicodeMode, {
+        part: refused.text,
+      });
 };
 
 /**

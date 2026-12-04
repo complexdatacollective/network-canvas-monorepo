@@ -51,7 +51,7 @@ import { delegatedValidationContradictions } from './validationContradictions.ts
 import {
   distinctOptionValues,
   MAX_TEXT_DRAW_LENGTH,
-  textFormatDrawFor,
+  textAnswerLeftBlank,
   valueSpaceSize,
 } from './valueSpace.ts';
 
@@ -278,7 +278,8 @@ function collectReferencedScopes(stages: Stage[]): {
  * Such a field may never be shown, so it is no evidence that its variable is
  * written: what must be possible before anything is drawn is only the fields
  * that every interview asks. When it is shown, the draw answers it and fails,
- * naming it, if its rules leave no value (`answerForm`).
+ * naming it, if its rules leave no value (`answerForm`), except for a text
+ * answer that is left blank (`textAnswerLeftBlank`).
  */
 function namesFieldAskedWhenShown(
   path: readonly (string | number)[],
@@ -637,7 +638,6 @@ function analyseEntity(
   const { order, membersOf, groupOf, cycles } = resolveGenerationOrder(entity);
   const groups = intersectGroupConstraints(entity, membersOf);
   const uniqueReported = new Set<string>();
-  const formatReported = new Set<string>();
   const fixedReported = new Set<string>();
   // Groups an earlier check has already refused. The complete search below
   // skips components touching them: re-proving a contradiction that already
@@ -809,41 +809,6 @@ function analyseEntity(
       );
     }
 
-    // An email address or a pattern is drawn from the strings that the rules
-    // accept, judged against the rules of the whole group that shares the
-    // value. Where the draw finds none, every seed would leave the answer
-    // empty or wrong, so the protocol is refused here instead. A group that an
-    // earlier check refused (a maximum length shorter than any email address,
-    // a minimum length past the cap) is not reported again.
-    const formatGroup = groupOf.get(id) ?? id;
-    if (
-      variable.entry.type === 'text' &&
-      !implicated.has(formatGroup) &&
-      !formatReported.has(formatGroup)
-    ) {
-      const groupConstraints =
-        groups.get(formatGroup)?.constraints ?? constraints;
-      if (textFormatDrawFor(groupConstraints)?.kind === 'unsatisfiable') {
-        formatReported.add(formatGroup);
-        // The value space is empty for the same reason, which says nothing
-        // more about `unique`.
-        uniqueReported.add(formatGroup);
-        report(
-          membersOf.get(formatGroup) ?? [id],
-          [
-            ...(groupConstraints.email === true ? ['email'] : []),
-            ...((groupConstraints.patterns?.length ?? 0) > 0
-              ? ['pattern']
-              : []),
-            ...(groupConstraints.minLength !== undefined ? ['minLength'] : []),
-            ...(groupConstraints.maxLength !== undefined ? ['maxLength'] : []),
-          ],
-          'no text that these rules accept was found: the pattern matches no answer of a permitted length that also meets the other rules',
-          'textFormatUnmatched',
-        );
-      }
-    }
-
     // Schema R1 prevents this in validated protocols; hand-built codebooks still need the guard.
     // A ceiling below zero needs no `required` to contradict: no string's
     // length can be at or under it, so the runtime's maxLength validator
@@ -916,10 +881,14 @@ function analyseEntity(
         // roster rows all carrying `a` build one node between them whatever
         // the count of a `b` they leave unset says.
         const holders = scope.worstCaseCountFor(members);
-        const size = valueSpaceSize(groups.get(group) ?? variable, holders);
+        const groupVariable = groups.get(group) ?? variable;
+        const size = valueSpaceSize(groupVariable, holders);
 
+        // A text answer that the generator leaves blank claims no value, so
+        // its empty value space runs out for nobody (`textAnswerLeftBlank`).
         if (
           size !== 'unbounded' &&
+          !textAnswerLeftBlank(groupVariable.constraints) &&
           size < holders &&
           !uniqueReported.has(group)
         ) {
@@ -1322,7 +1291,8 @@ export function analyseFeasibility(
   // form shows, so an ego variable that no field names is never drawn, and the
   // rules on it are never applied. A field inside a logic block may never be
   // shown, so it is not counted (`egoFormVariables`): when it is shown and its
-  // rules leave it no value, the draw fails and names it. A group with any
+  // rules leave it no value, the draw fails and names it, except for a text
+  // answer that is left blank (`textAnswerLeftBlank`). A group with any
   // written member is analysed in full.
   //
   // Both readers have to agree that a variable is unwritten, as for a node or
@@ -1440,7 +1410,8 @@ export function analyseFeasibility(
       // ones that forms ask only inside a logic block
       // (`edgeVariablesAskedWhenShown`). Such a field may never be shown, so
       // no edge is counted for it: when it is shown and its rules leave it no
-      // value, the draw fails and names it (`answerForm`).
+      // value, the draw fails and names it (`answerForm`), except for a text
+      // answer that is left blank (`textAnswerLeftBlank`).
       worstCaseCountFor: (variableIds) =>
         variableIds.some((id) => askedWhenShown?.has(id) !== true)
           ? (counts.edge.get(type) ?? 0)

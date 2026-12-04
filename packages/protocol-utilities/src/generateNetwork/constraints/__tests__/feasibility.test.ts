@@ -10,6 +10,7 @@ import {
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
+  isUnanswered,
   type NcNode,
 } from '@codaco/shared-consts';
 
@@ -3174,53 +3175,131 @@ describe('email addresses and text patterns', () => {
     errorMessage: { en: 'Your answer does not match the format.' },
   });
 
-  it('refuses a pattern that no answer of a permitted length matches', () => {
-    const conflicts = analyseFeasibility(
-      codebookWith({
-        code: {
-          name: 'Code',
-          type: 'text',
-          validation: { pattern: pattern('^\\d{3}$'), minLength: 5 },
-        },
-      }),
-      [nameGenerator],
-      config,
-    );
+  // Valid patterns that the generator finds no answer for: one that a length
+  // rule contradicts, and two that some answers match ("aaa" and "123456")
+  // but that use a lookahead and a backreference which the generator does
+  // not read. Each such answer is left blank, on every seed, rather than the
+  // protocol being refused.
+  const LENGTH_CONTRADICTED = '^\\d{3}$';
+  const BACKREFERENCE_IN_LOOKAHEAD = '^(?=(\\w))\\1{3}$';
+  const SIX_DIGITS_LOOKAHEAD =
+    '^(?=.*\\d.*\\d.*\\d.*\\d.*\\d.*\\d)[a-z0-9]{6}$';
 
-    expect(conflicts).toEqual([
-      expect.objectContaining({
-        variableNames: ['Code'],
-        rules: ['pattern', 'minLength'],
-        reasonCode: 'textFormatUnmatched',
-      }),
-    ]);
+  const blankAnswerCodebook = codebookWith({
+    // `required`, with a pattern that the length rule contradicts.
+    shortCode: {
+      name: 'Short code',
+      type: 'text',
+      validation: {
+        required: true,
+        pattern: pattern(LENGTH_CONTRADICTED),
+        minLength: 5,
+      },
+    },
+    // `unique`, with an empty value space for eight people.
+    repeated: {
+      name: 'Repeated',
+      type: 'text',
+      validation: {
+        required: true,
+        unique: true,
+        pattern: pattern(BACKREFERENCE_IN_LOOKAHEAD),
+      },
+    },
+    // A `sameAs` pair shares one value, so both answers are blank.
+    pin: {
+      name: 'PIN',
+      type: 'text',
+      validation: { pattern: pattern(SIX_DIGITS_LOOKAHEAD) },
+    },
+    confirmPin: {
+      name: 'Confirm PIN',
+      type: 'text',
+      validation: { required: true, sameAs: 'pin' },
+    },
+    // Compared against a blank answer, which the interview skips.
+    nickname: {
+      name: 'Nickname',
+      type: 'text',
+      validation: { required: true, differentFrom: 'shortCode' },
+    },
+    // A pattern that the generator can match is still answered.
+    code: {
+      name: 'Code',
+      type: 'text',
+      validation: {
+        required: true,
+        unique: true,
+        pattern: pattern('^[A-Z]{2}-\\d{3}$'),
+      },
+    },
   });
 
-  it('refuses two patterns held equal by sameAs that no one answer matches', () => {
-    const conflicts = analyseFeasibility(
-      codebookWith({
-        digits: {
-          name: 'Digits',
-          type: 'text',
-          validation: { pattern: pattern('^\\d+$') },
-        },
-        letters: {
-          name: 'Letters',
-          type: 'text',
-          validation: { pattern: pattern('^[a-z]+$'), sameAs: 'digits' },
-        },
-      }),
-      [nameGenerator],
-      config,
-    );
+  const blankAnswerStage = {
+    id: 'stage-blank',
+    type: 'NameGenerator',
+    label: { en: 'Name generator' },
+    subject: { entity: 'node', type: 'person' },
+    form: {
+      title: { en: 'Add' },
+      content: {
+        en: printContentDocument(
+          ['f1', 'f2', 'f3', 'f4', 'f5', 'f6'].map((fieldId) => ({
+            kind: 'field' as const,
+            fieldId,
+          })),
+        ),
+      },
+      fields: [
+        { id: 'f1', variable: 'shortCode', prompt: { en: 'Short code?' } },
+        { id: 'f2', variable: 'repeated', prompt: { en: 'Repeated?' } },
+        { id: 'f3', variable: 'pin', prompt: { en: 'PIN?' } },
+        { id: 'f4', variable: 'confirmPin', prompt: { en: 'Confirm PIN?' } },
+        { id: 'f5', variable: 'nickname', prompt: { en: 'Nickname?' } },
+        { id: 'f6', variable: 'code', prompt: { en: 'Code?' } },
+      ],
+    },
+    prompts: [{ id: 'p1', text: { en: 'Name people' } }],
+    behaviours: { minNodes: 8, maxNodes: 8 },
+  } as unknown as Stage;
 
-    expect(conflicts).toEqual([
-      expect.objectContaining({
-        variableNames: ['Digits', 'Letters'],
-        reasonCode: 'textFormatUnmatched',
-      }),
-    ]);
+  it('uses valid patterns that some answers match', () => {
+    expect(new RegExp(BACKREFERENCE_IN_LOOKAHEAD, 'u').test('aaa')).toBe(true);
+    expect(new RegExp(SIX_DIGITS_LOOKAHEAD, 'u').test('123456')).toBe(true);
   });
+
+  it('accepts a protocol whose pattern answers the generator cannot find', () => {
+    expect(
+      analyseFeasibility(blankAnswerCodebook, [blankAnswerStage], config),
+    ).toEqual([]);
+  });
+
+  it.each([1, 2, 3, 42])(
+    'leaves those answers blank, and answers the rest (seed %i)',
+    (seed) => {
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook: blankAnswerCodebook,
+        stages: [blankAnswerStage],
+        seed,
+      });
+
+      expect(network.nodes).toHaveLength(8);
+      for (const node of network.nodes) {
+        const attributes = node[entityAttributesProperty];
+        for (const blank of ['shortCode', 'repeated', 'pin', 'confirmPin']) {
+          expect(isUnanswered(attributes[blank])).toBe(true);
+        }
+        expect(isUnanswered(attributes.nickname)).toBe(false);
+        expect(attributes.code).toMatch(/^[A-Z]{2}-\d{3}$/);
+      }
+      expect(
+        new Set(
+          network.nodes.map((node) => node[entityAttributesProperty].code),
+        ).size,
+      ).toBe(8);
+    },
+  );
 
   // The value of a sameAs group meets every member's pattern, so it is drawn
   // at a length that every pattern matches, whichever member comes first. A

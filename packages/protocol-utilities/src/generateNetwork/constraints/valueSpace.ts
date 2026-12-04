@@ -157,6 +157,31 @@ export function textFormatDrawFor(
   });
 }
 
+/**
+ * Whether a text answer is left blank because the generator finds no value
+ * that meets its email address and pattern rules.
+ *
+ * This is the one rule for that case, and every reader follows it. The
+ * generator cannot read every regular expression (`textFormatDraw`), so where
+ * the length rules permit some length but the draw finds no value, the preview
+ * leaves the answer blank instead of refusing the protocol. Length rules that
+ * permit no length at all (a minimum above the maximum, or a maximum shorter
+ * than any email address) are a contradiction in the protocol, not a pattern
+ * that the generator cannot read, so they are refused as they are without a
+ * pattern. The decision depends only on the rules, so the answer is blank for
+ * every seed. A blank answer is an unanswered one:
+ *
+ * - the variable is not written to the entity, so nothing that reads the
+ *   generated values back holds it to `required`;
+ * - it claims no `unique` value, so a value space of zero runs out for nobody;
+ * - `sameAs`, `differentFrom` and the comparisons skip a side that is
+ *   unanswered, as the interview's validators do. The members of a `sameAs`
+ *   group share one value, so the whole group is blank.
+ */
+export function textAnswerLeftBlank(constraints: VariableConstraints): boolean {
+  return textFormatDrawFor(constraints)?.kind === 'unmatched';
+}
+
 function binomial(n: number, k: number): number {
   if (k < 0 || k > n) return 0;
   let result = 1;
