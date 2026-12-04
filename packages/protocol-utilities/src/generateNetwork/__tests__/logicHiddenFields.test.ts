@@ -84,8 +84,8 @@ const form = (content: ContentNodes, variables: string[]) => ({
 });
 
 /**
- * Age is unique, and only `ages` values are allowed for it. Age again must
- * equal Age when `withAgeAgain` is set.
+ * Age is unique, and only `ages` values are allowed for it: the hundredths
+ * from 0.01. Age again must equal Age when `withAgeAgain` is set.
  */
 const codebook = (
   ages: number,
@@ -121,8 +121,8 @@ const codebook = (
             type: 'number',
             validation: {
               unique: true,
-              minValue: 1,
-              maxValue: ages,
+              minValue: 0.01,
+              maxValue: ages / 100,
               ...ageRules,
             },
           },
@@ -439,7 +439,7 @@ describe('a field that logic shows for some entities', () => {
       const people = attributesOf(run(stages, codebook(1), seed));
       expect(people).toHaveLength(3);
       for (const attributes of people) {
-        if (attributes[CLOSE] === true) expect(attributes[AGE]).toBe(1);
+        if (attributes[CLOSE] === true) expect(attributes[AGE]).toBe(0.01);
         else expect(attributes).not.toHaveProperty(AGE);
       }
     }
@@ -501,7 +501,7 @@ describe('a field that logic shows for some entities', () => {
           expect(attributes).not.toHaveProperty(AGE);
         }
       }
-      for (const age of ages) expect([1, 2]).toContain(age);
+      for (const age of ages) expect([0.01, 0.02]).toContain(age);
       expect(new Set(ages).size).toBe(ages.length);
     }
     // Both kinds of outcome are reached, so neither branch above is vacuous.

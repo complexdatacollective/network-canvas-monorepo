@@ -284,7 +284,7 @@ function reserveExclusionHeadroom(
 /** A group's shared value, from whichever member already carries one. */
 function groupValue(
   memberIds: readonly string[],
-  resolved: Record<string, VariableValue>,
+  resolved: Readonly<Record<string, VariableValue>>,
 ): VariableValue | undefined {
   for (const id of memberIds) {
     const value = resolved[id];
@@ -559,8 +559,8 @@ function soleValue(
   const { minValue, maxValue } = constraints;
   if (minValue === undefined || maxValue === undefined) return undefined;
   if (entry.type !== 'scalar' && entry.type !== 'number') return undefined;
-  // Whole bounds are drawn whole and any others on the grid (`numberDraw`):
-  // either way a range leaves one value only where its two bounds meet.
+  // A number is drawn on the grid (`numberDraw`): a range leaves it one value
+  // only where its two bounds meet.
   return minValue === maxValue ? minValue : undefined;
 }
 
@@ -773,7 +773,7 @@ export function generateEntityAttributes(
   scope: EntityScopeRef,
   index: number,
   options?: {
-    existing?: Record<string, VariableValue>;
+    existing?: Readonly<Record<string, VariableValue>>;
     only?: Set<string>;
   },
 ): Record<string, VariableValue> {
@@ -1097,7 +1097,7 @@ type DrawState = {
   index: number;
   resolved: Record<string, VariableValue>;
   only: Set<string> | undefined;
-  existing: Record<string, VariableValue> | undefined;
+  existing: Readonly<Record<string, VariableValue>> | undefined;
   /** The variables that draw names (`realisticNameVariables`). */
   realisticNames: ReadonlySet<string>;
 };

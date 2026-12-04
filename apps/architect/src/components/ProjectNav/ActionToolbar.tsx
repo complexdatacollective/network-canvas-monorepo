@@ -15,6 +15,7 @@ import { reduced, springs } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { SegmentedToolbar } from '@codaco/fresco-ui/SegmentedToolbar';
 import { usePublishedBlockHeight } from '~/hooks/usePublishedBlockHeight';
+import { useWideLayout } from '~/hooks/useWideLayout';
 import { ACTION_TOOLBAR_REACH_VARIABLE } from '~/utils/actionToolbarReach';
 import { cx } from '~/utils/cva';
 import { FLOATING_FEEDBACK_CLEARANCE } from '~/utils/floatingFeedbackWidth';
@@ -161,6 +162,15 @@ const ActionToolbar = ({
     reachOfToolbar,
   );
   const toolbarTransition = reduced(springs.pop, shouldReduceMotion);
+  // Below the tablet-landscape breakpoint the controls are drawn smaller, with
+  // less room beside each label, so that more of them fit a tablet held
+  // upright. Icon-only controls keep their own fixed padding. Where the
+  // controls still do not fit (the stage editor's, with Review protocol, or
+  // longer labels in another language), the toolbar draws its collapsible
+  // controls as their icons alone (`collapsible`), so that its lane, which
+  // rests at its end, never cuts off the start of its first control.
+  const wide = useWideLayout();
+  const size = wide ? 'md' : 'sm';
 
   return (
     <motion.div
@@ -187,7 +197,11 @@ const ActionToolbar = ({
               transition={toolbarTransition}
               className="pointer-events-auto shrink-0 self-end"
             >
-              <SegmentedToolbar aria-label={leadingAriaLabel} size="md">
+              <SegmentedToolbar
+                aria-label={leadingAriaLabel}
+                size={size}
+                className={cx(!wide && '[&_button]:px-4')}
+              >
                 {leadingActions}
               </SegmentedToolbar>
             </motion.div>
@@ -195,10 +209,11 @@ const ActionToolbar = ({
         </AnimatePresence>
         <SegmentedToolbar
           aria-label={ariaLabel}
-          size="md"
+          size={size}
           restAt="end"
           className={cx(
             'pointer-events-auto ms-auto min-w-0 self-end',
+            !wide && '[&_button]:px-4',
             className,
           )}
         >

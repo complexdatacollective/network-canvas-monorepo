@@ -13,16 +13,25 @@ import type { Variable } from '@codaco/protocol-validation';
  * arises: a session saved before submit-time coercion existed, or a roster,
  * can hold the number as a string.
  *
- * Only `number` variables have this split representation, so every other
- * type passes through untouched. Blank and non-numeric strings are returned
- * as they are: `Number('')` is 0, and it is `required`'s business to reject
- * emptiness, not this helper's to invent a value for it.
+ * A text answer, and an answer of a variable whose type is not known (a
+ * form with no codebook to ask), is compared without the spaces at either
+ * end, which the participant cannot see: two answers that look the same are
+ * the same answer. A field with the email rule stores its answer without them
+ * (`useField`) and a field without the rule keeps them, so an address and
+ * the answer that confirms it differ only by those spaces where the
+ * participant pasted the same address into both.
+ *
+ * Every other type passes through untouched. Blank and non-numeric strings
+ * are returned as they are: `Number('')` is 0, and it is `required`'s
+ * business to reject emptiness, not this helper's to invent a value for it.
  */
 export default function coerceToVariableType<T>(
   value: T,
   type: Variable['type'] | undefined,
-): T | number {
-  if (type !== 'number' || typeof value !== 'string') return value;
+): T | string | number {
+  if (typeof value !== 'string') return value;
+  if (type === 'text' || type === undefined) return value.trim();
+  if (type !== 'number') return value;
   const trimmed = value.trim();
   if (trimmed === '') return value;
   const asNumber = Number(trimmed);

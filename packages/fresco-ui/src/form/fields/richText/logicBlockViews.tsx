@@ -1,5 +1,6 @@
 'use client';
 
+import { Selection } from '@tiptap/pm/state';
 import {
   NodeViewContent,
   NodeViewWrapper,
@@ -7,7 +8,7 @@ import {
 } from '@tiptap/react';
 import { useContext, useRef } from 'react';
 
-import { takeBackInsertion } from './insertionTakeBack';
+import { dispatchRemoval, takeBackInsertion } from './insertionTakeBack';
 import {
   branchesOf,
   branchesWithContent,
@@ -69,17 +70,22 @@ export function LogicBlockView({
               deleteNode();
               editor.view.focus();
             }}
-            takeBack={() => {
+            takeBack={({ focus = true } = {}) => {
               if (!editable) return;
               const position = getPos();
-              if (
-                position !== undefined &&
-                takeBackInsertion(editor, position)
-              ) {
-                return;
-              }
-              deleteNode();
-              editor.view.focus();
+              if (position === undefined) return;
+              if (takeBackInsertion(editor, position, { focus })) return;
+              // Removed as an ordinary change, where the block was.
+              const tr = editor.state.tr.delete(
+                position,
+                position + node.nodeSize,
+              );
+              dispatchRemoval(
+                editor,
+                tr,
+                Selection.near(tr.doc.resolve(tr.mapping.map(position)), -1),
+                { focus },
+              );
             }}
             select={() => {
               const position = getPos();

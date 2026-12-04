@@ -18,6 +18,7 @@ import {
   conditionVersionMetaOf,
 } from '../../localization/messageDocument.ts';
 import { BlockSettingsPopover } from '../BlockSettingsPopover.tsx';
+import { type TakeOut, takeOutNow } from '../takeOutOnClose.ts';
 import { VariablePill } from '../VariablePill.tsx';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import {
@@ -96,7 +97,10 @@ function LogicBlockView({
     },
   );
 
-  const setSettingsOpen = (next: boolean) => {
+  const setSettingsOpen = (
+    next: boolean,
+    { takeOut = takeOutNow }: Readonly<{ takeOut?: TakeOut }> = {},
+  ) => {
     if (!next && asking.current) return;
     if (next && !open) setOpenings((count) => count + 1);
     setOpen(next);
@@ -105,7 +109,11 @@ function LogicBlockView({
     // A block whose rules were never written is taken back as its settings
     // close, as cancelling the rules of new logic leaves nothing: a
     // condition with no rules cannot be saved. Undo does not bring it back.
-    if (logicWithoutRules(state, environment.conditions.values)) takeBack();
+    // The keyboard stays where the researcher moved it, if they closed the
+    // settings by moving it to something else on the page.
+    if (logicWithoutRules(state, environment.conditions.values)) {
+      takeOut(takeBack);
+    }
   };
   const openSettings = () => setSettingsOpen(true);
   const pill =

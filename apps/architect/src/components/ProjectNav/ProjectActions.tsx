@@ -499,6 +499,7 @@ const ProjectActions = ({
         >
           <ToolbarButton
             icon={<ArrowLeftToLine className="rtl:rotate-180" />}
+            collapsible
             onClick={handleReturn}
           >
             {returnLabel}
@@ -550,6 +551,7 @@ const ProjectActions = ({
           <ToolbarGroup key="source" aria-label={'Source actions'}>
             <ToolbarButton
               icon={sourceSaveSuccess ? <Check /> : <Save />}
+              collapsible
               disabled={isSavingSource}
               onClick={handleSaveSource}
             >

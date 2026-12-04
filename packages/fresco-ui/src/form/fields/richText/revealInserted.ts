@@ -49,12 +49,28 @@ const visibleHeightAround = (element: Element): number => {
   return view?.innerHeight ?? 0;
 };
 
+/** Stops the reveal that is following an element as it grows, if any. */
+let stopFollowing: (() => void) | undefined;
+
+/**
+ * What the researcher does that ends the following of an element that grows
+ * (`revealInserted`): from then on the page is theirs to scroll.
+ */
+const RESEARCHER_INPUT = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
+
 /**
  * Scrolls the page so that what was just put in from the toolbar stands in
  * the middle of what the page shows: smoothly, or at once where motion is
  * reduced. An element taller than what the page shows is aligned to the top
  * instead, so its start is not cut off. Runs on the next frame, by which a
- * block that React draws (a field, a logic block, a file) has its size.
+ * block that React draws from what it already has (a field, a logic block)
+ * has its size.
+ *
+ * A block with no height by then (a file, whose view draws it once the file
+ * is read, at the size of the picture or the player) is followed as it
+ * grows: it is shown in the middle again, or aligned to the top once it is
+ * taller than the page shows, each time its height changes, until the
+ * researcher presses, types or scrolls, or something else is put in.
  *
  * Only for what the toolbar (or its key) puts in: what is typed or pasted
  * keeps ProseMirror's own scroll to the nearest edge.
@@ -67,12 +83,41 @@ export const revealInserted = (editor: Editor, position?: number) => {
   if (view === null) return;
   view.requestAnimationFrame(() => {
     if (editor.isDestroyed || !element.isConnected) return;
-    const tall =
-      element.getBoundingClientRect().height > visibleHeightAround(element);
-    element.scrollIntoView({
-      block: tall ? 'start' : 'center',
-      inline: 'nearest',
-      behavior: prefersReducedMotion(element) ? 'auto' : 'smooth',
+    stopFollowing?.();
+    const reveal = () => {
+      const tall =
+        element.getBoundingClientRect().height > visibleHeightAround(element);
+      element.scrollIntoView({
+        block: tall ? 'start' : 'center',
+        inline: 'nearest',
+        behavior: prefersReducedMotion(element) ? 'auto' : 'smooth',
+      });
+    };
+    let height = element.getBoundingClientRect().height;
+    reveal();
+    if (height > 0 || typeof view.ResizeObserver === 'undefined') return;
+
+    const observer = new view.ResizeObserver(() => {
+      if (editor.isDestroyed || !element.isConnected) {
+        stop();
+        return;
+      }
+      const now = element.getBoundingClientRect().height;
+      if (now === height) return;
+      height = now;
+      reveal();
     });
+    function stop() {
+      observer.disconnect();
+      for (const input of RESEARCHER_INPUT) {
+        view?.removeEventListener(input, stop, { capture: true });
+      }
+      if (stopFollowing === stop) stopFollowing = undefined;
+    }
+    observer.observe(element);
+    for (const input of RESEARCHER_INPUT) {
+      view.addEventListener(input, stop, { capture: true, passive: true });
+    }
+    stopFollowing = stop;
   });
 };

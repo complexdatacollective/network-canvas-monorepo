@@ -29,7 +29,7 @@ To change the input control that the participant answers with, click the field's
 
 To show the settings button and the delete button of a field, hold the pointer over the field or select it. Both buttons are beside the field's attribute. Choose the settings button, or press Enter while the field is selected, to open the settings. In the settings, you can choose the **Attribute**, edit the **Options** of a categorical or ordinal attribute, set the **Validation**, including the **Earliest date** and **Latest date** of an attribute that a Date Picker collects, and switch on **Show validation hints**. The delete button, which is marked with a bin, removes the field from the form.
 
-The input control, options and validation belong to the attribute, so a change to them applies to every form that uses the attribute.
+The input control, options and validation belong to the attribute, so a change to them applies to every form that uses the attribute. The one exception is the input control in the attribute forms of a Network Composer stage: each of their fields has its own input control, which is chosen on that stage.
 
 When the protocol has more than one language, each language has its own form, and the forms in different languages can contain different fields. A field has the same settings in every language that contains it.
 

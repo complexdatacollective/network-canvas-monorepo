@@ -120,7 +120,7 @@ function FieldView({
             >
               Field settings
             </button>
-            <BlockDeleteButton name="Delete field" onClick={remove} />
+            <BlockDeleteButton name="Delete field" onClick={() => remove()} />
           </>
         )}
       </div>
@@ -132,7 +132,7 @@ function FieldView({
         hidden
         data-testid={`remove-${attributes.fieldId}`}
         {...blockActionProps}
-        onClick={remove}
+        onClick={() => remove()}
       />
     </div>
   );

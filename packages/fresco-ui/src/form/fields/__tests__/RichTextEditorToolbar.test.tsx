@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { inlineValuesFor } from '../../../testing/inlineValues';
@@ -648,10 +649,8 @@ describe('what the toolbar puts in', () => {
         toolbar().getByRole('button', { name: 'Thematic break' }),
       );
       await waitFor(() => expect(watch.centred()).toHaveLength(1));
-      // The line the caret is on, after the rule.
-      const [afterRule] = watch.centred();
-      expect(afterRule?.tagName).toBe('P');
-      expect(afterRule?.previousElementSibling?.tagName).toBe('HR');
+      // The rule itself, not the line after it that the caret moves to.
+      expect(watch.centred()[0]).toBe(within(editor).getByRole('separator'));
 
       await field.user.click(within(editor).getByText('World'));
       await field.user.click(textStyle());
@@ -666,10 +665,9 @@ describe('what the toolbar puts in', () => {
         toolbar().getByRole('button', { name: 'Bullet list' }),
       );
       await waitFor(() => expect(watch.centred()).toHaveLength(3));
-      const item = watch.centred()[2];
-      expect(item?.tagName).toBe('P');
-      expect(item?.parentElement?.tagName).toBe('LI');
-      expect(item).toHaveTextContent('Hello');
+      // The list made, not the line in it.
+      expect(watch.centred()[2]).toBe(within(editor).getByRole('list'));
+      expect(watch.centred()[2]).toHaveTextContent('Hello');
 
       // Turning the list off, and Bold, put nothing in. (Once the button
       // says the list is on: pressed before, it would make another.)
@@ -685,6 +683,57 @@ describe('what the toolbar puts in', () => {
       await field.user.click(toolbar().getByRole('button', { name: 'Bold' }));
       await nextFrames();
       expect(watch.centred()).toHaveLength(3);
+    } finally {
+      watch.restore();
+    }
+  });
+
+  it('is scrolled to the middle of the page: a list of several lines as a whole, a line that joins a list as its item', async () => {
+    const user = userEvent.setup();
+    const watch = watchCentring();
+    try {
+      const made = renderSections({
+        value: sectionsDoc(
+          sectionsParagraph(text('One')),
+          sectionsParagraph(text('Two')),
+        ),
+      });
+      const both = await made.editor();
+      act(() => {
+        both.commands.setTextSelection({
+          from: 1,
+          to: both.state.doc.content.size - 1,
+        });
+      });
+      await user.click(
+        toolbar().getByRole('button', { name: 'Numbered list' }),
+      );
+      await waitFor(() => expect(watch.centred()).toHaveLength(1));
+      const list = within(both.view.dom).getByRole('list');
+      expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+      expect(watch.centred()[0]).toBe(list);
+      cleanup();
+
+      const joined = renderSections({
+        value: sectionsDoc(
+          {
+            type: 'bulletList',
+            content: [
+              { type: 'listItem', content: [sectionsParagraph(text('One'))] },
+            ],
+          },
+          sectionsParagraph(text('Two')),
+        ),
+      });
+      const after = await joined.editor();
+      act(() => {
+        after.commands.setTextSelection(after.state.doc.content.size - 1);
+      });
+      await user.click(toolbar().getByRole('button', { name: 'Bullet list' }));
+      await waitFor(() => expect(watch.centred()).toHaveLength(2));
+      const items = within(after.view.dom).getAllByRole('listitem');
+      expect(items).toHaveLength(2);
+      expect(watch.centred()[1]).toBe(items[1]);
     } finally {
       watch.restore();
     }

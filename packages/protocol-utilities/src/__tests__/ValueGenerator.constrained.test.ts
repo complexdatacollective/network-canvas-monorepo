@@ -507,8 +507,8 @@ describe('generateConstrained', () => {
   it('walks a number range that holds no integer by sequence number', () => {
     const gen = new ValueGenerator(1);
     const cases = [
-      { validation: { minValue: 0.001, maxValue: 0.099 }, size: 11 },
-      { validation: { minValue: 0.001, maxValue: 0.009 }, size: 2 },
+      { validation: { minValue: 0.001, maxValue: 0.099 }, size: 99 },
+      { validation: { minValue: 0.001, maxValue: 0.009 }, size: 9 },
       { validation: { minValue: 10.5, maxValue: 10.7 }, size: 21 },
     ];
 

@@ -137,14 +137,14 @@ const messages = defineMessages({
     defaultMessage:
       'Every comparable attribute would make this rule impossible to satisfy.',
     description:
-      'Shown beneath a comparison rule the researcher cannot switch on, because every attribute it could be judged against would contradict the rules already set.',
+      'Shown beneath a comparison rule whose checkbox the researcher cannot check, because every attribute that the answer could be compared with would contradict the rules that are already set.',
   },
   thisAttributeHasOnlyPossibleValues: {
     id: 'protocolBuilder.variableValidation.uniqueValueCount',
     defaultMessage:
-      '{uniqueValueCount, plural, one {This attribute has only # possible value. Interview preview will refuse to generate synthetic data if more than # entity can hold a value while ‘Must be unique’ is enabled.} other {This attribute has only # possible values. Interview preview will refuse to generate synthetic data if more than # entities can hold a value while ‘Must be unique’ is enabled.}}',
+      '{uniqueValueCount, plural, one {This attribute has only # possible value. While ‘Unique value’ is checked, the preview cannot generate example data if more than # node or edge could have an answer.} other {This attribute has only # possible values. While ‘Unique value’ is checked, the preview cannot generate example data if more than # nodes or edges could have an answer.}}',
     description:
-      'Shown beneath the "must be unique" rule when the attribute offers few enough answers that not every participant could hold a different one. uniqueValueCount is how many distinct answers it offers.',
+      'Shown beneath the "Unique value" rule when the attribute offers so few answers that not every node or edge could have a different one. ‘Unique value’ is the label of that rule’s checkbox. The preview is the preview of the stage in Architect, and example data is the network that it generates. uniqueValueCount is how many distinct answers the attribute offers.',
   },
 });
 
@@ -787,10 +787,12 @@ const setMembership = (
  * A row checked with no date in it stays on, unanswered, as a number rule
  * switched on with no number does; the host has nothing to write until it has
  * a date. At month or year resolution, an unset bound still limits the list
- * the participant chooses from, so the row says where that list starts or
- * ends: at its default, unless the date set for the other end already lies
- * past that default and moves it (`datePickerMovedEnds`), when the row says
- * nothing about it.
+ * the participant chooses from, so each row says where that list starts or
+ * ends without its date: at its default, unless the date set for the other
+ * end lies past that default and moves it (`datePickerMovedEnds`), when the
+ * row says nothing about it. The hint is worked out from the other date
+ * alone, so it says what removing the row's own date would do, whether or not
+ * the row has one.
  */
 export function DateBoundRows({
   dateBounds,
@@ -802,10 +804,12 @@ export function DateBoundRows({
   /** Bounds the researcher has left empty after switching them on. */
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(EMPTY_KEYS);
   const coarse = dateBounds.resolution !== 'full';
-  const moved = datePickerMovedEnds(
-    { min: dateBounds.min, max: dateBounds.max },
-    todayYmd(),
-  );
+  const today = todayYmd();
+  // Whether each end, without its own date, is moved by the other's.
+  const movedWithout = {
+    min: datePickerMovedEnds({ max: dateBounds.max }, today).min,
+    max: datePickerMovedEnds({ min: dateBounds.min }, today).max,
+  };
 
   return (
     <>
@@ -829,7 +833,7 @@ export function DateBoundRows({
             label={name}
             isOn={isOn}
             readOnly={readOnly}
-            {...(coarse && !moved[bound]
+            {...(coarse && !movedWithout[bound]
               ? { hint: intl.formatMessage(unsetHint) }
               : {})}
             issues={issues}

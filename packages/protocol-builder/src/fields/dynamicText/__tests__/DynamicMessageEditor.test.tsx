@@ -563,6 +563,50 @@ describe('a logic block', () => {
     expect(editor.querySelector('[data-logic-block]')).toBeNull();
   });
 
+  // Closed by a press on another control on the page, such as the stage's
+  // name, the logic is taken out and the keyboard stays in that control:
+  // what is typed next goes there, not into the text.
+  it.each([
+    {
+      insert: 'Logic block',
+      settings: 'Logic block settings',
+      multiLine: true,
+    },
+    { insert: 'Logic', settings: 'Logic', multiLine: false },
+  ])(
+    'taken out as a press on another control closes its settings ($insert), leaves the keyboard there',
+    async ({ insert, settings, multiLine }) => {
+      const { user, held } = renderHost({
+        message: 'Intro',
+        multiLine,
+        allowEgoRules: true,
+      });
+      const editor = await screen.findByRole('textbox');
+      const stageName = document.createElement('input');
+      stageName.setAttribute('aria-label', 'Stage name');
+      document.body.append(stageName);
+      try {
+        await user.click(editor);
+        await user.click(screen.getByRole('button', { name: insert }));
+        await screen.findByRole('dialog', { name: settings });
+        await waitFor(() => expect(held.current.message).not.toBe('Intro'));
+
+        await user.click(stageName);
+        await waitFor(() =>
+          expect(screen.queryByRole('dialog', { name: settings })).toBeNull(),
+        );
+        await waitFor(() => expect(held.current.message).toBe('Intro'));
+        await user.keyboard('QQ');
+
+        expect(stageName).toHaveFocus();
+        expect(stageName).toHaveValue('QQ');
+        expect(held.current.message).toBe('Intro');
+      } finally {
+        stageName.remove();
+      }
+    },
+  );
+
   it('taken out again is not brought back by Undo or Redo, which step through the edits made before it', async () => {
     const { user, held } = renderHost({
       message: 'Intro',

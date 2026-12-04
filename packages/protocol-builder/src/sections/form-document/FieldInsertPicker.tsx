@@ -10,11 +10,13 @@ import {
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Popover, PopoverContent } from '@codaco/fresco-ui/Popover';
+import { prefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 
 import { variableTypeForComponent } from '../../codebook/variableValidation.ts';
 import {
   boundaryOf,
   COVERED_PROBE_PROPS,
+  popupOwnSize,
   roomOverThePage,
   scrollerOf,
 } from '../../fields/assetBlocks/settingsPlacement.ts';
@@ -22,6 +24,11 @@ import {
   DROPDOWN_COLLISIONS,
   KEPT_ON_ITS_SIDE,
 } from '../../fields/popupCollisions.ts';
+import {
+  type TakeOut,
+  takeOutNow,
+  takeOutOnClose,
+} from '../../fields/takeOutOnClose.ts';
 import { useBackToSearch } from '../../fields/useBackToSearch.ts';
 import type { CreateOptionOutcome } from '../../fields/VariablePickerField.tsx';
 import VariablePickerList, {
@@ -50,8 +57,16 @@ type FieldInsertPickerProps = Readonly<{
   target: FieldPickerTarget;
   /** The block that the picker finishes, once its view has registered it. */
   block: () => FieldBlockHandle | undefined;
-  /** The picker is done: an attribute was chosen, or it was dismissed. */
-  onClose: (outcome: 'chosen' | 'dismissed') => void;
+  /**
+   * The picker is done: an attribute was chosen, or it was dismissed. The
+   * keyboard goes back into the text unless `focus` is false: the list was
+   * dismissed by moving the keyboard to something else on the page
+   * (`takeOutOnClose`), which keeps it.
+   */
+  onClose: (
+    outcome: 'chosen' | 'dismissed',
+    focus: Readonly<{ focus: boolean }>,
+  ) => void;
 }>;
 
 /**
@@ -226,7 +241,7 @@ function PickerList({
     settled.current = true;
     const handle = block();
     if (handle === undefined) {
-      onClose('dismissed');
+      onClose('dismissed', { focus: true });
       return;
     }
     const existing = fieldCollecting(environment.fields, variableId);
@@ -244,7 +259,7 @@ function PickerList({
       environment.takeField(handle, fieldId, variableId);
     }
     if (selectsChosenField) handle.select();
-    onClose('chosen');
+    onClose('chosen', { focus: true });
     // Writes nothing where the attribute already uses the control (or, with
     // no control chosen first, already has one). A refusal is shown in the
     // block's input control popup, with the attribute kept and its own
@@ -263,12 +278,20 @@ function PickerList({
     }
   };
 
-  const dismiss = () => {
+  // Taken back with the keyboard in the text (Escape), or left where the
+  // researcher moved it (`takeOutOnClose`): a press on the stage's name, say,
+  // keeps what they type next out of the form. A press that has yet to land
+  // is waited for, so that it lands where it was made.
+  const dismiss = (takeOut: TakeOut) => {
     if (settled.current) return;
     settled.current = true;
-    const handle = block();
-    if (target.repair !== true && handle?.isEmpty() === true) handle.remove();
-    onClose('dismissed');
+    takeOut((focus) => {
+      const handle = block();
+      if (target.repair !== true && handle?.isEmpty() === true) {
+        handle.remove(focus);
+      }
+      onClose('dismissed', focus);
+    });
   };
 
   // A press in the new block itself (on its question, to type it, or on its
@@ -278,7 +301,7 @@ function PickerList({
   const leaveForBlock = () => {
     if (settled.current) return;
     settled.current = true;
-    onClose('dismissed');
+    onClose('dismissed', { focus: true });
   };
 
   const newAttribute = useNewFieldAttribute(creation?.createAttribute, (id) =>
@@ -321,6 +344,12 @@ function PickerList({
     [latestBlock, target.anchor],
   );
 
+  // The keyboard goes back to the search box as the type step closes (the
+  // step itself takes it as it opens).
+  const { container: searchContainer, back: backToSearch } = useBackToSearch(
+    creating !== undefined,
+  );
+
   // Where the host's bars over the page are read (`COVERED_PROBE_PROPS`).
   const probeRef = useRef<HTMLSpanElement>(null);
   const placement = useListPlacement(
@@ -328,12 +357,7 @@ function PickerList({
     latestBlock,
     environment.editing.kind === 'stage',
     probeRef,
-  );
-
-  // The keyboard goes back to the search box as the type step closes (the
-  // step itself takes it as it opens).
-  const { container: searchContainer, back: backToSearch } = useBackToSearch(
-    creating !== undefined,
+    () => searchContainer.current?.closest('[role="dialog"]') ?? null,
   );
 
   return (
@@ -357,12 +381,19 @@ function PickerList({
             leaveForBlock();
             return;
           }
-          dismiss();
+          dismiss(
+            takeOutOnClose(
+              details.reason,
+              event,
+              searchContainer.current?.closest('[role="dialog"]') ?? null,
+            ),
+          );
         }}
       >
         <PopoverContent
           anchor={placedAgainst}
           side="bottom"
+          sideOffset={LIST_OFFSET}
           align="start"
           collisionAvoidance={placement.collisionAvoidance}
           {...(placement.room !== undefined && {
@@ -412,7 +443,7 @@ function PickerList({
                       stepping.current = false;
                       return;
                     }
-                    dismiss();
+                    dismiss(takeOutNow);
                   });
                 }}
               />
@@ -439,6 +470,9 @@ function PickerList({
 /** How far from the middle of the page a field shown there may be drawn. */
 const MIDDLE_TOLERANCE = 4;
 
+/** How far under (or above) the field the list stands. */
+const LIST_OFFSET = 10;
+
 type ListPlacement = Readonly<{
   collisionAvoidance: typeof KEPT_ON_ITS_SIDE | typeof DROPDOWN_COLLISIONS;
   /** The part of the window the list stands in, where it is over the page. */
@@ -454,8 +488,11 @@ type ListPlacement = Readonly<{
  * banner above it.
  *
  * The list of a field just put in stays under the field while the page is
- * scrolled to show the field in the middle, where there is room under it,
- * and it stays there once the field is shown in the middle. Only the scroll
+ * scrolled to show the field in the middle, and it stays there once the
+ * field is shown in the middle. Where the list does not fit under the field
+ * there, the page then scrolls on until it does, as far as the top of the
+ * field stays in sight: the field moves up, and the list shows all of its
+ * rows, or as many as the page has room for. Only the scroll
  * of the page itself counts: a scroll that ends in something else on the
  * page (a toolbar that scrolls as a button is added to it) is not that
  * scroll. Where the page cannot scroll far enough to show the field in its
@@ -471,6 +508,8 @@ function useListPlacement(
   overThePage: boolean,
   /** Where the host's bars are read (`COVERED_PROBE_PROPS`). */
   probeRef: RefObject<HTMLSpanElement | null>,
+  /** The list's popup, while it is drawn. */
+  listOf: () => Element | null,
 ): ListPlacement {
   const [room, setRoom] = useState<ListPlacement['room']>(undefined);
   useLayoutEffect(() => {
@@ -496,8 +535,11 @@ function useListPlacement(
   const [heldUnderTheField, setHeldUnderTheField] = useState(
     target.revealing === true,
   );
+  // Until the scroll that shows the field has ended.
+  const [revealing, setRevealing] = useState(target.revealing === true);
+  const latestListOf = useLatest(listOf);
   useEffect(() => {
-    if (!heldUnderTheField) return undefined;
+    if (!revealing) return undefined;
     const { anchor } = target;
     const scroller = scrollerOf(anchor);
     // What scrolls the page: its scroller, or the document where the
@@ -518,16 +560,34 @@ function useListPlacement(
       };
       const middle = (shown.top + shown.bottom) / 2;
       const fieldMiddle = (field.top + field.bottom) / 2;
+      setRevealing(false);
       if (Math.abs(fieldMiddle - middle) > MIDDLE_TOLERANCE) {
         setHeldUnderTheField(false);
+        return;
       }
+      // Shown in the middle: the page scrolls on as far as the list needs
+      // to fit under the field, and as the field's top allows.
+      const list = latestListOf()();
+      if (!(list instanceof HTMLElement)) return;
+      const { tall } = popupOwnSize(list);
+      const roomNow = roomOverThePage(scroller, probeRef.current);
+      const by = Math.min(
+        field.bottom + LIST_OFFSET + tall - roomNow.bottom,
+        field.top - roomNow.top,
+      );
+      if (by < 1) return;
+      const scrolls = scroller ?? anchor.ownerDocument.scrollingElement;
+      scrolls?.scrollBy({
+        top: by,
+        behavior: prefersReducedMotion(anchor) ? 'auto' : 'smooth',
+      });
     };
     // A scroll of the document reaches the window; one of an element ends
     // on the element alone.
     const listener = scroller ?? window;
     listener.addEventListener('scrollend', ended);
     return () => listener.removeEventListener('scrollend', ended);
-  }, [heldUnderTheField, latestBlock, target]);
+  }, [latestBlock, latestListOf, probeRef, revealing, target]);
 
   return {
     collisionAvoidance: heldUnderTheField

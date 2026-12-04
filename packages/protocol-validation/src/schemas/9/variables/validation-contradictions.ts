@@ -727,7 +727,8 @@ function buildGroupGraph(variables: UnknownRecord): GroupGraph {
  * (below) already relies on to separate two different guarantees: a
  * `sameAs` edge forces the two stored VALUES to be identical (fresco-ui's
  * `isMatchingValue`, which `sameAs`/`differentFrom` both use, compares
- * stored values exactly), while a non-strict comparator SCC only forces them
+ * stored values exactly, except that a text answer is compared without the
+ * spaces at either end; no rule pins a text value), while a non-strict comparator SCC only forces them
  * to compare equal at runtime — and `compareVariables` converts `datetime`
  * operands through `Date` before comparing, so two different stored strings
  * (a full-resolution day and a coarser month/year truncation of the same

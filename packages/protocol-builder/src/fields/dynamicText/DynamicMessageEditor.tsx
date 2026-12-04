@@ -49,6 +49,7 @@ import {
 } from '../../localization/textShape.ts';
 import { useMessageDocument } from '../../localization/useMessageDocument.ts';
 import type { RichTextContent } from '../../markdown/markdownAdapter.ts';
+import { type TakeOut, takeOutNow, takeOutOnClose } from '../takeOutOnClose.ts';
 import { AttributeMenu } from './AttributeMenu.tsx';
 import {
   type CodebookDefinitionSlot,
@@ -499,7 +500,10 @@ export function DynamicMessageEditor({
   // never written is taken back, with the words that it wrapped put back, as
   // cancelling the rules of new logic leaves nothing: a condition with no
   // rules cannot be saved. Undo does not bring it back.
-  const closeLogic = (handle: RichTextVersionsHandle) => {
+  const closeLogic = (
+    handle: RichTextVersionsHandle,
+    { takeOut }: Readonly<{ takeOut: TakeOut }>,
+  ) => {
     setOpenLogic(null);
     if (putInLogic === null) return;
     setPutInLogic(null);
@@ -512,7 +516,10 @@ export function DynamicMessageEditor({
       attributes.versions.map(({ key }) => key),
     );
     if (logicWithoutRules(state, conditionValues)) {
-      handle.takeBack(putInLogic.wrapped);
+      // The keyboard stays where the researcher moved it, if they closed
+      // the settings by moving it to something else on the page.
+      const { wrapped } = putInLogic;
+      takeOut((focus) => handle.takeBack(wrapped, focus));
     }
   };
 
@@ -613,8 +620,8 @@ export function DynamicMessageEditor({
           <InlineLogicPopover
             handle={openLogic}
             open
-            onOpenChange={(next) => {
-              if (!next) closeLogic(openLogic);
+            onOpenChange={(next, closing) => {
+              if (!next) closeLogic(openLogic, closing);
             }}
             justPutIn={putInLogic?.handle === openLogic}
           />
@@ -624,14 +631,16 @@ export function DynamicMessageEditor({
           <ValuePopover
             {...openValue}
             slot={slot}
-            onClose={() => {
+            onClose={(takeOut) => {
               setOpenValue(null);
               // A function's parameters that the popover left incomplete
-              // are taken back or put back, as when a slot is left.
+              // are taken back or put back, as when a slot is left, once the
+              // press that closed it has landed (`takeOutOnClose`): the
+              // keyboard stays wherever it went.
               if (
                 parseDynamicValueName(openValue.valueName)?.kind === 'function'
               ) {
-                openValue.handle.leave();
+                takeOut(() => openValue.handle.leave());
               }
             }}
             {...(!readOnly &&
@@ -656,14 +665,21 @@ function ValuePopover({
 }: OpenValue &
   Readonly<{
     slot: CodebookDefinitionSlot;
-    onClose: () => void;
+    /** The popover closed: `takeOut` takes out what the close takes out. */
+    onClose: (takeOut: TakeOut) => void;
     onRemove?: () => void;
   }>) {
   const props: ValuePopoverProps = {
     anchor,
     open: true,
-    onOpenChange: (next) => {
-      if (!next) onClose();
+    onOpenChange: (next, closing) => {
+      if (!next) {
+        onClose(
+          closing === undefined
+            ? takeOutNow
+            : takeOutOnClose(closing.reason, closing.event, null),
+        );
+      }
     },
     valueName,
     ...(onRemove !== undefined && { onRemove }),

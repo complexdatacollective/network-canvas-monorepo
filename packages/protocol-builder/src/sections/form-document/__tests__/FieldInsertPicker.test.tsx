@@ -15,6 +15,7 @@ import FormDocumentSection from '../FormDocumentSection.tsx';
 import {
   attributeRow,
   blockFor,
+  caretAtEndOfFirstParagraph,
   controlPopup,
   controlSelectIn,
   controlTriggerOf,
@@ -74,6 +75,26 @@ const openForm = async () => {
   return { harness, editor };
 };
 
+/** The fixture's form with a paragraph of text before and after its fields. */
+const openFormWithText = async () => {
+  const content = Object.fromEntries(
+    Object.entries(FIXTURE_FORM.content).map(([locale, markdown]) => [
+      locale,
+      `First words.\n\n${markdown}\n\nLast words.`,
+    ]),
+  );
+  const harness = renderStageEditor({
+    stage: {
+      ...FIXTURE,
+      fields: { ...FIXTURE.fields, form: { ...FIXTURE_FORM, content } },
+    },
+    sections: <FormDocumentSection subject="node" />,
+  });
+  await harness.opened();
+  const editor = await formEditor();
+  return { harness, editor };
+};
+
 const fieldBlocks = (editor: HTMLElement) =>
   editor.querySelectorAll('[data-field-block-view]');
 
@@ -112,6 +133,7 @@ const anchorWidthOf = (picker: HTMLElement) =>
   picker.parentElement?.style.getPropertyValue('--anchor-width');
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   refuseControl.message = undefined;
 });
@@ -205,8 +227,172 @@ describe('the attribute list of a new field', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
+    // Escape gives the keyboard back to the text.
+    expect(editor).toHaveFocus();
     const saved = await harness.submit();
     expect(saved?.stageDocument.form).toEqual(FIXTURE_FORM);
+  });
+
+  // A press on another control of the stage editor, such as the stage's
+  // name, dismisses the list and takes the empty field away, and leaves the
+  // keyboard in that control: what is typed next goes there, not into the
+  // form at the caret.
+  it('leaves the keyboard in another control that a press dismisses the list for', async () => {
+    const { harness, editor } = await openForm();
+    if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
+    const stageName = document.createElement('input');
+    stageName.setAttribute('aria-label', 'Stage name');
+    stageName.value = 'Ego Form';
+    document.body.append(stageName);
+    try {
+      await selectField(harness, editor, FIRST_FIELD.id);
+      await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+      await insertPicker();
+      expect(fieldBlocks(editor)).toHaveLength(3);
+
+      await harness.user.click(stageName);
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
+        ).toBeNull(),
+      );
+      await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
+      await harness.user.keyboard('QQ');
+
+      expect(stageName).toHaveFocus();
+      expect(stageName).toHaveValue('Ego FormQQ');
+      expect(editor.textContent).not.toContain('QQ');
+    } finally {
+      stageName.remove();
+    }
+  });
+
+  // A press in the form's own text dismisses the list and takes the empty
+  // field away, and leaves the caret where the press put it. The browser
+  // moves the caret as the press goes down, before the editor reads it, so
+  // the press is played here as the browser plays it: the caret is already
+  // at the start of the paragraph pressed when the list is told of the
+  // press.
+  it('leaves the caret where a press in the form’s text put it', async () => {
+    const { harness, editor } = await openFormWithText();
+    await caretAtEndOfFirstParagraph(harness, editor);
+    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await insertPicker();
+    expect(fieldBlocks(editor)).toHaveLength(3);
+
+    const pressed = [...editor.querySelectorAll<HTMLElement>(':scope > p')].at(
+      -1,
+    );
+    const pressedText = pressed?.firstChild;
+    if (pressed === undefined || pressedText === null || !pressedText) {
+      throw new Error('The form has no last paragraph of text.');
+    }
+    expect(pressed).toHaveTextContent(/^Last words\.$/);
+    const caretAtPress = () => {
+      const selection = document.getSelection();
+      selection?.removeAllRanges();
+      const range = document.createRange();
+      range.setStart(pressedText, 0);
+      range.collapse(true);
+      selection?.addRange(range);
+    };
+    document.addEventListener('click', caretAtPress, { capture: true });
+    try {
+      await harness.user.click(pressed);
+    } finally {
+      document.removeEventListener('click', caretAtPress, { capture: true });
+    }
+    await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
+    expect(
+      screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
+    ).toBeNull();
+
+    await harness.user.keyboard('QQ');
+
+    expect(editor).toHaveFocus();
+    await waitFor(() =>
+      expect(editor.querySelectorAll(':scope > p')).toSatisfy(
+        (paragraphs: NodeListOf<Element>) =>
+          [...paragraphs].some(
+            (paragraph) => paragraph.textContent === 'QQLast words.',
+          ),
+      ),
+    );
+  });
+
+  // The press on Undo closes the list first, which takes the field back out
+  // as if it had never been put in: that is the whole of the undo. The edit
+  // made before the field was put in stays, and there is nothing to redo.
+  it('takes away only the new field when Undo is pressed with the list open', async () => {
+    const { harness, editor } = await openFormWithText();
+    await caretAtEndOfFirstParagraph(harness, editor);
+    await harness.user.keyboard(' Hello');
+    await waitFor(() => expect(editor).toHaveTextContent('First words. Hello'));
+    // Later than ProseMirror groups an edit with the one before (half a
+    // second), so that the field goes in as an edit of its own.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 1000);
+    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await insertPicker();
+    expect(fieldBlocks(editor)).toHaveLength(3);
+
+    await harness.user.click(screen.getByRole('button', { name: 'Undo' }));
+
+    await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
+    expect(
+      screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
+    ).toBeNull();
+    expect(editor).toHaveTextContent('First words. Hello');
+    expect(screen.getByRole('button', { name: 'Redo' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
+  // Where the text has changed since the field went in, closing the list
+  // cannot take the field back out as if it had never been put in, so it
+  // removes the empty field as an ordinary change. That removal is still
+  // the one change that the press on Undo makes: the undo does not bring
+  // the field back, and there is nothing to redo.
+  it('removes the empty field, and nothing more, when Undo is pressed with the list reopened from its pill', async () => {
+    const { harness, editor } = await openFormWithText();
+    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    const picker = await insertPicker();
+    const added = blockFor(
+      editor,
+      picker.getAttribute('data-field-insert-picker') ?? '',
+    );
+    const question = added.querySelector<HTMLElement>('[data-field-label]');
+    if (question === null) throw new Error('The new field has no question.');
+    await harness.user.click(question);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
+      ).toBeNull(),
+    );
+    await caretAtEndOfFirstParagraph(harness, editor);
+    await harness.user.keyboard(' Typed');
+    await waitFor(() => expect(editor).toHaveTextContent('First words. Typed'));
+    await harness.user.click(
+      within(added).getByRole('button', { name: 'Choose an attribute' }),
+    );
+    await insertPicker();
+    expect(fieldBlocks(editor)).toHaveLength(3);
+
+    await harness.user.click(screen.getByRole('button', { name: 'Undo' }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
+      ).toBeNull(),
+    );
+    await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
+    expect(added.isConnected).toBe(false);
+    expect(editor).toHaveTextContent('First words. Typed');
+    expect(screen.getByRole('button', { name: 'Redo' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   // Pressing the pill moves focus out of the list into the field, which

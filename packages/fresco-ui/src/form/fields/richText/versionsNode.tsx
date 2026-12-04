@@ -64,7 +64,11 @@ import {
   redrawWithInlineValues,
   refreshInlineValueDataIn,
 } from './inlineValueNode';
-import { takeBackInsertion } from './insertionTakeBack';
+import {
+  dispatchRemoval,
+  type RemovalFocus,
+  takeBackInsertion,
+} from './insertionTakeBack';
 import {
   INSERT_TRIGGER,
   type RichTextCommands,
@@ -201,8 +205,10 @@ export type RichTextVersionsHandle = Readonly<{
    * return to what they were before it was put in, so Undo does not bring it
    * back (see `takeBackInsertion`). Otherwise `wrapped` goes where the
    * element is, in its place, as one undoable edit, with the caret after it.
+   * The keyboard goes back into the text unless `focus` is false
+   * (`RemovalFocus`).
    */
-  takeBack: (wrapped: readonly JSONContent[]) => void;
+  takeBack: (wrapped: readonly JSONContent[], options?: RemovalFocus) => void;
   /** Selects the element in its line and gives the line the keyboard. */
   select: () => void;
 }>;
@@ -582,11 +588,11 @@ const createVersionsHandle = ({
       );
       editor.view.focus();
     },
-    takeBack: (wrapped) => {
+    takeBack: (wrapped, { focus = true } = {}) => {
       const at = position();
       const node = at === undefined ? null : editor.state.doc.nodeAt(at);
       if (at === undefined || node === null || !editor.isEditable) return;
-      if (takeBackInsertion(editor, at)) return;
+      if (takeBackInsertion(editor, at, { focus })) return;
       const { schema } = editor;
       const nodes = readableContent(
         contentInSchema(wrapped, schema),
@@ -594,10 +600,9 @@ const createVersionsHandle = ({
       ).map((each) => schema.nodeFromJSON(each));
       const tr = editor.state.tr.replaceWith(at, at + node.nodeSize, nodes);
       const after = nodes.reduce((end, each) => end + each.nodeSize, at);
-      editor.view.dispatch(
-        tr.setSelection(TextSelection.create(tr.doc, after)).scrollIntoView(),
-      );
-      editor.view.focus();
+      dispatchRemoval(editor, tr, TextSelection.create(tr.doc, after), {
+        focus,
+      });
     },
     select: () => {
       const at = position();

@@ -222,24 +222,6 @@ export function askedStages(
 type FormSubjects = LogicSources &
   Readonly<{ answers: 'ego' | 'node' | 'edge' }>;
 
-/**
- * The variables whose answers a form leaves unanswered when it is submitted
- * with `values` as the answers to its fields: the fields that it asks but
- * does not show (`formShownFields`, which the interview shows them by).
- */
-function hiddenFormVariables(
-  reading: FormDocumentReading,
-  values: Readonly<Record<string, VariableValue>>,
-  subjects: FormSubjects,
-): Set<string> {
-  const showing = new Set(shownFieldIds(reading, values, subjects));
-  const hidden = new Set<string>();
-  for (const [fieldId, variable] of reading.fieldVariables) {
-    if (!showing.has(fieldId)) hidden.add(variable);
-  }
-  return hidden;
-}
-
 /** The ids of the fields that `reading` shows with `values` as its answers. */
 const shownFieldIds = (
   reading: FormDocumentReading,
@@ -281,11 +263,65 @@ type FormAnswering = Readonly<{
   /** The entity's attributes, which `draw` and `discard` change. */
   attributes: Readonly<Record<string, VariableValue>>;
   subjects: FormSubjects;
-  /** Draws the answers to the fields of `variables` into `attributes`. */
-  draw: (variables: ReadonlySet<string>) => void;
+  /**
+   * The variables whose values the entity keeps whatever the form shows: a
+   * name generator prompt's attributes, which the interview gives a new
+   * person together with the form's answers.
+   */
+  kept?: ReadonlySet<string>;
+  /**
+   * Draws the answers to the fields of `variables` into `attributes`, with
+   * the rules that compare them with another variable reading `answers`
+   * (`readableAnswers`).
+   */
+  draw: (
+    variables: ReadonlySet<string>,
+    answers: Readonly<Record<string, VariableValue>>,
+  ) => void;
   /** Removes the answers to `variables` from `attributes`. */
   discard: (variables: ReadonlySet<string>) => void;
 }>;
+
+/**
+ * The answers that a form clears when it is submitted while it shows the
+ * fields `shown`: the stored answers to the fields that it asks but does not
+ * show (`formValuesToAttributePatch` in `@codaco/interview`), except the
+ * values that the entity keeps whatever the form shows (`kept`).
+ */
+const clearedAnswers = (
+  reading: FormDocumentReading,
+  attributes: Readonly<Record<string, VariableValue>>,
+  shown: readonly string[],
+  kept: ReadonlySet<string>,
+): Set<string> => {
+  const showing = new Set(shown);
+  const cleared = new Set<string>();
+  for (const [fieldId, variable] of reading.fieldVariables) {
+    if (showing.has(fieldId) || kept.has(variable)) continue;
+    if (readOwnProperty(attributes, variable) !== undefined) {
+      cleared.add(variable);
+    }
+  }
+  return cleared;
+};
+
+/**
+ * The values that a rule of a shown field compares with while a form shows
+ * `shown`: every value of the entity except the answers that the form clears
+ * (`clearedAnswers`). While a form is on screen, the interview reads no
+ * answer for a field that the form asks but hides, whatever is stored, so a
+ * rule that compares with that field passes (`getComparisonValue` in
+ * `@codaco/fresco-ui`).
+ */
+const readableAnswers = (
+  attributes: Readonly<Record<string, VariableValue>>,
+  cleared: ReadonlySet<string>,
+): Readonly<Record<string, VariableValue>> => {
+  if (cleared.size === 0) return attributes;
+  const readable = { ...attributes };
+  for (const variable of cleared) delete readable[variable];
+  return readable;
+};
 
 /**
  * Answers a form for one entity, as a participant does: first the fields
@@ -296,46 +332,68 @@ type FormAnswering = Readonly<{
  *
  * The answers drawn for a logic block can hide a block before it whose
  * logic reads them, and an entity can hold an answer that an earlier stage
- * stored for a field that this form hides. The interview clears the answer
- * to every field that a form asks but hides when the form is submitted, so
- * those answers are removed (`discard`).
+ * stored for a field that this form hides. The interview reads no answer for
+ * such a field while the form is on screen, and clears it when the form is
+ * submitted. So each draw is judged only by the answers that the form shows
+ * at that moment and the values that it does not ask (`readableAnswers`),
+ * and the hidden answers are removed at the end (`discard`).
  */
 export function answerForm(
-  { reading, attributes, subjects, draw, discard }: FormAnswering,
+  {
+    reading,
+    attributes,
+    subjects,
+    kept = new Set(),
+    draw,
+    discard,
+  }: FormAnswering,
   { alwaysAnswered = false }: Readonly<{ alwaysAnswered?: boolean }> = {},
 ): void {
   const places = placesOfFields(reading.nodes);
   const answered = new Set<string>();
-  const drawFields = (fieldIds: readonly string[]) => {
+  const shownNow = () => shownFieldIds(reading, attributes, subjects);
+  const drawFields = (
+    fieldIds: readonly string[],
+    shown: readonly string[],
+  ) => {
     const variables = new Set<string>();
     for (const fieldId of fieldIds) {
       answered.add(fieldId);
       const variable = reading.fieldVariables.get(fieldId);
       if (variable !== undefined) variables.add(variable);
     }
-    if (variables.size > 0) draw(variables);
+    if (variables.size === 0) return;
+    draw(
+      variables,
+      readableAnswers(
+        attributes,
+        clearedAnswers(reading, attributes, shown, kept),
+      ),
+    );
   };
 
   const always = [...reading.fieldVariables.keys()].filter(
     (fieldId) => places.get(fieldId) === '',
   );
   if (alwaysAnswered) for (const fieldId of always) answered.add(fieldId);
-  else drawFields(always);
+  else if (always.length > 0) drawFields(always, shownNow());
 
   // Each round draws at least one field, so the rounds end.
   for (;;) {
-    const shown = shownFieldIds(reading, attributes, subjects).filter(
+    const showing = shownNow();
+    const shown = showing.filter(
       (fieldId) =>
         reading.fieldVariables.has(fieldId) && !answered.has(fieldId),
     );
     const [next] = shown;
     if (next === undefined) break;
     const place = places.get(next);
-    drawFields(shown.filter((fieldId) => places.get(fieldId) === place));
+    drawFields(
+      shown.filter((fieldId) => places.get(fieldId) === place),
+      showing,
+    );
   }
 
-  const hidden = [...hiddenFormVariables(reading, attributes, subjects)].filter(
-    (variable) => readOwnProperty(attributes, variable) !== undefined,
-  );
-  if (hidden.length > 0) discard(new Set(hidden));
+  const cleared = clearedAnswers(reading, attributes, shownNow(), kept);
+  if (cleared.size > 0) discard(cleared);
 }

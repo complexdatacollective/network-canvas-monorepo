@@ -19,6 +19,12 @@ describe('valueKey', () => {
   it('keys different selections differently', () => {
     expect(valueKey(['a', 'b'])).not.toBe(valueKey(['a', 'c']));
   });
+
+  it('keys two text answers that differ only by the spaces at either end the same, as the runtime compares them', () => {
+    expect(valueKey('jane@example.com ')).toBe(valueKey('jane@example.com'));
+    expect(valueKey(' jane@example.com')).toBe(valueKey('jane@example.com'));
+    expect(valueKey('jane@example.org')).not.toBe(valueKey('jane@example.com'));
+  });
 });
 
 describe('UniqueRegistry', () => {

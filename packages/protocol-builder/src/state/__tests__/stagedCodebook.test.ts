@@ -386,7 +386,7 @@ describe('a default control that gives way to a collaborator’s', () => {
       base,
       withAttribute({ component }),
       undefined,
-      [defaultControlFill(ATTRIBUTE, attributeIn(base), component)],
+      [defaultControlFill(ATTRIBUTE)],
     );
     if (filled === 'gone') throw new Error('unreachable');
     const written = stageSectionChange(
@@ -532,5 +532,177 @@ describe('a record whose parts only mean something together', () => {
         (merged as { variables: Record<string, unknown> }).variables[AGE],
       ).success,
     ).toBe(true);
+  });
+
+  it('keeps a collaborator’s change to a part of a date picker’s settings that the researcher left, at the same resolution', () => {
+    const picker = (parameters: Record<string, unknown>) => ({
+      variables: {
+        [AGE]: {
+          name: 'met_on',
+          type: 'datetime',
+          component: 'DatePicker',
+          parameters,
+        },
+      },
+    });
+
+    expect(
+      mergeEdit(
+        picker({}),
+        picker({ min: '2000-01-01' }),
+        picker({ max: '2020-12-31' }),
+      ),
+    ).toEqual(picker({ min: '2000-01-01', max: '2020-12-31' }));
+  });
+
+  it('keeps the translations of a Visual Analog Scale’s labels that a collaborator added', () => {
+    const scale = (parameters: Record<string, unknown>) => ({
+      variables: {
+        [AGE]: {
+          name: 'closeness',
+          type: 'scalar',
+          component: 'VisualAnalogScale',
+          parameters,
+        },
+      },
+    });
+    const merged = mergeEdit(
+      scale({ minLabel: { en: 'Not close' }, maxLabel: { en: 'Very close' } }),
+      // The researcher changes only the English minimum label.
+      scale({
+        minLabel: { en: 'Not at all close' },
+        maxLabel: { en: 'Very close' },
+      }),
+      scale({
+        minLabel: { en: 'Not close', es: '[es] Not close' },
+        maxLabel: { en: 'Very close', es: '[es] Very close' },
+      }),
+    );
+
+    expect(merged).toEqual(
+      scale({
+        minLabel: { en: 'Not at all close', es: '[es] Not close' },
+        maxLabel: { en: 'Very close', es: '[es] Very close' },
+      }),
+    );
+  });
+
+  it('keeps the translations of a text pattern rule’s messages that a collaborator added, for the same expression', () => {
+    const base = withRule({
+      pattern: pattern('^\\d{5}$', 'Five digits', 'Enter five digits'),
+    });
+    // The researcher changes only the English hint.
+    const edited = withRule({
+      pattern: pattern('^\\d{5}$', 'A five-digit code', 'Enter five digits'),
+    });
+    const current = withRule({
+      pattern: {
+        regex: '^\\d{5}$',
+        hint: { en: 'Five digits', es: '[es] Five digits' },
+        errorMessage: { en: 'Enter five digits', es: '[es] Enter five digits' },
+      },
+    });
+
+    expect(mergeEdit(base, edited, current)).toEqual(
+      withRule({
+        pattern: {
+          regex: '^\\d{5}$',
+          hint: { en: 'A five-digit code', es: '[es] Five digits' },
+          errorMessage: {
+            en: 'Enter five digits',
+            es: '[es] Enter five digits',
+          },
+        },
+      }),
+    );
+  });
+});
+
+describe('the values written for an attribute’s control', () => {
+  const dated = (attribute: Record<string, unknown>) => ({
+    variables: {
+      [AGE]: { name: 'met_on', type: 'datetime', ...attribute },
+    },
+  });
+  const savedAttribute = (merged: unknown) =>
+    (merged as { variables: Record<string, unknown> }).variables[AGE];
+
+  it('keeps the settings of the control that the researcher chose, not the old control’s that a collaborator wrote', () => {
+    const merged = mergeEdit(
+      dated({ component: 'DatePicker', parameters: { min: '2000-01-01' } }),
+      dated({ component: 'RelativeDatePicker', parameters: { before: 30 } }),
+      dated({
+        component: 'DatePicker',
+        parameters: { min: '2000-01-01', max: '2010-01-01' },
+      }),
+    );
+
+    expect(merged).toEqual(
+      dated({ component: 'RelativeDatePicker', parameters: { before: 30 } }),
+    );
+    expect(VariableSchema.safeParse(savedAttribute(merged)).success).toBe(true);
+  });
+
+  it('does not keep the old control’s settings where the attribute had none before the edit', () => {
+    const merged = mergeEdit(
+      dated({ component: 'DatePicker' }),
+      dated({ component: 'RelativeDatePicker', parameters: { before: 30 } }),
+      dated({ component: 'DatePicker', parameters: { max: '2010-01-01' } }),
+    );
+
+    expect(merged).toEqual(
+      dated({ component: 'RelativeDatePicker', parameters: { before: 30 } }),
+    );
+  });
+
+  it('does not keep the old control’s settings where the researcher wrote none for the new control', () => {
+    expect(
+      mergeEdit(
+        dated({ component: 'DatePicker' }),
+        dated({ component: 'RelativeDatePicker' }),
+        dated({ component: 'DatePicker', parameters: { max: '2010-01-01' } }),
+      ),
+    ).toEqual(dated({ component: 'RelativeDatePicker' }));
+  });
+
+  it('keeps a collaborator’s control with its own settings, not the researcher’s settings for the old control', () => {
+    const merged = mergeEdit(
+      dated({ component: 'DatePicker', parameters: { min: '2000-01-01' } }),
+      dated({
+        component: 'DatePicker',
+        parameters: { min: '2000-01-01', max: '2010-01-01' },
+      }),
+      dated({
+        component: 'RelativeDatePicker',
+        parameters: { anchor: '2020-06-01' },
+      }),
+    );
+
+    expect(merged).toEqual(
+      dated({
+        component: 'RelativeDatePicker',
+        parameters: { anchor: '2020-06-01' },
+      }),
+    );
+    expect(VariableSchema.safeParse(savedAttribute(merged)).success).toBe(true);
+  });
+
+  it('keeps a Boolean Choice’s answers that the researcher wrote, where a collaborator chose a switch before the researcher chose the choice', () => {
+    const answers = [
+      { label: { en: 'Yes' }, value: true },
+      { label: { en: 'No' }, value: false },
+    ];
+    const answered = (attribute: Record<string, unknown>) => ({
+      variables: { [AGE]: { name: 'smokes', type: 'boolean', ...attribute } },
+    });
+    const merged = mergeEdit(
+      answered({ component: 'Toggle' }),
+      answered({ component: 'Boolean', options: answers }),
+      answered({ component: 'Toggle' }),
+    );
+
+    expect(merged).toEqual(
+      answered({ component: 'Boolean', options: answers }),
+    );
   });
 });

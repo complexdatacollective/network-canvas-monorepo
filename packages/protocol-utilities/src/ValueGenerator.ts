@@ -28,6 +28,8 @@ import {
   MAX_TEXT_DRAW_LENGTH,
   numberDraw,
   numberDrawBounds,
+  numberDrawValueAt,
+  prefersWholeNumbers,
   SCALAR_DECIMAL_PLACES,
   SCALAR_DOMAIN,
   selectionSizeRange,
@@ -305,35 +307,35 @@ export class ValueGenerator {
       case 'number': {
         const { min: lowerBound, max: upperBound } =
           numberDrawBounds(constraints);
-        const draw = numberDraw(lowerBound, upperBound);
+        const draw = numberDraw(
+          lowerBound,
+          upperBound,
+          prefersWholeNumbers(entry),
+        );
 
-        // A range with a decimal bound, such as [0.1, 1.9], is answered with
-        // any decimal inside it: it is drawn there, on the grid a scalar is
-        // drawn on, rather than on the whole values it happens to hold.
-        if (draw.kind === 'grid') {
-          // A redraw has to land somewhere the earlier draws did not, and a
-          // fresh random float promises nothing of the kind: a `unique` number
-          // in a fractional range used to spend its whole redraw budget
-          // recolliding, and threw on a protocol `valueSpaceSize` had just
-          // called wide enough. The sequence walks exactly the values that
-          // count describes, in the order a `unique` slot consumes them.
-          if (seq !== undefined) return decimalGridValueAt(draw.grid, seq);
+        // A redraw has to land somewhere the earlier draws did not, and a
+        // fresh random value promises nothing of the kind: a `unique` number
+        // used to spend its whole redraw budget recolliding, and threw on a
+        // protocol `valueSpaceSize` had just called wide enough. The sequence
+        // walks exactly the values that count describes, whole ones first, in
+        // the order a `unique` slot consumes them.
+        if (seq !== undefined) return numberDrawValueAt(draw, seq);
 
-          if (upperBound <= lowerBound) return lowerBound;
-          return clamp(
-            Number(
-              this.randomFloat(lowerBound, upperBound).toFixed(
-                SCALAR_DECIMAL_PLACES,
-              ),
-            ),
-            lowerBound,
-            upperBound,
-          );
+        // A whole value where the variable prefers one and its range has any.
+        if (draw.whole !== undefined) {
+          return this.randomInt(draw.whole.min, draw.whole.max);
         }
 
-        const { min, max } = draw;
-        if (seq !== undefined) return min + (seq % (max - min + 1));
-        return this.randomInt(min, max);
+        // Otherwise any decimal inside the range, such as [0.1, 1.9], on the
+        // grid that the draw walks (`numberDraw`).
+        if (upperBound <= lowerBound) return lowerBound;
+        return clamp(
+          Number(
+            this.randomFloat(lowerBound, upperBound).toFixed(draw.grid.places),
+          ),
+          lowerBound,
+          upperBound,
+        );
       }
 
       case 'scalar': {

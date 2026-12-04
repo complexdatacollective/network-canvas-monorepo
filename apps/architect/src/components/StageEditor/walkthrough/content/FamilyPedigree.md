@@ -88,7 +88,7 @@ With **Ask about gender identity** switched off, the question is not asked, and 
 - **Gender identity**: a circle for options with feminine words, a square for options with masculine words and a diamond for all other options.
 - **Set in the codebook**: any other shape mapping, made in the codebook.
 
-The choice changes the codebook straight away, and it applies wherever nodes of this type are drawn, including on other stages.
+The choice is saved to the codebook with the stage, when you save it, and it is discarded if you cancel your changes to the stage. Once it is saved, it applies wherever nodes of this type are drawn, including on other stages.
 
 ## Record how each person is related
 

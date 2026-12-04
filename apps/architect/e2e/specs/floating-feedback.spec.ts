@@ -23,19 +23,32 @@ const intersects = (a: Box, b: Box): boolean =>
   a.y < b.y + b.height &&
   b.y < a.y + a.height;
 
+// Whether what a pointer meets at the middle of the control is the control.
+const isDrawnOnTop = async (control: Locator): Promise<boolean> => {
+  const box = await boxOf(control);
+  return control.evaluate(
+    (element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
+    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+  );
+};
+
+const contains = (outer: Box, inner: Box): boolean =>
+  inner.x >= outer.x - 0.5 &&
+  inner.x + inner.width <= outer.x + outer.width + 0.5;
+
 /**
  * The floating Feedback button and the stage editor's action toolbar share the
- * bottom of the window. At 768x1024 the toolbar's controls do not all fit, so
- * its lane rests at its end and "Issues" ran under the Feedback button: a
- * click on it opened Feedback. Measured at both tablet orientations, with the
- * widest toolbar the stage editor draws (unsaved changes, problems listed and
- * a walkthrough).
+ * bottom of the window. At 768x1024 the toolbar's controls did not all fit:
+ * its lane, which rests at its end, cut "Issues" off at its start edge, and
+ * before that "Issues" ran under the Feedback button, so a click on it opened
+ * Feedback. Measured at both tablet orientations, with the widest toolbar the
+ * stage editor draws (unsaved changes, problems listed and a walkthrough).
  */
 for (const viewport of [
   { width: 768, height: 1024 },
   { width: 1024, height: 768 },
 ]) {
-  test(`the Feedback button covers no control of the stage editor toolbar at ${viewport.width}x${viewport.height}`, async ({
+  test(`every control of the stage editor toolbar is in full view, clear of the Feedback button, at ${viewport.width}x${viewport.height}`, async ({
     architectPage: page,
     seed,
   }) => {
@@ -70,32 +83,46 @@ for (const viewport of [
     await expect(issues).toBeVisible();
     await expect(feedback).toBeVisible();
 
+    // The toolbar element is the lane that scrolls when its controls do not
+    // fit, so its box is the part of the toolbar that can be seen.
     const feedbackBox = await boxOf(feedback);
+    const laneBox = await boxOf(toolbar);
+    const windowBox = { x: 0, y: 0, ...viewport };
     const controls = await toolbar.getByRole('button').all();
     expect(controls.length).toBeGreaterThan(0);
     for (const control of controls) {
-      const name = await control.getAttribute('aria-label');
-      const text = (await control.textContent())?.trim();
+      const name =
+        (await control.getAttribute('aria-label')) ??
+        (await control.textContent())?.trim();
+      const controlBox = await boxOf(control);
       expect(
-        intersects(feedbackBox, await boxOf(control)),
-        `the Feedback button overlaps "${name ?? text}"`,
+        contains(laneBox, controlBox),
+        `"${name}" is cut off by the edge of the toolbar`,
+      ).toBe(true);
+      expect(
+        contains(windowBox, controlBox),
+        `"${name}" runs past the edge of the window`,
+      ).toBe(true);
+      expect(
+        intersects(feedbackBox, controlBox),
+        `the Feedback button overlaps "${name}"`,
       ).toBe(false);
+      expect(
+        await isDrawnOnTop(control),
+        `something else is drawn over the middle of "${name}"`,
+      ).toBe(true);
     }
+    expect(
+      await isDrawnOnTop(feedback),
+      'something else is drawn over the middle of the Feedback button',
+    ).toBe(true);
 
-    // What a pointer meets at the middle of "Issues" is "Issues" itself, and
-    // pressing it there opens the list, not the Feedback form.
+    // Pressing the middle of "Issues" opens the list, not the Feedback form.
     const issuesBox = await boxOf(issues);
     const middle = {
       x: issuesBox.x + issuesBox.width / 2,
       y: issuesBox.y + issuesBox.height / 2,
     };
-    const hit = await issues.evaluate(
-      (button, { x, y }) => button.contains(document.elementFromPoint(x, y)),
-      middle,
-    );
-    expect(hit, 'something else is drawn over the middle of "Issues"').toBe(
-      true,
-    );
     await page.mouse.click(middle.x, middle.y);
     await expect(row).toBeVisible();
     await expect(page.getByRole('dialog', { name: /feedback/i })).toHaveCount(

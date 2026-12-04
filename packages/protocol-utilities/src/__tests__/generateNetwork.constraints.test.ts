@@ -963,17 +963,20 @@ describe('a unique number in a range that holds no integer', () => {
     return failures;
   }
 
-  // The shapes a review reported, plus the two that most nearly exhaust their
-  // space: nine values for nine nodes leaves the draw no slack at all, and
-  // eleven nodes on [0.001, 0.099] is only satisfiable because the two clamped
-  // ends are values — which is the count the other half of this fix restored.
+  // The shapes a review reported, plus those that exhaust their space: nine
+  // values for nine nodes leaves the draw no slack at all. A range is drawn
+  // at the decimal places of its bounds, as the Number Input steps it, so
+  // [0.001, 0.009] holds nine values, not its two ends alone.
   it.each([
     { min: 0.001, max: 0.099, nodes: 9 },
     { min: 0.001, max: 0.099, nodes: 11 },
     { min: 0.01, max: 0.09, nodes: 9 },
     { min: 0.1, max: 0.9, nodes: 81 },
     { min: 0.001, max: 0.009, nodes: 2 },
+    { min: 0.001, max: 0.009, nodes: 3 },
+    { min: 0.001, max: 0.009, nodes: 9 },
     { min: 10.501, max: 10.509, nodes: 2 },
+    { min: 10.501, max: 10.509, nodes: 9 },
     // Decimal bounds around whole values: a participant may answer any decimal
     // between them, so the range is not the one or two whole values it holds.
     { min: 0.1, max: 1.9, nodes: 3 },
@@ -990,9 +993,8 @@ describe('a unique number in a range that holds no integer', () => {
     },
   );
 
-  // Named in the review that reported the redraw defect. They pass on the
-  // current draw for a reason worth pinning: the space is eleven values rather
-  // than the nine the report assumed, so the random re-roll had slack here.
+  // Named in the review that reported the redraw defect, where the space was
+  // nine values. It is 99 values now, at the places of the bounds.
   it.each([305, 711, 3332])(
     'generates nine nodes on [0.001, 0.099] at seed %i',
     (seed) => {
@@ -1003,8 +1005,8 @@ describe('a unique number in a range that holds no integer', () => {
 
 /**
  * A strict comparison between two `number` variables whose ranges hold no whole
- * value. The draw fills such a range from the two-decimal grid — plus the two
- * ends themselves where rounding leaves it — so the step a strict comparison
+ * value. The draw fills such a range from a decimal grid as fine as its bounds
+ * are written, with at least two places, so the step a strict comparison
  * puts between the two variables has to be read from that grid rather than
  * assumed to be a whole unit. A whole unit lifts the upper end's floor a
  * hundredfold past its own ceiling and refuses protocols whose every pair of
@@ -1041,7 +1043,7 @@ describe('a strict comparison between numbers in fractional ranges', () => {
       a: { minValue: 0.1, maxValue: 0.9 },
       b: { minValue: 0.1, maxValue: 0.9 },
     },
-    // A range whose two ends are every value it holds.
+    // A range narrower than one hundredth, drawn in thousandths.
     {
       a: { minValue: 0.001, maxValue: 0.009 },
       b: { minValue: 0.001, maxValue: 0.009 },

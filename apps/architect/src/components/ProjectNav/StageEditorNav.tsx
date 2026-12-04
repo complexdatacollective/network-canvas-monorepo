@@ -328,7 +328,7 @@ export const StageEditorToolbar = ({
         issuesControl,
         issuesControl ? <ToolbarSeparator key="issues-separator" /> : null,
         <ToolbarGroup key="stage-editing" aria-label={'Editing actions'}>
-          <ToolbarButton icon={<X />} onClick={onCancel}>
+          <ToolbarButton icon={<X />} collapsible onClick={onCancel}>
             {intl.formatMessage(commonMessages.cancel)}
           </ToolbarButton>
           {hasUnsavedChanges || isNewStage ? (

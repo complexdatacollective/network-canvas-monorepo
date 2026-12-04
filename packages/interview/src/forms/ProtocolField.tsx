@@ -27,10 +27,11 @@ import {
   filterValidationProps,
   makeValidationHints,
 } from '@codaco/fresco-ui/form/validation/helpers';
-import type {
-  ComponentType,
-  LocalizedString,
-  Variable,
+import {
+  type ComponentType,
+  decimalPlaces,
+  type LocalizedString,
+  type Variable,
 } from '@codaco/protocol-validation';
 
 import { DynamicMarkdown } from '../dynamicValues/DynamicText';
@@ -119,13 +120,6 @@ type ControlProps = {
   step?: number;
 } & Partial<ValidationPropsCatalogue>;
 
-/** How many digits `value` has after its decimal point. */
-const decimalPlaces = (value: number): number => {
-  const [digits = '', exponent = '0'] = Math.abs(value).toString().split('e');
-  const fraction = digits.split('.')[1] ?? '';
-  return Math.max(fraction.length - Number(exponent), 0);
-};
-
 /**
  * What a number control's steppers move the answer by, from 0, where its
  * minimum or maximum is a decimal: the largest power of ten that each bound
@@ -206,9 +200,10 @@ function useProtocolFieldControl(field: ProtocolFieldDefinition): Readonly<{
     if (step !== undefined) props.step = step;
   }
   if (field.type === 'scalar') props.type = 'range';
-  // An answer that has to be an email address is typed in an email field:
-  // a tablet shows its email keyboard, and the browser leaves out the spaces
-  // that a paste or a keyboard suggestion adds around the address.
+  // An answer that has to be an email address is typed in an email field, so
+  // that a tablet shows its email keyboard. The spaces that a paste or a
+  // keyboard suggestion adds around the address are left out by every field
+  // with the rule (`useField`), whatever its control.
   if (component === 'Text' && props.email === true) props.type = 'email';
 
   if (component === 'VisualAnalogScale' && field.parameters) {

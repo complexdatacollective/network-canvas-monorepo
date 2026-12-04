@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { loadCatalog } from '@codaco/app-i18n/locales';
 import { createAppIntl } from '@codaco/app-i18n/messages';
-import type { Stage, StructuralCodebook } from '@codaco/protocol-validation';
+import {
+  printContentDocument,
+  type Stage,
+  type StructuralCodebook,
+} from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -18,7 +22,8 @@ import { CONTENT_STAGE_TYPES } from '../../contentStages.ts';
 import { describeValue } from '../describeValue.ts';
 import { SyntheticDataConstraintError } from '../error.ts';
 import { analyseFeasibility } from '../feasibility.ts';
-import { MAX_TEXT_DRAW_LENGTH } from '../valueSpace.ts';
+import { textFormatRuleBroken } from '../textFormat.ts';
+import { MAX_TEXT_DRAW_LENGTH, textFormatDrawFor } from '../valueSpace.ts';
 
 const config = resolveGenerationConfig({ today: '2026-07-27' });
 const spanishMessages = await loadCatalog(
@@ -626,9 +631,41 @@ describe('analyseFeasibility', () => {
   });
 
   it('reports a chain of comparisons too long for the range it runs in', () => {
-    // Every pair fits: `a < b` and `b < c` each have room in `[0, 1]`. The
-    // three together need three distinct values and have two.
+    // Every pair fits: `a < b` and `b < c` each have room in `[0, 0.01]`.
+    // The three together need three distinct values, and a number between
+    // those bounds can only be 0 or 0.01.
     const codebook = codebookWith({
+      a: {
+        name: 'A',
+        type: 'number',
+        validation: { minValue: 0, maxValue: 0.01 },
+      },
+      b: {
+        name: 'B',
+        type: 'number',
+        validation: { minValue: 0, maxValue: 0.01, greaterThanVariable: 'a' },
+      },
+      c: {
+        name: 'C',
+        type: 'number',
+        validation: { minValue: 0, maxValue: 0.01, greaterThanVariable: 'b' },
+      },
+    });
+
+    const conflicts = analyseFeasibility(codebook, [nameGenerator], config);
+
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]?.variableNames).toEqual(['A', 'B', 'C']);
+    expect(conflicts[0]?.rules).toEqual(['greaterThanVariable']);
+    expect(conflicts[0]?.reason).toContain('do not fit inside the bounds');
+  });
+
+  // The schema and the interview accept any number between whole bounds, so
+  // three answers on [0, 1] that each must be greater than the one before
+  // are 0, 0.5 and 1 (and a `unique` count on [1, 5] for eight people has
+  // decimals to spare). The generator accepts what the schema accepts.
+  it('accepts what decimals between whole bounds can answer', () => {
+    const chained = codebookWith({
       a: {
         name: 'A',
         type: 'number',
@@ -645,13 +682,16 @@ describe('analyseFeasibility', () => {
         validation: { minValue: 0, maxValue: 1, greaterThanVariable: 'b' },
       },
     });
+    const counted = codebookWith({
+      visits: {
+        name: 'Visits',
+        type: 'number',
+        validation: { minValue: 1, maxValue: 5, unique: true },
+      },
+    });
 
-    const conflicts = analyseFeasibility(codebook, [nameGenerator], config);
-
-    expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]?.variableNames).toEqual(['A', 'B', 'C']);
-    expect(conflicts[0]?.rules).toEqual(['greaterThanVariable']);
-    expect(conflicts[0]?.reason).toContain('do not fit inside the bounds');
+    expect(analyseFeasibility(chained, [nameGenerator], config)).toEqual([]);
+    expect(analyseFeasibility(counted, [nameGenerator], config)).toEqual([]);
   });
 
   it('names the types, not the bounds, for a number compared against a date', () => {
@@ -683,26 +723,24 @@ describe('analyseFeasibility', () => {
   });
 
   it('reports a four-variable chain that needs one value more than it has', () => {
+    // Three hundredths: 0, 0.01 and 0.02.
+    const bounds = { minValue: 0, maxValue: 0.02 };
     const codebook = codebookWith({
-      a: {
-        name: 'A',
-        type: 'number',
-        validation: { minValue: 0, maxValue: 2 },
-      },
+      a: { name: 'A', type: 'number', validation: bounds },
       b: {
         name: 'B',
         type: 'number',
-        validation: { minValue: 0, maxValue: 2, greaterThanVariable: 'a' },
+        validation: { ...bounds, greaterThanVariable: 'a' },
       },
       c: {
         name: 'C',
         type: 'number',
-        validation: { minValue: 0, maxValue: 2, greaterThanVariable: 'b' },
+        validation: { ...bounds, greaterThanVariable: 'b' },
       },
       d: {
         name: 'D',
         type: 'number',
-        validation: { minValue: 0, maxValue: 2, greaterThanVariable: 'c' },
+        validation: { ...bounds, greaterThanVariable: 'c' },
       },
     });
 
@@ -966,13 +1004,14 @@ describe('analyseFeasibility', () => {
   it('measures a unique value space against the rules of its whole sameAs group', () => {
     // `p` alone is unbounded, so its own value space is unbounded too. The
     // generator draws the group once against the intersection, where `q` caps
-    // it at three values — which the 8 nodes this stage can produce exhaust.
+    // it at three values (0, 0.01 and 0.02) — which the 8 nodes this stage
+    // can produce exhaust.
     const codebook = codebookWith({
       p: { name: 'P', type: 'number', validation: { unique: true } },
       q: {
         name: 'Q',
         type: 'number',
-        validation: { sameAs: 'p', minValue: 0, maxValue: 2 },
+        validation: { sameAs: 'p', minValue: 0, maxValue: 0.02 },
       },
     });
 
@@ -3183,6 +3222,72 @@ describe('email addresses and text patterns', () => {
     ]);
   });
 
+  // The value of a sameAs group meets every member's pattern, so it is drawn
+  // at a length that every pattern matches, whichever member comes first. A
+  // pattern that accepts any length draws, at its usual length, nothing that
+  // the other pattern accepts.
+  it.each([
+    { first: '^\\d+$', second: '^\\d{10}$' },
+    { first: '^\\d{10}$', second: '^\\d+$' },
+    { first: '^\\w+$', second: '^[A-Z]{2}\\d{4}$' },
+    { first: '^[A-Z]{2}\\d{4}$', second: '^\\w+$' },
+    { first: '^\\d+$', second: '^.{3}$' },
+    { first: '^.{30}$', second: '^\\d+$' },
+  ])(
+    'accepts $first and $second held equal by sameAs, and draws an answer that matches both',
+    ({ first, second }) => {
+      expect(
+        analyseFeasibility(
+          codebookWith({
+            answer: {
+              name: 'Answer',
+              type: 'text',
+              validation: { pattern: pattern(first) },
+            },
+            confirmation: {
+              name: 'Confirmation',
+              type: 'text',
+              validation: { pattern: pattern(second), sameAs: 'answer' },
+            },
+          }),
+          [nameGenerator],
+          config,
+        ),
+      ).toEqual([]);
+
+      const constraints = {
+        required: false,
+        unique: false,
+        patterns: [first, second],
+      };
+      const draw = textFormatDrawFor(constraints);
+      if (draw?.kind !== 'drawable') throw new Error('Expected a draw');
+      for (const index of [0, 1, 7, 50]) {
+        const value = draw.valueAt(index);
+        expect(new RegExp(first, 'u').test(value)).toBe(true);
+        expect(new RegExp(second, 'u').test(value)).toBe(true);
+      }
+    },
+  );
+
+  // An address is drawn at the length that a pattern on the whole answer
+  // asks for.
+  it('draws an email address as long as a pattern asks for', () => {
+    const constraints = {
+      required: false,
+      unique: false,
+      email: true,
+      patterns: ['^.{30}$'],
+    };
+    const draw = textFormatDrawFor(constraints);
+    if (draw?.kind !== 'drawable') throw new Error('Expected a draw');
+    for (const index of [0, 1, 7, 50]) {
+      const value = draw.valueAt(index);
+      expect(value).toHaveLength(30);
+      expect(textFormatRuleBroken(value, constraints)).toBeUndefined();
+    }
+  });
+
   it('reports a maximum length shorter than any email address once, as the schema does', () => {
     const conflicts = analyseFeasibility(
       codebookWith({
@@ -3225,6 +3330,136 @@ describe('email addresses and text patterns', () => {
     ]);
     expect(conflicts[0]?.reason).toMatch(/only 3 distinct values/);
   });
+
+  // An answer exists for each of these, so generation must find one: an
+  // address on the domain that a pattern asks for, and an answer as long as a
+  // pattern asks for with no Minimum length rule repeating it.
+  it.each([
+    { validation: { email: true, pattern: pattern('\\.edu$') } },
+    { validation: { email: true, pattern: pattern('northwestern\\.edu$') } },
+    { validation: { email: true, pattern: pattern('edu') } },
+    { validation: { email: true, pattern: pattern('\\.ac\\.uk$') } },
+    { validation: { email: true, pattern: pattern('^s\\d{7}') } },
+    // A pattern on the start of the address that includes the "@".
+    { validation: { email: true, pattern: pattern('^\\d{8}@') } },
+    { validation: { email: true, pattern: pattern('^s\\d{7}@') } },
+    { validation: { email: true, pattern: pattern('^[a-z]+\\.[a-z]+@') } },
+    { validation: { email: true, pattern: pattern('\\d{7}@') } },
+    { validation: { email: true, pattern: pattern('@northwestern\\.edu$') } },
+    { validation: { pattern: pattern('^(\\S+\\s+){49}\\S+') } },
+    { validation: { pattern: pattern('^.{100,}$') } },
+    { validation: { pattern: pattern('(\\S+\\s+){49}\\S+') } },
+    { validation: { pattern: pattern('^\\p{L}+$') } },
+    { validation: { pattern: pattern('^\\p{Lu}{3}$') } },
+    // Scripts, emoji and characters outside the Basic Multilingual Plane.
+    { validation: { pattern: pattern('^\\p{Script=Hiragana}+$') } },
+    { validation: { pattern: pattern('^\\p{sc=Katakana}+$') } },
+    { validation: { pattern: pattern('^\\p{Script=Hangul}+$') } },
+    { validation: { pattern: pattern('^\\p{Script=Hebrew}+$') } },
+    { validation: { pattern: pattern('^\\p{Script=Thai}+$') } },
+    { validation: { pattern: pattern('^\\p{Emoji_Presentation}$') } },
+    { validation: { pattern: pattern('^[😀😃]$') } },
+    { validation: { pattern: pattern('^[😀-🙏]+$') } },
+    // Each emoji is two UTF-16 code units long, as the length rules count.
+    { validation: { pattern: pattern('^[😀-🙏]+$'), maxLength: 5 } },
+    { validation: { pattern: pattern('^[\\u{1F600}-\\u{1F64F}]+$') } },
+    { validation: { pattern: pattern('^[\\uD83D\\uDE00-\\uD83D\\uDE4F]+$') } },
+    { validation: { pattern: pattern('^[^\\x00-\\x7F]+$') } },
+  ])(
+    'accepts $validation.pattern.regex (email: $validation.email), and draws answers that meet every rule',
+    ({ validation }) => {
+      expect(
+        analyseFeasibility(
+          codebookWith({
+            answer: { name: 'Answer', type: 'text', validation },
+          }),
+          [nameGenerator],
+          config,
+        ),
+      ).toEqual([]);
+
+      const constraints = {
+        required: false,
+        unique: false,
+        email: 'email' in validation ? validation.email : undefined,
+        patterns: [validation.pattern.regex],
+      };
+      const draw = textFormatDrawFor(constraints);
+      if (draw?.kind !== 'drawable') throw new Error('Expected a draw');
+      const expression = new RegExp(validation.pattern.regex, 'u');
+      for (const index of [0, 1, 7, 50]) {
+        const value = draw.valueAt(index);
+        expect(expression.test(value)).toBe(true);
+        expect(textFormatRuleBroken(value, constraints)).toBeUndefined();
+      }
+    },
+  );
+
+  // A unique draw walks the values from the first: each must be new. In
+  // `.edu$` the dot is any character, so most addresses drawn with it are
+  // not addresses, and the ones that are must still differ.
+  it.each(['.edu$', '.edu', '\\.edu$'])(
+    'draws distinct addresses for a unique answer with the pattern %s',
+    (regex) => {
+      const constraints = {
+        required: true,
+        unique: true,
+        email: true,
+        patterns: [regex],
+      };
+      const draw = textFormatDrawFor(constraints);
+      if (draw?.kind !== 'drawable') throw new Error('Expected a draw');
+      const values = Array.from({ length: 200 }, (_, index) =>
+        draw.valueAt(index),
+      );
+      expect(new Set(values).size).toBe(200);
+      expect(draw.count).toBeGreaterThanOrEqual(200);
+      for (const value of values) {
+        expect(textFormatRuleBroken(value, constraints)).toBeUndefined();
+      }
+
+      const codebook = codebookWith({
+        email: {
+          name: 'Email',
+          type: 'text',
+          validation: {
+            email: true,
+            unique: true,
+            required: true,
+            pattern: pattern(regex),
+          },
+        },
+      });
+      const stage = {
+        id: 'stage-email',
+        type: 'NameGenerator',
+        label: { en: 'Name generator' },
+        subject: { entity: 'node', type: 'person' },
+        form: {
+          title: { en: 'Add' },
+          content: {
+            en: printContentDocument([{ kind: 'field', fieldId: 'f1' }]),
+          },
+          fields: [{ id: 'f1', variable: 'email', prompt: { en: 'Email?' } }],
+        },
+        prompts: [{ id: 'p1', text: { en: 'Name people' } }],
+        behaviours: { minNodes: 8, maxNodes: 8 },
+      } as unknown as Stage;
+      for (const seed of [1, 2, 3]) {
+        const { network } = generateNetwork({
+          ...ENGLISH_FORMS,
+          codebook,
+          stages: [stage],
+          seed,
+        });
+        const drawn = network.nodes.map(
+          (node) => node[entityAttributesProperty].email,
+        );
+        expect(drawn).toHaveLength(8);
+        expect(new Set(drawn).size).toBe(8);
+      }
+    },
+  );
 
   it('accepts a pattern and an email address that answers can meet', () => {
     expect(

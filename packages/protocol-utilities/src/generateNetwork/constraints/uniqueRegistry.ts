@@ -6,6 +6,10 @@ import type { VariableValue } from '@codaco/shared-consts';
  * selections as an order-insensitive multiset — two orderings of the same
  * options are the same value and must not both be issued.
  *
+ * A string is keyed without the spaces at either end, because the runtime
+ * compares a text answer without them (fresco-ui's `coerceToVariableType`):
+ * 'a' and 'a ' are the same answer there.
+ *
  * Exported because `differentFrom` must judge sameness by the same rule:
  * comparing raw JSON would call ['a','b'] and ['b','a'] different, and the
  * runtime would then reject the value the generator thought was fine.
@@ -33,6 +37,7 @@ export function valueKey(value: VariableValue): string {
       );
     }
   }
+  if (typeof value === 'string') return JSON.stringify(value.trim());
   return JSON.stringify(value ?? null);
 }
 

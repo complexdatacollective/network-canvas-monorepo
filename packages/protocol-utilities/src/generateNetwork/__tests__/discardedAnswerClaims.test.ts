@@ -88,10 +88,13 @@ const codebook = (twinValidation?: Record<string, unknown>): Codebook =>
         color: 'node-color-seq-1',
         variables: {
           [NAME]: { name: 'name', type: 'text' },
+          // Two values, 0.01 and 0.02: a later stage that asks again finds
+          // one for each person only when the values of the answers that a
+          // form discards are given back.
           [RANK]: {
             name: 'rank',
             type: 'number',
-            validation: { unique: true, minValue: 1, maxValue: 2 },
+            validation: { unique: true, minValue: 0.01, maxValue: 0.02 },
           },
           ...(twinValidation === undefined
             ? {}
@@ -198,14 +201,14 @@ describe('a form gives back the unique values of the answers that it discards', 
       asksRank,
     ];
     for (const seed of SEEDS) {
-      expect(ranksOf(run(stages, seed))).toEqual([1, 2]);
+      expect(ranksOf(run(stages, seed))).toEqual([0.01, 0.02]);
     }
   });
 
   it('on a name generator form that does not place the field', () => {
     const stages = [nameGenerator([field(NAME)], [NAME, RANK]), asksRank];
     for (const seed of SEEDS) {
-      expect(ranksOf(run(stages, seed))).toEqual([1, 2]);
+      expect(ranksOf(run(stages, seed))).toEqual([0.01, 0.02]);
     }
   });
 
@@ -222,7 +225,7 @@ describe('a form gives back the unique values of the answers that it discards', 
       asksRank,
     ];
     for (const seed of SEEDS) {
-      expect(ranksOf(run(stages, seed))).toEqual([1, 2]);
+      expect(ranksOf(run(stages, seed))).toEqual([0.01, 0.02]);
     }
   });
 

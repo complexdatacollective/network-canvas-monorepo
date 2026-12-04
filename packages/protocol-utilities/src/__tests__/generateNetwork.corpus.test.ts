@@ -375,9 +375,10 @@ function wireMixedRules(variables: CorpusVariable[], rand: Rand): void {
     for (let r = 0; r < ruleCount; r++) {
       const target = variables[rand.int(0, i - 1)]!;
       // Comparators stay within one type. A number ordered against a scalar
-      // can leave the number a fractional range, where the generator falls
-      // back to two-decimal floats an integer-domain oracle cannot model;
-      // that residual family has its own pinned regression test instead.
+      // is compared with a value on the scalar's own grid of hundredths,
+      // which the oracle's coarser grid for numbers (`oracleDomain`) cannot
+      // model; that residual family has its own pinned regression test
+      // instead.
       const comparable =
         variable.type === target.type &&
         (variable.type === 'number' ||
@@ -494,14 +495,32 @@ function generateShape(index: number): CorpusShape {
   };
 }
 
-/** The generator-reachable values for one variable, oracle-side. */
-function oracleDomain(variable: CorpusVariable): VariableValue[] {
+/**
+ * The values the oracle searches for one variable. For every type but a
+ * number they are the values the generator can reach.
+ *
+ * A number is answered with any value between its bounds, whole or not, and
+ * the generator draws it on a grid of hundredths. Searching that grid would
+ * cost far too much, and a coarser grid is exact: the rules compare numbers
+ * only with each other and with whole bounds, so only the order of the values
+ * matters. Between two whole numbers a satisfying assignment of `numbers`
+ * number variables uses at most `numbers` distinct values, which can be moved,
+ * in order, to the multiples of 1 / (`numbers` + 1) between them without
+ * changing what any rule says. Both that grid and the generator's (up to 99
+ * values between two whole numbers) therefore have an answer exactly when the
+ * real numbers do.
+ */
+function oracleDomain(
+  variable: CorpusVariable,
+  numbers: number,
+): VariableValue[] {
   switch (variable.type) {
     case 'number': {
+      const steps = numbers + 1;
+      const from = (variable.minValue ?? 0) * steps;
+      const to = (variable.maxValue ?? 0) * steps;
       const values: number[] = [];
-      for (let v = variable.minValue ?? 0; v <= (variable.maxValue ?? 0); v++) {
-        values.push(v);
-      }
+      for (let at = from; at <= to; at++) values.push(at / steps);
       return values;
     }
     case 'scalar':
@@ -575,26 +594,23 @@ function satisfiesRules(
   return true;
 }
 
-/** Exhaustive cartesian search for any satisfying assignment. */
+/**
+ * Exhaustive search for any satisfying assignment. Variables are given values
+ * in declaration order, and a partial assignment is abandoned as soon as a
+ * rule between two variables that already have values fails: every rule
+ * points back at a variable declared before it, so this skips only
+ * assignments that cannot satisfy the rules.
+ */
 function oracleSatisfiable(
   variables: readonly CorpusVariable[],
   label: string,
 ): boolean {
-  const domains = variables.map(oracleDomain);
+  const numbers = variables.filter(
+    (variable) => variable.type === 'number',
+  ).length;
+  const domains = variables.map((variable) => oracleDomain(variable, numbers));
   if (domains.some((domain) => domain.length === 0)) return false;
 
-  // The shape families are written to keep this space small (the widest is
-  // two scalar grids beside one number, ~62k combinations). A future family
-  // that widens past this cap should fail loudly here, not stretch the run
-  // towards its timeout.
-  const product = domains.reduce((total, domain) => total * domain.length, 1);
-  if (product > 1_000_000) {
-    throw new Error(
-      `${label} spans ${product} combinations; keep corpus families below the solver's tractability limits`,
-    );
-  }
-
-  const indices = domains.map(() => 0);
   const assignment = new Map<string, VariableValue>();
   const valueOf = (id: string): VariableValue => {
     const value = assignment.get(id);
@@ -604,21 +620,34 @@ function oracleSatisfiable(
     return value;
   };
 
-  for (;;) {
-    variables.forEach((variable, at) => {
-      assignment.set(variable.id, domains[at]![indices[at]!]!);
-    });
-    if (satisfiesRules(variables, valueOf)) return true;
-
-    let cursor = domains.length - 1;
-    while (cursor >= 0) {
-      indices[cursor]! += 1;
-      if (indices[cursor]! < domains[cursor]!.length) break;
-      indices[cursor] = 0;
-      cursor -= 1;
+  // The shape families are written to keep this search small. A future
+  // family that widens past this budget should fail loudly here, not stretch
+  // the run towards its timeout.
+  let visited = 0;
+  const search = (depth: number): boolean => {
+    if (depth === variables.length) return true;
+    visited += 1;
+    if (visited > 5_000_000) {
+      throw new Error(
+        `${label} needs more than 5000000 partial assignments; keep corpus families below the solver's tractability limits`,
+      );
     }
-    if (cursor < 0) return false;
-  }
+    const variable = variables[depth]!;
+    const assigned = variables.slice(0, depth + 1);
+    const ruled = assigned.filter((each) =>
+      each.rules.every(
+        (rule) => assignment.has(rule.target) || rule.target === variable.id,
+      ),
+    );
+    for (const value of domains[depth]!) {
+      assignment.set(variable.id, value);
+      if (satisfiesRules(ruled, valueOf) && search(depth + 1)) return true;
+    }
+    assignment.delete(variable.id);
+    return false;
+  };
+
+  return search(0);
 }
 
 /**
@@ -677,7 +706,13 @@ function oracleUniqueRoom(shape: CorpusShape): boolean {
     (variable) => variable.id === shape.uniqueEdgeId,
   );
   if (unique === undefined) return true;
-  return oracleDomain(unique).length >= pairCount(shape.nodeCount);
+  // Every hundredth between a number's bounds is a value the generator can
+  // draw, as the interview accepts it.
+  const room =
+    unique.type === 'number'
+      ? ((unique.maxValue ?? 0) - (unique.minValue ?? 0)) * 100 + 1
+      : oracleDomain(unique, 0).length;
+  return room >= pairCount(shape.nodeCount);
 }
 
 type Codebook = Parameters<typeof generateNetwork>[0]['codebook'];

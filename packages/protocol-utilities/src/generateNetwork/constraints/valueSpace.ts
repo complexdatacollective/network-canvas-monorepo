@@ -1,3 +1,5 @@
+import { decimalPlaces } from '@codaco/protocol-validation';
+
 import type { VariableEntry } from '../../types.ts';
 import {
   type DateResolution,
@@ -19,7 +21,8 @@ const TEXT_ALPHABET_SIZE = TEXT_ALPHABET.length;
  * Decimal places every scalar draw is rounded to, and the step every part of
  * this analysis reasons in — the draw, comparator propagation, the value-space
  * count, and the solver's domain enumeration all read it, so they cannot
- * disagree about what a scalar can hold.
+ * disagree about what a scalar can hold. A number is drawn at these places,
+ * or at more where its bounds have more (`numberDraw`).
  *
  * Deliberately coarser than the control: fresco-ui's `VisualAnalogScale` steps
  * by 0.001. Nothing invalid comes of that, since every value on this grid is
@@ -167,12 +170,14 @@ function binomial(n: number, k: number): number {
  * The values a rounded-and-clamped draw can reach between `min` and `max`.
  *
  * Every such draw is `clamp(round(somewhere in [min, max]), min, max)`, so what
- * comes out is a grid point at {@link SCALAR_DECIMAL_PLACES} inside the range —
- * or, where rounding left the range and the clamp brought it back, exactly the
+ * comes out is a grid point at the grid's `places` inside the range — or,
+ * where rounding left the range and the clamp brought it back, exactly the
  * bound it was clamped to. Both of those bounds are values a participant's own
  * form accepts, `minValue` and `maxValue` comparing inclusively, so they are
- * genuinely drawable and genuinely valid. Leaving them out of the count is what
- * refused a two-entity stage on `[0.001, 0.009]`, whose draw reaches both ends.
+ * genuinely drawable and genuinely valid. Leaving them out of the count would
+ * refuse two entities on a range such as `[0.001, 0.009]` drawn at two places,
+ * whose draw reaches both ends. (A number on that range is drawn at three
+ * places, as its bounds are written: `numberDraw`.)
  *
  * Held as a descriptor rather than a list: `size` is what the count spends and
  * {@link decimalGridValueAt} is what the draw walks, so neither can believe in
@@ -193,13 +198,23 @@ export type DecimalGrid = {
   clampedMax: boolean;
   /** How many distinct values {@link decimalGridValueAt} walks. */
   size: number;
+  /** The decimal places of the grid's multiples. */
+  places: number;
 };
 
-const GRID_SCALE = 10 ** SCALAR_DECIMAL_PLACES;
-
-export function decimalGrid(min: number, max: number): DecimalGrid {
-  const first = Math.ceil(min * GRID_SCALE - GRID_TOLERANCE);
-  const last = Math.floor(max * GRID_SCALE + GRID_TOLERANCE);
+/**
+ * The grid between `min` and `max` whose multiples have `places` decimal
+ * places: {@link SCALAR_DECIMAL_PLACES} for a scalar, and for a number as
+ * many as its bounds have, if more (`numberGridPlaces`).
+ */
+export function decimalGrid(
+  min: number,
+  max: number,
+  places: number = SCALAR_DECIMAL_PLACES,
+): DecimalGrid {
+  const scale = 10 ** places;
+  const first = Math.ceil(min * scale - GRID_TOLERANCE);
+  const last = Math.floor(max * scale + GRID_TOLERANCE);
   const points = Math.max(0, last - first + 1);
 
   // A range holding nothing, or holding one value, is the one value the draw is
@@ -214,6 +229,7 @@ export function decimalGrid(min: number, max: number): DecimalGrid {
       clampedMin: true,
       clampedMax: false,
       size: 1,
+      places,
     };
   }
 
@@ -221,7 +237,7 @@ export function decimalGrid(min: number, max: number): DecimalGrid {
   // this analysis has already treated as sitting on the grid is not then
   // counted a second time as a value beside it.
   const onGrid = (bound: number, at: number): boolean =>
-    points > 0 && Math.abs(bound * GRID_SCALE - at) <= GRID_TOLERANCE;
+    points > 0 && Math.abs(bound * scale - at) <= GRID_TOLERANCE;
 
   const clampedMin = !onGrid(min, first);
   const clampedMax = !onGrid(max, first + points - 1);
@@ -234,6 +250,7 @@ export function decimalGrid(min: number, max: number): DecimalGrid {
     clampedMin,
     clampedMax,
     size: points + (clampedMin ? 1 : 0) + (clampedMax ? 1 : 0),
+    places,
   };
 }
 
@@ -245,22 +262,23 @@ export function decimalGrid(min: number, max: number): DecimalGrid {
  * Usually one grid place, since the values are consecutive multiples of it. A
  * bound the grid does not itself hold is the exception: it sits closer to its
  * neighbouring multiple than one place, and a range holding no multiple at all
- * — `[0.001, 0.009]` — is drawn as its two ends alone and so separates them by
- * whatever the protocol declared. A grid with one value has no separation of
+ * — `[0.001, 0.009]` at two places — is drawn as its two ends alone and so
+ * separates them by whatever the protocol declared. A grid with one value has no separation of
  * its own to state, and gives the grid place back: the pair's other end is what
  * decides how far a comparison against a pinned value has to reach.
  */
 export function decimalGridStep(grid: DecimalGrid): number {
   const { min, max, first, points, clampedMin, clampedMax, size } = grid;
-  const place = 1 / GRID_SCALE;
+  const scale = 10 ** grid.places;
+  const place = 1 / scale;
   if (size < 2) return place;
 
   if (points === 0) return max - min;
 
   let step = points > 1 ? place : Number.POSITIVE_INFINITY;
-  if (clampedMin) step = Math.min(step, first / GRID_SCALE - min);
+  if (clampedMin) step = Math.min(step, first / scale - min);
   if (clampedMax) {
-    step = Math.min(step, max - (first + points - 1) / GRID_SCALE);
+    step = Math.min(step, max - (first + points - 1) / scale);
   }
 
   return Number.isFinite(step) ? step : place;
@@ -303,7 +321,7 @@ export function decimalGridValueAt(grid: DecimalGrid, index: number): number {
   // the grid is read as sitting on it, and the grid point standing in for it
   // can then land a hair outside the bound a participant's form enforces.
   const value = Number(
-    ((grid.first + at) / GRID_SCALE).toFixed(SCALAR_DECIMAL_PLACES),
+    ((grid.first + at) / 10 ** grid.places).toFixed(grid.places),
   );
   if (value < grid.min) return grid.min;
   if (value > grid.max) return grid.max;
@@ -311,30 +329,121 @@ export function decimalGridValueAt(grid: DecimalGrid, index: number): number {
 }
 
 /**
- * How a number between `min` and `max` is drawn: as whole values only where
- * both bounds are whole, and otherwise on the decimal grid a scalar is drawn
- * on. A protocol may declare decimal bounds, and a participant may then enter
- * any decimal between them: drawn whole, `[0.1, 1.9]` would reach only 1, and a
- * `unique` number there would be refused for three entities. A whole-bounded
- * number is still drawn whole, as ages and counts are answered.
+ * Whether a number variable's answers are drawn as whole numbers where its
+ * range has any: where the bounds that its rules declare are whole, or are
+ * left to the generator's own whole defaults, as for ages and counts. A
+ * variable that declares a decimal bound, such as a dose of 0.1 to 1.9, is
+ * answered with decimals and is drawn on the grid throughout.
+ *
+ * Read from the declared rules rather than from the range being drawn, which
+ * a comparison may have narrowed to decimal ends (`comparatorGap`).
+ */
+export function prefersWholeNumbers(entry: VariableEntry): boolean {
+  const { validation } = entry;
+  return [validation?.minValue, validation?.maxValue].every(
+    (bound) => bound === undefined || Number.isInteger(bound),
+  );
+}
+
+/**
+ * How a number between `min` and `max` is drawn. The schema and the interview
+ * accept any number inside the bounds, whole or not, so every value of the
+ * decimal grid that a scalar is drawn on can be drawn, and the generator
+ * refuses only what no number can satisfy. A variable that prefers whole
+ * numbers (`prefersWholeNumbers`) is drawn on the whole values inside the
+ * range before any other: a whole value at random, and the whole values first
+ * where values are walked in turn (`numberDrawValueAt`). Only when the rules
+ * leave no whole value, or more entities need distinct values than there are
+ * whole values, does it get a decimal. So a `unique` count on [1, 5] for eight
+ * people, or three attributes on [0, 1] that each must be greater than the
+ * one before, is drawn, as a participant can answer them.
  *
  * Read by the draw, the count, the solver's domains, the comparison step and
  * the sole value of a narrowed range, so none of them can believe in values
  * another cannot reach.
  */
-export type NumberDraw =
-  | Readonly<{ kind: 'whole'; min: number; max: number }>
-  | Readonly<{ kind: 'grid'; grid: DecimalGrid }>;
+export type NumberDraw = Readonly<{
+  grid: DecimalGrid;
+  /** The whole values that are drawn first, if the variable prefers them. */
+  whole: Readonly<{ min: number; max: number }> | undefined;
+}>;
 
-export function numberDraw(min: number, max: number): NumberDraw {
-  return Number.isInteger(min) && Number.isInteger(max) && min <= max
-    ? { kind: 'whole', min, max }
-    : { kind: 'grid', grid: decimalGrid(min, max) };
+export function numberDraw(
+  min: number,
+  max: number,
+  prefersWhole: boolean,
+): NumberDraw {
+  const low = Math.ceil(min);
+  const high = Math.floor(max);
+  return {
+    grid: decimalGrid(min, max, numberGridPlaces(min, max)),
+    whole: prefersWhole && low <= high ? { min: low, max: high } : undefined,
+  };
+}
+
+/**
+ * The most decimal places a number's grid is drawn at. Matches the precision
+ * that a stepped bound keeps (`steppedNumericBound`), past which a bound's
+ * places are what binary floating point leaves behind.
+ */
+const NUMBER_GRID_PLACES_LIMIT = 10;
+
+/**
+ * The decimal places of the grid that a number between `min` and `max` is
+ * drawn on: {@link SCALAR_DECIMAL_PLACES}, or as many as either bound has
+ * (`decimalPlaces`), if more. The interview's Number Input steps an answer by
+ * the finest decimal place of its bounds, and a participant can type any
+ * number between them, so a range such as [0.001, 0.009] is drawn on every
+ * thousandth in it, not on its two ends alone. Fewer places where the grid's
+ * multiples of the range's bounds would not be exact integers.
+ */
+function numberGridPlaces(min: number, max: number): number {
+  const declared = Math.max(
+    SCALAR_DECIMAL_PLACES,
+    ...[min, max].map((bound) =>
+      decimalPlaces(Number(bound.toFixed(NUMBER_GRID_PLACES_LIMIT))),
+    ),
+  );
+  const magnitude = Math.max(Math.abs(min), Math.abs(max), 1);
+  const exact = Math.floor(Math.log10(Number.MAX_SAFE_INTEGER / magnitude));
+  return Math.max(
+    SCALAR_DECIMAL_PLACES,
+    Math.min(declared, NUMBER_GRID_PLACES_LIMIT, exact),
+  );
 }
 
 /** How many values {@link numberDraw} reaches. */
 export function numberDrawSize(draw: NumberDraw): number {
-  return draw.kind === 'whole' ? draw.max - draw.min + 1 : draw.grid.size;
+  return draw.grid.size;
+}
+
+/** How many of the values {@link numberDraw} reaches are drawn first. */
+export function numberDrawWholeSize(draw: NumberDraw): number {
+  return draw.whole === undefined ? 0 : draw.whole.max - draw.whole.min + 1;
+}
+
+/**
+ * The `index`-th value of a number's draw, wrapping past the end: the whole
+ * values first, in ascending order, where the variable prefers them, and then
+ * the other values of the grid in the order {@link decimalGridValueAt} walks
+ * them. A `unique` slot consumes them in this order.
+ */
+export function numberDrawValueAt(draw: NumberDraw, index: number): number {
+  const { grid, whole } = draw;
+  const at = ((index % grid.size) + grid.size) % grid.size;
+  if (whole === undefined) return decimalGridValueAt(grid, at);
+  const wholeCount = numberDrawWholeSize(draw);
+  if (at < wholeCount) return whole.min + at;
+  // The grid holds the whole values among its others, so the rest are its
+  // values that are not whole, which are almost all of them.
+  let remaining = at - wholeCount;
+  for (let gridIndex = 0; gridIndex < grid.size; gridIndex++) {
+    const value = decimalGridValueAt(grid, gridIndex);
+    if (Number.isInteger(value)) continue;
+    if (remaining === 0) return value;
+    remaining -= 1;
+  }
+  return decimalGridValueAt(grid, at);
 }
 
 /**
@@ -562,16 +671,15 @@ export function valueSpaceSize(
       const { min, max } = numberDrawBounds(constraints);
       if (max < min) return 0;
 
-      // The draw walks whole values between whole bounds and the rounding grid
-      // otherwise (`numberDraw`), so what it reaches is one or the other and
-      // never both: counting the grid over a whole range would let a `unique`
-      // age in [18, 80] claim 6201 values for the 63 it can draw, while
-      // counting whole values over [0.1, 1.9] would leave one value in a range
-      // a participant can answer with any decimal. The grid also holds
-      // whichever bound rounding steps outside and the clamp brings back:
-      // counting only the grid points refused a two-entity stage on
-      // `[0.001, 0.009]`, whose two ends are all it has.
-      return cap(numberDrawSize(numberDraw(min, max)));
+      // Every value of the grid can be drawn (`numberDraw`): a participant
+      // can answer any of them, and counting only the whole values would
+      // refuse a `unique` count on [1, 5] for eight people. The grid is as
+      // fine as the bounds are written, so [0.001, 0.009] holds every
+      // thousandth in it, as a participant can answer it, and it also holds
+      // whichever bound rounding steps outside and the clamp brings back.
+      return cap(
+        numberDrawSize(numberDraw(min, max, prefersWholeNumbers(entry))),
+      );
     }
 
     case 'datetime': {

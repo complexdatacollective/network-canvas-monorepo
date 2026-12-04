@@ -417,9 +417,12 @@ export function FormDocumentEditor({
           hintPlaceholder: intl.formatMessage(messages.hintPlaceholder),
         };
 
-  const closePicker = () => {
+  const closePicker = (
+    _outcome: 'chosen' | 'dismissed',
+    { focus }: Readonly<{ focus: boolean }>,
+  ) => {
     setPicker(null);
-    commands.current?.focus();
+    if (focus) commands.current?.focus();
   };
 
   return (

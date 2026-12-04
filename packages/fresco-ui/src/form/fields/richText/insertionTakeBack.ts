@@ -4,8 +4,10 @@ import {
   type EditorState,
   type Plugin,
   Selection,
+  TextSelection,
   type Transaction,
 } from '@tiptap/pm/state';
+import { type EditorView } from '@tiptap/pm/view';
 
 /**
  * The editor's undo history. prosemirror-history keys its plugin "history$"
@@ -72,14 +74,14 @@ export const recordInsertion = (
  * as if it had never been put in, or null when that cannot be done: when it
  * is not the last element put in, or when anything outside it has changed
  * since. Only the element itself may have changed (its settings, say), and
- * those changes go with it. The document, the selection and the undo
- * history return to what they were before it was put in, so Undo does not
- * bring it back and Redo has nothing to redo.
+ * those changes go with it. The document and the undo history return to
+ * what they were before it was put in, so Undo does not bring it back and
+ * Redo has nothing to redo; `selection` is the selection from then.
  */
 const takeBackTransaction = (
   editor: Editor,
   position: number,
-): Transaction | null => {
+): Readonly<{ tr: Transaction; selection: Selection }> | null => {
   const insertion = lastInsertions.get(editor);
   const { state } = editor;
   const node = state.doc.nodeAt(position);
@@ -111,31 +113,152 @@ const takeBackTransaction = (
     tr.replace(start, endNow, before.doc.slice(start, endBefore));
   }
   if (!tr.doc.eq(before.doc)) return null;
-  tr.setSelection(Selection.fromJSON(tr.doc, before.selection.toJSON()));
   // The history as it was, in place of one that records this change.
   tr.setMeta(insertion.history, {
     redo: false,
     historyState: before.historyState,
   });
-  return tr;
+  return {
+    tr,
+    selection: Selection.fromJSON(tr.doc, before.selection.toJSON()),
+  };
+};
+
+/**
+ * Where the keyboard goes as an element is taken out of the text: back into
+ * the text, unless `focus` is false. It is false where the element is taken
+ * out because the keyboard has gone to something else on the page (the
+ * researcher pressed another control, or moved focus to it), which the
+ * keyboard is left in.
+ */
+export type RemovalFocus = Readonly<{ focus?: boolean }>;
+
+/**
+ * The selection that `view` shows now, while it has the keyboard: where a
+ * press in its text has just put the caret. The browser draws that caret as
+ * the press goes down, before the editor reads it, so it is read from the
+ * page. Where the page still shows the editor's own selection, that
+ * selection is the one shown: the page can draw a selected element (a
+ * field, a logic block, a value) only as a range round it, which read back
+ * as text would select the element's text in its place. Null while the
+ * keyboard is somewhere else.
+ */
+const shownSelection = (view: EditorView): Selection | null => {
+  if (!view.hasFocus()) return null;
+  const { state } = view;
+  const shown = view.dom.ownerDocument.getSelection();
+  const anchor = shown?.anchorNode;
+  const head = shown?.focusNode;
+  if (
+    shown === null ||
+    shown === undefined ||
+    anchor === null ||
+    anchor === undefined ||
+    head === null ||
+    head === undefined ||
+    !view.dom.contains(anchor) ||
+    !view.dom.contains(head)
+  ) {
+    return state.selection;
+  }
+  try {
+    const anchorPosition = view.posAtDOM(anchor, shown.anchorOffset);
+    const headPosition = view.posAtDOM(head, shown.focusOffset);
+    const { selection } = state;
+    if (
+      Math.min(anchorPosition, headPosition) === selection.from &&
+      Math.max(anchorPosition, headPosition) === selection.to
+    ) {
+      return selection;
+    }
+    return TextSelection.between(
+      state.doc.resolve(anchorPosition),
+      state.doc.resolve(headPosition),
+    );
+  } catch {
+    // A point the editor has no position for.
+    return state.selection;
+  }
+};
+
+/**
+ * The selection that a change (`tr`) made as the keyboard leaves something
+ * in `view`'s text for somewhere else keeps: where a press in the text has
+ * just put the caret, moved past the change. Null when the keyboard has
+ * gone out of the text, where the change may place the selection itself.
+ */
+export const keptSelection = (
+  view: EditorView,
+  tr: Transaction,
+): Selection | null => {
+  const shown = shownSelection(view);
+  return shown === null ? null : shown.map(tr.doc, tr.mapping);
+};
+
+/**
+ * Changes each time an element is taken out of an editor's text
+ * (`dispatchRemoval`), whether it is taken back as if it had never been put
+ * in or removed as an ordinary change. A control can then tell whether the
+ * press that acts on it removed one as it began (`elementRemovedSince`):
+ * the press closed the list or settings of an element that is removed when
+ * they close.
+ */
+const removalMarks = new WeakMap<Editor, object>();
+
+/** What `elementRemovedSince` compares with, read as a press begins. */
+export const removalMark = (editor: Editor): object | undefined =>
+  removalMarks.get(editor);
+
+/**
+ * Whether an element has been taken out of `editor`'s text since `mark` was
+ * read (`removalMark`).
+ */
+export const elementRemovedSince = (
+  editor: Editor,
+  mark: object | undefined,
+): boolean => removalMarks.get(editor) !== mark;
+
+/**
+ * Dispatches `tr`, which takes an element out of `editor`'s text, with the
+ * selection where `RemovalFocus` puts it. When the keyboard is to go back
+ * into the text, the selection is `placed` (in `tr`'s document), the page
+ * scrolls to it and the text takes the keyboard. When the keyboard has gone
+ * somewhere else, nothing the researcher did there is undone: the selection
+ * that a press in the text put there stays (moved past the change), and the
+ * page does not scroll. Every removal that a `RemovalFocus` governs is
+ * dispatched here, and each one moves the editor's `removalMark`.
+ */
+export const dispatchRemoval = (
+  editor: Editor,
+  tr: Transaction,
+  placed: Selection,
+  { focus = true }: RemovalFocus = {},
+) => {
+  removalMarks.set(editor, {});
+  if (focus) {
+    editor.view.dispatch(tr.setSelection(placed).scrollIntoView());
+    editor.view.focus();
+    return;
+  }
+  editor.view.dispatch(
+    tr.setSelection(keptSelection(editor.view, tr) ?? placed),
+  );
 };
 
 /**
  * Takes the element at `position` back out of `editor`, as if it had never
- * been put in (see `takeBackTransaction`), with the keyboard back in the
- * text unless `focus` is false. Gives back whether it could; when it could
- * not, nothing has changed.
+ * been put in (see `takeBackTransaction`). The selection goes back to where
+ * it was, with the keyboard, unless `focus` is false (`dispatchRemoval`).
+ * Gives back whether it could; when it could not, nothing has changed.
  */
 export const takeBackInsertion = (
   editor: Editor,
   position: number,
-  { focus = true }: Readonly<{ focus?: boolean }> = {},
+  focus: RemovalFocus = {},
 ) => {
-  const tr = takeBackTransaction(editor, position);
+  const taken = takeBackTransaction(editor, position);
   lastInsertions.delete(editor);
-  if (tr === null) return false;
-  editor.view.dispatch(tr.scrollIntoView());
-  // Unless the keyboard has gone somewhere else, which it is left in.
-  if (focus) editor.view.focus();
+  if (taken === null) return false;
+  dispatchRemoval(editor, taken.tr, taken.selection, focus);
   return true;
 };

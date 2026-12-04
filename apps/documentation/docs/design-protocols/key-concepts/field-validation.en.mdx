@@ -22,9 +22,9 @@ Validation rules belong to the attribute in the codebook, and they are enforced 
 - the name attribute of a [Family Pedigree](/en/design-protocols/interface-documentation/family-pedigree), for the names participants type. A name can always be left blank there, even when the attribute is required, because the interface saves a label as the name of anyone left unnamed
 - the follow-up "other" attribute of a [Categorical Bin](/en/design-protocols/interface-documentation/categorical-bin) prompt
 
-Each of these has a **Validation** section below the attribute picker, which shows the attribute's current rules, each with a checkbox. Changes made there are written straight to the codebook: cancelling your edits to the stage doesn't undo them. To remove a rule, uncheck it.
+Each of these has a **Validation** section below the attribute picker, which shows the attribute's current rules, each with a checkbox. To add a rule, check it. To remove a rule, uncheck it. Changes made there are saved to the codebook with the stage, when you save it, and they are discarded if you cancel your changes to the stage.
 
-When a form field is creating a new attribute, you can set the new attribute's rules in the same dialog before saving the field, and they are saved along with it.
+In the attribute forms of a [Network Composer](/en/design-protocols/interface-documentation/network-composer) stage, each field is edited in a dialog. When a field there creates a new attribute, you can set the new attribute's rules in the same dialog, and they are saved with the field.
 
 Rules that take a number, such as a minimum or maximum, have buttons to raise and lower the value by one. A number you type is applied when you leave the box or press Enter.
 
@@ -56,7 +56,7 @@ The validation options available depend on the [input control](/en/design-protoc
 
 ### Required Field Validation
 
-Required field validation is available for all input control types and ensures the participant provides a response before proceeding. The field cannot be left empty or blank. To configure this, toggle the "Required" option in the validation section.
+Required field validation is available for all input control types and ensures the participant provides a response before proceeding. The field cannot be left empty or blank. <AppOnly app="current">To set it, check **Required answer** in the **Validation** section.</AppOnly><AppOnly app="classic">To configure this, toggle the "Required" option in the validation section.</AppOnly>
 
 Use required validation for essential data points that are critical to your research, variables needed for later stages (such as name variables used as labels), and consent fields. Do not use required validation for optional information that may not apply to all participants, sensitive questions where participants should have the right to skip, or fields where "no response" is a valid data point.
 
@@ -75,6 +75,8 @@ Maximum length validation limits the text response to a specified number of char
 **Email address** requires the answer to be an email address, such as name@example.com. An email address has at least six characters, so a **Maximum text length** below six leaves no answer that the rule accepts.
 
 **Text pattern** requires the answer to match a regular expression, which you write under **Regular expression**. The answer must contain a match for the expression. To match the whole answer, start the expression with `^` and end it with `$`. For example, `^[A-Z]{2}\d{4}$` accepts two capital letters followed by four digits, such as AB1234. Under **Hint**, describe the expected answer to the participant: the hint is shown with the other validation hints. Under **Error message**, write the message that the participant sees when the answer does not match.
+
+The expression is read in the Unicode mode of JavaScript regular expressions (the `u` flag). In this mode, `\p{L}` matches a letter in any alphabet, so `^\p{L}+$` accepts a name such as José or Παύλος. A backslash either begins an escape, such as `\d` for a digit or `\p{L}` for a letter, or comes before a character that has a special meaning in a regular expression, such as `.` or `$`, so that the character itself is matched. A backslash before any other character is not accepted. For example, write `-` rather than `\-` outside square brackets, and `@` rather than `\@`. In square brackets, a hyphen between a shorthand character class, such as `\w` or `\d`, and another character is read as a range, which this mode does not accept. To match the hyphen itself, write `\-`, as in `[\w\-.]` rather than `[\w-.]`. A `{` or `}` that is not part of a quantifier, such as `{2,4}`, and a `]` that does not close square brackets also need a backslash before them, as in `\{`, `\}` and `\]`. Architect does not accept an expression that is not valid in this mode, and where it can, it says which part of the expression is not valid.
 
 </AppOnly>
 
@@ -121,7 +123,7 @@ End date range validation sets the latest date that can be selected. Configure t
 
 <AppOnly app="current">
 
-Some validation rules compare the answer with the answer to _another_ attribute, rather than with a fixed number or date. To add one, check the rule in the **Validation** section, and then choose the other attribute from the list in the rule's row. The list offers the attributes that the answer can be compared with.
+Some validation rules compare the answer with the answer to _another_ attribute, rather than with a fixed number or date. To add one, check the rule in the **Validation** section, and then choose the other attribute in the attribute box in the rule's row. The list that opens from the box contains the other attributes of the same type that the participant, node or edge has. An attribute that would make the rules impossible to satisfy is dimmed and listed under **Not available here**. Choose it to see why.
 
 Two of these rules are available for text, number, date, Boolean, ordinal and categorical attributes. For example, use **Same as another attribute** for a field that asks the participant to confirm an email address.
 
@@ -160,7 +162,7 @@ Minimum selections validation, for Checkbox Groups, requires participants to sel
 
 Maximum selections validation, for Checkbox Groups, limits participants to selecting no more than a specified number of options. Configure this by setting a maximum number of selections. Use this for forcing prioritization, limiting to top choices, or addressing database or analysis constraints. For example, you might require "Select your top 3 preferred contact methods."
 
-Required selection validation, for Radio Button Groups and Toggle Button Groups, ensures an option is selected. Configure this by toggling "Required" validation. Use this when a choice must be made or for mutually exclusive options where one must apply. For example, you might require "Please indicate your gender."
+Required selection validation, for Radio Button Groups and Toggle Button Groups, ensures an option is selected. <AppOnly app="current">Configure this by checking **Required answer** in the **Validation** section.</AppOnly><AppOnly app="classic">Configure this by toggling "Required" validation.</AppOnly> Use this when a choice must be made or for mutually exclusive options where one must apply. For example, you might require "Please indicate your gender."
 
 ## Validation Strategies
 
@@ -190,9 +192,11 @@ This approach reduces burden by only validating fields that are relevant to each
 
 <AppOnly app="current">
 
-Network Canvas supplies a message for each validation rule, such as "You must answer this question before continuing." for a required answer, or "Enter at least 3 characters." for a minimum length. The messages are part of your protocol's [interview text](/en/design-protocols/tutorials/translating-your-protocol#interview-text), so each is shown in the language of the interview, and you can reword and translate them in the translation table.
+Network Canvas supplies a message for each validation rule except **Text pattern**, such as "You must answer this question before continuing." for a required answer, or "Enter at least 3 characters." for a minimum length. The messages are part of your protocol's [interview text](/en/design-protocols/tutorials/translating-your-protocol#interview-text), so each is shown in the language of the interview, and you can reword and translate them in the translation table.
 
-There is one wording for each rule, shared by every question that uses the rule, and a message can show the limit the rule sets, such as the minimum length. Your protocol holds only the messages of the rules it uses, so you only translate the messages that a participant could see. When you add a rule to a question, Architect adds its message, and when no question uses a rule any more, Architect removes it.
+There is one wording for each rule, shared by every question that uses the rule, and a message can show the limit that the rule sets, such as the minimum length. Your protocol contains only the messages of the rules that it uses, so you only translate the messages that a participant could see. When you add a rule to a question, Architect adds its message, and when no question uses a rule any more, Architect removes it.
+
+A **Text pattern** rule shows the error message and the hint that you write for it, which are not part of the interview text. In the translation table, they are in the rows of the codebook that are named after the attribute, such as **age › Text pattern › Error message** for an attribute named age.
 
 </AppOnly>
 

@@ -527,7 +527,9 @@ describe('generateEntityAttributes', () => {
     }
   });
 
-  it('reserves the last step of a two-value range for the dependent', () => {
+  it('reserves the last whole value of a range with two whole values for the dependent', () => {
+    // Whole bounds are drawn as whole values wherever the rules leave one, so
+    // `a` leaves `b` the last of them.
     const entity = buildEntityConstraints(
       {
         a: {
@@ -800,9 +802,11 @@ describe('generateEntityAttributes', () => {
     ).toEqual([]);
   });
 
-  it('satisfies a three-variable chain whose range is only three values wide', () => {
+  it('satisfies a three-variable chain in whole values over a range with three whole values', () => {
     // The middle of the chain gives ground at both ends, so the room the first
     // variable has to leave is the room the second has after leaving its own.
+    // Whole bounds are drawn as whole values wherever the rules leave one, so
+    // the chain is answered 0, 1 and 2.
     const entity = buildEntityConstraints(
       {
         a: {
@@ -839,7 +843,8 @@ describe('generateEntityAttributes', () => {
         (attrs) =>
           Number(attrs.b) > Number(attrs.a) &&
           Number(attrs.c) > Number(attrs.b) &&
-          allWithin(attrs, 0, 2),
+          allWithin(attrs, 0, 2) &&
+          Object.values(attrs).every((value) => Number.isInteger(value)),
       ),
     ).toEqual([]);
   });
@@ -877,7 +882,7 @@ describe('generateEntityAttributes', () => {
     ).toEqual([]);
   });
 
-  it('satisfies a four-variable chain whose range is exactly four values wide', () => {
+  it('satisfies a four-variable chain in whole values over a range with four whole values', () => {
     const entity = buildEntityConstraints(
       {
         a: {
@@ -924,29 +929,31 @@ describe('generateEntityAttributes', () => {
           Number(attrs.b) > Number(attrs.a) &&
           Number(attrs.c) > Number(attrs.b) &&
           Number(attrs.d) > Number(attrs.c) &&
-          allWithin(attrs, 0, 3),
+          allWithin(attrs, 0, 3) &&
+          Object.values(attrs).every((value) => Number.isInteger(value)),
       ),
     ).toEqual([]);
   });
 
   it('keeps every value inside its own bounds when the chain cannot be satisfied', () => {
-    // Three strictly increasing values do not fit two. The feasibility pass
+    // [0, 0.01] is drawn in hundredths, so it has two values, and three
+    // strictly increasing values do not fit two. The feasibility pass
     // refuses this protocol; until it is consulted the draw still has to stay
     // inside the bounds a participant's form would enforce, because a value
     // outside them fails a validator the broken comparison does not.
+    const bounds = { minValue: 0, maxValue: 0.01 };
     const entity = buildEntityConstraints(
       {
         a: {
           name: 'A',
           type: 'number',
-          validation: { minValue: 0, maxValue: 1 },
+          validation: bounds,
         },
         b: {
           name: 'B',
           type: 'number',
           validation: {
-            minValue: 0,
-            maxValue: 1,
+            ...bounds,
             greaterThanVariable: asEntityAttributeReference('a'),
           },
         },
@@ -954,8 +961,7 @@ describe('generateEntityAttributes', () => {
           name: 'C',
           type: 'number',
           validation: {
-            minValue: 0,
-            maxValue: 1,
+            ...bounds,
             greaterThanVariable: asEntityAttributeReference('b'),
           },
         },
@@ -963,7 +969,17 @@ describe('generateEntityAttributes', () => {
       TODAY,
     );
 
-    expect(breaches(entity, 500, (attrs) => allWithin(attrs, 0, 1))).toEqual(
+    // The chain is broken on every draw, so every draw is the case named.
+    expect(
+      breaches(
+        entity,
+        500,
+        (attrs) =>
+          Number(attrs.b) > Number(attrs.a) &&
+          Number(attrs.c) > Number(attrs.b),
+      ),
+    ).toHaveLength(500);
+    expect(breaches(entity, 500, (attrs) => allWithin(attrs, 0, 0.01))).toEqual(
       [],
     );
   });
@@ -1059,10 +1075,12 @@ describe('generateEntityAttributes', () => {
     expect(Math.max(...drawn)).toBe(4);
   });
 
-  it('leaves a dependent its last value when a comparator has used up the rest', () => {
-    // `b > a` on a two-value range leaves `b` one value, and `d` is drawn
-    // before it: taking that value would strand `b`, which no redraw of `b`
-    // could recover from. `a = 0, b = 1, d = 0` is the only assignment.
+  it('leaves a dependent its last whole value when a comparator has used up the rest', () => {
+    // Whole bounds are drawn as whole values wherever the rules leave one.
+    // `b > a` on a range with two whole values leaves `b` one of them, and
+    // `d` is drawn before it: taking that value would leave `b` only a
+    // decimal number. In whole values, `a = 0, b = 1, d = 0` is the only
+    // assignment.
     //
     // Declared both ways round, because the two put `d` on opposite sides of
     // `a`: with `d` first, what `b` is left is known only from the propagated
@@ -1099,7 +1117,8 @@ describe('generateEntityAttributes', () => {
           (attrs) =>
             Number(attrs.b) > Number(attrs.a) &&
             Number(attrs.b) !== Number(attrs.d) &&
-            allWithin(attrs, 0, 1),
+            allWithin(attrs, 0, 1) &&
+            Object.values(attrs).every((value) => Number.isInteger(value)),
         ),
       ).toEqual([]);
     }
@@ -1469,23 +1488,89 @@ describe('generateEntityAttributes', () => {
     expect(new Set(issued).size).toBe(issued.length);
   });
 
-  it('refuses rather than reissuing a unique value once the comparator has used the range up', () => {
-    // `b > a` puts b in [1, 3], so the fourth entity has nothing distinct left.
-    // Refusing is the honest answer; reissuing a value would produce a form the
-    // runtime's unique validator rejects.
-    const entity = buildEntityConstraints(
+  // A number is answered with any value between its bounds. Whole values are
+  // drawn where the rules leave any, as ages and counts are answered, and a
+  // decimal only where they leave none.
+  it('draws a decimal only where whole numbers cannot answer the rules', () => {
+    const chained = buildEntityConstraints(
       {
         a: {
           name: 'A',
           type: 'number',
-          validation: { minValue: 0, maxValue: 3 },
+          validation: { minValue: 0, maxValue: 1 },
         },
         b: {
           name: 'B',
           type: 'number',
           validation: {
             minValue: 0,
-            maxValue: 3,
+            maxValue: 1,
+            greaterThanVariable: asEntityAttributeReference('a'),
+          },
+        },
+        c: {
+          name: 'C',
+          type: 'number',
+          validation: {
+            minValue: 0,
+            maxValue: 1,
+            greaterThanVariable: asEntityAttributeReference('b'),
+          },
+        },
+        child: {
+          name: 'Child',
+          type: 'number',
+          validation: { minValue: 0, maxValue: 120 },
+        },
+        parent: {
+          name: 'Parent',
+          type: 'number',
+          validation: {
+            minValue: 0,
+            maxValue: 120,
+            greaterThanVariable: asEntityAttributeReference('child'),
+          },
+        },
+      },
+      TODAY,
+    );
+
+    for (let seed = 0; seed < 10; seed++) {
+      const attrs = generateEntityAttributes(
+        chained,
+        makeContext(seed),
+        { entity: 'node', type: 'person' },
+        0,
+      );
+      const [a, b, c, child, parent] = ['a', 'b', 'c', 'child', 'parent'].map(
+        (id) => Number(requiredAttribute(attrs, id)),
+      );
+      expect(a).toBeLessThan(b!);
+      expect(b).toBeLessThan(c!);
+      expect([a, c].every(Number.isInteger)).toBe(true);
+      expect(Number.isInteger(b)).toBe(false);
+      expect(child).toBeLessThan(parent!);
+      expect([child, parent].every(Number.isInteger)).toBe(true);
+    }
+  });
+
+  it('refuses rather than reissuing a unique value once the comparator has used the range up', () => {
+    // `b > a` puts b in [0.01, 0.03], three values, so the fourth entity has
+    // nothing distinct left. Refusing is the honest answer; reissuing a value
+    // would produce a form the runtime's unique validator rejects.
+    const entity = buildEntityConstraints(
+      {
+        a: {
+          name: 'A',
+          type: 'number',
+          validation: { minValue: 0, maxValue: 0.03 },
+        },
+        b: {
+          name: 'B',
+          type: 'number',
+          validation: {
+            minValue: 0,
+            maxValue: 0.03,
             unique: true,
             greaterThanVariable: asEntityAttributeReference('a'),
           },
@@ -1559,13 +1644,19 @@ describe('generateEntityAttributes', () => {
     // count, so a space with nothing left runs out of it instead of searching
     // on. Counted rather than timed: a limit that grew with the sequence
     // rather than with the claims would turn this refusal into a hang.
+    // Every hundredth from 0 to 49.99, which are all the values a number
+    // between those bounds can be drawn as.
     const size = 5000;
     const entity = buildEntityConstraints(
       {
         badge: {
           name: 'Badge',
           type: 'number',
-          validation: { minValue: 0, maxValue: size - 1, unique: true },
+          validation: {
+            minValue: 0,
+            maxValue: (size - 1) / 100,
+            unique: true,
+          },
         },
       },
       TODAY,
@@ -1573,7 +1664,11 @@ describe('generateEntityAttributes', () => {
 
     const ctx = makeContext(5);
     for (let value = 0; value < size; value++) {
-      ctx.uniqueRegistry.claim('node:person', 'badge', value);
+      ctx.uniqueRegistry.claim(
+        'node:person',
+        'badge',
+        Number((value / 100).toFixed(2)),
+      );
     }
 
     // Four bounded draws — own bounds and propagated bounds, each tried once
@@ -1958,12 +2053,13 @@ describe('generateEntityAttributes', () => {
     // holds them back: taken last, never refused outright.
     const entity = buildEntityConstraints(
       {
+        // Three values: 0, 0.01 and 0.02.
         u: {
           name: 'U',
           type: 'number',
           validation: {
             minValue: 0,
-            maxValue: 2,
+            maxValue: 0.02,
             unique: true,
             differentFrom: asEntityAttributeReference('v'),
           },
@@ -1980,7 +2076,7 @@ describe('generateEntityAttributes', () => {
     for (let seed = 0; seed < 10; seed++) {
       const preferring = makeContext(seed);
       preferring.uniqueRegistry.reserve('node:person', 'u', 0);
-      preferring.uniqueRegistry.reserve('node:person', 'u', 1);
+      preferring.uniqueRegistry.reserve('node:person', 'u', 0.01);
 
       const attrs = generateEntityAttributes(
         entity,
@@ -1988,13 +2084,13 @@ describe('generateEntityAttributes', () => {
         { entity: 'node', type: 'person' },
         0,
       );
-      expect(attrs.u).toBe(2);
+      expect(attrs.u).toBe(0.02);
     }
 
     const cornered = makeContext(7);
     cornered.uniqueRegistry.reserve('node:person', 'u', 0);
-    cornered.uniqueRegistry.reserve('node:person', 'u', 1);
-    cornered.uniqueRegistry.reserve('node:person', 'u', 2);
+    cornered.uniqueRegistry.reserve('node:person', 'u', 0.01);
+    cornered.uniqueRegistry.reserve('node:person', 'u', 0.02);
 
     const forced = generateEntityAttributes(
       entity,
@@ -2002,7 +2098,7 @@ describe('generateEntityAttributes', () => {
       { entity: 'node', type: 'person' },
       0,
     );
-    expect([0, 1, 2]).toContain(Number(forced.u));
+    expect([0, 0.01, 0.02]).toContain(Number(forced.u));
   });
 
   it('allocates overlapping unique ranges so later entities keep a value', () => {

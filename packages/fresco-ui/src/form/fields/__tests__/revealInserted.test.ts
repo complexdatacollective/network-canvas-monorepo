@@ -137,6 +137,70 @@ describe('revealInserted', () => {
     );
   });
 
+  // A file block has no height until its view has read the file and drawn
+  // the picture: shown in the middle while empty, its top would end at the
+  // middle of the page and the picture below it.
+  it('follows an element with no height yet as it grows, until the researcher does something', async () => {
+    // Observers still connected, as a browser would call them.
+    const observed = new Set<ResizeObserverCallback>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        private readonly callback: ResizeObserverCallback;
+        constructor(callback: ResizeObserverCallback) {
+          this.callback = callback;
+        }
+        observe() {
+          observed.add(this.callback);
+        }
+        unobserve() {}
+        disconnect() {
+          observed.delete(this.callback);
+        }
+      },
+    );
+    try {
+      const editor = editorWith('<p>One</p><hr>');
+      const position = editor.state.doc.child(0).nodeSize;
+      const block = editor.view.nodeDOM(position);
+      if (!(block instanceof HTMLElement)) throw new Error('No block');
+      let height = 0;
+      vi.spyOn(block, 'getBoundingClientRect').mockImplementation(() =>
+        DOMRect.fromRect({ x: 0, y: 0, width: 100, height }),
+      );
+      const grown = () => {
+        for (const callback of observed) {
+          callback([], {} as ResizeObserver);
+        }
+      };
+
+      revealInserted(editor, position);
+      await waitFor(() => expect(scrolled).toHaveBeenCalledOnce());
+
+      height = 268;
+      grown();
+      expect(
+        scrolls().map(({ element, options }) => [element, options]),
+      ).toEqual([
+        [block, expect.objectContaining({ block: 'center' })],
+        [block, expect.objectContaining({ block: 'center' })],
+      ]);
+
+      height = window.innerHeight + 1;
+      grown();
+      expect(scrolls()[2]?.options).toEqual(
+        expect.objectContaining({ block: 'start' }),
+      );
+
+      window.dispatchEvent(new Event('pointerdown'));
+      height = window.innerHeight + 50;
+      grown();
+      expect(scrolled).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('scrolls nothing once the editor is destroyed, or the element is gone', async () => {
     const destroyed = editorWith('<p>One</p><hr>');
     revealInserted(destroyed, destroyed.state.doc.child(0).nodeSize);

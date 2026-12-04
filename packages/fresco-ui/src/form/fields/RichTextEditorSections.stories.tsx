@@ -108,7 +108,7 @@ function StoryFieldView({
               Settings
             </PopoverContent>
           </Popover>
-          <BlockDeleteButton name="Delete field" onClick={remove} />
+          <BlockDeleteButton name="Delete field" onClick={() => remove()} />
         </div>
       </div>
       <div className="min-w-0">{content}</div>
@@ -2462,55 +2462,89 @@ const tallParagraphs = Array.from({ length: 24 }, (_, index) =>
   paragraph(words(`Paragraph ${index + 1}. ${longParagraph}`)),
 );
 
+/** A form too long for the box it is in, which scrolls. */
+const renderInScroller = () => (
+  <div data-testid="scroller" className="h-[32rem] w-[60rem] overflow-y-auto">
+    <FormEditor initial={{ type: 'doc', content: tallParagraphs }} />
+  </div>
+);
+
+/**
+ * Puts the caret at the end of a paragraph below what the box shows, with
+ * more than half a box of text after it, so that what goes in there can
+ * stand in the middle.
+ */
+const caretBelowTheBox = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const editor = await canvas.findByRole('textbox', { name: 'Form' });
+  const scroller = canvas.getByTestId('scroller');
+  const target = editor.querySelectorAll(':scope > p')[15];
+  if (!(target instanceof HTMLElement)) throw new Error('No paragraph');
+  await userEvent.click(target);
+  caretIn(target, 'end');
+  await userEvent.keyboard('!');
+  await waitFor(() => expect(target.textContent?.endsWith('!')).toBe(true));
+  scroller.scrollTop = 0;
+  await expect(target.getBoundingClientRect().top).toBeGreaterThan(
+    scroller.getBoundingClientRect().bottom,
+  );
+  return { canvas, editor, scroller };
+};
+
+/**
+ * Waits until the box has stopped scrolling with the centre of `element`
+ * within 2px of its own.
+ */
+const settlesInTheMiddle = async (scroller: HTMLElement, element: Element) => {
+  let settledAt: number | undefined;
+  await waitFor(
+    () => {
+      const box = element.getBoundingClientRect();
+      const view = scroller.getBoundingClientRect();
+      const now = scroller.scrollTop;
+      const still = settledAt === now;
+      settledAt = now;
+      expect(still).toBe(true);
+      expect(
+        Math.abs(box.top + box.height / 2 - (view.top + view.height / 2)),
+      ).toBeLessThanOrEqual(2);
+    },
+    { timeout: 5000 },
+  );
+};
+
 /**
  * What the toolbar puts in is scrolled to the middle of what the page shows:
  * here a field put in near the end of a long form, in a box that scrolls.
  */
 export const PutInAndScrolledToTheMiddle: Story = {
   parameters: { layout: 'padded' },
-  render: () => (
-    <div data-testid="scroller" className="h-[32rem] w-[60rem] overflow-y-auto">
-      <FormEditor initial={{ type: 'doc', content: tallParagraphs }} />
-    </div>
-  ),
+  render: renderInScroller,
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const editor = await canvas.findByRole('textbox', { name: 'Form' });
-    const scroller = canvas.getByTestId('scroller');
-    // The caret at the end of a paragraph below what the box shows, with
-    // more than half a box of text after it, so the new field can stand in
-    // the middle.
-    const target = editor.querySelectorAll(':scope > p')[15];
-    if (!(target instanceof HTMLElement)) throw new Error('No paragraph');
-    await userEvent.click(target);
-    caretIn(target, 'end');
-    await userEvent.keyboard('!');
-    await waitFor(() => expect(target.textContent?.endsWith('!')).toBe(true));
-    scroller.scrollTop = 0;
-    await expect(target.getBoundingClientRect().top).toBeGreaterThan(
-      scroller.getBoundingClientRect().bottom,
-    );
-
+    const { canvas, editor, scroller } = await caretBelowTheBox(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Field' }));
     const field = await waitFor(() => {
       const found = editor.querySelector('[data-field-id^="story-field-"]');
       if (!(found instanceof HTMLElement)) throw new Error('No new field');
       return found;
     });
-    let settledAt: number | undefined;
-    await waitFor(
-      () => {
-        const box = field.getBoundingClientRect();
-        const view = scroller.getBoundingClientRect();
-        const now = scroller.scrollTop;
-        const still = settledAt === now;
-        settledAt = now;
-        expect(still).toBe(true);
-        expect(
-          Math.abs(box.top + box.height / 2 - (view.top + view.height / 2)),
-        ).toBeLessThanOrEqual(2);
-      },
-      { timeout: 5000 },
+    await settlesInTheMiddle(scroller, field);
+  },
+};
+
+/**
+ * A rule put in from the toolbar is itself what stands in the middle, not
+ * the line after it that the caret moves to.
+ */
+export const RuleScrolledToTheMiddle: Story = {
+  parameters: { layout: 'padded' },
+  render: renderInScroller,
+  play: async ({ canvasElement }) => {
+    const { canvas, editor, scroller } = await caretBelowTheBox(canvasElement);
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Thematic break' }),
     );
+    const rule = await within(editor).findByRole('separator');
+    await settlesInTheMiddle(scroller, rule);
   },
 };

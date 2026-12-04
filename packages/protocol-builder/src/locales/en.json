@@ -9325,7 +9325,7 @@
   },
   "protocolBuilder.variableValidation.everyComparableAttributeWouldMakeThis": {
     "defaultMessage": "Every comparable attribute would make this rule impossible to satisfy.",
-    "description": "Shown beneath a comparison rule the researcher cannot switch on, because every attribute it could be judged against would contradict the rules already set."
+    "description": "Shown beneath a comparison rule whose checkbox the researcher cannot check, because every attribute that the answer could be compared with would contradict the rules that are already set."
   },
   "protocolBuilder.variableValidation.incompletePatternRule": {
     "defaultMessage": "Enter the regular expression, the hint and the error message for \"{label}\", or uncheck the rule.",
@@ -9341,7 +9341,7 @@
   },
   "protocolBuilder.variableValidation.invalidPattern": {
     "defaultMessage": "This is not a valid regular expression.",
-    "description": "Refusal shown under the regular expression of a text pattern rule when it cannot be read as a JavaScript regular expression, for example because a bracket is not closed."
+    "description": "Refusal shown under the regular expression of a text pattern rule when it is not a valid JavaScript regular expression in any mode, for example because a bracket is not closed."
   },
   "protocolBuilder.variableValidation.latestDateUnset": {
     "defaultMessage": "Without a latest date, the participant cannot choose a date after the date of the interview.",
@@ -9355,6 +9355,14 @@
     "defaultMessage": "No other attribute of this type exists to compare against.",
     "description": "Shown once in the list of validation rules, in place of the rules that compare this attribute with another one, because the type has no other attribute of the same kind. \"Attribute\" is a codebook variable."
   },
+  "protocolBuilder.variableValidation.patternBraceInUnicodeMode": {
+    "defaultMessage": "Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a \"{brace}\" that is not part of a quantifier, such as \"{quantifier}\", is not accepted. To match the character itself, write \"{escaped}\".",
+    "description": "Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because it has a curly bracket that is not part of a quantifier. brace is that bracket, { or }; quantifier is an example of a quantifier, written in regular expression syntax; escaped is the bracket with a backslash before it. A quantifier is the standard name of the part of a regular expression that says how many times the part before it is repeated."
+  },
+  "protocolBuilder.variableValidation.patternClassRangeInUnicodeMode": {
+    "defaultMessage": "Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a range in square brackets cannot begin or end with a shorthand character class, such as \\w or \\d, so \"{range}\" is not accepted. To match a hyphen, write \"{fixed}\".",
+    "description": "Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because a range in square brackets begins or ends with a shorthand character class. range is that part of the expression, such as \\w-., and fixed is the same part with a backslash before the hyphen, such as \\w\\-., which matches a hyphen. \\w and \\d are regular expression syntax and are not translated. A shorthand character class is the standard name of \\w, \\d and \\s."
+  },
   "protocolBuilder.variableValidation.patternErrorHint": {
     "defaultMessage": "Shown to the participant when the answer does not match the expression.",
     "description": "Guidance under the error message of the \"Text pattern\" validation rule."
@@ -9362,6 +9370,10 @@
   "protocolBuilder.variableValidation.patternErrorLabel": {
     "defaultMessage": "Error message",
     "description": "Label of the field in which the researcher writes the message that the participant sees when their answer does not match a text pattern rule."
+  },
+  "protocolBuilder.variableValidation.patternEscapeInUnicodeMode": {
+    "defaultMessage": "Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a backslash must either begin an escape, such as \\d, or come before a character that has a special meaning, such as . or $. \"{escape}\" is neither, so it is not accepted. Write \"{character}\" instead.",
+    "description": "Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because it has a backslash that neither begins an escape nor comes before a character that has a special meaning. escape is that backslash and character, such as \\- or \\@, and character is the character alone, such as - or @. \\d, . and $ are regular expression syntax and are not translated. Unicode mode is the standard name of that mode of regular expressions."
   },
   "protocolBuilder.variableValidation.patternHintHint": {
     "defaultMessage": "Describes the expected answer to the participant. It is shown with the other validation hints.",
@@ -9371,6 +9383,10 @@
     "defaultMessage": "Hint",
     "description": "Label of the field in which the researcher describes, for the participant, the answer that a text pattern rule expects."
   },
+  "protocolBuilder.variableValidation.patternInvalidInUnicodeMode": {
+    "defaultMessage": "Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode.",
+    "description": "Refusal shown under the regular expression of a text pattern rule when the expression is valid in ordinary JavaScript but not in Unicode mode (the u flag), which Network Canvas uses to read every pattern, for a reason that the other refusals about Unicode mode do not name. Unicode mode is the standard name of that mode of regular expressions."
+  },
   "protocolBuilder.variableValidation.patternRegexHint": {
     "defaultMessage": "The answer must contain a match for this expression. To match the whole answer, start the expression with ^ and end it with $.",
     "description": "Guidance under the regular expression of the \"Text pattern\" validation rule. ^ and $ are regular expression characters and are not translated."
@@ -9378,6 +9394,10 @@
   "protocolBuilder.variableValidation.patternRegexLabel": {
     "defaultMessage": "Regular expression",
     "description": "Label of the box in which the researcher writes the regular expression that a text answer must match, under the \"Text pattern\" validation rule."
+  },
+  "protocolBuilder.variableValidation.patternSquareBracketInUnicodeMode": {
+    "defaultMessage": "Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a \"]\" that does not close square brackets is not accepted. To match the character itself, write \"\\]\".",
+    "description": "Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because it has a closing square bracket with no opening square bracket before it. ] and \\] are regular expression syntax and are not translated."
   },
   "protocolBuilder.variableValidation.ruleFloor": {
     "defaultMessage": "{rule} must be at least {floor, number}",
@@ -9404,8 +9424,8 @@
     "description": "Stands in for an attribute’s name inside a refusal about it, while the attribute is still being drafted and has not been named. Spliced mid-sentence into the repair guidance for a contradiction between rules, so it is lower case."
   },
   "protocolBuilder.variableValidation.uniqueValueCount": {
-    "defaultMessage": "{uniqueValueCount, plural, one {This attribute has only # possible value. Interview preview will refuse to generate synthetic data if more than # entity can hold a value while ‘Must be unique’ is enabled.} other {This attribute has only # possible values. Interview preview will refuse to generate synthetic data if more than # entities can hold a value while ‘Must be unique’ is enabled.}}",
-    "description": "Shown beneath the \"must be unique\" rule when the attribute offers few enough answers that not every participant could hold a different one. uniqueValueCount is how many distinct answers it offers."
+    "defaultMessage": "{uniqueValueCount, plural, one {This attribute has only # possible value. While ‘Unique value’ is checked, the preview cannot generate example data if more than # node or edge could have an answer.} other {This attribute has only # possible values. While ‘Unique value’ is checked, the preview cannot generate example data if more than # nodes or edges could have an answer.}}",
+    "description": "Shown beneath the \"Unique value\" rule when the attribute offers so few answers that not every node or edge could have a different one. ‘Unique value’ is the label of that rule’s checkbox. The preview is the preview of the stage in Architect, and example data is the network that it generates. uniqueValueCount is how many distinct answers the attribute offers."
   },
   "protocolBuilder.variableValidation.unvalidatedElsewhere": {
     "defaultMessage": "\"{variableName}\" is written without validation by another stage, so it cannot be used as a form field",

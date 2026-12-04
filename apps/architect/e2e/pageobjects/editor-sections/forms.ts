@@ -406,13 +406,21 @@ export async function closeFieldSettings(
   await expect(text).toBeFocused();
   const fields = await fieldBlocks(section).count();
   for (let press = 0; press <= fields; press += 1) {
-    // The selection is the editor's own, so it is read as it stands.
-    if ((await selected.count()) === 0) break;
-    const field = await selected.first().elementHandle();
+    // The selection is the editor's own, so it is read as it stands, in one
+    // query. A count followed by a second query that waits for the field
+    // waits for nothing once the field's selection ends between the two,
+    // and the editor ends it from its own state, at a moment of its own.
+    const [field] = await selected.elementHandles();
+    if (!field) break;
     await section.page().keyboard.press('ArrowDown');
     await expect
       .poll(() =>
-        field.evaluate((element) => element.hasAttribute('data-selected')),
+        field.evaluate((element) => {
+          if (!(element instanceof Element)) {
+            throw new Error('A field block is not an element');
+          }
+          return element.hasAttribute('data-selected');
+        }),
       )
       .toBe(false);
     await field.dispose();

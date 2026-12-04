@@ -68,7 +68,10 @@ export function handleNameGenerators(
           attributes: Record<string, VariableValue>,
           fixed: Readonly<Record<string, VariableValue>>,
           earlier: readonly NcNode[],
-          draw: (variables: ReadonlySet<string>) => void,
+          draw: (
+            variables: ReadonlySet<string>,
+            answers: Readonly<Record<string, VariableValue>>,
+          ) => void,
         ) => {
           // The network as the interview has it while the node is added: with
           // the nodes added before it, on this stage too, and not the node.
@@ -92,24 +95,26 @@ export function handleNameGenerators(
                 ),
                 answers: 'node',
               },
+              // The interview gives the person the prompt's attributes with
+              // the form's answers, whatever the form shows.
+              kept: new Set(Object.keys(fixed)),
               // With the variables that rules tie to the fields, as on
               // creation, but no field of another logic block.
-              draw: (fields) =>
+              draw: (fields, answers) =>
                 draw(
                   withRuleTiedVariables(
                     variables,
                     fields,
                     new Set([...whenShown].filter((v) => !fields.has(v))),
                   ),
+                  answers,
                 ),
               discard: (hidden) =>
                 discardAnswers(
                   ctx,
                   { entity: 'node', type: nodeType },
                   attributes,
-                  [...hidden].filter(
-                    (variable) => !Object.hasOwn(fixed, variable),
-                  ),
+                  hidden,
                 ),
             },
             { alwaysAnswered: true },
@@ -213,7 +218,11 @@ export function handleSociogram(
         Object.assign(
           node[entityAttributesProperty],
           generateAttributesForEntity(ctx, scope, nodeIndex, {
-            existing: existingForRegeneration(node, connected),
+            existing: existingForRegeneration(
+              node,
+              node[entityAttributesProperty],
+              connected,
+            ),
             only: connected,
           }),
         );
@@ -530,11 +539,11 @@ export function handleEgoForm(
     reading,
     attributes: draft.egoAttributes,
     subjects: { ...formSourcesOf(ctx, draft, stage), answers: 'ego' },
-    draw: (variables) =>
+    draw: (variables, answers) =>
       Object.assign(
         draft.egoAttributes,
         generateAttributesForEntity(ctx, scope, 0, {
-          existing: draft.egoAttributes,
+          existing: answers,
           only: new Set(variables),
         }),
       ),
@@ -623,8 +632,9 @@ function discardNodeAnswers(
 }
 
 /**
- * The values a regeneration resolves against, with the ones a stage wrote out of
- * band dropped from the variables being redrawn.
+ * The values of `node` that a regeneration resolves against (`values`, the
+ * node's attributes or those of them that a form lets its rules read), with
+ * the ones a stage wrote out of band dropped from the variables being redrawn.
  *
  * A redraw gives a `unique` slot's value back before drawing the replacement,
  * and reads that value from `existing`. That is right for a value the registry
@@ -637,16 +647,16 @@ function discardNodeAnswers(
  */
 function existingForRegeneration(
   node: NcNode,
+  values: Readonly<Record<string, VariableValue>>,
   regenerated: ReadonlySet<string>,
-): Record<string, VariableValue> {
-  const attrs = node[entityAttributesProperty];
+): Readonly<Record<string, VariableValue>> {
   const written = outOfBandWrites.get(node);
-  if (written === undefined) return attrs;
+  if (written === undefined) return values;
 
   const dropped = [...written].filter((id) => regenerated.has(id));
-  if (dropped.length === 0) return attrs;
+  if (dropped.length === 0) return values;
 
-  const existing = { ...attrs };
+  const existing = { ...values };
   for (const id of dropped) delete existing[id];
   return existing;
 }
@@ -697,11 +707,11 @@ export function handleAlterForm(
         ),
         answers: 'node',
       },
-      draw: (variables) => {
+      draw: (variables, answers) => {
         Object.assign(
           attributes,
           generateAttributesForEntity(ctx, scope, nodeIndex, {
-            existing: existingForRegeneration(node, variables),
+            existing: existingForRegeneration(node, answers, variables),
             only: new Set(variables),
           }),
         );
@@ -768,11 +778,11 @@ export function handleAlterEdgeForm(
       reading,
       attributes: attrs,
       subjects,
-      draw: (variables) =>
+      draw: (variables, answers) =>
         Object.assign(
           attrs,
           generateAttributesForEntity(ctx, scope, edgeIndex, {
-            existing: attrs,
+            existing: answers,
             only: new Set(variables),
           }),
         ),

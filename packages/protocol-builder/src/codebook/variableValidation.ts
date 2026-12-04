@@ -15,6 +15,7 @@ import {
   type ValidationName,
   type VariableType,
   VariableTypes,
+  compilesAsTextPattern,
 } from '@codaco/protocol-validation';
 import {
   validationContradictionMessages,
@@ -22,6 +23,7 @@ import {
 } from '@codaco/protocol-validation/messages';
 
 import type { CodebookSubject } from '../protocol-context.ts';
+import { unicodeModeFault } from './unicodeModeFault.ts';
 import {
   hasConflictingUse as roleMapHasConflictingUse,
   type VariableRoleMap,
@@ -95,7 +97,42 @@ const messages = defineMessages({
     id: 'protocolBuilder.variableValidation.invalidPattern',
     defaultMessage: 'This is not a valid regular expression.',
     description:
-      'Refusal shown under the regular expression of a text pattern rule when it cannot be read as a JavaScript regular expression, for example because a bracket is not closed.',
+      'Refusal shown under the regular expression of a text pattern rule when it is not a valid JavaScript regular expression in any mode, for example because a bracket is not closed.',
+  },
+  patternInvalidInUnicodeMode: {
+    id: 'protocolBuilder.variableValidation.patternInvalidInUnicodeMode',
+    defaultMessage:
+      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode.',
+    description:
+      'Refusal shown under the regular expression of a text pattern rule when the expression is valid in ordinary JavaScript but not in Unicode mode (the u flag), which Network Canvas uses to read every pattern, for a reason that the other refusals about Unicode mode do not name. Unicode mode is the standard name of that mode of regular expressions.',
+  },
+  patternEscapeInUnicodeMode: {
+    id: 'protocolBuilder.variableValidation.patternEscapeInUnicodeMode',
+    defaultMessage:
+      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a backslash must either begin an escape, such as \\d, or come before a character that has a special meaning, such as . or $. "{escape}" is neither, so it is not accepted. Write "{character}" instead.',
+    description:
+      'Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because it has a backslash that neither begins an escape nor comes before a character that has a special meaning. escape is that backslash and character, such as \\- or \\@, and character is the character alone, such as - or @. \\d, . and $ are regular expression syntax and are not translated. Unicode mode is the standard name of that mode of regular expressions.',
+  },
+  patternClassRangeInUnicodeMode: {
+    id: 'protocolBuilder.variableValidation.patternClassRangeInUnicodeMode',
+    defaultMessage:
+      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a range in square brackets cannot begin or end with a shorthand character class, such as \\w or \\d, so "{range}" is not accepted. To match a hyphen, write "{fixed}".',
+    description:
+      'Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because a range in square brackets begins or ends with a shorthand character class. range is that part of the expression, such as \\w-., and fixed is the same part with a backslash before the hyphen, such as \\w\\-., which matches a hyphen. \\w and \\d are regular expression syntax and are not translated. A shorthand character class is the standard name of \\w, \\d and \\s.',
+  },
+  patternBraceInUnicodeMode: {
+    id: 'protocolBuilder.variableValidation.patternBraceInUnicodeMode',
+    defaultMessage:
+      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a "{brace}" that is not part of a quantifier, such as "{quantifier}", is not accepted. To match the character itself, write "{escaped}".',
+    description:
+      'Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because it has a curly bracket that is not part of a quantifier. brace is that bracket, { or }; quantifier is an example of a quantifier, written in regular expression syntax; escaped is the bracket with a backslash before it. A quantifier is the standard name of the part of a regular expression that says how many times the part before it is repeated.',
+  },
+  patternSquareBracketInUnicodeMode: {
+    id: 'protocolBuilder.variableValidation.patternSquareBracketInUnicodeMode',
+    defaultMessage:
+      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a "]" that does not close square brackets is not accepted. To match the character itself, write "\\]".',
+    description:
+      'Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because it has a closing square bracket with no opening square bracket before it. ] and \\] are regular expression syntax and are not translated.',
   },
   incompleteValueRule: {
     id: 'protocolBuilder.variableValidation.incompleteValueRule',
@@ -407,10 +444,11 @@ const isPatternComplete = (value: unknown): boolean =>
   hasWords(value.errorMessage);
 
 /**
- * Whether the interview can build the expression: it compiles the rule's
- * `regex` with `new RegExp(regex)` and no flags, as the schema checks.
+ * Whether `source` is a regular expression outside Unicode mode, as a
+ * researcher who tried it in a browser's console or an online tester may
+ * have.
  */
-const compilesAsRegularExpression = (source: string): boolean => {
+const compilesWithoutFlags = (source: string): boolean => {
   try {
     return new RegExp(source) instanceof RegExp;
   } catch {
@@ -418,14 +456,57 @@ const compilesAsRegularExpression = (source: string): boolean => {
   }
 };
 
-/** What is wrong with a pattern rule's expression, if anything. */
-export const patternRegexIssue = (value: unknown): string | undefined =>
-  isRecord(value) &&
-  typeof value.regex === 'string' &&
-  value.regex !== '' &&
-  !compilesAsRegularExpression(value.regex)
-    ? createMessageError(messages.invalidPattern)
-    : undefined;
+/**
+ * The refusal of an expression that only Unicode mode refuses, which names
+ * the part that it refuses where that part is one of the common faults
+ * (`unicodeModeFault`), and otherwise says only that the expression is not
+ * valid in that mode.
+ */
+const unicodeModeRefusal = (source: string): string => {
+  const fault = unicodeModeFault(source);
+  if (fault === undefined) {
+    return createMessageError(messages.patternInvalidInUnicodeMode);
+  }
+  if (fault.kind === 'escape') {
+    return createMessageError(messages.patternEscapeInUnicodeMode, {
+      escape: fault.escape,
+      character: fault.character,
+    });
+  }
+  if (fault.kind === 'classRange') {
+    return createMessageError(messages.patternClassRangeInUnicodeMode, {
+      range: fault.range,
+      fixed: fault.fixed,
+    });
+  }
+  if (fault.bracket === ']') {
+    return createMessageError(messages.patternSquareBracketInUnicodeMode);
+  }
+  return createMessageError(messages.patternBraceInUnicodeMode, {
+    brace: fault.bracket,
+    quantifier: '{2,4}',
+    escaped: `\\${fault.bracket}`,
+  });
+};
+
+/**
+ * What is wrong with a pattern rule's expression, if anything. An expression
+ * that only Unicode mode refuses (`compilesAsTextPattern`) is refused with
+ * the reason (`unicodeModeRefusal`), since it is valid everywhere else.
+ */
+export const patternRegexIssue = (value: unknown): string | undefined => {
+  if (
+    !isRecord(value) ||
+    typeof value.regex !== 'string' ||
+    value.regex === '' ||
+    compilesAsTextPattern(value.regex)
+  ) {
+    return undefined;
+  }
+  return compilesWithoutFlags(value.regex)
+    ? unicodeModeRefusal(value.regex)
+    : createMessageError(messages.invalidPattern);
+};
 
 export const completeRuleValues = (
   rules: Readonly<UnknownRecord>,

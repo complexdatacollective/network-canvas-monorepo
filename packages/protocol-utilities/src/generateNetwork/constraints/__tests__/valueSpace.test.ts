@@ -11,6 +11,8 @@ import {
   decimalGrid,
   decimalGridStep,
   decimalGridValueAt,
+  numberDraw,
+  numberDrawValueAt,
   MAX_TEXT_DRAW_LENGTH,
   selectionSizeRange,
   textDrawLength,
@@ -99,8 +101,8 @@ function narrowedScalar(bounds: {
 /**
  * The step a strict comparison across a grid may rely on, held to the values
  * the draw itself walks. A wider step refuses comparisons the draw satisfies —
- * `[0.001, 0.009]` holds two values eight thousandths apart and a whole grid
- * place between them empties it — while a narrower one would promise a
+ * at two places, `[0.001, 0.009]` holds two values eight thousandths apart and
+ * a whole grid place between them empties it — while a narrower one would promise a
  * separation no pair of drawn values reaches.
  */
 describe('decimalGridStep', () => {
@@ -355,26 +357,45 @@ describe('valueSpaceSize', () => {
     expect(valueSpaceSize(variable, 100)).toBe(1);
   });
 
-  it('counts a bounded integer range inclusively', () => {
+  // A `unique` slot walks the values in this order, so whole values are
+  // issued before any decimal, and every hundredth is issued in the end.
+  it('walks the whole values of a number first, then the other hundredths', () => {
+    const draw = numberDraw(1, 2, true);
+    const walked = Array.from({ length: 101 }, (_value, at) =>
+      numberDrawValueAt(draw, at),
+    );
+
+    expect(walked.slice(0, 4)).toEqual([1, 2, 1.01, 1.02]);
+    expect(walked.at(-1)).toBe(1.99);
+    expect(new Set(walked).size).toBe(101);
+    // Past the end, the walk starts again.
+    expect(numberDrawValueAt(draw, 101)).toBe(1);
+    // A number that declares a decimal bound has no whole values first.
+    expect(numberDrawValueAt(numberDraw(1, 2, false), 1)).toBe(1.01);
+  });
+
+  // A participant can answer any number between the bounds, and the draw
+  // reaches every hundredth of them, both bounds included.
+  it('counts a bounded range inclusively, to the hundredth', () => {
     const variable = make({
       id: 'v',
       name: 'V',
       type: 'number',
       validation: { minValue: 1, maxValue: 3 },
     });
-    expect(valueSpaceSize(variable, 100)).toBe(3);
+    expect(valueSpaceSize(variable, 1_000)).toBe(201);
   });
 
-  // The draw walks whole values wherever the range holds one, so this range
-  // reaches 63 values rather than the 6201 rounding-grid points inside it.
-  it('counts whole values over a range that holds integers', () => {
+  // Whole values are drawn first, but the decimals between them can be drawn
+  // too: a `unique` age in [18, 80] has 6201 values, not only 63.
+  it('counts every hundredth over a range with whole bounds', () => {
     const variable = make({
       id: 'v',
       name: 'V',
       type: 'number',
       validation: { minValue: 18, maxValue: 80 },
     });
-    expect(valueSpaceSize(variable, 10_000)).toBe(63);
+    expect(valueSpaceSize(variable, 10_000)).toBe(6201);
   });
 
   // No integer lies between 0.1 and 0.9, but the range is not empty: the draw
@@ -389,31 +410,52 @@ describe('valueSpaceSize', () => {
     expect(valueSpaceSize(variable, 1_000)).toBe(81);
   });
 
-  // Narrower than one grid step, so every draw rounds out of the range and is
-  // clamped back to whichever bound it passed — which is two values, not one.
-  // Both are inside the range, so the `minValue` and `maxValue` a participant's
-  // form applies accept them; counting one refused a two-entity stage a
-  // protocol could fill.
+  // A participant can answer any number between the bounds, and the Number
+  // Input steps the answer by the finest decimal place of its bounds, so the
+  // draw reaches every value at that place: [0.001, 0.009] holds nine
+  // values, not its two ends alone.
   it.each([
-    { min: 10.501, max: 10.509 },
-    { min: 0.001, max: 0.009 },
-    { min: 0.004, max: 0.006 },
+    { min: 10.501, max: 10.509, values: 9 },
+    { min: 0.001, max: 0.009, values: 9 },
+    { min: 0.004, max: 0.006, values: 3 },
   ])(
-    'counts both clamped ends of [$min, $max], narrower than one grid step',
-    ({ min, max }) => {
+    'draws [$min, $max] at the decimal places of its bounds',
+    ({ min, max, values }) => {
       const variable = make({
         id: 'v',
         name: 'V',
         type: 'number',
         validation: { minValue: min, maxValue: max },
       });
-
-      expect(valueSpaceSize(variable, 100)).toBe(2);
-      expect(reachedByDraw(variable, 20)).toEqual(
-        new Set([valueKey(min), valueKey(max)]),
+      const expected = Array.from({ length: values }, (_, index) =>
+        valueKey(Number((min + index * 0.001).toFixed(3))),
       );
+
+      expect(valueSpaceSize(variable, 100)).toBe(values);
+      expect(reachedByDraw(variable, values * 4)).toEqual(new Set(expected));
     },
   );
+
+  // Past the most places that the grid is drawn at, a range narrower than
+  // one grid step is drawn as its two ends: every draw rounds out of the
+  // range and is clamped back to the bound that it passed. Both are inside
+  // the range, so the `minValue` and `maxValue` that a participant's form
+  // applies accept them.
+  it('counts both clamped ends of a range with more decimal places than the grid', () => {
+    const min = 0.00000000001;
+    const max = 0.00000000009;
+    const variable = make({
+      id: 'v',
+      name: 'V',
+      type: 'number',
+      validation: { minValue: min, maxValue: max },
+    });
+
+    expect(valueSpaceSize(variable, 100)).toBe(2);
+    expect(reachedByDraw(variable, 20)).toEqual(
+      new Set([valueKey(min), valueKey(max)]),
+    );
+  });
 
   // A range holding a single value stays a single value: both ends are the
   // same value, and counting each of them would promise a second draw.
@@ -436,10 +478,10 @@ describe('valueSpaceSize', () => {
   // which exhausted the redraw budget on ranges this analysis had passed.
   it.each([
     { min: 0.1, max: 0.9, size: 81 },
-    { min: 0.001, max: 0.099, size: 11 },
+    { min: 0.001, max: 0.099, size: 99 },
     { min: 10.5, max: 10.7, size: 21 },
     { min: -3.2, max: -3.1, size: 11 },
-    { min: 0.001, max: 0.009, size: 2 },
+    { min: 0.001, max: 0.009, size: 9 },
   ])(
     'reaches every one of the $size values counted for [$min, $max]',
     ({ min, max, size }) => {
@@ -482,14 +524,15 @@ describe('valueSpaceSize', () => {
   // widens that range far enough to be worth calling unbounded.
   it('counts the default range a number with no bounds is drawn from', () => {
     expect(
-      valueSpaceSize(make({ id: 'v', name: 'V', type: 'number' }), 1_000),
-    ).toBe(63);
+      valueSpaceSize(make({ id: 'v', name: 'V', type: 'number' }), 10_000),
+    ).toBe(6201);
   });
 
   // A ceiling with no floor is the generator's default floor and that ceiling,
   // not the unbounded space an absent bound used to imply. A `unique` variable
-  // capped at 30 can reach 13 values, and a 14th entity has to be refused here
-  // rather than throwing partway through the network.
+  // capped at 30 can reach the 1201 hundredths from 18 to 30, and the next
+  // entity has to be refused here rather than throwing partway through the
+  // network.
   it('counts what a number given only a ceiling can reach', () => {
     const variable = make({
       id: 'v',
@@ -497,7 +540,7 @@ describe('valueSpaceSize', () => {
       type: 'number',
       validation: { unique: true, maxValue: 30 },
     });
-    expect(valueSpaceSize(variable, 1_000)).toBe(13);
+    expect(valueSpaceSize(variable, 10_000)).toBe(1201);
   });
 
   // Below the default floor the whole range slides under the ceiling rather
@@ -509,7 +552,7 @@ describe('valueSpaceSize', () => {
       type: 'number',
       validation: { unique: true, maxValue: 5 },
     });
-    expect(valueSpaceSize(variable, 1_000)).toBe(63);
+    expect(valueSpaceSize(variable, 10_000)).toBe(6201);
   });
 
   it('counts the steps in a bounded date window', () => {

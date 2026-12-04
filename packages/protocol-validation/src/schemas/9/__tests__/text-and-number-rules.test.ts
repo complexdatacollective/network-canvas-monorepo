@@ -7,7 +7,11 @@ import {
 import { validationRuleMessages } from '../../../messages.ts';
 import { collectLocalizedStrings } from '../../../utils/collectLocalizedStrings.ts';
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
-import { validations } from '../variables/validation.ts';
+import {
+  decimalPlaces,
+  textPatternExpression,
+  validations,
+} from '../variables/validation.ts';
 import {
   VARIABLE_TYPE_VALIDATIONS,
   VariableSchema,
@@ -67,6 +71,9 @@ describe('the email rule', () => {
   });
 });
 
+const UNICODE_MODE_REFUSAL =
+  'The text pattern is not a valid regular expression in Unicode mode. Network Canvas reads every pattern in Unicode mode.';
+
 describe('the pattern rule', () => {
   it('is accepted on a text attribute with its regular expression and both sentences', () => {
     expect(issuesOf(textVariable({ pattern: ZIP_CODE }))).toEqual([]);
@@ -79,7 +86,30 @@ describe('the pattern rule', () => {
       {
         path: 'validation.pattern.regex',
         code: 'custom',
-        message: 'The text pattern is not a valid regular expression.',
+        message: UNICODE_MODE_REFUSAL,
+      },
+    ]);
+  });
+
+  // Every reader compiles the expression in Unicode mode
+  // (`textPatternExpression`): `\p{L}` is a letter in any script there, and a
+  // source that only compiles without it is refused rather than read as
+  // other text.
+  it('reads the expression in Unicode mode, as every reader compiles it', () => {
+    expect(
+      issuesOf(textVariable({ pattern: { ...ZIP_CODE, regex: '^\\p{L}+$' } })),
+    ).toEqual([]);
+    expect(textPatternExpression('^\\p{L}+$').test('José')).toBe(true);
+    expect(textPatternExpression('^\\p{L}+$').test('p{L}}')).toBe(false);
+    expect(
+      issuesOf(
+        textVariable({ pattern: { ...ZIP_CODE, regex: '^\\p{Nope}$' } }),
+      ),
+    ).toEqual([
+      {
+        path: 'validation.pattern.regex',
+        code: 'custom',
+        message: UNICODE_MODE_REFUSAL,
       },
     ]);
   });
@@ -198,5 +228,23 @@ describe('the rules of schema 9', () => {
       (rule) => !Object.hasOwn(validationRuleMessages, rule),
     );
     expect(unnamed).toEqual([]);
+  });
+});
+
+// The interview steps a Number Input by the finest decimal place of its
+// bounds, and synthetic data draws a number at least that finely, so both
+// read the places of a bound from this one function, including a bound that
+// JavaScript writes in exponent notation.
+describe('decimalPlaces', () => {
+  it.each([
+    { value: 3, places: 0 },
+    { value: 0.25, places: 2 },
+    { value: -0.5, places: 1 },
+    { value: 0.009, places: 3 },
+    { value: 1e-7, places: 7 },
+    { value: 1.5e-7, places: 8 },
+    { value: 1e21, places: 0 },
+  ])('gives $places for $value', ({ value, places }) => {
+    expect(decimalPlaces(value)).toBe(places);
   });
 });

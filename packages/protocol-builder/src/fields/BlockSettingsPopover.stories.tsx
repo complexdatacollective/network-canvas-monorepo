@@ -8,6 +8,7 @@ import {
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import Section from '@codaco/fresco-ui/Section';
 
+import { hostBarsStyle } from './assetBlocks/settingsPlacement.ts';
 import { BlockSettingsPopover } from './BlockSettingsPopover.tsx';
 
 /**
@@ -317,5 +318,87 @@ export const OpenedFromATriggerOfTheirOwn: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(trigger).toHaveFocus());
+  },
+};
+
+/**
+ * A block whose trigger is wide (the control drawn in a field), with its top
+ * under the host's bar along the bottom of a page that scrolls inside a
+ * frame: its settings fit on no side, and the strip at the end of the line
+ * beside the trigger is far narrower than they are.
+ */
+function BlockUnderTheBottomBar({ select }: Readonly<{ select: () => void }>) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div
+      data-testid="frame"
+      dir="ltr"
+      className="overflow-y-auto"
+      style={{
+        width: 768,
+        height: 600,
+        ...hostBarsStyle({ top: '0px', bottom: '84px' }),
+      }}
+    >
+      <div style={{ height: 530 }} />
+      <div className="ms-[124px] w-[532px]" {...blockBoxProps(true)}>
+        <BlockSettingsPopover
+          name="Input control"
+          open={open}
+          onOpenChange={setOpen}
+          select={select}
+          keepOut={(button) => [button.getBoundingClientRect()]}
+          trigger={
+            <button
+              type="button"
+              className="focusable border-outline flex h-12 w-full cursor-pointer items-center rounded-sm border px-3 text-start"
+            >
+              Text Input
+            </button>
+          }
+        >
+          <div className="w-[30rem] max-w-full">
+            <label className="flex flex-col gap-1">
+              Placeholder
+              <input className="text-own-direction rounded border px-2" />
+            </label>
+          </div>
+        </BlockSettingsPopover>
+      </div>
+      <div className="h-[800px]" />
+    </div>
+  );
+}
+
+/**
+ * Settings that fit on no side are placed at the width they are drawn at by
+ * themselves, not at the width the popover gives them while they stand on a
+ * side with no room: they stand over the trigger, cut short and scrolled
+ * within, rather than squeezed into the strip beside it.
+ */
+export const KeptAtTheirOwnWidth: Story = {
+  render: (args) => <BlockUnderTheBottomBar {...args} />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'Text Input' }),
+    );
+    const settings = await page.findByRole('dialog', {
+      name: 'Input control',
+    });
+    await waitFor(() => {
+      expect(settings).toHaveAttribute('data-side', 'top');
+      expect(settings.getBoundingClientRect().width).toBeGreaterThanOrEqual(
+        480,
+      );
+    });
+    // Given a few frames to be placed again, they stay there.
+    for (let frame = 0; frame < 10; frame += 1) {
+      await new Promise((settle) => requestAnimationFrame(settle));
+    }
+    await expect(settings).toHaveAttribute('data-side', 'top');
+    await expect(settings.getBoundingClientRect().width).toBeGreaterThanOrEqual(
+      480,
+    );
   },
 };

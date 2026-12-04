@@ -306,6 +306,73 @@ describe('VariableValidationEditor', () => {
     ).toHaveAccessibleDescription('This is not a valid regular expression.');
   });
 
+  // Every reader compiles the expression in Unicode mode, which refuses some
+  // expressions that a browser's console and most online testers accept. The
+  // refusal names the part that Unicode mode refuses and says how to write
+  // it: a backslash that neither begins an escape nor comes before a
+  // character with a special meaning, a range that
+  // begins or ends with a shorthand character class (as in a widely copied
+  // email expression), or a bracket on its own. For anything else, it says
+  // only that the expression is not valid in that mode.
+  it.each([
+    {
+      regex: String.raw`^\d{3}\-\d{4}$`,
+      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a backslash must either begin an escape, such as \d, or come before a character that has a special meaning, such as . or $. "\-" is neither, so it is not accepted. Write "-" instead.`,
+    },
+    {
+      regex: String.raw`^a\@b$`,
+      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a backslash must either begin an escape, such as \d, or come before a character that has a special meaning, such as . or $. "\@" is neither, so it is not accepted. Write "@" instead.`,
+    },
+    {
+      regex: String.raw`^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$`,
+      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a range in square brackets cannot begin or end with a shorthand character class, such as \w or \d, so "\w-\." is not accepted. To match a hyphen, write "\w\-\.".`,
+    },
+    {
+      regex: String.raw`^[\w\-\.]+@([\w-]+\.)+[\w-]{2,4}$`,
+      refusal: undefined,
+    },
+    {
+      regex: String.raw`^[A-Z]{3}}$`,
+      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a "}" that is not part of a quantifier, such as "{2,4}", is not accepted. To match the character itself, write "\}".`,
+    },
+    {
+      regex: String.raw`^{[0-9]+}$`,
+      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a "{" that is not part of a quantifier, such as "{2,4}", is not accepted. To match the character itself, write "\{".`,
+    },
+    {
+      regex: String.raw`^[a-z]+]$`,
+      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a "]" that does not close square brackets is not accepted. To match the character itself, write "\]".`,
+    },
+    {
+      regex: String.raw`^\p{Foo}$`,
+      refusal:
+        'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode.',
+    },
+    { regex: '[', refusal: 'This is not a valid regular expression.' },
+    { regex: String.raw`^\d{3}-\d{4}$`, refusal: undefined },
+  ])('refuses $regex with the reason', ({ regex, refusal }) => {
+    render(
+      <VariableValidationEditor
+        entity="node"
+        variableType="text"
+        currentVariableId="phone"
+        allVariables={{ phone: { name: 'Phone', type: 'text' } }}
+        value={{
+          pattern: {
+            regex,
+            hint: { 'en-US': 'A phone number' },
+            errorMessage: { 'en-US': 'Not a phone number' },
+          },
+        }}
+        onChange={() => undefined}
+      />,
+    );
+
+    const rule = screen.getByRole('checkbox', { name: 'Text pattern' });
+    if (refusal === undefined) expect(rule).not.toHaveAccessibleDescription();
+    else expect(rule).toHaveAccessibleDescription(refusal);
+  });
+
   it('says, for a date collected by year, which dates the participant can choose without an earliest or a latest date', () => {
     render(
       <VariableValidationEditor
@@ -343,8 +410,24 @@ describe('VariableValidationEditor', () => {
 
   // shared-consts `datePickerWindows` moves an end that is not set past the
   // date set for the other end, where that date already lies past the
-  // default: the default is then not where the participant's list ends.
+  // default: the default is then not where the participant's list ends. A
+  // row says what removing its own date would do, so a row whose date is set
+  // says nothing either where the other date would move its end.
   it.each([
+    {
+      bounds: { min: '2999', max: '3000' },
+      shown:
+        'Without an earliest date, the list of years that the participant chooses from starts in 1920.',
+      hidden:
+        'Without a latest date, the participant cannot choose a date after the date of the interview.',
+    },
+    {
+      bounds: { min: '1850', max: '1900' },
+      shown:
+        'Without a latest date, the participant cannot choose a date after the date of the interview.',
+      hidden:
+        'Without an earliest date, the list of years that the participant chooses from starts in 1920.',
+    },
     {
       bounds: { min: '2999', max: undefined },
       shown:
@@ -669,7 +752,7 @@ describe('VariableValidationEditor', () => {
     expect(
       screen.getByRole('checkbox', { name: 'Unique value' }),
     ).toHaveAccessibleDescription(
-      'This attribute has only 2 possible values. Interview preview will refuse to generate synthetic data if more than 2 entities can hold a value while ‘Must be unique’ is enabled.',
+      'This attribute has only 2 possible values. While ‘Unique value’ is checked, the preview cannot generate example data if more than 2 nodes or edges could have an answer.',
     );
   });
 

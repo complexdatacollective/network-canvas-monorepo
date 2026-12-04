@@ -297,6 +297,23 @@ describe('Validation Functions', () => {
       },
     );
 
+    // Read in Unicode mode, as a browser reads a `pattern` attribute: without
+    // it `\p{L}` is the literal text "p{L}", and every real name is refused.
+    it('reads a Unicode property escape as the characters it names', () => {
+      const validator = validations.pattern(
+        {
+          regex: '^\\p{L}+$',
+          errorMessage: 'Use letters only.',
+          hint: 'Letters only.',
+        },
+        createMockContext(),
+      )({});
+
+      expect(validator.safeParse('José').success).toBe(true);
+      expect(validator.safeParse('Παύλος').success).toBe(true);
+      expect(validator.safeParse('p{L}}').success).toBe(false);
+    });
+
     it('holds no cursor between values', () => {
       // A `test` against a stateful (global) expression alternates pass/fail
       // on identical input. Same validator instance, same value, twice.
@@ -806,6 +823,27 @@ describe('Validation Functions', () => {
   });
 
   describe('unique', () => {
+    it('rejects a text answer that differs from one in the network only by the spaces at either end', () => {
+      const network = {
+        nodes: [
+          {
+            _uid: 'node1',
+            type: 'person',
+            [entityAttributesProperty]: { testAttribute: 'jane@example.com' },
+          },
+        ],
+        edges: [],
+        ego: { _uid: 'ego', [entityAttributesProperty]: {} },
+      } as NcNetwork;
+      const validator = validations.unique(
+        'testAttribute',
+        createMockContext({ network }),
+      )({});
+
+      expect(validator.safeParse('jane@example.com ').success).toBe(false);
+      expect(validator.safeParse('jane@example.org').success).toBe(true);
+    });
+
     it('should reject values that already exist in the network', () => {
       const mockNetwork = {
         nodes: [
@@ -1083,6 +1121,20 @@ describe('Validation Functions', () => {
       const result = validator.safeParse('differentValue');
       expect(result.success).toBe(true);
     });
+
+    // An address typed into a field with the email rule is stored without
+    // the spaces around it; the same address in a field without the rule is
+    // stored with them.
+    it('rejects a text answer that differs only by the spaces at either end', () => {
+      const validator = validations.differentFrom(
+        'testAttribute',
+        createMockContext(),
+      )({ testAttribute: 'jane@example.com' });
+
+      expect(validator.safeParse('jane@example.com ').success).toBe(false);
+      expect(validator.safeParse(' jane@example.com').success).toBe(false);
+      expect(validator.safeParse('jane@example.org ').success).toBe(true);
+    });
   });
 
   describe('sameAs', () => {
@@ -1109,6 +1161,17 @@ describe('Validation Functions', () => {
 
       const result = validator.safeParse('sameValue');
       expect(result.success).toBe(true);
+    });
+
+    it('accepts a text answer that differs only by the spaces at either end', () => {
+      const validator = validations.sameAs(
+        'testAttribute',
+        createMockContext(),
+      )({ testAttribute: 'jane@example.com' });
+
+      expect(validator.safeParse('jane@example.com ').success).toBe(true);
+      expect(validator.safeParse(' jane@example.com').success).toBe(true);
+      expect(validator.safeParse('jane@example.org ').success).toBe(false);
     });
 
     it('resolves comparison fields relative to the active namespace', () => {

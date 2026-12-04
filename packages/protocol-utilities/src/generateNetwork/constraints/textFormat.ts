@@ -1,6 +1,7 @@
 import {
   isEmailAddress,
   SHORTEST_EMAIL_ADDRESS,
+  textPatternExpression,
 } from '@codaco/protocol-validation';
 
 import type { VariableConstraints } from './types.ts';
@@ -36,8 +37,9 @@ export function distinctText(seq: number, length: number): string {
  *
  * Read the way the interview's validators read them: each applies only to an
  * answer, so blank text is left to `required`; `email` asks what `z.email()`
- * asks; and each pattern is compiled without flags and tested against the
- * whole answer, so an unanchored one matches anywhere in it.
+ * asks; and each pattern is compiled as every reader compiles it
+ * (`textPatternExpression`, in Unicode mode) and tested against the whole
+ * answer, so an unanchored one matches anywhere in it.
  */
 export function textFormatRuleBroken(
   value: string,
@@ -55,7 +57,7 @@ const compiledPatterns = new Map<string, RegExp>();
 const compiled = (source: string): RegExp => {
   let expression = compiledPatterns.get(source);
   if (expression === undefined) {
-    expression = new RegExp(source);
+    expression = textPatternExpression(source);
     compiledPatterns.set(source, expression);
   }
   return expression;
@@ -70,9 +72,12 @@ const compiled = (source: string): RegExp => {
  *
  * Every value `valueAt` returns satisfies the variable's text rules. A
  * candidate that does not (a pattern with a lookahead, a backreference or an
- * anchor in the middle is read more loosely than the interview reads it) is
- * passed over for the next one that does, so `count` is how many candidates
- * there are rather than a promise of that many distinct values.
+ * anchor in the middle is read more loosely than the interview reads it, and
+ * a pattern is placed in an address in more ways than give one) is passed
+ * over. `count` is how many distinct values the candidates give: exact where
+ * there are few candidates, and estimated from the share of the first ones
+ * that are values where there are many. Indices walked in order from 0, as a
+ * unique draw walks them, give distinct values (`SCAN_REACH`).
  */
 export type TextFormatDraw =
   | { kind: 'unsatisfiable' }
@@ -109,8 +114,21 @@ const PATTERN_LENGTH_REACH = 64;
 const PATTERN_PREFERRED_LIMIT = 64;
 const PATTERN_LENGTH_LIMIT = 1024;
 
-/** How many candidates are tried before a draw gives up on finding a value. */
+/**
+ * How many candidates are tried before a draw gives up on finding a value,
+ * and how many of a draw's first candidates are read to see what share of
+ * them are values.
+ */
 const CANDIDATE_ATTEMPTS = 256;
+
+/**
+ * How many distinct values a draw finds, in order, for the indices walked
+ * from 0 (`valueAt`), and how many candidates in a row it passes over before
+ * it stops looking for the next one. An index past those is drawn from the
+ * candidate at that index, or the next value after it.
+ */
+const SCAN_REACH = 1024;
+const SCAN_MISSES = 4096;
 
 const greatestCommonDivisor = (a: bigint, b: bigint): bigint => {
   let [x, y] = [a, b];
@@ -190,33 +208,110 @@ function planDraw(
   const top = Math.min(maxLength ?? ceiling, ceiling);
   if (floor > top) return { kind: 'unsatisfiable' };
 
+  // A value is drawn from the strings of one rule (an address, or the
+  // matches of one pattern) and must meet every other rule as well, so it
+  // is drawn only at a length that every pattern can match. A pattern that
+  // asks for ten digits joined to one that asks for any number of them
+  // (`sameAs`) is drawn at ten, from either pattern.
+  const fits = lengthsEveryPatternMatches(
+    patterns,
+    Math.min(top, PATTERN_LENGTH_LIMIT + PATTERN_LENGTH_REACH),
+  );
   const options: Candidates[] = [];
   if (email === true) {
-    const address = emailCandidates(floor, top, maxLength, preferred);
+    const address = emailCandidates(floor, top, maxLength, preferred, fits);
     if (address !== undefined) options.push(address);
   }
-  const [first] = patterns;
-  if (first !== undefined) {
-    options.push(...patternCandidates(first, floor, top, preferred));
+  for (const pattern of patterns) {
+    options.push(
+      ...patternCandidates(
+        pattern,
+        floor,
+        top,
+        preferred,
+        email === true,
+        fits,
+      ),
+    );
   }
 
-  for (const option of options) {
-    const witness = firstSatisfying(option, 0n, satisfies);
-    if (witness === undefined) continue;
+  const sampled = options.flatMap((option) => {
+    const sample = sampleOf(option, satisfies);
+    return sample === undefined ? [] : [{ option, ...sample }];
+  });
+  // The first option most of whose candidates are values; where none is,
+  // the one that gives the most values.
+  const chosen =
+    sampled.find(({ values, tried }) => values * 2n >= tried) ??
+    sampled.reduce<(typeof sampled)[number] | undefined>(
+      (best, entry) =>
+        best === undefined || entry.estimate > best.estimate ? entry : best,
+      undefined,
+    );
+  if (chosen === undefined) return { kind: 'unsatisfiable' };
 
-    const count = option.count;
-    return {
-      kind: 'drawable',
-      count:
-        count > BigInt(Number.MAX_SAFE_INTEGER)
-          ? Number.MAX_SAFE_INTEGER
-          : Number(count),
-      valueAt: (index) =>
-        firstSatisfying(option, BigInt(index) % count, satisfies) ?? witness,
-    };
+  const { option, witness, estimate } = chosen;
+  const found: string[] = [];
+  const seen = new Set<string>();
+  let scanned = 0n;
+  const scan = (index: number): string | undefined => {
+    let misses = 0;
+    while (
+      found.length <= index &&
+      scanned < option.count &&
+      misses < SCAN_MISSES
+    ) {
+      const candidate = option.candidateAt(scanned);
+      scanned += 1n;
+      if (!seen.has(candidate) && satisfies(candidate)) {
+        seen.add(candidate);
+        found.push(candidate);
+        misses = 0;
+      } else {
+        misses += 1;
+      }
+    }
+    return found[index];
+  };
+
+  return {
+    kind: 'drawable',
+    count:
+      estimate > BigInt(Number.MAX_SAFE_INTEGER)
+        ? Number.MAX_SAFE_INTEGER
+        : Number(estimate),
+    valueAt: (index) =>
+      (index < SCAN_REACH ? scan(index) : undefined) ??
+      firstSatisfying(option, BigInt(index) % option.count, satisfies) ??
+      witness,
+  };
+}
+
+/**
+ * How many of the option's first candidates were read (`tried`), how many
+ * distinct values they gave, the first of them, and how many distinct values
+ * the whole option is estimated to give at that share; `undefined` where
+ * none of them is a value.
+ */
+function sampleOf(
+  { count, candidateAt }: Candidates,
+  satisfies: (value: string) => boolean,
+):
+  | { tried: bigint; values: bigint; witness: string; estimate: bigint }
+  | undefined {
+  const most = BigInt(CANDIDATE_ATTEMPTS);
+  const tried = count < most ? count : most;
+  const values = new Set<string>();
+  let witness: string | undefined;
+  for (let index = 0n; index < tried; index++) {
+    const candidate = candidateAt(index);
+    if (values.has(candidate) || !satisfies(candidate)) continue;
+    values.add(candidate);
+    witness ??= candidate;
   }
-
-  return { kind: 'unsatisfiable' };
+  if (witness === undefined) return undefined;
+  const share = BigInt(values.size);
+  return { tried, values: share, witness, estimate: (count * share) / tried };
 }
 
 function firstSatisfying(
@@ -242,9 +337,16 @@ function emailCandidates(
   top: number,
   maxLength: number | undefined,
   preferred: number,
+  fits: (length: number) => boolean,
 ): Candidates | undefined {
   const wanted = maxLength === undefined ? EMAIL_DEFAULT_LENGTH : preferred;
-  const length = Math.min(top, Math.max(floor, wanted));
+  const length = nearestFitting(
+    Math.min(top, Math.max(floor, wanted)),
+    floor,
+    top,
+    fits,
+  );
+  if (length === undefined) return undefined;
   const domain = EMAIL_DOMAINS.find(
     (candidate) => length - 1 - candidate.length >= 1,
   );
@@ -260,7 +362,10 @@ function emailCandidates(
 
 /**
  * Strings that the pattern's regular expression matches, the length closest
- * to the one plain text is drawn at first.
+ * to the one plain text is drawn at first, from the shortest length the
+ * pattern can match: a pattern that asks for a long answer ("at least 50
+ * words") is drawn at the length it asks for, not refused for want of one
+ * near the length of plain text.
  *
  * The expression is tested against the whole answer and matches anywhere in
  * it unless it is anchored. An expression open at its end is drawn as its
@@ -268,49 +373,88 @@ function emailCandidates(
  * by its match, so that a pattern matching only short strings still reaches
  * the length plain text is drawn at; the match alone comes after, for an
  * expression whose anchors this reading mistook.
+ *
+ * Where the answer must also be an email address (`email`), the match is
+ * first drawn inside an address. A match that has no "@" is drawn after an
+ * address's local part and "@" (and a domain label, with or without a dot)
+ * where the expression is open at its start, as a rule on the domain such as
+ * `\.edu$` asks; and before "@" and a domain where it is open at its end, as
+ * a rule on the local part does. A match that has the "@" is drawn as the
+ * middle of the address: after more of the local part where the expression
+ * is open at its start, and before a domain where it is open at its end, as
+ * `^s\d{7}@` asks. An expression whose match may or may not have the "@"
+ * (`.edu$`, whose `.` may be one) is drawn both ways.
  */
 function patternCandidates(
   source: string,
   floor: number,
   top: number,
   preferred: number,
+  email: boolean,
+  fits: (length: number) => boolean,
 ): Candidates[] {
   if (floor > PATTERN_LENGTH_LIMIT) return [];
   const parsed = parsePattern(source);
   if (parsed === undefined) return [];
 
-  const wanted = Math.max(floor, Math.min(preferred, PATTERN_PREFERRED_LIMIT));
-  const limit = Math.min(top, wanted + PATTERN_LENGTH_REACH);
-  const filler: Pattern = {
-    kind: 'repeat',
-    item: { kind: 'chars', chars: TEXT_ALPHABET.split('') },
-    min: 0,
-    max: Infinity,
-  };
-  const openAtStart = !source.startsWith('^');
-  const openAtEnd = !/(^|[^\\])(\\\\)*\$$/.test(source);
+  const filler = word(TEXT_ALPHABET.split(''), 0);
+  const { openAtStart, openAtEnd } = openEnds(source);
+  const inAddress: Pattern[] = [];
+  if (email) {
+    const part = word(TEXT_ALPHABET.split(''), 1);
+    const at: Pattern = { kind: 'chars', chars: ['@'] };
+    const dot: Pattern = { kind: 'chars', chars: ['.'] };
+    const domain = seq(part, dot, word(LOWER, 2));
+    if (canProduce(parsed, '@')) {
+      inAddress.push(
+        seq(openAtStart ? filler : EMPTY, parsed, openAtEnd ? domain : EMPTY),
+      );
+    }
+    if (!mustProduce(parsed, '@')) {
+      if (openAtStart) {
+        inAddress.push(
+          seq(part, at, parsed),
+          seq(part, at, part, parsed),
+          seq(part, at, part, dot, parsed),
+        );
+      }
+      if (openAtEnd) inAddress.push(seq(parsed, at, domain));
+    }
+  }
   const shapes: Pattern[] = [
-    ...(openAtEnd ? [{ kind: 'seq', items: [parsed, filler] } as const] : []),
-    ...(openAtStart && !openAtEnd
-      ? [{ kind: 'seq', items: [filler, parsed] } as const]
-      : []),
+    ...inAddress,
+    ...(openAtEnd ? [seq(parsed, filler)] : []),
+    ...(openAtStart && !openAtEnd ? [seq(filler, parsed)] : []),
     parsed,
   ];
 
-  // Longest first up to the preferred length, then longer.
-  const lengths: number[] = [];
-  for (let length = Math.min(wanted, limit); length >= floor; length--) {
-    lengths.push(length);
-  }
-  for (let length = wanted + 1; length <= limit; length++) {
-    lengths.push(length);
-  }
-
   return shapes.flatMap((shape): Candidates[] => {
+    const start = nearestFitting(
+      Math.max(floor, shortestMatch(shape)),
+      Math.max(floor, shortestMatch(shape)),
+      Math.min(top, PATTERN_LENGTH_LIMIT),
+      fits,
+      'up',
+    );
+    if (start === undefined) return [];
+    const wanted = Math.max(
+      start,
+      Math.min(preferred, PATTERN_PREFERRED_LIMIT),
+    );
+    const limit = Math.min(top, wanted + PATTERN_LENGTH_REACH);
+    // Longest first up to the preferred length, then longer.
+    const lengths: number[] = [];
+    for (let length = Math.min(wanted, limit); length >= start; length--) {
+      lengths.push(length);
+    }
+    for (let length = wanted + 1; length <= limit; length++) {
+      lengths.push(length);
+    }
+
     const counter = new PatternCounter(limit);
     const counts = counter.counts(shape);
     const byLength = lengths.flatMap((length) => {
-      const count = counts[length] ?? 0n;
+      const count = fits(length) ? (counts[length] ?? 0n) : 0n;
       return count === 0n ? [] : [{ length, count }];
     });
     const count = byLength.reduce((total, entry) => total + entry.count, 0n);
@@ -339,6 +483,247 @@ function patternCandidates(
   });
 }
 
+/**
+ * Whether the expression matches anywhere in the answer at its start and at
+ * its end, read from its anchors: one that does not begin with `^` is open
+ * at its start, and one that does not end with an unescaped `$` is open at
+ * its end.
+ */
+function openEnds(
+  source: string,
+): Readonly<{ openAtStart: boolean; openAtEnd: boolean }> {
+  return {
+    openAtStart: !source.startsWith('^'),
+    openAtEnd: !/(^|[^\\])(\\\\)*\$$/.test(source),
+  };
+}
+
+/**
+ * The length from `from` that `fits`, between `low` and `high`: `from`
+ * itself, or the closest one to it, the shorter first; with `'up'`, only
+ * lengths from `from` upwards. Undefined where none does.
+ */
+function nearestFitting(
+  from: number,
+  low: number,
+  high: number,
+  fits: (length: number) => boolean,
+  direction: 'both' | 'up' = 'both',
+): number | undefined {
+  for (
+    let offset = 0;
+    from - offset >= low || from + offset <= high;
+    offset++
+  ) {
+    const shorter = from - offset;
+    if (direction === 'both' && shorter >= low && shorter <= high) {
+      if (fits(shorter)) return shorter;
+    }
+    const longer = from + offset;
+    if (offset > 0 || direction === 'up') {
+      if (longer >= low && longer <= high && fits(longer)) return longer;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Whether an answer of a given length can match every pattern, as far as
+ * `limit`; a length past `limit` is taken to fit, since no pattern is drawn
+ * that long. Each pattern is read as it is tested, against the whole answer
+ * (`openEnds`), so an expression open at an end matches any longer answer
+ * as well. A pattern that cannot be read, or that has a backreference, whose
+ * length the counting does not follow, rules out no length.
+ */
+function lengthsEveryPatternMatches(
+  patterns: readonly string[],
+  limit: number,
+): (length: number) => boolean {
+  const masks: bigint[] = [];
+  for (const source of patterns) {
+    const parsed = parsePattern(source);
+    if (parsed === undefined) continue;
+    const lengths = producibleLengths(parsed, limit);
+    if (lengths === undefined) continue;
+    const { openAtStart, openAtEnd } = openEnds(source);
+    if (!openAtStart && !openAtEnd) {
+      masks.push(lengths);
+      continue;
+    }
+    // Open at an end: any answer at least as long as some match.
+    const shortest = lowestBit(lengths);
+    masks.push(
+      shortest === undefined
+        ? 0n
+        : lengthMask(limit) & ~((1n << BigInt(shortest)) - 1n),
+    );
+  }
+  if (masks.length === 0) return () => true;
+  const every = masks.reduce((all, mask) => all & mask);
+  return (length) =>
+    length > limit || length < 0 || ((every >> BigInt(length)) & 1n) === 1n;
+}
+
+/** The lengths from 0 to `limit`, as bits of one number. */
+const lengthMask = (limit: number): bigint => (1n << BigInt(limit + 1)) - 1n;
+
+/** The shortest length in `lengths`, if it has one. */
+function lowestBit(lengths: bigint): number | undefined {
+  if (lengths === 0n) return undefined;
+  let at = 0;
+  while (((lengths >> BigInt(at)) & 1n) === 0n) at++;
+  return at;
+}
+
+/**
+ * The lengths of answer that are `a` followed by `b`, as far as `limit`:
+ * bit `n` is set where some length in `a` and some length in `b` add up to
+ * `n`.
+ */
+function followedBy(a: bigint, b: bigint, limit: number): bigint {
+  const mask = lengthMask(limit);
+  let result = 0n;
+  let rest = b;
+  for (let shift = 0n; rest !== 0n; shift++, rest >>= 1n) {
+    if ((rest & 1n) === 1n) result |= (a << shift) & mask;
+  }
+  return result;
+}
+
+/** `lengths` followed by itself `times` times in all (`times` of 0 is 0). */
+function repeated(lengths: bigint, times: number, limit: number): bigint {
+  let result = 1n;
+  let square = lengths;
+  let left = times;
+  while (left > 0) {
+    if (left % 2 === 1) result = followedBy(result, square, limit);
+    left = Math.floor(left / 2);
+    if (left > 0) square = followedBy(square, square, limit);
+  }
+  return result;
+}
+
+/**
+ * The lengths, as bits from 0 to `limit`, of the strings that the pattern
+ * produces, as `PatternCounter` reads it (a character is one or two UTF-16
+ * code units long); undefined where the pattern has a backreference, which
+ * the counting reads as empty.
+ */
+function producibleLengths(
+  pattern: Pattern,
+  limit: number,
+): bigint | undefined {
+  if (pattern.kind === 'backreference') return undefined;
+  if (pattern.kind === 'empty') return 1n;
+  if (pattern.kind === 'group') return producibleLengths(pattern.item, limit);
+  if (pattern.kind === 'chars') {
+    let lengths = 0n;
+    for (const length of [1, 2]) {
+      if (length <= limit && charsOfLength(pattern.chars, length).length > 0) {
+        lengths |= 1n << BigInt(length);
+      }
+    }
+    return lengths;
+  }
+  if (pattern.kind === 'alt') {
+    let lengths = 0n;
+    for (const option of pattern.options) {
+      const optionLengths = producibleLengths(option, limit);
+      if (optionLengths === undefined) return undefined;
+      lengths |= optionLengths;
+    }
+    return lengths;
+  }
+  if (pattern.kind === 'seq') {
+    let lengths = 1n;
+    for (const item of pattern.items) {
+      const itemLengths = producibleLengths(item, limit);
+      if (itemLengths === undefined) return undefined;
+      lengths = followedBy(lengths, itemLengths, limit);
+    }
+    return lengths;
+  }
+  const item = producibleLengths(pattern.item, limit);
+  if (item === undefined) return undefined;
+  // Past `limit` copies that are not empty, every length up to `limit` that
+  // more copies give is already given.
+  const extra = Math.min(pattern.max - pattern.min, limit);
+  return followedBy(
+    repeated(item, Math.min(pattern.min, limit + 1), limit),
+    repeated(item | 1n, extra, limit),
+    limit,
+  );
+}
+
+/** A run of at least `min` of `chars`, as many as the length allows. */
+const word = (chars: readonly string[], min: number): Pattern => ({
+  kind: 'repeat',
+  item: { kind: 'chars', chars },
+  min,
+  max: Infinity,
+});
+
+const seq = (...items: Pattern[]): Pattern => ({ kind: 'seq', items });
+
+/** Whether some string that `pattern` produces contains `char`. */
+function canProduce(pattern: Pattern, char: string): boolean {
+  if (pattern.kind === 'chars') return pattern.chars.includes(char);
+  if (pattern.kind === 'seq') {
+    return pattern.items.some((item) => canProduce(item, char));
+  }
+  if (pattern.kind === 'alt') {
+    return pattern.options.some((option) => canProduce(option, char));
+  }
+  if (pattern.kind === 'repeat') {
+    return pattern.max > 0 && canProduce(pattern.item, char);
+  }
+  if (pattern.kind === 'group') return canProduce(pattern.item, char);
+  // An empty part produces nothing, and a backreference repeats its group,
+  // which is read on its own.
+  return false;
+}
+
+/** Whether every string that `pattern` produces contains `char`. */
+function mustProduce(pattern: Pattern, char: string): boolean {
+  if (pattern.kind === 'chars') {
+    return pattern.chars.length === 1 && pattern.chars[0] === char;
+  }
+  if (pattern.kind === 'seq') {
+    return pattern.items.some((item) => mustProduce(item, char));
+  }
+  if (pattern.kind === 'alt') {
+    return pattern.options.every((option) => mustProduce(option, char));
+  }
+  if (pattern.kind === 'repeat') {
+    return pattern.min > 0 && mustProduce(pattern.item, char);
+  }
+  if (pattern.kind === 'group') return mustProduce(pattern.item, char);
+  return false;
+}
+
+/**
+ * The fewest characters a string that `pattern` produces can have, or
+ * `Infinity` where it produces none (an empty character class). A
+ * backreference is counted as empty, as the counting below reads it.
+ */
+function shortestMatch(pattern: Pattern): number {
+  if (pattern.kind === 'empty' || pattern.kind === 'backreference') return 0;
+  if (pattern.kind === 'chars') {
+    return Math.min(...pattern.chars.map((char) => char.length));
+  }
+  if (pattern.kind === 'group') return shortestMatch(pattern.item);
+  if (pattern.kind === 'seq') {
+    return pattern.items.reduce(
+      (total, item) => total + shortestMatch(item),
+      0,
+    );
+  }
+  if (pattern.kind === 'alt') {
+    return Math.min(...pattern.options.map(shortestMatch));
+  }
+  return pattern.min === 0 ? 0 : pattern.min * shortestMatch(pattern.item);
+}
+
 // ---------------------------------------------------------------------------
 // Reading a regular expression
 // ---------------------------------------------------------------------------
@@ -360,9 +745,10 @@ type Pattern =
   | { kind: 'group'; index: number; item: Pattern }
   | { kind: 'backreference'; group: number | string };
 
+/** The characters from code point `from` to `to`, both included. */
 const range = (from: number, to: number): string[] =>
   Array.from({ length: to - from + 1 }, (_, offset) =>
-    String.fromCharCode(from + offset),
+    String.fromCodePoint(from + offset),
   );
 
 const LOWER = range(97, 122);
@@ -404,19 +790,24 @@ function parsePattern(source: string): Pattern | undefined {
   return parsed;
 }
 
+/**
+ * Reads the expression one character at a time, as Unicode mode reads it: a
+ * character outside the Basic Multilingual Plane (`😀`, or `\u{1F600}`) is
+ * one character, not two halves of one.
+ */
 class PatternReader {
   private position = 0;
   private groups = 0;
   private readonly named = new Map<string, number>();
-  private readonly source: string;
+  private readonly chars: readonly string[];
 
   constructor(source: string) {
-    this.source = source;
+    this.chars = Array.from(source);
   }
 
   read(): Pattern {
     const pattern = this.alternation();
-    if (this.position !== this.source.length) {
+    if (this.position !== this.chars.length) {
       throw new Error(`Unexpected "${this.peek()}"`);
     }
     return this.resolveNames(pattern);
@@ -448,17 +839,35 @@ class PatternReader {
   }
 
   private peek(offset = 0): string {
-    return this.source.charAt(this.position + offset);
+    return this.chars[this.position + offset] ?? '';
   }
 
   private next(): string {
-    const char = this.source.charAt(this.position);
+    const char = this.peek();
     this.position += 1;
     return char;
   }
 
+  /** What is left of the expression, from the next character. */
+  private rest(): string {
+    return this.chars.slice(this.position).join('');
+  }
+
   private startsWith(text: string): boolean {
-    return this.source.startsWith(text, this.position);
+    return this.rest().startsWith(text);
+  }
+
+  /** Moves past `text`, which the rest of the expression starts with. */
+  private skip(text: string) {
+    this.position += Array.from(text).length;
+  }
+
+  /** The text from the next character up to `char`, or `undefined`. */
+  private textBefore(char: string, from = 0): string | undefined {
+    const end = this.chars.indexOf(char, this.position + from);
+    return end === -1
+      ? undefined
+      : this.chars.slice(this.position + from, end).join('');
   }
 
   private alternation(): Pattern {
@@ -475,7 +884,7 @@ class PatternReader {
   private sequence(): Pattern {
     const items: Pattern[] = [];
     while (
-      this.position < this.source.length &&
+      this.position < this.chars.length &&
       this.peek() !== '|' &&
       this.peek() !== ')'
     ) {
@@ -508,11 +917,9 @@ class PatternReader {
       return { min: 0, max: 1 };
     }
     if (char === '{') {
-      const match = /^\{(\d+)(,(\d*))?\}/.exec(
-        this.source.slice(this.position),
-      );
+      const match = /^\{(\d+)(,(\d*))?\}/.exec(this.rest());
       if (match === null) return undefined;
-      this.position += match[0].length;
+      this.skip(match[0]);
       const min = Number(match[1]);
       const max =
         match[2] === undefined
@@ -559,10 +966,10 @@ class PatternReader {
       this.groups += 1;
       capture = this.groups;
       if (this.startsWith('?<')) {
-        const end = this.source.indexOf('>', this.position);
-        if (end === -1) throw new Error('Unterminated group name');
-        this.named.set(this.source.slice(this.position + 2, end), capture);
-        this.position = end + 1;
+        const name = this.textBefore('>', 2);
+        if (name === undefined) throw new Error('Unterminated group name');
+        this.named.set(name, capture);
+        this.skip(`?<${name}>`);
       }
     }
     const inner = this.alternation();
@@ -585,10 +992,9 @@ class PatternReader {
       return { kind: 'backreference', group: Number(digits) };
     }
     if (char === 'k' && this.peek(1) === '<') {
-      const end = this.source.indexOf('>', this.position);
-      if (end !== -1) {
-        const name = this.source.slice(this.position + 2, end);
-        this.position = end + 1;
+      const name = this.textBefore('>', 2);
+      if (name !== undefined) {
+        this.skip(`k<${name}>`);
         return { kind: 'backreference', group: name };
       }
     }
@@ -634,16 +1040,38 @@ class PatternReader {
         return ['\\'];
       }
       case 'x': {
-        const hex = /^[0-9a-fA-F]{2}/.exec(this.source.slice(this.position));
+        const hex = /^[0-9a-fA-F]{2}/.exec(this.rest());
         if (hex === null) return ['x'];
-        this.position += 2;
+        this.skip(hex[0]);
         return [String.fromCharCode(Number.parseInt(hex[0], 16))];
       }
+      case 'p':
+      case 'P': {
+        // A Unicode property (`\p{L}`, a letter in any script), read in
+        // the Unicode mode that the expression is compiled in.
+        const name = /^\{([^}]+)\}/.exec(this.rest());
+        if (name === null) return [char];
+        this.skip(name[0]);
+        return unicodePropertyChars(name[1] ?? '', char === 'P');
+      }
       case 'u': {
-        const hex = /^[0-9a-fA-F]{4}/.exec(this.source.slice(this.position));
+        const point = /^\{([0-9a-fA-F]+)\}/.exec(this.rest());
+        if (point !== null) {
+          this.skip(point[0]);
+          return [String.fromCodePoint(Number.parseInt(point[1] ?? '', 16))];
+        }
+        // A pair of surrogates written as two escapes is one character.
+        const hex = /^([0-9a-fA-F]{4})(\\u(d[c-f][0-9a-f]{2}))?/i.exec(
+          this.rest(),
+        );
         if (hex === null) return ['u'];
-        this.position += 4;
-        return [String.fromCharCode(Number.parseInt(hex[0], 16))];
+        const high = Number.parseInt(hex[1] ?? '', 16);
+        if (hex[3] !== undefined && high >= 0xd800 && high <= 0xdbff) {
+          this.skip(hex[0]);
+          return [String.fromCharCode(high, Number.parseInt(hex[3], 16))];
+        }
+        this.skip(hex[1] ?? '');
+        return [String.fromCharCode(high)];
       }
       case '':
         throw new Error('Trailing backslash');
@@ -654,6 +1082,7 @@ class PatternReader {
 
   /** The characters a `[…]` class matches, after its opening bracket. */
   private characterClass(): string[] {
+    const opening = this.position;
     const negated = this.peek() === '^';
     if (negated) this.next();
 
@@ -665,7 +1094,7 @@ class PatternReader {
     };
 
     while (this.peek() !== ']') {
-      if (this.position >= this.source.length) {
+      if (this.position >= this.chars.length) {
         throw new Error('Unterminated class');
       }
       const start = this.classAtom();
@@ -679,8 +1108,10 @@ class PatternReader {
         const end = this.classAtom();
         const [from] = start;
         const [to] = end;
-        if (end.length === 1 && from !== undefined && to !== undefined) {
-          add(classRange(from.charCodeAt(0), to.charCodeAt(0)));
+        const first = from?.codePointAt(0);
+        const last = to?.codePointAt(0);
+        if (end.length === 1 && first !== undefined && last !== undefined) {
+          add(classRange(first, last));
         } else {
           add([...start, '-', ...end]);
         }
@@ -691,8 +1122,13 @@ class PatternReader {
     this.next();
 
     if (!negated) return members;
-    const excluded = new Set(members);
-    return PRINTABLE.filter((char) => !excluded.has(char));
+    // The characters it matches are found by the class itself: a wide range
+    // inside it is listed only in part above.
+    const negatedClass = new RegExp(
+      `^[${this.chars.slice(opening, this.position - 1).join('')}]$`,
+      'u',
+    );
+    return membersMatching((char) => negatedClass.test(char), PRINTABLE);
   }
 
   private classAtom(): string[] {
@@ -700,6 +1136,67 @@ class PatternReader {
     return char === '\\' ? this.escapedChars(true) : [char];
   }
 }
+
+/**
+ * Characters to draw a Unicode property from first: printable ASCII, then
+ * letters of the Latin, Greek, Cyrillic, Arabic, Devanagari and Han scripts,
+ * so that a property such as `\p{L}` draws familiar letters.
+ */
+const UNICODE_SAMPLES = [
+  ...PRINTABLE,
+  ...range(0xc0, 0xff).filter((char) => char !== '×' && char !== '÷'),
+  ...range(0x391, 0x3a9),
+  ...range(0x3b1, 0x3c9),
+  ...range(0x410, 0x44f),
+  ...range(0x627, 0x64a),
+  ...range(0x905, 0x939),
+  ...range(0x4e00, 0x4e3f),
+];
+
+/**
+ * The characters that the property `name` matches (`\p{name}`), or that it
+ * does not (`\P{name}`). Throws, as the expression would not compile, where
+ * `name` is no property.
+ */
+function unicodePropertyChars(name: string, negated: boolean): string[] {
+  const property = new RegExp(`^\\${negated ? 'P' : 'p'}{${name}}$`, 'u');
+  return membersMatching((char) => property.test(char), UNICODE_SAMPLES);
+}
+
+/**
+ * The characters that `matches` accepts among `samples`, then among
+ * `UNICODE_SAMPLES`, or, where it accepts none of them, the first characters
+ * of the whole of Unicode that it accepts, up to `CLASS_RANGE_LIMIT`, control
+ * characters last: a class or property is drawn from characters it really
+ * matches (`\p{Script=Hangul}`, `[^\x00-\x7F]`, `\p{Emoji_Presentation}`),
+ * however far they are from the samples.
+ */
+function membersMatching(
+  matches: (char: string) => boolean,
+  samples: readonly string[],
+): string[] {
+  for (const tier of [samples, UNICODE_SAMPLES]) {
+    const sampled = tier.filter(matches);
+    if (sampled.length > 0) return sampled;
+  }
+  for (const controls of [false, true]) {
+    const found: string[] = [];
+    for (
+      let point = 0;
+      point <= 0x10ffff && found.length < CLASS_RANGE_LIMIT;
+      point++
+    ) {
+      // Half of a surrogate pair is never a character on its own.
+      if (point >= 0xd800 && point <= 0xdfff) continue;
+      const char = String.fromCodePoint(point);
+      if (CONTROL.test(char) === controls && matches(char)) found.push(char);
+    }
+    if (found.length > 0) return found;
+  }
+  return [];
+}
+
+const CONTROL = /^\p{Cc}$/u;
 
 /**
  * The characters of a class range. A range too wide to list keeps the
@@ -711,7 +1208,7 @@ class PatternReader {
 function classRange(from: number, to: number): string[] {
   if (to - from <= CLASS_RANGE_LIMIT) return range(from, to);
   const printable = PRINTABLE.filter((char) => {
-    const code = char.charCodeAt(0);
+    const code = char.codePointAt(0) ?? -1;
     return code >= from && code <= to;
   });
   const listed = new Set(printable);
@@ -725,9 +1222,26 @@ function classRange(from: number, to: number): string[] {
 // Counting and walking the strings a pattern matches
 // ---------------------------------------------------------------------------
 
+const charsByLength = new WeakMap<readonly string[], string[][]>();
+
+/** The characters of `chars` that are `length` UTF-16 code units long. */
+function charsOfLength(chars: readonly string[], length: number): string[] {
+  let byLength = charsByLength.get(chars);
+  if (byLength === undefined) {
+    byLength = [];
+    for (const char of chars) {
+      (byLength[char.length] ??= []).push(char);
+    }
+    charsByLength.set(chars, byLength);
+  }
+  return byLength[length] ?? [];
+}
+
 /**
  * How many ways a pattern can produce a string of each length up to `limit`,
- * and the string produced in each of those ways.
+ * and the string produced in each of those ways. A length is counted as the
+ * interview counts it, in UTF-16 code units, so a character outside the Basic
+ * Multilingual Plane (`😀`) is two long.
  *
  * A repetition counts its required copies, then any number of further copies
  * that are not empty, so a repeated part that can match nothing does not
@@ -773,7 +1287,9 @@ class PatternCounter {
       this.captures.set(pattern.index, captured);
       return captured;
     }
-    if (pattern.kind === 'chars') return pattern.chars[Number(index)] ?? '';
+    if (pattern.kind === 'chars') {
+      return charsOfLength(pattern.chars, length)[Number(index)] ?? '';
+    }
     if (pattern.kind === 'seq') {
       return this.unrankSequence(pattern, 0, length, index);
     }
@@ -817,7 +1333,11 @@ class PatternCounter {
     if (pattern.kind === 'group') return this.counts(pattern.item);
     if (pattern.kind === 'chars') {
       const vector = this.zero();
-      if (this.limit >= 1) vector[1] = BigInt(pattern.chars.length);
+      for (const length of [1, 2]) {
+        if (length <= this.limit) {
+          vector[length] = BigInt(charsOfLength(pattern.chars, length).length);
+        }
+      }
       return vector;
     }
     if (pattern.kind === 'alt') {

@@ -5,7 +5,7 @@ import type { ComponentType, ReactNode } from 'react';
 
 import { insertBlockCommand } from './allowedHere';
 import { FIELD_BLOCK_NODE } from './fieldBlockNode';
-import { recordInsertion } from './insertionTakeBack';
+import { recordInsertion, type RemovalFocus } from './insertionTakeBack';
 import { revealInserted } from './revealInserted';
 
 /*
@@ -81,8 +81,10 @@ export type RichTextLogicBlockViewProps = Readonly<{
    * outside it has changed since, the document and its undo history return
    * to what they were before it was put in, so Undo does not bring it back
    * (see `takeBackInsertion`). Otherwise the block is removed, as `remove`.
+   * The keyboard goes back into the text unless `focus` is false
+   * (`RemovalFocus`).
    */
-  takeBack: () => void;
+  takeBack: (options?: RemovalFocus) => void;
   /** Selects the whole block, with the keyboard in the text. */
   select: () => void;
   /**

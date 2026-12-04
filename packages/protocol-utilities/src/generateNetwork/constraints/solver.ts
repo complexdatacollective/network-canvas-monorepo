@@ -16,23 +16,44 @@ import {
   type DecimalGrid,
   decimalGridValueAt,
   distinctOptionValues,
+  type NumberDraw,
   numberDraw,
   numberDrawSize,
+  numberDrawWholeSize,
+  prefersWholeNumbers,
   scalarDrawGrid,
   selectionSizeRange,
 } from './valueSpace.ts';
 
 /**
- * One connected web of cross-variable rules, ready for complete search: every
- * group's finite domain, and the comparator and `differentFrom` constraints
- * between them. Exhausting these domains without a solution is a proof that no
- * assignment satisfies the component.
+ * One connected web of cross-variable rules, ready for complete search: the
+ * finite values to search for each group (`domains`, and `completeDomains`
+ * where those leave values out), and the comparator and `differentFrom`
+ * constraints between them. A search by `solveComponent` that finds no
+ * solution is a proof that no assignment satisfies the component. A search of
+ * `domains` alone is such a proof only where `partial` is false.
  */
 export type TractableComponent = {
   /** Group representative ids, in generation order. */
   groups: string[];
-  /** Every value the generator can produce for each group, in a fixed order. */
+  /**
+   * The values searched first for each group, in a fixed order: every value
+   * the generator can produce, except for a number that prefers whole
+   * numbers, whose whole values alone are searched first.
+   */
   domains: Map<string, VariableValue[]>;
+  /**
+   * Whether `domains` leaves out values the generator can produce: the
+   * decimals of a number that prefers whole numbers. A search that finds no
+   * answer among those values then proves nothing on its own
+   * (`solveComponent`).
+   */
+  partial: boolean;
+  /**
+   * Every value the generator can produce for each group, where `domains`
+   * leaves some out and all of them are few enough to search.
+   */
+  completeDomains?: Map<string, VariableValue[]>;
   comparators: {
     lower: string;
     upper: string;
@@ -171,6 +192,31 @@ function gridValues(
   );
 }
 
+/**
+ * How a number group's values are drawn (`numberDraw`), or undefined for any
+ * other group and for a number whose range the rules leave open.
+ */
+function numberDrawOf(variable: ConstrainedVariable): NumberDraw | undefined {
+  const { entry, constraints } = variable;
+  const { minValue, maxValue } = constraints;
+  if (entry.type !== 'number') return undefined;
+  if (minValue === undefined || maxValue === undefined) return undefined;
+  return numberDraw(minValue, maxValue, prefersWholeNumbers(entry));
+}
+
+/**
+ * Whether the domain searched for a group leaves out values that the
+ * generator can produce: the decimals of a number that prefers whole numbers,
+ * where its range has whole values to search and others besides.
+ */
+function searchedInPart(variable: ConstrainedVariable): boolean {
+  const draw = numberDrawOf(variable);
+  return (
+    draw?.whole !== undefined &&
+    numberDrawWholeSize(draw) < numberDrawSize(draw)
+  );
+}
+
 /** A domain's value count, and how many elements those values hold in total. */
 type DomainSize = { count: number; elements: number };
 
@@ -186,6 +232,7 @@ type DomainSize = { count: number; elements: number };
 function domainSize(
   variable: ConstrainedVariable,
   cap: number,
+  complete: boolean,
 ): DomainSize | undefined {
   const { entry, constraints } = variable;
 
@@ -203,10 +250,15 @@ function domainSize(
 
     case 'number': {
       const { minValue, maxValue } = constraints;
-      if (minValue === undefined || maxValue === undefined) return undefined;
-      if (maxValue < minValue) return flat(0);
-      // Counted as it is drawn — the same fork `valueSpaceSize` takes.
-      return flat(numberDrawSize(numberDraw(minValue, maxValue)));
+      const draw = numberDrawOf(variable);
+      if (draw === undefined || minValue === undefined) return undefined;
+      if (maxValue !== undefined && maxValue < minValue) return flat(0);
+      // Counted as `enumerateDomain` lists it.
+      return flat(
+        draw.whole === undefined || complete
+          ? numberDrawSize(draw)
+          : numberDrawWholeSize(draw),
+      );
     }
 
     case 'scalar':
@@ -246,23 +298,30 @@ function domainSize(
 }
 
 /**
- * Every value the generator can produce for this group, or undefined where the
- * set is unbounded, larger than `cap`, or deliberately left to the greedy path.
+ * The values to search for this group: with `complete`, every value the
+ * generator can produce; otherwise the same, except that a number that
+ * prefers whole numbers gives its whole values alone. Undefined where the set
+ * is unbounded, larger than `cap`, or deliberately left to the greedy path.
  *
- * A number is enumerated the way it is drawn, which is one way or the other and
- * never both: whole values between whole bounds, and the decimal grid a scalar
- * is drawn on otherwise (`numberDraw`). Both come from the descriptors the
- * draw and `valueSpaceSize` read, so a component mixing an integer-bounded
- * variable with a fractional one enumerates each by its own draw's values.
+ * A number is enumerated on the decimal grid a scalar is drawn on
+ * (`numberDraw`), from the descriptors the draw and `valueSpaceSize` read. One
+ * that prefers whole numbers is enumerated first by its whole values alone,
+ * which are the values its draw gives first: the search then finds an answer
+ * of whole numbers wherever there is one. A component that it cannot answer
+ * that way is searched again over every value, decimals included
+ * (`TractableComponent['completeDomains']`, searched by `solveComponent`).
+ * Only where those values are too many to search is the component left to the
+ * greedy draw, which reaches the decimals.
  *
  * That fractional half was declined here for a while, on the reasoning that
  * declining only ever sends a component to the greedy path while admitting one
  * puts a fresh `unsat` proof behind it. What made admitting it safe is that the
  * proof is now taken over exactly the values the greedy path can reach: the
  * numeric search compares the domain values themselves, so a component it
- * exhausts is one whose whole drawable space was covered — and a `[0.001,
- * 0.009]` chain it refuses is one whose two reachable ends the draw would have
- * clamped into breaking the comparison rather than satisfying it.
+ * exhausts is one whose whole drawable space was covered — and a chain it
+ * refuses on a range too narrow for the chain's values, such as `[0, 0.01]`,
+ * is one that the draw would have clamped into breaking the comparison rather
+ * than satisfying it.
  *
  * A comparison between dates at different resolutions is still left to the
  * greedy path, for a reason of its own: this search compares date domains as
@@ -271,6 +330,7 @@ function domainSize(
 function enumerateDomain(
   variable: ConstrainedVariable,
   cap: number,
+  complete: boolean,
 ): VariableValue[] | undefined {
   const { entry, constraints } = variable;
 
@@ -286,13 +346,15 @@ function enumerateDomain(
 
     case 'number': {
       const { minValue, maxValue } = constraints;
-      if (minValue === undefined || maxValue === undefined) return undefined;
-      if (maxValue < minValue) return [];
-      const draw = numberDraw(minValue, maxValue);
+      const draw = numberDrawOf(variable);
+      if (draw === undefined || minValue === undefined) return undefined;
+      if (maxValue !== undefined && maxValue < minValue) return [];
       // A grid is capped through the same helper the scalar domain is.
-      if (draw.kind === 'grid') return gridValues(draw.grid, cap);
-      if (draw.max - draw.min + 1 > cap) return undefined;
-      return integerRange(draw.min, draw.max);
+      if (draw.whole === undefined || complete) {
+        return gridValues(draw.grid, cap);
+      }
+      if (numberDrawWholeSize(draw) > cap) return undefined;
+      return integerRange(draw.whole.min, draw.whole.max);
     }
 
     case 'scalar':
@@ -419,6 +481,47 @@ export function solvableComponents(
   });
 }
 
+/**
+ * The domains of `members`, or undefined where any is unbounded or they are
+ * too many to search together. `complete` lists every value the generator
+ * can produce; otherwise a number that prefers whole numbers lists its whole
+ * values alone (`enumerateDomain`).
+ */
+function domainsOf(
+  members: readonly string[],
+  groups: Map<string, ConstrainedVariable>,
+  complete: boolean,
+): Map<string, VariableValue[]> | undefined {
+  // Sizes are judged before anything is materialised: an oversized component
+  // must cost a closed-form count per entity, not a mountain of discarded
+  // arrays. The element total is bounded alongside the product, because a
+  // combination-heavy categorical can hold a modest number of wide subsets
+  // whose materialisation and per-solve scans are what actually cost.
+  let product = 1;
+  let elements = 0;
+  for (const group of members) {
+    const variable = groups.get(group);
+    if (variable === undefined) return undefined;
+    const size = domainSize(variable, MAX_DOMAIN_PRODUCT, complete);
+    if (size === undefined) return undefined;
+    product *= Math.max(1, size.count);
+    elements += size.elements;
+    if (product > MAX_DOMAIN_PRODUCT || elements > MAX_DOMAIN_ELEMENTS) {
+      return undefined;
+    }
+  }
+
+  const domains = new Map<string, VariableValue[]>();
+  for (const group of members) {
+    const variable = groups.get(group);
+    if (variable === undefined) return undefined;
+    const domain = enumerateDomain(variable, MAX_DOMAIN_PRODUCT, complete);
+    if (domain === undefined) return undefined;
+    domains.set(group, domain);
+  }
+  return domains;
+}
+
 function tractableOf(
   piece: ComponentPieces,
   groups: Map<string, ConstrainedVariable>,
@@ -446,37 +549,21 @@ function tractableOf(
     comparators.push({ ...edge, span });
   }
 
-  // Sizes are judged before anything is materialised: an oversized component
-  // must cost a closed-form count per entity, not a mountain of discarded
-  // arrays. The element total is bounded alongside the product, because a
-  // combination-heavy categorical can hold a modest number of wide subsets
-  // whose materialisation and per-solve scans are what actually cost.
-  let product = 1;
-  let elements = 0;
-  for (const group of piece.groups) {
+  const domains = domainsOf(piece.groups, groups, false);
+  if (domains === undefined) return undefined;
+  const partial = piece.groups.some((group) => {
     const variable = groups.get(group);
-    if (variable === undefined) return undefined;
-    const size = domainSize(variable, MAX_DOMAIN_PRODUCT);
-    if (size === undefined) return undefined;
-    product *= Math.max(1, size.count);
-    elements += size.elements;
-    if (product > MAX_DOMAIN_PRODUCT || elements > MAX_DOMAIN_ELEMENTS) {
-      return undefined;
-    }
-  }
-
-  const domains = new Map<string, VariableValue[]>();
-  for (const group of piece.groups) {
-    const variable = groups.get(group);
-    if (variable === undefined) return undefined;
-    const domain = enumerateDomain(variable, MAX_DOMAIN_PRODUCT);
-    if (domain === undefined) return undefined;
-    domains.set(group, domain);
-  }
+    return variable !== undefined && searchedInPart(variable);
+  });
+  const completeDomains = partial
+    ? domainsOf(piece.groups, groups, true)
+    : undefined;
 
   return {
     groups: piece.groups,
     domains,
+    partial,
+    ...(completeDomains === undefined ? {} : { completeDomains }),
     comparators,
     different: piece.different,
   };
@@ -547,12 +634,28 @@ class SearchBudgetExhausted extends Error {}
  * Complete backtracking search over one component: arc-consistency
  * preprocessing, then minimum-remaining-values selection with forward
  * checking. "unsat" is a proof — the whole space was covered; "unknown" means
- * only that the node budget ran out first, and must be treated like an
+ * only that the node budget ran out first, or that the values left out of the
+ * domains searched first were too many to search
+ * (`TractableComponent['completeDomains']`), and must be treated like an
  * oversized component, never like a refusal.
  */
 export function solveComponent(
   component: TractableComponent,
   options: SolveOptions = {},
+): SolveVerdict {
+  const verdict = searchComponent(component, options);
+  if (verdict.kind !== 'unsat' || !component.partial) return verdict;
+  // No answer of whole numbers: the decimals are searched too, where they are
+  // few enough, and otherwise nothing is proved.
+  const { completeDomains } = component;
+  return completeDomains === undefined
+    ? { kind: 'unknown' }
+    : searchComponent({ ...component, domains: completeDomains }, options);
+}
+
+function searchComponent(
+  component: TractableComponent,
+  options: SolveOptions,
 ): SolveVerdict {
   const active = component.groups.filter(
     (group) => !options.exclude?.has(group),

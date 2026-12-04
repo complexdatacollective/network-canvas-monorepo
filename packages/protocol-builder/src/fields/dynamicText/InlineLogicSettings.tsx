@@ -18,6 +18,7 @@ import { Popover } from '@codaco/fresco-ui/Popover';
 import type { ConditionDraft } from '../../localization/conditionText.ts';
 import { inlineLogicMetaOf } from '../../localization/messageDocument.ts';
 import { FORM_DOCUMENT_POPUP } from '../../sections/form-document/formDocumentEnvironment.ts';
+import { type TakeOut, takeOutNow, takeOutOnClose } from '../takeOutOnClose.ts';
 import { AttributeMenu } from './AttributeMenu.tsx';
 import { useDynamicTextEnvironment } from './editorEnvironment.ts';
 import {
@@ -251,24 +252,40 @@ export function InlineLogicPopover({
 }: Readonly<{
   handle: RichTextVersionsHandle;
   open: boolean;
-  onOpenChange: (open: boolean) => void;
+  /**
+   * Told as the popover opens or closes; as it closes, how what the close
+   * takes out of the text is taken out (`takeOutOnClose`).
+   */
+  onOpenChange: (
+    open: boolean,
+    closing: Readonly<{ takeOut: TakeOut }>,
+  ) => void;
   /** Whether the logic was put in as the popover opened. */
   justPutIn?: boolean;
 }>) {
   const intl = useAppIntl();
   // Set while the settings ask a question over themselves.
   const asking = useRef(false);
+  // In the popup, to tell where the keyboard went as it closes.
+  const settingsRef = useRef<HTMLSpanElement>(null);
   const exists = handle.attributes() !== undefined;
   const title = intl.formatMessage(messages.title);
   return (
     <Popover
       open={open && exists}
-      onOpenChange={(next) => {
+      onOpenChange={(next, details) => {
         if (!next && asking.current) return;
-        onOpenChange(next);
+        onOpenChange(next, {
+          takeOut: takeOutOnClose(
+            details.reason,
+            details.event,
+            settingsRef.current?.closest('[role="dialog"]') ?? null,
+          ),
+        });
       }}
     >
       <PillPopoverContent anchor={handle.element()} aria-label={title}>
+        <span ref={settingsRef} hidden />
         <PillPopoverHeading>
           <div className="flex items-center gap-2">
             <LogicIcon className="text-info size-5 shrink-0" />
@@ -280,7 +297,7 @@ export function InlineLogicPopover({
           onAsking={(next) => {
             asking.current = next;
           }}
-          onClose={() => onOpenChange(false)}
+          onClose={() => onOpenChange(false, { takeOut: takeOutNow })}
           justPutIn={justPutIn}
         />
       </PillPopoverContent>

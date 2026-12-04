@@ -49,7 +49,11 @@ export type FieldBlockHandle = Readonly<{
       Readonly<{ fieldId: string; variable: string; component: string }>
     >,
   ) => void;
-  remove: () => void;
+  /**
+   * Removes the block, with the keyboard back in the text unless `focus` is
+   * false.
+   */
+  remove: (options?: Readonly<{ focus?: boolean }>) => void;
   /** Selects the block, as a click on it does. */
   select: () => void;
   /**

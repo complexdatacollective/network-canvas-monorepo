@@ -364,12 +364,15 @@ describe('the person form', () => {
     }
   });
 
-  // The value the validators accepted is the value stored.
+  // The value the validators accepted is the value stored, spaces and all.
+  // The unique name differs from mum's by more than the spaces at either
+  // end: a text answer that differs only by those is the same answer, and
+  // `unique` refuses it.
   it.each([
     {
       rule: 'unique',
       validation: { unique: true },
-      typed: ' Julie ',
+      typed: ' Julia ',
     },
     {
       rule: 'a minimum length',

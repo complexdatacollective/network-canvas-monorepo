@@ -555,9 +555,7 @@ export function useSetVariableComponent(
           }
         },
         undefined,
-        chosenBy === 'default'
-          ? [defaultControlFill(variableId, held, component)]
-          : undefined,
+        chosenBy === 'default' ? [defaultControlFill(variableId)] : undefined,
       );
 
       if (outcome.status === 'applied') return { status: 'written' };
@@ -571,37 +569,14 @@ export function useSetVariableComponent(
 }
 
 /**
- * The default control that the editor writes for `variableId` (`held`, as
- * the editor reads it), as a fill (`SectionFill`), with what only means
- * something with that control: its settings, and the two answers that a
- * Boolean Choice shows. A control that a collaborator gives the attribute
- * before the stage is saved stands with its own settings and answers, which
- * the ones written for the default would not fit. A categorical or ordinal
- * attribute's options are the attribute's, whatever its control, and stay
- * the researcher's.
+ * The default control that the editor writes for `variableId`, as a fill
+ * (`SectionFill`). A control that a collaborator gives the attribute before
+ * the stage is saved stands, with its own settings and answers, which the
+ * ones written for the default would not fit.
  */
-export const defaultControlFill = (
-  variableId: string,
-  held: unknown,
-  component: string,
-): SectionFill => {
-  const type =
-    typeof held === 'object' && held !== null
-      ? Reflect.get(held, 'type')
-      : undefined;
-  const variable = ['variables', variableId];
-  return {
-    path: [...variable, 'component'],
-    along: [
-      ...(parameterShapeFor(type, component) === null
-        ? []
-        : [[...variable, 'parameters']]),
-      ...(optionsShapeFor(type, component) === 'boolean'
-        ? [[...variable, 'options']]
-        : []),
-    ],
-  };
-};
+export const defaultControlFill = (variableId: string): SectionFill => ({
+  path: ['variables', variableId, 'component'],
+});
 
 export type SetVariableOptions = (
   /**

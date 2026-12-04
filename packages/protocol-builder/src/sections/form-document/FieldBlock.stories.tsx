@@ -5,6 +5,10 @@ import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPa
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
 
 import { alterFormStageEditor } from '../../editors/alter-form/AlterFormStageEditor.ts';
+import {
+  hostBarsStyle,
+  SETTINGS_MARGIN,
+} from '../../fields/assetBlocks/settingsPlacement.ts';
 import StageEditor from '../../StageEditor.tsx';
 import {
   fixtureVariableId,
@@ -398,6 +402,107 @@ export const PutInUnderABanner: Story = {
     await expect(stripScrolled).toBe(true);
     await expect(banner.scrollLeft).toBeGreaterThan(0);
     await expect(misplaced).toBe(0);
+  },
+};
+
+/** How tall the bar over the bottom of the page is in `PutInAboveABar`. */
+const BOTTOM_BAR_HEIGHT = 76;
+
+/** Whether `row` is drawn whole, inside every box in `list` that clips it. */
+const drawnWhole = (row: Element, list: Element) => {
+  const box = row.getBoundingClientRect();
+  for (
+    let around = row.parentElement;
+    around !== null && around !== list.parentElement;
+    around = around.parentElement
+  ) {
+    if (getComputedStyle(around).overflowY === 'visible') continue;
+    const clip = around.getBoundingClientRect();
+    if (box.top < clip.top - 1 || box.bottom > clip.bottom + 1) return false;
+  }
+  return box.height > 0;
+};
+
+/**
+ * As `PutInNearTheEnd`, in a short page with a bar of the host's over its
+ * bottom (as Architect's action bar is), where the room under a field shown
+ * in the middle of the page is too small for its list of attributes. Once
+ * the field is shown, the page scrolls on so that the list fits under it,
+ * as far as the field's top stays in sight: its attributes can be seen, and
+ * the list still never covers the field.
+ */
+export const PutInAboveABar: Story = {
+  decorators: [
+    (Story) => (
+      <div
+        className="relative overflow-y-auto"
+        style={{
+          height: 640,
+          ...hostBarsStyle({ top: '0px', bottom: `${BOTTOM_BAR_HEIGHT}px` }),
+        }}
+      >
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const page = within(canvasElement.ownerDocument.body);
+    const editor = await formEditor(canvasElement);
+    const lines = editor.querySelectorAll<HTMLElement>(':scope > p');
+    const target = lines[lines.length - 12];
+    if (target === undefined) throw new Error('No paragraph');
+    await userEvent.click(target);
+    const range = target.ownerDocument.createRange();
+    range.selectNodeContents(target);
+    range.collapse(false);
+    const selection = target.ownerDocument.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    await userEvent.keyboard('!');
+    await waitFor(() => expect(target.textContent?.endsWith('!')).toBe(true));
+    const scroller = scrollerOf(editor);
+    scroller.scrollToTop();
+
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'Field' }),
+    );
+    const list = await page.findByRole('dialog', {
+      name: 'Attribute of the new field',
+    });
+    const block = fieldBlock(
+      editor,
+      list.getAttribute('data-field-insert-picker') ?? '',
+    );
+    const room = scroller.bottom - BOTTOM_BAR_HEIGHT;
+
+    let lastTop: number | undefined;
+    await waitFor(
+      () => {
+        const now = scroller.top();
+        const still = lastTop === now;
+        lastTop = now;
+        expect(still).toBe(true);
+        const box = block.getBoundingClientRect();
+        const drawn = list.getBoundingClientRect();
+        // Under the field, never over it, and clear of the bar.
+        expect(drawn.top).toBeGreaterThan(box.bottom);
+        expect(drawn.bottom).toBeLessThanOrEqual(room);
+        // The whole field is still in sight.
+        expect(box.top).toBeGreaterThanOrEqual(0);
+        // Its attributes are drawn, and not only its search box: all of
+        // them, or as many as fit with the field moved up to the top of the
+        // page (`SETTINGS_MARGIN` in from it).
+        const options = within(list).getAllByRole('option');
+        const shown = options.filter((option) => drawnWhole(option, list));
+        expect(shown.length).toBeGreaterThanOrEqual(2);
+        expect(
+          shown.length === options.length ||
+            Math.abs(box.top - SETTINGS_MARGIN) <= 1,
+        ).toBe(true);
+      },
+      { timeout: 5000 },
+    );
   },
 };
 

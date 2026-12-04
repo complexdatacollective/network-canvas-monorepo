@@ -30,6 +30,7 @@ import {
   useSettingsPlacement,
 } from './assetBlocks/settingsPlacement.ts';
 import { KEPT_ON_ITS_SIDE } from './popupCollisions.ts';
+import { type TakeOut, takeOutOnClose } from './takeOutOnClose.ts';
 
 // The direction text runs in where an element sits: what the nearest `dir`
 // says, or what the browser worked out where that says `auto`.
@@ -133,7 +134,15 @@ type BlockSettingsPopoverProps = Readonly<{
    */
   name: string;
   open: boolean;
-  onOpenChange: (open: boolean) => void;
+  /**
+   * Told as the settings open or close. As they close, `takeOut` takes out
+   * of the text what the close takes out (`takeOutOnClose`): once the press
+   * that closed them has landed, and with the keyboard left where it went.
+   */
+  onOpenChange: (
+    open: boolean,
+    closing: Readonly<{ takeOut: TakeOut }>,
+  ) => void;
   /** Selects the block: pressing its settings button does, as it opens them. */
   select: () => void;
   /**
@@ -254,7 +263,13 @@ export function BlockSettingsPopover({
           return;
         }
         if (next) select();
-        onOpenChange(next);
+        onOpenChange(next, {
+          takeOut: takeOutOnClose(
+            details.reason,
+            details.event,
+            panel?.closest('[role="dialog"]') ?? panel,
+          ),
+        });
       }}
     >
       <PopoverTrigger

@@ -638,22 +638,53 @@ const physicalSide = (
 };
 
 /**
+ * The size that the popover limits a popup to (Base UI's `--available-width`
+ * and `--available-height`): the room on the side of what it stands against
+ * that it is drawn on now, which the popup's surface takes as its greatest
+ * size.
+ */
+const AVAILABLE_SIZE = ['--available-width', '--available-height'] as const;
+
+/**
+ * How wide and how tall `popup` (the element of a popover's popup, with
+ * `role="dialog"`) is drawn by itself, with all of what it contains in sight:
+ * measured free of the room that the popover gives it on the side it is
+ * drawn on now (`AVAILABLE_SIZE`), and back in that room before anything is
+ * drawn. Drawn on a side with no room, a popup is squeezed to the room
+ * there, and that size, taken as its own, would fit a strip far too small
+ * for it, where it would stay squeezed. Whatever scrolls inside the popup
+ * may set no greater height of its own.
+ */
+export const popupOwnSize = (
+  popup: HTMLElement,
+): Readonly<{ wide: number; tall: number }> => {
+  const { style } = popup;
+  const limits = AVAILABLE_SIZE.map((name) => style.getPropertyValue(name));
+  const width = style.width;
+  for (const name of AVAILABLE_SIZE) style.setProperty(name, 'none');
+  style.width = 'max-content';
+  const size = { wide: popup.offsetWidth, tall: popup.offsetHeight };
+  for (const [at, name] of AVAILABLE_SIZE.entries()) {
+    const limit = limits[at] ?? '';
+    if (limit === '') style.removeProperty(name);
+    else style.setProperty(name, limit);
+  }
+  style.width = width;
+  return size;
+};
+
+/**
  * How wide and how tall the popup `panel` is drawn in would be with the whole
- * of what `panel` holds in sight: the popup as it is, with the part of
- * `panel` it shows given back as all of it. Whatever the popup draws around
- * `panel`, a border among it, is counted as it is drawn.
+ * of what `panel` holds in sight, at the size the popup takes by itself
+ * (`popupOwnSize`).
  */
 const popupSizeAround = (
   panel: HTMLElement,
 ): Readonly<{ wide: number; tall: number }> => {
   const popup = panel.closest('[role="dialog"]');
-  if (!(popup instanceof HTMLElement)) {
-    return { wide: panel.offsetWidth, tall: panel.scrollHeight };
-  }
-  return {
-    wide: popup.offsetWidth,
-    tall: panel.scrollHeight + popup.offsetHeight - panel.clientHeight,
-  };
+  return popup instanceof HTMLElement
+    ? popupOwnSize(popup)
+    : { wide: panel.offsetWidth, tall: panel.scrollHeight };
 };
 
 /** What `useSettingsPlacement` places the settings of a block from. */
@@ -729,6 +760,10 @@ export function useSettingsPlacement({
       const roomShown = roomOverThePage(scroller, probeRef.current);
       const at = button.getBoundingClientRect();
       const size = popupSizeAround(panel);
+      // Not drawn yet (the popover lays the popup out after it mounts): a
+      // popup of no size fits anywhere, and would be placed on a side too
+      // small for it. It is placed once it is drawn, as its size changes.
+      if (size.wide === 0 && size.tall === 0) return;
       const keptOut = latestKeepOut.current?.(button) ?? [];
       const { side, offset, room, scrolls } =
         moved || standing === undefined

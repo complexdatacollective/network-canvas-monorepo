@@ -81,7 +81,7 @@ export function generateAttributesForEntity(
   ref: EntityScopeRef,
   index: number,
   options?: {
-    existing?: Record<string, VariableValue>;
+    existing?: Readonly<Record<string, VariableValue>>;
     only?: Set<string>;
   },
 ): Record<string, VariableValue> {

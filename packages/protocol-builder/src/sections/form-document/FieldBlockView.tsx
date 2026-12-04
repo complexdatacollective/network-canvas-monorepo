@@ -117,7 +117,7 @@ function useFieldBlock(
     () =>
       registerBlock(fieldId, {
         update: (changes) => latest().update(changes),
-        remove: () => latest().remove(),
+        remove: (options) => latest().remove(options),
         select: () => latest().select(),
         // A field whose input control was chosen has something to keep.
         isEmpty: () => latest().empty && latest().component === '',
@@ -324,6 +324,12 @@ function FieldControlPreview({
  * settings, or in a dialog opened from them, is not inside the box, although
  * React passes it through the block, and selecting the field then would take
  * focus from the dialog to the form behind it.
+ *
+ * Where the button was pressed and where it was released decide, and not the
+ * element that the click is sent to. A browser sends a click whose press and
+ * release land on different elements to the element that contains both: a
+ * drag that selects the question and ends on the box's padding sends its
+ * click to the box, and the text that it selected is kept.
  */
 function useBlockBoxClick(
   element: () => HTMLElement | null,
@@ -333,17 +339,39 @@ function useBlockBoxClick(
   useEffect(() => {
     const box = latest().element();
     if (box === null) return undefined;
+    let pressedOn: EventTarget | null = null;
+    let releasedOn: EventTarget | null = null;
+    const press = (event: globalThis.MouseEvent) => {
+      pressedOn = event.target;
+      releasedOn = null;
+    };
+    const release = (event: globalThis.MouseEvent) => {
+      releasedOn = event.target;
+    };
     const listener = (event: globalThis.MouseEvent) => {
-      const { target } = event;
+      const ends = [pressedOn ?? event.target, releasedOn ?? event.target];
+      pressedOn = null;
+      releasedOn = null;
       if (
-        target instanceof Element &&
-        target.closest('[data-field-text], button, a, input') === null
+        ends.every(
+          (end) =>
+            end instanceof Element &&
+            end.closest('[data-field-text], button, a, input') === null,
+        )
       ) {
         latest().onClick();
       }
     };
+    // Heard as they go down to their targets, so a view that stops them
+    // there cannot hide them.
+    box.addEventListener('mousedown', press, true);
+    box.addEventListener('mouseup', release, true);
     box.addEventListener('click', listener);
-    return () => box.removeEventListener('click', listener);
+    return () => {
+      box.removeEventListener('mousedown', press, true);
+      box.removeEventListener('mouseup', release, true);
+      box.removeEventListener('click', listener);
+    };
   }, [latest]);
 }
 
@@ -522,7 +550,7 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
                 onOpenChange={changeSettingsOpen}
               />
             )}
-            <BlockDeleteButton name="Delete field" onClick={remove} />
+            <BlockDeleteButton name="Delete field" onClick={() => remove()} />
           </div>
         )}
       </div>

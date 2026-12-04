@@ -503,9 +503,16 @@ export function useField(config: UseFieldConfig): UseFieldResult {
     registerField,
   ]);
 
+  // An email address has no spaces at either end. The ones that a paste or a
+  // keyboard suggestion adds around an address are left out of the answer of
+  // every field with the rule, as an email input (`type="email"`) leaves them
+  // out, so that the rule judges the answer that is stored.
+  const storesAnAddress = validationProps.email === true;
   const handleChange = useCallback(
     (value: FieldValue) => {
-      setResolvedFieldValue(value);
+      setResolvedFieldValue(
+        storesAnAddress && typeof value === 'string' ? value.trim() : value,
+      );
 
       // If validateOnChange is enabled, use debounced validation
       // Otherwise, only validate after the field has been blurred once
@@ -519,6 +526,7 @@ export function useField(config: UseFieldConfig): UseFieldResult {
     [
       config.validateOnChange,
       setResolvedFieldValue,
+      storesAnAddress,
       fieldState?.meta.isBlurred,
       validateResolvedField,
       debouncedValidate,

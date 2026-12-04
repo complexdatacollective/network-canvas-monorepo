@@ -95,6 +95,28 @@ describe('the validation rules in the protocol reference', () => {
     expect(text).toContain('"regex", "hint": {…}, "errorMessage": {…}');
     expect(text).toContain('maxLength must then be at least 6');
   });
+
+  // validation.ts compiles every pattern with `TEXT_PATTERN_FLAGS` ('u'), and
+  // `PatternRuleSchema` refuses a `regex` that does not compile with it.
+  it('says that a text pattern is read in Unicode mode, with advice that holds there', () => {
+    const text = rowOf('text');
+    expect(text).toContain('Unicode mode (the u flag)');
+    // The expressions that the reference calls invalid are refused in
+    // Unicode mode, and the one that it suggests in their place is not.
+    const compiles = (source: string) => {
+      try {
+        return new RegExp(source, 'u') instanceof RegExp;
+      } catch {
+        return false;
+      }
+    };
+    for (const invalid of ['\\-', '[\\w-.]']) {
+      expect(text).toContain(invalid);
+      expect(compiles(invalid)).toBe(false);
+    }
+    expect(text).toContain('[\\w.-]');
+    expect(compiles('[\\w.-]')).toBe(true);
+  });
 });
 
 describe('the review message', () => {

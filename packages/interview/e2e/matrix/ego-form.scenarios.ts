@@ -802,8 +802,8 @@ export const egoFormScenarios: InterfaceScenarios = {
             .locator('[id$="-hint"]'),
         ).toContainText('Two capital letters, then three digits.');
 
-        // Lower case: the expression is compiled without flags, so it is
-        // case sensitive.
+        // Lower case: the expression is compiled without the 'i' flag, so
+        // it is case sensitive.
         await codeField.fill('ab123');
         await interview.nextButton.click();
         await expect(codeError).toHaveText(

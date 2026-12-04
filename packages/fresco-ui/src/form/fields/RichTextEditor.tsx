@@ -6,8 +6,10 @@ import {
   type Command,
   type Editor,
   Extension,
+  findParentNode,
   getSchema,
   InputRule,
+  isList,
   Node as TiptapNode,
 } from '@tiptap/core';
 import { BulletList } from '@tiptap/extension-bullet-list';
@@ -56,6 +58,7 @@ import {
 } from 'lucide-react';
 import {
   Fragment as ReactFragment,
+  type MouseEvent as ReactMouseEvent,
   type Ref,
   useCallback,
   useEffect,
@@ -164,7 +167,11 @@ import {
   refreshInlineValueDataIn,
   type RichTextInlineValues,
 } from './richText/inlineValueNode';
-import { recordInsertion } from './richText/insertionTakeBack';
+import {
+  elementRemovedSince,
+  recordInsertion,
+  removalMark,
+} from './richText/insertionTakeBack';
 import {
   INSERT_TRIGGER,
   type RichTextCommands,
@@ -779,6 +786,41 @@ const ReadSelectionBeforeKeys = Extension.create({
   },
 });
 
+/**
+ * The command that puts a rule in at the caret, where a block can stand
+ * there (see `placeBlocks`), with the caret on the line after it: the
+ * toolbar's button and `setHorizontalRule` alike. `placed` is told where the
+ * rule went, which the toolbar scrolls to the middle of the page.
+ */
+const ruleInsertion = (placed?: (position: number) => void): Command =>
+  insertBlockCommand(
+    (schema) => schema.nodes[HorizontalRule.name]?.create() ?? null,
+    'after',
+    placed === undefined ? undefined : (_tr, position) => placed(position),
+  );
+
+/**
+ * Where the list that a list button has just made, from the lines that were
+ * selected, starts: the list itself, where each of its items is one of
+ * those lines, or else (where they joined a list next to them) the first
+ * item they made.
+ */
+const madeListAt = (editor: Editor): number | undefined => {
+  const { selection } = editor.state;
+  const list = findParentNode((node) =>
+    isList(node.type.name, editor.extensionManager.extensions),
+  )(selection);
+  if (list === undefined) return undefined;
+  const { $from, $to } = selection;
+  if ($from.depth <= list.depth) return list.pos;
+  const whole =
+    $to.depth > list.depth &&
+    $to.start(list.depth) === list.start &&
+    $from.index(list.depth) === 0 &&
+    $to.index(list.depth) === list.node.childCount - 1;
+  return whole ? list.pos : $from.before(list.depth + 1);
+};
+
 function createCustomExtensions({
   headingLevels,
   enclosingHeadingDepth,
@@ -1063,11 +1105,7 @@ function createCustomExtensions({
         addCommands() {
           return {
             ...this.parent?.(),
-            setHorizontalRule: () =>
-              insertBlockCommand(
-                (schema) => schema.nodes[this.name]?.create() ?? null,
-                'after',
-              ),
+            setHorizontalRule: () => ruleInsertion(),
           };
         },
         // The line holding only `---` becomes the rule, where the rule can
@@ -2702,6 +2740,11 @@ export default function RichTextEditorField({
     returnFocus: () => drawnCommands.current?.returnFocus() ?? true,
   }));
   useImperativeHandle(commandsRef, () => commands, [commands]);
+  // What the removal of an element from the text (`removalMark`) was as a
+  // press on Undo or Redo began; null between presses.
+  const historyPress = useRef<Readonly<{ mark: object | undefined }> | null>(
+    null,
+  );
 
   if (!editor) {
     return null;
@@ -2866,7 +2909,28 @@ export default function RichTextEditorField({
   const showHistory = options.history;
   // Undone or redone in the field's history, with the caret handed back to
   // the editor it was in: a version's, while that version is still there.
-  const actInHistory = (step: 'undo' | 'redo') => {
+  // A press that closes the list or settings of an element that is removed
+  // when they close (such as a field that still has no attribute) removes
+  // that element before the press reaches the button: it is taken back out
+  // as if it had never been put in (`takeBackInsertion`), or, where the text
+  // has changed since it went in, removed as an ordinary change. Either way
+  // the press has already made one change, so it does nothing more: one
+  // press, one step. Otherwise the undo would bring back the element that
+  // the same press removed.
+  const noteHistoryPress = () => {
+    historyPress.current = { mark: removalMark(editor) };
+  };
+  const actInHistory = (step: 'undo' | 'redo', event: ReactMouseEvent) => {
+    const press = historyPress.current;
+    historyPress.current = null;
+    // A click from the keyboard (detail 0) has no press to compare with.
+    if (
+      event.detail > 0 &&
+      press !== null &&
+      elementRemovedSince(editor, press.mark)
+    ) {
+      return;
+    }
     if (actOn === editor) {
       editor.chain().focus()[step]().run();
       return;
@@ -2888,7 +2952,8 @@ export default function RichTextEditorField({
           disabled={isDisabled || !historyState?.canUndo}
           lang="en"
           aria-label="Undo"
-          onClick={() => actInHistory('undo')}
+          onPointerDownCapture={noteHistoryPress}
+          onClick={(event) => actInHistory('undo', event)}
         >
           <Undo />
         </ToolbarButton>,
@@ -2897,7 +2962,8 @@ export default function RichTextEditorField({
           disabled={isDisabled || !historyState?.canRedo}
           lang="en"
           aria-label="Redo"
-          onClick={() => actInHistory('redo')}
+          onPointerDownCapture={noteHistoryPress}
+          onClick={(event) => actInHistory('redo', event)}
         >
           <Redo />
         </ToolbarButton>,
@@ -3086,10 +3152,20 @@ export default function RichTextEditorField({
         disabled={isDisabled || !available.rule}
         lang="en"
         aria-label="Thematic break"
+        // The rule itself is scrolled to the middle of the page, not the
+        // line after it that the caret moves to.
         onClick={() => {
-          if (actOn.chain().focus().setHorizontalRule().run()) {
-            revealInserted(actOn);
-          }
+          let placed: number | undefined;
+          const inserted = actOn
+            .chain()
+            .focus()
+            .command(
+              ruleInsertion((position) => {
+                placed = position;
+              }),
+            )
+            .run();
+          if (inserted) revealInserted(actOn, placed);
         }}
       >
         <Minus />
@@ -3164,20 +3240,20 @@ export default function RichTextEditorField({
           onValueChange={(values: string[]) => {
             const newValue = values[0];
             // A list made from the toolbar is scrolled to the middle of
-            // the page; one taken away is not.
+            // the page (`madeListAt`); one taken away is not.
             if (newValue === 'bullet') {
               if (
                 !editorState.isBulletList &&
                 actOn.chain().focus().toggleBulletList().run()
               ) {
-                revealInserted(actOn);
+                revealInserted(actOn, madeListAt(actOn));
               }
             } else if (newValue === 'ordered') {
               if (
                 !editorState.isOrderedList &&
                 actOn.chain().focus().toggleOrderedList().run()
               ) {
-                revealInserted(actOn);
+                revealInserted(actOn, madeListAt(actOn));
               }
             } else {
               if (editorState.isBulletList) {

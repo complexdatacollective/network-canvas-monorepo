@@ -41,7 +41,12 @@ import { fieldSpacingVariants } from '../../Field/BaseField';
 import { insertBlockCommand } from './allowedHere';
 import { BLOCK_OWN_FRAME_PROPS, useBlockHovered } from './blockFrames';
 import { INLINE_VALUE_NODE } from './inlineValueNode';
-import { recordInsertion, takeBackInsertion } from './insertionTakeBack';
+import {
+  dispatchRemoval,
+  recordInsertion,
+  type RemovalFocus,
+  takeBackInsertion,
+} from './insertionTakeBack';
 import { PLACEHOLDER_CLASSES } from './placeholderClasses';
 import { revealInserted } from './revealInserted';
 import { SECTION_GROUP } from './sectionBlocks';
@@ -123,8 +128,11 @@ export type RichTextFieldBlockViewProps = Readonly<{
   empty: boolean;
   /** Changes the block's attributes, as one undoable edit. */
   update: (changes: Partial<RichTextFieldBlockAttributes>) => void;
-  /** Removes the block, as one undoable edit. */
-  remove: () => void;
+  /**
+   * Removes the block, as one undoable edit, with the keyboard back in the
+   * text unless `focus` is false (`RemovalFocus`).
+   */
+  remove: (options?: RemovalFocus) => void;
   /** Selects the whole block, with the keyboard in the text. */
   select: () => void;
   /**
@@ -369,23 +377,29 @@ export const insertFieldBlock = (
  * the line before it, so that what is typed next never goes into the field
  * after it.
  */
-const removeFieldBlock = (editor: Editor, position: number) => {
+const removeFieldBlock = (
+  editor: Editor,
+  position: number,
+  focus: RemovalFocus,
+) => {
   const { state } = editor;
   const node = state.doc.nodeAt(position);
   if (node?.type.name !== FIELD_BLOCK_NODE) return;
-  if (isUntouched(node) && takeBackInsertion(editor, position)) return;
+  if (isUntouched(node) && takeBackInsertion(editor, position, focus)) return;
   const tr = state.tr.delete(position, position + node.nodeSize);
   const bookmark = isUntouched(node)
     ? INSERTED_FROM.getState(state)?.get(
         fieldBlockAttributesOf(node.attrs).fieldId,
       )
     : undefined;
-  tr.setSelection(
+  dispatchRemoval(
+    editor,
+    tr,
     bookmark === undefined
       ? Selection.near(tr.doc.resolve(tr.mapping.map(position)), -1)
       : bookmark.map(tr.mapping).resolve(tr.doc),
+    focus,
   );
-  editor.view.dispatch(tr.scrollIntoView());
 };
 
 function FieldBlockView({
@@ -451,11 +465,10 @@ function FieldBlockView({
           update={(changes) => {
             if (editable) updateAttributes(changes);
           }}
-          remove={() => {
+          remove={({ focus = true } = {}) => {
             const position = getPos();
             if (!editable || position === undefined) return;
-            removeFieldBlock(editor, position);
-            editor.view.focus();
+            removeFieldBlock(editor, position, { focus });
           }}
           select={() => {
             const position = getPos();

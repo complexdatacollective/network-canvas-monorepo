@@ -514,16 +514,15 @@ export function emptyGroupBounds(
  * The gap a strict comparator must leave, in the units this variable is drawn
  * in — read from the values its own draw can produce rather than from its type.
  *
- * A number between whole bounds is drawn whole, and one unit is then the
- * closest two of its values come. Any other range is drawn on the same decimal
- * grid a scalar is drawn on (`numberDraw`), and a whole
- * unit is far wider than anything that range can separate: `[0.1, 0.2]` and
- * `[0.3, 0.4]` under `>` are satisfied by every pair of values either range
- * holds, and stepping a whole unit between them empties the upper one and
- * refuses the protocol. That is why the step comes from
- * {@link decimalGridStep}, which is what the draw itself walks — including the
- * two ends of a range holding no grid multiple at all, which is all such a
- * range has.
+ * A number is drawn on the same decimal grid a scalar is drawn on
+ * (`numberDraw`): a participant can answer any number between its bounds, so a
+ * whole unit is far wider than the values need to be apart. Three attributes on
+ * [0, 1] that each must be greater than the one before are answered 0, 0.5 and
+ * 1, and stepping a whole unit between them would refuse the protocol. One
+ * that prefers whole numbers is still drawn whole wherever the narrowed range
+ * holds a whole value. The step comes from {@link decimalGridStep}, which is
+ * what the draw itself walks — including the two ends of a range holding no
+ * grid multiple at all, which is all such a range has.
  *
  * Only the types a comparison can be declared on reach this. Anything else has
  * no bound for a comparison to step and never asks.
@@ -536,8 +535,7 @@ export function comparatorGap(variable: ConstrainedVariable): number {
   if (entry.type !== 'number') return 1;
 
   const { min, max } = numberDrawBounds(constraints);
-  const draw = numberDraw(min, max);
-  return draw.kind === 'whole' ? 1 : decimalGridStep(draw.grid);
+  return decimalGridStep(numberDraw(min, max, false).grid);
 }
 
 /**

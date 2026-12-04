@@ -452,6 +452,32 @@ describe('the actions row of a field block', () => {
     return { harness, editor };
   };
 
+  it('selects the field for a click outside its question, but not for a drag that begins in the question and ends on the box', async () => {
+    const { editor } = await openTwoFields();
+    const block = blockFor(editor, AGE_FIELD);
+    const question = block.querySelector<HTMLElement>('[data-field-label]');
+    const row = block.querySelector<HTMLElement>(
+      '[data-field-block] > [contenteditable="false"]',
+    );
+    if (question === null || row === null) throw new Error('No field parts');
+    // Marked as the editor selects it, before the view draws it selected.
+    const selected = () =>
+      editor.querySelector('.ProseMirror-selectednode')?.contains(block) ===
+      true;
+
+    // A browser sends the click of a drag to the element that contains both
+    // ends: here the box, whose padding is where the drag was released.
+    fireEvent.mouseDown(question);
+    fireEvent.mouseUp(block);
+    fireEvent.click(block);
+    expect(selected()).toBe(false);
+
+    fireEvent.mouseDown(row);
+    fireEvent.mouseUp(row);
+    fireEvent.click(row);
+    expect(selected()).toBe(true);
+  });
+
   it('opens the field’s settings from the attribute’s pill', async () => {
     const { harness, editor } = await openTwoFields();
     const pill = blockFor(

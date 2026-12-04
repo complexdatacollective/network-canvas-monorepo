@@ -24,7 +24,16 @@ export type ValuePopoverProps = Readonly<{
   /** The pill that the popover opens from. */
   anchor: Element | null;
   open: boolean;
-  onOpenChange: (open: boolean) => void;
+  /**
+   * Told as the popover opens or closes. A close by Base UI (a press outside
+   * it, Escape) gives its `reason` and `event`, which say when what the close
+   * takes out of the text can be (`takeOutOnClose`); a close by the
+   * popover's own controls gives neither.
+   */
+  onOpenChange: (
+    open: boolean,
+    closing?: Readonly<{ reason: string; event: Event | undefined }>,
+  ) => void;
   /** The name that the text uses for the value (`function_<id>`, `now`…). */
   valueName: string;
   /** Takes the pill out of the text. Absent where the text cannot change. */

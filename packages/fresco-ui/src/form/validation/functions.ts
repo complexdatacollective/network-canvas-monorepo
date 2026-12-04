@@ -867,7 +867,8 @@ const unique: ValidationFunction<string> = (attribute, context, intl) => () => {
  * target may have been answered on an earlier stage and so arrive as the
  * number the network persisted, while the value being validated is still the
  * string a number field holds (see `coerceToVariableType`). Without a
- * context there is no codebook to ask, and the values compare as they are.
+ * context there is no codebook to ask, and the values compare as text
+ * answers do.
  */
 const matchesComparisonValue = (
   value: unknown,
@@ -1101,8 +1102,11 @@ const pattern: ValidationFunction<{
     invariant(hint, 'Hint must be specified for pattern validation');
 
     // Built once per schema, not per value: the expression carries no `g`
-    // flag, so `test` holds no cursor between calls.
-    const expression = new RegExp(regex);
+    // flag, so `test` holds no cursor between calls. Compiled in Unicode
+    // mode, as protocol-validation's `textPatternExpression` compiles it for
+    // every other reader of a protocol's pattern (this package cannot import
+    // it), so that `\p{L}` matches a letter rather than the text "p{L}".
+    const expression = new RegExp(regex, 'u');
 
     return z.unknown().check(
       z.superRefine((value, ctx) => {
@@ -1293,10 +1297,10 @@ const lessThanOrEqualToVariable: ValidationFunction<{
  * being empty, and a required one reported "Enter a valid email address."
  * alongside "You must answer this question before continuing.". A value that
  * is not a string is left alone rather than surfacing Zod's own type error.
- * The answer is checked as it is stored, spaces and all, as protocol
- * validation's `isEmailAddress` checks it: an email field (`type="email"`)
- * leaves out the spaces that a paste or a keyboard suggestion adds around an
- * address before the answer is stored.
+ * The answer is checked as it is stored, as protocol validation's
+ * `isEmailAddress` checks it. A field with the rule leaves out the spaces that
+ * a paste or a keyboard suggestion adds around an address before the answer
+ * is stored (`useField`), whatever its control.
  */
 const email =
   (parameter?: boolean, _context?: ValidationContext, intl?: IntlShape) =>

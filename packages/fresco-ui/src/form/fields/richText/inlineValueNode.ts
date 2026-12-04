@@ -26,7 +26,12 @@ import {
   SLOT_CONTROL_ATTRIBUTE,
   type SlottedContent,
 } from './inlineValueSlots';
-import { recordInsertion, takeBackInsertion } from './insertionTakeBack';
+import {
+  dispatchRemoval,
+  keptSelection,
+  recordInsertion,
+  takeBackInsertion,
+} from './insertionTakeBack';
 
 export type {
   InlineValueLeaving,
@@ -670,7 +675,7 @@ export const createInlineValueNode = (source: InlineValuesSource) =>
         };
 
         /** The value's data changes, as one step of the document. */
-        const dispatchData = (data: unknown) => {
+        const dispatchData = (data: unknown, keyboardElsewhere = false) => {
           const position = positionOf();
           if (position === undefined) return;
           const current = view.state.doc.nodeAt(position);
@@ -679,8 +684,13 @@ export const createInlineValueNode = (source: InlineValuesSource) =>
             ...current.attrs,
             data,
           });
-          // A leaf's markup is replaced whole: the value stays selected.
-          tr.setSelection(NodeSelection.create(tr.doc, position));
+          // A leaf's markup is replaced whole: the value stays selected,
+          // unless the keyboard has left it for somewhere else, which keeps
+          // the caret that a press there put (`keptSelection`).
+          tr.setSelection(
+            (keyboardElsewhere ? keptSelection(view, tr) : null) ??
+              NodeSelection.create(tr.doc, position),
+          );
           view.dispatch(tr);
         };
 
@@ -719,7 +729,7 @@ export const createInlineValueNode = (source: InlineValuesSource) =>
             };
             if (leaving.outcome === 'keep') return;
             if (leaving.outcome === 'revert') {
-              dispatchData(leaving.data);
+              dispatchData(leaving.data, side === 'none');
               closeHistoryNow();
               if (side !== 'none') {
                 const after = positionOf();
@@ -739,12 +749,12 @@ export const createInlineValueNode = (source: InlineValuesSource) =>
             }
             // Taken back as if never put in, so Undo does not bring it
             // back; otherwise removed as an ordinary change.
-            if (
-              !takeBackInsertion(editor, position, { focus: side !== 'none' })
-            ) {
+            const focus = side !== 'none';
+            if (!takeBackInsertion(editor, position, { focus })) {
               const at = positionOf();
               if (at !== undefined) {
-                view.dispatch(view.state.tr.delete(at, at + node.nodeSize));
+                const tr = view.state.tr.delete(at, at + node.nodeSize);
+                dispatchRemoval(editor, tr, tr.selection, { focus });
               }
             }
             announce(leaving.announcement);
@@ -1095,7 +1105,7 @@ export const createInlineValueNode = (source: InlineValuesSource) =>
 
         const handle: RichTextInlineValueHandle = {
           data: () => (destroyed ? undefined : dataOf(node)),
-          update: dispatchData,
+          update: (data) => dispatchData(data),
           closeHistory: closeHistoryNow,
           leave: () => leave('none'),
         };

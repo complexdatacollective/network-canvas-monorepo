@@ -994,7 +994,8 @@ export function createNodesForStage(
    * Settles each new node's attributes before the node is built, given the
    * values that the node was given rather than drawn, the nodes that this
    * call built before it (not yet in the network), and `draw`, which draws
-   * the variables it is given that the node does not hold yet: a name
+   * the variables it is given that the node does not hold yet, with the
+   * rules that compare them with another variable reading `answers`: a name
    * generator's form answers the fields that its logic shows
    * (`formAnswers.ts`).
    */
@@ -1002,7 +1003,10 @@ export function createNodesForStage(
     attributes: Record<string, VariableValue>,
     fixed: Readonly<Record<string, VariableValue>>,
     earlier: readonly NcNode[],
-    draw: (variables: ReadonlySet<string>) => void,
+    draw: (
+      variables: ReadonlySet<string>,
+      answers: Readonly<Record<string, VariableValue>>,
+    ) => void,
   ) => void,
 ): NcNode[] {
   const nodeType = getSubjectType(stage.subject, 'node');
@@ -1194,7 +1198,7 @@ export function createNodesForStage(
       ...definedFixed,
     };
     if (hasFixed) claimFixedValues(ctx, scope, definedFixed);
-    settleAttributes?.(attrs, definedFixed, newNodes, (variables) => {
+    settleAttributes?.(attrs, definedFixed, newNodes, (variables, answers) => {
       const only = new Set(
         variableIds.filter(
           (id) =>
@@ -1205,7 +1209,7 @@ export function createNodesForStage(
       Object.assign(
         attrs,
         generateAttributesForEntity(ctx, scope, nodeIndex, {
-          existing: attrs,
+          existing: answers,
           only,
         }),
       );
