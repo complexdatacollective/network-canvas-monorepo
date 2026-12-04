@@ -15,6 +15,7 @@ import {
   type ReviewQuota,
 } from '@codaco/protocol-review-worker/contract';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { randomUUID } from '@codaco/shared-consts';
 import {
   carryIntoOpenStage,
   openStageId,
@@ -47,6 +48,7 @@ import {
   applyOperations,
   fixFits,
   fixInEffect,
+  type StoredOperation,
   writtenHolds,
   writtenStands,
 } from '~/protocolReview/fixEngine';
@@ -65,6 +67,8 @@ import {
   recordFix,
 } from '~/protocolReview/protocolFix';
 import {
+  sendFindingFeedback,
+  sendReviewComment,
   captureReviewCompleted,
   captureReviewDecision,
   captureReviewFailed,
@@ -77,10 +81,18 @@ import {
   requestReview,
 } from '~/protocolReview/reviewClient';
 import {
+  FEEDBACK_COMMENT_MAX_LENGTH,
+  type FeedbackOutcome,
+  type FeedbackRating,
+  type FeedbackReason,
+  type FindingFeedback,
+} from '~/protocolReview/reviewFeedback';
+import {
   type FindingDecision,
   getReviewClearEpoch,
   readReviewRecord,
   type StoredFinding,
+  type StoredReview,
   type StoredReviewRecord,
   writeReviewRecord,
 } from '~/protocolReview/reviewStore';
@@ -378,6 +390,17 @@ export const getProtocolReviewSummary = createSelector(
       : null,
 );
 
+/**
+ * What the researcher last wrote about the review as a whole, whether or not
+ * it has reached the team yet; empty when nothing.
+ */
+export const getProtocolReviewComment = (state: RootState): string =>
+  selectRecord(state)?.review?.comment ?? '';
+
+/** The written feedback the relay last accepted for the review; empty when none. */
+export const getProtocolReviewCommentSent = (state: RootState): string =>
+  selectRecord(state)?.review?.feedbackSent?.comment ?? '';
+
 /** The quota at `now`: a quota whose reset has passed reads as full. */
 export const getProtocolReviewQuota = (
   state: RootState,
@@ -587,6 +610,10 @@ export type ReviewFindingView = {
   location: FindingLocation;
   /** Where the researcher would make the fix themselves (`resolveFixPlace`). */
   fixPlace: FixPlace;
+  /** Whether the researcher rated the problem useful; null until they do. */
+  rating: FeedbackRating | null;
+  /** Why it was not useful, when they said. */
+  ratingReason: FeedbackReason | null;
 };
 
 /** Whether an applied fix is still exactly as it was left: what Undo needs. */
@@ -594,6 +621,14 @@ const fixHolds = (stored: StoredFinding, protocol: CurrentProtocol) =>
   stored.decision === 'fix' &&
   !!stored.written &&
   writtenHolds(protocolAsReviewed(protocol), stored.written);
+
+const UNRATED: Pick<FindingFeedback, 'rating' | 'reason'> = {
+  rating: null,
+  reason: null,
+};
+
+/** How the researcher rated a problem; both null until they do. */
+const ratingOf = (stored: StoredFinding) => stored.rating ?? UNRATED;
 
 /**
  * Whether an applied fix is still made: exactly as it was left, or adjusted
@@ -713,6 +748,8 @@ export const getProtocolReviewFindings = createSelector(
         canRestore: status === 'dismissed',
         location,
         fixPlace: resolveFixPlace(reviewed, stored.operations, location),
+        rating: ratingOf(stored).rating,
+        ratingReason: ratingOf(stored).reason,
       };
     });
   },
@@ -737,6 +774,47 @@ export const getProtocolReviewCounts = createSelector(
     return counts;
   },
 );
+
+// ---------------------------------------------------------------------------
+// Feedback
+
+/** What became of a problem, as the feedback says it. */
+const outcomeOf = (
+  stored: StoredFinding,
+  protocol: CurrentProtocol,
+): FeedbackOutcome => {
+  if (fixStands(stored, protocol)) {
+    return stored.edited === true ? 'fixed_edited' : 'fixed';
+  }
+  // Fixed without Architect's fix standing in the protocol: the researcher
+  // made the change.
+  const status = statusOf(stored, protocol);
+  return status === 'fixed' ? 'done' : status;
+};
+
+/** How a problem was received, as the protocol and the record now show it. */
+const findingFeedback = (
+  stored: StoredFinding,
+  protocol: CurrentProtocol,
+): FindingFeedback => ({
+  outcome: outcomeOf(stored, protocol),
+  ...ratingOf(stored),
+});
+
+/**
+ * The feedback of a problem nothing has been done with, which is what counts
+ * as sent while nothing has been: there is nothing in it to send.
+ */
+const UNTOUCHED_FINDING: FindingFeedback = {
+  outcome: 'undecided',
+  rating: null,
+  reason: null,
+};
+
+const sameFindingFeedback = (
+  a: FindingFeedback,
+  b: FindingFeedback = UNTOUCHED_FINDING,
+) => a.outcome === b.outcome && a.rating === b.rating && a.reason === b.reason;
 
 // ---------------------------------------------------------------------------
 // Thunks
@@ -814,6 +892,10 @@ export const syncProtocolReview =
       const stopped = abortInflight();
       if (stopped) countStoppedRun(dispatch, stopped);
     }
+    // Feedback waiting to go was about the protocol that was open: it goes
+    // now, while what was due is known. Anything it fails to send goes when
+    // that protocol is next opened (`feedbackSent` says it is due).
+    flushScheduledFeedback(dispatch, getState);
     dispatch(actions.reviewCleared());
     dispatch(actions.quotaUpdated(readStoredQuota()));
     dispatch(actions.providerChosen(readStoredProvider()));
@@ -824,6 +906,7 @@ export const syncProtocolReview =
       dispatch(actions.recordReplaced(record));
       // Nothing has checked this protocol's fixes in this session yet.
       void dispatch(checkFixAvailability());
+      scheduleFeedback(dispatch, getState);
     }
   };
 
@@ -842,6 +925,7 @@ export const refreshProtocolReviewRecord =
     if (!isStillActive(getState(), protocolId)) return;
     dispatch(actions.recordReplaced(record));
     void dispatch(checkFixAvailability());
+    scheduleFeedback(dispatch, getState);
   };
 
 /** Whether `protocolId` is still the protocol open in this tab. */
@@ -1149,6 +1233,8 @@ export const startReview =
         provider,
         stageIds: reviewed.stages.map((stage) => stage.id),
         findings,
+        shared: share,
+        feedbackId: randomUUID(),
       },
     });
     dispatch(actions.runFinished({ runId }));
@@ -1225,14 +1311,21 @@ export const cancelReview = (): Thunk<void> => (dispatch) => {
  */
 export const dismissReview =
   (): Thunk<Promise<boolean>> => async (dispatch, getState) => {
-    const record = selectRecord(getState());
-    if (
-      !record?.review ||
-      record.protocolId !== getActiveProtocolId(getState())
-    ) {
-      return false;
+    const active = activeReview(getState());
+    if (!active) return false;
+    // Feedback not yet sent goes now, as it stands: once the review is
+    // removed there is nothing left here to send it from.
+    const due = dueFeedback(getState());
+    const dismissed = await saveRecord(dispatch, getState, {
+      ...active.record,
+      review: null,
+    });
+    if (dismissed) {
+      cancelScheduledFeedback();
+      // Nothing is left to retry from, so a send that fails is lost.
+      if (due) void deliverFeedback(dispatch, getState, due);
     }
-    return saveRecord(dispatch, getState, { ...record, review: null });
+    return dismissed;
   };
 
 /** Clears a failed run back to idle. */
@@ -1266,14 +1359,22 @@ const refused = (reason: DecisionRefusal): DecisionResult => ({
   reason,
 });
 
+/** The active protocol's record and the review it holds, or null without one. */
+const activeReview = (state: RootState) => {
+  const record = selectRecord(state);
+  if (!record?.review || record.protocolId !== getActiveProtocolId(state)) {
+    return null;
+  }
+  return { record, review: record.review };
+};
+
 const findStored = (getState: GetState, findingId: string) => {
-  const record = selectRecord(getState());
-  const protocolId = getActiveProtocolId(getState());
-  if (!record?.review || record.protocolId !== protocolId) return null;
-  const stored = record.review.findings.find(
+  const active = activeReview(getState());
+  if (!active) return null;
+  const stored = active.review.findings.find(
     (candidate) => candidate.finding.id === findingId,
   );
-  return stored ? { record, stored } : undefined;
+  return stored ? { record: active.record, stored } : undefined;
 };
 
 /** Whether the active protocol still holds the review these edits were asked of. */
@@ -1290,23 +1391,51 @@ const holdsReview = (
   );
 };
 
-const withFinding = (
+/** `record` with the finding `findingId` of its review changed by `change`. */
+/** A fix as JSON whose spacing does not matter, to compare two by. */
+const comparableOperations = (operations: readonly StoredOperation[]) =>
+  JSON.stringify(
+    operations.map((operation) => ({
+      ...operation,
+      value:
+        operation.value === null
+          ? null
+          : (JSON.parse(operation.value) as unknown),
+    })),
+  );
+
+/** Whether two fixes write the same. */
+const sameOperations = (
+  a: readonly StoredOperation[],
+  b: readonly StoredOperation[] | null,
+) => b !== null && comparableOperations(a) === comparableOperations(b);
+
+const mapFinding = (
   record: StoredReviewRecord,
   findingId: string,
-  update: Pick<StoredFinding, 'decision' | 'inverse' | 'written'>,
+  change: (stored: StoredFinding) => StoredFinding,
 ): StoredReviewRecord => ({
   ...record,
   review: record.review
     ? {
         ...record.review,
         findings: record.review.findings.map((stored) =>
-          stored.finding.id === findingId
-            ? { ...stored, ...update, takenOut: false }
-            : stored,
+          stored.finding.id === findingId ? change(stored) : stored,
         ),
       }
     : null,
 });
+
+const withFinding = (
+  record: StoredReviewRecord,
+  findingId: string,
+  update: Pick<StoredFinding, 'decision' | 'inverse' | 'written' | 'edited'>,
+): StoredReviewRecord =>
+  mapFinding(record, findingId, (stored) => ({
+    ...stored,
+    ...update,
+    takenOut: false,
+  }));
 
 /**
  * Applies a protocol edit as ONE change in the undo history, as long as the
@@ -1382,6 +1511,7 @@ export const decideFinding =
         }),
       );
       if (!saved) return refused('not_owned');
+      scheduleFeedback(dispatch, getState);
       captureReviewDecision(decisionPayload(decision, found.stored.finding));
       // A finding back on the list needs its fix checked, whatever is on
       // screen: after a reload nothing has checked it yet.
@@ -1409,6 +1539,12 @@ export const decideFinding =
       edits,
     );
     if (operations === null) return refused('invalid');
+    // Opening a value to edit puts it in `edits` as suggested, so the fix
+    // counts as edited only when what it writes differs from the suggestion.
+    const edited = !sameOperations(
+      operations,
+      applyFixEdits(protocolAsReviewed(protocol), stored.operations, {}),
+    );
     const edit = await editProtocol(protocol, operations);
     // Another protocol opened, or this review was dismissed or replaced,
     // while the edit was worked out: nothing here is about what is open now,
@@ -1457,8 +1593,10 @@ export const decideFinding =
         decision: 'fix',
         inverse: edit.inverse,
         written: edit.written,
+        edited,
       }),
     );
+    scheduleFeedback(dispatch, getState);
     captureReviewDecision(decisionPayload('fix', stored.finding));
     return { ok: true };
   };
@@ -1528,6 +1666,277 @@ export const undoFix =
     return { ok: true };
   };
 
+/**
+ * Records whether the researcher found a problem useful, and why not when
+ * they said; null takes the rating back. It is sent to the team with the rest
+ * of the feedback, whether or not the review was shared.
+ */
+export const rateFinding =
+  (
+    findingId: string,
+    rating: FeedbackRating | null,
+    reason: FeedbackReason | null = null,
+  ): Thunk<Promise<DecisionResult>> =>
+  async (dispatch, getState) => {
+    const found = findStored(getState, findingId);
+    if (found === null) return refused('no_review');
+    if (found === undefined) return refused('not_found');
+    const saved = await saveRecord(
+      dispatch,
+      getState,
+      mapFinding(found.record, findingId, (stored) => ({
+        ...stored,
+        rating:
+          rating === null
+            ? null
+            : { rating, reason: rating === 'not_useful' ? reason : null },
+      })),
+    );
+    if (!saved) return refused('not_owned');
+    scheduleFeedback(dispatch, getState);
+    return { ok: true };
+  };
+
+/**
+ * What became of written feedback: sent, not recorded because another tab
+ * owns the protocol, or recorded but not accepted by the relay. Feedback that
+ * failed is sent again with the next send.
+ */
+export type CommentResult = 'sent' | 'refused' | 'failed';
+
+/**
+ * Records what the researcher wrote about the review as a whole, shared or
+ * not, and sends it now with the rest of the feedback. An empty comment takes
+ * the one sent before back. What is sent is worked out from the record as it
+ * is saved, so a protocol switched to while the record is written does not
+ * stop it.
+ */
+export const commentOnReview =
+  (comment: string): Thunk<Promise<CommentResult>> =>
+  async (dispatch, getState) => {
+    const active = activeReview(getState());
+    if (!active) return 'refused';
+    const recorded = comment.trim().slice(0, FEEDBACK_COMMENT_MAX_LENGTH);
+    const record = {
+      ...active.record,
+      review: { ...active.review, comment: recorded },
+    };
+    const due = dueFeedback(getState(), { record, review: record.review });
+    const saved = await saveRecord(dispatch, getState, record);
+    if (!saved) return 'refused';
+    if (!due) return 'sent';
+    cancelScheduledFeedback();
+    const accepted = await deliverFeedback(dispatch, getState, due);
+    return !due.comment || accepted.comment !== null ? 'sent' : 'failed';
+  };
+
+/** How long after the last change feedback is sent, in milliseconds. */
+const FEEDBACK_DELAY_MS = 3000;
+
+/**
+ * The send waiting for the researcher to stop making changes, with the
+ * feedback that was due when it was asked for (null when none was yet, or the
+ * protocol was still loading).
+ */
+let scheduled: {
+  timer: ReturnType<typeof setTimeout>;
+  due: DueFeedback | null;
+} | null = null;
+
+const cancelScheduledFeedback = () => {
+  if (scheduled !== null) clearTimeout(scheduled.timer);
+  scheduled = null;
+};
+
+/**
+ * Sends the feedback a little after the last change, so that a run of
+ * choices is sent once, as it ends up. Asked for wherever the feedback may have
+ * changed; what is due is worked out again when the time comes.
+ */
+const scheduleFeedback = (dispatch: AppDispatch, getState: GetState) => {
+  cancelScheduledFeedback();
+  if (!selectRecord(getState())?.review) return;
+  scheduled = {
+    due: dueFeedback(getState()),
+    timer: setTimeout(() => {
+      scheduled = null;
+      void dispatch(sendFeedback());
+    }, FEEDBACK_DELAY_MS),
+  };
+};
+
+/**
+ * Sends at once the feedback a scheduled send was waiting to send, as it was
+ * when last asked for: for a protocol that is being closed or switched away
+ * from, whose record may be deleted before it is opened again.
+ */
+const flushScheduledFeedback = (dispatch: AppDispatch, getState: GetState) => {
+  const due = scheduled?.due ?? null;
+  cancelScheduledFeedback();
+  if (due) void deliverFeedback(dispatch, getState, due);
+};
+
+type DueFeedback = {
+  protocolId: string;
+  review: StoredReview;
+  /** What the review's submission ids are made from (see `SurveySubject`). */
+  submissionKey: string;
+  /** The review's `feedbackId`, made here for a review saved without one. */
+  feedbackId: string;
+  /** The problems whose feedback differs from what was last sent. */
+  findings: { finding: Finding; feedback: FindingFeedback }[];
+  /** The comment, when it differs from what was last sent. */
+  comment: string | null;
+};
+
+/**
+ * The feedback due on a review of the active protocol (the stored one unless
+ * another is given), or null when none is: only from the tab that owns the
+ * protocol, and only what differs from what was last sent.
+ */
+const dueFeedback = (
+  state: RootState,
+  active = activeReview(state),
+): DueFeedback | null => {
+  const protocol = getProtocol(state);
+  if (!protocol || !active || !getProtocolOwnedHere(state)) return null;
+  const { record, review } = active;
+  const sent = review.feedbackSent;
+  const findings = review.findings
+    .map((stored) => ({
+      finding: stored.finding,
+      feedback: findingFeedback(stored, protocol),
+    }))
+    .filter(({ finding, feedback }) => {
+      const before = sent?.findings[finding.id];
+      if (sameFindingFeedback(feedback, before)) return false;
+      // An unshared review's outcomes already go out as decision events, so
+      // only a problem that is or was rated is sent from it.
+      return (
+        review.shared === true || feedback.rating !== null || !!before?.rating
+      );
+    });
+  const comment = review.comment ?? '';
+  const commentDue = comment !== (sent?.comment ?? '');
+  if (findings.length === 0 && !commentDue) return null;
+  const feedbackId = review.feedbackId ?? randomUUID();
+  return {
+    protocolId: record.protocolId,
+    review,
+    submissionKey: review.shared === true ? review.reviewId : feedbackId,
+    feedbackId,
+    findings,
+    comment: commentDue ? comment : null,
+  };
+};
+
+/** Whether the relay accepted an event. */
+const delivered = (sending: Promise<void>) =>
+  sending.then(
+    () => true,
+    () => false,
+  );
+
+/** What the relay accepted of one send. */
+type AcceptedFeedback = {
+  findings: Record<string, FindingFeedback>;
+  /** The comment, when it was due and accepted. */
+  comment: string | null;
+};
+
+/**
+ * Sends each part of `due` and resolves to the parts the relay accepted. A
+ * part it did not accept stays due, to go with the next send.
+ */
+const sendDueFeedback = async ({
+  review,
+  submissionKey,
+  findings,
+  comment,
+}: DueFeedback): Promise<AcceptedFeedback> => {
+  const subject = {
+    reviewId: review.reviewId,
+    submissionKey,
+    shared: review.shared === true,
+    provider: review.provider,
+  };
+  const [findingsSent, commentSent] = await Promise.all([
+    Promise.all(
+      findings.map((due) =>
+        delivered(sendFindingFeedback({ ...subject, ...due })),
+      ),
+    ),
+    comment === null
+      ? Promise.resolve(false)
+      : delivered(sendReviewComment({ ...subject, comment })),
+  ]);
+  return {
+    findings: Object.fromEntries(
+      findings.flatMap(({ finding, feedback }, index) =>
+        findingsSent[index] ? [[finding.id, feedback]] : [],
+      ),
+    ),
+    comment: commentSent ? comment : null,
+  };
+};
+
+/**
+ * Sends go one at a time, in the order they were asked for, so that a later
+ * answer cannot reach PostHog before an earlier one for the same response.
+ */
+let sendQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Sends `due` after any send before it, then notes what the relay accepted on
+ * the review's record: onto the record as it is then, so a change made while
+ * the events were on their way is kept. When that review is no longer the
+ * active protocol's, nothing is noted, and it is sent again (under the same
+ * submission ids) when the protocol is next opened.
+ */
+const deliverFeedback = (
+  dispatch: AppDispatch,
+  getState: GetState,
+  due: DueFeedback,
+): Promise<AcceptedFeedback> => {
+  const run = sendQueue.then(async () => {
+    const accepted = await sendDueFeedback(due);
+    const now = activeReview(getState());
+    if (
+      now?.record.protocolId === due.protocolId &&
+      now.review.reviewId === due.review.reviewId
+    ) {
+      const before = now.review.feedbackSent ?? { findings: {}, comment: '' };
+      await saveRecord(dispatch, getState, {
+        ...now.record,
+        review: {
+          ...now.review,
+          feedbackId: now.review.feedbackId ?? due.feedbackId,
+          feedbackSent: {
+            findings: { ...before.findings, ...accepted.findings },
+            comment: accepted.comment ?? before.comment,
+          },
+        },
+      });
+    }
+    return accepted;
+  });
+  sendQueue = run.catch(() => undefined);
+  return run;
+};
+
+/**
+ * Sends the feedback on the active protocol's review now, if any is due
+ * (`dueFeedback`): each problem that changed, and the comment if it did,
+ * then remembers what was sent.
+ */
+export const sendFeedback =
+  (): Thunk<Promise<void>> => async (dispatch, getState) => {
+    cancelScheduledFeedback();
+    const due = dueFeedback(getState());
+    if (!due) return;
+    await deliverFeedback(dispatch, getState, due);
+  };
+
 /** The researcher's choice about sharing reviews with the team; kept between reviews. */
 export const setShareReviews =
   (share: boolean): Thunk<Promise<void>> =>
@@ -1548,12 +1957,12 @@ export const setShareReviews =
  */
 const noteFixesTakenOut = (dispatch: AppDispatch, getState: GetState) => {
   const protocol = getProtocol(getState());
-  const record = selectRecord(getState());
-  if (!protocol || !record?.review) return;
-  if (record.protocolId !== getActiveProtocolId(getState())) return;
+  const active = activeReview(getState());
+  if (!protocol || !active) return;
+  const { record, review } = active;
   const reviewed = protocolAsReviewed(protocol);
   let changed = false;
-  const findings = record.review.findings.map((stored) => {
+  const findings = review.findings.map((stored) => {
     if (stored.decision !== 'fix' || !stored.written) return stored;
     const was = stored.takenOut === true;
     const takenOut = was
@@ -1566,7 +1975,7 @@ const noteFixesTakenOut = (dispatch: AppDispatch, getState: GetState) => {
   if (!changed) return;
   void saveRecord(dispatch, getState, {
     ...record,
-    review: { ...record.review, findings },
+    review: { ...review, findings },
   });
 };
 
@@ -1701,5 +2110,7 @@ export const checkFixAvailability =
 export const reviewProtocolChanged =
   (): Thunk<Promise<void>> => async (dispatch, getState) => {
     noteFixesTakenOut(dispatch, getState);
+    // The change may have made or unmade a fix, which the feedback says.
+    scheduleFeedback(dispatch, getState);
     await dispatch(checkFixAvailability());
   };
