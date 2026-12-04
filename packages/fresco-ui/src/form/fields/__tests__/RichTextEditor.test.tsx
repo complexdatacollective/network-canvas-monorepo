@@ -1726,3 +1726,66 @@ describe('a single-line RichTextEditorField given several lines', () => {
     expect(editor.querySelector('[data-inline-value="name"]')).not.toBe(null);
   });
 });
+
+describe('the keyboard’s Undo and Redo', () => {
+  // Chrome sends Undo pressed where there is nothing of its own to
+  // undo to the element that was edited last, as a `beforeinput` event. The
+  // text takes the step only while the keyboard is in it.
+  const historyStep = (
+    editor: HTMLElement,
+    inputType: 'historyUndo' | 'historyRedo',
+  ) => {
+    const event = new InputEvent('beforeinput', {
+      inputType,
+      bubbles: true,
+      cancelable: true,
+    });
+    act(() => {
+      editor.dispatchEvent(event);
+    });
+    return event;
+  };
+
+  const renderWithButtonBeside = async () => {
+    const user = withSafeTypingIntoRichText(userEvent.setup());
+    render(
+      <>
+        <RichTextEditorField
+          id="bio"
+          name="bio"
+          aria-label="Biography"
+          changeMode="input"
+          value={documentWithText}
+          onChange={() => undefined}
+        />
+        <button type="button">Elsewhere</button>
+      </>,
+    );
+    const editor = await screen.findByRole('textbox', { name: 'Biography' });
+    await user.click(editor);
+    await user.keyboard('!');
+    await waitFor(() => expect(editor).toHaveTextContent('!Existing content'));
+    return { editor };
+  };
+
+  it('takes a step in the text while the keyboard is in it', async () => {
+    const { editor } = await renderWithButtonBeside();
+    expect(editor).toHaveFocus();
+
+    historyStep(editor, 'historyUndo');
+
+    await waitFor(() => expect(editor).toHaveTextContent(/^Existing content$/));
+  });
+
+  it('refuses a step while the keyboard is in something else', async () => {
+    const { editor } = await renderWithButtonBeside();
+    const elsewhere = screen.getByRole('button', { name: 'Elsewhere' });
+    elsewhere.focus();
+
+    const event = historyStep(editor, 'historyUndo');
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(editor).toHaveTextContent('!Existing content');
+    expect(elsewhere).toHaveFocus();
+  });
+});

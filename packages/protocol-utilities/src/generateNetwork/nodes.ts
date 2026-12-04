@@ -994,8 +994,8 @@ export function createNodesForStage(
    * Settles each new node's attributes before the node is built, given the
    * values that the node was given rather than drawn, the nodes that this
    * call built before it (not yet in the network), and `draw`, which draws
-   * the variables it is given that the node does not hold yet, with the
-   * rules that compare them with another variable reading `answers`: a name
+   * the variables it is given, except those that the node was given, with
+   * the rules that compare them with another variable reading `answers`: a name
    * generator's form answers the fields that its logic shows
    * (`formAnswers.ts`).
    */
@@ -1200,10 +1200,7 @@ export function createNodesForStage(
     if (hasFixed) claimFixedValues(ctx, scope, definedFixed);
     settleAttributes?.(attrs, definedFixed, newNodes, (variables, answers) => {
       const only = new Set(
-        variableIds.filter(
-          (id) =>
-            variables.has(id) && !(id in fixed) && !Object.hasOwn(attrs, id),
-        ),
+        variableIds.filter((id) => variables.has(id) && !(id in fixed)),
       );
       if (only.size === 0) return;
       Object.assign(

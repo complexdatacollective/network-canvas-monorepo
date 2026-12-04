@@ -37,7 +37,9 @@ export function uniqueSlotFor(
  * sibling that still carries the value leaves the entity holding it, so the
  * claim stays.
  *
- * `attributes` are the entity's attributes after the value was removed.
+ * `attributes` are the values that the entity still holds: its attributes
+ * after the value was removed, or those that it keeps while a form hides the
+ * answer.
  */
 export function releaseUnlessHeld(
   ctx: GenerationContext,
@@ -57,32 +59,56 @@ export function releaseUnlessHeld(
 }
 
 /**
- * Removes the answers to `variables` from an entity, as the interview clears
- * the answers to the fields that a form asks but hides when it is submitted.
- * A form never draws a field that it hides (`answerForm`), so such an answer
- * was stored by an earlier stage. Each removed value was issued to the entity
- * when that stage drew it, so it is given back (`releaseUnlessHeld`) and a
- * later form that asks the field can issue it again.
+ * How a form keeps the registry's claims on one entity's unique values in
+ * step with the answers that it hides (`answerForm`): `release` gives back
+ * the values of answers that the form now hides, and `reclaim` claims again
+ * the values of answers that it shows again and does not draw again.
  */
-export function discardAnswers(
+export type AnswerClaims = Readonly<{
+  /**
+   * Gives back the value of each answer to `variables`, unless `holding`
+   * (the values that the entity keeps while the form hides those answers)
+   * still holds it through a `sameAs` sibling (`releaseUnlessHeld`).
+   */
+  release: (
+    variables: ReadonlySet<string>,
+    holding: Readonly<Record<string, VariableValue>>,
+  ) => void;
+  /** Claims the value of each answer to `variables` again. */
+  reclaim: (variables: ReadonlySet<string>) => void;
+}>;
+
+/**
+ * The claims on the unique values of the answers in `attributes`, an
+ * entity's attributes. A value that the registry did not issue to the entity
+ * (`issued` says which, by variable) is never given back or claimed: its
+ * claim, if there is one, belongs to whichever entity was issued it.
+ */
+export function answerClaims(
   ctx: GenerationContext,
   scope: EntityScopeRef,
-  attributes: Record<string, VariableValue>,
-  variables: Iterable<string>,
-): void {
-  const removed: [string, VariableValue][] = [];
-  for (const variable of variables) {
-    const value = attributes[variable];
-    delete attributes[variable];
-    if (value !== undefined && value !== null) removed.push([variable, value]);
-  }
-
-  // Released once every answer is gone, so a sibling discarded alongside
-  // does not count as still holding the value.
-  for (const [variable, value] of removed) {
-    const slot = uniqueSlotFor(ctx, scope, variable);
-    if (slot !== undefined) {
-      releaseUnlessHeld(ctx, scope, attributes, slot, value);
+  attributes: Readonly<Record<string, VariableValue>>,
+  issued: (variable: string) => boolean = () => true,
+): AnswerClaims {
+  /** The answers to `variables` that hold a value of a unique slot. */
+  const claimed = function* (variables: ReadonlySet<string>) {
+    for (const variable of variables) {
+      const value = attributes[variable];
+      if (value === undefined || value === null || !issued(variable)) continue;
+      const slot = uniqueSlotFor(ctx, scope, variable);
+      if (slot !== undefined) yield { slot, value };
     }
-  }
+  };
+  return {
+    release: (variables, holding) => {
+      for (const { slot, value } of claimed(variables)) {
+        releaseUnlessHeld(ctx, scope, holding, slot, value);
+      }
+    },
+    reclaim: (variables) => {
+      for (const { slot, value } of claimed(variables)) {
+        ctx.uniqueRegistry.claim(scopeKey(scope), slot.slot, value);
+      }
+    },
+  };
 }

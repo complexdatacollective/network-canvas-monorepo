@@ -2946,6 +2946,55 @@ describe('the groups a network composer divides its decisions into', () => {
     ]);
   });
 
+  /**
+   * The field dialog of the composer's form has a Validation section of its
+   * own, and the page under the dialog stays in the accessibility tree while
+   * it is open (a field's error message is a live region, which a modal
+   * dialog leaves exposed with the elements around it). Two regions that are
+   * both named "Validation" cannot be told apart in a screen reader's list of
+   * landmarks, so the quick add's section is named after its setting.
+   */
+  it('names the quick add’s Validation section apart from the field dialog’s', async () => {
+    const harness = renderStageEditor(
+      composerHolding({
+        nodeForm: {
+          fields: [
+            {
+              id: testId('field-1'),
+              variable: AGE,
+              component: 'Number',
+              label: { 'en-US': 'How old are they?' },
+            },
+          ],
+        },
+      }),
+    );
+
+    const quickAdd = within(
+      await screen.findByRole('region', { name: 'Quick add attribute' }),
+    );
+    const quickAddRules = await quickAdd.findByRole('region', {
+      name: 'Quick add attribute validation',
+    });
+    // The heading on screen is unchanged.
+    expect(
+      within(quickAddRules).getByRole('heading', { name: 'Validation' }),
+    ).toBeVisible();
+
+    const dialog = await openRow(harness, 'Edit form field');
+    const dialogRules = await dialog.findByRole('region', {
+      name: 'Validation',
+    });
+    // With the dialog open, the quick add's section is still in the tree, and
+    // each name belongs to one region only.
+    expect(screen.getAllByRole('region', { name: 'Validation' })).toEqual([
+      dialogRules,
+    ]);
+    expect(
+      screen.getAllByRole('region', { name: 'Quick add attribute validation' }),
+    ).toEqual([quickAddRules]);
+  });
+
   it('gives each group Architect’s own sentence', async () => {
     renderStageEditor(composerHolding({}));
 

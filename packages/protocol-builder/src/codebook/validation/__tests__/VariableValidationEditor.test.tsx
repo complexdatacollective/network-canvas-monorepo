@@ -5,8 +5,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { VARIABLE_TYPE_VALIDATIONS } from '@codaco/protocol-validation';
 
 import { enIntl } from '../../../testing/i18n.ts';
-import { getValidationLabel } from '../../variableValidation.ts';
+import {
+  getValidationLabel,
+  type ValidationMap,
+} from '../../variableValidation.ts';
 import VariableValidationEditor from '../VariableValidationEditor.tsx';
+
+/** The guidance under the box in which a pattern's expression is typed. */
+const REGEX_GUIDANCE =
+  'The answer must contain a match for this expression. To match the whole answer, start the expression with ^ and end it with $.';
 
 /** A rule checkbox's name: the text of the element that labels it. */
 const accessibleName = (element: Element): string =>
@@ -69,6 +76,156 @@ describe('VariableValidationEditor', () => {
     ).toHaveAccessibleDescription(
       'Enter a value for "Minimum value", or uncheck the rule.',
     );
+  });
+
+  // A rule switched on starts at a value that the rules already set accept,
+  // where one exists, so that nothing is refused before anything is typed.
+  it.each<{
+    what: string;
+    variableType: string;
+    variable: Readonly<Record<string, unknown>>;
+    others: Readonly<Record<string, unknown>>;
+    value: ValidationMap;
+    rule: string;
+    written: ValidationMap;
+  }>([
+    {
+      what: 'a maximum length with the email address rule',
+      variableType: 'text',
+      variable: { name: 'Contact', type: 'text', component: 'Text' },
+      others: {},
+      value: { email: true },
+      rule: 'Maximum text length',
+      written: { email: true, maxLength: 6 },
+    },
+    {
+      what: 'a maximum length above a minimum length shorter than an email address',
+      variableType: 'text',
+      variable: { name: 'Contact', type: 'text', component: 'Text' },
+      others: {},
+      value: { email: true, minLength: 3 },
+      rule: 'Maximum text length',
+      written: { email: true, minLength: 3, maxLength: 6 },
+    },
+    {
+      what: 'a maximum length of a required answer with a minimum length of 0',
+      variableType: 'text',
+      variable: { name: 'Contact', type: 'text', component: 'Text' },
+      others: {},
+      value: { required: true, minLength: 0 },
+      rule: 'Maximum text length',
+      written: { required: true, minLength: 0, maxLength: 1 },
+    },
+    {
+      what: 'a minimum number of selections below a maximum above the number of options',
+      variableType: 'categorical',
+      variable: {
+        name: 'Pets',
+        type: 'categorical',
+        component: 'CheckboxGroup',
+        options: [
+          { label: 'Cat', value: 'cat' },
+          { label: 'Dog', value: 'dog' },
+          { label: 'Fish', value: 'fish' },
+        ],
+      },
+      others: {},
+      value: { maxSelected: 5 },
+      rule: 'Minimum selection',
+      written: { maxSelected: 5, minSelected: 3 },
+    },
+    {
+      what: 'a maximum value of a number greater than one at least 10',
+      variableType: 'number',
+      variable: { name: 'Age', type: 'number', component: 'Number' },
+      others: {
+        height: {
+          name: 'Height',
+          type: 'number',
+          component: 'Number',
+          validation: { minValue: 10 },
+        },
+      },
+      value: { greaterThanVariable: 'height' },
+      rule: 'Maximum value',
+      written: { greaterThanVariable: 'height', maxValue: 11 },
+    },
+    // One away from a decimal, at the decimal's own places: 3.14 + 1 is
+    // 4.140000000000001 in binary floating point, which the interview would
+    // show to the participant and step by 1e-15.
+    {
+      what: 'a maximum value of a number greater than one at least 3.14',
+      variableType: 'number',
+      variable: { name: 'Age', type: 'number', component: 'Number' },
+      others: {
+        height: {
+          name: 'Height',
+          type: 'number',
+          component: 'Number',
+          validation: { minValue: 3.14 },
+        },
+      },
+      value: { greaterThanVariable: 'height' },
+      rule: 'Maximum value',
+      written: { greaterThanVariable: 'height', maxValue: 4.14 },
+    },
+    {
+      what: 'a minimum value of a number less than one at most -3.03',
+      variableType: 'number',
+      variable: { name: 'Age', type: 'number', component: 'Number' },
+      others: {
+        height: {
+          name: 'Height',
+          type: 'number',
+          component: 'Number',
+          validation: { maxValue: -3.03 },
+        },
+      },
+      value: { lessThanVariable: 'height' },
+      rule: 'Minimum value',
+      written: { lessThanVariable: 'height', minValue: -4.03 },
+    },
+  ])(
+    'starts $what at a value that the other rules accept',
+    async ({ variableType, variable, others, value, rule, written }) => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      render(
+        <VariableValidationEditor
+          entity="node"
+          variableType={variableType}
+          currentVariableId="contact"
+          allVariables={{ contact: variable, ...others }}
+          value={value}
+          onChange={onChange}
+        />,
+      );
+
+      await user.click(screen.getByRole('checkbox', { name: rule }));
+
+      expect(onChange).toHaveBeenLastCalledWith(written);
+    },
+  );
+
+  it('starts a rule switched on at its default where the other rules accept it', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <VariableValidationEditor
+        entity="node"
+        variableType="text"
+        currentVariableId="nickname"
+        allVariables={variables}
+        value={{}}
+        onChange={onChange}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Maximum text length' }),
+    );
+
+    expect(onChange).toHaveBeenLastCalledWith({ maxLength: 1 });
   });
 
   it('reports a deleted comparison target once, through the attribute picker', () => {
@@ -302,18 +459,30 @@ describe('VariableValidationEditor', () => {
       />,
     );
     expect(
-      screen.getByRole('checkbox', { name: 'Text pattern' }),
-    ).toHaveAccessibleDescription('This is not a valid regular expression.');
+      screen.getByRole('textbox', { name: 'Regular expression' }),
+    ).toHaveAccessibleDescription(
+      `${REGEX_GUIDANCE} This is not a valid regular expression.`,
+    );
   });
 
   // Every reader compiles the expression in Unicode mode, which refuses some
   // expressions that a browser's console and most online testers accept. The
-  // refusal names the part that Unicode mode refuses and says how to write
-  // it: a backslash that neither begins an escape nor comes before a
-  // character with a special meaning, a range that
-  // begins or ends with a shorthand character class (as in a widely copied
-  // email expression), or a bracket on its own. For anything else, it says
-  // only that the expression is not valid in that mode.
+  // refusal names the part that Unicode mode refuses (`unicodeModeFault`):
+  // - a backslash before a character that is neither a letter nor one with
+  //   a special meaning, which is written alone;
+  // - \<, \>, \` or \' outside square brackets, which match a position in
+  //   R, grep and sed and the character elsewhere: both rewrites are given;
+  // - the anchors \A, \Z and \z of other kinds of regular expression, which
+  //   are rewritten as ^ and $;
+  // - another backslash before a letter, which is named without a rewrite:
+  //   writing the letter alone would match the letter where the researcher
+  //   meant something else;
+  // - a range that begins or ends with a shorthand character class (as in a
+  //   widely copied email expression), whose hyphen is escaped;
+  // - a bracket on its own, which is escaped.
+  // For anything else, including a "]" first in square brackets, which is
+  // a member of them in other kinds of regular expression, it says only that
+  // the expression is not valid in that mode.
   it.each([
     {
       regex: String.raw`^\d{3}\-\d{4}$`,
@@ -344,6 +513,31 @@ describe('VariableValidationEditor', () => {
       refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. In Unicode mode, a "]" that does not close square brackets is not accepted. To match the character itself, write "\]".`,
     },
     {
+      regex: String.raw`\A[a-z]+\z`,
+      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. JavaScript regular expressions have no "\A" escape, so it is not accepted. To match the start of the answer, write "^" instead.`,
+    },
+    {
+      regex: String.raw`^\d{5}\Z`,
+      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. JavaScript regular expressions have no "\Z" escape, so it is not accepted. To match the end of the answer, write "$" instead.`,
+    },
+    {
+      regex: String.raw`^\h+$`,
+      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. JavaScript regular expressions have no "\h" escape, so it is not accepted. If the expression was written for another programming language, rewrite that part of it in JavaScript syntax.`,
+    },
+    {
+      regex: String.raw`\<[A-Z]{2}\d{4}\>`,
+      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. JavaScript regular expressions have no "\<" escape, so it is not accepted. In R, grep and sed, "\<" matches the start of a word. To match the start of a word in any alphabet, write "(?<![\p{L}\p{M}\p{N}_])(?=[\p{L}\p{M}\p{N}_])" instead. In most other kinds of regular expression, "\<" matches "<". To match that character, write "<" instead.`,
+    },
+    {
+      regex: String.raw`^O\'Brien$`,
+      refusal: String.raw`Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. JavaScript regular expressions have no "\'" escape, so it is not accepted. In grep and sed, "\'" matches the end of the text. To match the end of the answer, write "$" instead. In most other kinds of regular expression, "\'" matches "'". To match that character, write "'" instead.`,
+    },
+    {
+      regex: String.raw`^[^]]+$`,
+      refusal:
+        'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode.',
+    },
+    {
       regex: String.raw`^\p{Foo}$`,
       refusal:
         'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode.',
@@ -368,9 +562,56 @@ describe('VariableValidationEditor', () => {
       />,
     );
 
-    const rule = screen.getByRole('checkbox', { name: 'Text pattern' });
-    if (refusal === undefined) expect(rule).not.toHaveAccessibleDescription();
-    else expect(rule).toHaveAccessibleDescription(refusal);
+    // Said under the box that the expression is typed in, which it marks as
+    // invalid: under the rule, it would come after the hint and the error
+    // message, out of view in a field's settings popover.
+    const box = screen.getByRole('textbox', { name: 'Regular expression' });
+    expect(
+      screen.getByRole('checkbox', { name: 'Text pattern' }),
+    ).not.toHaveAccessibleDescription();
+    if (refusal === undefined) {
+      expect(box).not.toHaveAttribute('aria-invalid');
+      expect(box).toHaveAccessibleDescription(REGEX_GUIDANCE);
+      return;
+    }
+    expect(box).toHaveAttribute('aria-invalid', 'true');
+    expect(box).toHaveAccessibleDescription(`${REGEX_GUIDANCE} ${refusal}`);
+    const shown = screen.getByText(refusal);
+    expect(
+      shown.compareDocumentPosition(
+        screen.getByRole('textbox', { name: 'Hint' }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  // What is wrong with the rule as a whole is said under its row, which it
+  // describes, before the boxes that the rule asks for: after them, it would
+  // be out of view in a field's settings popover.
+  it('says what is wrong with a text pattern rule above its boxes', () => {
+    render(
+      <VariableValidationEditor
+        entity="node"
+        variableType="text"
+        currentVariableId="phone"
+        allVariables={{ phone: { name: 'Phone', type: 'text' } }}
+        value={{ pattern: { regex: '^a' } }}
+        onChange={() => undefined}
+        aria-invalid
+      />,
+    );
+
+    const refusal =
+      'Enter the regular expression, the hint and the error message for "Text pattern", or uncheck the rule.';
+    expect(
+      screen.getByRole('checkbox', { name: 'Text pattern' }),
+    ).toHaveAccessibleDescription(refusal);
+    expect(
+      screen
+        .getByText(refusal)
+        .compareDocumentPosition(
+          screen.getByRole('textbox', { name: 'Regular expression' }),
+        ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('says, for a date collected by year, which dates the participant can choose without an earliest or a latest date', () => {

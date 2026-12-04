@@ -248,6 +248,64 @@ export const CategoricalOptionsInline: Story = {
   },
 };
 
+/** What scrolls inside the settings `dialog`, which are cut short. */
+const scrollerIn = (dialog: HTMLElement): HTMLElement => {
+  const found = [...dialog.querySelectorAll<HTMLElement>('*')].find(
+    (element) =>
+      /(auto|scroll)/.test(getComputedStyle(element).overflowY) &&
+      element.scrollHeight > element.clientHeight,
+  );
+  if (found === undefined) throw new Error('The settings do not scroll.');
+  return found;
+};
+
+/**
+ * Settings that are cut short stay scrolled where the researcher scrolled
+ * them as they change height (an option added at the end of the options),
+ * and the field stays selected as the settings change it (Show validation
+ * hints).
+ */
+export const KeepTheirPlaceAsTheyChange: Story = {
+  // The page scrolls in a box as large as a tablet held sideways, where the
+  // settings of a categorical field are cut short.
+  decorators: [
+    (Story) => (
+      <div className="h-[768px] w-[1024px] overflow-y-auto">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const editor = await formEditor(canvasElement);
+    const dialog = await openSettings(canvasElement, editor, CONTACT_FIELD);
+    const settings = within(dialog);
+    const block = fieldBlock(editor, CONTACT_FIELD);
+    await waitFor(() => expect(block).toHaveAttribute('data-selected'));
+
+    const scroller = scrollerIn(dialog);
+    const create = settings.getByRole('button', { name: 'Create new option' });
+    scroller.scrollTop = 100;
+    const scrolledTo = scroller.scrollTop;
+    await expect(scrolledTo).toBe(100);
+
+    await userEvent.click(create);
+    await settings.findByRole('textbox', { name: 'Label' });
+    // Measured as the settings change height, and still scrolled there.
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await expect(scroller.scrollTop).toBeGreaterThanOrEqual(scrolledTo);
+
+    await userEvent.click(
+      settings.getByRole('switch', { name: 'Show validation hints' }),
+    );
+    await expect(
+      settings.getByRole('switch', { name: 'Show validation hints' }),
+    ).toBeChecked();
+    await expect(block).toHaveAttribute('data-selected');
+  },
+};
+
 /**
  * The settings of a field that are taller than the room around the field
  * open over the field that they configure, where they have the most room:
@@ -348,6 +406,87 @@ export const TextField: Story = {
     await expect(
       settings.queryByRole('heading', { name: 'Options' }),
     ).toBeNull();
+  },
+};
+
+/**
+ * The settings of a scale field, with a second scale attribute for its rules
+ * to compare it with. Each rule's attribute picker stands on the line of the
+ * rule's name, at the end of the row, however long the name is: a long name
+ * wraps beside the picker rather than pushing the picker onto a line of its
+ * own.
+ */
+export const ComparisonPickersBesideTheirRules: Story = {
+  args: {
+    collaboratorRevision: {
+      controlLabel: ADD_ATTRIBUTES,
+      section: sectionId({ kind: 'codebookNode', typeId: PERSON }),
+      document: (() => {
+        const person = personWithDateAndScale() as SectionDoc & {
+          variables: Record<string, unknown>;
+        };
+        return {
+          ...person,
+          variables: {
+            ...person.variables,
+            [testId('story/variable/trust')]: {
+              name: 'trust',
+              type: 'scalar',
+              component: 'VisualAnalogScale',
+            },
+          },
+        };
+      })(),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const editor = await formEditor(canvasElement);
+    await addDateAndScale(canvasElement, editor);
+    const dialog = await openSettings(canvasElement, editor, CLOSENESS_FIELD);
+    const settings = within(dialog);
+
+    const rows = settings
+      .getAllByRole('checkbox')
+      .map((checkbox) => checkbox.getAttribute('aria-labelledby'))
+      .map((id) => (id === null ? null : document.getElementById(id)))
+      .filter((name): name is HTMLElement => name !== null)
+      .filter((name) => /another attribute/.test(name.textContent ?? ''))
+      .map((name) => {
+        const rule = name.textContent ?? '';
+        // The picker is named by its rule, then by what it shows.
+        const picker = settings.getByRole('combobox', {
+          name: (accessibleName) => accessibleName.startsWith(`${rule} `),
+        });
+        const range = document.createRange();
+        range.selectNodeContents(name);
+        const width = [...range.getClientRects()].reduce(
+          (total, line) => total + line.width,
+          0,
+        );
+        return { rule, name, picker, width };
+      });
+
+    // At least one name is too long to stand on one line before its picker,
+    // or this story would not show what happens to such a name.
+    await expect(
+      rows.some(
+        ({ name, picker, width }) =>
+          width >
+          picker.getBoundingClientRect().left -
+            name.getBoundingClientRect().left,
+      ),
+    ).toBe(true);
+    for (const { rule, name, picker } of rows) {
+      const nameBox = name.getBoundingClientRect();
+      const pickerBox = picker.getBoundingClientRect();
+      // The picker overlaps the lines of its rule's name.
+      await expect({
+        rule,
+        beside:
+          pickerBox.top < nameBox.bottom && pickerBox.bottom > nameBox.top,
+      }).toEqual({ rule, beside: true });
+    }
   },
 };
 

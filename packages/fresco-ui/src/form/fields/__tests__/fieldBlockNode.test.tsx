@@ -539,6 +539,30 @@ describe('a field block', () => {
     ]);
   });
 
+  // A node dropped whole arrives selected, as a field copied by a drag does.
+  it('keeps a copy that arrives selected as the selection when it gives the copy a new id', async () => {
+    const view = renderSections({
+      value: doc(field('f1', 'age', 'How old?'), paragraph(text('Outro'))),
+    });
+    const editor = await view.editor();
+    const original = editor.state.doc.nodeAt(blockAt(editor)[0] ?? 0);
+    if (original === null) throw new Error('no field');
+
+    act(() => {
+      const at = editor.state.doc.content.size;
+      const tr = editor.state.tr.insert(at, original);
+      editor.view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, at)));
+    });
+
+    const [, copy] = blockAt(editor);
+    expect(editor.state.doc.nodeAt(copy ?? 0)?.attrs).toMatchObject({
+      variable: '',
+    });
+    expect(editor.state.doc.nodeAt(copy ?? 0)?.attrs.fieldId).not.toBe('f1');
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+    expect(editor.state.selection.from).toBe(copy);
+  });
+
   it('keeps the input control chosen for a field without an attribute, in its HTML and through a copy and paste', async () => {
     const chosen = {
       ...field('f1', '', 'How old?'),
@@ -714,6 +738,153 @@ describe('a field block', () => {
     expect(textbox.querySelector('[data-field-id="f1"]')).toHaveAttribute(
       'data-selected',
     );
+  });
+
+  // A host can send back the document the editor shows without the
+  // attributes that have their default values (here a field with no input
+  // control). It is the same document, and the field that the researcher
+  // selected, whose settings may be open, stays selected.
+  it('stays selected when the host sends back the same document without the default attributes', async () => {
+    const shown = doc(
+      paragraph(text('Intro!')),
+      field('f1', 'age', 'How old?'),
+      paragraph(text('Outro')),
+    );
+    const view = renderSections({
+      value: doc(
+        paragraph(text('Intro')),
+        field('f1', 'age', 'How old?'),
+        paragraph(text('Outro')),
+      ),
+    });
+    const textbox = await view.textbox();
+    const editor = await view.editor();
+    // An edit, which the same document coming back does not take out of
+    // the history.
+    act(() => {
+      editor.view.dispatch(editor.state.tr.insertText('!', 1 + 'Intro'.length));
+    });
+    const position = blockAt(editor)[0] ?? 0;
+    act(() => {
+      editor.view.dispatch(
+        editor.state.tr.setSelection(
+          NodeSelection.create(editor.state.doc, position),
+        ),
+      );
+    });
+    const frame = () => textbox.querySelector('[data-field-id="f1"]');
+    await waitFor(() => expect(frame()).toHaveAttribute('data-selected'));
+
+    const { component: _default, ...attrs } = field('f1', 'age', 'How old?')
+      .attrs as Record<string, unknown>;
+    view.change({
+      value: doc(
+        paragraph(text('Intro!')),
+        { ...field('f1', 'age', 'How old?'), attrs },
+        paragraph(text('Outro')),
+      ),
+    });
+
+    await waitFor(() => expect(editor.getJSON()).toEqual(shown));
+    expect(editor.can().undo()).toBe(true);
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+    expect(editor.state.selection.from).toBe(position);
+    expect(frame()).toHaveAttribute('data-selected');
+  });
+
+  // Only what the host changed is replaced, so a selection that the change
+  // does not reach stays where it is.
+  it('stays selected when the host changes the text around it', async () => {
+    const view = renderSections({
+      value: doc(
+        paragraph(text('Intro')),
+        field('f1', 'age', 'How old?'),
+        paragraph(text('Outro')),
+      ),
+    });
+    const textbox = await view.textbox();
+    const editor = await view.editor();
+    act(() => {
+      editor.view.dispatch(
+        editor.state.tr.setSelection(
+          NodeSelection.create(editor.state.doc, blockAt(editor)[0] ?? 0),
+        ),
+      );
+    });
+
+    view.change({
+      value: doc(
+        paragraph(text('A longer introduction')),
+        field('f1', 'age', 'How old?'),
+        paragraph(text('Outro, changed')),
+      ),
+    });
+
+    await waitFor(() =>
+      expect(editor.state.doc.textContent).toContain('Outro, changed'),
+    );
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+    expect(editor.state.selection.from).toBe(blockAt(editor)[0]);
+    expect(textbox.querySelector('[data-field-id="f1"]')).toHaveAttribute(
+      'data-selected',
+    );
+  });
+
+  // A field's settings change its attributes through its view's `update`
+  // (its attribute, Show validation hints, the input control of a field
+  // without an attribute), with the field selected while they are open.
+  it('stays selected when its view changes its attributes', async () => {
+    const view = renderSections({
+      value: doc(
+        paragraph(text('Intro')),
+        field('f1', 'age', 'How old?'),
+        paragraph(text('Outro')),
+      ),
+      fieldBlocks: {
+        View: ({ attributes, content, update }) => (
+          <div data-testid={`field-${attributes.fieldId}`}>
+            <button
+              type="button"
+              contentEditable={false}
+              onClick={() => update({ showValidationHints: true })}
+            >
+              Show validation hints
+            </button>
+            <button
+              type="button"
+              contentEditable={false}
+              onClick={() => update({ variable: 'height' })}
+            >
+              Choose height
+            </button>
+            {content}
+          </div>
+        ),
+      },
+    });
+    const textbox = await view.textbox();
+    const editor = await view.editor();
+    const position = blockAt(editor)[0] ?? 0;
+    act(() => {
+      editor.view.dispatch(
+        editor.state.tr.setSelection(
+          NodeSelection.create(editor.state.doc, position),
+        ),
+      );
+    });
+    const frame = () => textbox.querySelector('[data-field-id="f1"]');
+    await waitFor(() => expect(frame()).toHaveAttribute('data-selected'));
+
+    for (const name of ['Show validation hints', 'Choose height']) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+      expect(editor.state.selection.from).toBe(position);
+    }
+    expect(editor.state.doc.nodeAt(position)?.attrs).toMatchObject({
+      showValidationHints: true,
+      variable: 'height',
+    });
+    await waitFor(() => expect(frame()).toHaveAttribute('data-selected'));
   });
 
   it('is put in by the insert tools with the caret in its label, and gives back its frame', async () => {

@@ -9,6 +9,8 @@ import {
 } from '@tiptap/pm/state';
 import { type EditorView } from '@tiptap/pm/view';
 
+import { replaceDifference } from './replaceDifference';
+
 /**
  * The editor's undo history. prosemirror-history keys its plugin "history$"
  * and does not export the key; tiptap's own `unregisterPlugin('history')`
@@ -100,19 +102,7 @@ const takeBackTransaction = (
   const { before } = insertion;
   const tr = state.tr;
   // Only the part of the document that differs is replaced.
-  const start = state.doc.content.findDiffStart(before.doc.content);
-  if (start !== null) {
-    const ends = state.doc.content.findDiffEnd(before.doc.content);
-    if (ends === null) return null;
-    let { a: endNow, b: endBefore } = ends;
-    const overlap = start - Math.min(endNow, endBefore);
-    if (overlap > 0) {
-      endNow += overlap;
-      endBefore += overlap;
-    }
-    tr.replace(start, endNow, before.doc.slice(start, endBefore));
-  }
-  if (!tr.doc.eq(before.doc)) return null;
+  if (!replaceDifference(tr, before.doc)) return null;
   // The history as it was, in place of one that records this change.
   tr.setMeta(insertion.history, {
     redo: false,

@@ -47,6 +47,7 @@ import {
   type RemovalFocus,
   takeBackInsertion,
 } from './insertionTakeBack';
+import { keepingNodeSelected, updateNodeAttributes } from './keepNodeSelected';
 import { PLACEHOLDER_CLASSES } from './placeholderClasses';
 import { revealInserted } from './revealInserted';
 import { SECTION_GROUP } from './sectionBlocks';
@@ -407,7 +408,6 @@ function FieldBlockView({
   selected,
   editor,
   getPos,
-  updateAttributes,
 }: ReactNodeViewProps) {
   const { blocks, editable, active } = useContext(FieldBlocksContext);
   const frame = useRef<HTMLElement>(null);
@@ -437,6 +437,14 @@ function FieldBlockView({
       // browser would put the caret in the nearest text, the question of
       // this field or of the next. ProseMirror leaves presses on a view's
       // own elements to the browser.
+      //
+      // Preventing the press's default action also prevents it from giving
+      // the editor the keyboard, so the editor takes it here, as the press
+      // goes down, as the browser would have. A popup that the press closes
+      // (a new field's list of attributes) reads where the keyboard went
+      // when the press's click arrives, which can be in the same frame:
+      // TipTap's `focus` waits a frame in Chrome, and the popup would find
+      // the keyboard still in itself and put the caret back where it was.
       onMouseDown={(event: ReactMouseEvent<HTMLElement>) => {
         if (
           event.button !== 0 ||
@@ -448,7 +456,8 @@ function FieldBlockView({
         const position = getPos();
         if (position === undefined) return;
         event.preventDefault();
-        editor.chain().focus().setNodeSelection(position).run();
+        editor.commands.setNodeSelection(position);
+        editor.view.focus();
       }}
     >
       {blocks === null ? (
@@ -462,8 +471,10 @@ function FieldBlockView({
           editable={editable}
           active={active}
           empty={empty}
+          // The field stays selected as its attributes change, as when its
+          // attribute is chosen in its settings (`updateNodeAttributes`).
           update={(changes) => {
-            if (editable) updateAttributes(changes);
+            if (editable) updateNodeAttributes(editor, getPos(), changes);
           }}
           remove={({ focus = true } = {}) => {
             const position = getPos();
@@ -709,12 +720,15 @@ const uniqueFieldsPlugin = (source: FieldBlocksSource, hasText: boolean) =>
       const createId =
         source.current()?.createId ?? (() => crypto.randomUUID());
       const tr = newState.tr;
+      // A field that arrives selected (dropped whole) stays selected.
       for (const { position, node } of renamed) {
-        tr.setNodeMarkup(position, undefined, {
-          ...node.attrs,
-          fieldId: createId(),
-          variable: '',
-        });
+        keepingNodeSelected(tr, position, (change) =>
+          change.setNodeMarkup(position, undefined, {
+            ...node.attrs,
+            fieldId: createId(),
+            variable: '',
+          }),
+        );
       }
       // From the end, so that each block is still where it was found.
       for (const { position, node, content } of filled.toReversed()) {

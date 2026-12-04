@@ -113,6 +113,27 @@ const messages = defineMessages({
     description:
       'Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because it has a backslash that neither begins an escape nor comes before a character that has a special meaning. escape is that backslash and character, such as \\- or \\@, and character is the character alone, such as - or @. \\d, . and $ are regular expression syntax and are not translated. Unicode mode is the standard name of that mode of regular expressions.',
   },
+  patternAnchorInUnicodeMode: {
+    id: 'protocolBuilder.variableValidation.patternAnchorInUnicodeMode',
+    defaultMessage:
+      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. JavaScript regular expressions have no "{escape}" escape, so it is not accepted. To match the {edge, select, start {start} other {end}} of the answer, write "{anchor}" instead.',
+    description:
+      'Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because it contains \\A, \\Z or \\z, which other kinds of regular expression (such as those of Python, Ruby and PCRE) use to match the start or the end of the text. escape is that part, such as \\A. edge is start or end, and anchor is the JavaScript character that matches there: ^ for the start, $ for the end. The answer is the text that the participant types. Unicode mode is the standard name of that mode of regular expressions.',
+  },
+  patternBoundaryEscapeInUnicodeMode: {
+    id: 'protocolBuilder.variableValidation.patternBoundaryEscapeInUnicodeMode',
+    defaultMessage:
+      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. JavaScript regular expressions have no "{escape}" escape, so it is not accepted. {boundary, select, wordStart {In R, grep and sed, "{escape}" matches the start of a word. To match the start of a word in any alphabet, write "{replacement}" instead.} wordEnd {In R, grep and sed, "{escape}" matches the end of a word. To match the end of a word in any alphabet, write "{replacement}" instead.} textStart {In grep and sed, "{escape}" matches the start of the text. To match the start of the answer, write "{replacement}" instead.} other {In grep and sed, "{escape}" matches the end of the text. To match the end of the answer, write "{replacement}" instead.}} In most other kinds of regular expression, "{escape}" matches "{character}". To match that character, write "{character}" instead.',
+    description:
+      "Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because it contains \\<, \\>, \\` or \\' outside square brackets. These have two meanings in other kinds of regular expression: in R, grep and sed they match the start or the end of a word (\\< and \\>) or of the text (\\` and \\'), and in most others they match the character after the backslash. escape is that part, such as \\<, and character is the character alone, such as <. boundary says which position the part matches in R, grep and sed, and replacement is the part of a JavaScript regular expression that matches there, which is regular expression syntax: for the start or the end of a word, lookarounds that treat a letter of any alphabet, a digit or _ as part of a word, such as (?<![\\p{L}\\p{M}\\p{N}_])(?=[\\p{L}\\p{M}\\p{N}_]); for the text, ^ or $. The answer is the text that the participant types. Unicode mode is the standard name of that mode of regular expressions.",
+  },
+  patternLetterEscapeInUnicodeMode: {
+    id: 'protocolBuilder.variableValidation.patternLetterEscapeInUnicodeMode',
+    defaultMessage:
+      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. JavaScript regular expressions have no "{escape}" escape, so it is not accepted. If the expression was written for another programming language, rewrite that part of it in JavaScript syntax.',
+    description:
+      'Refusal shown under the regular expression of a text pattern rule that is valid in ordinary JavaScript but not in Unicode mode (the u flag), because it contains a backslash before a letter that does not make an escape in JavaScript, such as \\h or \\Q. Other programming languages give some of these escapes a meaning. escape is that part, such as \\h. Unicode mode is the standard name of that mode of regular expressions.',
+  },
   patternClassRangeInUnicodeMode: {
     id: 'protocolBuilder.variableValidation.patternClassRangeInUnicodeMode',
     defaultMessage:
@@ -471,6 +492,26 @@ const unicodeModeRefusal = (source: string): string => {
     return createMessageError(messages.patternEscapeInUnicodeMode, {
       escape: fault.escape,
       character: fault.character,
+    });
+  }
+  if (fault.kind === 'anchor') {
+    return createMessageError(messages.patternAnchorInUnicodeMode, {
+      escape: fault.escape,
+      edge: fault.edge,
+      anchor: fault.anchor,
+    });
+  }
+  if (fault.kind === 'boundaryEscape') {
+    return createMessageError(messages.patternBoundaryEscapeInUnicodeMode, {
+      escape: fault.escape,
+      character: fault.character,
+      boundary: fault.boundary,
+      replacement: fault.replacement,
+    });
+  }
+  if (fault.kind === 'letterEscape') {
+    return createMessageError(messages.patternLetterEscapeInUnicodeMode, {
+      escape: fault.escape,
     });
   }
   if (fault.kind === 'classRange') {

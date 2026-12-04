@@ -54,6 +54,26 @@ export type CodebookVariableValidationSectionProps = Readonly<{
    * other one, and Architect names it so. See `CategoricalBinPromptsSection`.
    */
   description?: MessageDescriptor;
+  /**
+   * The name of the section's region, in place of its title, for a section
+   * on a stage editor's page where the settings of a field can be open over
+   * it with a Validation section of their own: the field dialog of the
+   * network composer's form, or the settings popover of a field in a form,
+   * such as the Family Pedigree's person form. A screen reader's list of
+   * landmarks cannot tell two regions that are both named "Validation" apart,
+   * and the page stays in that list while the settings are open: the popover
+   * is not modal, and a modal dialog leaves a field's error message, which is
+   * a live region, exposed with the elements around it. The section is named
+   * after its setting, such as "Quick add attribute validation" or "Name
+   * validation", and its heading still reads "Validation". Only a screen
+   * reader reads this name, so it is a plain English string, never a message
+   * (`@codaco/app-i18n`'s README, "Text only a screen reader reads is not a
+   * message").
+   *
+   * A section in a field's settings is named by its title: the page under
+   * them has at most one other Validation section, which this names apart.
+   */
+  accessibleName?: string;
   /** Whether the field above this section is itself unavailable. */
   disabled?: boolean;
   /**
@@ -120,6 +140,7 @@ export default function CodebookVariableValidationSection({
   unavailableRules,
   density = 'default',
   dateBounds,
+  accessibleName,
 }: CodebookVariableValidationSectionProps) {
   const intl = useAppIntl();
   const protocolContext = useProtocolContext();
@@ -146,6 +167,7 @@ export default function CodebookVariableValidationSection({
       variableId={variableId}
       variables={variables}
       title={intl.formatMessage(validationSectionMessages.sectionTitle)}
+      {...(accessibleName !== undefined && { accessibleName })}
       {...(description !== undefined && {
         description: intl.formatMessage(description),
       })}
@@ -188,6 +210,7 @@ function VariableValidationSection({
   variableId,
   variables,
   title,
+  accessibleName,
   description,
   density,
   disabled,
@@ -199,6 +222,7 @@ function VariableValidationSection({
   variableId: string;
   variables: Readonly<Record<string, unknown>>;
   title: string;
+  accessibleName?: string;
   description?: string;
   density: 'default' | 'compact';
   disabled: boolean;
@@ -333,6 +357,7 @@ function VariableValidationSection({
   return (
     <Section
       title={title}
+      {...(accessibleName !== undefined && { accessibleName })}
       {...(description !== undefined && { description })}
       density={density}
       disabled={disabled}

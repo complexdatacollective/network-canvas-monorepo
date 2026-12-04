@@ -192,6 +192,7 @@ import {
   oneLineContentOf,
   oneLineDocumentOf,
 } from './richText/oneLine';
+import { documentFor, replaceDocument } from './richText/replaceDifference';
 import { revealInserted } from './richText/revealInserted';
 import {
   blockKeyDescription,
@@ -787,6 +788,53 @@ const ReadSelectionBeforeKeys = Extension.create({
 });
 
 /**
+ * The keyboard's Undo and Redo change the text only while the keyboard is in
+ * it.
+ *
+ * Chrome keeps one Undo history for the whole page. Undo pressed in a
+ * control that has nothing of its own to undo (the search box of a list over
+ * the text, a button in a block's settings) is sent to the element that was
+ * edited last, as a `beforeinput` event whose `inputType` is
+ * `historyUndo` or `historyRedo`, and the editor's history then takes a step
+ * behind the list or settings. That step can take out the very element they
+ * act on, and they stay open for an element that is no longer there. Such an
+ * event is refused here, before the history's own handler reads it, so that
+ * the keyboard's Undo and Redo act on the text only from the text. The
+ * toolbar's buttons act on it from anywhere. A list or
+ * settings that is to answer the keys itself does so before the event
+ * reaches the editor (see the attribute list of a new field).
+ */
+const HistoryKeysFromTheText = Extension.create({
+  name: 'historyKeysFromTheText',
+  // Before the history's handler of the same event.
+  priority: 10_000,
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey('historyKeysFromTheText'),
+        props: {
+          handleDOMEvents: {
+            beforeinput: (view, event) => {
+              if (
+                event.inputType !== 'historyUndo' &&
+                event.inputType !== 'historyRedo'
+              ) {
+                return false;
+              }
+              const active = view.dom.ownerDocument.activeElement;
+              if (active !== null && view.dom.contains(active)) return false;
+              event.preventDefault();
+              return true;
+            },
+          },
+        },
+      }),
+    ];
+  },
+});
+
+/**
  * The command that puts a rule in at the caret, where a block can stand
  * there (see `placeBlocks`), with the caret on the line after it: the
  * toolbar's button and `setHorizontalRule` alike. `placed` is told where the
@@ -1023,6 +1071,7 @@ function createCustomExtensions({
     }),
     CustomParagraph,
     ReadSelectionBeforeKeys,
+    HistoryKeysFromTheText,
     GapCaret,
     MarksOnLine,
     ContentAtCaret,
@@ -1458,7 +1507,18 @@ const showHostDocument = (editor: Editor, content: JSONContent | null) => {
     .setMeta('addToHistory', false)
     .setMeta(NOT_PLACED, true);
   if (content === null) replace.clearContent(false).run();
-  else replace.setContent(content, { emitUpdate: false }).run();
+  else {
+    // Only what differs is replaced (`replaceDocument`), so the selection
+    // stays where the host's change does not reach: a field selected while
+    // its settings are open stays selected.
+    replace
+      .command(({ tr }) => {
+        replaceDocument(tr, documentFor(editor, content));
+        tr.setMeta('preventUpdate', true);
+        return true;
+      })
+      .run();
+  }
   placeUnplacedCaret(editor);
   if (undoDepth(editor.state) === 0 && redoDepth(editor.state) === 0) return;
   const { plugins } = editor.state;
@@ -2486,9 +2546,17 @@ export default function RichTextEditorField({
     const incoming = singleLine
       ? asOneLine(value, editor.schema)
       : documentInSchema(value, editor.schema);
-    const currentContent = JSON.stringify(editor.getJSON());
-    const newContent = JSON.stringify(incoming);
-    if (currentContent !== newContent) showHostDocument(editor, incoming);
+    // Compared as documents, not as JSON: the host's JSON can leave out an
+    // attribute that has its default value (a field with no input control),
+    // which the editor's JSON writes out, and the two are then the same
+    // document. Showing an equal document changes nothing on screen
+    // (`showHostDocument` replaces only what differs, so the caret and a
+    // selected field stay where they are), but it starts the history again:
+    // each time the host sent back the editor's own document, the
+    // researcher's edits would be taken out of Undo.
+    if (!documentFor(editor, incoming).eq(editor.state.doc)) {
+      showHostDocument(editor, incoming);
+    }
   }, [editor, value, isFocused, singleLine]);
 
   // A LAYOUT effect: the editable flag lives in the DOM as `contenteditable`,

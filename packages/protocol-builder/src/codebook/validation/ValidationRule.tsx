@@ -94,12 +94,18 @@ const leftControl =
 
 /**
  * One validation rule: a checkbox and the rule's name, whatever value the rule
- * takes at the end of the row, and what is wrong with it under the row.
+ * takes at the end of the row, and what is wrong with it under the row. What
+ * the rule asks for under the row (`children`) says what is wrong with each of
+ * its own boxes under that box.
  *
  * Laid out as an option of fresco-ui's `CheckboxGroup` is (one `<label>` with
  * the checkbox and the name), with the value control a sibling of the label
- * rather than inside it, so a label never contains two controls. Rows are
- * spaced by their own margin, never by a gap on the list around them.
+ * rather than inside it, so a label never contains two controls. The value
+ * control always stays at the end of its rule's row: where the name and the
+ * control do not fit on one line, the name wraps, as the label of an `inline`
+ * field does, so that each control stands beside the name of its own rule.
+ * Rows are spaced by their own margin, never by a gap on the list around
+ * them.
  */
 export default function ValidationRule({
   ruleKey,
@@ -224,7 +230,7 @@ export default function ValidationRule({
 
   return (
     <div className="mb-0.5 min-w-0 last:mb-0" data-validation-rule={ruleKey}>
-      <div className="flex min-h-10 min-w-0 flex-wrap items-center">
+      <div className="flex min-h-10 min-w-0 items-center">
         <label
           htmlFor={checkboxId}
           className={cx(
@@ -272,14 +278,16 @@ export default function ValidationRule({
         </div>
       )}
 
-      {isOn && children !== undefined && (
-        <div className="ps-8 pt-2">{children}</div>
-      )}
-
+      {/* Under the row that it describes, before what the rule asks for
+          under the row: below that, it would be out of view in a popover. */}
       {hasIssues && (
         <div className="mt-2 w-full max-w-full min-w-0 wrap-break-word whitespace-normal">
           <FieldErrors id={ids.error} errors={[...issues]} show variant="box" />
         </div>
+      )}
+
+      {isOn && children !== undefined && (
+        <div className="ps-8 pt-2">{children}</div>
       )}
     </div>
   );

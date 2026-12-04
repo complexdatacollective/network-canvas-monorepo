@@ -165,14 +165,19 @@ const controlShapedKeys = (
 };
 
 /**
- * The records whose entries are each a change of their own: an attribute's
- * rules. Removing one of these whole (an attribute whose last rule was
- * switched off is written without `validation`) removes the entries it held,
- * not the record: a rule a collaborator added meanwhile is one the researcher
- * never switched off, and stays.
+ * The records whose entries are each a change of their own, which the editor
+ * writes without the record once their last entry is cleared: an attribute's
+ * rules (an attribute whose last rule was switched off is written without
+ * `validation`) and its control's settings (a date picker whose only date was
+ * cleared is written without `parameters`). Removing one of these whole
+ * removes the entries it held, not the record: a rule or a setting that a
+ * collaborator added meanwhile is one the researcher never cleared, and
+ * stays. What stays of the settings is merged as `WRITTEN_FOR` says, so
+ * dates written at another resolution than the researcher's do not.
  */
 const ENTRY_BY_ENTRY: readonly (readonly string[])[] = [
   ['variables', '*', 'validation'],
+  ['variables', '*', 'parameters'],
 ];
 
 const matchesAny = (
@@ -204,8 +209,8 @@ const writtenForDifferentParts = (
  *
  * A three-way merge over plain records, key by key: a key the edit did not
  * change takes whatever `current` holds for it (including its absence), a key
- * the edit removed is removed (of an attribute's rules, only the rules it
- * held: `ENTRY_BY_ENTRY`), and a key the edit changed takes the edit's
+ * the edit removed is removed (of an attribute's rules and of its control's
+ * settings, only the entries it held: `ENTRY_BY_ENTRY`), and a key the edit changed takes the edit's
  * value — merged again where all three are records, so an attribute whose
  * name the researcher changed keeps the options a collaborator gave it. A key
  * a collaborator removed after the edit was made stays removed, edited or not:

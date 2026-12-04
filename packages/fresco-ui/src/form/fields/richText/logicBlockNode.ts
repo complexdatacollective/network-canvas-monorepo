@@ -1,11 +1,11 @@
 import type { Command, Editor, JSONContent } from '@tiptap/core';
 import { type Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { NodeSelection } from '@tiptap/pm/state';
 import type { ComponentType, ReactNode } from 'react';
 
 import { insertBlockCommand } from './allowedHere';
 import { FIELD_BLOCK_NODE } from './fieldBlockNode';
 import { recordInsertion, type RemovalFocus } from './insertionTakeBack';
+import { keepingNodeSelected } from './keepNodeSelected';
 import { revealInserted } from './revealInserted';
 
 /*
@@ -252,12 +252,11 @@ export const setLogicBlock = (
       ),
     ),
   );
-  const wasSelected =
-    state.selection instanceof NodeSelection &&
-    state.selection.from === position;
-  const tr = state.tr.replaceWith(position, position + node.nodeSize, rebuilt);
-  if (wasSelected) tr.setSelection(NodeSelection.create(tr.doc, position));
-  editor.view.dispatch(tr);
+  editor.view.dispatch(
+    keepingNodeSelected(state.tr, position, (tr) =>
+      tr.replaceWith(position, position + node.nodeSize, rebuilt),
+    ),
+  );
   return true;
 };
 

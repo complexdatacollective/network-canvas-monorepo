@@ -3,6 +3,7 @@ import { NodeSelection } from '@tiptap/pm/state';
 import { describe, expect, it, vi } from 'vitest';
 
 import { inlineValuesFor } from '../../../testing/inlineValues';
+import { refreshInlineValueDataIn } from '../richText/inlineValueNode';
 import {
   doc,
   json,
@@ -49,6 +50,31 @@ describe('an inline value', () => {
     expect(json(editor)).toEqual(before);
     expect(editor.can().undo()).toBe(false);
     expect(view.onChange).not.toHaveBeenCalled();
+  });
+
+  it('stays selected when its data is refreshed', async () => {
+    const view = renderSections({
+      value: line(text('Thanks, '), value('name'), text('.')),
+    });
+    const editor = await view.editor();
+    const position = 1 + 'Thanks, '.length;
+    act(() => {
+      editor.view.dispatch(
+        editor.state.tr.setSelection(
+          NodeSelection.create(editor.state.doc, position),
+        ),
+      );
+    });
+
+    act(() => {
+      refreshInlineValueDataIn(editor, () => ({ refreshed: true }));
+    });
+
+    expect(editor.state.doc.nodeAt(position)?.attrs.data).toEqual({
+      refreshed: true,
+    });
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+    expect(editor.state.selection.from).toBe(position);
   });
 
   it('is copied as the consumer’s words in plain text', async () => {

@@ -687,6 +687,66 @@ describe('the values written for an attribute’s control', () => {
     expect(VariableSchema.safeParse(savedAttribute(merged)).success).toBe(true);
   });
 
+  // Clearing a control's last setting writes the attribute without
+  // `parameters`; a setting that a collaborator added meanwhile was never
+  // cleared by the researcher.
+  it('keeps a collaborator’s setting where the researcher cleared the control’s only setting', () => {
+    const merged = mergeEdit(
+      dated({ component: 'DatePicker', parameters: { min: '2000-01-01' } }),
+      dated({ component: 'DatePicker' }),
+      dated({
+        component: 'DatePicker',
+        parameters: { min: '2000-01-01', max: '2010-01-01' },
+      }),
+    );
+
+    expect(merged).toEqual(
+      dated({ component: 'DatePicker', parameters: { max: '2010-01-01' } }),
+    );
+    expect(VariableSchema.safeParse(savedAttribute(merged)).success).toBe(true);
+  });
+
+  it('keeps a collaborator’s days where the researcher cleared a Relative Date Picker’s only setting', () => {
+    expect(
+      mergeEdit(
+        dated({
+          component: 'RelativeDatePicker',
+          parameters: { anchor: '2020-06-01' },
+        }),
+        dated({ component: 'RelativeDatePicker' }),
+        dated({
+          component: 'RelativeDatePicker',
+          parameters: { anchor: '2020-06-01', before: 30 },
+        }),
+      ),
+    ).toEqual(
+      dated({ component: 'RelativeDatePicker', parameters: { before: 30 } }),
+    );
+  });
+
+  it('leaves no settings where the researcher cleared the only one and nobody added another', () => {
+    expect(
+      mergeEdit(
+        dated({ component: 'DatePicker', parameters: { min: '2000-01-01' } }),
+        dated({ component: 'DatePicker' }),
+        dated({ component: 'DatePicker', parameters: { min: '2000-01-01' } }),
+      ),
+    ).toEqual(dated({ component: 'DatePicker' }));
+  });
+
+  it('does not keep a collaborator’s date written at another resolution where the researcher cleared the only setting', () => {
+    expect(
+      mergeEdit(
+        dated({ component: 'DatePicker', parameters: { min: '2000-01-01' } }),
+        dated({ component: 'DatePicker' }),
+        dated({
+          component: 'DatePicker',
+          parameters: { type: 'year', max: '2010' },
+        }),
+      ),
+    ).toEqual(dated({ component: 'DatePicker' }));
+  });
+
   it('keeps a Boolean Choice’s answers that the researcher wrote, where a collaborator chose a switch before the researcher chose the choice', () => {
     const answers = [
       { label: { en: 'Yes' }, value: true },

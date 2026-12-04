@@ -265,6 +265,22 @@ describe('inline logic in a line of text (versions in settings mode)', () => {
     expect(editor.state.selection).toBeInstanceOf(NodeSelection);
   });
 
+  it('stays selected while its settings change it', async () => {
+    const view = renderHost();
+    await view.user.click(await view.pill());
+    const [opened] = view.onActivate.mock.lastCall ?? [];
+    const editor = await view.editor();
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+
+    act(() => {
+      opened?.handle.update({ label: 'Changed' });
+    });
+
+    expect(versionsIn(editor.getJSON())?.attrs?.label).toBe('Changed');
+    expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+    expect(editor.state.selection.from).toBe(1);
+  });
+
   it.each([['Enter'], [' ']])(
     'asks for its settings when %j is pressed while it is selected',
     async (key) => {

@@ -297,11 +297,12 @@ function PickerList({
   // A press in the new block itself (on its question, to type it, or on its
   // input control, to choose that first) closes the list and leaves the
   // block, still without an attribute, with the caret where the press put
-  // it: its pill opens the list again.
-  const leaveForBlock = () => {
+  // it: its pill opens the list again. The keyboard goes back into the text
+  // unless `focus` is false: the press is still moving it there.
+  const leaveForBlock = (focus: boolean) => {
     if (settled.current) return;
     settled.current = true;
-    onClose('dismissed', { focus: true });
+    onClose('dismissed', { focus });
   };
 
   const newAttribute = useNewFieldAttribute(creation?.createAttribute, (id) =>
@@ -324,6 +325,7 @@ function PickerList({
   // While the codebook's own editor creates the attribute, the list is
   // closed: the editor is a dialog over it.
   const open = newAttribute.editor === null;
+  const pressed = usePressedElement(open);
 
   // What the list stands against: the field's box, from the start of its
   // pill to the pill's end, so that the list opens under the field (or above
@@ -349,6 +351,12 @@ function PickerList({
   const { container: searchContainer, back: backToSearch } = useBackToSearch(
     creating !== undefined,
   );
+  // The keyboard's Undo and Redo close the list (`useHistoryKeysClose`).
+  useHistoryKeysClose(
+    open,
+    () => searchContainer.current?.closest('[role="dialog"]') ?? null,
+    () => dismiss(takeOutNow),
+  );
 
   // Where the host's bars over the page are read (`COVERED_PROBE_PROPS`).
   const probeRef = useRef<HTMLSpanElement>(null);
@@ -369,16 +377,30 @@ function PickerList({
           if (next) return;
           // Where the press, or the focus, went: a press on the field, or
           // focus that moves into it (its pill takes focus as it is
-          // pressed), leaves the list for the field.
+          // pressed), leaves the list for the field. Focus that a press
+          // moves goes to the nearest element that can take it, which for
+          // the field's question or box is the text as a whole: there, the
+          // element pressed is where it went, and the press itself takes
+          // the keyboard into the text, where it puts the caret.
           const { event } = details;
+          const field = block()?.element() ?? null;
+          const focusedTo =
+            details.reason === 'focus-out' && event instanceof FocusEvent
+              ? event.relatedTarget
+              : null;
+          const pressedTo = pressed();
+          const toTheText =
+            focusedTo instanceof Node &&
+            field !== null &&
+            focusedTo.contains(field);
           const to =
             details.reason === 'outside-press'
               ? event.target
-              : details.reason === 'focus-out' && event instanceof FocusEvent
-                ? event.relatedTarget
-                : null;
-          if (to instanceof Node && block()?.element()?.contains(to) === true) {
-            leaveForBlock();
+              : toTheText && pressedTo !== null && focusedTo.contains(pressedTo)
+                ? pressedTo
+                : focusedTo;
+          if (to instanceof Node && field?.contains(to) === true) {
+            leaveForBlock(!toTheText);
             return;
           }
           dismiss(
@@ -465,6 +487,74 @@ function PickerList({
       {newAttribute.editor}
     </>
   );
+}
+
+/**
+ * The element that the last press went down on while `active`, until a key
+ * is pressed: what a focus-out during the press cannot tell, as focus goes
+ * only to the nearest element that can take it.
+ */
+function usePressedElement(active: boolean): () => Node | null {
+  const pressed = useRef<Node | null>(null);
+  useEffect(() => {
+    if (!active) return undefined;
+    const press = (event: PointerEvent) => {
+      pressed.current = event.target instanceof Node ? event.target : null;
+    };
+    const key = () => {
+      pressed.current = null;
+    };
+    document.addEventListener('pointerdown', press, true);
+    document.addEventListener('keydown', key, true);
+    return () => {
+      pressed.current = null;
+      document.removeEventListener('pointerdown', press, true);
+      document.removeEventListener('keydown', key, true);
+    };
+  }, [active]);
+  return () => pressed.current;
+}
+
+/**
+ * The keyboard's Undo or Redo, pressed in the list, closes the list as
+ * Escape does, and does nothing more: a field that is still empty is taken
+ * out, as a press on the toolbar's Undo or Redo takes it out. Undo in the
+ * search box first undoes what was typed there. Once nothing is left to undo
+ * in the list, Chrome sends the key to the text that was edited last,
+ * as a `beforeinput` event (`historyUndo` or `historyRedo`), which is
+ * read here, while `active`, before it reaches the text. The text never
+ * takes that step itself: it refuses Undo and Redo while the keyboard is
+ * outside it (`HistoryKeysFromTheText` in fresco-ui's RichTextEditor), so
+ * without this the key would do nothing and the list would stay open.
+ */
+function useHistoryKeysClose(
+  active: boolean,
+  /** The list's popup, while it is drawn. */
+  listOf: () => Element | null,
+  close: () => void,
+) {
+  const latestListOf = useLatest(listOf);
+  const latestClose = useLatest(close);
+  useEffect(() => {
+    if (!active) return undefined;
+    const step = (event: InputEvent) => {
+      if (
+        event.inputType !== 'historyUndo' &&
+        event.inputType !== 'historyRedo'
+      ) {
+        return;
+      }
+      const { target } = event;
+      if (target instanceof Node && latestListOf()()?.contains(target)) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      latestClose()();
+    };
+    document.addEventListener('beforeinput', step, true);
+    return () => document.removeEventListener('beforeinput', step, true);
+  }, [active, latestClose, latestListOf]);
 }
 
 /** How far from the middle of the page a field shown there may be drawn. */

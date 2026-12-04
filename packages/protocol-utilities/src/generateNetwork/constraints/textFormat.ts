@@ -429,11 +429,21 @@ function patternCandidates(
   ];
 
   return shapes.flatMap((shape): Candidates[] => {
+    // The counting reads a backreference as empty, so an answer drawn from a
+    // shape that has one can be longer than the length it is counted at.
+    // Neither the Minimum length rule nor a pattern (`fits`) rules out a
+    // length of such a shape: each answer is tested against them as it is
+    // drawn. The shape is walked from the same length as any other, then at
+    // the shorter lengths. The Maximum length rule still limits the walk, as
+    // no answer is shorter than the length it is counted at.
+    const countedAtItsLength = !hasBackreference(shape);
+    const shapeFits = countedAtItsLength ? fits : () => true;
+    const shortest = shortestMatch(shape);
     const start = nearestFitting(
-      Math.max(floor, shortestMatch(shape)),
-      Math.max(floor, shortestMatch(shape)),
+      Math.max(floor, shortest),
+      Math.max(floor, shortest),
       Math.min(top, PATTERN_LENGTH_LIMIT),
-      fits,
+      shapeFits,
       'up',
     );
     if (start === undefined) return [];
@@ -450,11 +460,16 @@ function patternCandidates(
     for (let length = wanted + 1; length <= limit; length++) {
       lengths.push(length);
     }
+    if (!countedAtItsLength) {
+      for (let length = start - 1; length >= shortest; length--) {
+        lengths.push(length);
+      }
+    }
 
     const counter = new PatternCounter(limit);
     const counts = counter.counts(shape);
     const byLength = lengths.flatMap((length) => {
-      const count = fits(length) ? (counts[length] ?? 0n) : 0n;
+      const count = shapeFits(length) ? (counts[length] ?? 0n) : 0n;
       return count === 0n ? [] : [{ length, count }];
     });
     const count = byLength.reduce((total, entry) => total + entry.count, 0n);
@@ -532,8 +547,14 @@ function nearestFitting(
  * `limit`; a length past `limit` is taken to fit, since no pattern is drawn
  * that long. Each pattern is read as it is tested, against the whole answer
  * (`openEnds`), so an expression open at an end matches any longer answer
- * as well. A pattern that cannot be read, or that has a backreference, whose
- * length the counting does not follow, rules out no length.
+ * as well, and its lookaheads at the start limit the length of the answer
+ * (`leadingLookaheadLengths`). A pattern that cannot be read rules out no
+ * length. A pattern that has a backreference, whose length the counting does
+ * not follow, rules out lengths only by those lookaheads, which read the
+ * whole answer whatever the rest of the expression has; and a shape with a
+ * backreference is not drawn at the lengths that this allows, since the
+ * length it is counted at is not the length of its answers
+ * (`patternCandidates`).
  */
 function lengthsEveryPatternMatches(
   patterns: readonly string[],
@@ -543,6 +564,7 @@ function lengthsEveryPatternMatches(
   for (const source of patterns) {
     const parsed = parsePattern(source);
     if (parsed === undefined) continue;
+    masks.push(...leadingLookaheadLengths(source, parsed, limit));
     const lengths = producibleLengths(parsed, limit);
     if (lengths === undefined) continue;
     const { openAtStart, openAtEnd } = openEnds(source);
@@ -562,6 +584,140 @@ function lengthsEveryPatternMatches(
   const every = masks.reduce((all, mask) => all & mask);
   return (length) =>
     length > limit || length < 0 || ((every >> BigInt(length)) & 1n) === 1n;
+}
+
+/**
+ * The lengths of answer, as bits from 0 to `limit`, that each lookahead at
+ * the start of an anchored expression allows: the usual way to limit the
+ * length of an answer within the expression, as in `^(?=.{3,10}$)\w+$` (3 to
+ * 10 characters) or `^(?!.{9})[A-Z0-9]+$` (fewer than 9). The reading of the
+ * expression itself takes a lookahead to match nothing (`PatternReader`), so
+ * without these the draw would walk lengths that the expression refuses.
+ *
+ * A lookahead `(?=X)` asks the answer to start with a match of `X`: where
+ * `X` ends with `$`, the whole answer matches it, and its lengths are those
+ * of `X`; otherwise the answer is at least as long as the shortest match. A
+ * lookahead `(?!X)` rules out a length only where every answer of that
+ * length starts with a match of `X`, which is true of a run of any
+ * characters, such as `.{9}`; any other `X` can be avoided at any length, and
+ * rules out none.
+ *
+ * These rule out no length: a lookahead that cannot be read, one whose body
+ * has a backreference, one that is repeated, one after the start of the
+ * expression, every lookahead of an expression that has an alternative at
+ * its top (`^(?=.{3}$)a|b`, whose lookahead asks nothing of an answer that
+ * matches `b`), and every lookahead of an expression that can match a
+ * character outside the Basic Multilingual Plane, which the lookahead counts
+ * as one character and the length of the answer as two. Every candidate is
+ * still tested against the real expression.
+ */
+function leadingLookaheadLengths(
+  source: string,
+  expression: Pattern,
+  limit: number,
+): bigint[] {
+  if (!source.startsWith('^') || producesPairs(expression)) return [];
+  const chars = Array.from(source);
+  const { groups, alternative } = topLevelOf(chars);
+  if (alternative) return [];
+
+  const masks: bigint[] = [];
+  let at = 1;
+  for (const { open, close } of groups) {
+    if (open !== at) break;
+    const kind = chars.slice(open + 1, open + 3).join('');
+    if (kind !== '?=' && kind !== '?!') break;
+    if (/^[*+?{]/.test(chars[close + 1] ?? '')) break;
+    at = close + 1;
+    const bodyChars = chars.slice(open + 3, close);
+    const body = bodyChars.join('');
+    const parsed = parsePattern(body);
+    if (parsed === undefined) continue;
+    const lengths = producibleLengths(parsed, limit);
+    if (lengths === undefined) continue;
+    const shortest = lowestBit(lengths);
+    // The lengths from the shortest match up, or none where it has none.
+    const fromShortest =
+      shortest === undefined
+        ? 0n
+        : lengthMask(limit) & ~((1n << BigInt(shortest)) - 1n);
+    const wholeAnswer =
+      !openEnds(body).openAtEnd && !topLevelOf(bodyChars).alternative;
+    const starts = wholeAnswer ? lengths : fromShortest;
+    if (kind === '?=') {
+      masks.push(starts);
+    } else if (matchesAnyCharacters(parsed)) {
+      masks.push(lengthMask(limit) & ~starts);
+    }
+  }
+  return masks;
+}
+
+/**
+ * The groups that open outside every other group, where each opens and
+ * closes, and whether there is an alternative (`|`) outside every group.
+ * Escapes and square brackets are passed over. Every group of an expression
+ * that leaves a group open is left out.
+ */
+function topLevelOf(chars: readonly string[]): {
+  groups: { open: number; close: number }[];
+  alternative: boolean;
+} {
+  const groups: { open: number; close: number }[] = [];
+  const opened: number[] = [];
+  let alternative = false;
+  for (let at = 0; at < chars.length; at++) {
+    const char = chars[at];
+    if (char === '\\') {
+      at++;
+    } else if (char === '[') {
+      at++;
+      while (at < chars.length && chars[at] !== ']') {
+        if (chars[at] === '\\') at++;
+        at++;
+      }
+    } else if (char === '(') {
+      opened.push(at);
+    } else if (char === ')') {
+      const open = opened.pop();
+      if (open !== undefined && opened.length === 0) {
+        groups.push({ open, close: at });
+      }
+    } else if (char === '|' && opened.length === 0) {
+      alternative = true;
+    }
+  }
+  return { groups: opened.length > 0 ? [] : groups, alternative };
+}
+
+/**
+ * Whether every string that `pattern` can be as long as is one of its
+ * matches: a run of `.` (which matches every character that an answer is
+ * drawn from), repeated or in sequence.
+ */
+function matchesAnyCharacters(pattern: Pattern): boolean {
+  if (pattern.kind === 'empty') return true;
+  if (pattern.kind === 'chars') return pattern.chars === PRINTABLE;
+  if (pattern.kind === 'repeat' || pattern.kind === 'group') {
+    return matchesAnyCharacters(pattern.item);
+  }
+  if (pattern.kind === 'seq') return pattern.items.every(matchesAnyCharacters);
+  return false;
+}
+
+/**
+ * Whether `pattern` can produce a character outside the Basic Multilingual
+ * Plane, which is two UTF-16 code units long.
+ */
+function producesPairs(pattern: Pattern): boolean {
+  if (pattern.kind === 'chars')
+    return charsOfLength(pattern.chars, 2).length > 0;
+  if (pattern.kind === 'repeat' || pattern.kind === 'group') {
+    return producesPairs(pattern.item);
+  }
+  if (pattern.kind === 'seq') return pattern.items.some(producesPairs);
+  if (pattern.kind === 'alt') return pattern.options.some(producesPairs);
+  return false;
 }
 
 /** The lengths from 0 to `limit`, as bits of one number. */
@@ -698,6 +854,17 @@ function mustProduce(pattern: Pattern, char: string): boolean {
     return pattern.min > 0 && mustProduce(pattern.item, char);
   }
   if (pattern.kind === 'group') return mustProduce(pattern.item, char);
+  return false;
+}
+
+/** Whether `pattern` has a backreference. */
+function hasBackreference(pattern: Pattern): boolean {
+  if (pattern.kind === 'backreference') return true;
+  if (pattern.kind === 'seq') return pattern.items.some(hasBackreference);
+  if (pattern.kind === 'alt') return pattern.options.some(hasBackreference);
+  if (pattern.kind === 'repeat' || pattern.kind === 'group') {
+    return hasBackreference(pattern.item);
+  }
   return false;
 }
 

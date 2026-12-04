@@ -1,4 +1,10 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
@@ -349,6 +355,72 @@ describe('the attribute list of a new field', () => {
     );
   });
 
+  // Undo pressed on the keyboard in the list's search box, or in its type
+  // step, has nothing of the list's own to undo, so Chrome sends it
+  // to the text that was edited last, as a `beforeinput` event. The list
+  // answers it as the press on the toolbar's Undo is answered: the list
+  // closes and takes the empty field out, and the edit made before the field
+  // went in stays.
+  it.each([
+    { where: 'its search box', inTypeStep: false },
+    {
+      where: 'the step that asks for a new attribute’s type',
+      inTypeStep: true,
+    },
+  ])(
+    'takes away only the new field when Undo is pressed on the keyboard in $where',
+    async ({ inTypeStep }) => {
+      const { harness, editor } = await openFormWithText();
+      await caretAtEndOfFirstParagraph(harness, editor);
+      await harness.user.keyboard(' Hello');
+      await waitFor(() =>
+        expect(editor).toHaveTextContent('First words. Hello'),
+      );
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(Date.now() + 1000);
+      await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+      const picker = await insertPicker();
+      const search = within(picker).getByRole('combobox');
+      await waitFor(() => expect(search).toHaveFocus());
+      if (inTypeStep) {
+        await harness.user.keyboard('age_y');
+        await within(picker).findByRole('option', { name: /Create “age_y”/ });
+        await harness.user.keyboard('{ArrowDown}{Enter}');
+        await waitFor(() =>
+          expect(
+            within(picker).getByRole('menuitem', { name: /^Text/ }),
+          ).toHaveFocus(),
+        );
+      }
+      expect(fieldBlocks(editor)).toHaveLength(3);
+      const variablesBefore = Object.keys(
+        harness.editorCodebook().node?.[PERSON]?.variables ?? {},
+      );
+
+      // What the browser sends the text for the key.
+      const undo = new InputEvent('beforeinput', {
+        inputType: 'historyUndo',
+        bubbles: true,
+        cancelable: true,
+      });
+      act(() => {
+        editor.dispatchEvent(undo);
+      });
+
+      expect(undo.defaultPrevented).toBe(true);
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
+        ).toBeNull(),
+      );
+      await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
+      expect(editor).toHaveTextContent('First words. Hello');
+      expect(
+        Object.keys(harness.editorCodebook().node?.[PERSON]?.variables ?? {}),
+      ).toEqual(variablesBefore);
+    },
+  );
+
   // Where the text has changed since the field went in, closing the list
   // cannot take the field back out as if it had never been put in, so it
   // removes the empty field as an ordinary change. That removal is still
@@ -413,6 +485,94 @@ describe('the attribute list of a new field', () => {
     await insertPicker();
     expect(fieldBlocks(editor)).toHaveLength(3);
     expect(newBlockIn(editor)).toBe(added);
+  });
+
+  // With the list reopened from its pill, a press on the field's question
+  // moves focus out of the list to the text as a whole, which is the only
+  // part of the text that can take focus, and that closes the list before
+  // the press's click. The press was still on the field: the field stays,
+  // and what is typed next is its question.
+  it('keeps the new field when its own question is pressed with the list reopened from its pill', async () => {
+    const { harness, editor } = await openFormWithText();
+    await caretAtEndOfFirstParagraph(harness, editor);
+    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await insertPicker();
+    const added = newBlockIn(editor);
+    const question = added.querySelector<HTMLElement>('[data-field-label]');
+    if (question === null) throw new Error('The new field has no question.');
+    await harness.user.click(question);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
+      ).toBeNull(),
+    );
+    await harness.user.click(
+      within(added).getByRole('button', { name: 'Choose an attribute' }),
+    );
+    await insertPicker();
+    expect(fieldBlocks(editor)).toHaveLength(3);
+
+    // Where the browser puts the caret as the press goes down, in the
+    // question pressed: put there before the editor reads it, as jsdom
+    // places no caret for a press.
+    const caretInQuestion = () => {
+      const selection = document.getSelection();
+      selection?.removeAllRanges();
+      const range = document.createRange();
+      range.setStart(question, 0);
+      range.collapse(true);
+      selection?.addRange(range);
+    };
+    document.addEventListener('click', caretInQuestion, { capture: true });
+    try {
+      await harness.user.click(question);
+    } finally {
+      document.removeEventListener('click', caretInQuestion, {
+        capture: true,
+      });
+    }
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Attribute of the new field' }),
+      ).toBeNull(),
+    );
+    expect(fieldBlocks(editor)).toHaveLength(3);
+    expect(added.isConnected).toBe(true);
+    await harness.user.keyboard('QQ');
+    await waitFor(() => expect(question).toHaveTextContent('QQ'));
+    expect(editor.querySelector(':scope > p')).toHaveTextContent(
+      /^First words\.$/,
+    );
+  });
+
+  // A press whose button comes up in the frame it went down in, as a
+  // tap-to-click does: the list closes at its click, before any frame. The
+  // pressed field is selected, and the new field is taken out, as after a
+  // slower press, rather than the caret going back to where the new field
+  // was put in.
+  it('selects a field whose box is pressed and released at once with the list open', async () => {
+    const { harness, editor } = await openFormWithText();
+    if (FIRST_FIELD === undefined) throw new Error('The fixture has no field.');
+    await caretAtEndOfFirstParagraph(harness, editor);
+    await harness.user.click(screen.getByRole('button', { name: 'Field' }));
+    await insertPicker();
+    expect(fieldBlocks(editor)).toHaveLength(3);
+
+    const pressed = blockFor(editor, FIRST_FIELD.id);
+    act(() => {
+      fireEvent.pointerDown(pressed, { button: 0, pointerType: 'mouse' });
+      fireEvent.mouseDown(pressed, { button: 0 });
+      fireEvent.pointerUp(pressed, { button: 0, pointerType: 'mouse' });
+      fireEvent.mouseUp(pressed, { button: 0 });
+      fireEvent.click(pressed, { button: 0 });
+    });
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    await waitFor(() => expect(fieldBlocks(editor)).toHaveLength(2));
+    expect(blockFor(editor, FIRST_FIELD.id)).toHaveAttribute('data-selected');
   });
 
   // As the Attribute picker in a field's settings does

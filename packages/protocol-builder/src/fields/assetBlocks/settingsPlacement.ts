@@ -653,7 +653,7 @@ const AVAILABLE_SIZE = ['--available-width', '--available-height'] as const;
  * drawn. Drawn on a side with no room, a popup is squeezed to the room
  * there, and that size, taken as its own, would fit a strip far too small
  * for it, where it would stay squeezed. Whatever scrolls inside the popup
- * may set no greater height of its own.
+ * may set no greater height of its own, and is left scrolled as it was.
  */
 export const popupOwnSize = (
   popup: HTMLElement,
@@ -661,6 +661,16 @@ export const popupOwnSize = (
   const { style } = popup;
   const limits = AVAILABLE_SIZE.map((name) => style.getPropertyValue(name));
   const width = style.width;
+  // Drawn with everything in sight, nothing in the popup is scrolled, and
+  // the browser moves each scrolled element back to its start. Each is put
+  // back where the researcher had scrolled it.
+  const scrolled = [popup, ...popup.querySelectorAll('*')]
+    .filter((element) => element.scrollTop !== 0 || element.scrollLeft !== 0)
+    .map((element) => ({
+      element,
+      top: element.scrollTop,
+      left: element.scrollLeft,
+    }));
   for (const name of AVAILABLE_SIZE) style.setProperty(name, 'none');
   style.width = 'max-content';
   const size = { wide: popup.offsetWidth, tall: popup.offsetHeight };
@@ -670,6 +680,10 @@ export const popupOwnSize = (
     else style.setProperty(name, limit);
   }
   style.width = width;
+  for (const { element, top, left } of scrolled) {
+    element.scrollTop = top;
+    element.scrollLeft = left;
+  }
   return size;
 };
 

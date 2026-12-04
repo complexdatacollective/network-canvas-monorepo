@@ -19,8 +19,10 @@ import { formOf } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import {
+  formEditor,
   newFieldPicker,
   offeredIn,
+  openFieldSettings,
   reasonIn,
 } from '../../../sections/form-document/__tests__/formDocumentTesting.ts';
 import { stageFieldsForEditing } from '../../../stageDocument.ts';
@@ -402,6 +404,59 @@ describe('the attribute slots', () => {
     expect(required).toHaveAccessibleDescription(
       'Not available for this stage. Every family member always has a name: the one the participant types, or a label generated from their relationship to the participant.',
     );
+  });
+
+  /**
+   * The settings popover of a person form's field has a Validation section of
+   * its own, and the popover is not modal, so the page under it stays in a
+   * screen reader's list of landmarks. The name attribute's section is named
+   * after its setting, so that no two regions there have the same name.
+   */
+  it('names the name attribute’s Validation section apart from a field’s settings', async () => {
+    const field = testId('field-1');
+    const harness = renderStageEditor({
+      stage: familyPedigreeStageWith({
+        form: formOf(
+          [
+            {
+              id: field,
+              variable: OCCUPATION,
+              prompt: { 'en-US': 'What do they do?' },
+            },
+          ],
+          { locale: 'en-US' },
+        ),
+      }),
+      editor: familyPedigreeEditor,
+    });
+    addFamilyMemberVariable(harness, OCCUPATION, {
+      name: 'fm_occupation',
+      type: 'text',
+      component: 'Text',
+    });
+    await harness.opened();
+    const nameRules = await screen.findByRole('region', {
+      name: 'Name validation',
+    });
+    // The heading on screen is unchanged.
+    expect(
+      within(nameRules).getByRole('heading', { name: 'Validation' }),
+    ).toBeVisible();
+
+    const settings = await openFieldSettings(
+      harness,
+      await formEditor(),
+      field,
+    );
+    const fieldRules = await settings.findByRole('region', {
+      name: 'Validation',
+    });
+    expect(screen.getAllByRole('region', { name: 'Validation' })).toEqual([
+      fieldRules,
+    ]);
+    expect(screen.getAllByRole('region', { name: 'Name validation' })).toEqual([
+      nameRules,
+    ]);
   });
 
   /**

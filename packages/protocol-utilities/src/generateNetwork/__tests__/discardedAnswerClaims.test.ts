@@ -22,7 +22,7 @@ import { buildEntityConstraints } from '../constraints/buildConstraints.ts';
 import { scopeKey } from '../constraints/generateEntityAttributes.ts';
 import { UniqueRegistry } from '../constraints/uniqueRegistry.ts';
 import type { GenerationContext } from '../context.ts';
-import { discardAnswers, uniqueSlotFor } from '../uniqueClaims.ts';
+import { answerClaims, uniqueSlotFor } from '../uniqueClaims.ts';
 
 // A form never draws a field that it does not ask or that its logic hides,
 // and it clears an answer that an earlier stage stored for a field that it
@@ -248,7 +248,7 @@ describe('a form gives back the unique values of the answers that it discards', 
   });
 });
 
-describe('discardAnswers', () => {
+describe('answerClaims', () => {
   const TODAY = '2026-07-27';
   const scope = { entity: 'node', type: PERSON } as const;
 
@@ -279,26 +279,29 @@ describe('discardAnswers', () => {
     };
   };
 
-  /** Discards `variables` from a node that holds 1 in both, and says if 1 is still issued. */
-  const stillIssuedAfterDiscarding = (variables: string[]): boolean => {
+  /**
+   * Gives back the values of `variables` for a node that holds 1 in both,
+   * while it keeps the others, and says if 1 is still issued.
+   */
+  const stillIssuedAfterReleasing = (variables: string[]): boolean => {
     const ctx = contextFor();
     const slot = uniqueSlotFor(ctx, scope, RANK);
     expect(new Set(slot?.memberIds)).toEqual(new Set([RANK, RANK_TWIN]));
     ctx.uniqueRegistry.claim(scopeKey(scope), slot!.slot, 1);
 
     const attributes = { [RANK]: 1, [RANK_TWIN]: 1 };
-    discardAnswers(ctx, scope, attributes, variables);
-    for (const variable of variables) {
-      expect(attributes).not.toHaveProperty(variable);
-    }
+    const holding = Object.fromEntries(
+      Object.entries(attributes).filter(([id]) => !variables.includes(id)),
+    );
+    answerClaims(ctx, scope, attributes).release(new Set(variables), holding);
     return ctx.uniqueRegistry.isTaken(scopeKey(scope), slot!.slot, 1);
   };
 
   it('keeps a value that a sameAs sibling still holds', () => {
-    expect(stillIssuedAfterDiscarding([RANK])).toBe(true);
+    expect(stillIssuedAfterReleasing([RANK])).toBe(true);
   });
 
   it('gives a value back once no sibling holds it', () => {
-    expect(stillIssuedAfterDiscarding([RANK, RANK_TWIN])).toBe(false);
+    expect(stillIssuedAfterReleasing([RANK, RANK_TWIN])).toBe(false);
   });
 });

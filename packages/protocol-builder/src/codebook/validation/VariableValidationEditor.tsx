@@ -7,11 +7,13 @@ import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import Hint from '@codaco/fresco-ui/form/Hint';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
+  decimalPlaces,
   type LocalizedString,
+  SHORTEST_EMAIL_ADDRESS,
   type VariableType,
   VariableTypes,
 } from '@codaco/protocol-validation';
-import { datePickerMovedEnds, todayYmd } from '@codaco/shared-consts';
+import { datePickerMovedEnds, isRecord, todayYmd } from '@codaco/shared-consts';
 
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import type { VariablePickerOption } from '../../fields/VariablePickerField.tsx';
@@ -199,14 +201,92 @@ const withoutRule = (
   return next;
 };
 
+/** The rules that set a greatest value; the others set a least one. */
+const UPPER_BOUNDS: ReadonlySet<string> = new Set([
+  'maxLength',
+  'maxValue',
+  'maxSelected',
+]);
+
+/**
+ * `number` moved by `offset`, at `number`'s own decimal places: binary
+ * floating point gives 3.14 + 1 as 4.140000000000001, which a rule would
+ * store, Architect would show, and the interview would read as a bound with
+ * 15 decimal places (its steppers then move by 1e-15).
+ */
+const offsetAtPlaces = (number: number, offset: number): number =>
+  Number((number + offset).toFixed(Math.min(decimalPlaces(number), 100)));
+
+/**
+ * The numbers that the contradiction checks compare a number rule with: the
+ * defaults of the number rules, the numbers in the rules on screen
+ * (`validation`) and in every attribute's rules, the number of options of
+ * `variable`, and the length of the shortest email address, each with the
+ * numbers on either side of it (a strict comparison is satisfied one away).
+ */
+const thresholdsFor = (
+  validation: Readonly<ValidationMap>,
+  allVariables: Readonly<Record<string, unknown>>,
+  variable: unknown,
+): number[] => {
+  const found = new Set<number>([
+    SHORTEST_EMAIL_ADDRESS.length,
+    ...Object.values(NUMERIC_RULE_DEFAULTS),
+  ]);
+  const rulesOf = [
+    validation,
+    ...Object.values(allVariables).map((entry) =>
+      isRecord(entry) ? entry.validation : undefined,
+    ),
+  ];
+  for (const rules of rulesOf) {
+    if (!isRecord(rules)) continue;
+    for (const rule of Object.values(rules)) {
+      if (typeof rule === 'number') found.add(rule);
+    }
+  }
+  const options = isRecord(variable) ? variable.options : undefined;
+  if (Array.isArray(options)) found.add(options.length);
+  return [...found].flatMap((number) => [
+    offsetAtPlaces(number, -1),
+    number,
+    offsetAtPlaces(number, 1),
+  ]);
+};
+
+/**
+ * The value a number rule takes as it is switched on: the other bound of
+ * its pair where that is set, so that the two start equal, and otherwise the
+ * rule's default. Where that value contradicts the rules already set
+ * (`contradicts`), as a maximum length of 1 contradicts the email address
+ * rule, it is the nearest value that does not, from the numbers the checks
+ * compare it with (`thresholds`), on the side the rule bounds where two are
+ * as near; and the first value where none is found.
+ */
 const initialNumericValue = (
   validation: Readonly<ValidationMap>,
   ruleKey: string,
+  thresholds: readonly number[],
+  contradicts: (value: number) => boolean,
 ): number => {
   const opposite = validation[OPPOSITE_BOUND[ruleKey] ?? ''];
-  return typeof opposite === 'number'
-    ? opposite
-    : (NUMERIC_RULE_DEFAULTS[ruleKey] ?? 0);
+  const preferred =
+    typeof opposite === 'number'
+      ? opposite
+      : (NUMERIC_RULE_DEFAULTS[ruleKey] ?? 0);
+  if (!contradicts(preferred)) return preferred;
+  const upward = UPPER_BOUNDS.has(ruleKey);
+  const nearest = [...new Set(thresholds)]
+    .filter(
+      (value) =>
+        value !== preferred && floorIssue(ruleKey, value) === undefined,
+    )
+    .toSorted((one, other) => {
+      const distance = Math.abs(one - preferred) - Math.abs(other - preferred);
+      return distance !== 0 ? distance : upward ? other - one : one - other;
+    })
+    .find((value) => !contradicts(value));
+  return nearest ?? preferred;
 };
 
 /**
@@ -494,7 +574,25 @@ export default function VariableValidationEditor({
     }
     if (isValidationWithNumberValue(ruleKey)) {
       commit((base) =>
-        withRule(base, ruleKey, initialNumericValue(base, ruleKey)),
+        withRule(
+          base,
+          ruleKey,
+          initialNumericValue(
+            base,
+            ruleKey,
+            thresholdsFor(base, allVariables, allVariables[currentVariableId]),
+            (candidate) =>
+              ruleMapIssueForWrite(
+                completeRuleValues({ ...base, [ruleKey]: candidate }),
+                {
+                  allVariables: { ...allVariables },
+                  currentVariableId,
+                  variableType,
+                },
+                stageRendering,
+              ) !== undefined,
+          ),
+        ),
       );
       return;
     }
@@ -508,23 +606,33 @@ export default function VariableValidationEditor({
       : value[ruleKey];
 
   /**
+   * Why a pattern rule's expression cannot be read, if it cannot. Said under
+   * the box that the expression is typed in (`PatternRuleFields`), which it
+   * marks as invalid, not under the rule: the rule's hint and error message
+   * lie between the two, and in a field's settings popover the rule's foot is
+   * out of view while the researcher types.
+   */
+  const regexIssueFor = (ruleKey: string): string | undefined =>
+    isValidationWithPatternValue(ruleKey) && holdsRule(value, ruleKey)
+      ? patternRegexIssue(heldValue(ruleKey))
+      : undefined;
+
+  /**
    * What is wrong with one rule, in the order a researcher can act on it.
    *
-   * An expression that cannot be read first, because it is wrong however the
-   * rest of the rule is filled in; then an unanswered row, and only once they
-   * have been told about it; then a value the rule itself cannot take; and
-   * last the contradiction the whole map would carry with this row's value in
-   * it — which is judged over the map's COMPLETE rules, so a half-set row
-   * elsewhere does not make every row state its complaint. A comparison
-   * target that is no longer there is said by the attribute picker itself.
+   * Nothing while its expression cannot be read (`regexIssueFor`), because
+   * the rule is wrong however the rest of it is filled in; then an unanswered
+   * row, and only once they have been told about it; then a value the rule
+   * itself cannot take; and last the contradiction the whole map would carry
+   * with this row's value in it — which is judged over the map's COMPLETE
+   * rules, so a half-set row elsewhere does not make every row state its
+   * complaint. A comparison target that is no longer there is said by the
+   * attribute picker itself.
    */
   const issuesFor = (ruleKey: string): readonly string[] => {
     if (!holdsRule(value, ruleKey)) return [];
+    if (regexIssueFor(ruleKey) !== undefined) return [];
     const parsed = heldValue(ruleKey);
-    if (isValidationWithPatternValue(ruleKey)) {
-      const unreadable = patternRegexIssue(parsed);
-      if (unreadable !== undefined) return [unreadable];
-    }
     if (!isRuleValueComplete(ruleKey, parsed)) {
       if (!revealedIncomplete.has(ruleKey)) return [];
       const incomplete = incompleteRuleIssue({ [ruleKey]: parsed });
@@ -687,6 +795,7 @@ export default function VariableValidationEditor({
           <PatternRuleFields
             ruleKey={ruleKey}
             value={value[ruleKey]}
+            regexIssue={regexIssueFor(ruleKey)}
             readOnly={readOnly}
             onChange={(next) =>
               commit((base) =>
@@ -872,12 +981,15 @@ export function DateBoundRows({
 function PatternRuleFields({
   ruleKey,
   value,
+  regexIssue,
   readOnly,
   onChange,
   onExit,
 }: Readonly<{
   ruleKey: string;
   value: ValidationValue | undefined;
+  /** Why the expression cannot be read, said under its box. */
+  regexIssue: string | undefined;
   readOnly: boolean;
   onChange(next: PatternRuleDraft): void;
   onExit(): void;
@@ -918,6 +1030,11 @@ function PatternRuleFields({
         value={held.regex}
         onChange={(regex: string | undefined) => write({ regex: regex ?? '' })}
         readOnly={readOnly}
+        {...(regexIssue !== undefined && {
+          'errors': [regexIssue],
+          'showErrors': true,
+          'aria-invalid': true,
+        })}
       />
       <UnconnectedField
         name={`validation-${ruleKey}-hint`}

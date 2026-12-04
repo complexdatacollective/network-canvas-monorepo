@@ -46,6 +46,14 @@ type SectionBaseProps = {
   /** A small control shown beside the title, such as a link to help. */
   headerAction?: ReactNode;
   /**
+   * The section's accessible name, for a section whose title would repeat the
+   * name of another region on the same screen. A section is a `region`
+   * landmark named by its title, and a screen reader's list of landmarks
+   * cannot tell two regions with the same name apart. The title is still the
+   * section's heading. Without this, the title names the section.
+   */
+  accessibleName?: string;
+  /**
    * How much room the header and the panel take round their content:
    * `compact` for a section inside a popover, where every line counts.
    */
@@ -106,6 +114,7 @@ export default function Section({
   disabled = false,
   id,
   headerAction,
+  accessibleName,
   density = 'default',
   children,
 }: SectionProps) {
@@ -197,7 +206,8 @@ export default function Section({
         // Only a section an outline can address needs to receive focus, and
         // -1 keeps it out of the tab sequence either way.
         tabIndex={id === undefined ? undefined : -1}
-        aria-labelledby={titleId}
+        aria-label={accessibleName}
+        aria-labelledby={accessibleName === undefined ? titleId : undefined}
         aria-describedby={description ? descriptionId : undefined}
         aria-disabled={disabled || undefined}
         className="group w-full overflow-visible!"

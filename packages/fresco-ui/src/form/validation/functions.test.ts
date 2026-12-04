@@ -1135,6 +1135,18 @@ describe('Validation Functions', () => {
       expect(validator.safeParse(' jane@example.com').success).toBe(false);
       expect(validator.safeParse('jane@example.org ').success).toBe(true);
     });
+
+    it('tells apart values that differ by a space at either end where the form has no codebook', () => {
+      const validator = validations.differentFrom(
+        'password',
+        undefined,
+      )({
+        password: 'sunflower ',
+      });
+
+      expect(validator.safeParse('sunflower').success).toBe(true);
+      expect(validator.safeParse('sunflower ').success).toBe(false);
+    });
   });
 
   describe('sameAs', () => {
@@ -1172,6 +1184,22 @@ describe('Validation Functions', () => {
       expect(validator.safeParse('jane@example.com ').success).toBe(true);
       expect(validator.safeParse(' jane@example.com').success).toBe(true);
       expect(validator.safeParse('jane@example.org ').success).toBe(false);
+    });
+
+    // A form with no codebook confirms a passphrase or a password, which is
+    // used as it was typed: a confirmation without the first entry's space
+    // confirms a different secret.
+    it('refuses a confirmation that differs by a space at either end where the form has no codebook', () => {
+      const validator = validations.sameAs(
+        'passphrase',
+        undefined,
+      )({
+        passphrase: 'sunflower ',
+      });
+
+      expect(validator.safeParse('sunflower').success).toBe(false);
+      expect(validator.safeParse(' sunflower ').success).toBe(false);
+      expect(validator.safeParse('sunflower ').success).toBe(true);
     });
 
     it('resolves comparison fields relative to the active namespace', () => {

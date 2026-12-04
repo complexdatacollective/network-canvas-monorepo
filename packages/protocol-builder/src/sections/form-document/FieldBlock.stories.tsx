@@ -98,7 +98,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A field of a form, drawn in a grey box. At the top of the box are the attribute’s pill, which opens the field’s settings, and the settings and delete buttons, which show while the pointer is over the field or the field is selected. A selected field has a ring outside its box. A field put in from the toolbar is scrolled to the middle of the page, and its list of attributes opens under its own pill.',
+          'A field of a form, drawn in a grey box. At the top of the box are the attribute’s pill, which opens the field’s settings, and the settings and delete buttons, which show while the pointer is over the field or the field is selected. A selected field has a ring outside its box. A field put in from the toolbar is scrolled to the middle of the page, and its list of attributes opens under its own pill. If the list does not fit under the field, the page scrolls further and moves the field up, until the list fits or the field reaches the top of the visible part of the page.',
       },
     },
   },

@@ -867,8 +867,8 @@ const unique: ValidationFunction<string> = (attribute, context, intl) => () => {
  * target may have been answered on an earlier stage and so arrive as the
  * number the network persisted, while the value being validated is still the
  * string a number field holds (see `coerceToVariableType`). Without a
- * context there is no codebook to ask, and the values compare as text
- * answers do.
+ * context there is no codebook to ask, and the values are compared exactly:
+ * such a form confirms a passphrase or a password, which is used as typed.
  */
 const matchesComparisonValue = (
   value: unknown,

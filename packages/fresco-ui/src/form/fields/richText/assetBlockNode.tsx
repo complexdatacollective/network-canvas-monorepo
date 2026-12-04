@@ -56,6 +56,7 @@ import {
   BLOCK_FRAME_WIDTH,
   useBlockHovered,
 } from './blockFrames';
+import { updateNodeAttributes } from './keepNodeSelected';
 
 export const ASSET_BLOCK_NODE = 'assetBlock';
 
@@ -522,7 +523,6 @@ function AssetBlockView({
   decorations,
   editor,
   getPos,
-  updateAttributes,
   deleteNode,
 }: ReactNodeViewProps) {
   const { blocks, editable, active } = useContext(AssetBlockFieldContext);
@@ -585,7 +585,7 @@ function AssetBlockView({
           // editable, and a command changes the text whether or not the
           // editor is: neither does anything then.
           update={(changes) => {
-            if (editable) updateAttributes(changes);
+            if (editable) updateNodeAttributes(editor, getPos(), changes);
           }}
           resizeHandle={
             resizable ? (
@@ -593,7 +593,9 @@ function AssetBlockView({
                 size={attributes.size}
                 onPreview={setResizing}
                 // One change to the text, so one step to undo.
-                onResize={(size) => updateAttributes({ size })}
+                onResize={(size) =>
+                  updateNodeAttributes(editor, getPos(), { size })
+                }
                 onLeave={select}
               />
             ) : null

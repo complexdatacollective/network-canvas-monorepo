@@ -75,6 +75,8 @@ import {
   type RichTextInsertState,
   type RichTextInsertTools,
 } from './insertTools';
+import { updateNodeAttributes } from './keepNodeSelected';
+import { documentFor, replaceDocument } from './replaceDifference';
 import { useCaretHandBack } from './useCaretHandBack';
 import { VERSIONS_NODE } from './versionsNodeName';
 import {
@@ -453,14 +455,14 @@ function VersionEditor({
     if (editor.isFocused && isEqual(writtenRef.current, version.content)) {
       return;
     }
-    const { from } = editor.state.selection;
     writtenRef.current = null;
-    editor.commands.setContent(lineOf(content), { emitUpdate: false });
-    if (editor.isFocused) {
-      editor.commands.setTextSelection(
-        Math.min(from, editor.state.doc.content.size - 1),
-      );
-    }
+    // Only what differs is replaced (`replaceDocument`), so the caret stays
+    // where the change does not reach it.
+    const tr = replaceDocument(
+      editor.state.tr,
+      documentFor(editor, lineOf(content)),
+    );
+    if (tr.docChanged) editor.view.dispatch(tr.setMeta('preventUpdate', true));
   }, [editor, content, version.content]);
 
   useEffect(() => {
@@ -541,7 +543,8 @@ const rewriteVersions = (
     versions,
   };
   if (isEqual(attrs, node.attrs)) return;
-  editor.view.dispatch(state.tr.setNodeMarkup(position, undefined, attrs));
+  // The element stays selected while its settings change it.
+  updateNodeAttributes(editor, position, attrs);
 };
 
 /**

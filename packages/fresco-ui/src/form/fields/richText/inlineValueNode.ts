@@ -32,6 +32,7 @@ import {
   recordInsertion,
   takeBackInsertion,
 } from './insertionTakeBack';
+import { keepingNodeSelected } from './keepNodeSelected';
 
 export type {
   InlineValueLeaving,
@@ -333,10 +334,10 @@ export const refreshInlineValueDataIn = (
     }
     const next = refresh(idOf(node), dataOf(node));
     if (JSON.stringify(next) !== JSON.stringify(dataOf(node))) {
-      tr.setNodeMarkup(tr.mapping.map(position), undefined, {
-        ...node.attrs,
-        data: next,
-      });
+      const at = tr.mapping.map(position);
+      keepingNodeSelected(tr, at, (change) =>
+        change.setNodeMarkup(at, undefined, { ...node.attrs, data: next }),
+      );
     }
     return false;
   });
@@ -686,7 +687,9 @@ export const createInlineValueNode = (source: InlineValuesSource) =>
           });
           // A leaf's markup is replaced whole: the value stays selected,
           // unless the keyboard has left it for somewhere else, which keeps
-          // the caret that a press there put (`keptSelection`).
+          // the caret that a press there put (`keptSelection`). A change
+          // made in the value's own controls selects the value whatever was
+          // selected before, so this is not `keepingNodeSelected`.
           tr.setSelection(
             (keyboardElsewhere ? keptSelection(view, tr) : null) ??
               NodeSelection.create(tr.doc, position),
@@ -1091,10 +1094,12 @@ export const createInlineValueNode = (source: InlineValuesSource) =>
           if (leaving.outcome === 'keep') return;
           const tr = view.state.tr;
           if (leaving.outcome === 'revert') {
-            tr.setNodeMarkup(position, undefined, {
-              ...node.attrs,
-              data: leaving.data,
-            });
+            keepingNodeSelected(tr, position, (change) =>
+              change.setNodeMarkup(position, undefined, {
+                ...node.attrs,
+                data: leaving.data,
+              }),
+            );
           } else {
             tr.delete(position, position + node.nodeSize);
           }

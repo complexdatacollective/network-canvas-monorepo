@@ -31,7 +31,8 @@ import { answerForm, askedFieldsOf, readForm } from './formAnswers.ts';
 import { createNodesForStage, type RosterDraw } from './nodes.ts';
 import { getSubjectType } from './subject.ts';
 import {
-  discardAnswers,
+  type AnswerClaims,
+  answerClaims,
   releaseUnlessHeld,
   type UniqueSlot,
   uniqueSlotFor,
@@ -80,6 +81,11 @@ export function handleNameGenerators(
           const variables = ctx.codebook.node?.[nodeType]?.variables;
           answerForm(
             {
+              ...answerClaims(
+                ctx,
+                { entity: 'node', type: nodeType },
+                attributes,
+              ),
               reading,
               attributes,
               subjects: {
@@ -98,24 +104,26 @@ export function handleNameGenerators(
               // The interview gives the person the prompt's attributes with
               // the form's answers, whatever the form shows.
               kept: new Set(Object.keys(fixed)),
-              // With the variables that rules tie to the fields, as on
-              // creation, but no field of another logic block.
+              // With the variables that rules tie to the fields and that the
+              // node does not hold yet, as on creation, but no field of
+              // another logic block. A field's answer that the node holds is
+              // one that the form showed again, and is drawn again.
               draw: (fields, answers) =>
                 draw(
-                  withRuleTiedVariables(
-                    variables,
-                    fields,
-                    new Set([...whenShown].filter((v) => !fields.has(v))),
+                  new Set(
+                    [
+                      ...withRuleTiedVariables(
+                        variables,
+                        fields,
+                        new Set([...whenShown].filter((v) => !fields.has(v))),
+                      ),
+                    ].filter(
+                      (v) => fields.has(v) || !Object.hasOwn(attributes, v),
+                    ),
                   ),
                   answers,
                 ),
-              discard: (hidden) =>
-                discardAnswers(
-                  ctx,
-                  { entity: 'node', type: nodeType },
-                  attributes,
-                  hidden,
-                ),
+              discard: (hidden) => removeAnswers(attributes, hidden),
             },
             { alwaysAnswered: true },
           );
@@ -536,6 +544,7 @@ export function handleEgoForm(
   if (reading.fieldVariables.size === 0) return;
   const scope: EntityScopeRef = { entity: 'ego' };
   answerForm({
+    ...answerClaims(ctx, scope, draft.egoAttributes),
     reading,
     attributes: draft.egoAttributes,
     subjects: { ...formSourcesOf(ctx, draft, stage), answers: 'ego' },
@@ -547,8 +556,7 @@ export function handleEgoForm(
           only: new Set(variables),
         }),
       ),
-    discard: (variables) =>
-      discardAnswers(ctx, scope, draft.egoAttributes, variables),
+    discard: (variables) => removeAnswers(draft.egoAttributes, variables),
   });
 }
 
@@ -608,27 +616,43 @@ const formSourcesOf = (
     connectivity: connectivityOf(draft),
   });
 
+/** Removes the answers to `variables` from `attributes`. */
+function removeAnswers(
+  attributes: Record<string, VariableValue>,
+  variables: ReadonlySet<string>,
+): void {
+  for (const variable of variables) delete attributes[variable];
+}
+
 /**
- * Removes the answers to `variables` from a node, as the interview clears the
- * answers to the fields that a form hides. A value that a binning stage wrote
- * was never issued to the node, so nothing is given back for it; every other
- * value is (`discardAnswers`).
+ * The claims on the unique values of a node's answers (`answerClaims`). A
+ * value that a binning stage wrote was never issued to the node, so it is
+ * neither given back nor claimed again.
  */
-function discardNodeAnswers(
+function nodeAnswerClaims(
   ctx: GenerationContext,
   scope: EntityScopeRef,
   node: NcNode,
+): AnswerClaims {
+  return answerClaims(
+    ctx,
+    scope,
+    node[entityAttributesProperty],
+    (variable) => outOfBandWrites.get(node)?.has(variable) !== true,
+  );
+}
+
+/**
+ * Removes the answers to `variables` from a node, as the interview clears the
+ * answers to the fields that a form hides. A value that a binning stage wrote
+ * is gone with them, so the variables are no longer written out of band.
+ */
+function discardNodeAnswers(
+  node: NcNode,
   variables: ReadonlySet<string>,
 ): void {
-  const attrs = node[entityAttributesProperty];
-  const written = outOfBandWrites.get(node);
-  const issued: string[] = [];
-  for (const variable of variables) {
-    if (written?.has(variable) === true) delete attrs[variable];
-    else issued.push(variable);
-  }
+  removeAnswers(node[entityAttributesProperty], variables);
   clearOutOfBandWrites(node, variables);
-  discardAnswers(ctx, scope, attrs, issued);
 }
 
 /**
@@ -694,6 +718,7 @@ export function handleAlterForm(
     const node = subjectNodes[nodeIndex]!;
     const attributes = node[entityAttributesProperty];
     answerForm({
+      ...nodeAnswerClaims(ctx, scope, node),
       reading,
       attributes,
       subjects: {
@@ -717,7 +742,7 @@ export function handleAlterForm(
         );
         clearOutOfBandWrites(node, variables);
       },
-      discard: (variables) => discardNodeAnswers(ctx, scope, node, variables),
+      discard: (variables) => discardNodeAnswers(node, variables),
     });
   }
 }
@@ -775,6 +800,7 @@ export function handleAlterEdgeForm(
       answers: 'edge' as const,
     };
     answerForm({
+      ...answerClaims(ctx, scope, attrs),
       reading,
       attributes: attrs,
       subjects,
@@ -786,7 +812,7 @@ export function handleAlterEdgeForm(
             only: new Set(variables),
           }),
         ),
-      discard: (variables) => discardAnswers(ctx, scope, attrs, variables),
+      discard: (variables) => removeAnswers(attrs, variables),
     });
   }
 }

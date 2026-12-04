@@ -3365,6 +3365,18 @@ describe('email addresses and text patterns', () => {
     { validation: { pattern: pattern('^[\\u{1F600}-\\u{1F64F}]+$') } },
     { validation: { pattern: pattern('^[\\uD83D\\uDE00-\\uD83D\\uDE4F]+$') } },
     { validation: { pattern: pattern('^[^\\x00-\\x7F]+$') } },
+    // A lookahead at the start that limits the length of the answer, with no
+    // Maximum length rule repeating it.
+    { validation: { pattern: pattern('^(?=.{3,10}$)\\w+$') } },
+    { validation: { pattern: pattern('^(?=.{3,11}$)[a-z]+$') } },
+    { validation: { pattern: pattern('^(?=.{6,8}$)[A-Za-z0-9]+$') } },
+    { validation: { pattern: pattern('^(?=.{5}$)[a-z]+\\d+$') } },
+    { validation: { pattern: pattern('^(?=.{3,10}$)(?!.*__)[a-z0-9_]+$') } },
+    { validation: { pattern: pattern('^(?!.{9})[A-Z0-9]+$') } },
+    { validation: { pattern: pattern('^(?!.{0,5}$)[a-z]+$') } },
+    // A lookahead that an answer of any length can avoid limits no length.
+    { validation: { pattern: pattern('^(?!\\d{9})[A-Z0-9]+$') } },
+    { validation: { email: true, pattern: pattern('^(?=.{8,14}$)') } },
   ])(
     'accepts $validation.pattern.regex (email: $validation.email), and draws answers that meet every rule',
     ({ validation }) => {
@@ -3390,6 +3402,60 @@ describe('email addresses and text patterns', () => {
       for (const index of [0, 1, 7, 50]) {
         const value = draw.valueAt(index);
         expect(expression.test(value)).toBe(true);
+        expect(textFormatRuleBroken(value, constraints)).toBeUndefined();
+      }
+    },
+  );
+
+  // A backreference is read as empty when the answers of a pattern are
+  // counted, so every answer drawn from `\d{4}([-/.])\d{2}\1\d{2}` is one
+  // character longer than the length that it is counted at. A rule on the
+  // answer's length (a lookahead, a Minimum length rule, or another pattern
+  // of a `sameAs` group) must not rule out that counted length.
+  it.each([
+    { patterns: ['^(?=.{10}$)\\d{4}([-/.])\\d{2}\\1\\d{2}$'] },
+    { patterns: ['^(?=.{12}$)\\d{3}([- ])\\d{3}\\1\\d{4}$'] },
+    { patterns: ['^(?=.{4}$)(\\d)\\1{3}$'] },
+    { patterns: ['^(?=.{2,6}$)(\\d)\\1+$'] },
+    { patterns: ['^\\d{4}([-/.])\\d{2}\\1\\d{2}$'], minLength: 10 },
+    { patterns: ['^\\d{4}([-/.])\\d{2}\\1\\d{2}$', '^.{10}$'] },
+  ])(
+    'draws answers for $patterns (Minimum length: $minLength), which has a backreference',
+    ({ patterns, minLength }) => {
+      if (patterns.length === 1 && patterns[0] !== undefined) {
+        expect(
+          analyseFeasibility(
+            codebookWith({
+              answer: {
+                name: 'Answer',
+                type: 'text',
+                validation: {
+                  pattern: pattern(patterns[0]),
+                  ...(minLength === undefined ? {} : { minLength }),
+                },
+              },
+            }),
+            [nameGenerator],
+            config,
+          ),
+        ).toEqual([]);
+      }
+
+      const constraints = {
+        required: false,
+        unique: false,
+        patterns,
+        minLength,
+      };
+      const draw = textFormatDrawFor(constraints);
+      if (draw?.kind !== 'drawable') throw new Error('Expected a draw');
+      const expressions = patterns.map((regex) => new RegExp(regex, 'u'));
+      for (const index of [0, 1, 7, 50]) {
+        const value = draw.valueAt(index);
+        for (const expression of expressions) {
+          expect(expression.test(value)).toBe(true);
+        }
+        expect(value.length).toBeGreaterThanOrEqual(minLength ?? 1);
         expect(textFormatRuleBroken(value, constraints)).toBeUndefined();
       }
     },
