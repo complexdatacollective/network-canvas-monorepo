@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { useEffect, useEffectEvent, useId, useState } from 'react';
 import { useSelector } from 'react-redux';
 
@@ -15,12 +15,11 @@ import {
 } from '@codaco/shared-consts';
 
 import { useTrack } from '../../analytics/useTrack';
-import Pair, { PairCard } from '../../components/Pair';
+import CensusPairCard from '../../components/Pair';
 import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { DynamicValueEntity } from '../../dynamicValues/DynamicValueScope';
-import { useValuesUntilExit } from '../../dynamicValues/useValuesUntilExit';
 import useBeforeNext from '../../hooks/useBeforeNext';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import useStageValidation from '../../hooks/useStageValidation';
@@ -38,7 +37,7 @@ import {
   updateStageMetadata,
 } from '../../store/modules/session';
 import { useAppDispatch } from '../../store/store';
-import type { StageProps } from '../../types';
+import type { Direction, StageProps } from '../../types';
 import { useNodeLabel } from '../Anonymisation/useNodeLabel';
 import {
   getNodePair,
@@ -60,7 +59,9 @@ export default function DyadCensus(props: DyadCensusProps) {
   const pairLabelId = `${baseId}-pair`;
   const promptLabelId = `${baseId}-prompt`;
 
-  const [isForwards, setIsForwards] = useState(true);
+  const [changeDirection, setChangeDirection] = useState<Direction | null>(
+    null,
+  );
   const [pairIndex, setPairIndex] = useState(0);
 
   const {
@@ -153,7 +154,7 @@ export default function DyadCensus(props: DyadCensusProps) {
     }
 
     if (direction === 'forwards') {
-      setIsForwards(true);
+      setChangeDirection('forwards');
 
       // Nothing to ask about: leave the stage, skipping any further prompts.
       if (!hasPairs) {
@@ -171,7 +172,7 @@ export default function DyadCensus(props: DyadCensusProps) {
     }
 
     if (direction === 'backwards') {
-      setIsForwards(false);
+      setChangeDirection('backwards');
 
       if (pairIndex > 0) {
         setPairIndex((i) => i - 1);
@@ -282,26 +283,24 @@ export default function DyadCensus(props: DyadCensusProps) {
     );
   };
 
-  // The pair the prompts name stays the outgoing one until it has left.
   const fromLabel = useNodeLabel(fromNode);
   const toLabel = useNodeLabel(toNode);
-  const pairOnScreen = useValuesUntilExit(`${promptIndex}_${pairIndex}`, {
-    attributes: {
-      dyadSource: fromNode?.[entityAttributesProperty],
-      dyadTarget: toNode?.[entityAttributesProperty],
-    },
-    labels: { dyadSource: fromLabel, dyadTarget: toLabel },
-    ids: {
-      dyadSource: fromNode?.[entityPrimaryKeyProperty],
-      dyadTarget: toNode?.[entityPrimaryKeyProperty],
-    },
-  });
 
   return (
     // The pair on screen is who the prompts can name: the first and second
     // person, as the pair shows them.
-    <DynamicValueEntity {...pairOnScreen.values}>
-      <div className="interface pt-(--interview-top-row) pb-(--interview-bottom-row)">
+    <DynamicValueEntity
+      attributes={{
+        dyadSource: fromNode?.[entityAttributesProperty],
+        dyadTarget: toNode?.[entityAttributesProperty],
+      }}
+      labels={{ dyadSource: fromLabel, dyadTarget: toLabel }}
+      ids={{
+        dyadSource: fromNode?.[entityPrimaryKeyProperty],
+        dyadTarget: toNode?.[entityPrimaryKeyProperty],
+      }}
+    >
+      <div className="interface pt-(--interview-top-row) pb-0">
         {hasPairs && (
           <motion.div
             variants={{
@@ -315,39 +314,24 @@ export default function DyadCensus(props: DyadCensusProps) {
             className="flex min-h-0 w-full flex-1 flex-col items-center"
           >
             <Prompts id={promptLabelId} />
-            <PairCard>
-              <AnimatePresence
-                mode="wait"
-                custom={isForwards}
-                initial={false}
-                onExitComplete={pairOnScreen.onExitComplete}
-              >
-                <Pair
-                  key={`${promptIndex}_${pairIndex}`}
-                  fromNode={fromNode}
-                  toNode={toNode}
-                  edgeColor={edgeColor}
-                  hasEdge={displayedEdge}
-                  animateForwards={isForwards}
-                  labelId={pairLabelId}
-                />
-              </AnimatePresence>
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={`${promptIndex}_${pairIndex}_choice`}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                >
-                  <BooleanField
-                    value={displayedEdge ?? undefined}
-                    onChange={setEdge}
-                    noReset
-                    aria-labelledby={`${pairLabelId} ${promptLabelId}`}
-                  />
-                </motion.div>
-              </AnimatePresence>
-            </PairCard>
+            {/* The answers stay where they are as the pairs change above
+                them. */}
+            <CensusPairCard
+              index={promptIndex * pairs.length + pairIndex}
+              direction={changeDirection}
+              fromNode={fromNode}
+              toNode={toNode}
+              edgeColor={edgeColor}
+              hasEdge={displayedEdge}
+              labelId={pairLabelId}
+            >
+              <BooleanField
+                value={displayedEdge ?? undefined}
+                onChange={setEdge}
+                noReset
+                aria-labelledby={`${pairLabelId} ${promptLabelId}`}
+              />
+            </CensusPairCard>
           </motion.div>
         )}
       </div>

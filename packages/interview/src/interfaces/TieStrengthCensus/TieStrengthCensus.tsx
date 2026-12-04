@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   type ComponentProps,
   useEffect,
@@ -28,13 +28,12 @@ import {
 } from '@codaco/shared-consts';
 
 import { useTrack } from '../../analytics/useTrack';
-import Pair, { PairCard } from '../../components/Pair';
+import CensusPairCard from '../../components/Pair';
 import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { DynamicValueEntity } from '../../dynamicValues/DynamicValueScope';
 import { markdownSource } from '../../dynamicValues/resolveDynamicText';
-import { useValuesUntilExit } from '../../dynamicValues/useValuesUntilExit';
 import useBeforeNext from '../../hooks/useBeforeNext';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import useStageValidation from '../../hooks/useStageValidation';
@@ -55,7 +54,7 @@ import {
   updateStageMetadata,
 } from '../../store/modules/session';
 import { useAppDispatch } from '../../store/store';
-import type { StageProps } from '../../types';
+import type { Direction, StageProps } from '../../types';
 import { useNodeLabel } from '../Anonymisation/useNodeLabel';
 import {
   getNodePair,
@@ -69,12 +68,6 @@ const fadeVariants = {
   initial: { opacity: 0, transition: { duration: 0.5 } },
   animate: { opacity: 1, transition: { duration: 0.5 } },
   exit: { opacity: 0, transition: { duration: 0.5 } },
-};
-
-const optionsVariants = {
-  initial: { opacity: 0, transition: { delay: 0.35, duration: 0.25 } },
-  animate: { opacity: 1, transition: { delay: 0.35, duration: 0.25 } },
-  exit: { opacity: 0, transition: { delay: 0.35, duration: 0.25 } },
 };
 
 type TieStrengthCensusProps = StageProps<'TieStrengthCensus'>;
@@ -150,7 +143,9 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
   const pairLabelId = `${baseId}-pair`;
   const promptLabelId = `${baseId}-prompt`;
 
-  const [isForwards, setIsForwards] = useState(true);
+  const [changeDirection, setChangeDirection] = useState<Direction | null>(
+    null,
+  );
   const [pairIndex, setPairIndex] = useState(0);
 
   const {
@@ -273,7 +268,7 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
     }
 
     if (direction === 'forwards') {
-      setIsForwards(true);
+      setChangeDirection('forwards');
 
       // Nothing to ask about: leave the stage, skipping any further prompts.
       if (!hasPairs) {
@@ -291,7 +286,7 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
     }
 
     if (direction === 'backwards') {
-      setIsForwards(false);
+      setChangeDirection('backwards');
 
       if (pairIndex > 0) {
         setPairIndex((i) => i - 1);
@@ -404,26 +399,24 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
     }
   };
 
-  // The pair the prompts name stays the outgoing one until it has left.
   const fromLabel = useNodeLabel(fromNode);
   const toLabel = useNodeLabel(toNode);
-  const pairOnScreen = useValuesUntilExit(`${promptIndex}_${pairIndex}`, {
-    attributes: {
-      dyadSource: fromNode?.[entityAttributesProperty],
-      dyadTarget: toNode?.[entityAttributesProperty],
-    },
-    labels: { dyadSource: fromLabel, dyadTarget: toLabel },
-    ids: {
-      dyadSource: fromNode?.[entityPrimaryKeyProperty],
-      dyadTarget: toNode?.[entityPrimaryKeyProperty],
-    },
-  });
 
   return (
     // The pair on screen is who the prompts can name: the first and second
     // person, as the pair shows them.
-    <DynamicValueEntity {...pairOnScreen.values}>
-      <div className="interface pt-(--interview-top-row) pb-(--interview-bottom-row)">
+    <DynamicValueEntity
+      attributes={{
+        dyadSource: fromNode?.[entityAttributesProperty],
+        dyadTarget: toNode?.[entityAttributesProperty],
+      }}
+      labels={{ dyadSource: fromLabel, dyadTarget: toLabel }}
+      ids={{
+        dyadSource: fromNode?.[entityPrimaryKeyProperty],
+        dyadTarget: toNode?.[entityPrimaryKeyProperty],
+      }}
+    >
+      <div className="interface pt-(--interview-top-row) pb-0">
         {hasPairs && (
           <motion.div
             variants={fadeVariants}
@@ -433,58 +426,41 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
             className="flex min-h-0 w-full flex-1 flex-col items-center"
           >
             <Prompts id={promptLabelId} />
-            <PairCard>
-              <AnimatePresence
-                mode="wait"
-                custom={isForwards}
-                initial={false}
-                onExitComplete={pairOnScreen.onExitComplete}
-              >
-                <Pair
-                  key={`${promptIndex}_${pairIndex}`}
-                  edgeColor={edgeColor}
-                  hasEdge={hasEdge}
-                  animateForwards={isForwards}
-                  fromNode={fromNode}
-                  toNode={toNode}
-                  labelId={pairLabelId}
-                />
-              </AnimatePresence>
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={`${promptIndex}_${pairIndex}_choice`}
-                  className="flex items-center justify-center"
-                  variants={optionsVariants}
-                  initial="initial"
-                  animate="animate"
-                  exit="exit"
-                >
-                  <TieStrengthChoices
-                    options={edgeVariableOptions}
-                    negativeLabel={negativeLabel}
-                    declineValue={declineValue}
-                    value={
-                      hasEdge === false
-                        ? declineValue
-                        : hasEdge && edgeVariableValue !== undefined
-                          ? edgeVariableValue
-                          : undefined
-                    }
-                    onChange={(next) => {
-                      if (next === declineValue) {
-                        handleChange(false);
-                      } else if (
-                        typeof next === 'string' ||
-                        typeof next === 'number'
-                      ) {
-                        handleChange(next);
-                      }
-                    }}
-                    labelledBy={`${pairLabelId} ${promptLabelId}`}
-                  />
-                </motion.div>
-              </AnimatePresence>
-            </PairCard>
+            {/* The answers stay where they are as the pairs change above
+                them. */}
+            <CensusPairCard
+              index={promptIndex * pairs.length + pairIndex}
+              direction={changeDirection}
+              fromNode={fromNode}
+              toNode={toNode}
+              edgeColor={edgeColor}
+              hasEdge={hasEdge}
+              labelId={pairLabelId}
+            >
+              <TieStrengthChoices
+                options={edgeVariableOptions}
+                negativeLabel={negativeLabel}
+                declineValue={declineValue}
+                value={
+                  hasEdge === false
+                    ? declineValue
+                    : hasEdge && edgeVariableValue !== undefined
+                      ? edgeVariableValue
+                      : undefined
+                }
+                onChange={(next) => {
+                  if (next === declineValue) {
+                    handleChange(false);
+                  } else if (
+                    typeof next === 'string' ||
+                    typeof next === 'number'
+                  ) {
+                    handleChange(next);
+                  }
+                }}
+                labelledBy={`${pairLabelId} ${promptLabelId}`}
+              />
+            </CensusPairCard>
           </motion.div>
         )}
       </div>
