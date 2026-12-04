@@ -1,7 +1,7 @@
 'use client';
 
 import { createSelector } from '@reduxjs/toolkit';
-import { RotateCcw } from 'lucide-react';
+import { Camera, RotateCcw } from 'lucide-react';
 import {
   type FocusEvent,
   type KeyboardEvent,
@@ -16,25 +16,27 @@ import {
 import { useSelector } from 'react-redux';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
-import Icon from '@codaco/fresco-ui/Icon';
 import Node from '@codaco/fresco-ui/Node';
 import { ResizableFlexPanel } from '@codaco/fresco-ui/ResizableFlexPanel';
 import {
   SegmentedToolbar,
-  ToolbarButton,
   ToolbarIconButton,
-  ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { NodeColorReference } from '@codaco/protocol-validation';
 import { isFamilyPedigreeStageMetadata } from '@codaco/shared-consts';
 
+import {
+  StageChrome,
+  useStageToolbarZone,
+} from '../../../components/StageChrome';
 import { useDynamicValueSources } from '../../../dynamicValues/DynamicValueScope';
 import { useCustomShapeSvgs } from '../../../hooks/useCustomShapeSvgs';
 import { useNodeMeasurement } from '../../../hooks/useNodeMeasurement';
 import { useStageSelector } from '../../../hooks/useStageSelector';
 import {
   useLocalizedString,
+  useProtocolLocale,
   useProtocolLocalization,
   useResolveLocalizedMessage,
   useResolveLocalizedString,
@@ -576,7 +578,7 @@ export default function NarrativePedigreeView({
     [],
   );
 
-  // The whole family, clear of the toolbar below it.
+  // The whole family, clear of the interview's controls above and below it.
   const showWholeFamily = useCallback(
     ({ animated = true }: { animated?: boolean } = {}) => {
       const layout = contentRef.current?.firstElementChild;
@@ -584,10 +586,14 @@ export default function NarrativePedigreeView({
       if (!(layout instanceof HTMLElement) || !viewport) return;
       const toolbarTop = toolbarRef.current?.getBoundingClientRect().top;
       const viewportBottom = viewport.getBoundingClientRect().bottom;
+      const topRow =
+        Number.parseFloat(
+          getComputedStyle(viewport).getPropertyValue('--interview-top-row'),
+        ) || 0;
       panZoom.fitToView(
         layout,
         {
-          top: FIT_MARGIN,
+          top: Math.max(FIT_MARGIN, topRow),
           left: FIT_MARGIN,
           right: FIT_MARGIN,
           bottom:
@@ -617,23 +623,43 @@ export default function NarrativePedigreeView({
 
   // The key opens beside the canvas while a condition is shown and closes
   // with it, which resizes the canvas; the family is fitted to the new size.
-  // The canvas and its toolbar are mounted afresh in the new layout, so the
-  // condition picker loses focus along with its menu; it gets it back.
   const keyShown = selectedDisease !== undefined;
   const keyWasShown = useRef(keyShown);
   useEffect(() => {
     if (keyWasShown.current === keyShown) return;
     keyWasShown.current = keyShown;
     showWholeFamily();
-    const focused = document.activeElement;
-    if (focused === null || focused === document.body) {
-      toolbarRef.current
-        ?.querySelector<HTMLElement>(
-          '[data-testid="narrative-pedigree-condition"]',
-        )
-        ?.focus();
-    }
   }, [keyShown, showWholeFamily]);
+
+  const toolbarZone = useStageToolbarZone();
+  // The toolbar's labels run a step smaller than a large toolbar's own text.
+  const { metadata: interviewLocale } = useProtocolLocale();
+  const conditionControl = (
+    <ConditionControl
+      key="condition"
+      lang={interviewLocale.locale}
+      words={conditionControlWords}
+      diseases={diseases}
+      selectedDiseaseId={selectedDiseaseId}
+      onSelect={(id) => {
+        setSelectedDiseaseId(id);
+        // Focusing requires a single shown condition; clear it on return to
+        // "all conditions" so a stale focal highlight never lingers.
+        if (id === null) {
+          setFocalId(null);
+        }
+      }}
+    />
+  );
+
+  const zoomToolbar = (
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- delegated: + and − zoom while focus is on any of the toolbar's own buttons.
+    <div ref={toolbarRef} onKeyDown={(event) => zoomForKey(event, panZoom)}>
+      <SegmentedToolbar aria-label="Zoom controls" size="lg">
+        {zoomButtons}
+      </SegmentedToolbar>
+    </div>
+  );
 
   // Roving focus: the family is a single tab stop, and the arrow keys move
   // between people by where they sit in the tree.
@@ -798,7 +824,7 @@ export default function NarrativePedigreeView({
   const highlightedEdgeKeys = focalId !== null ? highlight.edges : undefined;
 
   // Pedigree pane — beside the key, the flex (second) pane, rendered on the
-  // left: the Family Pedigree's canvas, with its toolbar below.
+  // left: the Family Pedigree's canvas.
   const pedigreePane = (
     <div
       data-narrative-pedigree-view
@@ -824,59 +850,6 @@ export default function NarrativePedigreeView({
           highlightedEdgeKeys={highlightedEdgeKeys}
         />
       </PedigreeViewport>
-      {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- delegated: + and − zoom while focus is on any of the toolbar's own buttons. */}
-      <div
-        ref={toolbarRef}
-        className="pointer-events-none absolute inset-x-0 bottom-6 z-20 flex justify-center px-4"
-        onKeyDown={(event) => zoomForKey(event, panZoom)}
-      >
-        <SegmentedToolbar
-          aria-label="Family tree controls"
-          size="lg"
-          className="pointer-events-auto max-w-full min-w-0"
-        >
-          {diseases.length > 0 && (
-            // The toolbar's labels run a step smaller than a large toolbar's
-            // own text, here and on the snapshot button.
-            <ConditionControl
-              key="condition"
-              className="text-base"
-              words={conditionControlWords}
-              diseases={diseases}
-              selectedDiseaseId={selectedDiseaseId}
-              onSelect={(id) => {
-                setSelectedDiseaseId(id);
-                // Focusing requires a single shown condition; clear it on
-                // return to "all conditions" so a stale focal highlight never
-                // lingers.
-                if (id === null) {
-                  setFocalId(null);
-                }
-              }}
-            />
-          )}
-          {focalId !== null && (
-            <ToolbarIconButton
-              key="clear-focus"
-              aria-label={clearFocusText}
-              icon={<RotateCcw />}
-              onClick={() => setFocalId(null)}
-            />
-          )}
-          {diseases.length > 0 && <ToolbarSeparator />}
-          {zoomButtons}
-          <ToolbarSeparator />
-          <ToolbarButton
-            className="text-base"
-            onClick={() => setIsCapturing(true)}
-          >
-            <span className="flex items-center gap-2">
-              <Icon name="Camera" aria-hidden="true" className="size-[1em]" />
-              {saveSnapshotText}
-            </span>
-          </ToolbarButton>
-        </SegmentedToolbar>
-      </div>
     </div>
   );
 
@@ -920,6 +893,38 @@ export default function NarrativePedigreeView({
           </>
         )}
       </div>
+
+      {/* The stage's own tools are in a vertical toolbar against the start
+          edge, as on the Family Pedigree, in every orientation. Its labels
+          are in the interview's language. */}
+      <div className="pointer-events-none absolute inset-s-4 top-1/2 z-20 -translate-y-1/2 *:pointer-events-auto">
+        <SegmentedToolbar
+          aria-label="Pedigree tools"
+          lang="en"
+          orientation="vertical"
+          size="lg"
+        >
+          {diseases.length > 0 && conditionControl}
+          {focalId !== null && (
+            <ToolbarIconButton
+              key="clear-focus"
+              lang={interviewLocale.locale}
+              aria-label={clearFocusText}
+              icon={<RotateCcw />}
+              onClick={() => setFocalId(null)}
+            />
+          )}
+          <ToolbarIconButton
+            key="snapshot"
+            lang={interviewLocale.locale}
+            aria-label={saveSnapshotText}
+            icon={<Camera />}
+            onClick={() => setIsCapturing(true)}
+            data-testid="narrative-pedigree-snapshot"
+          />
+        </SegmentedToolbar>
+      </div>
+      <StageChrome zone={toolbarZone}>{zoomToolbar}</StageChrome>
 
       {selectedDisease ? (
         <ResizableFlexPanel

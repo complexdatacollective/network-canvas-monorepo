@@ -365,7 +365,7 @@ describe('LanguageChooser', () => {
       liveStore().getState().session.network,
     );
     const next = screen.getByRole('button', { name: 'Next Step' });
-    expect(next).toBeEnabled();
+    expect(next).not.toHaveAttribute('aria-disabled');
 
     await user.click(within(group).getByRole('option', { name: label('es') }));
     await screen.findByRole('listbox', { name: 'Elige un idioma' });
@@ -376,7 +376,7 @@ describe('LanguageChooser', () => {
     // The same button: its name is screen reader text, which stays in
     // English.
     expect(screen.getByRole('button', { name: 'Next Step' })).toBe(next);
-    expect(next).toBeEnabled();
+    expect(next).not.toHaveAttribute('aria-disabled');
     await user.click(next);
 
     expect(
@@ -387,12 +387,21 @@ describe('LanguageChooser', () => {
 });
 
 describe('the language switcher in the navigation', () => {
+  // Without a text size to offer, the Display options button offers the
+  // languages alone.
   const switcher = () =>
-    screen.queryByRole('combobox', { name: /^Interview language: / });
+    screen.queryByRole('button', { name: 'Display options' });
 
   const moveToNextScreen = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(screen.getByRole('button', { name: 'Next Step' }));
     await screen.findByRole('heading', { name: `Stage ${testId('after')}` });
+  };
+
+  const openLanguages = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(
+      await screen.findByRole('button', { name: 'Display options' }),
+    );
+    return screen.findByRole('radiogroup', { name: 'Language' });
   };
 
   it('is not offered while the Language Chooser is on screen', async () => {
@@ -402,15 +411,15 @@ describe('the language switcher in the navigation', () => {
     expect(switcher()).toBeNull();
   });
 
-  it('is offered on the screens after it, naming the interview language', async () => {
+  it('is offered on the screens after it', async () => {
     renderChooser();
     const user = userEvent.setup();
     await languageGroup();
 
     await moveToNextScreen(user);
 
-    const trigger = await screen.findByRole('combobox', {
-      name: `Interview language: ${label('en')}`,
+    const trigger = await screen.findByRole('button', {
+      name: 'Display options',
     });
     // It fades in with the rest of the bar's controls.
     await waitFor(() => expect(trigger).toBeVisible());
@@ -422,23 +431,18 @@ describe('the language switcher in the navigation', () => {
     await languageGroup();
     await moveToNextScreen(user);
 
-    await user.click(
-      await screen.findByRole('combobox', { name: /^Interview language: / }),
-    );
-    const list = await screen.findByRole('listbox', {
-      name: 'Interview language',
-    });
+    const list = await openLanguages(user);
 
     // Alphabetical by name, as the chooser lists them, and nothing more: an
     // interview has no automatic language to offer.
     expect(
       within(list)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
+        .getAllByRole('radio')
+        .map((radio) => radio.closest('label')?.textContent),
     ).toEqual([label('en'), label('es'), label('ar')]);
     expect(
-      within(list).getByRole('option', { name: label('en') }),
-    ).toHaveAttribute('aria-selected', 'true');
+      within(list).getByRole('radio', { name: label('en') }),
+    ).toBeChecked();
     expect(languageOf(within(list).getByText(label('ar')))).toHaveAttribute(
       'lang',
       'ar',
@@ -451,23 +455,19 @@ describe('the language switcher in the navigation', () => {
     await languageGroup();
     await moveToNextScreen(user);
 
-    await user.click(
-      await screen.findByRole('combobox', { name: /^Interview language: / }),
-    );
-    const list = await screen.findByRole('listbox', {
-      name: 'Interview language',
-    });
-    await user.click(within(list).getByRole('option', { name: label('ar') }));
+    const list = await openLanguages(user);
+    await user.click(within(list).getByRole('radio', { name: label('ar') }));
 
     const shell = screen.getByRole('main');
     await waitFor(() => expect(shell).toHaveAttribute('lang', 'ar'));
     expect(shell).toHaveAttribute('dir', 'rtl');
     expect(liveStore().getState().ui.localePreference).toBe('ar');
     expect(
-      await screen.findByRole('combobox', {
-        name: `Interview language: ${label('ar')}`,
-      }),
-    ).toBeInTheDocument();
+      within(
+        // The heading is now in Arabic.
+        await screen.findByRole('radiogroup', { name: 'اللغة' }),
+      ).getByRole('radio', { name: label('ar') }),
+    ).toBeChecked();
     // The choice is not interview data.
     expect(liveStore().getState().session).not.toHaveProperty(
       'localePreference',

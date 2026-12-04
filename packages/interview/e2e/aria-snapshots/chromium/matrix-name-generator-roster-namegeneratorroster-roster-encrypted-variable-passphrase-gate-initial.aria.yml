@@ -20,9 +20,9 @@
   - listbox "Added Nodes"
   - navigation:
     - button "Text size"
-    - button "Passphrase": 🔑
-    - progressbar "Progress indicator": x
+    - button "Passphrase"
     - button "Previous Step" [disabled]
     - button "Next Step"
+    - progressbar "Progress indicator": x
     - status: You can continue to the next step.
   - region "Interview notifications"

@@ -15,9 +15,8 @@ const SUCCESS_MESSAGE = 'Passphrase accepted! Click "Next" to continue.';
  * has been chosen, a remounted interview asks for it again (one Passphrase
  * field and a line saying it was chosen earlier). Once the key is in force the
  * form is replaced by a success alert. When a later stage needs the key and it
- * is not in force, the shared PassphrasePrompter (🔑 button + dialog) appears
- * in the navigation, in both the vertical rail and the horizontal bar, in the
- * same choose or verify mode.
+ * is not in force, the shared PassphrasePrompter (key button + dialog) appears
+ * in the navigation toolbar, in the same choose or verify mode.
  *
  * Locators cite packages/interview/src/interfaces/Anonymisation/Anonymisation.tsx
  * and packages/interview/src/components/PassphrasePrompter.tsx.
@@ -123,7 +122,7 @@ export class AnonymisationFixture {
   }
 
   /**
-   * The 🔑 PassphrasePrompter button in the navigation. Only rendered while
+   * The key PassphrasePrompter button in the navigation. Only rendered while
    * a screen needs the interview's key and it is not in force.
    */
   prompterButton(): Locator {

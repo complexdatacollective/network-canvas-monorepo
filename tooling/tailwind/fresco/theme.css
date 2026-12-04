@@ -584,7 +584,8 @@
     }
 
     70% {
-      box-shadow: 0 0 0 2rem oklch(from var(--success) l c h / 0);
+      box-shadow: 0 0 0 var(--pulse-glow-spread, 2rem)
+        oklch(from var(--success) l c h / 0);
     }
 
     100% {

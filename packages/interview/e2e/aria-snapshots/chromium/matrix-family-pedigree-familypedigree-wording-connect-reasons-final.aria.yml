@@ -39,8 +39,8 @@
       - menuitem "Back"
   - navigation:
     - button "Text size"
-    - progressbar "Progress indicator": x
     - button "Previous Step" [disabled]
     - button "Next Step"
+    - progressbar "Progress indicator": x
     - status
   - region "Interview notifications"

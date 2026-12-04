@@ -27,6 +27,7 @@ import ConvexHullLayer from '../../canvas/ConvexHullLayer';
 import StageBackground from '../../canvas/StageBackground';
 import { useAutoLayout } from '../../canvas/useAutoLayout';
 import { createCanvasStore } from '../../canvas/useCanvasStore';
+import EdgeSheet from '../../components/EdgeSheet';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { useVariableLabels } from '../../forms/buildVariableLabels';
 import { useValidationNetwork } from '../../forms/useValidationNetwork';
@@ -56,7 +57,6 @@ import { usePassphrase } from '../Anonymisation/usePassphrase';
 import { useProtectedFormValues } from '../Anonymisation/useProtectedFormValues';
 import { interfaceMessages } from '../messages';
 import ComposerCanvas, { type NodeTapModifiers } from './ComposerCanvas';
-import ComposerDrawer from './ComposerDrawer';
 import { nextGridPosition } from './gridPlacement';
 import type { ActiveGroup, GroupVariable } from './GroupPicker';
 import Inspector from './Inspector';
@@ -832,7 +832,8 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
         onEdgeTap={handleEdgeTap}
         onNodeDragEnd={handleNodeDragEnd}
       />
-      <ComposerDrawer
+      <EdgeSheet
+        resizable
         open={currentEditor !== null}
         onClose={() => composerStore.getState().clearSelection()}
         title={editor?.title ?? ''}
@@ -865,7 +866,7 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
             )}
           />
         )}
-      </ComposerDrawer>
+      </EdgeSheet>
     </div>
   );
 };

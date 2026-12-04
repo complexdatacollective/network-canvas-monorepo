@@ -177,14 +177,14 @@ const messages = defineMessages({
     id: 'interviewer.settingsDialog.allowStageNavigation',
     defaultMessage: 'Allow stage navigation',
     description:
-      'Toggle label in Settings, Interview section; controls whether participants can jump between interview stages from the progress bar.',
+      'Toggle label in Settings, Interview section; controls whether participants can jump between interview stages from the list button in the interview navigation.',
   },
   letParticipantsMoveBetweenStagesByTapping: {
     id: 'interviewer.settingsDialog.letParticipantsMoveBetweenStagesByTapping',
     defaultMessage:
-      'Let participants move between stages by tapping the progress bar during an interview, which opens a stages menu.',
+      'Let participants move between stages during an interview by tapping the list button between the arrows, which opens a stages menu.',
     description:
-      'Hint under the Allow stage navigation toggle; explains that tapping the progress bar during an interview opens a menu of stages.',
+      'Hint under the Allow stage navigation toggle, read by researchers; explains that during an interview, tapping the button with a list icon between the back and next arrow buttons opens a menu of the interview stages.',
   },
   whenOffParticipantsCanOnlyMoveForwards: {
     id: 'interviewer.settingsDialog.whenOffParticipantsCanOnlyMoveForwards',

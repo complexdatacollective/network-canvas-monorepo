@@ -19,8 +19,8 @@
     - button "Save snapshot"
   - navigation:
     - button "Text size"
-    - progressbar "Progress indicator": x
     - button "Previous Step"
     - button "Next Step"
+    - progressbar "Progress indicator": x
     - status
   - region "Interview notifications"

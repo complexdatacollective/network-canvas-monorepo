@@ -40,10 +40,11 @@ import { OVERTAKEN_EDIT_NOTICE } from './composerWords';
 // What the drawer is asked to show on each render: the real drawer renders
 // it, and a test can read what it was given while it slides away.
 const drawerRenders = vi.hoisted(
-  (): { open: boolean; title: string; showsEditor: boolean }[] => [],
+  (): { open: boolean; title: ReactNode; showsEditor: boolean }[] => [],
 );
-vi.mock('../ComposerDrawer', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../ComposerDrawer')>();
+vi.mock('../../../components/EdgeSheet', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../../components/EdgeSheet')>();
   const { createElement } = await import('react');
   const RecordingDrawer = (props: Parameters<typeof actual.default>[0]) => {
     drawerRenders.push({

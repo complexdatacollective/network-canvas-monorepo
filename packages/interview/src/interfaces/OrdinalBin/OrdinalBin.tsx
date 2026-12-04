@@ -70,7 +70,9 @@ const OrdinalBin = ({ stage }: OrdinalBinStageProps) => {
   });
 
   return (
-    <div className="interface overflow-hidden pb-0">
+    // The columns end above the navigation's row and stay put when the
+    // drawer opens over their foot.
+    <div className="interface overflow-hidden pb-(--interview-bottom-row)">
       <BinPrompts focalNode={focalNode} />
       <div className="min-h-0 w-full flex-1">
         <AnimatePresence mode="wait">

@@ -38,9 +38,9 @@ type BehavioursPanelProps = {
   onReset: () => void;
 };
 
-// Floating bottom-left toolbar collecting the Narrative interface's behaviour
-// controls: the automatic-layout pause/resume toggle and (when enabled) the
-// free-draw annotation tools.
+// The vertical toolbar on the start edge that collects the Narrative
+// interface's tools: the automatic-layout pause/resume toggle and (when
+// enabled) the free-draw annotation tools.
 export default function BehavioursPanel({
   showLayoutToggle,
   simulationEnabled,
@@ -58,8 +58,9 @@ export default function BehavioursPanel({
   return (
     <SegmentedToolbar
       aria-label="Layout and drawing tools"
+      orientation="vertical"
       size="lg"
-      className="absolute inset-s-10 bottom-10 z-10"
+      className="pointer-events-auto self-center"
     >
       {showLayoutToggle ? (
         <ToolbarGroup key="layout" aria-label="Layout controls">
