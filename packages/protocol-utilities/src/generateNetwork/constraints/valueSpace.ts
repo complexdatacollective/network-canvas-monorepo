@@ -130,8 +130,9 @@ const GRID_TOLERANCE = 1e-6;
  * the count reads the clamped length through this same function — so the space
  * it describes stays the space the draw walks, which is the whole reason both
  * read one function. A floor above the cap is the case no shorter value
- * satisfies: `analyseFeasibility` refuses it before a seed is consulted, and
- * `generateConstrained` throws rather than allocating if one reaches it anyway.
+ * satisfies: `analyseFeasibility` refuses it before a seed is consulted. If one
+ * reaches `generateConstrained` anyway, it returns no value rather than
+ * allocating, and the draw leaves the answer blank.
  */
 export function textDrawLength(constraints: VariableConstraints): number {
   return Math.min(
@@ -161,7 +162,9 @@ export function textFormatDrawFor(
  * Whether a text answer is left blank because the generator finds no value
  * that meets its email address and pattern rules.
  *
- * This is the one rule for that case, and every reader follows it. The
+ * The draw leaves blank every answer for which it finds no value that meets
+ * every rule (`drawGroup`), and this is the one case of that which depends on
+ * the variable's rules alone and is not a contradiction in them. The
  * generator cannot read every regular expression (`textFormatDraw`), so where
  * the length rules permit some length but the draw finds no value, the preview
  * leaves the answer blank instead of refusing the protocol. Length rules that
@@ -169,7 +172,8 @@ export function textFormatDrawFor(
  * than any email address) are a contradiction in the protocol, not a pattern
  * that the generator cannot read, so they are refused as they are without a
  * pattern. The decision depends only on the rules, so the answer is blank for
- * every seed. A blank answer is an unanswered one:
+ * every seed, and feasibility reads it to know that such an answer claims no
+ * `unique` value. A blank answer is an unanswered one:
  *
  * - the variable is not written to the entity, so nothing that reads the
  *   generated values back holds it to `required`;

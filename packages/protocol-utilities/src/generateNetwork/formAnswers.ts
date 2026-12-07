@@ -40,11 +40,12 @@ import type { AnswerClaims } from './uniqueClaims.ts';
  *
  * Feasibility checks before anything is drawn that every field that is
  * always shown can be answered (`askedFieldsOf`). A field inside a logic block
- * may never be shown, so it is not counted there: when it is shown and its
- * rules leave no value for it, the draw fails and names it. Neither applies to
- * a text answer for which the generator finds no value that matches its email
- * address and pattern rules: that answer is left blank, whether or not the
- * field is always shown (`textAnswerLeftBlank`).
+ * may never be shown, so it is not counted there. Whenever the draw finds no
+ * value that meets every rule of an answer, given the answers that are
+ * present, it leaves that answer blank (`drawGroup`), whether or not the field
+ * is always shown; a text answer for which the generator finds no value that
+ * matches its email address and pattern rules is one such answer
+ * (`textAnswerLeftBlank`).
  */
 
 /**

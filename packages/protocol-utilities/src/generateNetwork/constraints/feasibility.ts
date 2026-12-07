@@ -17,9 +17,9 @@ import {
   countRosterCarriedValues,
   type PromptFixedValues,
   type RosterCarriedValues,
-  ruleBrokenByFixedValues,
 } from '../nodes.ts';
 import { collectBinOnlyVariables } from './binOnlyVariables.ts';
+import { ruleBrokenByFixedValues } from './brokenRules.ts';
 import { buildEntityConstraints } from './buildConstraints.ts';
 import {
   type ComparatorEdge,
@@ -51,6 +51,7 @@ import {
   COMPARISON_RULES,
   type ConstrainedVariable,
   type EntityConstraints,
+  type VariableConstraints,
 } from './types.ts';
 import { delegatedValidationContradictions } from './validationContradictions.ts';
 import {
@@ -294,9 +295,8 @@ function collectReferencedScopes(stages: Stage[]): {
  *
  * Such a field may never be shown, so it is no evidence that its variable is
  * written: what must be possible before anything is drawn is only the fields
- * that every interview asks. When it is shown, the draw answers it and fails,
- * naming it, if its rules leave no value (`answerForm`), except for a text
- * answer that is left blank (`textAnswerLeftBlank`).
+ * that every interview asks. When it is shown, the draw answers it, and
+ * leaves it blank if its rules leave no value (`answerForm`, `drawGroup`).
  */
 function namesFieldAskedWhenShown(
   path: readonly (string | number)[],
@@ -641,6 +641,146 @@ function adaptDelegatedContradiction(
   };
 }
 
+/**
+ * The contradictions in the rules that one variable declares on its own, which
+ * the shared analyser does not check (`delegatedValidationContradictions`).
+ */
+function ownRuleConflicts(
+  id: string,
+  constraints: VariableConstraints,
+): DelegatedConflict[] {
+  const found: DelegatedConflict[] = [];
+
+  // The schema bounds neither length rule, so an imported protocol can ask
+  // for a value no run can build: a floor of a billion characters reaches
+  // `padEnd` and throws, and floors well short of that allocate hundreds of
+  // megabytes into the tab running the preview.
+  //
+  // Refused here rather than clamped at the draw. Clamping would emit a value
+  // shorter than its own `minLength` — data the interview's own validator
+  // rejects — and the draw, which finds no value that meets the rule, would
+  // leave the answer blank on every entity, so the protocol is turned away
+  // before a seed is consulted instead. A `maxLength` above the cap needs no
+  // refusal: `textDrawLength` draws shorter, which satisfies it, and the value
+  // space is counted at that same length.
+  if (
+    constraints.minLength !== undefined &&
+    constraints.minLength > MAX_TEXT_DRAW_LENGTH
+  ) {
+    found.push({
+      variableIds: [id],
+      rules: ['minLength'],
+      reason: `minLength ${constraints.minLength} exceeds the ${MAX_TEXT_DRAW_LENGTH} characters a generated value can hold`,
+      reasonCode: 'textGenerationLimit',
+    });
+  }
+
+  // Schema R1 prevents this in validated protocols; hand-built codebooks still need the guard.
+  // A ceiling below zero needs no `required` to contradict: no string's
+  // length can be at or under it, so the runtime's maxLength validator
+  // rejects every string it is handed — `""` included, with "Too long. Enter
+  // fewer than -1 characters." That is what separates it from `maxLength: 0`,
+  // where the empty string is a value the rule genuinely permits. A negative
+  // `minLength` is the mirror image and deliberately left alone: no string is
+  // shorter than a negative floor, so that rule is vacuous, not broken.
+  if (constraints.maxLength !== undefined && constraints.maxLength < 0) {
+    found.push({
+      variableIds: [id],
+      rules: ['maxLength'],
+      reason: `maxLength ${constraints.maxLength} permits no string at all`,
+      reasonCode: 'negativeTextMaximum',
+    });
+  }
+
+  // Schema R1 prevents this in validated protocols; hand-built codebooks still need the guard.
+  // The selection sibling, on the same reasoning: a negative `maxSelected`
+  // rejects every array including the empty one, while a negative
+  // `minSelected` is vacuous. Value bounds are not checked this way —
+  // `minValue` and `maxValue` bound a number, which has no floor at zero.
+  if (constraints.maxSelected !== undefined && constraints.maxSelected < 0) {
+    found.push({
+      variableIds: [id],
+      rules: ['maxSelected'],
+      reason: `maxSelected ${constraints.maxSelected} permits no selection at all`,
+      reasonCode: 'negativeSelectionMaximum',
+    });
+  }
+
+  const window = constraints.dateWindow;
+  if (
+    window?.min !== undefined &&
+    window.max !== undefined &&
+    window.min > window.max
+  ) {
+    found.push({
+      variableIds: [id],
+      rules: ['parameters'],
+      reason: `the date range ${window.min} to ${window.max} is empty`,
+      reasonCode: 'emptyDateRange',
+    });
+  }
+
+  // A variable naming the same target for both `sameAs` and `differentFrom`
+  // forces that pair into one equality group whose `differentFrom` then
+  // points at itself; `resolveGenerationOrder`'s cycle detection already
+  // reports that self-loop, so no separate check is needed here.
+
+  return found;
+}
+
+/**
+ * The contradictions in the rules that an entity type declares, which no
+ * value meets whatever the other answers are and however many entities there
+ * are: the shared analyser's (`delegatedValidationContradictions`) and each
+ * variable's own (`ownRuleConflicts`), as `analyseEntity` reports them.
+ *
+ * Read by `SyntheticInterview`, which has no feasibility pass: its entities
+ * are the ones the caller asks for, so it refuses only an answer that the draw
+ * leaves blank because the rules of the answer contradict one another.
+ * `variables` are the type's codebook variables, with the rendering of any
+ * NetworkComposer field folded in, and `entity` the rules built from them.
+ */
+export function declaredRuleConflicts(
+  subject: Pick<EntityScope, 'entity' | 'entityType' | 'entityTypeName'>,
+  variables: Record<string, unknown>,
+  entity: EntityConstraints,
+): ConstraintConflict[] {
+  const { membersOf, groupOf } = resolveGenerationOrder(entity);
+  const groups = intersectGroupConstraints(entity, membersOf);
+  const found = [
+    ...delegatedValidationContradictions(
+      variables,
+      NO_UNVALIDATED_VARIABLES,
+    ).map((contradiction) =>
+      adaptDelegatedContradiction(
+        contradiction,
+        entity,
+        groups,
+        groupOf,
+        membersOf,
+      ),
+    ),
+    ...[...entity].flatMap(([id, { constraints }]) =>
+      ownRuleConflicts(id, constraints),
+    ),
+  ];
+
+  return found.map(({ variableIds, rules, reason, reasonCode }) => ({
+    entity: subject.entity,
+    ...(subject.entityType !== undefined
+      ? { entityType: subject.entityType }
+      : {}),
+    ...(subject.entityTypeName !== undefined
+      ? { entityTypeName: subject.entityTypeName }
+      : {}),
+    variableIds,
+    variableNames: namesOf(entity, variableIds),
+    rules,
+    reason,
+    reasonCode,
+  }));
+}
+
 function analyseEntity(
   scope: EntityScope,
   config: ResolvedGenerationConfig,
@@ -811,78 +951,14 @@ function analyseEntity(
   for (const [id, variable] of entity) {
     const { constraints } = variable;
 
-    // The schema bounds neither length rule, so an imported protocol can ask
-    // for a value no run can build: a floor of a billion characters reaches
-    // `padEnd` and throws, and floors well short of that allocate hundreds of
-    // megabytes into the tab running the preview.
-    //
-    // Refused here rather than clamped at the draw. Clamping would emit a value
-    // shorter than its own `minLength` — data the interview's own validator
-    // rejects, which is the defect class this pass exists to remove — so the
-    // protocol is turned away before a seed is consulted instead. A `maxLength`
-    // above the cap needs no refusal: `textDrawLength` draws shorter, which
-    // satisfies it, and the value space is counted at that same length.
-    if (
-      constraints.minLength !== undefined &&
-      constraints.minLength > MAX_TEXT_DRAW_LENGTH
-    ) {
+    for (const conflict of ownRuleConflicts(id, constraints)) {
       report(
-        [id],
-        ['minLength'],
-        `minLength ${constraints.minLength} exceeds the ${MAX_TEXT_DRAW_LENGTH} characters a generated value can hold`,
-        'textGenerationLimit',
+        conflict.variableIds,
+        conflict.rules,
+        conflict.reason,
+        conflict.reasonCode,
       );
     }
-
-    // Schema R1 prevents this in validated protocols; hand-built codebooks still need the guard.
-    // A ceiling below zero needs no `required` to contradict: no string's
-    // length can be at or under it, so the runtime's maxLength validator
-    // rejects every string it is handed — `""` included, with "Too long. Enter
-    // fewer than -1 characters." That is what separates it from `maxLength: 0`,
-    // where the empty string is a value the rule genuinely permits. A negative
-    // `minLength` is the mirror image and deliberately left alone: no string is
-    // shorter than a negative floor, so that rule is vacuous, not broken.
-    if (constraints.maxLength !== undefined && constraints.maxLength < 0) {
-      report(
-        [id],
-        ['maxLength'],
-        `maxLength ${constraints.maxLength} permits no string at all`,
-        'negativeTextMaximum',
-      );
-    }
-
-    // Schema R1 prevents this in validated protocols; hand-built codebooks still need the guard.
-    // The selection sibling, on the same reasoning: a negative `maxSelected`
-    // rejects every array including the empty one, while a negative
-    // `minSelected` is vacuous. Value bounds are not checked this way —
-    // `minValue` and `maxValue` bound a number, which has no floor at zero.
-    if (constraints.maxSelected !== undefined && constraints.maxSelected < 0) {
-      report(
-        [id],
-        ['maxSelected'],
-        `maxSelected ${constraints.maxSelected} permits no selection at all`,
-        'negativeSelectionMaximum',
-      );
-    }
-
-    const window = constraints.dateWindow;
-    if (
-      window?.min !== undefined &&
-      window.max !== undefined &&
-      window.min > window.max
-    ) {
-      report(
-        [id],
-        ['parameters'],
-        `the date range ${window.min} to ${window.max} is empty`,
-        'emptyDateRange',
-      );
-    }
-
-    // A variable naming the same target for both `sameAs` and `differentFrom`
-    // forces that pair into one equality group whose `differentFrom` then
-    // points at itself; `resolveGenerationOrder`'s cycle detection (below)
-    // already reports that self-loop, so no separate check is needed here.
 
     if (constraints.unique) {
       if (scope.entity === 'ego') {
@@ -911,7 +987,7 @@ function analyseEntity(
         // checked rule joins to it (`checkedConstraints`), and of those, a
         // member that no stage always gives a value is not counted here: a
         // field inside a logic block may never be shown, and where it is, the
-        // draw fails and names it if no value is left.
+        // draw leaves it blank if no value is left.
         const members = (membersOf.get(group) ?? [id]).filter(
           (member) =>
             member === id ||
@@ -1100,10 +1176,9 @@ function analyseEntity(
   // A prompt's `additionalAttributes` settle their own variables and nothing
   // else: the draw is asked only for the variables they leave over, and a rule
   // spanning a fixed value and one of those is met by whichever value that draw
-  // produces — or by none of them. `applyComparatorBounds` keeps the draw inside
-  // its own bounds when a fixed value pushes it past them, so what the stage
-  // emits is an entity holding a pair the rule rejects rather than a draw that
-  // fails.
+  // produces — or by none of them. Where the fixed values push a group past its
+  // own bounds, no value meets the rule, and the draw leaves that group blank
+  // on every entity that the stage creates.
   //
   // Refused here rather than passed over, which is where this parts company with
   // the identical check a roster row gets. A row is one candidate among many, so
@@ -1188,9 +1263,8 @@ function analyseEntity(
     // passes over it and hands the assignment to the greedy path unexamined.
     // That path is not undecided about it: it folds each remaining group's
     // comparators against the fixed values, and where the fold leaves the range
-    // empty it clamps back inside the group's own bounds and draws there. So
-    // the value it emits is settled, and it is one the folded comparison has
-    // already been pushed past.
+    // empty it leaves the group blank. So the outcome is settled: the group is
+    // blank on every entity that the prompt creates.
     //
     // Asked of `comparatorFoldEmptied` — the draw's own arithmetic, shared with
     // the roster check rather than restated here — and asked only of groups no
@@ -1344,8 +1418,7 @@ export function analyseFeasibility(
   // form shows, so an ego variable that no field names is never drawn, and the
   // rules on it are never applied. A field inside a logic block may never be
   // shown, so it is not counted (`egoFormVariables`): when it is shown and its
-  // rules leave it no value, the draw fails and names it, except for a text
-  // answer that is left blank (`textAnswerLeftBlank`). A group with any
+  // rules leave it no value, the draw leaves it blank. A group with any
   // written member is analysed in full.
   //
   // Both readers have to agree that a variable is unwritten, as for a node or
@@ -1465,8 +1538,7 @@ export function analyseFeasibility(
       // ones that forms ask only inside a logic block
       // (`edgeVariablesAskedWhenShown`). Such a field may never be shown, so
       // no edge is counted for it: when it is shown and its rules leave it no
-      // value, the draw fails and names it (`answerForm`), except for a text
-      // answer that is left blank (`textAnswerLeftBlank`).
+      // value, the draw leaves it blank (`answerForm`).
       worstCaseCountFor: (variableIds) =>
         variableIds.some((id) => askedWhenShown?.has(id) !== true)
           ? (counts.edge.get(type) ?? 0)

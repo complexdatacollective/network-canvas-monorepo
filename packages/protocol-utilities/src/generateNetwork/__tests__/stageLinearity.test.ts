@@ -3,11 +3,29 @@ import { describe, expect, it } from 'vitest';
 import {
   asEntityAttributeReference,
   type Stage,
+  type Variables,
 } from '@codaco/protocol-validation';
-import { entityAttributesProperty } from '@codaco/shared-consts';
+import {
+  entityAttributesProperty,
+  entityPrimaryKeyProperty,
+  type NcNode,
+} from '@codaco/shared-consts';
 
 import { ENGLISH_FORMS } from '../../__tests__/englishForms.ts';
+import { testId } from '../../__tests__/testId.ts';
 import { generateNetwork } from '../../generateNetwork.ts';
+import { ValueGenerator } from '../../ValueGenerator.ts';
+import { resolveGenerationConfig } from '../config.ts';
+import { buildEntityConstraints } from '../constraints/buildConstraints.ts';
+import { UniqueRegistry } from '../constraints/uniqueRegistry.ts';
+import type {
+  GenerationContext,
+  NetworkDraft,
+  StageOfType,
+} from '../context.ts';
+import { handleSociogram, handleTieStrengthCensus } from '../stageHandlers.ts';
+
+const TODAY = '2026-07-27';
 
 type Codebook = Parameters<typeof generateNetwork>[0]['codebook'];
 
@@ -165,5 +183,169 @@ describe('stage-linear node writes', () => {
         node[entityAttributesProperty].highlighted,
       );
     }
+  });
+
+  it('removes a highlight that a Sociogram leaves blank', () => {
+    // Highlighted must be the same as Close, and its control offers only
+    // true. The person holds a highlight from an earlier stage, and Close is
+    // now false, so the Sociogram finds no value for Highlighted: the value
+    // that the person held is removed rather than kept against a Close that
+    // it no longer matches.
+    const variables: Variables = {
+      close: { name: 'Close', type: 'boolean' },
+      highlighted: {
+        name: 'Highlighted',
+        type: 'boolean',
+        component: 'Boolean',
+        options: [{ label: { 'en-US': 'Yes' }, value: true }],
+        validation: { sameAs: asEntityAttributeReference('close') },
+      },
+    };
+    const ctx: GenerationContext = {
+      codebook: { node: { person: { name: 'Person', variables } } },
+      valueGen: new ValueGenerator(1, TODAY),
+      config: resolveGenerationConfig({ today: TODAY }),
+      usedRosterUids: new Set(),
+      externalData: undefined,
+      respectSkipLogicAndFiltering: false,
+      formLanguage: ENGLISH_FORMS.formLanguage,
+      formLocalization: ENGLISH_FORMS.localization,
+      uniqueRegistry: new UniqueRegistry(),
+      entityConstraints: {
+        ego: new Map(),
+        node: new Map([['person', buildEntityConstraints(variables, TODAY)]]),
+        edge: new Map(),
+      },
+      edgeVariablesAskedWhenShown: new Map(),
+    };
+    const person = (id: string, close: boolean): NcNode => ({
+      [entityPrimaryKeyProperty]: id,
+      type: 'person',
+      [entityAttributesProperty]: { close, highlighted: true },
+    });
+    const draft: NetworkDraft = {
+      egoUid: 'ego',
+      egoAttributes: {},
+      nodes: [person('kept', true), person('removed', false)],
+      edges: [],
+      stageMetadata: {},
+    };
+
+    handleSociogram(ctx, draft, {
+      id: 'stage-highlight',
+      type: 'Sociogram',
+      label: 'Highlight people',
+      subject: { entity: 'node', type: 'person' },
+      prompts: [
+        {
+          id: 'highlight',
+          text: 'Highlight people',
+          highlight: { allowHighlighting: true, variable: 'highlighted' },
+        },
+      ],
+    } as unknown as StageOfType<'Sociogram'>);
+
+    expect(draft.nodes.map((node) => node[entityAttributesProperty])).toEqual([
+      { close: true, highlighted: true },
+      { close: false },
+    ]);
+  });
+
+  it('removes an edge value, and its unique claim, that a Tie Strength Census leaves blank', () => {
+    // Strength must differ from Level, and its only option is 1. The edge
+    // already holds Level 1 and Strength 1, so the census finds no value for
+    // Strength: the value that the edge held is removed, and the edge no
+    // longer takes 1 in Strength's unique slot.
+    const edgeVariables: Variables = {
+      level: {
+        name: 'Level',
+        type: 'ordinal',
+        options: [
+          { id: testId('level-1'), label: { 'en-US': 'One' }, value: 1 },
+        ],
+      },
+      strength: {
+        name: 'Strength',
+        type: 'ordinal',
+        options: [
+          { id: testId('strength-1'), label: { 'en-US': 'One' }, value: 1 },
+        ],
+        validation: {
+          unique: true,
+          differentFrom: asEntityAttributeReference('level'),
+        },
+      },
+    };
+    const ctx: GenerationContext = {
+      codebook: {
+        node: { person: { name: 'Person', variables: {} } },
+        edge: { knows: { name: 'Knows', variables: edgeVariables } },
+      },
+      valueGen: new ValueGenerator(1, TODAY),
+      config: resolveGenerationConfig({ today: TODAY }),
+      usedRosterUids: new Set(),
+      externalData: undefined,
+      respectSkipLogicAndFiltering: false,
+      formLanguage: ENGLISH_FORMS.formLanguage,
+      formLocalization: ENGLISH_FORMS.localization,
+      uniqueRegistry: new UniqueRegistry(),
+      entityConstraints: {
+        ego: new Map(),
+        node: new Map([['person', new Map()]]),
+        edge: new Map([
+          ['knows', buildEntityConstraints(edgeVariables, TODAY)],
+        ]),
+      },
+      edgeVariablesAskedWhenShown: new Map(),
+    };
+    const person = (id: string): NcNode => ({
+      [entityPrimaryKeyProperty]: id,
+      type: 'person',
+      [entityAttributesProperty]: {},
+    });
+    ctx.uniqueRegistry.claim('edge:knows', 'strength', 1, 'edge-ab');
+    const draft: NetworkDraft = {
+      egoUid: 'ego',
+      egoAttributes: {},
+      nodes: [person('a'), person('b')],
+      edges: [
+        {
+          [entityPrimaryKeyProperty]: 'edge-ab',
+          type: 'knows',
+          from: 'a',
+          to: 'b',
+          [entityAttributesProperty]: { level: 1, strength: 1 },
+        },
+      ],
+      stageMetadata: {},
+    };
+
+    handleTieStrengthCensus(
+      ctx,
+      draft,
+      {
+        id: 'stage-strength',
+        type: 'TieStrengthCensus',
+        label: 'Tie strength',
+        subject: { entity: 'node', type: 'person' },
+        prompts: [
+          {
+            id: 'strength',
+            text: 'How strong is the tie?',
+            createEdge: 'knows',
+            edgeVariable: 'strength',
+            negativeLabel: 'No tie',
+          },
+        ],
+      } as unknown as StageOfType<'TieStrengthCensus'>,
+      0,
+    );
+
+    expect(draft.edges.map((edge) => edge[entityAttributesProperty])).toEqual([
+      { level: 1 },
+    ]);
+    expect(
+      ctx.uniqueRegistry.isTaken('edge:knows', 'strength', 1, 'another-edge'),
+    ).toBe(false);
   });
 });

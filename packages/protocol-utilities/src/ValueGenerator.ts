@@ -225,21 +225,18 @@ export class ValueGenerator {
 
     switch (entry.type) {
       case 'text': {
-        // Belt to `analyseFeasibility`'s refusal, and the last point before a
-        // string of the declared length is allocated. `fitToLength` pads to
-        // `minLength` on both paths below, so a floor past the cap is where the
-        // hundreds of megabytes — or the `RangeError` — would come from.
-        // Reaching it means the value was generated without the feasibility
-        // pass that turns such a protocol away, so it throws rather than
-        // allocating, naming the variable the way a researcher-facing refusal
-        // does.
+        // The last point before a string of the declared length is
+        // allocated. `fitToLength` pads to `minLength` on both paths below, so
+        // a floor past the cap is where the hundreds of megabytes — or the
+        // `RangeError` — would come from. No value that this generator builds
+        // meets such a floor, so it finds none, and the answer is left blank;
+        // `analyseFeasibility` refuses such a protocol before anything is
+        // drawn.
         if (
           constraints.minLength !== undefined &&
           constraints.minLength > MAX_TEXT_DRAW_LENGTH
         ) {
-          throw new Error(
-            `"${entry.name}" declares minLength ${constraints.minLength}, beyond the ${MAX_TEXT_DRAW_LENGTH} characters a generated value can hold.`,
-          );
+          return undefined;
         }
 
         const nameVariable = opts?.realisticName === true;
@@ -250,12 +247,11 @@ export class ValueGenerator {
         // where it happens to satisfy them.
         //
         // Where the length rules permit a length but the draw finds no such
-        // string, the answer is left blank (`textAnswerLeftBlank`). Where the
-        // length rules permit no length at all, the value is drawn as plain
-        // text below, as a value under contradictory length rules is: the
-        // feasibility pass refuses such a protocol before anything is drawn,
-        // and a builder that draws without it reads the value back against
-        // its rules and refuses it there, naming the rule it breaks.
+        // string, it finds no value (`textAnswerLeftBlank`). Where the length
+        // rules permit no length at all, the value is drawn as plain text
+        // below, as a value under contradictory length rules is, and the draw
+        // that asked for it finds that it breaks them and leaves the answer
+        // blank (`drawGroup`).
         if (textAnswerLeftBlank(constraints)) return undefined;
         const format = textFormatDrawFor(constraints);
         if (format?.kind === 'drawable') {

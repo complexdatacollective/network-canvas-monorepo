@@ -193,8 +193,8 @@ export function generateNetwork(
 
   // Read once and applied to both the node and the edge codebook: the same
   // variable ids that feasibility declined to analyse must also be drawn
-  // without their rules, or the draw exhausts a value space no rule was ever
-  // going to be enforced against. No edge type can hold one (both binning
+  // without their rules, or the draw leaves answers blank for a value space
+  // that no rule was ever going to be enforced against. No edge type can hold one (both binning
   // stages take a node subject), so the edge map simply never matches.
   const binOnly = collectBinOnlyVariables(feasibilityStages);
 

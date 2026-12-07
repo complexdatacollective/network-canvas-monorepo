@@ -4,15 +4,12 @@ import type { VariableValue } from '@codaco/shared-consts';
 
 import type { VariableEntry } from '../../types.ts';
 import type { GenerationContext } from '../context.ts';
+import { crossRuleBrokenByFixedValues, ownRuleBroken } from './brokenRules.ts';
 import { addSteps } from './dateWindow.ts';
 import {
   type ComparatorEdge,
   resolveGenerationOrder,
 } from './dependencyOrder.ts';
-import {
-  type ConstraintConflict,
-  SyntheticDataConstraintError,
-} from './error.ts';
 import {
   comparatorBound,
   comparatorGap,
@@ -38,8 +35,8 @@ import type {
 import { valueKey } from './uniqueRegistry.ts';
 
 /**
- * How many redraws a variable forbidden a value gets before the run is given
- * up on. Feasibility analysis refuses what the declared bounds alone prove
+ * How many redraws a variable forbidden a value gets before its answer is left
+ * blank. Feasibility analysis refuses what the declared bounds alone prove
  * impossible; what can still exhaust this bound is a set of rules only the
  * values drawn along the way rule out.
  */
@@ -302,9 +299,9 @@ type FoldedBounds = {
   /**
    * Whether the fold emptied the range before it was clamped back — a floor a
    * comparison put above the group's own ceiling, or two comparisons that leave
-   * nothing between them. The constraints alongside it are the clamped ones the
-   * draw uses, so every value the draw can still produce for this group breaks
-   * one of the comparisons folded in.
+   * nothing between them. The constraints alongside it are clamped back inside
+   * the group's own bounds, so every value inside them breaks one of the
+   * comparisons folded in, and the draw leaves such a group blank (`drawGroup`).
    */
   crossed: boolean;
 };
@@ -319,14 +316,11 @@ type FoldedBounds = {
  * satisfies that one rule and silently drops the rest.
  *
  * A comparison against a value the group's own bounds cannot reach folds into a
- * range with nothing in it. Its own bounds win then, and the crossed bound is
- * pulled back only as far as they allow — as close to satisfying the comparison
- * as the group can get. A value outside its own bounds fails the hard validator
- * a participant's form applies, where a broken comparison fails a cross-variable
- * one and still leaves a form that can be seen. That the fold was emptied is
- * reported alongside the clamped bounds rather than kept: it is the one thing
- * that says the value about to be drawn cannot satisfy the rules it is drawn
- * for, whoever chose the counterpart.
+ * range with nothing in it. The crossed bound is then pulled back only as far as
+ * the group's own bounds allow, so the bounds stay a range that other readers
+ * can read a value from (`pinnedKeys`), and that the fold was emptied is
+ * reported alongside them: it is the one thing that says no value can satisfy
+ * the rules the group is drawn for, whoever chose the counterpart.
  */
 function applyComparatorBounds(
   variable: ConstrainedVariable,
@@ -565,38 +559,47 @@ function soleValue(
 }
 
 /**
- * Comparison keys of every value this group's value must not equal.
+ * Comparison keys of the values that the rules leave a counterpart still to be
+ * drawn, where they leave it exactly one (`pinned`).
  *
- * Both ends of a `differentFrom` are read rather than only the declaring one:
- * the ordering pass drops the edge that would close a cycle, and the declaring
- * group is then drawn first, where its own rule has nothing resolved to point
- * at. Whichever end is drawn second is the one that avoids the other's value.
+ * A counterpart that the draw has already settled (`settled`) needs nothing
+ * here: the rules between the group and the values that the entity holds are
+ * judged on each value drawn (`breaksCrossRule` in `drawGroup`), and a
+ * counterpart left blank lends no rule. One still to be drawn has nothing to be
+ * judged against yet, but when it can take only one value, taking that value
+ * here would leave it nothing at all, and no redraw of its own could recover
+ * it. It can take only one value when a member that is not drawn again keeps
+ * a value, which `sameAs` gives the whole group, or when the comparators
+ * narrow it to one. Both ends of a `differentFrom` are read: the ordering pass
+ * drops the edge that would close a cycle, so either end can be drawn first.
+ * This is a precaution, as the reservation is, and the draw gives it up where
+ * it leaves this group nothing: one answer left blank is better than two.
  *
- * A counterpart still to be drawn contributes too, when the rules have narrowed
- * it to a single value: taking that value here would leave it nothing at all,
- * and no redraw of its own could recover it.
- *
- * That single value is read from the counterpart's propagated bounds rather
- * than its reserved ones. The reservation has already subtracted the steps its
- * own dependents might need, which is a precaution and not a limit, so a
- * counterpart that looks pinned after it can still have values to draw and
- * forbidding one would take away a value that was genuinely available. What
- * this guarantees is therefore narrow: a counterpart the comparators alone pin
- * to one value keeps it. One left two or more values can still be emptied by
- * the draws around it, which is what the reservation is for.
+ * The comparators' single value is read from the counterpart's propagated
+ * bounds rather than its reserved ones. The reservation has already
+ * subtracted the steps its own dependents might need, which is a precaution
+ * and not a limit, so a counterpart that looks pinned after it can still have
+ * values to draw and forbidding one would take away a value that was
+ * genuinely available. What this guarantees is therefore narrow: a
+ * counterpart the comparators alone pin to one value keeps it. One left two or
+ * more values can still be emptied by the draws around it, which is what the
+ * reservation is for.
  */
-function forbiddenKeys(
+function pinnedKeys(
   group: string,
   plan: Plan,
   resolved: Record<string, VariableValue>,
+  settled: ReadonlySet<string>,
 ): Set<string> {
   const { membersOf, propagated, excluded } = plan;
-  const keys = new Set<string>();
+  const pinned = new Set<string>();
 
   for (const other of excluded.get(group) ?? []) {
-    const held = groupValue(membersOf.get(other) ?? [other], resolved);
-    if (held !== undefined) {
-      keys.add(valueKey(held));
+    if (settled.has(other)) continue;
+
+    const kept = groupValue(membersOf.get(other) ?? [other], resolved);
+    if (kept !== undefined) {
+      if (kept !== null) pinned.add(valueKey(kept));
       continue;
     }
 
@@ -607,10 +610,10 @@ function forbiddenKeys(
       variable.entry,
       applyComparatorBounds(variable, other, plan, resolved).constraints,
     );
-    if (sole !== undefined) keys.add(valueKey(sole));
+    if (sole !== undefined) pinned.add(valueKey(sole));
   }
 
-  return keys;
+  return pinned;
 }
 
 /**
@@ -662,13 +665,10 @@ export function uniqueSlotsHeldEqual(
  * A fixed value settles its own variable and nothing more. Whatever rule spans
  * it and a variable the draw still owns is met by whichever value that draw
  * produces — and where the fixed value pushes its counterpart past the
- * counterpart's own bounds, no value it can produce meets it.
- * `applyComparatorBounds` keeps the draw inside those bounds in that case, on
- * the reasoning that a value outside them fails the hard validator a
- * participant's form applies where a broken comparison fails a cross-variable
- * one. Which is right, and still leaves the finished entity holding a pair the
- * comparison rejects — so the assignment has to be judged before it is taken,
- * not after.
+ * counterpart's own bounds, no value it can produce meets it, and the draw
+ * leaves that counterpart blank (`drawGroup`). A roster row or a prompt that
+ * would leave an answer blank that way is judged before it is taken, so the
+ * row can be passed over and the prompt refused.
  *
  * Judged in two passes, neither of which guesses.
  *
@@ -685,10 +685,9 @@ export function uniqueSlotsHeldEqual(
  * draw's own arithmetic answers outright: fold each unsettled group's
  * comparators against the fixed values exactly as the draw is about to, and see
  * whether the fold empties the range. An empty fold is not an opinion about
- * satisfiability — it says every value the draw can still produce for that
- * group breaks one of the comparisons, because the clamp that follows it puts
- * the value back inside bounds the comparison has already been pushed past.
- * That is the completed entity verified ahead of being built, and it is why an
+ * satisfiability — it says every value inside that group's own bounds breaks
+ * one of the comparisons, so the draw would leave the group blank. That is the
+ * completed entity verified ahead of being built, and it is why an
  * unenumerable domain no longer means an unchecked one.
  *
  * The two cannot disagree. Where the search proves a completion exists, some
@@ -795,12 +794,17 @@ export function completionCheckFor(
  * claimed like the others, so the entities drawn after this one leave them
  * room too, and the later stage's draw replaces those claims
  * (`UniqueRegistry`), but they are not emitted. This is a preference, never
- * a refusal: whether a later stage asks a variable can depend on answers that
- * do not exist yet. Where no value meets the rules of the draw with the
- * variables to come, the draw gives back the values that it claimed and draws
- * the present variables alone, as if no stage came after it. A later stage
- * that asks a variable that no value can then meet is refused when it draws
- * that variable.
+ * a cost: whether a later stage asks a variable can depend on answers that
+ * do not exist yet. Where the draw with the variables to come leaves more of
+ * the answers that it emits blank than the draw without them, the draw gives
+ * back the values that it claimed and keeps the draw of the present variables
+ * alone, as if no stage came after it.
+ *
+ * Where no value meets every rule of an answer, given the values that are
+ * present, the draw leaves that answer blank (`drawGroup`): it is not
+ * emitted, it holds no `unique` value, and it lends no rule to the answers
+ * drawn after it. A blank answer is absent, as an answer that a form hides
+ * is, so a later stage that asks the variable draws it again.
  *
  * `owner` names the entity (its node, edge or ego id), whose claims in the
  * `unique` slots its draws replace (`UniqueRegistry`). Without one, the draw
@@ -844,29 +848,30 @@ export function drawEntityAttributes(
     return drawPresent(ahead, ctx, scope, index, options, owner);
   }
 
-  // The variables to come steer the values drawn now, and never make the draw
-  // fail: whether a later stage asks them can depend on answers that do not
-  // exist yet. Where the draw with them finds no value, it gives back what it
-  // claimed, and the present variables are drawn alone.
-  const restore = ctx.uniqueRegistry.checkpoint(
-    scopeKey(scope),
-    uniqueMembers(declared, [...declared.keys()]),
+  // The variables to come steer the values drawn now, and never cost an
+  // answer: whether a later stage asks them can depend on answers that do not
+  // exist yet. Where the draw with them leaves an answer that it emits blank,
+  // the present variables are drawn alone as well, and the draw that leaves
+  // fewer answers blank is kept, with the claims that it made.
+  const registry = scopeKey(scope);
+  const slots = uniqueMembers(declared, [...declared.keys()]);
+  const beforeDraw = ctx.uniqueRegistry.checkpoint(registry, slots, owner);
+  const steered = drawPresent(ahead, ctx, scope, index, options, owner);
+  if (steered.unanswered === 0) return steered;
+
+  const afterSteered = ctx.uniqueRegistry.checkpoint(registry, slots, owner);
+  beforeDraw();
+  const alone = drawPresent(
+    presentDraw(declared, options, undefined),
+    ctx,
+    scope,
+    index,
+    options,
     owner,
   );
-  try {
-    return drawPresent(ahead, ctx, scope, index, options, owner);
-  } catch (error) {
-    if (!(error instanceof SyntheticDataConstraintError)) throw error;
-    restore();
-    return drawPresent(
-      presentDraw(declared, options, undefined),
-      ctx,
-      scope,
-      index,
-      options,
-      owner,
-    );
-  }
+  if (alone.unanswered < steered.unanswered) return alone;
+  afterSteered();
+  return steered;
 }
 
 /** One draw of `drawEntityAttributes`, by the rules that `presentDraw` reads. */
@@ -877,7 +882,12 @@ function drawPresent(
   index: number,
   options: EntityDrawOptions | undefined,
   owner: string,
-): { values: Record<string, VariableValue>; blank: ReadonlySet<string> } {
+): {
+  values: Record<string, VariableValue>;
+  blank: ReadonlySet<string>;
+  /** How many of the answers that the draw emits it leaves blank. */
+  unanswered: number;
+} {
   const existing = options?.existing;
   const { order, membersOf, groupOf } = resolveGenerationOrder(entity);
   // A value that the entity holds for a variable being drawn again is about to
@@ -902,27 +912,54 @@ function drawPresent(
   // A number that the entity holds and the draw does not change bounds the
   // groups that a comparator chain joins to it, however far along the chain
   // they are drawn, so it is propagated as a range of one value.
-  const drawnBounds =
+  const bounded =
     drawn === undefined
-      ? propagated
-      : propagateComparatorBounds(
-          withHeldNumbers(intersected, membersOf, drawn, resolved),
-          order,
-          edges,
-        ).groups;
-  const plan: Plan = {
-    variables: entity,
-    membersOf,
-    edges,
-    groups: reserveExclusionHeadroom(
-      order,
-      drawnBounds,
-      edges,
-      exclusionCounts(drawnBounds, excluded),
-    ),
-    propagated: drawnBounds,
-    excluded,
+      ? intersected
+      : withHeldNumbers(intersected, membersOf, drawn, resolved);
+  /**
+   * The plan for the groups still to be drawn, without the rules of the
+   * groups that the draw has left blank (`absent`). A blank answer is absent,
+   * so it lends no rules to the answers drawn after it: a comparison with it
+   * no longer narrows their bounds, and they need not differ from it.
+   */
+  const planWithout = (absent: ReadonlySet<string>): Plan => {
+    const presentEdges =
+      absent.size === 0
+        ? edges
+        : edges.filter(
+            ({ lower, upper }) => !absent.has(lower) && !absent.has(upper),
+          );
+    const presentExcluded =
+      absent.size === 0
+        ? excluded
+        : new Map(
+            [...excluded]
+              .filter(([group]) => !absent.has(group))
+              .map(([group, others]) => [
+                group,
+                new Set([...others].filter((other) => !absent.has(other))),
+              ]),
+          );
+    const drawnBounds =
+      bounded === intersected && absent.size === 0
+        ? propagated
+        : propagateComparatorBounds(bounded, order, presentEdges).groups;
+    return {
+      variables: entity,
+      membersOf,
+      edges: presentEdges,
+      groups: reserveExclusionHeadroom(
+        order,
+        drawnBounds,
+        presentEdges,
+        exclusionCounts(drawnBounds, presentExcluded),
+      ),
+      propagated: drawnBounds,
+      excluded: presentExcluded,
+    };
   };
+  const absent = new Set<string>();
+  let plan = planWithout(absent);
 
   const componentOf = new Map<string, SolvableComponent>();
   for (const component of componentsFor(
@@ -943,6 +980,15 @@ function drawPresent(
     existing,
     owner,
     realisticNames: realisticNameVariables(ctx.codebook, scope, entity),
+    // A group that the draw does not give a value keeps what it holds.
+    settled: new Set(
+      drawn === undefined
+        ? []
+        : order.filter(
+            (group) =>
+              !(membersOf.get(group) ?? [group]).some((id) => drawn.has(id)),
+          ),
+    ),
   };
   const solved = new Map<string, VariableValue>();
   const attempted = new Set<SolvableComponent>();
@@ -990,7 +1036,19 @@ function drawPresent(
       state,
       solved.get(group),
     );
-    if (value === undefined) continue;
+    state.settled.add(group);
+    if (value === undefined) {
+      // A group left blank, none of whose members keeps a value, is absent:
+      // the groups still to be drawn are planned without its rules.
+      const tied =
+        edges.some(({ lower, upper }) => lower === group || upper === group) ||
+        excluded.has(group);
+      if (tied && groupValue(memberIds, resolved) === undefined) {
+        absent.add(group);
+        plan = planWithout(absent);
+      }
+      continue;
+    }
 
     for (const id of memberIds) {
       resolved[id] = value;
@@ -1005,7 +1063,11 @@ function drawPresent(
       blank.add(id);
     }
   }
-  return { values: produced, blank };
+  let unanswered = 0;
+  for (const id of only ?? entity.keys()) {
+    if (entity.has(id) && !(id in produced)) unanswered += 1;
+  }
+  return { values: produced, blank, unanswered };
 }
 
 /**
@@ -1303,6 +1365,8 @@ type DrawState = {
   owner: string;
   /** The variables that draw names (`realisticNameVariables`). */
   realisticNames: ReadonlySet<string>;
+  /** The groups that the draw has given a value or left blank. */
+  settled: Set<string>;
 };
 
 /**
@@ -1355,59 +1419,22 @@ function realisticNameVariables(
 }
 
 /**
- * The rule names a group's members declare, so a refusal can say what was being
- * satisfied. `dateWindow` is reported as `parameters`, the protocol field a
- * date picker's bounds are configured in.
+ * Draws one group's value, or leaves the group blank.
+ *
+ * The value is given to every member of the group that the draw gives a value
+ * (`drawn`), and has to meet every rule that applies to it, given the values
+ * that are present: the members' own rules, and the rules between them and
+ * the values that the entity holds and that this draw has given so far. Where
+ * no value meets them all, the group is left blank: no member is given a
+ * value, and the group holds no `unique` value. That is the one way the draw
+ * deals with an answer it cannot give, whatever the reason: rules that no
+ * value the generator can build meets (a text whose patterns it cannot read,
+ * say), comparisons that the values chosen for other answers leave no room
+ * for, or `unique` values that the entities drawn before it have taken. It
+ * never emits a value that breaks a rule, and it never refuses: a protocol
+ * whose declared rules no value can meet is refused before anything is drawn
+ * (`analyseFeasibility`).
  */
-function declaredRules(members: readonly ConstrainedVariable[]): string[] {
-  const rules = new Set<string>();
-
-  for (const { constraints } of members) {
-    for (const [rule, value] of Object.entries(constraints)) {
-      if (value === undefined || value === false) continue;
-      rules.add(rule === 'dateWindow' ? 'parameters' : rule);
-    }
-  }
-
-  return [...rules];
-}
-
-/**
- * The refusal a group left without a value raises. Feasibility analysis proves
- * impossible only what the declared bounds alone rule out, so a protocol it
- * accepted can still reach here — a `differentFrom` whose counterpart the
- * comparators pin to the one value left, say. Reported as the same error
- * carrying the same conflict shape, because whoever configured the protocol has
- * the same thing to look at either way.
- */
-function exhaustedConflict(
-  scope: EntityScopeRef,
-  codebook: StructuralCodebook,
-  members: readonly ConstrainedVariable[],
-): ConstraintConflict {
-  const definition =
-    scope.entity === 'ego'
-      ? undefined
-      : scope.entity === 'node'
-        ? codebook.node?.[scope.type]
-        : codebook.edge?.[scope.type];
-
-  return {
-    entity: scope.entity,
-    ...(scope.entity === 'ego' ? {} : { entityType: scope.type }),
-    ...(definition?.name !== undefined
-      ? { entityTypeName: definition.name }
-      : {}),
-    variableIds: members.map((member) => member.entry.id),
-    variableNames: members.map((member) => member.entry.name),
-    rules: declaredRules(members),
-    reasonCode: 'drawExhausted',
-    reason:
-      'no value satisfies these rules alongside the values chosen for the ' +
-      'attributes they refer to',
-  };
-}
-
 function drawGroup(
   plan: Plan,
   group: string,
@@ -1423,6 +1450,12 @@ function drawGroup(
   const slots = uniqueMembers(plan.variables, memberIds);
   const unique = slots.length > 0;
   const registry = scopeKey(scope);
+  // The members that this draw gives the value, and their `unique` slots. A
+  // member that keeps a value it holds keeps its claim on it too.
+  const given = new Set(
+    drawn === undefined ? memberIds : memberIds.filter((id) => drawn.has(id)),
+  );
+  const givenSlots = slots.filter((slot) => given.has(slot));
   // A claim replaces the one the entity held in the slot, so a redrawn group
   // never leaves the entity holding two of a slot's values while it holds
   // one, which would drain a value space that feasibility sized against the
@@ -1433,41 +1466,59 @@ function drawGroup(
     }
     return value;
   };
+  // A blank answer holds no value, so it gives back whatever the entity held
+  // in the slots of the members that are left blank.
+  const leaveBlank = (): undefined => {
+    for (const slot of givenSlots) {
+      ctx.uniqueRegistry.release(registry, slot, owner);
+    }
+    return undefined;
+  };
   const isTaken = (value: VariableValue): boolean =>
     slots.some((slot) =>
       ctx.uniqueRegistry.isTaken(registry, slot, value, owner),
     );
   const isReserved = (value: VariableValue): boolean =>
     slots.some((slot) => ctx.uniqueRegistry.isReserved(registry, slot, value));
-  const exhausted = (): SyntheticDataConstraintError => {
-    const members: ConstrainedVariable[] = [];
-    for (const id of memberIds) {
+  // Whether giving `value` to the members breaks one of their own rules, which
+  // no other value the generator builds for the same rules can then mend.
+  const breaksOwnRule = (value: VariableValue): boolean =>
+    [...given].some((id) => {
       const member = plan.variables.get(id);
-      if (member !== undefined) members.push(member);
-    }
-    return new SyntheticDataConstraintError(
-      [exhaustedConflict(scope, ctx.codebook, members)],
-      'this protocol declares validation rules that cannot all be satisfied together',
+      return member !== undefined && ownRuleBroken(member, value) !== undefined;
+    });
+  // Whether giving `value` to the members breaks a rule between one of them
+  // and a value that the entity holds.
+  const breaksCrossRule = (value: VariableValue): boolean => {
+    const assigned: Record<string, VariableValue> = { ...resolved };
+    for (const id of memberIds) assigned[id] = value;
+    return (
+      crossRuleBrokenByFixedValues(
+        plan.variables,
+        assigned,
+        new Set(memberIds),
+      ) !== undefined
     );
   };
 
   // A member that is not being regenerated keeps the value it already holds,
   // and `sameAs` makes that the whole group's value — redrawing would leave the
   // entity holding two values the rule says are one. It is claimed like a drawn
-  // value, so a later entity cannot be issued it a second time. A member drawn
-  // now takes it too, so where another entity already holds it in a drawn
-  // member's slot, no value satisfies the group.
+  // value, so a later entity cannot be issued it a second time. The members
+  // drawn now take it too, so where it breaks one of their rules, or another
+  // entity already holds it in one of their slots, they are left blank.
   if (drawn && existing) {
     for (const id of memberIds) {
       const held = existing[id];
       if (!drawn.has(id) && held !== undefined && held !== null) {
-        const drawnSlots = slots.filter((slot) => drawn.has(slot));
         if (
-          drawnSlots.some((slot) =>
+          givenSlots.some((slot) =>
             ctx.uniqueRegistry.isTaken(registry, slot, held, owner),
-          )
+          ) ||
+          breaksOwnRule(held) ||
+          breaksCrossRule(held)
         ) {
-          throw exhausted();
+          return leaveBlank();
         }
         return claim(held);
       }
@@ -1476,33 +1527,35 @@ function drawGroup(
 
   // A value the component solve already chose, against the values that other
   // entities hold, so claiming is all that is left to do.
-  if (solved !== undefined && solved !== null) return claim(solved);
-
-  // A value that the entity holds and the draw does not change is an answer
-  // that the participant cannot change on this form. Where the comparisons
-  // with those values leave the group nothing inside its own bounds, no value
-  // can be submitted: a value drawn without the stages to come can leave a
-  // later stage that asks the group no value (`drawEntityAttributes`), and
-  // that later stage is the one refused.
-  if (drawn !== undefined) {
-    const held: Record<string, VariableValue> = {};
-    for (const [id, value] of Object.entries(resolved)) {
-      if (!drawn.has(id)) held[id] = value;
-    }
-    const unchanged = plan.propagated.get(group) ?? variable;
-    if (applyComparatorBounds(unchanged, group, plan, held).crossed) {
-      throw exhausted();
-    }
+  if (
+    solved !== undefined &&
+    solved !== null &&
+    !breaksOwnRule(solved) &&
+    !breaksCrossRule(solved)
+  ) {
+    return claim(solved);
   }
 
-  const forbidden = forbiddenKeys(group, plan, resolved);
+  // Where the comparisons with the values that the entity holds leave the
+  // group nothing inside its own bounds, every value that the draw could
+  // produce breaks one of them. Read against the propagated bounds, which are
+  // every value the comparators leave the group; the room held back for the
+  // groups drawn against it is a precaution, and is given up where it leaves
+  // nothing.
+  const unreserved = applyComparatorBounds(
+    plan.propagated.get(group) ?? variable,
+    group,
+    plan,
+    resolved,
+  );
+  if (unreserved.crossed) return leaveBlank();
+  const reserved = applyComparatorBounds(variable, group, plan, resolved);
 
-  const boundsOf = (source: ConstrainedVariable): ConstrainedVariable => ({
-    entry: source.entry,
-    constraints: withFallbackFloor(
-      source.entry,
-      applyComparatorBounds(source, group, plan, resolved).constraints,
-    ),
+  const pinned = pinnedKeys(group, plan, resolved, state.settled);
+
+  const boundsOf = ({ constraints }: FoldedBounds): ConstrainedVariable => ({
+    entry: variable.entry,
+    constraints: withFallbackFloor(variable.entry, constraints),
   });
 
   type DrawResult =
@@ -1512,6 +1565,7 @@ function drawGroup(
   const draw = (
     bounded: ConstrainedVariable,
     avoidReserved: boolean,
+    avoidPinned: boolean,
   ): DrawResult | undefined => {
     // Values written onto an entity from outside the registry — a roster row's,
     // a prompt's `additionalAttributes` — are claimed without the sequence
@@ -1544,8 +1598,15 @@ function drawGroup(
         realisticName: memberIds.some((id) => realisticNames.has(id)),
         ...(attempt === 0 ? { preferRealisticName: true } : {}),
       });
-      if (value === undefined) return { kind: 'undrawable' };
-      const excluded = forbidden.has(valueKey(value));
+      // The generator draws inside the bounds that it is given, so a value
+      // that breaks one of the members' own rules (a length outside two
+      // lengths that cross, say) is one that no redraw mends.
+      if (value === undefined || breaksOwnRule(value)) {
+        return { kind: 'undrawable' };
+      }
+      const key = valueKey(value);
+      const excluded =
+        (avoidPinned && pinned.has(key)) || breaksCrossRule(value);
       const taken = isTaken(value);
 
       if (
@@ -1575,23 +1636,34 @@ function drawGroup(
   // bound the protocol declares. Where honouring it leaves nothing to draw, the
   // group's own propagated bounds are tried instead — a value inside those
   // still satisfies every rule this group carries, and the alternative is
-  // giving up on a value that was available all along. Only a draw that has
-  // already failed reaches here, so nothing that succeeds is drawn differently.
-  const unreserved = plan.propagated.get(group);
-  const attempt = (avoidReserved: boolean): DrawResult | undefined =>
-    draw(boundsOf(variable), avoidReserved) ??
-    (unreserved === undefined
-      ? undefined
-      : draw(boundsOf(unreserved), avoidReserved));
+  // leaving blank an answer for which a value was available all along. Only a
+  // draw that has already failed reaches here, so nothing that succeeds is
+  // drawn differently.
+  const ranges = reserved.crossed ? [unreserved] : [reserved, unreserved];
+  const attempt = (
+    avoidReserved: boolean,
+    avoidPinned: boolean,
+  ): DrawResult | undefined => {
+    for (const range of ranges) {
+      const result = draw(boundsOf(range), avoidReserved, avoidPinned);
+      if (result !== undefined) return result;
+    }
+    return undefined;
+  };
 
   // Values reserved for roster rows still to be drawn are a precaution of the
   // same kind, and give way for the same reason: a row that is never drawn
-  // holds nothing, so a value it reserved is better taken than refused.
-  const outcome = attempt(true) ?? (unique ? attempt(false) : undefined);
+  // holds nothing, so a value it reserved is better taken than left unused.
+  // So is the one value that the rules leave a counterpart still to be drawn
+  // (`pinnedKeys`).
+  const outcome =
+    attempt(true, true) ??
+    (unique ? attempt(false, true) : undefined) ??
+    (pinned.size > 0 ? attempt(false, false) : undefined);
 
-  if (outcome?.kind === 'undrawable') return undefined;
-
-  if (outcome === undefined) throw exhausted();
+  if (outcome === undefined || outcome.kind === 'undrawable') {
+    return leaveBlank();
+  }
 
   return claim(outcome.value);
 }

@@ -11,10 +11,6 @@
     "defaultMessage": "These attributes must share one value, but their available options have no value in common. Add a common option or change the equality rule.",
     "description": "Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: disjointOptions."
   },
-  "protocolUtilities.constraint.drawExhausted": {
-    "defaultMessage": "No value satisfies these rules alongside the values already chosen for related attributes. Review the related rules or try another generation seed.",
-    "description": "Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: drawExhausted."
-  },
   "protocolUtilities.constraint.duplicateFixedValues": {
     "defaultMessage": "The same value is assigned to multiple nodes or links, but the value must be unique. Change the fixed values or the uniqueness rule.",
     "description": "Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: duplicateFixedValues."

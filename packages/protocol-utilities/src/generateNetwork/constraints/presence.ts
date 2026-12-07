@@ -75,8 +75,9 @@ const restricted = new WeakMap<EntityConstraints, Map<string, PresentRules>>();
  * that the draw reads is to come (`toCome`): either it has no value, or the
  * form does not check its rules and no rule of a drawn variable names it.
  * The values drawn now should leave it a value, so the draw keeps the rules
- * that a later stage checks against them (a preference that never refuses a
- * draw: `drawEntityAttributes` draws without them where no value meets them):
+ * that a later stage checks against them (a preference that never costs an
+ * answer: `drawEntityAttributes` draws without them where they leave an answer
+ * drawn now blank):
  *
  * - a rule of a variable that a later stage asks, against a value that the
  *   same stage does not ask, which the participant cannot change then;

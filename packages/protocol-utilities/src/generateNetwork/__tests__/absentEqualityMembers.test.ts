@@ -1227,38 +1227,28 @@ describe('a later stage steers the answers drawn now and never refuses them', ()
     }
   });
 
-  it('and the later stage is refused when the answers drawn now leave it no value', () => {
+  it('and the later stage leaves the answer blank when the answers drawn now leave it no value', () => {
     // Spread is answered when each of two people is added. The Alter Form
     // asks Capped, which may only be 5 and must be at least Spread, so each
     // Spread must be 5, and Spread is unique. The second person's Spread is
     // drawn without Capped, and the Alter Form, which cannot change Spread,
-    // is refused for Capped. When a logic block that never shows Capped asks
-    // it instead, nothing is refused.
+    // leaves Capped blank for that person. When a logic block that never
+    // shows Capped asks it instead, no answer to Capped is drawn.
     const asked = [
       nameGenerator([field(NAME), field(SPREAD)], [NAME, SPREAD], 2),
       alterForm('asks-capped', [field(CAPPED, 'capped-')], [CAPPED], 'capped-'),
     ];
     expectValid(asked);
-    for (const seed of SEEDS) {
-      let refusal: unknown;
-      try {
-        generateNetwork({
-          ...ENGLISH_FORMS,
-          codebook,
-          stages: asked,
-          seed,
-          config: { nodeCount: { min: 2, max: 2 } },
-        });
-      } catch (error) {
-        refusal = error;
+    for (const nodes of peopleOfEachSeed(asked, 2)) {
+      const capped = nodes.filter((node) => node[CAPPED] !== undefined);
+      for (const node of nodes) expect(typeof node[SPREAD]).toBe('number');
+      expect(capped).toHaveLength(1);
+      for (const node of capped) {
+        expect(node[CAPPED]).toBe(5);
+        expect(Number(node[CAPPED])).toBeGreaterThanOrEqual(
+          Number(node[SPREAD]),
+        );
       }
-      expect(refusal).toBeInstanceOf(SyntheticDataConstraintError);
-      expect((refusal as SyntheticDataConstraintError).conflicts).toEqual([
-        expect.objectContaining({
-          variableIds: [CAPPED],
-          reasonCode: 'drawExhausted',
-        }),
-      ]);
     }
 
     const hidden = [

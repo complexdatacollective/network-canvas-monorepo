@@ -1402,7 +1402,7 @@ describe('values a prompt fixes', () => {
  * row being passed over buys nothing: the stage builds a person of its own and
  * writes the value onto them, so the row's node and the prompt's both hold it.
  * Two writers, no draw between either of them and the network, and a refusal
- * rather than a draw that fails on some seeds and not others.
+ * rather than a draw that leaves the answer blank on some seeds and not others.
  */
 describe('a value a prompt fixes and a roster row carries', () => {
   const uniqueFlag = codebookWith({
@@ -2085,9 +2085,9 @@ describe('a value one prompt fixes against its own rules', () => {
 
 /**
  * A prompt fixing one end of a rule leaves the other end to the draw, and the
- * draw can be left nothing to satisfy it with: `applyComparatorBounds` keeps a
- * value inside its own bounds when a fixed counterpart pushes it past them, so
- * the stage emits an entity holding a pair the rule rejects rather than failing.
+ * draw can be left nothing to satisfy it with: where a fixed counterpart pushes
+ * the other end past its own bounds, no value meets the rule, so the draw leaves
+ * that answer blank on every entity that the stage creates.
  *
  * Refused rather than skipped, which is where this parts company with a roster
  * row: a row is one candidate among many the draw passes over, while a prompt's

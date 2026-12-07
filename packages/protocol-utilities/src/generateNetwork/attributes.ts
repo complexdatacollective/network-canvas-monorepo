@@ -118,8 +118,8 @@ export function generateAttributesForEntity(
 
 /**
  * Draws a form's answers into `attributes` (`generateAttributesForEntity`).
- * Returns the answers that the draw leaves blank, which the form removes
- * (`answerForm`).
+ * Returns the answers that the draw leaves blank although `existing` gives
+ * them a value, which the caller removes (`answerForm`).
  */
 export function drawAnswers(
   ctx: GenerationContext,
@@ -130,8 +130,8 @@ export function drawAnswers(
   options: {
     existing: Readonly<Record<string, VariableValue>>;
     only: Set<string>;
-    checked: ReadonlySet<string>;
-    answers: ReadonlySet<string>;
+    checked?: ReadonlySet<string>;
+    answers?: ReadonlySet<string>;
   },
 ): ReadonlySet<string> {
   const { values, blank } = drawEntityAttributes(

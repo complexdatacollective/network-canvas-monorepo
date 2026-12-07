@@ -16,7 +16,7 @@ import {
   type VariableValue,
 } from '@codaco/shared-consts';
 
-import { drawAnswers, generateAttributesForEntity } from './attributes.ts';
+import { drawAnswers } from './attributes.ts';
 import type { EntityScopeRef } from './constraints/generateEntityAttributes.ts';
 import { withRuleTiedVariables } from './constraints/stageWrites.ts';
 import { valueKey } from './constraints/uniqueRegistry.ts';
@@ -209,20 +209,19 @@ export function handleSociogram(
         // attributes and the unique registry continue to describe the same
         // valid assignment. The stage writes no other variable: one that a
         // rule ties to the highlight and the node does not hold is absent,
-        // and its rules do not apply (`presentConstraints`).
-        Object.assign(
-          node[entityAttributesProperty],
-          generateAttributesForEntity(
-            ctx,
-            scope,
-            nodeIndex,
-            node[entityPrimaryKeyProperty],
-            {
-              existing: node[entityAttributesProperty],
-              only: new Set([highlightVariable]),
-            },
-          ),
+        // and its rules do not apply (`presentConstraints`). Where no value
+        // meets its rules, the highlight is left blank, and a value that the
+        // node held for it is removed with its claim.
+        const attributes = node[entityAttributesProperty];
+        const blank = drawAnswers(
+          ctx,
+          scope,
+          nodeIndex,
+          node[entityPrimaryKeyProperty],
+          attributes,
+          { existing: attributes, only: new Set([highlightVariable]) },
         );
+        for (const variable of blank) delete attributes[variable];
       }
     }
   }
@@ -332,21 +331,22 @@ export function handleTieStrengthCensus(
       // pair that already has an edge dispatches `updateEdge` with just
       // `{ [edgeVariable]: value }`, and the reducer merges it into whatever
       // the edge already held. Regeneration goes through the draw machinery,
-      // whose claim replaces the edge's claim on the value it held.
+      // whose claim replaces the edge's claim on the value it held. Where no
+      // value meets its rules, the answer is left blank, and a value that the
+      // edge held for it is removed with its claim.
       const answered = [...created, ...reused];
       for (let edgeIdx = 0; edgeIdx < answered.length; edgeIdx++) {
         const { edge } = answered[edgeIdx]!;
         const attrs = edge[entityAttributesProperty];
-        Object.assign(
+        const blank = drawAnswers(
+          ctx,
+          { entity: 'edge', type: createEdgeType },
+          edgeIdx,
+          edge[entityPrimaryKeyProperty],
           attrs,
-          generateAttributesForEntity(
-            ctx,
-            { entity: 'edge', type: createEdgeType },
-            edgeIdx,
-            edge[entityPrimaryKeyProperty],
-            { existing: attrs, only: new Set([edgeVariable]) },
-          ),
+          { existing: attrs, only: new Set([edgeVariable]) },
         );
+        for (const variable of blank) delete attrs[variable];
       }
     }
 

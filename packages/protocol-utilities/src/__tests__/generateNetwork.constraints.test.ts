@@ -386,7 +386,7 @@ describe('generateNetwork constraint conformance', () => {
     // feasibility accepts it. The AlterForm then rewrites a value each node
     // already holds: unless the slot that value took is given back, the
     // registry believes all five are spoken for and the first regeneration
-    // runs out of values.
+    // runs out of values and leaves the answer blank.
     const values = [1, 2, 3, 4, 5];
     const { network } = generateNetwork({
       ...ENGLISH_FORMS,

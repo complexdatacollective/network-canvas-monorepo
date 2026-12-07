@@ -182,13 +182,6 @@ export const constraintReasonMessages = defineMessages({
     description:
       'Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: fixedCompletion.',
   },
-  drawExhausted: {
-    id: 'protocolUtilities.constraint.drawExhausted',
-    defaultMessage:
-      'No value satisfies these rules alongside the values already chosen for related attributes. Review the related rules or try another generation seed.',
-    description:
-      'Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: drawExhausted.',
-  },
   incompatibleDateControls: {
     id: 'protocolUtilities.constraint.incompatibleDateControls',
     defaultMessage:

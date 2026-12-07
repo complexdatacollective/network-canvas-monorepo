@@ -152,11 +152,13 @@ export async function generateSyntheticSessions(
     }
   } catch (error) {
     // `generateNetwork` refuses a protocol whose validation rules can't all be
-    // satisfied. Its up-front feasibility analysis catches most of those, but a
-    // protocol can pass that check and still exhaust the draw on a later seed,
-    // so the throw can land part-way through a batch that has already written
-    // sessions. Undo them: nothing is kept unless the whole batch succeeded, so
-    // a retry can't stack a partial duplicate batch on top of the first attempt.
+    // satisfied before it draws anything, so a refusal comes from the first
+    // call, before any session is written; an answer for which it then finds
+    // no value is left blank. A failed write (`createSession` or
+    // `updateSession`) can still land part-way through a batch that has
+    // already written sessions. Undo them: nothing is kept unless the whole
+    // batch succeeded, so a retry can't stack a partial duplicate batch on top
+    // of the first attempt.
     try {
       await deleteSessions(generated.map((row) => row.sessionId));
     } catch {

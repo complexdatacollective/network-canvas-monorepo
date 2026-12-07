@@ -13,7 +13,6 @@ import { resolveGenerationConfig } from '../../config.ts';
 import type { GenerationContext } from '../../context.ts';
 import { buildEntityConstraints } from '../buildConstraints.ts';
 import { resolveGenerationOrder } from '../dependencyOrder.ts';
-import { SyntheticDataConstraintError } from '../error.ts';
 import { generateEntityAttributes } from '../generateEntityAttributes.ts';
 import {
   differentFromGroups,
@@ -1450,11 +1449,12 @@ describe('fractional number components in generation', () => {
     expect(solveComponent(component!.tractable!, {}).kind).toBe('unsat');
 
     // And the refusal costs nothing that was available: the greedy path runs
-    // out of values on this shape for every seed, never for some of them.
+    // out of values on this shape for every seed, never for some of them, and
+    // leaves an answer blank rather than giving two of them one value.
     for (let seed = 1; seed <= 12; seed++) {
-      expect(() => attributesFor(entity, seed)).toThrow(
-        SyntheticDataConstraintError,
-      );
+      const values = attributesFor(entity, seed);
+      expect(Object.keys(values)).toHaveLength(2);
+      expect(new Set(Object.values(values)).size).toBe(2);
     }
   });
 });

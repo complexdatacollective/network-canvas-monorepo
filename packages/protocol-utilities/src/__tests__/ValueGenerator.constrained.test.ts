@@ -139,12 +139,12 @@ describe('generateConstrained', () => {
     ).toHaveLength(length);
   });
 
-  it('throws rather than allocating a floor past the cap', () => {
+  it('finds no value, rather than allocating, for a floor past the cap', () => {
     // `analyseFeasibility` refuses such a protocol before a seed is consulted,
-    // so reaching the draw means it was generated without that pass. Throwing
-    // on the declared number is what keeps the `RangeError: Invalid string
-    // length` — and the hundreds of megabytes the floors below it allocate —
-    // off this path.
+    // so reaching the draw means it was generated without that pass. Finding
+    // no value on the declared number is what keeps the `RangeError: Invalid
+    // string length` — and the hundreds of megabytes the floors below it
+    // allocate — off this path; the draw leaves the answer blank.
     const gen = new ValueGenerator(1);
     const variable = make({
       id: 'v',
@@ -154,9 +154,7 @@ describe('generateConstrained', () => {
     });
 
     const started = performance.now();
-    expect(() => gen.generateConstrained(variable, 0)).toThrow(
-      `"Bio" declares minLength 1000000000, beyond the ${MAX_TEXT_DRAW_LENGTH} characters a generated value can hold.`,
-    );
+    expect(gen.generateConstrained(variable, 0)).toBeUndefined();
     expect(performance.now() - started).toBeLessThan(1000);
   });
 

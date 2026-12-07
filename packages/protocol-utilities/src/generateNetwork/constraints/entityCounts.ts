@@ -12,9 +12,9 @@ import {
   fabricatedPromptNodeCeiling,
   getNodeCountBounds,
   type NodeCreationStage,
-  ruleBrokenByFixedValues,
 } from '../nodes.ts';
 import { getSubjectType } from '../subject.ts';
+import { ruleBrokenByFixedValues } from './brokenRules.ts';
 import { completionCheckFor } from './generateEntityAttributes.ts';
 import {
   declaresNodeCollection,

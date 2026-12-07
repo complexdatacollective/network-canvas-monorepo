@@ -476,25 +476,21 @@ describe('a field that logic shows for some entities', () => {
 
   it('is answered by the answers drawn before it on the same form', () => {
     // Three people, two values of Age, and Age is shown only to people who
-    // are close: generation succeeds unless all three are close.
+    // are close: where all three are close, one of them is left without one.
     const stage = nameGenerator(
       'name-generator',
       [field(NAME), field(CLOSE), whenTrue('node', CLOSE, [field(AGE)])],
       [NAME, CLOSE, AGE],
       3,
     );
-    const outcomes = SEEDS.map((seed) => attempt([stage], codebook(2), seed));
+    const networks = SEEDS.map((seed) => run([stage], codebook(2), seed));
 
-    for (const outcome of outcomes) {
-      if (outcome.network === undefined) {
-        expect(outcome.conflicts).toMatchObject([
-          { reasonCode: 'drawExhausted', variableNames: ['age'] },
-        ]);
-        continue;
-      }
-      const people = attributesOf(outcome.network);
-      const ages = people.flatMap((attributes) =>
-        attributes[CLOSE] === true ? [attributes[AGE]] : [],
+    let leftBlank = false;
+    for (const network of networks) {
+      const people = attributesOf(network);
+      const close = people.filter((attributes) => attributes[CLOSE] === true);
+      const ages = close.flatMap((attributes) =>
+        attributes[AGE] === undefined ? [] : [attributes[AGE]],
       );
       for (const attributes of people) {
         if (attributes[CLOSE] !== true) {
@@ -503,21 +499,20 @@ describe('a field that logic shows for some entities', () => {
       }
       for (const age of ages) expect([0.01, 0.02]).toContain(age);
       expect(new Set(ages).size).toBe(ages.length);
+      // Every close person is given an age while one is left.
+      expect(ages.length).toBe(Math.min(close.length, 2));
+      if (ages.length < close.length) leftBlank = true;
     }
     // Both kinds of outcome are reached, so neither branch above is vacuous.
     expect(
-      outcomes.some(
-        (outcome) =>
-          outcome.network !== undefined &&
-          attributesOf(outcome.network).some((a) => a[AGE] !== undefined),
+      networks.some((network) =>
+        attributesOf(network).some((a) => a[AGE] !== undefined),
       ),
     ).toBe(true);
-    expect(outcomes.some((outcome) => outcome.network === undefined)).toBe(
-      true,
-    );
+    expect(leftBlank).toBe(true);
   });
 
-  it('fails the draw, naming the field, when it is shown and no value is left', () => {
+  it('leaves the field blank when it is shown and no value is left', () => {
     const stage = nameGenerator(
       'name-generator',
       [field(NAME), whenTrue('node', CLOSE, [field(AGE)])],
@@ -525,12 +520,14 @@ describe('a field that logic shows for some entities', () => {
       2,
       [{ variable: CLOSE, value: true }],
     );
-    expect(attempt([stage], codebook(1), 1)).toMatchObject({
-      conflicts: [{ reasonCode: 'drawExhausted', variableNames: ['age'] }],
-    });
+    const ages = attributesOf(run([stage], codebook(1), 1)).map(
+      (attributes) => attributes[AGE],
+    );
+    expect(ages.filter((age) => age !== undefined)).toEqual([0.01]);
+    expect(ages).toHaveLength(2);
   });
 
-  it('fails the draw on an Ego Form only where the field is shown', () => {
+  it('leaves an answer blank on an Ego Form only where the field is shown', () => {
     const stage = egoForm(
       [
         field(EGO_A),
@@ -539,73 +536,65 @@ describe('a field that logic shows for some entities', () => {
       ],
       [EGO_A, EGO_SHOW_B, EGO_B],
     );
-    const outcomes = SEEDS.map((seed) => attempt([stage], codebook(1), seed));
-    for (const outcome of outcomes) {
-      if (outcome.network === undefined) {
+    const egos = SEEDS.map(
+      (seed) => run([stage], codebook(1), seed).ego[entityAttributesProperty],
+    );
+    for (const ego of egos) {
+      if (ego[EGO_SHOW_B] === true) {
         // B must differ from A, which the form shows, so A is drawn again
-        // with B, as a participant would change it. A may only be 1, and
-        // the draw of the two fails at A.
-        expect(outcome.conflicts).toMatchObject([
-          { reasonCode: 'drawExhausted', variableNames: ['a'] },
-        ]);
+        // with B, as a participant would change it. Both may only be 1, so
+        // one of the two is left blank.
+        expect([ego[EGO_A], ego[EGO_B]].filter((v) => v === 1)).toHaveLength(1);
         continue;
       }
-      const ego = outcome.network.ego[entityAttributesProperty];
-      expect(ego[EGO_SHOW_B]).toBe(false);
+      expect(ego[EGO_A]).toBe(1);
       expect(ego).not.toHaveProperty(EGO_B);
     }
-    expect(outcomes.some((outcome) => outcome.network === undefined)).toBe(
-      true,
-    );
-    expect(outcomes.some((outcome) => outcome.network !== undefined)).toBe(
-      true,
-    );
+    expect(egos.some((ego) => ego[EGO_SHOW_B] === true)).toBe(true);
+    expect(egos.some((ego) => ego[EGO_SHOW_B] === false)).toBe(true);
   });
 });
 
 describe('a field of an alter edge form that logic shows for some edges', () => {
-  it('is answered only where it is shown, and fails the draw, naming it, when no value is left', () => {
+  it('is answered only where it is shown, and left blank when no value is left', () => {
     // Three edges, one value of Edge number, and Edge number is shown only
-    // for edges whose Close answer is true: generation succeeds unless two
-    // or more edges are close.
+    // for edges whose Close answer is true: where two or more edges are
+    // close, only one of them is given it.
     const stages = threeEdges(
       alterEdgeForm(
         [field(EDGE_CLOSE), whenTrue('edge', EDGE_CLOSE, [field(EDGE_NUMBER)])],
         [EDGE_CLOSE, EDGE_NUMBER],
       ),
     );
-    const outcomes = SEEDS.map((seed) => attempt(stages, codebook(1), seed));
+    const networks = SEEDS.map((seed) => run(stages, codebook(1), seed));
 
-    for (const outcome of outcomes) {
-      if (outcome.network === undefined) {
-        expect(outcome.conflicts).toMatchObject([
-          { reasonCode: 'drawExhausted', variableNames: ['edge_number'] },
-        ]);
-        continue;
-      }
-      const edges = edgeAttributesOf(outcome.network);
+    let leftBlank = false;
+    for (const network of networks) {
+      const edges = edgeAttributesOf(network);
       expect(edges).toHaveLength(3);
-      for (const attributes of edges) {
-        if (attributes[EDGE_CLOSE] === true) {
-          expect(attributes[EDGE_NUMBER]).toBe(1);
-        } else {
-          expect(attributes).not.toHaveProperty(EDGE_NUMBER);
-        }
+      const numbered = edges.filter(
+        (attributes) => attributes[EDGE_NUMBER] !== undefined,
+      );
+      const close = edges.filter(
+        (attributes) => attributes[EDGE_CLOSE] === true,
+      );
+      for (const attributes of numbered) {
+        expect(attributes[EDGE_CLOSE]).toBe(true);
+        expect(attributes[EDGE_NUMBER]).toBe(1);
       }
+      // The one value is given to a close edge while one is close.
+      expect(numbered).toHaveLength(Math.min(close.length, 1));
+      if (close.length > numbered.length) leftBlank = true;
     }
     // Both kinds of outcome are reached, so neither branch above is vacuous.
     expect(
-      outcomes.some(
-        (outcome) =>
-          outcome.network !== undefined &&
-          edgeAttributesOf(outcome.network).some(
-            (attributes) => attributes[EDGE_NUMBER] === 1,
-          ),
+      networks.some((network) =>
+        edgeAttributesOf(network).some(
+          (attributes) => attributes[EDGE_NUMBER] === 1,
+        ),
       ),
     ).toBe(true);
-    expect(outcomes.some((outcome) => outcome.network === undefined)).toBe(
-      true,
-    );
+    expect(leftBlank).toBe(true);
   });
 });
 

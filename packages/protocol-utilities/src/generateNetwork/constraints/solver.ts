@@ -320,8 +320,8 @@ function domainSize(
  * numeric search compares the domain values themselves, so a component it
  * exhausts is one whose whole drawable space was covered — and a chain it
  * refuses on a range too narrow for the chain's values, such as `[0, 0.01]`,
- * is one that the draw would have clamped into breaking the comparison rather
- * than satisfying it.
+ * is one for which the draw finds no value that satisfies the comparison, and
+ * which it would leave blank.
  *
  * A comparison between dates at different resolutions is still left to the
  * greedy path, for a reason of its own: this search compares date domains as

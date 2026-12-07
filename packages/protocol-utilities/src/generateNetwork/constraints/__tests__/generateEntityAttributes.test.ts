@@ -20,9 +20,9 @@ import { resolveGenerationConfig } from '../../config.ts';
 import type { GenerationContext } from '../../context.ts';
 import { buildEntityConstraints } from '../buildConstraints.ts';
 import { describeValue } from '../describeValue.ts';
-import { SyntheticDataConstraintError } from '../error.ts';
 import {
   completionCheckFor,
+  drawEntityAttributes,
   generateEntityAttributes,
 } from '../generateEntityAttributes.ts';
 import type { EntityConstraints } from '../types.ts';
@@ -330,18 +330,19 @@ describe('generateEntityAttributes', () => {
     // Both variables must select both options, so every possible value of `b`
     // is the same multiset as `a`. There is no satisfying assignment, and the
     // redraw bound must be reached rather than a reordered array being
-    // accepted as "different" — the runtime would reject that.
-    expect(() =>
-      generateEntityAttributes(
-        entity,
-        makeContext(),
-        { entity: 'node', type: 'person' },
-        0,
-      ),
-    ).toThrow(SyntheticDataConstraintError);
+    // accepted as "different" — the runtime would reject that — so `b` is
+    // left blank.
+    const values = generateEntityAttributes(
+      entity,
+      makeContext(),
+      { entity: 'node', type: 'person' },
+      0,
+    );
+    expect(values.a).toEqual(expect.arrayContaining(['x', 'y']));
+    expect(values).not.toHaveProperty('b');
   });
 
-  it('refuses an exhausted draw with the exported error, naming the variable', () => {
+  it('leaves blank, rather than refusing, an answer that no value meets alongside the values chosen for the others', () => {
     const entity = buildEntityConstraints(
       {
         a: {
@@ -391,41 +392,16 @@ describe('generateEntityAttributes', () => {
       codebook: { node: { person: { name: 'Person' } } },
     };
 
-    let thrown: unknown;
-    try {
-      generateEntityAttributes(
-        entity,
-        ctx,
-        { entity: 'node', type: 'person' },
-        0,
-      );
-    } catch (error) {
-      thrown = error;
-    }
-
-    expect(thrown).toBeInstanceOf(SyntheticDataConstraintError);
-    // The expectation above has already failed the test if this is some other
-    // error; the guard is only what narrows `thrown` for the assertions below.
-    if (!(thrown instanceof SyntheticDataConstraintError)) return;
-
-    expect(thrown.message).toContain('"Second Choice"');
-    expect(thrown.message).toContain('node "Person"');
-    expect(thrown.message).toContain(
-      'this protocol declares validation rules that cannot all be satisfied together',
+    const { values, blank } = drawEntityAttributes(
+      entity,
+      ctx,
+      { entity: 'node', type: 'person' },
+      0,
     );
-    expect(thrown.conflicts).toEqual([
-      {
-        entity: 'node',
-        entityType: 'person',
-        entityTypeName: 'Person',
-        variableIds: ['b'],
-        variableNames: ['Second Choice'],
-        rules: ['minSelected', 'maxSelected', 'differentFrom'],
-        reasonCode: 'drawExhausted',
-        reason:
-          'no value satisfies these rules alongside the values chosen for the attributes they refer to',
-      },
-    ]);
+
+    expect(Object.keys(values)).toEqual(['a']);
+    // `blank` lists only the answers that an existing value is removed from.
+    expect(blank.size).toBe(0);
   });
 
   it('satisfies greaterThanVariable', () => {
@@ -1554,10 +1530,10 @@ describe('generateEntityAttributes', () => {
     }
   });
 
-  it('refuses rather than reissuing a unique value once the comparator has used the range up', () => {
+  it('leaves blank rather than reissuing a unique value once the comparator has used the range up', () => {
     // `b > a` puts b in [0.01, 0.03], three values, so the fourth entity has
-    // nothing distinct left. Refusing is the honest answer; reissuing a value
-    // would produce a form the runtime's unique validator rejects.
+    // nothing distinct left. Its answer is left blank; reissuing a value would
+    // produce a form the runtime's unique validator rejects.
     const entity = buildEntityConstraints(
       {
         a: {
@@ -1581,29 +1557,28 @@ describe('generateEntityAttributes', () => {
 
     const ctx = makeContext(7);
     const issued: VariableValue[] = [];
-    let refused = false;
+    let blank = 0;
 
-    for (let index = 0; index < 20 && !refused; index++) {
-      try {
-        issued.push(
-          requiredAttribute(
-            generateEntityAttributes(
-              entity,
-              ctx,
-              { entity: 'node', type: 'person' },
-              index,
-            ),
-            'b',
-          ),
-        );
-      } catch (error) {
-        expect(error).toBeInstanceOf(SyntheticDataConstraintError);
-        refused = true;
+    for (let index = 0; index < 20; index++) {
+      const values = generateEntityAttributes(
+        entity,
+        ctx,
+        { entity: 'node', type: 'person' },
+        index,
+      );
+      const { a, b } = values;
+      if (b === undefined) {
+        blank += 1;
+        continue;
       }
+      expect(Number(b)).toBeGreaterThan(Number(a));
+      expect(Number(b)).toBeLessThanOrEqual(0.03);
+      issued.push(b);
     }
 
     expect(new Set(issued).size).toBe(issued.length);
-    expect(refused).toBe(true);
+    expect(issued.length).toBeLessThanOrEqual(3);
+    expect(blank).toBe(20 - issued.length);
   });
 
   it('draws past a run of fixed claims longer than the redraw limit', () => {
@@ -1639,11 +1614,11 @@ describe('generateEntityAttributes', () => {
     expect(Number(attrs.badge)).toBeLessThanOrEqual(99_999);
   });
 
-  it('refuses a genuinely full space in work bounded by what it holds', () => {
+  it('leaves a genuinely full space blank in work bounded by what it holds', () => {
     // The allowance for walking past occupied positions is the slot's claim
     // count, so a space with nothing left runs out of it instead of searching
     // on. Counted rather than timed: a limit that grew with the sequence
-    // rather than with the claims would turn this refusal into a hang.
+    // rather than with the claims would turn this blank answer into a hang.
     // Every hundredth from 0 to 49.99, which are all the values a number
     // between those bounds can be drawn as.
     const size = 5000;
@@ -1688,14 +1663,14 @@ describe('generateEntityAttributes', () => {
       },
     );
 
-    expect(() =>
+    expect(
       generateEntityAttributes(
         entity,
         ctx,
         { entity: 'node', type: 'person' },
         0,
       ),
-    ).toThrow(SyntheticDataConstraintError);
+    ).not.toHaveProperty('badge');
   });
 
   it('claims a pinned value, so a later entity is not issued it again', () => {
@@ -1762,6 +1737,303 @@ describe('generateEntityAttributes', () => {
     expect(new Set([pinned.b, second.a, third.a]).size).toBe(3);
   });
 
+  it('gives back the claim of an answer that a redraw leaves blank', () => {
+    // One option, so once another entity holds it the redraw has no value
+    // left. A blank answer holds no value, so the entity's claim on the value
+    // it held is given back: only the other entity holds it afterwards.
+    const entity = buildEntityConstraints(
+      {
+        band: {
+          name: 'Band',
+          type: 'ordinal',
+          options: [
+            {
+              id: testId('generateEntityAttributes/option-blank-claim'),
+              label: { 'en-US': 'A' },
+              value: 1,
+            },
+          ],
+          validation: { unique: true },
+        },
+      },
+      TODAY,
+    );
+
+    const ctx = makeContext();
+    expect(
+      generateEntityAttributes(
+        entity,
+        ctx,
+        { entity: 'node', type: 'person' },
+        0,
+        { owner: 'first' },
+      ).band,
+    ).toBe(1);
+    ctx.uniqueRegistry.claim('node:person', 'band', 1, 'second');
+
+    const { values, blank } = drawEntityAttributes(
+      entity,
+      ctx,
+      { entity: 'node', type: 'person' },
+      0,
+      { existing: { band: 1 }, only: new Set(['band']), owner: 'first' },
+    );
+
+    expect(values).not.toHaveProperty('band');
+    expect([...blank]).toEqual(['band']);
+    expect(ctx.uniqueRegistry.isTaken('node:person', 'band', 1, 'second')).toBe(
+      false,
+    );
+    expect(ctx.uniqueRegistry.isTaken('node:person', 'band', 1, 'first')).toBe(
+      true,
+    );
+  });
+
+  it('leaves blank, rather than clamping, a value whose comparison the values drawn now leave no room for', () => {
+    // `b > a` with `a` drawn from [50, 60] leaves `b` nothing inside [0, 10].
+    // A value clamped back inside its own bounds would break the comparison.
+    const entity = buildEntityConstraints(
+      {
+        a: {
+          name: 'A',
+          type: 'number',
+          validation: { minValue: 50, maxValue: 60 },
+        },
+        b: {
+          name: 'B',
+          type: 'number',
+          validation: {
+            minValue: 0,
+            maxValue: 10,
+            greaterThanVariable: asEntityAttributeReference('a'),
+          },
+        },
+      },
+      TODAY,
+    );
+
+    for (let seed = 1; seed <= 5; seed++) {
+      const ctx = makeContext(seed);
+      // Every value inside `b`'s own bounds breaks the comparison, so it is
+      // left blank without a search: only `a` is drawn.
+      const generate = vi.spyOn(ctx.valueGen, 'generateConstrained');
+      const values = generateEntityAttributes(
+        entity,
+        ctx,
+        { entity: 'node', type: 'person' },
+        0,
+      );
+      expect(Number(values.a)).toBeGreaterThanOrEqual(50);
+      expect(values).not.toHaveProperty('b');
+      expect(generate).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('draws the other end of a comparison once the draw leaves one end blank', () => {
+    // `n3 <= n1` with `n3 >= 1` and `n1 <= 1` leaves the pair only 1, which
+    // `unique` lets one entity take. On every later entity the draw leaves the
+    // end that it draws first blank. That end is then absent and lends no
+    // rule, so the other end is drawn by its own rules alone.
+    const entity = buildEntityConstraints(
+      {
+        n1: {
+          name: 'N1',
+          type: 'number',
+          validation: {
+            maxValue: 1,
+            unique: true,
+            greaterThanOrEqualToVariable: asEntityAttributeReference('n3'),
+          },
+        },
+        n3: {
+          name: 'N3',
+          type: 'number',
+          validation: {
+            minValue: 1,
+            unique: true,
+            lessThanOrEqualToVariable: asEntityAttributeReference('n1'),
+          },
+        },
+      },
+      TODAY,
+    );
+
+    for (let seed = 1; seed <= 5; seed++) {
+      const ctx = makeContext(seed);
+      const drawn = [0, 1, 2].map((index) =>
+        generateEntityAttributes(
+          entity,
+          ctx,
+          { entity: 'node', type: 'person' },
+          index,
+        ),
+      );
+
+      expect(drawn[0]).toEqual({ n1: 1, n3: 1 });
+      for (const values of drawn.slice(1)) {
+        expect(Object.keys(values)).toHaveLength(1);
+        if ('n1' in values) expect(Number(values.n1)).toBeLessThan(1);
+        if ('n3' in values) expect(Number(values.n3)).toBeGreaterThan(1);
+      }
+      const answers = drawn.flatMap((values) => Object.values(values));
+      expect(new Set(answers.map(String)).size).toBe(answers.length - 1);
+    }
+  });
+
+  it('gives a value to a variable that differs from a sameAs member left blank', () => {
+    // `a` can only be 7 and must differ from `b2`. `b2` is held equal to `b1`,
+    // which keeps 7, but `b2` declares a ceiling of 5, so the draw leaves `b2`
+    // blank. A blank answer lends no rule, so `a` takes 7 whatever order the
+    // two are drawn in.
+    const entity = buildEntityConstraints(
+      {
+        a: {
+          name: 'A',
+          type: 'number',
+          validation: {
+            minValue: 7,
+            maxValue: 7,
+            differentFrom: asEntityAttributeReference('b2'),
+          },
+        },
+        b1: { name: 'B1', type: 'number' },
+        b2: {
+          name: 'B2',
+          type: 'number',
+          validation: {
+            maxValue: 5,
+            sameAs: asEntityAttributeReference('b1'),
+          },
+        },
+      },
+      TODAY,
+    );
+
+    for (let seed = 1; seed <= 5; seed++) {
+      const { values, blank } = drawEntityAttributes(
+        entity,
+        makeContext(seed),
+        { entity: 'node', type: 'person' },
+        0,
+        { existing: { b1: 7, b2: 7 }, only: new Set(['a', 'b2']) },
+      );
+      expect(values).toEqual({ a: 7 });
+      expect([...blank]).toEqual(['b2']);
+    }
+  });
+
+  it('leaves a sameAs member blank where the value it is held equal to breaks its own rules', () => {
+    // `a` holds 5, below the floor that `b` declares, and `sameAs` gives `b`
+    // no other value: `b` is left blank rather than given 5.
+    const entity = buildEntityConstraints(
+      {
+        a: { name: 'A', type: 'number' },
+        b: {
+          name: 'B',
+          type: 'number',
+          validation: {
+            minValue: 18,
+            maxValue: 90,
+            sameAs: asEntityAttributeReference('a'),
+          },
+        },
+      },
+      TODAY,
+    );
+
+    const values = generateEntityAttributes(
+      entity,
+      makeContext(),
+      { entity: 'node', type: 'person' },
+      0,
+      { existing: { a: 5 }, only: new Set(['b']) },
+    );
+
+    expect(values).toEqual({});
+  });
+
+  it('leaves blank an answer whose own rules no value meets, rather than emitting the closest value', () => {
+    // The generator fits a value to whichever bound it can reach; the draw
+    // reads it back against the rules, finds that it breaks one, and leaves
+    // the answer blank. Feasibility refuses such a protocol before a draw.
+    const entity = buildEntityConstraints(
+      {
+        bio: {
+          name: 'Bio',
+          type: 'text',
+          validation: { minLength: 10, maxLength: 5 },
+        },
+        age: {
+          name: 'Age',
+          type: 'number',
+          validation: { minValue: 50, maxValue: 10 },
+        },
+        name: { name: 'Name', type: 'text' },
+      },
+      TODAY,
+    );
+
+    const values = generateEntityAttributes(
+      entity,
+      makeContext(),
+      { entity: 'node', type: 'person' },
+      0,
+    );
+
+    expect(Object.keys(values)).toEqual(['name']);
+  });
+
+  it('never leaves an answer drawn now blank for the sake of an answer to come', () => {
+    // A later stage asks Later, which must be after First and no later than
+    // 2020-01-03, so the draw keeps First before that: two values, and First
+    // is unique. From the third person on, the draw with Later leaves First
+    // blank, and the draw without it gives First a value.
+    const window = (max: string) =>
+      ({
+        component: 'DatePicker',
+        parameters: { type: 'full', min: '2020-01-01', max },
+      }) as const;
+    const entity = buildEntityConstraints(
+      {
+        first: {
+          name: 'First',
+          type: 'datetime',
+          ...window('2020-01-10'),
+          validation: { unique: true },
+        },
+        later: {
+          name: 'Later',
+          type: 'datetime',
+          ...window('2020-01-03'),
+          validation: {
+            greaterThanVariable: asEntityAttributeReference('first'),
+          },
+        },
+      },
+      TODAY,
+    );
+    const ctx: GenerationContext = {
+      ...makeContext(),
+      writtenLater: () => [new Set(['later'])],
+    };
+
+    const firsts = Array.from({ length: 6 }, (_, index) =>
+      generateEntityAttributes(
+        entity,
+        ctx,
+        { entity: 'node', type: 'person' },
+        index,
+        { only: new Set(['first']), owner: `person-${index}` },
+      ),
+    ).map((values) => {
+      expect(Object.keys(values)).toEqual(['first']);
+      expect(typeof values.first).toBe('string');
+      return values.first as string;
+    });
+
+    expect(new Set(firsts).size).toBe(6);
+  });
+
   it('leaves a regenerated value claimed when the redraw lands back on it', () => {
     // One option, so the redraw can only land on the value the entity already
     // holds. The entity is not refused its own value, and a redraw that left
@@ -1809,14 +2081,14 @@ describe('generateEntityAttributes', () => {
     );
 
     expect(again.band).toBe(1);
-    expect(() =>
+    expect(
       generateEntityAttributes(
         entity,
         ctx,
         { entity: 'node', type: 'person' },
         1,
       ),
-    ).toThrow(SyntheticDataConstraintError);
+    ).not.toHaveProperty('band');
   });
 
   it('releases only the value the regenerating entity itself held', () => {
@@ -1884,14 +2156,14 @@ describe('generateEntityAttributes', () => {
 
     // Both of the person scope's values are still held by the two entities
     // that were issued them, so a third has nothing distinct left.
-    expect(() =>
+    expect(
       generateEntityAttributes(
         entity,
         ctx,
         { entity: 'node', type: 'person' },
         2,
       ),
-    ).toThrow(SyntheticDataConstraintError);
+    ).not.toHaveProperty('band');
   });
 
   it('is deterministic for a given seed', () => {
@@ -2277,9 +2549,9 @@ describe('generateEntityAttributes', () => {
  * The complete search settles this wherever it can enumerate the component's
  * domains. Where it cannot — an unbounded `number` has no domain to walk — it
  * declines, and declining accepts, so the assignment falls through to the
- * greedy draw. `applyComparatorBounds` then clamps the drawn value back inside
- * its own range and the entity is emitted holding a pair the comparison
- * rejects.
+ * greedy draw. No value inside `retired`'s own range then meets the
+ * comparison, so the draw leaves `retired` blank on every entity that carries
+ * the row.
  *
  * The codebook below is the smallest shape that reaches it: `age` declares no
  * bounds at all, so neither it nor `retired` can be enumerated, while `retired`

@@ -55,9 +55,9 @@ const protocol = synth.getProtocol(); // protocol.localization is the declaratio
 
 ## Refused protocols
 
-Generated values satisfy the validation rules a protocol declares on its variables, so a synthetic network holds only data a participant could have entered. Where a protocol's rules cannot all be satisfied at once, `generateNetwork` throws `SyntheticDataConstraintError` rather than emitting data the interview would reject.
+Generated values satisfy the validation rules that a protocol declares on its variables, so a synthetic network contains only data that a participant could have entered. Where a protocol's rules cannot all be satisfied at once, `generateNetwork` throws `SyntheticDataConstraintError` rather than generating data that the interview would reject.
 
-Most refusals are decided before anything is drawn, from the declared bounds alone, so they do not depend on the seed. The remainder are raised while drawing, when a variable runs out of values against the ones its rules tie it to.
+Every refusal is decided before anything is drawn, from the declared rules and the values that the protocol fixes, so it does not depend on the seed. While drawing, `generateNetwork` never refuses. Where it finds no value for an answer that meets every rule, given the other answers, it leaves that answer blank, as a participant would: the answer is not written, and it does not take a `unique` value.
 
 The error's `conflicts` array carries one `ConstraintConflict` per problem, each naming the entity (`entity`, plus `entityType` and `entityTypeName` for nodes and edges), the `variableIds` and `variableNames` involved, the `rules` at issue, and a `reason`. A consumer can render these directly; the error's `message` is the same information as text.
 

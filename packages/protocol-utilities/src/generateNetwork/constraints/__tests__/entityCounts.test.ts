@@ -244,7 +244,8 @@ describe('worstCaseEntityCounts', () => {
     // `randomInt` collapses an inverted range to its `min`, so the composer
     // builds six people and pairs C(6, 2) = 15 of them. Reading the configured
     // `max` alone would report a single pair and let a `unique` edge variable
-    // through that the draw then runs out of values for.
+    // through for which the draw then runs out of values, leaving answers
+    // blank.
     const inverted = resolveGenerationConfig({
       today: '2026-07-27',
       nodeCount: { min: 6, max: 2 },

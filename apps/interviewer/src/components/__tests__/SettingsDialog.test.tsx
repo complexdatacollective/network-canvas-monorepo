@@ -513,10 +513,7 @@ describe('SettingsDialog synthetic tab — generation failure toast', () => {
       },
     ];
     mockGenerateSyntheticSessions.mockRejectedValueOnce(
-      new SyntheticDataConstraintError(
-        conflicts,
-        'this protocol declares validation rules that cannot all be satisfied together',
-      ),
+      new SyntheticDataConstraintError(conflicts),
     );
 
     await generateWithSelectedProtocol();
@@ -553,14 +550,14 @@ describe('SettingsDialog synthetic tab — generation failure toast', () => {
 
 describe('SettingsDialog synthetic tab — count after a failed generation', () => {
   it('re-reads the stored count when generation fails, instead of showing a stale one', async () => {
-    // Generation refused part-way through. `generateSyntheticSessions` rolls
-    // its own rows back, but the dialog can't assume that: it has to re-read
-    // storage, so whatever survived is what the researcher sees.
+    // Storage failed part-way through the batch. `generateSyntheticSessions`
+    // rolls its own rows back, but the dialog can't assume that: it has to
+    // re-read storage, so whatever survived is what the researcher sees.
     let storedCount = 0;
     mockCountSyntheticSessions.mockImplementation(async () => storedCount);
     mockGenerateSyntheticSessions.mockImplementation(async () => {
       storedCount = 4;
-      throw new Error('the draw exhausted every remaining distinct value');
+      throw new Error('the session could not be saved');
     });
 
     await generateWithSelectedProtocol();
@@ -572,7 +569,7 @@ describe('SettingsDialog synthetic tab — count after a failed generation', () 
 
   it('tells the host to refresh its session list after a failed generation', async () => {
     mockGenerateSyntheticSessions.mockRejectedValueOnce(
-      new Error('the draw exhausted every remaining distinct value'),
+      new Error('the session could not be saved'),
     );
     const onDataChange = vi.fn();
 

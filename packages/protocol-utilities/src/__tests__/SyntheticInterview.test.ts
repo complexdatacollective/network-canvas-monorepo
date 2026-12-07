@@ -2844,15 +2844,15 @@ describe('validation rules on generated nodes', () => {
     expect(issued).toEqual(['Raven', 'Raven']);
   });
 
-  it('refuses a codebook whose rules leave a node no value, rather than emitting one that breaks them', () => {
+  it('leaves blank the answer of a node that no unique value is left for, rather than refusing', () => {
     // No feasibility pass runs here — its verdict is measured against how many
     // entities a `generateNetwork` run would fabricate, and this builder's
-    // nodes are the ones the caller asked for. What refuses instead is the
-    // draw, which runs out against the count that is actually being generated:
-    // a boolean holds two values and this asks for three distinct ones.
+    // nodes are the ones the caller asked for. A boolean holds two values and
+    // this asks for three distinct ones, so the third node is left without
+    // one rather than given a value that another node holds.
     const si = new SyntheticInterview(42);
     const nt = si.addNodeType();
-    nt.addVariable({
+    const flag = nt.addVariable({
       type: 'boolean',
       name: 'flag',
       validation: { unique: true },
@@ -2862,8 +2862,11 @@ describe('validation rules on generated nodes', () => {
       initialNodes: { count: 3 },
     });
 
-    expect(() => si.getNetwork()).toThrow(SyntheticDataConstraintError);
-    expect(() => si.getNetwork()).toThrow(/cannot all be satisfied together/);
+    const flags = attributesOf(si.getNetwork()).map((attrs) => attrs[flag.id]);
+    const given = flags.filter((value) => value !== undefined);
+    expect(new Set(given)).toEqual(new Set([false, true]));
+    expect(given).toHaveLength(2);
+    expect(flags).toHaveLength(3);
   });
 
   it('refuses a pair of values the caller sets that sameAs cannot hold', () => {
@@ -2950,9 +2953,9 @@ describe('validation rules on generated nodes', () => {
   });
 
   it('refuses length rules that leave the draw no string to reach', () => {
-    // The drawer has no way to report that it could not comply: it fits its
-    // answer to whichever bound it can reach and emits it, so this used to
-    // arrive as a ten-character value under a five-character ceiling.
+    // The draw finds no string that meets both rules, and leaves the answer
+    // blank. Its rules contradict one another, so it is blank on every node,
+    // and the builder refuses it, naming the rules.
     const si = new SyntheticInterview(42);
     const nt = si.addNodeType();
     nt.addVariable({
@@ -2967,7 +2970,7 @@ describe('validation rules on generated nodes', () => {
 
     expect(() => si.getNetwork()).toThrow(SyntheticDataConstraintError);
     expect(() => si.getNetwork()).toThrow(
-      /"bio" \(maxLength\): the closest value these rules leave drawable is "\w{10}", which maxLength rejects/,
+      /"bio" \(minLength, maxLength\): minLength 10 exceeds maxLength 5/,
     );
   });
 
@@ -2984,7 +2987,7 @@ describe('validation rules on generated nodes', () => {
       initialNodes: { count: 1 },
     });
 
-    expect(() => si.getNetwork()).toThrow(/which maxValue rejects/);
+    expect(() => si.getNetwork()).toThrow(/minValue 50 exceeds maxValue 10/);
   });
 
   it('refuses a selection ceiling the variable requires an answer above', () => {
@@ -3005,7 +3008,8 @@ describe('validation rules on generated nodes', () => {
 
   it('refuses a sameAs group whose members leave no value between them', () => {
     // Each variable's own bounds are satisfiable; held to one value they are
-    // not, and the value that arrived was outside one of the two ranges.
+    // not. The draw leaves both blank, and because no other answer took part,
+    // the builder refuses the declared bounds that do not overlap.
     const si = new SyntheticInterview(42);
     const nt = si.addNodeType();
     const early = nt.addVariable({
@@ -3024,13 +3028,17 @@ describe('validation rules on generated nodes', () => {
     });
 
     expect(() => si.getNetwork()).toThrow(SyntheticDataConstraintError);
-    expect(() => si.getNetwork()).toThrow(/which maxValue rejects/);
+    expect(() => si.getNetwork()).toThrow(
+      /"early" and "late" \(sameAs, minValue, maxValue\): these attributes are held to a single value, but their bounds do not overlap/,
+    );
   });
 
-  it('leaves a value the caller set to reach a drawn variable unjudged', () => {
-    // `sameAs` hands the caller's value straight on, so refusing what the draw
-    // did with it would refuse the value itself by another route — which the
-    // test above this one says the builder does not do.
+  it('leaves blank a drawn variable that a value the caller set outside its bounds is held equal to', () => {
+    // The caller's value is kept whatever its bounds say, as the test above
+    // this one says. `sameAs` gives the drawn variable no other value, and
+    // that one breaks its own bounds, so it is left blank rather than given a
+    // value that its rules reject. The value is the caller's, so nothing is
+    // refused.
     const si = new SyntheticInterview(42);
     const nt = si.addNodeType();
     const anchor = nt.addVariable({
@@ -3051,7 +3059,35 @@ describe('validation rules on generated nodes', () => {
 
     const attrs = attributesOf(si.getNetwork())[0]!;
     expect(attrs[anchor.id]).toBe(5);
-    expect(attrs[echo.id]).toBe(5);
+    expect(attrs).not.toHaveProperty(echo.id);
+  });
+
+  it('leaves blank, without refusing, a sameAs member whose bounds miss the value the caller set on the other', () => {
+    // The two members' bounds do not overlap, which the builder refuses
+    // where the draw leaves both blank. Here the caller sets `early`, so the
+    // draw leaves `late` blank because of the caller's value, not because of
+    // its declared rules alone, and nothing is refused.
+    const si = new SyntheticInterview(42);
+    const nt = si.addNodeType();
+    const early = nt.addVariable({
+      type: 'number',
+      name: 'early',
+      validation: { minValue: 0, maxValue: 10 },
+    });
+    const late = nt.addVariable({
+      type: 'number',
+      name: 'late',
+      validation: { minValue: 20, maxValue: 30, sameAs: early.id },
+    });
+    si.addStage('Sociogram', {
+      subject: { entity: 'node', type: nt.id },
+      initialNodes: { count: 1 },
+    });
+    si.setNodeAttribute(0, early.id, 5);
+
+    const attrs = attributesOf(si.getNetwork())[0]!;
+    expect(attrs[early.id]).toBe(5);
+    expect(attrs).not.toHaveProperty(late.id);
   });
 
   it('leaves a manual node its neutral values rather than solving them', () => {
@@ -3368,7 +3404,7 @@ describe('validation rules on generated edges', () => {
     si.addEdges([[0, 1]], et.id);
 
     expect(() => si.getNetwork()).toThrow(SyntheticDataConstraintError);
-    expect(() => si.getNetwork()).toThrow(/which maxLength rejects/);
+    expect(() => si.getNetwork()).toThrow(/minLength 10 exceeds maxLength 5/);
   });
 
   it('never issues a unique value another edge was given outright', () => {
@@ -3491,15 +3527,15 @@ describe('validation rules on generated edges', () => {
     expect(issued).toEqual(['Raven', 'Raven']);
   });
 
-  it('refuses an edge codebook whose rules leave an edge no value', () => {
+  it('leaves blank the answer of an edge that no unique value is left for, rather than refusing', () => {
     // No feasibility pass runs for edges either: `worstCaseEntityCounts` models
     // what a `generateNetwork` run fabricates from stage behaviours, while
-    // these edges are the ones the caller asked for by name. What refuses
-    // instead is the draw, running out against the count actually generated —
-    // a boolean holds two values and this asks for three distinct ones.
+    // these edges are the ones the caller asked for by name. A boolean holds
+    // two values and this asks for three distinct ones, so the third edge is
+    // left without one.
     const si = new SyntheticInterview(42);
     const et = si.addEdgeType();
-    et.addVariable({
+    const flag = et.addVariable({
       type: 'boolean',
       name: 'flag',
       validation: { unique: true },
@@ -3514,8 +3550,11 @@ describe('validation rules on generated edges', () => {
       et.id,
     );
 
-    expect(() => si.getNetwork()).toThrow(SyntheticDataConstraintError);
-    expect(() => si.getNetwork()).toThrow(/cannot all be satisfied together/);
+    const flags = attributesOf(si.getNetwork()).map((attrs) => attrs[flag.id]);
+    const given = flags.filter((value) => value !== undefined);
+    expect(new Set(given)).toEqual(new Set([false, true]));
+    expect(given).toHaveLength(2);
+    expect(flags).toHaveLength(3);
   });
 
   it('leaves an edge type carrying no variables its empty attributes', () => {
@@ -3648,7 +3687,8 @@ describe('validation rules on the generated ego', () => {
       expect(conflict).toMatchObject({
         entity: 'ego',
         variableNames: ['bio'],
-        rules: ['maxLength'],
+        rules: ['minLength', 'maxLength'],
+        reasonCode: 'invertedBounds',
       });
       expect(conflict).not.toHaveProperty('entityType');
       expect(conflict).not.toHaveProperty('entityTypeName');

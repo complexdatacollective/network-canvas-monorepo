@@ -61,6 +61,7 @@ import {
   generateAttributesForEntity,
 } from './generateNetwork/attributes.ts';
 import { resolveGenerationConfig } from './generateNetwork/config.ts';
+import { crossRuleBrokenByFixedValues } from './generateNetwork/constraints/brokenRules.ts';
 import { buildVariableConstraints } from './generateNetwork/constraints/buildConstraints.ts';
 import {
   COMPOSER_RENDERING_CONFLICT,
@@ -75,24 +76,18 @@ import {
   type ConstraintReasonCode,
   SyntheticDataConstraintError,
 } from './generateNetwork/constraints/error.ts';
+import { declaredRuleConflicts } from './generateNetwork/constraints/feasibility.ts';
 import {
   type EntityScopeRef,
   scopeKey,
   uniqueSlotsHeldEqual,
 } from './generateNetwork/constraints/generateEntityAttributes.ts';
-import {
-  COMPARISON_RULES,
-  type EntityConstraints,
-} from './generateNetwork/constraints/types.ts';
+import type { EntityConstraints } from './generateNetwork/constraints/types.ts';
 import {
   UniqueRegistry,
   valueKey,
 } from './generateNetwork/constraints/uniqueRegistry.ts';
 import type { GenerationContext } from './generateNetwork/context.ts';
-import {
-  crossRuleBrokenByFixedValues,
-  ownRuleBrokenByFixedValues,
-} from './generateNetwork/nodes.ts';
 import type {
   AddCategoricalBinPromptInput,
   AddDyadCensusPromptInput,
@@ -146,58 +141,6 @@ import { ValueGenerator } from './ValueGenerator.ts';
 type VariableRef = {
   id: string;
 };
-
-// Every constraint whose value is another variable's id, so a value written
-// onto one variable can reach the other's draw.
-const REFERENCE_RULES = [
-  'sameAs',
-  'differentFrom',
-  ...COMPARISON_RULES,
-] as const;
-
-/**
- * The variables a set of written values can have decided, as the ids reachable
- * from them through the rules that relate one variable to another.
- *
- * Followed transitively and in both directions: `sameAs` hands a value straight
- * on, and a comparator bounds the draw by whatever the variable it names holds,
- * whichever end declared it. Anything a chain of those reaches is a value the
- * caller's own settled rather than one the rules alone chose.
- */
-function reachedByFixedValues(
-  entity: EntityConstraints,
-  fixed: Record<string, VariableValue>,
-): Set<string> {
-  const neighbours = new Map<string, Set<string>>();
-  const link = (from: string, to: string): void => {
-    const linked = neighbours.get(from) ?? new Set<string>();
-    linked.add(to);
-    neighbours.set(from, linked);
-  };
-
-  for (const [id, { constraints }] of entity) {
-    for (const rule of REFERENCE_RULES) {
-      const target = constraints[rule];
-      if (target === undefined || !entity.has(target)) continue;
-      link(id, target);
-      link(target, id);
-    }
-  }
-
-  const reached = new Set(Object.keys(fixed).filter((id) => entity.has(id)));
-  const pending = [...reached];
-  while (pending.length > 0) {
-    const id = pending.pop();
-    if (id === undefined) break;
-    for (const next of neighbours.get(id) ?? []) {
-      if (reached.has(next)) continue;
-      reached.add(next);
-      pending.push(next);
-    }
-  }
-
-  return reached;
-}
 
 type NodeTypeHandle = {
   id: string;
@@ -2085,6 +2028,10 @@ export class SyntheticInterview {
       this.stages.map((stage) => [stage.id, stage]),
     );
 
+    // The contradictions in each entity type's declared rules, worked out the
+    // first time an answer of that type is left blank.
+    const declaredConflicts = new Map<string, ConstraintConflict[]>();
+
     const explicitOf = (nodeEntry: NodeEntry): Record<string, VariableValue> =>
       this.explicitValuesOf(
         this.nodeTypes.get(nodeEntry.type)?.variables,
@@ -2164,6 +2111,11 @@ export class SyntheticInterview {
         // the values the node actually holds — the caller's own among them.
         // Manually-seeded nodes keep unset attributes neutral so the caller's
         // scenario isn't corrupted by random data.
+        const only = new Set(
+          [...nodeType.variables.keys()].filter(
+            (varId) => !(varId in nodeEntry.explicitAttributes),
+          ),
+        );
         const drawn = nodeEntry.manual
           ? undefined
           : generateAttributesForEntity(
@@ -2171,22 +2123,15 @@ export class SyntheticInterview {
               { entity: 'node', type: nodeEntry.type },
               index,
               nodeEntry.uid,
-              {
-                existing: explicit,
-                only: new Set(
-                  [...nodeType.variables.keys()].filter(
-                    (varId) => !(varId in nodeEntry.explicitAttributes),
-                  ),
-                ),
-              },
+              { existing: explicit, only },
             );
 
         if (drawn) {
-          this.refuseUndrawableValues(
+          this.refuseContradictoryRules(
             ctx,
             { entity: 'node', type: nodeEntry.type },
-            drawn,
-            explicit,
+            [...only].filter((varId) => !(varId in drawn)),
+            declaredConflicts,
           );
         }
 
@@ -2233,6 +2178,11 @@ export class SyntheticInterview {
         // the interview would have collected answers for. Copying its empty
         // attribute store left every rule unsatisfied — a required variable
         // absent rather than answered.
+        const only = new Set(
+          [...edgeType.variables.keys()].filter(
+            (varId) => !(varId in edgeEntry.attributes),
+          ),
+        );
         const drawn = edgeEntry.manual
           ? undefined
           : generateAttributesForEntity(
@@ -2240,22 +2190,15 @@ export class SyntheticInterview {
               { entity: 'edge', type: edgeEntry.type },
               index,
               edgeEntry.uid,
-              {
-                existing: explicit,
-                only: new Set(
-                  [...edgeType.variables.keys()].filter(
-                    (varId) => !(varId in edgeEntry.attributes),
-                  ),
-                ),
-              },
+              { existing: explicit, only },
             );
 
         if (drawn) {
-          this.refuseUndrawableValues(
+          this.refuseContradictoryRules(
             ctx,
             { entity: 'edge', type: edgeEntry.type },
-            drawn,
-            explicit,
+            [...only].filter((varId) => !(varId in drawn)),
+            declaredConflicts,
           );
         }
 
@@ -2303,7 +2246,12 @@ export class SyntheticInterview {
       egoUid,
       { existing: egoExplicit },
     );
-    this.refuseUndrawableValues(ctx, { entity: 'ego' }, drawnEgo, egoExplicit);
+    this.refuseContradictoryRules(
+      ctx,
+      { entity: 'ego' },
+      [...this.egoVariables.keys()].filter((varId) => !(varId in drawnEgo)),
+      declaredConflicts,
+    );
 
     const egoAttributes: Record<string, VariableValue> = {};
     for (const varId of this.egoVariables.keys()) {
@@ -2637,8 +2585,9 @@ export class SyntheticInterview {
    * relationship their option list does not carry, and Narrative's set a bare
    * string on a categorical. There is one value and the caller named it, so
    * there is nothing to resolve and nobody else's intent to honour. What the
-   * draw produces is held to the rules instead — see
-   * {@link refuseUndrawableValues}.
+   * draw produces is held to the rules instead: a value that the draw gives
+   * another variable never breaks one, and where none can meet them, that
+   * answer is left blank (`drawGroup`).
    */
   private refuseContradictoryFixedValues(
     ctx: GenerationContext,
@@ -2697,56 +2646,62 @@ export class SyntheticInterview {
   }
 
   /**
-   * Refuses a value the draw produced that the rules it was drawn against
-   * reject.
+   * Refuses the rules of the answers that the draw left blank, where those
+   * rules contradict one another whatever the other answers are.
    *
-   * `generateNetwork` refuses a codebook no value can satisfy before it draws
-   * anything, judged against how many entities its stages would fabricate. This
-   * builder's entities are the ones the caller asked for rather than a worst
-   * case of them, so that pass would refuse counts nothing here generates — but
-   * a rule set no value satisfies needs no counting to find. The drawer fits its
-   * answer to whichever bound it can reach and emits it regardless, so
-   * `minLength: 10` under `maxLength: 5` arrives as a ten-character string and a
-   * `sameAs` pair whose ranges do not overlap arrives outside one of them.
-   * Reading each drawn value back against its own rules catches both, exactly
-   * for the entities that exist. A text answer that the draw leaves blank
-   * because it finds no value for a pattern (`textAnswerLeftBlank`) is not a
-   * value, so it is not judged here.
-   *
-   * Variables the caller's own values reach are left out. A written value is
-   * kept whatever its bounds say (see
-   * {@link refuseContradictoryFixedValues}), and `sameAs` copies it into every
-   * variable held equal to it, so judging what the draw did with it would refuse
-   * that value by another route.
+   * `generateNetwork` refuses a codebook whose declared rules no value can
+   * meet before it draws anything (`analyseFeasibility`), judged against how
+   * many entities its stages would fabricate. This builder's entities are the
+   * ones the caller asked for rather than a worst case of them, so that pass
+   * would refuse counts nothing here generates. The draw leaves blank any
+   * answer for which it finds no value that meets every rule (`drawGroup`).
+   * An answer can be blank because of the values that other answers hold
+   * (the caller's among them), or because the entities drawn before it took
+   * every `unique` value, and those answers stay blank. A contradiction in
+   * the declared rules (`declaredRuleConflicts`), such as `minLength: 10`
+   * under `maxLength: 5` or a `sameAs` pair whose ranges do not overlap, is
+   * refused where the draw left blank every variable that it names: no other
+   * answer took part, so the draw leaves those answers blank on every entity.
    */
-  private refuseUndrawableValues(
+  private refuseContradictoryRules(
     ctx: GenerationContext,
     ref: EntityScopeRef,
-    drawn: Record<string, VariableValue>,
-    fixed: Record<string, VariableValue>,
+    blank: readonly string[],
+    known: Map<string, ConstraintConflict[]>,
   ): void {
-    const constraints = constraintsFor(ctx, ref);
-    const reached = reachedByFixedValues(constraints, fixed);
-    const judged = Object.fromEntries(
-      Object.entries(drawn).filter(([id]) => !reached.has(id)),
-    );
+    if (blank.length === 0) return;
 
-    const broken = ownRuleBrokenByFixedValues(constraints, judged);
-    if (broken === undefined) return;
-
-    const closestValue = broken.values[0];
-    if (closestValue === undefined) {
-      throw new Error('A broken fixed-value rule must include a value');
+    const key = scopeKey(ref);
+    let conflicts = known.get(key);
+    if (conflicts === undefined) {
+      const entity = constraintsFor(ctx, ref);
+      const definition =
+        ref.entity === 'ego'
+          ? undefined
+          : (ref.entity === 'node' ? this.nodeTypes : this.edgeTypes).get(
+              ref.type,
+            );
+      conflicts = declaredRuleConflicts(
+        {
+          entity: ref.entity,
+          ...(ref.entity === 'ego' ? {} : { entityType: ref.type }),
+          ...(definition?.name !== undefined
+            ? { entityTypeName: definition.name }
+            : {}),
+        },
+        Object.fromEntries(
+          [...entity].map(([varId, { entry }]) => [varId, entry]),
+        ),
+        entity,
+      );
+      known.set(key, conflicts);
     }
-    const displayedValue =
-      closestValue === null ? 'null' : valueKey(closestValue);
 
-    throw new SyntheticDataConstraintError([
-      this.conflict(ref, broken.variableIds, [broken.rule], {
-        reasonCode: 'noSolution',
-        reason: `the closest value these rules leave drawable is ${displayedValue}, which ${broken.rule} rejects`,
-      }),
-    ]);
+    const left = new Set(blank);
+    const refused = conflicts.filter((conflict) =>
+      conflict.variableIds.every((varId) => left.has(varId)),
+    );
+    if (refused.length > 0) throw new SyntheticDataConstraintError(refused);
   }
 
   /**
