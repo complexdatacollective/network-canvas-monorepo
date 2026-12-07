@@ -3,29 +3,27 @@
     - button "Ada"
     - button "Bev"
     - button "Cy"
-  - button "Drag to reposition"
-  - toolbar "Presets":
-    - group "Preset navigation":
-      - button "Previous preset" [disabled]
-      - button "View A" [expanded]
-      - dialog:
-        - heading "Traits - matrix check" [level=3]:
-          - button "Traits - matrix check" [expanded]
-        - region "Traits - matrix check":
-          - radiogroup:
-            - radio "CloseFriend" [checked]
-            - text: CloseFriend
-            - radio "Trusted"
-            - text: Trusted
-        - heading "Ties - matrix check" [level=3]:
-          - button "Ties - matrix check" [expanded]
-        - region "Ties - matrix check": Friendship
-      - button "Next preset"
-  - status
-  - navigation:
-    - button "Text size"
-    - button "Previous Step" [disabled]
-    - button "Next Step"
-    - progressbar "Progress indicator": x
+  - button "Previous preset" [disabled]
+  - heading "View A" [level=4]
+  - button "Next preset"
+  - button "Hide presets"
+  - heading "Traits - matrix check" [level=3]:
+    - button "Traits - matrix check" [expanded]
+  - region "Traits - matrix check":
+    - radiogroup:
+      - radio "CloseFriend" [checked]
+      - text: CloseFriend
+      - radio "Trusted"
+      - text: Trusted
+  - heading "Ties - matrix check" [level=3]:
+    - button "Ties - matrix check" [expanded]
+  - region "Ties - matrix check": Friendship
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"

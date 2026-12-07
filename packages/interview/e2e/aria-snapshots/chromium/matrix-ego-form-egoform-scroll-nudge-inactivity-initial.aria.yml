@@ -42,10 +42,12 @@
   - text: Strongly disagree Disagree Neutral Agree Strongly agree How happy are you right now?
   - group "How happy are you right now?":
     - slider "How happy are you right now?": "0.5"
-  - navigation:
-    - button "Text size"
-    - button "Previous Step" [disabled]
-    - button "Next Step"
-    - progressbar "Progress indicator": x
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"

@@ -17,10 +17,12 @@
     - button "Kasey Hartmann"
     - button "Wade Rath"
     - button "Tyrell Dietrich"
-  - navigation:
-    - button "Text size"
-    - button "Previous Step" [disabled]
-    - button "Next Step"
-    - progressbar "Progress indicator": x
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"

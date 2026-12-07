@@ -1,18 +1,20 @@
 - main:
+  - status:
+    - heading "How close are these two people?" [level=2]
   - text: Nikita Crist and Lilliana Wisozk
   - button "Nikita Crist"
   - button "Lilliana Wisozk"
-  - status:
-    - heading "How close are these two people?" [level=2]
   - listbox "Nikita Crist and Lilliana Wisozk How close are these two people?":
     - option "Weak"
     - option "Moderate"
     - option "Strong" [selected]
     - option "Not close"
-  - navigation:
-    - button "Text size"
-    - button "Previous Step" [disabled]
-    - button "Next Step"
-    - progressbar "Progress indicator": x
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"

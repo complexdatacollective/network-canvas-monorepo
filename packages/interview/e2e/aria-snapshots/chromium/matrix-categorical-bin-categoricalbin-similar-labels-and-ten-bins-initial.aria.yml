@@ -5,12 +5,16 @@
     - heading "Friend" [level=4]
   - button "Category Friend (school), 0 items":
     - heading "Friend (school)" [level=4]
-  - button "1 unplaced Collapse drawer" [expanded]
-  - button "Alex"
-  - navigation:
-    - button "Text size"
-    - button "Previous Step" [disabled]
-    - button "Next Step"
-    - progressbar "Progress indicator": x
+  - text: 1 unplaced
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - button "Alex"
+    - button "1 unplaced Collapse drawer" [expanded]
+    - text: Collapse drawer
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"

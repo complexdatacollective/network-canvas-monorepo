@@ -1,16 +1,19 @@
 - main:
   - button "Stubbed map (click to select test feature)"
-  - button "Zoom in"
-  - button "Zoom out"
-  - button "Recenter Map"
+  - button "Node 1"
   - status:
     - heading "Where does this person currently live?" [level=4]
-  - button "Node 1"
   - button "Outside Selectable Areas"
-  - navigation:
-    - button "Text size"
-    - progressbar "Progress indicator": x
-    - button "Previous Step" [disabled]
-    - button "Next Step"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Map controls":
+      - button "Zoom in"
+      - button "Zoom out"
+      - button "Recenter Map"
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"

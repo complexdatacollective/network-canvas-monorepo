@@ -12,14 +12,18 @@
     - strong: Very
     - text: ""
   - listbox "Container for the value 'Very close'"
-  - button "3 unplaced Collapse drawer" [expanded]
-  - button "Alice"
-  - button "Bob"
-  - button "Carol"
-  - navigation:
-    - button "Text size"
-    - button "Previous Step" [disabled]
-    - button "Next Step"
-    - progressbar "Progress indicator": x
+  - text: 3 unplaced
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - button "Alice"
+    - button "Bob"
+    - button "Carol"
+    - button "3 unplaced Collapse drawer" [expanded]
+    - text: Collapse drawer
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"

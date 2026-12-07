@@ -21,14 +21,18 @@
     - heading "Religious" [level=4]
   - button "Category Political, 0 items":
     - heading "Political" [level=4]
-  - button "3 unplaced Collapse drawer" [expanded]
-  - button "Aleksandra Konstantina Kowalczyk-Nowakowska de la Fuente y Villanueva von Hohenberg-Sforza Montgomery-Wellington the Third"
-  - button "Beatrice"
-  - button "Charlotte"
-  - navigation:
-    - button "Text size"
-    - button "Previous Step" [disabled]
-    - button "Next Step"
-    - progressbar "Progress indicator": x
+  - text: 3 unplaced
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - button "Aleksandra Konstantina Kowalczyk-Nowakowska de la Fuente y Villanueva von Hohenberg-Sforza Montgomery-Wellington the Third"
+    - button "Beatrice"
+    - button "Charlotte"
+    - button "3 unplaced Collapse drawer" [expanded]
+    - text: Collapse drawer
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"

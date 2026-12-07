@@ -2,10 +2,12 @@
   - heading "About you" [level=1]
   - text: Enter a short code
   - textbox "Enter a short code"
-  - navigation:
-    - button "Text size"
-    - button "Previous Step" [disabled]
-    - button "Next Step"
-    - progressbar "Progress indicator": x
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status: You can continue to the next step.
   - region "Interview notifications"

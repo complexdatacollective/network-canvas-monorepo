@@ -10,15 +10,19 @@
     - option "Mia"
   - heading "Very close" [level=4]
   - listbox "Container for the value 'Very close'"
-  - button "4 unplaced Collapse drawer" [expanded]
-  - button "Dana"
-  - button "Carol"
-  - button "Bob"
-  - button "Alice"
-  - navigation:
-    - button "Text size"
-    - button "Previous Step" [disabled]
-    - button "Next Step"
-    - progressbar "Progress indicator": x
+  - text: 4 unplaced
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - button "Dana"
+    - button "Carol"
+    - button "Bob"
+    - button "Alice"
+    - button "4 unplaced Collapse drawer" [expanded]
+    - text: Collapse drawer
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"

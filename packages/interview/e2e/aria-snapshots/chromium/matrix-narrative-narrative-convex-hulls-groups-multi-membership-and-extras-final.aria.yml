@@ -8,20 +8,18 @@
     - button "Mx"
     - button "Im"
     - button "Un"
-  - button "Drag to reposition"
-  - toolbar "Presets":
-    - group "Preset navigation":
-      - button "Previous preset" [disabled]
-      - button "bleakly custody" [expanded]
-      - dialog:
-        - heading "Groups" [level=3]:
-          - button "Groups"
-      - button "Next preset" [disabled]
-  - status
-  - navigation:
-    - button "Text size"
-    - button "Previous Step" [disabled]
-    - button "Next Step"
-    - progressbar "Progress indicator": x
+  - button "Previous preset" [disabled]
+  - heading "bleakly custody" [level=4]
+  - button "Next preset" [disabled]
+  - button "Hide presets"
+  - heading "Groups" [level=3]:
+    - button "Groups"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"

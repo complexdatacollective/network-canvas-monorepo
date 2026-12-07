@@ -5,13 +5,17 @@
   - listbox "Container for the value 'Not close'"
   - heading "Close" [level=4]
   - listbox "Container for the value 'Close'"
-  - button "2 unplaced Collapse drawer" [expanded]
-  - button "Ivy"
-  - button "Jon"
-  - navigation:
-    - button "Text size"
-    - button "Previous Step" [disabled]
-    - button "Next Step"
-    - progressbar "Progress indicator": x
+  - text: 2 unplaced
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - button "Ivy"
+    - button "Jon"
+    - button "2 unplaced Collapse drawer" [expanded]
+    - text: Collapse drawer
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"

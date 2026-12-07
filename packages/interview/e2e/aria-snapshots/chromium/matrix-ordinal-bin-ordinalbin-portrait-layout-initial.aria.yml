@@ -7,12 +7,16 @@
   - listbox "Container for the value 'Close'"
   - heading "Very close" [level=4]
   - listbox "Container for the value 'Very close'"
-  - button "1 unplaced Collapse drawer" [expanded]
-  - button "Hana"
-  - navigation:
-    - button "Text size"
-    - button "Previous Step" [disabled]
-    - button "Next Step"
-    - progressbar "Progress indicator": x
+  - text: 1 unplaced
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - button "Hana"
+    - button "1 unplaced Collapse drawer" [expanded]
+    - text: Collapse drawer
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"

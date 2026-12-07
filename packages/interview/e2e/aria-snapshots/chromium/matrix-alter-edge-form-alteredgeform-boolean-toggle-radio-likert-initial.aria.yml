@@ -19,10 +19,12 @@
   - group "How much do you trust this person?":
     - slider "How much do you trust this person?": "2"
   - text: One Two Three Four Five
-  - navigation:
-    - button "Text size"
-    - button "Previous Step" [disabled]
-    - button "Next Step"
-    - progressbar "Progress indicator": x
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status: You can continue to the next step.
   - region "Interview notifications"

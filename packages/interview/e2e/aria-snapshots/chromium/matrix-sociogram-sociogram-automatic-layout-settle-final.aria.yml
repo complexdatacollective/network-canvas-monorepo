@@ -7,14 +7,16 @@
     - button "Lola Hilll"
     - button "Ciara Bayer"
     - button "Art Schowalter-Haag"
-  - button "Hide instructions" [expanded]
   - status:
     - heading "Place people in the circles based on how close you are to them." [level=4]
+  - button "Hide instructions" [expanded]
   - button "Pause automatic layout"
-  - navigation:
-    - button "Text size"
-    - button "Previous Step" [disabled]
-    - button "Next Step"
-    - progressbar "Progress indicator": x
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"

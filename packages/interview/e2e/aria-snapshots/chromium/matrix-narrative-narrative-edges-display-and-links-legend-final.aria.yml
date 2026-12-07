@@ -4,20 +4,18 @@
     - button "Node1"
     - button "Node2"
     - button "Node3"
-  - button "Drag to reposition"
-  - toolbar "Presets":
-    - group "Preset navigation":
-      - button "Previous preset"
-      - button "Colleagues" [expanded]
-      - dialog:
-        - heading "Links" [level=3]:
-          - button "Links"
-      - button "Next preset" [disabled]
-  - status
-  - navigation:
-    - button "Text size"
-    - button "Previous Step" [disabled]
-    - button "Next Step"
-    - progressbar "Progress indicator": x
+  - button "Previous preset"
+  - heading "Colleagues" [level=4]
+  - button "Next preset" [disabled]
+  - button "Hide presets"
+  - heading "Links" [level=3]:
+    - button "Links"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"
