@@ -1264,11 +1264,11 @@ function buildSortOrderDrawer(): ScenarioDefinition {
     run: async ({ page, interview }) => {
       const drawerLabels = () =>
         page
-          .locator('[data-zone-id="node-drawer"] button[aria-label]')
+          .locator(
+            '[data-zone-id="node-drawer"] button[aria-label]:not([aria-expanded])',
+          )
           .evaluateAll((buttons) =>
-            buttons
-              .map((b) => b.getAttribute('aria-label') ?? '')
-              .filter((l) => l !== 'Expand drawer' && l !== 'Collapse drawer'),
+            buttons.map((b) => b.getAttribute('aria-label') ?? ''),
           );
 
       await expect
@@ -1349,13 +1349,13 @@ function buildSubjectFiltersToNodeType(): ScenarioDefinition {
           '[data-zone-id="sociogram-canvas"] button[aria-label]',
         ),
       ).toHaveCount(3);
-      // Pinned observed behaviour: the drawer always renders in MANUAL mode
-      // (the plan's "drawer absent" is incorrect). All 3 Person nodes are
-      // placed and the 2 Venue nodes are off-type, so the drawer shows
-      // "0 unplaced" — filtering is by subject type, not node existence.
+      // All 3 Person nodes are placed and the 2 Venue nodes are off-type, so
+      // the drawer is only a count of "0 unplaced" for screen readers:
+      // filtering is by subject type, not node existence.
       await expect(
-        page.getByRole('button', { name: /^0 unplaced\b/ }),
-      ).toBeVisible();
+        page.getByText('0 unplaced', { exact: true }),
+      ).toBeAttached();
+      await expect(page.locator('[data-zone-id="node-drawer"]')).toHaveCount(0);
 
       // All 5 nodes are retained in the network — filtering is display-only.
       const state = await protocol.getNetworkState(interview.interviewId);

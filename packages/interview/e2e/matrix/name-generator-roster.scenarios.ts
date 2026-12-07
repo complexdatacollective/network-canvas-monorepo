@@ -1081,13 +1081,13 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
         // The key prompter opens a dialog in which, with no passphrase chosen
         // in this interview yet, one is chosen and confirmed.
         const anon = new AnonymisationFixture(page);
-        await expect(anon.prompterButton()).toBeVisible();
+        await expect(anon.prompterBanner()).toBeVisible();
         await anon.openPrompter();
         await expect(anon.prompterDialog()).toBeVisible();
         await anon.choosePrompterPassphrase('correct horse battery staple');
 
         // The passphrase is accepted: the key prompter is dismissed.
-        await expect(anon.prompterButton()).toBeHidden();
+        await expect(anon.prompter()).toBeHidden();
 
         // With a valid passphrase the roster cards re-enable: the disabledKeys
         // fix in useSelectionState clears the stale disabled Set once
