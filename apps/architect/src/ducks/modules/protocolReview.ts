@@ -1731,10 +1731,12 @@ export const commentOnReview =
       },
     };
     const due = dueFeedback(getState(), { record, review: record.review });
+    const covered = scheduled;
     const saved = await saveRecord(dispatch, getState, record);
     if (!saved) return 'refused';
     if (!due) return 'sent';
-    cancelScheduledFeedback();
+    // A send scheduled by a change made during the save stays scheduled.
+    if (scheduled === covered) cancelScheduledFeedback();
     const accepted = await deliverFeedback(dispatch, getState, due);
     return !due.comment || accepted.comment !== null ? 'sent' : 'failed';
   };

@@ -559,6 +559,19 @@ describe('sending feedback', () => {
     });
   });
 
+  it('still sends a change made while written feedback was being saved', async () => {
+    await reviewed(true);
+    const commenting = store.dispatch(commentOnReview('Too long.'));
+    const rating = store.dispatch(rateFinding('prompt', 'useful'));
+    expect(await commenting).toBe('sent');
+    await rating;
+    await vi.waitFor(
+      () =>
+        expect(latestByFinding().prompt).toMatchObject({ [RATING]: 'Useful' }),
+      { timeout: 5000 },
+    );
+  });
+
   it('sends written feedback even when the protocol closes as it is saved', async () => {
     await reviewed(false);
     const commenting = store.dispatch(commentOnReview('Too long.'));
