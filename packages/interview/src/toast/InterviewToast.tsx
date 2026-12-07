@@ -39,9 +39,13 @@ export function useInterviewToastContext() {
   return useContext(InterviewToastContext);
 }
 
+// oxlint-disable-next-line tailwindcss/enforce-logical -- Base UI reports the physical side the toast ended up on
+const ARROW_PLACEMENT =
+  'animate-shake size-3.5 data-[side=bottom]:top-[-6px] data-[side=left]:right-[-6px] data-[side=right]:left-[-6px] data-[side=top]:bottom-[-6px]';
+
 const arrowVariants = cva({
-  // oxlint-disable-next-line tailwindcss/enforce-logical -- Base UI reports the physical side the toast ended up on, and the point is one corner of a square turned 45°
-  base: 'size-2.5 rotate-45 rounded-br-sm data-[side=bottom]:top-[-5px] data-[side=left]:right-[-5px] data-[side=right]:left-[-5px] data-[side=top]:bottom-[-5px]',
+  // oxlint-disable-next-line tailwindcss/enforce-logical -- the point is one corner of a square turned 45°
+  base: 'block size-full rotate-45 rounded-br-[2px]',
   variants: {
     variant: {
       default: 'bg-surface',
@@ -54,6 +58,23 @@ const arrowVariants = cva({
     variant: 'default',
   },
 });
+
+const TOAST_GAP = 14;
+
+// The toast points at a button inside the toolbar's pill, so it is offset past
+// the pill's edge rather than the button's, which would put it under the pill.
+function offsetPastToolbar(
+  side: string,
+  anchor: Element | null | undefined,
+): number {
+  const toolbar = anchor?.closest('[data-interview-toolbar]');
+  if (side !== 'top' || !anchor || !toolbar) return TOAST_GAP;
+  return (
+    TOAST_GAP +
+    anchor.getBoundingClientRect().top -
+    toolbar.getBoundingClientRect().top
+  );
+}
 
 type InterviewToastData = {
   icon?: ReactNode;
@@ -134,8 +155,18 @@ function InterviewToastItem({
       <Toast.Positioner
         toast={toast}
         {...toast.positionerProps}
-        sideOffset={12}
+        sideOffset={({ side }) =>
+          offsetPastToolbar(
+            side,
+            toast.positionerProps?.anchor instanceof Element
+              ? toast.positionerProps.anchor
+              : null,
+          )
+        }
         collisionPadding={24}
+        // Keeps the arrow on the straight part of the edge, clear of the
+        // toast's rounded corner, where it would sit apart from the toast.
+        arrowPadding={36}
       >
         <Toast.Content
           className={cx(
@@ -153,9 +184,11 @@ function InterviewToastItem({
             nativeButton
           />
         </Toast.Content>
-        <Toast.Arrow
-          className={cx(arrowVariants({ variant }), 'animate-shake')}
-        />
+        {/* The shake moves the arrow's unturned box, so that it travels with
+            the toast; on the turned square itself it would run diagonally. */}
+        <Toast.Arrow className={ARROW_PLACEMENT}>
+          <span className={arrowVariants({ variant })} />
+        </Toast.Arrow>
       </Toast.Positioner>
     </Toast.Root>
   );

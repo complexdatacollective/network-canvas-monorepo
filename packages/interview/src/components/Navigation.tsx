@@ -450,7 +450,7 @@ const Navigation = ({
         animate={{ opacity: 1, y: 0 }}
         transition={springs.glide}
       >
-        <div ref={clusterRef} className="min-w-0">
+        <div ref={clusterRef} className="min-w-0" data-interview-toolbar>
           <SegmentedToolbar
             // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
             aria-label="Interview controls"
