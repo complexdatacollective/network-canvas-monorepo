@@ -45,7 +45,10 @@ import {
 } from '~/protocolReview/__tests__/surveyEvents';
 import { FEEDBACK_COMMENT_MAX_LENGTH } from '~/protocolReview/reviewFeedback';
 import { keepProtocolReviewOnActiveProtocol } from '~/protocolReview/reviewListener';
-import { readReviewRecord } from '~/protocolReview/reviewStore';
+import {
+  readReviewRecord,
+  writeReviewRecord,
+} from '~/protocolReview/reviewStore';
 
 vi.mock('~/analytics', () => ({
   posthog: { capture: vi.fn() },
@@ -510,6 +513,50 @@ describe('sending feedback', () => {
         ]),
       { timeout: 1000 },
     );
+  });
+
+  it('sends a rating even when the protocol closes as it is saved', async () => {
+    await reviewed(true);
+    const rating = store.dispatch(rateFinding('prompt', 'useful'));
+    store.dispatch(setActiveProtocolId(null));
+    await rating;
+    await vi.waitFor(
+      () =>
+        expect(problemEvents()).toEqual([
+          expect.objectContaining({ finding_id: 'prompt', [RATING]: 'Useful' }),
+        ]),
+      { timeout: 1000 },
+    );
+  });
+
+  it('keeps the id made for an older review before sending under it, and names its provider', async () => {
+    const id = await reviewed(false);
+    const saved = await readReviewRecord(id);
+    const {
+      feedbackId: _id,
+      provider: _provider,
+      ...legacy
+    } = saved.review ?? {};
+    await writeReviewRecord({
+      ...saved,
+      review: legacy as NonNullable<typeof saved.review>,
+    });
+    store.dispatch(setActiveProtocolId(null));
+    store.dispatch(setActiveProtocolId(id));
+    await vi.waitFor(() => {
+      expect(store.getState().protocolReview.record?.review).toBeTruthy();
+    });
+
+    await store.dispatch(rateFinding('prompt', 'useful'));
+    store.dispatch(setActiveProtocolId(null));
+    await vi.waitFor(() => expect(problemEvents()).toHaveLength(1));
+
+    const kept = (await readReviewRecord(id)).review?.feedbackId;
+    expect(kept).toMatch(/^[0-9a-f-]{36}$/);
+    expect(problemEvents()[0]).toMatchObject({
+      $survey_submission_id: `${kept}:prompt`,
+      provider: 'anthropic',
+    });
   });
 
   it('sends written feedback even when the protocol closes as it is saved', async () => {

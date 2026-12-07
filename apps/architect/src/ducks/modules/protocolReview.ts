@@ -957,12 +957,17 @@ const saveRecord = async (
   dispatch: AppDispatch,
   getState: GetState,
   record: StoredReviewRecord,
+  { schedule = false }: { schedule?: boolean } = {},
 ): Promise<boolean> => {
   if (!getProtocolOwnedHere(getState())) return false;
   if (getActiveProtocolId(getState()) === record.protocolId) {
     dispatch(actions.recordReplaced(record));
   }
-  await writeReviewRecord(record);
+  const writing = writeReviewRecord(record);
+  // Scheduled before the write is awaited, so a protocol closed meanwhile
+  // still flushes the feedback the change made due.
+  if (schedule) scheduleFeedback(dispatch, getState);
+  await writing;
   return true;
 };
 
@@ -1509,9 +1514,9 @@ export const decideFinding =
           inverse: null,
           written: null,
         }),
+        { schedule: true },
       );
       if (!saved) return refused('not_owned');
-      scheduleFeedback(dispatch, getState);
       captureReviewDecision(decisionPayload(decision, found.stored.finding));
       // A finding back on the list needs its fix checked, whatever is on
       // screen: after a reload nothing has checked it yet.
@@ -1595,8 +1600,8 @@ export const decideFinding =
         written: edit.written,
         edited,
       }),
+      { schedule: true },
     );
-    scheduleFeedback(dispatch, getState);
     captureReviewDecision(decisionPayload('fix', stored.finding));
     return { ok: true };
   };
@@ -1691,9 +1696,9 @@ export const rateFinding =
             ? null
             : { rating, reason: rating === 'not_useful' ? reason : null },
       })),
+      { schedule: true },
     );
     if (!saved) return refused('not_owned');
-    scheduleFeedback(dispatch, getState);
     return { ok: true };
   };
 
@@ -1719,7 +1724,11 @@ export const commentOnReview =
     const recorded = comment.trim().slice(0, FEEDBACK_COMMENT_MAX_LENGTH);
     const record = {
       ...active.record,
-      review: { ...active.review, comment: recorded },
+      review: {
+        ...active.review,
+        comment: recorded,
+        feedbackId: active.review.feedbackId ?? randomUUID(),
+      },
     };
     const due = dueFeedback(getState(), { record, review: record.review });
     const saved = await saveRecord(dispatch, getState, record);
@@ -1756,8 +1765,10 @@ const cancelScheduledFeedback = () => {
 const scheduleFeedback = (dispatch: AppDispatch, getState: GetState) => {
   cancelScheduledFeedback();
   if (!selectRecord(getState())?.review) return;
+  const due = dueFeedback(getState());
+  if (due) keepFeedbackId(dispatch, getState, due);
   scheduled = {
-    due: dueFeedback(getState()),
+    due,
     timer: setTimeout(() => {
       scheduled = null;
       void dispatch(sendFeedback());
@@ -1774,6 +1785,25 @@ const flushScheduledFeedback = (dispatch: AppDispatch, getState: GetState) => {
   const due = scheduled?.due ?? null;
   cancelScheduledFeedback();
   if (due) void deliverFeedback(dispatch, getState, due);
+};
+
+/**
+ * Saves the `feedbackId` made for a review saved without one before any of
+ * its feedback is sent, so that a send finishing after the protocol closed
+ * cannot leave it unsaved and the same answers sent again under another id.
+ */
+const keepFeedbackId = (
+  dispatch: AppDispatch,
+  getState: GetState,
+  due: DueFeedback,
+) => {
+  if (due.review.feedbackId !== undefined) return;
+  const active = activeReview(getState());
+  if (active?.review.reviewId !== due.review.reviewId) return;
+  void saveRecord(dispatch, getState, {
+    ...active.record,
+    review: { ...active.review, feedbackId: due.feedbackId },
+  });
 };
 
 type DueFeedback = {
@@ -1858,7 +1888,7 @@ const sendDueFeedback = async ({
     reviewId: review.reviewId,
     submissionKey,
     shared: review.shared === true,
-    provider: review.provider,
+    provider: review.provider ?? DEFAULT_REVIEW_PROVIDER,
   };
   const [findingsSent, commentSent] = await Promise.all([
     Promise.all(
@@ -1934,6 +1964,7 @@ export const sendFeedback =
     cancelScheduledFeedback();
     const due = dueFeedback(getState());
     if (!due) return;
+    keepFeedbackId(dispatch, getState, due);
     await deliverFeedback(dispatch, getState, due);
   };
 
