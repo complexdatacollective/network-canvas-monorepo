@@ -563,7 +563,8 @@ export const DrawerInTheNavigation: Story = {
 
 /**
  * The prompt card minimises to a large button at the top end, and that
- * button restores it. Minimised, the prompt is not on the page.
+ * button restores it. Minimised, the prompt is not on the page. Each button
+ * hands focus to the one that replaces it.
  */
 export const CollapsiblePromptPanel: Story = {
   render: () => <SociogramStoryWrapper buildFn={buildDefault} />,
@@ -584,12 +585,13 @@ export const CollapsiblePromptPanel: Story = {
     });
     await expect(show).toHaveAttribute('aria-expanded', 'false');
     await expect(show).toHaveAttribute('aria-controls', contentId);
+    await waitFor(() => expect(show).toHaveFocus());
     await waitFor(() => expect(content()).toBeNull());
 
-    await userEvent.click(show);
+    await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(content()).not.toBeNull());
-    await expect(
-      canvas.getByRole('button', { name: 'Hide instructions' }),
-    ).toHaveAttribute('aria-expanded', 'true');
+    const hideAgain = canvas.getByRole('button', { name: 'Hide instructions' });
+    await expect(hideAgain).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(hideAgain).toHaveFocus());
   },
 };

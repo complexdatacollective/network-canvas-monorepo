@@ -7,6 +7,7 @@ import {
   type RefObject,
   useCallback,
   useId,
+  useRef,
   useState,
 } from 'react';
 
@@ -86,6 +87,16 @@ export default function PromptCard({
   }
 
   const isMinimised = forcedMinimised || (minimisable && minimised);
+
+  // Hiding or showing the instructions unmounts the button that was pressed,
+  // so focus moves to the button that replaces it.
+  const pendingFocusRef = useRef<'show' | 'hide' | null>(null);
+  const focusOnMount =
+    (control: 'show' | 'hide') => (element: HTMLButtonElement | null) => {
+      if (!element || pendingFocusRef.current !== control) return;
+      pendingFocusRef.current = null;
+      element.focus();
+    };
   // The old contents fade as the surface starts to change shape, staying in
   // its layout meanwhile, so it changes from their size; the new ones appear
   // once it has nearly its new shape. The surface's size is set as it
@@ -165,7 +176,11 @@ export default function PromptCard({
                 lang="en"
                 aria-expanded={false}
                 aria-controls={contentId}
-                onClick={() => setMinimised(false)}
+                ref={focusOnMount('show')}
+                onClick={() => {
+                  pendingFocusRef.current = 'hide';
+                  setMinimised(false);
+                }}
                 data-testid="prompts-toggle"
               />
             </motion.div>
@@ -190,7 +205,11 @@ export default function PromptCard({
                     lang="en"
                     aria-expanded
                     aria-controls={contentId}
-                    onClick={() => setMinimised(true)}
+                    ref={focusOnMount('hide')}
+                    onClick={() => {
+                      pendingFocusRef.current = 'show';
+                      setMinimised(true);
+                    }}
                     data-testid="prompts-toggle"
                   />
                 )}
