@@ -204,6 +204,8 @@ export const Locked: Story = {
     );
     const key = await canvas.findByRole('button', { name: 'Passphrase' });
     await expect(key).toHaveAccessibleDescription(LOCKED);
+    // The close button is gone, so focus moves to the key button.
+    await waitFor(() => expect(key).toHaveFocus());
     await waitFor(() =>
       expect(canvas.queryByTestId('passphrase-banner')).not.toBeInTheDocument(),
     );

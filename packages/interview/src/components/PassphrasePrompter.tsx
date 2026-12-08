@@ -27,6 +27,12 @@ export function usePassphrasePrompter() {
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const descriptionId = useId();
 
+  // Dismissing the banner unmounts its focused close button, so focus moves
+  // to the key button that replaces it, once: not when the key button
+  // appears again on a later screen.
+  const [keyButtonTakesFocus, setKeyButtonTakesFocus] = useState(false);
+  const keyButtonFocused = useCallback(() => setKeyButtonTakesFocus(false), []);
+
   const open = useCallback(
     () => setOverlay({ show: true, choosing: !passphraseChosen }),
     [passphraseChosen],
@@ -40,7 +46,12 @@ export function usePassphrasePrompter() {
     shown: showPassphrasePrompter,
     bannerShown: showPassphrasePrompter && !bannerDismissed,
     keyShown: showPassphrasePrompter && bannerDismissed,
-    dismissBanner: () => setBannerDismissed(true),
+    dismissBanner: () => {
+      setKeyButtonTakesFocus(true);
+      setBannerDismissed(true);
+    },
+    keyButtonTakesFocus,
+    keyButtonFocused,
     open,
     descriptionId,
     overlay: (
@@ -102,6 +113,15 @@ export function PassphraseBanner({ prompter }: { prompter: Prompter }) {
  */
 export function PassphraseKeyButton({ prompter }: { prompter: Prompter }) {
   const reduceMotion = usePrefersReducedMotion() ?? false;
+  const { keyButtonTakesFocus, keyButtonFocused } = prompter;
+  const focusOnMount = useCallback(
+    (element: HTMLButtonElement | null) => {
+      if (!element || !keyButtonTakesFocus) return;
+      keyButtonFocused();
+      element.focus();
+    },
+    [keyButtonTakesFocus, keyButtonFocused],
+  );
 
   return (
     <motion.div
@@ -117,6 +137,7 @@ export function PassphraseKeyButton({ prompter }: { prompter: Prompter }) {
         aria-describedby={prompter.descriptionId}
         lang="en"
         onClick={prompter.open}
+        ref={focusOnMount}
         data-testid="passphrase-button"
       />
       <span
