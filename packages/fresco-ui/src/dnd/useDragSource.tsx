@@ -327,13 +327,12 @@ export function useDragSource(
 
   const isDragging = dragMode !== 'none';
 
-  const compatibleTargets = useMemo(() => {
-    if (dragMode !== 'keyboard') return [];
-    return storeApi.getState().getCompatibleTargets();
-  }, [dragMode, storeApi]);
-
   const navigateDropTargets = useCallback(
     (direction: 'next' | 'prev') => {
+      // Read at each key press, not when the drag started, because a target
+      // can appear during the drag, as a drawer that is shown only while a
+      // drag that it accepts is under way.
+      const compatibleTargets = storeApi.getState().getCompatibleTargets();
       if (compatibleTargets.length === 0) return;
 
       const nextIndex =
@@ -363,7 +362,7 @@ export function useDragSource(
         announce(getKeyboardDragAnnouncement('navigate', description));
       }
     },
-    [currentDropTargetIndex, storeApi, announce, compatibleTargets],
+    [currentDropTargetIndex, storeApi, announce],
   );
 
   const handleKeyDown = useCallback(
