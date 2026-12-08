@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   entityAttributesProperty,
@@ -9,7 +9,7 @@ import {
 
 import { testTypeId, testVariableId } from '../../__tests__/testIds';
 import { InterviewI18nProvider } from '../../i18n/InterviewI18nProvider';
-import Pair from '../Pair';
+import CensusPairCard from '../Pair';
 
 const NAME = testVariableId('name');
 
@@ -20,6 +20,21 @@ vi.mock('../../interfaces/Anonymisation/useNodeLabel', () => ({
     node?.[entityAttributesProperty][NAME],
 }));
 vi.mock('../ConnectedNode', () => ({ default: () => null }));
+
+// jsdom has no ResizeObserver, which the card measures the stage with.
+class StubObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+beforeAll(() => {
+  vi.stubGlobal('ResizeObserver', StubObserver);
+});
+
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
 
 const person = (id: string, name?: string): NcNode => ({
   [entityPrimaryKeyProperty]: id,
@@ -37,12 +52,17 @@ describe('pair accessibility language', () => {
     render(
       <InterviewI18nProvider>
         <fieldset aria-labelledby="pair-name">
-          <Pair
+          <CensusPairCard
+            index={0}
+            direction={null}
+            hasEdge={null}
             fromNode={first}
             toNode={second}
             edgeColor="edge-color-seq-1"
             labelId="pair-name"
-          />
+          >
+            {null}
+          </CensusPairCard>
         </fieldset>
       </InterviewI18nProvider>,
     );
@@ -56,12 +76,17 @@ describe('pair accessibility language', () => {
     render(
       <InterviewI18nProvider>
         <fieldset aria-labelledby="pair-name">
-          <Pair
+          <CensusPairCard
+            index={0}
+            direction={null}
+            hasEdge={null}
             fromNode={person('a')}
             toNode={person('b')}
             edgeColor="edge-color-seq-1"
             labelId="pair-name"
-          />
+          >
+            {null}
+          </CensusPairCard>
         </fieldset>
       </InterviewI18nProvider>,
     );

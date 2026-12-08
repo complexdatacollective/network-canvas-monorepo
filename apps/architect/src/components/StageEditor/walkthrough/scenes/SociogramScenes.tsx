@@ -232,10 +232,6 @@ function PromptCard({
 const DRAWER: DrawerStyle = {
   width: 300,
   gap: 58,
-  handle: 24,
-  handleWidth: 90,
-  overhang: 10,
-  rx: 10,
 };
 
 type Placement = Readonly<{ label: string; to: Point; at: number }>;
@@ -354,9 +350,9 @@ export const SociogramBackgroundScene = defineScene(6.4, ({ t }) => {
                 className={q.fill}
               />
               <text
-                x={q.x + (i % 2 === 0 ? 24 : half * 1.5 - 24)}
-                y={q.y + (i < 2 ? 34 : CANVAS.y - STAGE.y - 20)}
-                textAnchor={i % 2 === 0 ? 'start' : 'end'}
+                x={q.x + (half * 1.5) / 2}
+                y={q.y + (CANVAS.y - STAGE.y) / 2 + 7}
+                textAnchor="middle"
                 fontSize={20}
                 fontWeight={800}
                 className="fill-white/80"

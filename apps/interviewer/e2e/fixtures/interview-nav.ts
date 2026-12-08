@@ -103,7 +103,10 @@ export class InterviewNav {
       this.page.getByRole('heading', { name: 'Finish Interview' }),
     ).toBeVisible();
     await this.page.getByRole('button', { name: 'Finish' }).click();
-    const dialog = this.page.getByRole('dialog');
+    // A toast is also a dialog, so find the one that asks for confirmation.
+    const dialog = this.page.getByRole('dialog').filter({
+      has: this.page.getByRole('button', { name: 'Finish', exact: true }),
+    });
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Finish', exact: true }).click();
   }

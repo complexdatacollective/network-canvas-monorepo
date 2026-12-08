@@ -191,13 +191,13 @@ function Glyph({
 }
 
 const TOOLBAR = {
-  x: STAGE.right - 60,
-  y: STAGE.bottom - 148,
-  width: 44,
-  height: 132,
+  x: STAGE.x + 12,
+  y: STAGE.bottom - 72,
+  width: 140,
+  height: 60,
 } as const;
 
-/** The zoom in, zoom out and recenter buttons at the bottom right. */
+/** The zoom in, zoom out and recenter buttons in the bottom start corner. */
 function MapToolbar() {
   const icons = [ZoomIn, ZoomOut, LocateFixed];
   return (
@@ -207,14 +207,15 @@ function MapToolbar() {
         y={TOOLBAR.y}
         width={TOOLBAR.width}
         height={TOOLBAR.height}
-        rx={12}
-        className="fill-cyber-grape/90"
+        rx={TOOLBAR.height / 2}
+        className="fill-cyber-grape stroke-white/25"
+        strokeWidth={2.5}
       />
       {icons.map((icon, i) => (
         <Glyph
           key={icon.displayName ?? i}
           icon={icon}
-          at={[TOOLBAR.x + TOOLBAR.width / 2, TOOLBAR.y + 24 + i * 42]}
+          at={[TOOLBAR.x + 30 + i * 40, TOOLBAR.y + TOOLBAR.height / 2]}
           size={22}
           className="text-white"
         />

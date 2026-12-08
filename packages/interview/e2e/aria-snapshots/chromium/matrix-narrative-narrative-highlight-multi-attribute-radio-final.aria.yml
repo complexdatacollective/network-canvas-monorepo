@@ -3,20 +3,18 @@
     - button "Alice"
     - button "Bob"
     - button "Cara"
-  - button "Drag to reposition"
-  - toolbar "Presets":
-    - group "Preset navigation":
-      - button "Previous preset" [disabled]
-      - button "bleakly custody" [expanded]
-      - dialog:
-        - heading "Attributes" [level=3]:
-          - button "Attributes"
-      - button "Next preset" [disabled]
-  - status
-  - navigation:
-    - button "Text size"
-    - progressbar "Progress indicator": x
-    - button "Previous Step" [disabled]
-    - button "Next Step"
+  - button "Previous preset" [disabled]
+  - heading "bleakly custody" [level=4]
+  - button "Next preset" [disabled]
+  - button "Hide presets"
+  - heading "Attributes" [level=3]:
+    - button "Attributes"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"

@@ -143,6 +143,40 @@ export function StageDynamicValues({
   );
 }
 
+/** Everything text inside a stage reads about its dynamic values. */
+export type DynamicValueScope = Readonly<{
+  sources: DynamicValueSources | null;
+  showsValues: boolean;
+}>;
+
+/**
+ * The dynamic values where it is called, to supply again with
+ * `RestoreDynamicValueScope` where content written here is rendered elsewhere
+ * in the tree, as a stage's controls in the navigation.
+ */
+export const useDynamicValueScope = (): DynamicValueScope => {
+  const sources = useContext(DynamicValueScopeContext);
+  const showsValues = useContext(StageShowsValuesContext);
+  return useMemo(() => ({ sources, showsValues }), [sources, showsValues]);
+};
+
+/** Supplies the dynamic values read by `useDynamicValueScope` to its children. */
+export function RestoreDynamicValueScope({
+  scope,
+  children,
+}: {
+  scope: DynamicValueScope;
+  children: ReactNode;
+}) {
+  return (
+    <StageShowsValuesContext.Provider value={scope.showsValues}>
+      <DynamicValueScopeContext.Provider value={scope.sources}>
+        {children}
+      </DynamicValueScopeContext.Provider>
+    </StageShowsValuesContext.Provider>
+  );
+}
+
 type RoleValues<T> = Readonly<Partial<Record<DynamicValueRole, T | undefined>>>;
 
 /**

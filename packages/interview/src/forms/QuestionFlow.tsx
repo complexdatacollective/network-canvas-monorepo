@@ -125,13 +125,23 @@ const waitingAfter = (root: Element, field: Element, read?: ReadValue) =>
       isUnanswered(candidate, read),
   );
 
+/** The scroller's scroll padding, where controls float over its edges. */
+const scrollPaddingOf = (scroller: HTMLElement) => {
+  const style = getComputedStyle(scroller);
+  return {
+    top: Number.parseFloat(style.scrollPaddingTop) || 0,
+    bottom: Number.parseFloat(style.scrollPaddingBottom) || 0,
+  };
+};
+
 /**
- * Where the scroller's view starts for `next`: below any header placed before
- * it that stays stuck at the top rather than scrolling away, so a question is
- * never brought in underneath one.
+ * Where the scroller's view starts for `next`: below its scroll padding and
+ * any header placed before it that stays stuck at the top rather than
+ * scrolling away, so a question is never brought in underneath one.
  */
 const viewTopFor = (scroller: HTMLElement, next: Element) => {
-  let top = scroller.getBoundingClientRect().top;
+  let top =
+    scroller.getBoundingClientRect().top + scrollPaddingOf(scroller).top;
   for (
     let current: Element | null = next;
     current && current !== scroller;
@@ -154,10 +164,11 @@ const viewTopFor = (scroller: HTMLElement, next: Element) => {
 const bringIntoView = (next: Element) => {
   const scroller = scrollerOf(next);
   if (!scroller) return;
-  const view = scroller.getBoundingClientRect();
+  const bottom =
+    scroller.getBoundingClientRect().bottom - scrollPaddingOf(scroller).bottom;
   const box = next.getBoundingClientRect();
   const top = viewTopFor(scroller, next);
-  if (box.top >= top && box.bottom <= view.bottom) return;
+  if (box.top >= top && box.bottom <= bottom) return;
 
   scroller.scrollTo({
     top: scroller.scrollTop + box.top - top - LEAD_IN,

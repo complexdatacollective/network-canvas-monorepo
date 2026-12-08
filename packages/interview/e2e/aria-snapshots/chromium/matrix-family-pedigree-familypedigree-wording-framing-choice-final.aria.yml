@@ -1,7 +1,7 @@
 - main:
-  - status:
-    - heading "Add the members of your family." [level=2]
   - text: Family members are now described with words like mother, father, sister and brother.
+  - navigation "Interview navigation":
+    - status
   - region "Interview notifications"
   - dialog "Add your sibling":
     - heading "Add your sibling" [level=2]

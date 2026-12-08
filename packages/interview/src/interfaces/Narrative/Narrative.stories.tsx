@@ -1241,6 +1241,44 @@ export const PresetNavigationInARightToLeftInterview: Story = {
   },
 };
 
+/**
+ * Minimised, the preset panel becomes a segment of the navigation cluster that
+ * names the current preset; selecting it restores the panel, and focus follows
+ * each change.
+ */
+export const MinimisedPresetPanel: Story = {
+  render: () => <NarrativeStoryWrapper buildFn={buildMultiplePresets} />,
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole(
+        'button',
+        { name: 'Hide presets' },
+        { timeout: 10_000 },
+      ),
+    );
+
+    const restore = await canvas.findByRole('button', {
+      name: 'Show presets: Social View',
+    });
+    await expect(restore.closest('nav')).not.toBeNull();
+    await waitFor(() => expect(restore).toHaveFocus());
+    await expect(
+      canvas.queryByRole('button', { name: 'Next preset' }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(restore);
+    await waitFor(() =>
+      expect(
+        canvas.getByRole('button', { name: 'Hide presets' }),
+      ).toHaveFocus(),
+    );
+    await expect(
+      canvas.queryByRole('button', { name: 'Show presets: Social View' }),
+    ).not.toBeInTheDocument();
+  },
+};
+
 export const WithFreeDraw: Story = {
   render: () => <NarrativeStoryWrapper buildFn={buildWithFreeDraw} />,
 };
@@ -1267,20 +1305,20 @@ export const PresetFilters: Story = {
   play: async ({ canvasElement, userEvent }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole(
-      'button',
+      'heading',
       { name: 'Close friends' },
       { timeout: 10_000 },
     );
     await waitFor(() => expect(nodePositions(canvasElement)).toHaveLength(2));
 
     await userEvent.click(canvas.getByRole('button', { name: 'Next preset' }));
-    await canvas.findByRole('button', { name: 'Everyone' });
+    await canvas.findByRole('heading', { name: 'Everyone' });
     await waitFor(() => expect(nodePositions(canvasElement)).toHaveLength(6));
 
     await userEvent.click(
       canvas.getByRole('button', { name: 'Previous preset' }),
     );
-    await canvas.findByRole('button', { name: 'Close friends' });
+    await canvas.findByRole('heading', { name: 'Close friends' });
     await waitFor(() => expect(nodePositions(canvasElement)).toHaveLength(2));
   },
 };

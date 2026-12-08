@@ -1,7 +1,7 @@
 - main:
-  - status:
-    - heading "Add the members of your family." [level=2]
   - text: Hal added to your family.
+  - navigation "Interview navigation":
+    - status
   - region "Interview notifications"
   - dialog "Add your parent":
     - heading "Add your parent" [level=2]

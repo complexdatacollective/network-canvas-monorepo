@@ -44,6 +44,9 @@ class MeasuringResizeObserver {
         {
           target,
           contentRect: { width: MEASURED_SIZE, height: MEASURED_SIZE },
+          borderBoxSize: [
+            { inlineSize: MEASURED_SIZE, blockSize: MEASURED_SIZE },
+          ],
         } as unknown as ResizeObserverEntry,
       ],
       this,

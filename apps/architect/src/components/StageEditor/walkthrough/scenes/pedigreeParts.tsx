@@ -1,10 +1,16 @@
-import { TriangleAlert } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Scan, TriangleAlert, ZoomIn, ZoomOut } from 'lucide-react';
 
 import { backOut } from '@codaco/art/illustration/motion';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
-import { midpoint, pivot, STAGE, STAGE_CENTER_X, type Point } from './parts';
+import {
+  CONTENT,
+  midpoint,
+  pivot,
+  STAGE,
+  STAGE_CENTER_X,
+  type Point,
+} from './parts';
 
 export type PedigreeShape = 'circle' | 'square' | 'diamond';
 
@@ -459,30 +465,69 @@ export function FamilyLines({
   );
 }
 
-/** The interview's floating toolbar at the bottom centre of the stage. */
-export function BottomToolbar({
-  width,
-  children,
-}: {
-  width: number;
-  children: ReactNode;
-}) {
-  const x = STAGE_CENTER_X - width / 2;
+const EDGE = 12;
+const PILL = 60;
+
+/** The middle of the bottom row of floating controls, level with the navigation. */
+export const ZOOM_Y = CONTENT.bottom - EDGE - PILL / 2;
+/** The top of the zoom controls in the bottom start corner. */
+export const ZOOM_TOP = ZOOM_Y - PILL / 2;
+
+/** The vertical toolbar at the start edge of the stage. */
+export const TOOLS = {
+  width: 52,
+  x: CONTENT.x + EDGE + 26,
+  /** Its middle: between the session controls and the zoom controls. */
+  y: (CONTENT.y + 50 + ZOOM_TOP - 10) / 2,
+  /** Where a menu that opens from it starts. */
+  menuX: CONTENT.x + EDGE + 52 + 12,
+} as const;
+
+const toolPill = 'fill-cyber-grape stroke-white/25';
+
+/** The vertical toolbar's pill, `height` tall, centred at `TOOLS.y`. */
+export function ToolsPill({ height }: { height: number }) {
   return (
-    <g>
-      <rect
-        x={x}
-        y={STAGE.bottom - 56}
-        width={width}
-        height={42}
-        rx={21}
-        className="fill-white/10 stroke-white/20"
-        strokeWidth={2}
-      />
-      {children}
-    </g>
+    <rect
+      x={TOOLS.x - TOOLS.width / 2}
+      y={TOOLS.y - height / 2}
+      width={TOOLS.width}
+      height={height}
+      rx={TOOLS.width / 2}
+      className={toolPill}
+      strokeWidth={2.5}
+    />
   );
 }
 
-/** The y of the middle of the bottom toolbar. */
-export const TOOLBAR_Y = STAGE.bottom - 35;
+const ZOOM_SLOT = 44;
+const ZOOM_ICONS = [ZoomOut, ZoomIn, Scan];
+
+/** Zoom out, zoom in and show everything, in the bottom start corner. */
+export function ZoomControls() {
+  const left = CONTENT.x + EDGE;
+  return (
+    <g>
+      <rect
+        x={left}
+        y={ZOOM_TOP}
+        width={ZOOM_SLOT * ZOOM_ICONS.length + 12}
+        height={PILL}
+        rx={PILL / 2}
+        className={toolPill}
+        strokeWidth={2.5}
+      />
+      {ZOOM_ICONS.map((Glyph, i) => (
+        <Glyph
+          key={i}
+          x={left + 6 + ZOOM_SLOT * (i + 0.5) - 9}
+          y={ZOOM_Y - 9}
+          width={18}
+          height={18}
+          strokeWidth={2.4}
+          className="text-white"
+        />
+      ))}
+    </g>
+  );
+}
