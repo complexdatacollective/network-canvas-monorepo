@@ -475,7 +475,9 @@ function DropTargetShownDuringDrag({
  * A drop target that appears after a keyboard drag has started can be reached
  * with the arrow keys.
  */
-export const TargetAppearsDuringKeyboardDrag: Story = {
+export const TargetAppearsDuringKeyboardDrag: StoryObj<{
+  onDrop: (metadata?: DragMetadata) => void;
+}> = {
   args: { onDrop: fn() },
   render: (args) => (
     <div style={{ padding: '20px', display: 'flex', gap: '20px' }}>
