@@ -8,6 +8,7 @@ import {
 } from '@codaco/fresco-ui/SegmentedToolbar';
 
 import {
+  ClusterDynamicValues,
   StageChromeBottomRow,
   StageChromeProvider,
   useChromeZone,
@@ -34,9 +35,13 @@ function StandaloneBottomRow() {
     <StageChromeBottomRow aria-label="Interview navigation">
       <div className="pointer-events-auto justify-self-end">
         {segments.length > 0 && (
-          <SegmentedToolbar aria-label="Interview controls" size="lg">
-            <ToolbarGroup aria-label="Screen controls">{segments}</ToolbarGroup>
-          </SegmentedToolbar>
+          <ClusterDynamicValues>
+            <SegmentedToolbar aria-label="Interview controls" size="lg">
+              <ToolbarGroup aria-label="Screen controls">
+                {segments}
+              </ToolbarGroup>
+            </SegmentedToolbar>
+          </ClusterDynamicValues>
         )}
       </div>
     </StageChromeBottomRow>

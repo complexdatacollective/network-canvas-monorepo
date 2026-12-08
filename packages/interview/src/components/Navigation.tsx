@@ -37,7 +37,11 @@ import {
   usePassphrasePrompter,
 } from './PassphrasePrompter';
 import ReadyToContinueAnnouncer from './ReadyToContinueAnnouncer';
-import { StageChromeBottomRow, useChromeZone } from './StageChrome';
+import {
+  ClusterDynamicValues,
+  StageChromeBottomRow,
+  useChromeZone,
+} from './StageChrome';
 import StagesMenu, { STAGES_MENU_LIST_ID } from './StagesMenu';
 
 const describeExitError = () => <AppMessage message={messages.exitFailed} />;
@@ -451,31 +455,33 @@ const Navigation = ({
         transition={springs.glide}
       >
         <div ref={clusterRef} className="min-w-0" data-interview-toolbar>
-          <SegmentedToolbar
-            // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
-            aria-label="Interview controls"
-            size={hasClusterAction ? 'xl' : 'lg'}
-            // When the toolbar is too long for the screen, Next stays in view.
-            restAt="end"
-            // Room at its start for a stage's main action set into it, and
-            // above and below it for the badge on the action's top edge.
-            className={cx(
-              'ps-[calc(--spacing(1.5)+var(--cluster-action,0px))]',
-              hasClusterAction && 'py-3',
-            )}
-          >
-            {/* Divides the stage's main action, set into the start, from
-                the rest. */}
-            {hasClusterAction && <ToolbarSeparator key="action-separator" />}
-            {stageGroup}
-            {stageGroup && <ToolbarSeparator key="separator" />}
-            {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
-            <ToolbarGroup key="steps" aria-label="Move through the interview">
-              {backButton}
-              {stagesButton}
-              {nextButton}
-            </ToolbarGroup>
-          </SegmentedToolbar>
+          <ClusterDynamicValues>
+            <SegmentedToolbar
+              // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+              aria-label="Interview controls"
+              size={hasClusterAction ? 'xl' : 'lg'}
+              // When the toolbar is too long for the screen, Next stays in view.
+              restAt="end"
+              // Room at its start for a stage's main action set into it, and
+              // above and below it for the badge on the action's top edge.
+              className={cx(
+                'ps-[calc(--spacing(1.5)+var(--cluster-action,0px))]',
+                hasClusterAction && 'py-3',
+              )}
+            >
+              {/* Divides the stage's main action, set into the start, from
+                  the rest. */}
+              {hasClusterAction && <ToolbarSeparator key="action-separator" />}
+              {stageGroup}
+              {stageGroup && <ToolbarSeparator key="separator" />}
+              {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
+              <ToolbarGroup key="steps" aria-label="Move through the interview">
+                {backButton}
+                {stagesButton}
+                {nextButton}
+              </ToolbarGroup>
+            </SegmentedToolbar>
+          </ClusterDynamicValues>
           <ReadyToContinueAnnouncer
             ready={pulseNext}
             screenId={screenId}

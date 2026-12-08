@@ -5,6 +5,7 @@ import {
   Children,
   createContext,
   type CSSProperties,
+  isValidElement,
   type ReactNode,
   useCallback,
   useContext,
@@ -16,6 +17,11 @@ import { createStore, type StoreApi, useStore } from 'zustand';
 
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
+import {
+  type DynamicValueScope,
+  RestoreDynamicValueScope,
+  useDynamicValueScope,
+} from '../dynamicValues/DynamicValueScope';
 import { useContentLocale } from '../localization/ProtocolLocalizationProvider';
 
 /**
@@ -45,9 +51,16 @@ export type ChromeZone =
   | 'clusterAction'
   | 'bottomCentre';
 
+/**
+ * What a stage has put in a place, with the dynamic values of where it was
+ * written: the chrome is outside the stage, so its wording would otherwise
+ * not show the participant's values.
+ */
+type Placed = Readonly<{ content: ReactNode; scope: DynamicValueScope }>;
+
 type ChromeState = {
-  zones: Record<ChromeZone, Readonly<Record<string, ReactNode>>>;
-  place: (zone: ChromeZone, id: string, content: ReactNode) => void;
+  zones: Record<ChromeZone, Readonly<Record<string, Placed>>>;
+  place: (zone: ChromeZone, id: string, placed: Placed) => void;
   clear: (zone: ChromeZone, id: string) => void;
   /**
    * Whether the bottom row is too narrow for everything in it, and the width
@@ -66,11 +79,11 @@ const createChromeStore = () =>
       clusterAction: {},
       bottomCentre: {},
     },
-    place: (zone, id, content) =>
+    place: (zone, id, placed) =>
       set((state) => ({
         zones: {
           ...state.zones,
-          [zone]: { ...state.zones[zone], [id]: content },
+          [zone]: { ...state.zones[zone], [id]: placed },
         },
       })),
     clear: (zone, id) =>
@@ -95,7 +108,7 @@ export function StageChromeProvider({ children }: { children: ReactNode }) {
  * Renders its children in one of the interview chrome's places instead of
  * where it is written. The children are rendered there with the chrome's
  * context (a cluster segment inside the navigation toolbar), but keep the
- * values and callbacks of the stage that wrote them.
+ * values, callbacks and dynamic values of the stage that wrote them.
  *
  * Outside an interview Shell, as in a test of one stage, a cluster segment
  * has no toolbar to join and is not rendered; the other places render their
@@ -110,11 +123,12 @@ export function StageChrome({
 }) {
   const store = useContext(ChromeContext);
   const id = useId();
+  const scope = useDynamicValueScope();
 
   // Every render hands the latest children over, so they never show a stale
   // value. Only the place that shows them re-renders.
   useLayoutEffect(() => {
-    store?.getState().place(zone, id, children);
+    store?.getState().place(zone, id, { content: children, scope });
   });
   useLayoutEffect(
     () => () => store?.getState().clear(zone, id),
@@ -125,11 +139,47 @@ export function StageChrome({
   return children;
 }
 
-/** The children the current stage has put in one place, in order. */
+/**
+ * The children the current stage has put in one place, in order, each with
+ * the dynamic values of where it was written.
+ *
+ * The cluster's segments must be the navigation toolbar's direct children,
+ * so they are returned as they are, and `ClusterDynamicValues` supplies their
+ * dynamic values around the toolbar.
+ */
 export function useChromeZone(zone: ChromeZone): ReactNode[] {
   const store = useContext(ChromeContext);
   const placed = useStore(store ?? fallbackStore, (state) => state.zones[zone]);
-  return Object.values(placed).flatMap((content) => Children.toArray(content));
+  return Object.values(placed).flatMap(({ content, scope }): ReactNode[] => {
+    const children = Children.toArray(content);
+    if (zone === 'cluster') return children;
+    return children.map((child, index) => (
+      <RestoreDynamicValueScope
+        key={isValidElement(child) && child.key !== null ? child.key : index}
+        scope={scope}
+      >
+        {child}
+      </RestoreDynamicValueScope>
+    ));
+  });
+}
+
+/**
+ * Supplies the dynamic values of the stage that put segments in the cluster
+ * to the toolbar that contains them.
+ */
+export function ClusterDynamicValues({ children }: { children: ReactNode }) {
+  const store = useContext(ChromeContext);
+  const scope = useStore(
+    store ?? fallbackStore,
+    (state) => Object.values(state.zones.cluster)[0]?.scope,
+  );
+  if (!scope) return children;
+  return (
+    <RestoreDynamicValueScope scope={scope}>
+      {children}
+    </RestoreDynamicValueScope>
+  );
 }
 
 // Outside a provider every place is empty; this lets `useChromeZone` call
