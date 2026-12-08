@@ -111,14 +111,17 @@ const REPORT_SCHEMA_VERSION = 2;
 // answers a CAPTCHA with 405 (De Gruyter Brill's CloudFront does this to the
 // checker's Chrome), and so does a 406 from Springer Nature, which answers
 // the checker's Chrome with 406 on link.springer.com and nature.com while an
-// ordinary request gets the article. No content marker separates a bot wall
+// ordinary request gets the article. A 429 that outlasts every retry is the
+// same verdict: Cambridge University Press bounces the checker's Chrome
+// between doi.org and cambridge.org and then answers 429, week after week,
+// while an ordinary request gets the article. No content marker separates a bot wall
 // from a permanent refusal: Cloudflare serves its attestation script on
 // block pages and ordinary 200s alike, and some publishers send no marker at
 // all. So a refusal is excused only when the SPECIFIC URL is listed as known
 // to refuse us (see --allow-refused). An unlisted one is a failure, which
 // means a link that starts refusing us is never absorbed by a link that
 // stopped — the reason this is a list of URLs and not a count.
-const REFUSED_STATUSES = new Set([401, 403, 405, 406]);
+const REFUSED_STATUSES = new Set([401, 403, 405, 406, 429]);
 const TRANSIENT_STATUSES = new Set([429, 502, 503, 504]);
 const MAX_RETRY_DELAY_MS = 30_000;
 const BASE_RETRY_DELAY_MS = 500;
@@ -250,8 +253,9 @@ Options:
   --retries=<number>         Retries after the first attempt (default: 3)
   --max-redirects=<number>   Maximum redirect hops (default: 10)
   --allow-refused=<path>     JSON listing external URLs known to answer
-                             401, 403, 405 or 406 because they refuse automation.
-                             A refusal from any other URL is a failure.
+                             401, 403, 405, 406 or 429 because they refuse
+                             automation. A refusal from any other URL is a
+                             failure.
   --headless                 Launch Chrome headless (challenge providers
                              reject headless Chrome; for local use only)
   --cache=<path>             Read and write the external-link result cache
@@ -1311,7 +1315,7 @@ export async function crawl(
     }
 
     if (outcome.status >= 400) {
-      // A 401/403/405/406 from someone else's host tells us about the client, not the
+      // A 401/403/405/406/429 from someone else's host tells us about the client, not the
       // link — but only for the URLs we have checked by hand and listed. An
       // unlisted refusal is a failure, so a publisher that starts refusing us
       // can never be hidden by one that stopped. The same status from a host
@@ -1472,7 +1476,7 @@ export function formatTextReport(
   if (report.refusals.count > 0) {
     lines.push(
       '',
-      `Refused by ${report.refusals.count} listed external link(s) — answered 401, 403, 405 or 406, so they could not be verified:`,
+      `Refused by ${report.refusals.count} listed external link(s) — answered 401, 403, 405, 406 or 429, so they could not be verified:`,
     );
     for (const refusal of report.refusals.links) {
       lines.push(
@@ -1567,7 +1571,7 @@ export function formatGitHubSummary(report) {
   // publisher's bot wall spreads unnoticed.
   if (report.refusals.count > 0) {
     lines.push(
-      `<details><summary>${report.refusals.count} listed external link(s) refused us — 401, 403, 405 or 406, not verified</summary>`,
+      `<details><summary>${report.refusals.count} listed external link(s) refused us — 401, 403, 405, 406 or 429, not verified</summary>`,
       '',
       '| Refused URL | Status | Host |',
       '| --- | --- | --- |',

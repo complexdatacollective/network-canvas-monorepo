@@ -1,5 +1,5 @@
 {
-  "note": "External links that answer 401, 403, 405 or 406 to CI because they refuse automation, not because they are broken. Verified 2026-09-11, and again for the entries added 2026-11-05, 2026-11-17, 2026-11-26 and 2026-12-08: every DOI here resolves (doi.org 302), none returned 404, and each non-DOI page has a recent 200 capture in the Wayback Machine. A refusal from a URL NOT listed here fails the run, so adding an entry is a deliberate, reviewed act. Remove an entry when the publisher stops refusing us.",
+  "note": "External links that answer 401, 403, 405, 406 or 429 (after every retry) to CI because they refuse automation, not because they are broken. Verified 2026-09-11, and again for the entries added 2026-11-05, 2026-11-17, 2026-11-26 and 2026-12-08: every DOI here resolves (doi.org 302), none returned 404, and each non-DOI page has a recent 200 capture in the Wayback Machine. A refusal from a URL NOT listed here fails the run, so adding an entry is a deliberate, reviewed act. Remove an entry when the publisher stops refusing us.",
   "refusable": [
     {
       "host": "ccsg.isr.umich.edu",
@@ -165,6 +165,11 @@
       "host": "www.sciencedirect.com",
       "reason": "Elsevier resolver answers 200; its JavaScript hop to sciencedirect.com refuses automation",
       "url": "https://doi.org/10.1016/j.vaccine.2026.128998"
+    },
+    {
+      "host": "www.cambridge.org",
+      "reason": "Bounces the checker's Chrome between doi.org and cambridge.org, then answers 429 after every retry; an ordinary request gets 200",
+      "url": "https://doi.org/10.1017/nws.2019.27"
     },
     {
       "host": "onlinelibrary.wiley.com",
