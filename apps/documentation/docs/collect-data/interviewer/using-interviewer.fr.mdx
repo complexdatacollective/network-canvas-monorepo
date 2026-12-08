@@ -121,7 +121,7 @@ L’écran **Paramètres** vous permet de gérer les préférences de l’applic
 
 **Langue** contient la liste déroulante **Langue de l’application**, qui définit la langue des écrans d’Interviewer lui-même sur cet appareil. Choisissez une langue, ou **Automatique** pour suivre les préférences linguistiques de votre navigateur ; cette entrée indique aussi la langue qui en découle actuellement, par exemple _Automatique (Français)_. Voir [Langue de l’interface](#interface-language) ci-dessous.
 
-Dans **Entretien**, l’option **Autoriser la navigation entre les étapes** est activée par défaut. Tant qu’elle est activée, appuyer sur le bouton de liste situé entre les flèches vers le haut et vers le bas pendant un entretien ouvre un menu des étapes, à partir duquel vous pouvez accéder directement à n’importe quelle étape. Lorsqu’elle est désactivée, le bouton de liste n’est pas affiché ; les flèches vers le haut et vers le bas continuent de permettre de se déplacer d’un écran à la fois, ce qui, sur une étape comportant plusieurs consignes, signifie une consigne et non une étape entière. Pouvoir accéder directement à n’importe quelle étape est utile pendant l’étude pilote d’un protocole, mais cette option est généralement désactivée pour les entretiens réels.
+Dans **Entretien**, l’option **Autoriser la navigation entre les étapes** est activée par défaut. Tant qu’elle est activée, appuyer sur le bouton de liste situé entre les flèches **Précédent** et **Suivant** pendant un entretien ouvre un menu des étapes, à partir duquel vous pouvez accéder directement à n’importe quelle étape. Lorsqu’elle est désactivée, le bouton de liste n’est pas affiché ; les flèches **Précédent** et **Suivant** continuent de permettre de se déplacer d’un écran à la fois, ce qui, sur une étape comportant plusieurs consignes, signifie une consigne et non une étape entière. Pouvoir accéder directement à n’importe quelle étape est utile pendant l’étude pilote d’un protocole, mais cette option est généralement désactivée pour les entretiens réels.
 
 L’option **Émettre des sons pendant les entretiens** est désactivée par défaut. Si cette option est activée, un son bref est émis lorsque la personne participante modifie son réseau (ajoute, supprime, relie ou met en évidence des nœuds, ou classe des nœuds dans des catégories), choisit une réponse dans un formulaire (sélectionne une option, coche ou décoche une case, ou active ou désactive un interrupteur), ou tente d’envoyer un formulaire qui contient des erreurs. Lorsque la personne participante fait glisser un nœud, un son est émis au moment où elle le saisit, puis un autre au moment où elle le dépose à un endroit qui l’accepte. Ce second son dépend de l’endroit où le nœud est déposé : par exemple, déposer un nœud dans la corbeille ne produit pas le même son que de le déposer dans une case pour le classer. Un son est aussi émis lorsque l’entretien passe à l’écran suivant ou précédent, ainsi qu’à la fin de l’entretien. Pendant que la personne participante relie deux nœuds sur un sociogramme, un son se répète jusqu’à ce qu’elle choisisse le second nœud. Les sons sont émis au volume réglé sur l’appareil : si l’appareil est en sourdine, aucun son n’est émis. Les navigateurs n’autorisent une page à émettre du son qu’après une première interaction avec celle-ci : aucun son n’est donc émis avant que la personne participante touche l’écran, clique ou appuie sur une touche pour la première fois. Interviewer stocke les fichiers audio avec l’application : les sons sont donc aussi émis hors ligne, même si vous activez cette option pour la première fois alors que l’appareil est hors ligne.
 
@@ -431,23 +431,24 @@ ce qui peut favoriser son implication.
 
 <AppOnly axis="interviewer" app="current">
 
-Interviewer réduit volontairement au minimum les éléments d’interface qui entourent l’entretien. La navigation s’adapte à l’appareil (une barre latérale sur les écrans plus larges, en mode paysage, et une barre en bas de l’écran sur les écrans hauts, en mode portrait) et ne contient que quelques commandes :
+Interviewer réduit volontairement au minimum les éléments d’interface affichés pendant l’entretien. L’écran est consacré à l’étape, et quelques commandes flottent par-dessus, aux mêmes endroits sur toutes les étapes :
 
-- Une commande de **paramètres** (l’icône d’engrenage) qui ouvre un petit menu contenant :
-  - **Text size** (taille du texte), qui permet à la personne participante d’agrandir ou de réduire l’ensemble de l’entretien, ce qui est utile sur les tablettes.
-  - **Quitter l’entretien**, qui quitte l’entretien et revient au tableau de bord après une confirmation.
-- Une flèche vers le **haut** pour revenir à l’étape ou à la consigne précédente.
-- Une flèche vers le **bas** pour passer à l’étape ou à la consigne suivante.
+- Dans le coin supérieur gauche (ou droit, dans une langue qui s’écrit de droite à gauche) :
+  - **Quitter l’entretien**, qui permet de quitter l’entretien et de revenir au tableau de bord après une confirmation.
+  - **Options d’affichage**, qui ouvre un panneau dans lequel la personne participante peut modifier la **Taille du texte** de l’ensemble de l’entretien (ce qui est utile sur les tablettes) et, lorsque le protocole comporte plusieurs langues, la **Langue** dans laquelle il s’affiche.
+- Dans le coin inférieur droit (ou gauche, dans une langue qui s’écrit de droite à gauche), une barre d’outils contenant :
+  - Une flèche **Précédent** pour revenir à l’étape ou à la consigne précédente.
+  - Une flèche **Suivant** pour passer à l’étape ou à la consigne suivante. Elle devient verte lorsque la personne participante a fait ce que l’étape demande et peut continuer.
 
-Une **barre de progression** le long du bord de la navigation se remplit à mesure que la personne participante avance dans l’entretien. Tant que l’option **Autoriser la navigation entre les étapes** est activée dans **Paramètres → Entretien** (c’est le cas par défaut), un bouton de liste situé entre les flèches vers le haut et vers le bas (que les lecteurs d’écran annoncent sous le nom anglais **Go to another screen**, c’est-à-dire « aller à un autre écran ») ouvre un menu des étapes permettant d’accéder directement à n’importe quelle étape. La progression est enregistrée en continu : vous pouvez donc quitter un entretien et le reprendre plus tard depuis la vue **Données** sans perdre de données.
+Une **barre de progression** verte en haut de l’écran se remplit à mesure que la personne participante avance dans l’entretien. Tant que l’option **Autoriser la navigation entre les étapes** est activée dans **Paramètres → Entretien** (c’est le cas par défaut), un bouton de liste (que les lecteurs d’écran annoncent sous le nom anglais **Go to another screen**, c’est-à-dire « aller à un autre écran »), situé entre les flèches **Précédent** et **Suivant**, ouvre un menu des étapes permettant d’accéder directement à n’importe quelle étape. La progression est enregistrée en continu : vous pouvez donc quitter un entretien et le reprendre plus tard depuis la vue **Données** sans perdre de données.
 
-Le menu des paramètres ne contient que ces options destinées à la personne participante ; tous les autres paramètres de l’application se trouvent dans l’écran **Paramètres** du tableau de bord, accessible après avoir quitté l’entretien.
+**Quitter l’entretien** et **Options d’affichage** sont les seules commandes de l’application dans l’entretien ; tous les autres paramètres de l’application se trouvent dans l’écran **Paramètres** du tableau de bord, accessible après avoir quitté l’entretien.
 
-![Le menu des paramètres de l’entretien, avec « Text size » et « Quitter l’entretien »](/assets/img/interviewer-guide/interview-settings.png)
+![Le panneau « Options d’affichage », avec « Taille du texte » et « Langue »](/assets/img/interviewer-guide/interview-settings.png)
 
 <TipBox danger={true}>
 
-Si vous confiez l’appareil à la personne participante pendant un entretien, activez d’abord **Exiger le déverrouillage à la sortie d’un entretien** dans **Paramètres**. Sinon, une personne participante qui choisit **Quitter l’entretien** dans le menu des paramètres arrive sur le tableau de bord, où elle pourrait voir les données d’autres personnes participantes.
+Si vous confiez l’appareil à la personne participante pendant un entretien, activez d’abord **Exiger le déverrouillage à la sortie d’un entretien** dans **Paramètres**. Sinon, une personne participante qui choisit **Quitter l’entretien** arrive sur le tableau de bord, où elle pourrait voir les données d’autres personnes participantes.
 
 </TipBox>
 
