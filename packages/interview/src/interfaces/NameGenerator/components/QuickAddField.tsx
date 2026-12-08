@@ -12,7 +12,6 @@ import { useField } from '@codaco/fresco-ui/form/hooks/useField';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import type { ValidationContext } from '@codaco/fresco-ui/form/store/types';
 import Icon, { isInterviewerIconName } from '@codaco/fresco-ui/Icon';
-import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
 import {
   labelVariants,
   type NodeColorSequence,
@@ -31,6 +30,9 @@ import {
   actionIconClass,
   actionPlusBadgeVariants,
   actionPlusIconClass,
+  clusterActionBadgeClass,
+  clusterActionCircleClass,
+  clusterActionPlusIconClass,
 } from '../../../components/actionButtonVariants';
 import { addButtonName } from '../../../components/addButtonName';
 import { useCelebrate } from '../../../hooks/useCelebrate';
@@ -270,63 +272,66 @@ export default function QuickAddField({
   }, [checked, submissionCount, fieldProps.value]);
 
   return (
-    <motion.div className="relative flex items-center gap-4">
+    // The field opens in the navigation, before the button, widening it.
+    <motion.div className="relative flex items-center gap-2">
       <AnimatePresence>
         {checked && (
-          <MotionSurface
-            noContainer
-            className="w-96 rounded-full shadow-xl"
-            initial={{ opacity: 0, x: '15%' }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: '15%' }}
+          <motion.div
+            // Grows from the button towards the start, widening the
+            // navigation around it.
+            className="overflow-hidden"
+            initial={{ width: 0, opacity: 0 }}
+            animate={{ width: 'auto', opacity: 1 }}
+            exit={{ width: 0, opacity: 0 }}
           >
-            <Tooltip open={showErrors && !!meta.errors?.length}>
-              <TooltipTrigger render={<div className="w-full" />}>
-                <Tooltip open={showTooltip && !showErrors}>
-                  <TooltipTrigger render={<div className="w-full" />}>
-                    <InputField
-                      ref={inputRef}
-                      type="text"
-                      autoFocus
-                      placeholder={placeholder}
-                      // Not wrapped in a BaseField, so nothing renders a
-                      // label for it: it is named by the researcher's own
-                      // words asking for a name.
-                      aria-label={placeholder}
-                      id={id}
-                      name={targetVariable}
-                      data-testid="quick-add-input"
-                      {...fieldProps}
-                      className="w-full"
-                      value={typedText}
-                      onChange={handleChange}
-                      onBlur={handleBlur}
-                    />
-                  </TooltipTrigger>
-                  <TooltipContent
-                    align="center"
-                    className="max-w-md text-sm"
-                    sideOffset={25}
-                  >
-                    {hint}
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipTrigger>
-              <TooltipContent
-                side="bottom"
-                align="center"
-                className="bg-destructive text-destructive-contrast max-w-md text-sm"
-                arrowClassName="[&_path]:fill-destructive"
-                sideOffset={10}
-              >
-                {meta.errors?.[0] && (
-                  <Paragraph margin="none">
-                    <AppErrorMessage error={meta.errors[0]} />
-                  </Paragraph>
-                )}
-              </TooltipContent>
-            </Tooltip>
-          </MotionSurface>
+            <div className="w-72 max-w-[calc(100vw-var(--spacing)*60)] p-1">
+              <Tooltip open={showErrors && !!meta.errors?.length}>
+                <TooltipTrigger render={<div className="w-full" />}>
+                  <Tooltip open={showTooltip && !showErrors}>
+                    <TooltipTrigger render={<div className="w-full" />}>
+                      <InputField
+                        ref={inputRef}
+                        type="text"
+                        autoFocus
+                        placeholder={placeholder}
+                        // Not wrapped in a BaseField, so nothing renders a
+                        // label for it: it is named by the researcher's own
+                        // words asking for a name.
+                        aria-label={placeholder}
+                        id={id}
+                        name={targetVariable}
+                        data-testid="quick-add-input"
+                        {...fieldProps}
+                        className="w-full"
+                        value={typedText}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                      />
+                    </TooltipTrigger>
+                    <TooltipContent
+                      align="center"
+                      className="max-w-md text-sm"
+                      sideOffset={25}
+                    >
+                      {hint}
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipTrigger>
+                <TooltipContent
+                  align="center"
+                  className="bg-destructive text-destructive-contrast max-w-md text-sm"
+                  arrowClassName="[&_path]:fill-destructive"
+                  sideOffset={10}
+                >
+                  {meta.errors?.[0] && (
+                    <Paragraph margin="none">
+                      <AppErrorMessage error={meta.errors[0]} />
+                    </Paragraph>
+                  )}
+                </TooltipContent>
+              </Tooltip>
+            </div>
+          </motion.div>
         )}
       </AnimatePresence>
       <Toggle
@@ -349,7 +354,7 @@ export default function QuickAddField({
             // Open, the button shows the name being typed, which is not
             // English; closed, it holds only the icon.
             lang={checked ? undefined : 'en'}
-            className="focusable relative aspect-square size-28 rounded-full"
+            className="focusable relative block aspect-square size-20 rounded-full"
             data-testid="quick-add-toggle"
           >
             <motion.div
@@ -357,7 +362,8 @@ export default function QuickAddField({
               data-toggle-circle
               className={cx(
                 actionCircleVariants(),
-                'relative aspect-square size-28 transition-[background-color,filter,border-radius,rotate,scale] duration-300',
+                clusterActionCircleClass,
+                'relative aspect-square transition-[background-color,filter,border-radius,rotate,scale] duration-300',
                 checked && nodeShape !== 'circle' && 'rounded',
                 checked && nodeShape === 'diamond' && 'scale-[0.85] rotate-45',
                 disabled ? 'cursor-not-allowed saturate-0' : 'cursor-pointer',
@@ -431,14 +437,16 @@ export default function QuickAddField({
               </AnimatePresence>
             </motion.div>
             <motion.div
-              className={actionPlusBadgeVariants()}
+              className={cx(actionPlusBadgeVariants(), clusterActionBadgeClass)}
               animate={
                 !checked || meta.isValid
                   ? { scale: 1, opacity: 1, rotate: 0 }
                   : { scale: 0, opacity: 0, rotate: 180 }
               }
             >
-              <Plus className={actionPlusIconClass} />
+              <Plus
+                className={cx(actionPlusIconClass, clusterActionPlusIconClass)}
+              />
             </motion.div>
           </button>
         }

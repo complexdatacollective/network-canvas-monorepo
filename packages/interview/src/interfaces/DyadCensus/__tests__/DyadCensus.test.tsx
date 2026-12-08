@@ -9,7 +9,7 @@ import {
 import { MotionConfig } from 'motion/react';
 import { type ReactNode } from 'react';
 import { Provider } from 'react-redux';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   entityAttributesProperty,
@@ -35,6 +35,22 @@ import { TestInterviewAssets } from '../../__tests__/TestInterviewAssets';
 import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import DyadCensus from '../DyadCensus';
 import { isDyadCensusMetadata } from '../helpers';
+
+// jsdom has no ResizeObserver, which the card joined to the pair measures the
+// stage with.
+class StubObserver {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+beforeAll(() => {
+  vi.stubGlobal('ResizeObserver', StubObserver);
+});
+
+afterAll(() => {
+  vi.unstubAllGlobals();
+});
 
 const NODE_TYPE = testTypeId('person');
 const EDGE_TYPE = testTypeId('friend');

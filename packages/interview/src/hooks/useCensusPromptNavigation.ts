@@ -91,5 +91,13 @@ export default function useCensusPromptNavigation<P>(
     [stepCounts],
   );
 
-  return { leavePrompt, shownPromptIndices };
+  /**
+   * How many steps the prompts before the current one have, so that a step
+   * can be numbered uniquely across the stage.
+   */
+  const stepsBefore = stepCounts
+    .slice(0, promptIndex)
+    .reduce((sum, count) => sum + count, 0);
+
+  return { leavePrompt, shownPromptIndices, stepsBefore };
 }

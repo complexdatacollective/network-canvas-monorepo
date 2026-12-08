@@ -56,7 +56,10 @@ const PERSON_FINDING = makeFinding(
 );
 
 vi.unmock('@codaco/fresco-ui/dialogs/useDialog');
-vi.mock('~/analytics', () => ({ posthog: { capture: vi.fn() } }));
+vi.mock('~/analytics', () => ({
+  posthog: { capture: vi.fn() },
+  sendFeedbackEvent: vi.fn(async () => {}),
+}));
 
 // Neither request may reach a network: the review, and the question of which
 // providers have budget left that the panel asks when it opens. Unless a
@@ -379,7 +382,7 @@ describe('the results', () => {
     );
   });
 
-  it('has two buttons under the list, and nothing about when, by whom or reviewing again', async () => {
+  it('has the feedback and review buttons under the list, and nothing about when, by whom or reviewing again', async () => {
     await reviewed(store);
     renderToolbar(store);
 
@@ -391,6 +394,7 @@ describe('the results', () => {
       .map(nameOf);
     expect(outsideTheList).toEqual([
       'Close',
+      'Leave feedback on this review',
       'Dismiss review',
       'Go through 4 problems',
     ]);
@@ -515,7 +519,7 @@ describe('the results', () => {
     );
   });
 
-  it('says plainly when a review found nothing, and leaves only Dismiss review', async () => {
+  it('says plainly when a review found nothing, and leaves only feedback and Dismiss review', async () => {
     await reviewed(store, { ...RESULT, findings: [] });
     renderToolbar(store);
     expect(reviewButton()).toHaveAccessibleName('Review protocol');
@@ -529,6 +533,7 @@ describe('the results', () => {
     ).toBeNull();
     expect(within(panel).getAllByRole('button').map(nameOf)).toEqual([
       'Close',
+      'Leave feedback on this review',
       'Dismiss review',
     ]);
   });

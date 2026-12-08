@@ -10,7 +10,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { testTypeId, testVariableId } from '../__tests__/testIds';
-import Pair from './Pair';
+import CensusPairCard from './Pair';
 import {
   type ArrowheadPair,
   expectArrowPointsAtTarget,
@@ -79,9 +79,9 @@ const store = configureStore({
   },
 });
 
-const meta: Meta<typeof Pair> = {
+const meta: Meta<typeof CensusPairCard> = {
   title: 'Components/Pair',
-  component: Pair,
+  component: CensusPairCard,
   decorators: [
     (Story) => (
       <Provider store={store}>
@@ -92,23 +92,33 @@ const meta: Meta<typeof Pair> = {
     ),
   ],
   args: {
+    index: 0,
+    direction: null,
     fromNode: ada,
     toNode: grace,
     edgeColor: 'edge-color-seq-1',
     hasEdge: false,
     labelId: 'pair-label',
+    children: null,
   },
 };
 
 export default meta;
-type Story = StoryObj<typeof Pair>;
+type Story = StoryObj<typeof CensusPairCard>;
+
+/**
+ * The people on either side of the line, each of which, like the line, is
+ * wrapped in the element that animates it within the pair.
+ */
+const lineEnds = (line: Element | null | undefined) => ({
+  source: line?.parentElement?.previousElementSibling,
+  target: line?.parentElement?.nextElementSibling,
+});
 
 /** The pair's arrowhead and the nodes at each end of the line it ends. */
 const linePair = (canvasElement: HTMLElement): ArrowheadPair => {
   const arrowhead = canvasElement.querySelector('[data-pair-arrowhead]');
-  const line = arrowhead?.parentElement;
-  const source = line?.previousElementSibling;
-  const target = line?.nextElementSibling;
+  const { source, target } = lineEnds(arrowhead?.parentElement);
   if (!arrowhead || !source || !target) {
     throw new Error('The directed pair has no arrowhead between two nodes.');
   }
@@ -133,7 +143,7 @@ export const Undirected: Story = {
  * connection to draw, so neither the line nor its arrowhead shows.
  */
 export const Directed: Story = {
-  args: { direction: 'forward' },
+  args: { edgeDirection: 'forward' },
   play: async ({ canvasElement }) => {
     await expect(
       within(canvasElement).getByText('From Ada to Grace'),
@@ -186,13 +196,13 @@ const topmostInOverlap = (node: Element, line: Element) => {
  * second node.
  */
 export const DirectedWithEdge: Story = {
-  args: { direction: 'forward', hasEdge: true },
+  args: { edgeDirection: 'forward', hasEdge: true },
   play: async ({ canvasElement }) => {
     const line = await pairLine(canvasElement);
     await waitFor(() =>
       expect(getComputedStyle(line).backgroundPosition).toBe('0% 100%'),
     );
-    const source = line.previousElementSibling;
+    const { source } = lineEnds(line);
     if (!source) throw new Error('The line has no node at its start.');
     const topmost = topmostInOverlap(source, line);
     await expect(topmost !== null && source.contains(topmost)).toBe(true);
@@ -212,7 +222,7 @@ export const DirectedWithEdge: Story = {
  * there is no arrowhead.
  */
 export const DirectedRightToLeft: Story = {
-  args: { direction: 'forward' },
+  args: { edgeDirection: 'forward' },
   globals: { appDirection: 'rtl' },
   play: async ({ canvasElement }) => {
     const line = await pairLine(canvasElement);
@@ -227,7 +237,7 @@ export const DirectedRightToLeft: Story = {
 
 /** Connected, the line reaches the second node and the arrowhead points left. */
 export const DirectedWithEdgeRightToLeft: Story = {
-  args: { direction: 'forward', hasEdge: true },
+  args: { edgeDirection: 'forward', hasEdge: true },
   globals: { appDirection: 'rtl' },
   play: async ({ canvasElement }) => {
     const line = await pairLine(canvasElement);

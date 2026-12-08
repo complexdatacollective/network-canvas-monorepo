@@ -103,7 +103,7 @@ export const Default: Story = {
     );
     await expect(
       canvas.getByTestId('narrative-pedigree-condition'),
-    ).toHaveTextContent("Huntington's Disease");
+    ).toHaveAccessibleName("Huntington's Disease");
     await userEvent.click(
       await canvas.findByRole('button', { name: 'Focus on You' }),
     );
@@ -149,7 +149,7 @@ export const MitochondrialDonation: Story = {
     );
     await expect(
       canvas.getByTestId('narrative-pedigree-condition'),
-    ).toHaveTextContent('Mitochondrial Myopathy');
+    ).toHaveAccessibleName('Mitochondrial Myopathy');
     await expect(
       await canvas.findByRole('button', { name: 'Focus on Chloe Nolan' }),
     ).toBeVisible();

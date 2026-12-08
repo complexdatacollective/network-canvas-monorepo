@@ -38,6 +38,7 @@ import ConvexHullLayer from '../../canvas/ConvexHullLayer';
 import StageBackground from '../../canvas/StageBackground';
 import { useAutoLayout } from '../../canvas/useAutoLayout';
 import { createCanvasStore } from '../../canvas/useCanvasStore';
+import EdgeSheet from '../../components/EdgeSheet';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { rejectedWriteMessage } from '../../forms/writeSubmissionResult';
 import { useNodeMeasurement } from '../../hooks/useNodeMeasurement';
@@ -59,7 +60,6 @@ import { usePassphrase } from '../Anonymisation/usePassphrase';
 import { useProtectedFormValues } from '../Anonymisation/useProtectedFormValues';
 import { interfaceMessages } from '../messages';
 import ComposerCanvas, { type NodeTapModifiers } from './ComposerCanvas';
-import ComposerDrawer from './ComposerDrawer';
 import { nextGridPosition } from './gridPlacement';
 import type { ActiveGroup, GroupVariable } from './GroupPicker';
 import Inspector from './Inspector';
@@ -914,7 +914,9 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
         {selectionGroupOptions.length > 0 && (
           <div
             key="selection-group-membership"
-            className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center ps-24 pe-4 min-[68rem]:px-4"
+            // Above the floating navigation, so that none of its options are
+            // covered.
+            className="pointer-events-none absolute inset-x-0 bottom-[max(var(--interview-bottom-row-full,0px),--spacing(4))] z-10 flex justify-center ps-24 pe-4 min-[68rem]:px-4"
           >
             <MotionSurface
               floating
@@ -1010,7 +1012,8 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
         isNodeDisabled={isNodeDisabled}
         onNodeDragEnd={handleNodeDragEnd}
       />
-      <ComposerDrawer
+      <EdgeSheet
+        resizable
         open={currentEditor !== null}
         onClose={() => composerStore.getState().clearSelection()}
         title={editor?.title ?? ''}
@@ -1038,7 +1041,7 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
             renderInspector(editor, section, false),
           )
         )}
-      </ComposerDrawer>
+      </EdgeSheet>
     </div>
   );
 };

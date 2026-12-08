@@ -153,12 +153,12 @@ export default function CanvasNode({
       // The canvas itself watches pointer-down for background taps and lasso
       // starts; a press on a node is neither.
       onPointerDown={stopPropagation}
-      // While dragged, lift the node above overlapping drop targets
-      // (the unplaced-node drawer sits at z-10).
+      // While dragged, lift the node above the interview's floating controls
+      // (z-40), so it stays visible when carried onto the drawer's segment.
       className={cx(
         'absolute outline-offset-8!',
         dimmed && 'saturate-50',
-        isDragging && 'z-20',
+        isDragging && 'z-50',
       )}
       data-node-dimmed={dimmed || undefined}
       aria-describedby={dimmed ? dimmedDescriptionId : undefined}

@@ -124,12 +124,12 @@ test('every screen of Interviewer reads right to left in Arabic', async ({
   await audit(page, 'interview: name generator');
   await interviewNav.next();
   await audit(page, 'interview: sociogram');
-  await page.getByTestId('text-size-button').click();
-  const textSize = page.getByRole('dialog', { name: 'Text size' });
-  await expect(textSize).toBeVisible();
-  await audit(page, 'interview: text size');
+  await page.getByTestId('display-options-button').click();
+  const displayOptions = page.getByRole('dialog', { name: 'Display options' });
+  await expect(displayOptions).toBeVisible();
+  await audit(page, 'interview: display options');
   await page.keyboard.press('Escape');
-  await expect(textSize).toBeHidden();
+  await expect(displayOptions).toBeHidden();
   await interviewNav.nextPrompt('Link people who know each other.');
   await interviewNav.next();
   await interviewNav.finish();

@@ -22,18 +22,16 @@ export function useInterviewToast() {
   const toastManager = toastContext?.toastManager ?? interviewToastManager;
 
   const resolvePositionerProps = useCallback(
-    (anchor: 'forward' | 'backward') => {
+    (
+      anchor: 'forward' | 'backward',
+    ): { anchor: HTMLButtonElement | null; side: 'top' } | undefined => {
       if (!toastContext) return undefined;
 
-      const { forwardButtonRef, backButtonRef, orientation } = toastContext;
+      const { forwardButtonRef, backButtonRef } = toastContext;
       const anchorRef = anchor === 'forward' ? forwardButtonRef : backButtonRef;
-      const side: 'right' | 'top' =
-        orientation === 'vertical' ? 'right' : 'top';
 
-      return {
-        anchor: anchorRef.current,
-        side,
-      };
+      // The toast opens above the button, over the stage.
+      return { anchor: anchorRef.current, side: 'top' };
     },
     [toastContext],
   );

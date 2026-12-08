@@ -23,6 +23,7 @@ import {
   lerp,
   midpoint,
   NAMES,
+  NAVIGATION_TOP,
   settle,
   smooth,
   STAGE,
@@ -126,14 +127,15 @@ const TWO_TYPE_TOOLS = [
 type Tools = typeof TOOLS | typeof TWO_TYPE_TOOLS;
 type Tool = Tools[number]['key'];
 
-const TOOL_GAP = 42;
-const GROUP_GAP = 16;
+const TOOL_GAP = 36;
+const GROUP_GAP = 14;
 /** How many tools sit above the separator, which is the same in both palettes. */
 const FIRST_GROUP = 4;
+/** The palette runs down the start edge, below Exit and Display options. */
 const PALETTE = {
-  x: STAGE.x + 14,
-  width: 50,
-  top: CANVAS.y - (TOOLS.length * TOOL_GAP + GROUP_GAP + 12) / 2,
+  x: STAGE.x + 12,
+  width: 46,
+  top: STAGE.y + 44,
   height: TOOLS.length * TOOL_GAP + GROUP_GAP + 12,
 } as const;
 const PALETTE_RIGHT = PALETTE.x + PALETTE.width;
@@ -388,12 +390,17 @@ function NameField({ text, k = 1 }: { text: string; k?: number }) {
   );
 }
 
-const DRAWER = { width: 236, x: CONTENT.right - 236 } as const;
+const DRAWER = {
+  width: 228,
+  x: CONTENT.right - 12 - 228,
+  top: STAGE.y + 10,
+  bottom: NAVIGATION_TOP - 10,
+} as const;
 
 /**
- * The inspector: a panel that slides in from the right edge when one node or
+ * The inspector: a card that slides in from the end edge when one node or
  * edge is selected, titled with its name, holding its attribute form and a
- * delete button.
+ * delete button. It stops above the navigation toolbar.
  */
 function Drawer({
   k,
@@ -410,14 +417,15 @@ function Drawer({
     <g transform={`translate(${x - DRAWER.x} 0)`}>
       <rect
         x={DRAWER.x}
-        y={CONTENT.y}
+        y={DRAWER.top}
         width={DRAWER.width}
-        height={CONTENT.bottom - CONTENT.y}
+        height={DRAWER.bottom - DRAWER.top}
+        rx={16}
         className="fill-white"
       />
       <text
         x={DRAWER.x + 20}
-        y={CONTENT.y + 36}
+        y={DRAWER.top + 32}
         fontSize={19}
         fontWeight={900}
         className="fill-navy-taupe"
@@ -426,24 +434,24 @@ function Drawer({
       </text>
       <line
         x1={DRAWER.x}
-        y1={CONTENT.y + 56}
-        x2={CONTENT.right}
-        y2={CONTENT.y + 56}
+        y1={DRAWER.top + 50}
+        x2={DRAWER.x + DRAWER.width}
+        y2={DRAWER.top + 50}
         className="stroke-navy-taupe/10"
         strokeWidth={2}
       />
       {children}
       <line
         x1={DRAWER.x}
-        y1={CONTENT.bottom - 60}
-        x2={CONTENT.right}
-        y2={CONTENT.bottom - 60}
+        y1={DRAWER.bottom - 52}
+        x2={DRAWER.x + DRAWER.width}
+        y2={DRAWER.bottom - 52}
         className="stroke-navy-taupe/10"
         strokeWidth={2}
       />
       <rect
         x={DRAWER.x + 20}
-        y={CONTENT.bottom - 46}
+        y={DRAWER.bottom - 42}
         width={96}
         height={32}
         rx={8}
@@ -451,7 +459,7 @@ function Drawer({
       />
       <Trash2
         x={DRAWER.x + 30}
-        y={CONTENT.bottom - 38}
+        y={DRAWER.bottom - 34}
         width={16}
         height={16}
         strokeWidth={2.4}
@@ -459,7 +467,7 @@ function Drawer({
       />
       <text
         x={DRAWER.x + 52}
-        y={CONTENT.bottom - 25}
+        y={DRAWER.bottom - 21}
         fontSize={13}
         fontWeight={800}
         className="fill-white"
@@ -938,8 +946,8 @@ export const NetworkComposerGroupsScene = defineScene(6.4, ({ t }) => {
  */
 export const NetworkComposerInspectorScene = defineScene(5.4, ({ t }) => {
   const open = smooth(segment(t, 0.8, 0.4));
-  const closeY = CONTENT.y + 96;
-  const nicknameY = CONTENT.y + 168;
+  const closeY = DRAWER.top + 76;
+  const nicknameY = DRAWER.top + 134;
   const close = t >= 1.9 ? 1 : 0;
   return {
     rail: { progress: 0.6 },
@@ -983,7 +991,7 @@ export const NetworkComposerInspectorScene = defineScene(5.4, ({ t }) => {
         </Drawer>
         <Chip
           x={DRAWER.x + DRAWER.width / 2}
-          y={CONTENT.y + 250}
+          y={nicknameY + 48}
           text={TEXT.savedAsYouGo}
           size={13}
           fill="fill-sea-green"
@@ -1015,7 +1023,7 @@ export const NetworkComposerEdgeInspectorScene = defineScene(4.6, ({ t }) => {
   const selected = t >= 0.7;
   const from = at(NAMES.sam, SHIFT);
   const to = at(NAMES.ana, SHIFT);
-  const talkY = CONTENT.y + 96;
+  const talkY = DRAWER.top + 76;
   return {
     rail: { progress: 0.6 },
     body: (

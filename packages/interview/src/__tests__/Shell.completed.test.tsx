@@ -236,7 +236,9 @@ describe('Shell completed state', () => {
       await screen.findByRole('heading', { name: 'Study overview' }),
     ).toBeInTheDocument();
     expect(screen.queryByText(FINISHED_TEXT)).toBeNull();
-    expect(screen.getByRole('button', { name: 'Next Step' })).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: 'Next Step' }),
+    ).not.toHaveAttribute('aria-disabled');
   });
 
   it('finishing reports the stage and outcome, then shows the completed state with focus on its heading', async () => {
@@ -310,8 +312,13 @@ describe('Shell completed state', () => {
   it('never moves forward from a finish stage, but lets the participant go back in confirmation mode', async () => {
     renderShell({ payload: makePayload(null), currentStep: 1 });
     await screen.findByRole('button', { name: 'Finish' });
-    expect(screen.getByRole('button', { name: 'Next Step' })).toBeDisabled();
-    expect(screen.getByTestId('previous-button')).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Next Step' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByTestId('previous-button')).not.toHaveAttribute(
+      'aria-disabled',
+    );
   });
 
   describe('automatic mode', () => {
@@ -391,8 +398,11 @@ describe('Shell completed state', () => {
       });
 
       const next = await screen.findByRole('button', { name: 'Next Step' });
-      expect(next).toBeDisabled();
-      expect(screen.getByTestId('previous-button')).toBeDisabled();
+      expect(next).toHaveAttribute('aria-disabled', 'true');
+      expect(screen.getByTestId('previous-button')).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
       expect(screen.queryByRole('button', { name: 'Finish' })).toBeNull();
     });
 

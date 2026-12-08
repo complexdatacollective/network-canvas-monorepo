@@ -43,6 +43,7 @@ import type { ProtocolPayload } from '../../../contract/types';
 import protocol from '../../../store/modules/protocol';
 import session, { updatePrompt } from '../../../store/modules/session';
 import ui from '../../../store/modules/ui';
+import { StandaloneStageChrome } from '../../../storybook-support/StandaloneStageChrome';
 import type { RegisterBeforeNext, StageProps } from '../../../types';
 import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import Sociogram from '../Sociogram';
@@ -307,7 +308,7 @@ function renderSociogram(
                     }}
                   />
                   <TestProtocolLocalization>
-                    {children}
+                    <StandaloneStageChrome>{children}</StandaloneStageChrome>
                   </TestProtocolLocalization>
                 </DndStoreProvider>
               </StageMetadataContext.Provider>
@@ -363,9 +364,14 @@ const nextFrame = () =>
 /**
  * Drags `node` with a pointer, past the drag distance, and releases it over
  * `over` (over nothing when it is omitted). The pointer's events go to
- * `node`, as the pointer capture a drag takes sends them in a browser.
+ * `node`, as the pointer capture a drag takes sends them in a browser. Pass
+ * `over` as a function for a target that is on screen only during a drag,
+ * such as an empty drawer: it is looked up once the drag has started.
  */
-async function pointerDrag(node: HTMLElement, over: Element | null = null) {
+async function pointerDrag(
+  node: HTMLElement,
+  over: Element | (() => Element) | null = null,
+) {
   const at = (clientX: number) => ({
     pointerId: 1,
     button: 0,
@@ -379,7 +385,8 @@ async function pointerDrag(node: HTMLElement, over: Element | null = null) {
     fireEvent.pointerMove(node, at(140));
     await nextFrame();
   });
-  underPointer = over ? [over] : [];
+  const target = typeof over === 'function' ? await waitFor(over) : over;
+  underPointer = target ? [target] : [];
   await act(async () => {
     fireEvent.pointerMove(node, at(150));
     await nextFrame();
@@ -657,7 +664,7 @@ describe('Sociogram prompts', () => {
     fireEvent.click(alex);
     await waitFor(() => expect(alex).toHaveAttribute('data-node-linking'));
 
-    await pointerDrag(alex, drawer());
+    await pointerDrag(alex, drawer);
     await waitFor(() => expect(storedPosition('alex')).toBeUndefined());
 
     const casey = await nodeNamed('Casey');

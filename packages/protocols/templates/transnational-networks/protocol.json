@@ -1354,6 +1354,21 @@
         "en": "Your answers could not be saved, so the interview has not been closed. Please try again. If the problem continues, contact the study organizer.",
         "es": "No se pudieron guardar tus respuestas, así que la entrevista no se ha cerrado. Inténtalo de nuevo. Si el problema continúa, ponte en contacto con la persona que organiza el estudio.",
         "hu": "A válaszait nem sikerült menteni, ezért az interjú nem zárult le. Kérjük, próbálja újra. Ha a probléma továbbra is fennáll, forduljon a kutatás szervezőjéhez."
+      },
+      "textSize": {
+        "en": "Text size",
+        "es": "Tamaño del texto",
+        "hu": "Szövegméret"
+      },
+      "language": {
+        "en": "Language",
+        "es": "Idioma",
+        "hu": "Nyelv"
+      },
+      "displayOptions": {
+        "en": "Display options",
+        "es": "Opciones de visualización",
+        "hu": "Megjelenítési beállítások"
       }
     },
     "interviewer": {

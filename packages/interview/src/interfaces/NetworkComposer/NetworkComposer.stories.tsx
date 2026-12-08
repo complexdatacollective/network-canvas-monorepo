@@ -13,7 +13,6 @@ import { SuperJSON } from 'superjson';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 
-import type { NavigationOrientation } from '../../Shell';
 import { exitOffsetOf } from '../../storybook-support/drawerExit';
 import { choosePassphraseInPrompter } from '../../storybook-support/passphraseSteps';
 import StoryInterviewShell from '../../storybook-support/StoryInterviewShell';
@@ -29,10 +28,8 @@ function createComposerInterview(seed: number) {
 
 function NetworkComposerStoryWrapper({
   buildFn,
-  navigationOrientation,
 }: {
   buildFn: () => SyntheticInterview;
-  navigationOrientation?: NavigationOrientation;
 }) {
   const interview = useMemo(() => buildFn(), [buildFn]);
   const rawPayload = useMemo(
@@ -43,10 +40,7 @@ function NetworkComposerStoryWrapper({
 
   return (
     <div className="flex h-dvh w-full">
-      <StoryInterviewShell
-        rawPayload={rawPayload}
-        navigationOrientation={navigationOrientation}
-      />
+      <StoryInterviewShell rawPayload={rawPayload} />
     </div>
   );
 }
@@ -446,10 +440,13 @@ export const DrawerInARightToLeftInterview: Story = {
     await expect(getComputedStyle(handle).direction).toBe('rtl');
 
     const panel = handle.parentElement!;
-    // Once it has slid in, the drawer sits against the left of the window.
-    await waitFor(() =>
-      expect(Math.abs(panel.getBoundingClientRect().left)).toBeLessThan(1),
-    );
+    // Once it has slid in, the drawer sits on the left of the window, the
+    // same small gap from its edge as the other floating controls.
+    await waitFor(() => {
+      const { left } = panel.getBoundingClientRect();
+      expect(left).toBeGreaterThan(0);
+      expect(left).toBeLessThan(32);
+    });
     await expect(
       Math.abs(
         handle.getBoundingClientRect().right -
@@ -531,22 +528,18 @@ const buildEncryptedNames = () => {
  * names are then stored encrypted and shown decrypted.
  */
 export const EncryptedNames: Story = {
-  render: () => (
-    <NetworkComposerStoryWrapper
-      buildFn={buildEncryptedNames}
-      navigationOrientation="vertical"
-    />
-  ),
+  render: () => <NetworkComposerStoryWrapper buildFn={buildEncryptedNames} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const addNode = await canvas.findByRole('button', { name: 'Person' });
 
     await userEvent.click(addNode);
-    // The key button's hidden description says the same, so only the notice
-    // that appears on the screen is looked for.
+    // The interview's passphrase banner, and its key button's hidden
+    // description, say the same, so only the notice in the tool is looked for.
     await expect(
       await screen.findByText(/enter your passphrase to see and change/i, {
-        ignore: '[hidden], script, style',
+        ignore:
+          '[hidden], script, style, [data-testid="passphrase-banner"], [data-testid="passphrase-banner"] *',
       }),
     ).toBeInTheDocument();
     await expect(

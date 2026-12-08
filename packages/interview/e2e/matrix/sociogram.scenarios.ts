@@ -53,7 +53,6 @@ async function dragNodeToCanvasPosition(
   page: Page,
   label: string,
   target: { x: number; y: number },
-  startYFraction = 0.5,
 ): Promise<void> {
   const node = sociogramNode(page, label);
   const canvas = page.locator('[data-zone-id="sociogram-canvas"]');
@@ -63,7 +62,7 @@ async function dragNodeToCanvasPosition(
     throw new Error(`Could not measure node "${label}" or the canvas`);
   }
   const startX = nodeBox.x + nodeBox.width / 2;
-  const startY = nodeBox.y + nodeBox.height * startYFraction;
+  const startY = nodeBox.y + nodeBox.height / 2;
   const endX = canvasBox.x + canvasBox.width * target.x;
   const endY = canvasBox.y + canvasBox.height * target.y;
 
@@ -78,73 +77,49 @@ async function dragNodeToCanvasPosition(
 
 /**
  * Drag a placed canvas node onto the unplaced-node drawer to unplace it (the
- * drag-based equivalent of `unplaceNodeViaKeyboard`).
+ * drag-based equivalent of `unplaceNodeViaKeyboard`). With everyone placed,
+ * the collapsed drawer joins the navigation only once the drag starts. It
+ * lights up as a place to drop, and takes the drop where it is: carrying the
+ * person over it does not open it.
  */
 async function dragNodeToDrawer(page: Page, label: string): Promise<void> {
   const node = sociogramNode(page, label);
-  const drawer = page.locator('[aria-label="Drawer"]');
-  const drawerTab = drawer.getByRole('button');
+  const segment = page.locator('button[data-zone-id="node-drawer"]');
   const nodeBox = await node.boundingBox();
-  const drawerBox = await drawer.boundingBox();
-  const drawerTabBox = await drawerTab.boundingBox();
-  if (!nodeBox || !drawerBox || !drawerTabBox) {
-    throw new Error(`Could not measure node "${label}" or the drawer tab`);
+  if (!nodeBox) {
+    throw new Error(`Could not measure node "${label}"`);
   }
   const startX = nodeBox.x + nodeBox.width / 2;
   const startY = nodeBox.y + nodeBox.height / 2;
-  const tabX = drawerTabBox.x + drawerTabBox.width / 2;
-  const tabY = drawerTabBox.y + drawerTabBox.height / 2;
-  const outsideTabX = drawerBox.x + 8;
-  const restingTabColor = await drawerTab.evaluate(
-    (element) => getComputedStyle(element).backgroundColor,
-  );
-
-  if (
-    outsideTabX >= drawerTabBox.x &&
-    outsideTabX <= drawerTabBox.x + drawerTabBox.width
-  ) {
-    throw new Error('Could not find space beside the collapsed drawer tab');
-  }
 
   await page.mouse.move(startX, startY);
   await page.mouse.down();
   await page.mouse.move(startX + 8, startY + 8);
 
-  await expect(drawerTab).toHaveAttribute('data-drop-target-valid', 'true');
-  await expect(drawerTab).toHaveAttribute('aria-expanded', 'false');
-  const illuminatedTabColor = await drawerTab.evaluate(
-    (element) => getComputedStyle(element).backgroundColor,
-  );
-  expect(illuminatedTabColor).not.toBe(restingTabColor);
+  await expect(segment).toHaveAttribute('data-drop-target-valid', 'true');
+  await expect(segment).toHaveAttribute('aria-expanded', 'false');
+  // At rest the segment has the drawer's surface colour.
+  const [restingColor, illuminatedColor] = await segment.evaluate((element) => {
+    const probe = document.createElement('span');
+    probe.style.backgroundColor = 'var(--surface)';
+    element.append(probe);
+    const surface = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return [surface, getComputedStyle(element).backgroundColor];
+  });
+  expect(illuminatedColor).not.toBe(restingColor);
 
-  // The collapsed wrapper is wider than its visible tab. Moving along that
-  // otherwise invisible strip must leave the drawer closed.
-  await page.mouse.move(outsideTabX, tabY, { steps: 10 });
-  await expect(drawerTab).toHaveAttribute('aria-expanded', 'false');
-
-  await page.mouse.move(tabX, tabY, { steps: 5 });
-  await expect(drawerTab).toHaveAttribute('aria-expanded', 'true');
-  await expect
-    .poll(async () => {
-      const expandedDrawerBox = await drawer.boundingBox();
-      const currentTabBox = await drawerTab.boundingBox();
-      if (!expandedDrawerBox || !currentTabBox) return 0;
-      return expandedDrawerBox.height - currentTabBox.height;
-    })
-    .toBeGreaterThan(48);
-
-  const dropHint = page.getByText('Drop here to remove');
-  await expect(dropHint).toBeVisible();
-  const dropHintBox = await dropHint.boundingBox();
-  if (!dropHintBox) {
-    throw new Error('Could not measure the expanded drawer drop area');
+  const segmentBox = await segment.boundingBox();
+  if (!segmentBox) {
+    throw new Error('Could not measure the drawer in the navigation');
   }
   await page.mouse.move(
-    dropHintBox.x + dropHintBox.width / 2,
-    dropHintBox.y + dropHintBox.height / 2,
-    { steps: 5 },
+    segmentBox.x + segmentBox.width / 2,
+    segmentBox.y + segmentBox.height / 2,
+    { steps: 10 },
   );
-  await expect(drawerTab).toHaveAttribute('aria-expanded', 'true');
+  await expect(segment).toHaveAttribute('data-drop-target-over', 'true');
+  await expect(segment).toHaveAttribute('aria-expanded', 'false');
   await page.mouse.up();
 }
 
@@ -465,9 +440,12 @@ function buildManualDragPlaceAndReposition(): ScenarioDefinition {
 
       await dragNodeToCanvasPosition(page, 'Bea', { x: 0.7, y: 0.3 });
 
+      // With everyone placed, the drawer is only a count for screen readers
+      // until a placed person is dragged.
       await expect(
-        page.getByRole('button', { name: /^0 unplaced\b/ }),
-      ).toBeVisible();
+        page.getByText('0 unplaced', { exact: true }),
+      ).toBeAttached();
+      await expect(page.locator('[data-zone-id="node-drawer"]')).toHaveCount(0);
       let state = await protocol.getNetworkState(interview.interviewId);
       const bea = asPoint(nodeAttribute(state, nameVarId, 'Bea', layoutVarId));
       expect(bea).not.toBeNull();
@@ -477,26 +455,21 @@ function buildManualDragPlaceAndReposition(): ScenarioDefinition {
       // Dragging an already-placed node repositions it.
       const canvas = page.locator('[data-zone-id="sociogram-canvas"]');
       const ashNode = sociogramNode(page, 'Ash');
-      const drawer = page.getByLabel('Drawer', { exact: true });
-      const drawerTab = drawer.getByRole('button');
+      const bottomRow = page.getByRole('navigation', {
+        name: 'Interview navigation',
+      });
       const canvasBox = await canvas.boundingBox();
-      const drawerBox = await drawer.boundingBox();
-      const drawerTabBox = await drawerTab.boundingBox();
-      if (!canvasBox || !drawerBox || !drawerTabBox) {
-        throw new Error('Could not measure the canvas or collapsed drawer');
+      const bottomRowBox = await bottomRow.boundingBox();
+      if (!canvasBox || !bottomRowBox) {
+        throw new Error('Could not measure the canvas or the bottom row');
       }
 
-      const drawerGapWidth = drawerTabBox.x - drawerBox.x;
-      if (drawerGapWidth <= 0) {
-        throw new Error(
-          'Collapsed drawer has no transparent area beside its tab',
-        );
-      }
-
+      // The bottom row of controls floats over the canvas. Its empty centre
+      // must not keep the participant from reaching a person placed there.
       const coveredTarget = {
-        x: (drawerBox.x + drawerGapWidth / 2 - canvasBox.x) / canvasBox.width,
+        x: 0.5,
         y:
-          (drawerTabBox.y + drawerTabBox.height / 2 - canvasBox.y) /
+          (bottomRowBox.y + bottomRowBox.height / 2 - canvasBox.y) /
           canvasBox.height,
       };
       await dragNodeToCanvasPosition(page, 'Ash', coveredTarget);
@@ -514,34 +487,18 @@ function buildManualDragPlaceAndReposition(): ScenarioDefinition {
         .toBe(true);
 
       const ashBox = await ashNode.boundingBox();
-      const updatedDrawerBox = await drawer.boundingBox();
-      const updatedDrawerTabBox = await drawerTab.boundingBox();
-      if (!ashBox || !updatedDrawerBox || !updatedDrawerTabBox) {
-        throw new Error(
-          'Could not measure the bottom node or collapsed drawer',
-        );
+      if (!ashBox) {
+        throw new Error('Could not measure the bottom node');
       }
-
-      const overlapTop = Math.max(ashBox.y, updatedDrawerBox.y);
-      const overlapBottom = Math.min(
-        ashBox.y + ashBox.height,
-        updatedDrawerBox.y + updatedDrawerBox.height,
-      );
       const coveredNodePoint = {
         x: ashBox.x + ashBox.width / 2,
-        y: overlapTop + (overlapBottom - overlapTop) / 2,
+        y: ashBox.y + ashBox.height / 2,
       };
       if (
-        overlapBottom <= overlapTop ||
-        coveredNodePoint.x < updatedDrawerBox.x ||
-        coveredNodePoint.x > updatedDrawerBox.x + updatedDrawerBox.width ||
-        (coveredNodePoint.x >= updatedDrawerTabBox.x &&
-          coveredNodePoint.x <=
-            updatedDrawerTabBox.x + updatedDrawerTabBox.width)
+        coveredNodePoint.y < bottomRowBox.y ||
+        coveredNodePoint.y > bottomRowBox.y + bottomRowBox.height
       ) {
-        throw new Error(
-          'Bottom node did not overlap the drawer outside its tab',
-        );
+        throw new Error('Bottom node is not in the bottom row of controls');
       }
 
       const hitNodeLabel = await page.evaluate(({ x, y }) => {
@@ -550,14 +507,7 @@ function buildManualDragPlaceAndReposition(): ScenarioDefinition {
       }, coveredNodePoint);
       expect(hitNodeLabel).toMatch(/^Ash/);
 
-      const coveredStartYFraction =
-        (coveredNodePoint.y - ashBox.y) / ashBox.height;
-      await dragNodeToCanvasPosition(
-        page,
-        'Ash',
-        { x: 0.4, y: 0.6 },
-        coveredStartYFraction,
-      );
+      await dragNodeToCanvasPosition(page, 'Ash', { x: 0.4, y: 0.6 });
 
       await expect
         .poll(async () => {
@@ -1369,8 +1319,9 @@ function buildUnplacedNodesEnabledInEveryTask(): ScenarioDefinition {
       // A person in the drawer can be placed in a connect task.
       await dragNodeToCanvasPosition(page, 'Bea', { x: 0.7, y: 0.3 });
       await expect(
-        page.getByRole('button', { name: /^0 unplaced\b/ }),
-      ).toBeVisible();
+        page.getByText('0 unplaced', { exact: true }),
+      ).toBeAttached();
+      await expect(page.locator('[data-zone-id="node-drawer"]')).toHaveCount(0);
       const state = await protocol.getNetworkState(interview.interviewId);
       const placed = asPoint(
         nodeAttribute(state, nameVarId, 'Bea', layoutVarId),
@@ -1423,34 +1374,43 @@ function buildMultiPromptNavigationAndCollapse(): ScenarioDefinition {
       return synth;
     },
     run: async ({ page, interview }) => {
-      const toggle = page.getByTestId('prompts-toggle');
+      // Open, the card's toggle minimises it; minimised, the card is replaced
+      // by a button that restores it, so each is a different element.
+      const hide = page.getByRole('button', { name: 'Hide instructions' });
+      const show = page.getByRole('button', { name: 'Show instructions' });
       // Two prompts => two navigation pips (Pips is the only data-active user).
       await expect(page.locator('[data-active]')).toHaveCount(2);
 
-      const controlsId = await toggle.getAttribute('aria-controls');
+      await expect(hide).toHaveAttribute('data-testid', 'prompts-toggle');
+      await expect(hide).toHaveAttribute('aria-expanded', 'true');
+      const controlsId = await hide.getAttribute('aria-controls');
       expect(controlsId).toBeTruthy();
       const region = page.locator(`[id="${controlsId}"]`);
+      await expect(region).toBeVisible();
 
-      // Collapse.
-      await toggle.click();
-      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      await expect
-        .poll(() => region.evaluate((el) => el.getBoundingClientRect().height))
-        .toBe(0);
+      // Minimise: the prompt leaves the page and the restore button takes its
+      // place, controlling the same region.
+      await hide.click();
+      await expect(show).toHaveAttribute('data-testid', 'prompts-toggle');
+      await expect(show).toHaveAttribute('aria-expanded', 'false');
+      await expect(show).toHaveAttribute('aria-controls', controlsId!);
+      await expect(region).toHaveCount(0);
 
-      // Expand.
-      await toggle.click();
-      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      await expect
-        .poll(() => region.evaluate((el) => el.getBoundingClientRect().height))
-        .toBeGreaterThan(0);
+      // Restore.
+      await show.click();
+      await expect(region).toBeVisible();
+      await expect(hide).toHaveAttribute('aria-expanded', 'true');
+      await expect(show).toHaveCount(0);
 
-      // Advance the prompt (same stage — plain click, not interview.next()).
+      // Minimised again, advancing the prompt (same stage — plain click, not
+      // interview.next()) restores the card, so the new prompt is seen.
+      await hide.click();
+      await expect(region).toHaveCount(0);
       const stepBefore = new URL(page.url()).searchParams.get('step');
       await interview.nextButton.click();
       await expect(page.getByText('Now mark close friends.')).toBeVisible();
-      // Toggle auto-reopens when the prompt changes (CollapsablePrompts).
-      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(hide).toHaveAttribute('aria-expanded', 'true');
+      await expect(show).toHaveCount(0);
       const stepAfter = new URL(page.url()).searchParams.get('step');
       expect(stepAfter).toBe(stepBefore);
     },
@@ -1493,11 +1453,11 @@ function buildSortOrderDrawer(): ScenarioDefinition {
     run: async ({ page, interview }) => {
       const drawerLabels = () =>
         page
-          .locator('[data-zone-id="node-drawer"] button[aria-label]')
+          .locator(
+            '[data-zone-id="node-drawer"] button[aria-label]:not([aria-expanded])',
+          )
           .evaluateAll((buttons) =>
-            buttons
-              .map((b) => b.getAttribute('aria-label') ?? '')
-              .filter((l) => l !== 'Expand drawer' && l !== 'Collapse drawer'),
+            buttons.map((b) => b.getAttribute('aria-label') ?? ''),
           );
 
       await expect
@@ -1576,10 +1536,12 @@ function buildSubjectFiltersToNodeType(): ScenarioDefinition {
         .poll(canvasLabels)
         .toEqual(['Ash', 'Bea', 'Cafe', 'Cy', 'Park']);
       // Every person and venue is placed, and the unplaced group is not
-      // the stage's, so the drawer is empty.
+      // the stage's, so the drawer is only a count of "0 unplaced" for
+      // screen readers.
       await expect(
-        page.getByRole('button', { name: /^0 unplaced\b/ }),
-      ).toBeVisible();
+        page.getByText('0 unplaced', { exact: true }),
+      ).toBeAttached();
+      await expect(page.locator('[data-zone-id="node-drawer"]')).toHaveCount(0);
 
       // All 7 nodes are retained in the network; filtering is display-only.
       const state = await protocol.getNetworkState(interview.interviewId);
@@ -1929,11 +1891,11 @@ function buildSortByNodeType(): ScenarioDefinition {
     run: async ({ page, interview }) => {
       const drawerLabels = () =>
         page
-          .locator('[data-zone-id="node-drawer"] button[aria-label]')
+          .locator(
+            '[data-zone-id="node-drawer"] button[aria-label]:not([aria-expanded])',
+          )
           .evaluateAll((buttons) =>
-            buttons
-              .map((b) => b.getAttribute('aria-label') ?? '')
-              .filter((l) => l !== 'Expand drawer' && l !== 'Collapse drawer'),
+            buttons.map((b) => b.getAttribute('aria-label') ?? ''),
           );
 
       await expect

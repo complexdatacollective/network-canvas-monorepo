@@ -41,10 +41,6 @@ const NODE_R = 24;
 const DRAWER: DrawerStyle = {
   width: 280,
   gap: 52,
-  handle: 22,
-  handleWidth: 80,
-  overhang: 12,
-  rx: 14,
   drop: 2,
 };
 

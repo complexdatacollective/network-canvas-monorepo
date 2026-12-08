@@ -40,16 +40,16 @@ const TEXT = {
 /** The chooser's raised surface, centered beside the rail. */
 const SURFACE = {
   x: STAGE_CENTER_X - 190,
-  y: STAGE.y + 18,
+  y: STAGE.y + 8,
   width: 380,
-  height: 292,
+  height: 252,
 } as const;
 const OPTION = {
   x: SURFACE.x + 30,
-  y: SURFACE.y + 80,
+  y: SURFACE.y + 70,
   width: 320,
-  height: 40,
-  step: 50,
+  height: 38,
+  step: 44,
 } as const;
 const optionCenter = (i: number): Point => [
   OPTION.x + OPTION.width / 2,

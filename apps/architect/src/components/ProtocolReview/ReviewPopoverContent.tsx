@@ -45,6 +45,7 @@ import { isFixedAt, type ReviewPlace } from '~/protocolReview/reviewPlace';
 import { getProtocol } from '~/selectors/protocol';
 
 import { formatOwnModelFailure } from './ownModelText';
+import ReviewComment from './ReviewComment';
 import { GuardedButton, ProtocolPlaceLink } from './reviewControls';
 import ReviewProblemView from './ReviewProblemView';
 import {
@@ -517,6 +518,8 @@ const ReviewPopoverContent = ({
   // The problem last shown, whose row takes focus when the list comes back.
   const returnTo = useRef<string | null>(null);
   const [dismissRefused, setDismissRefused] = useState(false);
+  // What is being typed, while the box for written feedback is open.
+  const [commentDraft, setCommentDraft] = useState<string | null>(null);
 
   const openFinding = (findingId: string) => {
     setView({ kind: 'problem', findingId });
@@ -890,6 +893,13 @@ const ReviewPopoverContent = ({
         </div>
       )}
       {body}
+      {summary && !running && (
+        <ReviewComment
+          draft={commentDraft}
+          onDraftChange={setCommentDraft}
+          announce={announce}
+        />
+      )}
       <div className="border-outline flex flex-col gap-3 border-t px-6 py-4">
         {running ? (
           <>

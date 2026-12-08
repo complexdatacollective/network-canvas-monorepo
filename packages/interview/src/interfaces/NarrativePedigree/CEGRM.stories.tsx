@@ -503,7 +503,7 @@ export const FamilyHealthNarrative: Story = {
     );
     await expect(
       canvas.getByTestId('narrative-pedigree-condition'),
-    ).toHaveTextContent('Reported cancer history');
+    ).toHaveAccessibleName('Reported cancer history');
     await expect(
       await canvas.findByRole('button', { name: 'Focus on You' }),
     ).toBeVisible();
@@ -542,7 +542,7 @@ export const HereditaryCancerRisk: Story = {
     );
     await expect(
       canvas.getByTestId('narrative-pedigree-condition'),
-    ).toHaveTextContent('Hereditary breast/ovarian cancer');
+    ).toHaveAccessibleName('Hereditary breast/ovarian cancer');
     await userEvent.click(
       await canvas.findByRole('button', { name: 'Focus on You' }),
     );

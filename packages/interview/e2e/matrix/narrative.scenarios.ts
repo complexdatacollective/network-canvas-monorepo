@@ -102,7 +102,7 @@ const layoutNodeInclusion: ScenarioDefinition = {
     expect(await narrative.getNodeLeftPercent('Bob')).toBeCloseTo(50, 0);
     expect(await narrative.getNodeLeftPercent('Cara')).toBeCloseTo(75, 0);
 
-    await expect(narrative.getPresetLabelButton('Social View')).toBeVisible();
+    await expect(narrative.getPresetName('Social View')).toBeVisible();
 
     // Empty preset (no edges/group/highlight): no accordion sections render.
     await expect(narrative.getAccordionTrigger('Attributes')).toHaveCount(0);
@@ -218,7 +218,7 @@ const multiplePresetsSwitchResets: ScenarioDefinition = {
     // Preset 0 (View A): first preset, so Previous is disabled. It carries edges
     // and two highlight attributes, so Links + Attributes sections render (but
     // not Groups). The first highlight radio is checked by default.
-    await expect(narrative.getPresetLabelButton('View A')).toBeVisible();
+    await expect(narrative.getPresetName('View A')).toBeVisible();
     expect(await narrative.isPreviousPresetDisabled()).toBe(true);
     await expect(section(LINKS_HEADING)).toBeVisible();
     await expect(section(ATTRIBUTES_HEADING)).toBeVisible();
@@ -237,8 +237,8 @@ const multiplePresetsSwitchResets: ScenarioDefinition = {
     // Preset 1 (View B): layout B repositions the nodes; only the
     // Groups section renders.
     await narrative.goToNextPreset();
-    await expect(narrative.getPresetLabelButton('View B')).toBeVisible();
-    await expect(narrative.getPresetLabelButton('View A')).toHaveCount(0);
+    await expect(narrative.getPresetName('View B')).toBeVisible();
+    await expect(narrative.getPresetName('View A')).toHaveCount(0);
     expect(await narrative.getNodeLeftPercent('Ada')).toBeCloseTo(70, 0);
     expect(await narrative.getNodeTopPercent('Ada')).toBeCloseTo(30, 0);
     await expect(section(GROUPS_HEADING)).toBeVisible();
@@ -247,7 +247,7 @@ const multiplePresetsSwitchResets: ScenarioDefinition = {
 
     // Preset 2 (View C): last preset, so Next is disabled.
     await narrative.goToNextPreset();
-    await expect(narrative.getPresetLabelButton('View C')).toBeVisible();
+    await expect(narrative.getPresetName('View C')).toBeVisible();
     expect(await narrative.isNextPresetDisabled()).toBe(true);
 
     // Back to preset 0: the change resets the toggles, so Links/Attributes
@@ -255,7 +255,7 @@ const multiplePresetsSwitchResets: ScenarioDefinition = {
     // (not the previously-selected 'Trusted').
     await narrative.goToPreviousPreset();
     await narrative.goToPreviousPreset();
-    await expect(narrative.getPresetLabelButton('View A')).toBeVisible();
+    await expect(narrative.getPresetName('View A')).toBeVisible();
     expect(await narrative.isPreviousPresetDisabled()).toBe(true);
     await expect(section(LINKS_HEADING)).toBeVisible();
     await expect(narrative.getHighlightRadio('CloseFriend')).toBeChecked();
@@ -904,19 +904,19 @@ const presetFilterDisplayScoping: ScenarioDefinition = {
 
     // The first preset shows only the people its own filter leaves, and only
     // the ties between them.
-    await expect(narrative.getPresetLabelButton('Active')).toBeVisible();
+    await expect(narrative.getPresetName('Active')).toBeVisible();
     await shown(['Node0', 'Node2', 'Node4']);
     await expect(narrative.getEdgeLines()).toHaveCount(1);
 
     // The second preset filters the same network differently.
     await narrative.goToNextPreset();
-    await expect(narrative.getPresetLabelButton('Inactive')).toBeVisible();
+    await expect(narrative.getPresetName('Inactive')).toBeVisible();
     await shown(['Node1', 'Node3']);
     await expect(narrative.getEdgeLines()).toHaveCount(1);
 
     // A preset with no filter shows the whole network.
     await narrative.goToNextPreset();
-    await expect(narrative.getPresetLabelButton('Everyone')).toBeVisible();
+    await expect(narrative.getPresetName('Everyone')).toBeVisible();
     await shown(['Node0', 'Node1', 'Node2', 'Node3', 'Node4']);
     await expect(narrative.getEdgeLines()).toHaveCount(3);
 

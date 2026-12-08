@@ -28,6 +28,7 @@ import Node from '@codaco/fresco-ui/Node';
 import { ResizableFlexPanel } from '@codaco/fresco-ui/ResizableFlexPanel';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 import { resolveNodeShapeReference } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -52,6 +53,7 @@ import {
   writeSucceeded,
 } from '../../forms/writeSubmissionResult';
 import { useCustomShapeSvgs } from '../../hooks/useCustomShapeSvgs';
+import useMediaQuery from '../../hooks/useMediaQuery';
 import useNodeLimits from '../../hooks/useNodeLimits';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import { useStageSubjectName } from '../../hooks/useStageSubjectName';
@@ -158,6 +160,7 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   const { showToast } = useInterviewToast();
 
   const interfaceRef = useRef(null);
+  const isPortrait = useMediaQuery('(max-aspect-ratio: 3/4)');
 
   const dispatch = useAppDispatch();
   const { currentStep } = useCurrentStep();
@@ -496,14 +499,22 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   );
 
   return (
-    <div className="interface" ref={interfaceRef}>
+    <div
+      className="interface portrait:pt-(--interview-top-row)"
+      ref={interfaceRef}
+    >
       <Prompts />
       <ResizableFlexPanel
-        storageKey="name-generator-roster-panels"
+        storageKey={
+          isPortrait
+            ? 'name-generator-roster-panels-vertical'
+            : 'name-generator-roster-panels'
+        }
         defaultBasis={50}
-        minSizePx={SOURCE_PANEL_MIN_WIDTH}
+        minSizePx={isPortrait ? undefined : SOURCE_PANEL_MIN_WIDTH}
         className="min-h-0 w-full flex-1 basis-full"
         aria-label="Resize panel and node list areas"
+        orientation={isPortrait ? 'vertical' : 'horizontal'}
       >
         <Panel title={panelTitle} panelNumber={0} noCollapse>
           {/*
@@ -524,7 +535,11 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
                 items={filteredItems}
                 keyExtractor={keyExtractor}
                 textValueExtractor={itemLabel}
-                viewportClassName="px-2"
+                // In landscape the panel runs to the bottom of the screen, so its last card scrolls clear of the bottom row.
+                viewportClassName={cx(
+                  'px-2',
+                  !isPortrait && 'pb-(--interview-bottom-row-full)',
+                )}
                 layout={layout}
                 renderItem={renderItem}
                 filterKeys={filterKeys}
@@ -593,6 +608,7 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
         <NodeList
           id="node-list"
           className="flex flex-1 rounded"
+          viewportClassName="pb-(--interview-bottom-row-full)"
           dragSource={{ type: ADDED_NODE }}
           dropTarget={{
             accepts: [ROSTER_NODE],

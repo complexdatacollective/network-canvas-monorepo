@@ -56,9 +56,12 @@ export class DyadCensusFixture {
     await this.noOption.click();
   }
 
-  /** The two node buttons for the pair currently on screen, in DOM order. */
+  /**
+   * The two node buttons for the pair currently on screen, in DOM order: the
+   * header joined to the card that contains the answers.
+   */
   pairNodes(): Locator {
-    return this.page.locator('.w-md').getByRole('button');
+    return this.page.locator('[data-slide-header]').getByRole('button');
   }
 
   async getPairLabels(): Promise<[string, string]> {

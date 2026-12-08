@@ -740,6 +740,26 @@ export const networkComposerScenarios: InterfaceScenarios = {
             );
           })
           .toBe(true);
+        // It sits above the floating navigation, so that none of its options
+        // are covered.
+        await expect
+          .poll(async () => {
+            const navigationBox = await page
+              .getByRole('toolbar', { name: 'Interview controls' })
+              .boundingBox();
+            // The scrolling area, whose options can be seen, rather than all
+            // of the options inside it.
+            const optionsBox = await page
+              .getByLabel('Group membership options', { exact: true })
+              .boundingBox();
+            if (navigationBox === null || optionsBox === null) {
+              throw new Error(
+                'Navigation or group membership selector is not visible',
+              );
+            }
+            return navigationBox.y - (optionsBox.y + optionsBox.height) >= 0;
+          })
+          .toBe(true);
         await page.setViewportSize(matrixViewport);
 
         await composer.getSelectionBarButton('Work').click();

@@ -159,11 +159,8 @@ describe('PresetSwitcher without a legend', () => {
     );
 
     expect(screen.getByText('Friends')).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Friends' })).not.toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
+    expect(screen.queryByRole('button', { name: 'Attributes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Links' })).toBeNull();
   });
 });
 

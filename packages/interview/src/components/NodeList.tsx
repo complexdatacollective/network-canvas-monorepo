@@ -78,6 +78,7 @@ const NodeList = memo(
     emptyState = null,
     'aria-label': ariaLabel,
     'renderItem': renderItemOverride,
+    viewportClassName,
     // All other Collection props passed through
     ...collectionProps
   }: NodeListProps) => {
@@ -310,7 +311,7 @@ const NodeList = memo(
                 : undefined)
             }
             emptyState={emptyState}
-            viewportClassName="p-4"
+            viewportClassName={cx('p-4', viewportClassName)}
           >
             {(CollectionElements) => CollectionElements}
           </Collection>

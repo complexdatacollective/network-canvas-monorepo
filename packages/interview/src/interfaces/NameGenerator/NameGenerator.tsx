@@ -1,7 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { ResizableFlexPanel } from '@codaco/fresco-ui/ResizableFlexPanel';
@@ -18,6 +17,7 @@ import NodeBin from '../../components/NodeBin';
 import NodeList from '../../components/NodeList';
 import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
+import { StageChrome } from '../../components/StageChrome';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import {
   writeFailureMessage,
@@ -26,7 +26,6 @@ import {
 } from '../../forms/writeSubmissionResult';
 import useMediaQuery from '../../hooks/useMediaQuery';
 import useNodeLimits from '../../hooks/useNodeLimits';
-import usePortalTarget from '../../hooks/usePortalTarget';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import { useStageWording } from '../../localization/useStageWording';
 import { getCodebookVariablesForSubjectType } from '../../selectors/protocol';
@@ -75,8 +74,6 @@ const NameGenerator = (props: NameGeneratorProps) => {
   if (type === 'NameGenerator') {
     form = stage.form;
   }
-
-  const interfaceRef = useRef<HTMLDivElement>(null);
 
   const { isLastPrompt, promptIndex } = usePrompts();
   const { requirePassphrase, unlocked } = usePassphrase();
@@ -288,7 +285,6 @@ const NameGenerator = (props: NameGeneratorProps) => {
   // toggle role — for something that does nothing.
   const onNodeTapped = form ? handleSelectNode : undefined;
 
-  const stageElement = usePortalTarget('stage', interfaceRef);
   const isSmallScreen = useMediaQuery('(max-aspect-ratio: 3/4)');
   const isWideScreen = useMediaQuery('(min-aspect-ratio: 3/2)');
 
@@ -304,7 +300,7 @@ const NameGenerator = (props: NameGeneratorProps) => {
 
   return (
     <>
-      <div className="interface" ref={interfaceRef}>
+      <div className="interface pb-0 portrait:pt-(--interview-top-row)">
         <Prompts />
         {panels ? (
           <ResizableFlexPanel
@@ -320,6 +316,8 @@ const NameGenerator = (props: NameGeneratorProps) => {
             aria-label="Resize panel and node list areas"
             orientation={isSmallScreen ? 'vertical' : 'horizontal'}
           >
+            {/* The bottom start corner is empty, so the panels run to the
+                bottom of the screen. */}
             <NodePanels
               disableAddNew={maxNodesReached || encryptionLocked}
               onOpenChange={setIsPanelsOpen}
@@ -333,6 +331,7 @@ const NameGenerator = (props: NameGeneratorProps) => {
               onItemClick={onNodeTapped}
               animationKey={promptIndex}
               className="flex flex-1 rounded"
+              viewportClassName="pb-(--interview-bottom-row-full)"
               testId="node-list"
             />
           </ResizableFlexPanel>
@@ -346,6 +345,7 @@ const NameGenerator = (props: NameGeneratorProps) => {
               onItemClick={onNodeTapped}
               animationKey={promptIndex}
               className="flex flex-1 rounded"
+              viewportClassName="pb-(--interview-bottom-row-full)"
               testId="node-list"
             />
           </div>
@@ -367,18 +367,17 @@ const NameGenerator = (props: NameGeneratorProps) => {
           />
         )}
       </div>
-      {stageElement &&
-        createPortal(
-          <NodeBin
-            accepts={[PROMPT_LIST_NODE]}
-            onDrop={(nodes) => {
-              for (const node of nodes) {
-                deleteNode(node[entityPrimaryKeyProperty]);
-              }
-            }}
-          />,
-          stageElement,
-        )}
+      <StageChrome zone="bottomCentre">
+        <NodeBin
+          key="node-bin"
+          accepts={[PROMPT_LIST_NODE]}
+          onDrop={(nodes) => {
+            for (const node of nodes) {
+              deleteNode(node[entityPrimaryKeyProperty]);
+            }
+          }}
+        />
+      </StageChrome>
     </>
   );
 };

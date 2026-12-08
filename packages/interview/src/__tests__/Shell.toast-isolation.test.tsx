@@ -246,7 +246,6 @@ function ScopedToast({
       toastManager={manager}
       forwardButtonRef={forwardButtonRef}
       backButtonRef={backButtonRef}
-      orientation="horizontal"
     >
       <Toast.Provider toastManager={manager}>
         <StandaloneToast />

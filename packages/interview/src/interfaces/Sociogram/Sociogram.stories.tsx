@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
-import { expect, userEvent, waitFor } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SuperJSON } from 'superjson';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
@@ -105,6 +105,31 @@ const buildWithUnplacedNodes = () => {
 
 export const WithUnplacedNodes: Story = {
   render: () => <SociogramStoryWrapper buildFn={buildWithUnplacedNodes} />,
+};
+
+const buildWithOneUnplacedNode = () => {
+  const { si, layoutVar } = createSociogramInterview(3);
+  si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
+  const stage = si.addStage('Sociogram', {
+    layout: layoutVar.id,
+    initialNodes: { count: 4 },
+  });
+  stage.addPrompt();
+  si.unsetNodeAttribute(3, layoutVar.id);
+  si.addInformationStage({
+    title: 'Complete',
+    text: 'After the main stage.',
+  });
+  return si;
+};
+
+/**
+ * Placing the last person closes the drawer into its button, which then
+ * leaves the screen. Dragging a placed person back towards the bottom of the
+ * screen brings the button back, and it opens as the person reaches it.
+ */
+export const WithOneUnplacedNode: Story = {
+  render: () => <SociogramStoryWrapper buildFn={buildWithOneUnplacedNode} />,
 };
 
 const buildConcentricCircles = () => {
@@ -579,39 +604,31 @@ const buildAllPlaced = () => {
   return si;
 };
 
-// With every node placed the drawer is empty, but it stays available: it can
-// be expanded to reveal the drop area, and a focused canvas node can be
-// returned to it with Delete/Backspace.
+// With every node placed the drawer is empty, so it moves off the screen and
+// out of reach. A focused canvas node can still be returned to it with
+// Delete/Backspace, which brings the drawer back.
 export const UnplaceNodes: Story = {
   render: () => <SociogramStoryWrapper buildFn={buildAllPlaced} />,
   play: async ({ canvasElement }) => {
-    const tab = await waitFor(() => {
-      const el = canvasElement.querySelector<HTMLButtonElement>(
-        'button[data-zone-id="node-drawer"], [data-zone-id="node-drawer"] button',
+    const canvas = within(canvasElement);
+    const node = await waitFor(() => {
+      const placed = canvasElement.querySelector<HTMLButtonElement>(
+        '[data-zone-id="sociogram-canvas"] button[aria-label]',
       );
-      expect(el).not.toBeNull();
-      expect(el!.textContent).toContain('0 unplaced');
-      return el!;
+      expect(placed).not.toBeNull();
+      return placed!;
     });
+    // With everyone placed, the drawer is a count for screen readers alone.
+    await expect(canvas.getByText('0 unplaced')).toBeInTheDocument();
+    await expect(
+      canvasElement.querySelector('[data-zone-id="node-drawer"]'),
+    ).toBeNull();
 
-    // The tab is clickable while empty and expands to reveal the drop area
-    expect(tab.disabled).toBe(false);
-    await userEvent.click(tab);
-    await waitFor(() => {
-      expect(tab.getAttribute('aria-expanded')).toBe('true');
-      expect(canvasElement.textContent).toContain('Drop here to remove');
-    });
-
-    // Delete on a focused canvas node unplaces it into the drawer
-    const node = canvasElement.querySelector<HTMLButtonElement>(
-      '[data-zone-id="sociogram-canvas"] button[aria-label]',
-    );
-    expect(node).not.toBeNull();
-    node!.focus();
+    node.focus();
     await userEvent.keyboard('{Delete}');
-    await waitFor(() => {
-      expect(tab.textContent).toContain('1 unplaced');
-    });
+
+    // The person is back in the drawer, which opens in the bottom row.
+    await canvas.findByRole('button', { name: /1 unplaced collapse drawer/i });
   },
 };
 
@@ -736,6 +753,47 @@ export const HighlightTask: Story = {
   },
 };
 
+/**
+ * Collapsed, the drawer is a segment at the start of the navigation cluster.
+ * Open, it replaces that segment with a row of the people waiting, centred in
+ * the bottom row and floating over the canvas.
+ */
+export const DrawerInTheNavigation: Story = {
+  render: () => <SociogramStoryWrapper buildFn={buildWithUnplacedNodes} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const collapse = await canvas.findByRole('button', {
+      name: /3 unplaced collapse drawer/i,
+    });
+    const open = canvasElement.querySelector('div[data-zone-id="node-drawer"]');
+    if (!open) throw new Error('The open drawer is not rendered.');
+    // Centred on the whole screen, as the bottom row's one centred item.
+    await waitFor(() => {
+      const rect = open.getBoundingClientRect();
+      const { clientWidth } = canvasElement.ownerDocument.documentElement;
+      expect(
+        Math.abs(rect.left + rect.width / 2 - clientWidth / 2),
+      ).toBeLessThan(2);
+    });
+
+    await userEvent.click(collapse);
+    const segment = await within(
+      canvas.getByRole('group', { name: 'Screen controls' }),
+    ).findByRole('button', { name: /3 unplaced expand drawer/i });
+    await waitFor(() => expect(segment).toHaveFocus());
+    await expect(
+      canvasElement.querySelector('div[data-zone-id="node-drawer"]'),
+    ).toBeNull();
+
+    await userEvent.click(segment);
+    await waitFor(() =>
+      expect(
+        canvas.getByRole('button', { name: /3 unplaced collapse drawer/i }),
+      ).toHaveFocus(),
+    );
+  },
+};
+
 // In a connect task people can also be positioned, and tapping two people
 // links them.
 export const ConnectTask: Story = {
@@ -777,34 +835,38 @@ export const HighlightTaskWithoutPositioning: Story = {
   },
 };
 
-// The floating prompt panel collapses behind its chevron tab so the prompt
-// text can be moved out of the way of the canvas.
+/**
+ * The prompt card minimises to a large button at the top end, and that
+ * button restores it. Minimised, the prompt is not on the page. Each button
+ * hands focus to the one that replaces it.
+ */
 export const CollapsiblePromptPanel: Story = {
   render: () => <SociogramStoryWrapper buildFn={buildDefault} />,
   play: async ({ canvasElement }) => {
-    const toggle = await waitFor(() => {
-      const el = canvasElement.querySelector<HTMLButtonElement>(
-        '[data-testid="prompts-toggle"]',
-      );
-      expect(el).not.toBeNull();
-      return el!;
+    const canvas = within(canvasElement);
+    const hide = await canvas.findByRole('button', {
+      name: 'Hide instructions',
     });
-    const content = canvasElement.querySelector<HTMLElement>(
-      `[id="${toggle.getAttribute('aria-controls')}"]`,
-    );
-    expect(content).not.toBeNull();
+    await expect(hide).toHaveAttribute('aria-expanded', 'true');
+    const contentId = hide.getAttribute('aria-controls');
+    const content = () =>
+      contentId ? canvasElement.ownerDocument.getElementById(contentId) : null;
+    await expect(content()).not.toBeNull();
 
-    await userEvent.click(toggle);
-    await waitFor(() => {
-      expect(toggle.getAttribute('aria-expanded')).toBe('false');
-      expect(content!.getBoundingClientRect().height).toBe(0);
+    await userEvent.click(hide);
+    const show = await canvas.findByRole('button', {
+      name: 'Show instructions',
     });
+    await expect(show).toHaveAttribute('aria-expanded', 'false');
+    await expect(show).toHaveAttribute('aria-controls', contentId);
+    await waitFor(() => expect(show).toHaveFocus());
+    await waitFor(() => expect(content()).toBeNull());
 
-    await userEvent.click(toggle);
-    await waitFor(() => {
-      expect(toggle.getAttribute('aria-expanded')).toBe('true');
-      expect(content!.getBoundingClientRect().height).toBeGreaterThan(0);
-    });
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(content()).not.toBeNull());
+    const hideAgain = canvas.getByRole('button', { name: 'Hide instructions' });
+    await expect(hideAgain).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(hideAgain).toHaveFocus());
   },
 };
 

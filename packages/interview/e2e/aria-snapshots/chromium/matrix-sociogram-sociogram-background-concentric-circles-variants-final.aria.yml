@@ -1,15 +1,16 @@
 - main:
   - application "Placement area":
     - button "Nikita Crist"
-  - button "0 unplaced Expand drawer"
-  - text: Drop here to remove
-  - button "Hide instructions" [expanded]
+  - text: 0 unplaced
   - status:
     - heading "Place people in the circles based on how close you are to them." [level=4]
-  - navigation:
-    - button "Text size"
-    - progressbar "Progress indicator": x
-    - button "Previous Step"
-    - button "Next Step"
+  - button "Hide instructions" [expanded]
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step"
+        - button "Next Step"
     - status
   - region "Interview notifications"
