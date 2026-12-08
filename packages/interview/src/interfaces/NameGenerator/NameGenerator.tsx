@@ -298,7 +298,7 @@ const NameGenerator = (props: NameGeneratorProps) => {
 
   return (
     <>
-      <div className="interface pb-0">
+      <div className="interface pb-0 portrait:pt-(--interview-top-row)">
         <Prompts />
         {panels ? (
           <ResizableFlexPanel

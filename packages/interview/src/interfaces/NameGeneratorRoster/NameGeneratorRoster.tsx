@@ -498,7 +498,10 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   );
 
   return (
-    <div className="interface" ref={interfaceRef}>
+    <div
+      className="interface portrait:pt-(--interview-top-row)"
+      ref={interfaceRef}
+    >
       <Prompts />
       <ResizableFlexPanel
         storageKey={

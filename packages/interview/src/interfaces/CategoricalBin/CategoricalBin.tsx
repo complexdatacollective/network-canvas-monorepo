@@ -601,7 +601,7 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
       data-testid="categorical-bin-interface"
       // The bins end above the whole bottom row, so they move up out of the
       // open drawer's way rather than going under it.
-      className="interface overflow-hidden pb-(--interview-bottom-row-full) transition-[padding-bottom] duration-300 ease-out motion-reduce:transition-none"
+      className="interface overflow-hidden pb-(--interview-bottom-row-full) transition-[padding-bottom] duration-300 ease-out motion-reduce:transition-none portrait:pt-(--interview-top-row)"
     >
       <BinPrompts focalNode={focalNode} />
       <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-2">
