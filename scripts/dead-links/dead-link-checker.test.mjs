@@ -278,7 +278,10 @@ test('a WAF refusal is reported unverified, never dead and never live', async ()
       assert.equal(refusal.kind, 'refused');
       assert.equal(refusal.status, status);
       // The redirect must not be reported as the destination reached.
-      assert.match(refusal.finalUrl, /\/(interstitial|blocked|captcha|not-acceptable)$/);
+      assert.match(
+        refusal.finalUrl,
+        /\/(interstitial|blocked|captcha|not-acceptable)$/,
+      );
     }
 
     assert.equal(partial.code, 1, 'the unlisted refusal fails the run');
