@@ -4,7 +4,7 @@ navOrder: 2
 wip: false
 toc: true
 date: 7th October 2026
-translatedFrom: 3498453ba7193689122cf76ecd00e1a037fb5f16
+translatedFrom: 891e6b3cbda5af9e7bdcf1d7dba1db11bc6f1cf4
 ---
 
 <SummaryCard duration="30 minutos">
@@ -121,7 +121,7 @@ En **Configuración** puedes gestionar las preferencias de la aplicación, contr
 
 **Idioma** contiene el selector **Idioma de la aplicación**, que establece el idioma de las pantallas de Interviewer en este dispositivo. Elige un idioma, o **Automático** para seguir las preferencias de idioma de tu navegador; esa opción también indica el idioma que se aplica en ese momento, por ejemplo _Automático (español)_. Consulta más abajo [Idioma de la aplicación](#interface-language).
 
-En **Entrevista**, **Permitir la navegación entre etapas** está activado por defecto. Mientras está activado, al tocar el botón de lista situado entre las flechas de retroceso y de avance durante una entrevista se abre un menú de etapas desde el que puedes saltar directamente a cualquier etapa. Cuando está desactivado, el botón de lista no se muestra; las flechas de retroceso y de avance siguen retrocediendo o avanzando una pantalla cada vez, lo que, en una etapa con varias preguntas, significa una pregunta y no una etapa entera. Saltar entre etapas resulta útil al realizar un estudio piloto de un protocolo, pero normalmente se desactiva en las entrevistas reales.
+En **Entrevista**, la opción **Permitir la navegación entre etapas** está activada por defecto. Mientras está activada, al tocar el botón de lista situado entre las flechas de retroceso y de avance durante una entrevista, se abre un menú de etapas desde el que puedes saltar directamente a cualquier etapa. Cuando está desactivada, el botón de lista no se muestra; las flechas de retroceso y de avance siguen retrocediendo o avanzando una pantalla cada vez, lo que, en una etapa con varias preguntas, significa una pregunta y no una etapa entera. Saltar entre etapas resulta útil al hacer una prueba piloto de un protocolo, pero normalmente esta opción se desactiva en las entrevistas reales.
 
 **Reproducir sonidos durante las entrevistas** está desactivado por defecto. Si está activado, se reproduce un sonido breve cuando la persona participante modifica su red (añade, elimina, conecta o resalta nodos, o clasifica nodos en categorías), elige una respuesta en un formulario (selecciona una opción, marca o desmarca una casilla, o activa o desactiva un interruptor), o intenta enviar un formulario con errores. Cuando la persona participante arrastra un nodo, se reproduce un sonido al empezar a arrastrarlo y otro al soltarlo en un lugar que lo acepte. Este segundo sonido depende de dónde se suelte el nodo: por ejemplo, soltar un nodo en la papelera no suena igual que soltarlo en un contenedor para clasificarlo. También se reproduce un sonido cuando la entrevista avanza a la pantalla siguiente o retrocede a la anterior, y cuando termina la entrevista. Mientras la persona participante conecta dos nodos en un sociograma, se repite un sonido hasta que esa persona elige el segundo nodo. Los sonidos se reproducen al volumen configurado en el dispositivo, así que un dispositivo silenciado no reproduce ninguno. Los navegadores no permiten que una página reproduzca sonido hasta que se haya interactuado con ella, así que no se reproduce ningún sonido hasta la primera vez que la persona participante toca la pantalla, hace clic o pulsa una tecla. Los sonidos se instalan en el dispositivo junto con Interviewer, así que también se reproducen sin conexión, aunque actives esta opción por primera vez mientras el dispositivo está sin conexión.
 
@@ -435,16 +435,16 @@ Interviewer mantiene los controles de la entrevista deliberadamente al mínimo. 
 
 - En la esquina superior izquierda (o derecha, en un idioma que se escribe de derecha a izquierda):
   - **Salir de la entrevista**, que abandona la entrevista y vuelve al panel de administración tras una confirmación.
-  - **Opciones de visualización**, que abre un panel en el que la persona participante puede cambiar el **Tamaño del texto** de toda la entrevista (algo útil en tabletas) y, cuando el protocolo tiene más de un idioma, el **Idioma** en que se muestra.
+  - **Opciones de visualización**, que abre un cuadro en el que la persona participante puede cambiar el **Tamaño del texto** de toda la entrevista (algo útil en tabletas) y, cuando el protocolo tiene más de un idioma, el **Idioma** en que se muestra.
 - En la esquina inferior derecha (o izquierda, en un idioma que se escribe de derecha a izquierda), una barra de herramientas con:
   - Una flecha de **retroceso** para ir a la etapa o pregunta anterior.
   - Una flecha de **avance** para pasar a la siguiente etapa o pregunta. Se vuelve verde cuando la persona participante ha hecho lo que pide la etapa y puede continuar.
 
-Una **barra de progreso** verde en la parte superior de la pantalla se va llenando a medida que la persona participante avanza por la entrevista. Mientras **Permitir la navegación entre etapas** está activado en **Configuración → Entrevista** (la opción predeterminada), un botón de lista (que los lectores de pantalla anuncian en inglés como **Go to another screen**, es decir, «ir a otra pantalla»), situado entre las flechas de retroceso y de avance, abre un menú de etapas para saltar directamente a cualquier etapa. El progreso se guarda continuamente, así que puedes salir de una entrevista y reanudarla más tarde desde la vista **Datos** sin perder datos.
+Una **barra de progreso** verde en la parte superior de la pantalla se va llenando a medida que la persona participante avanza por la entrevista. Mientras la opción **Permitir la navegación entre etapas** está activada en **Configuración → Entrevista** (lo está por defecto), un botón de lista (que los lectores de pantalla anuncian en inglés como **Go to another screen**, es decir, «ir a otra pantalla»), situado entre las flechas de retroceso y de avance, abre un menú de etapas para saltar directamente a cualquier etapa. El progreso se guarda continuamente, así que puedes salir de una entrevista y reanudarla más tarde desde la vista **Datos** sin perder datos.
 
 **Salir de la entrevista** y **Opciones de visualización** son los únicos controles de la aplicación dentro de la entrevista; todos los demás ajustes de la aplicación están en el apartado **Configuración** del panel de administración, al que se llega después de salir de la entrevista.
 
-![El panel «Opciones de visualización», con «Tamaño del texto» e «Idioma»](/assets/img/interviewer-guide/interview-settings.png)
+![El cuadro «Opciones de visualización», con «Tamaño del texto» e «Idioma»](/assets/img/interviewer-guide/interview-settings.png)
 
 <TipBox danger={true}>
 
