@@ -1,5 +1,5 @@
 ---
-'@codaco/interview': minor
+'@codaco/interview': major
 '@codaco/fresco-ui': minor
 '@codaco/protocol-validation': minor
 '@codaco/architect': minor
