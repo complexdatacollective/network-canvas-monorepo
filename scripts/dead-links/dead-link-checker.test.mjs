@@ -155,10 +155,17 @@ test('a WAF refusal is reported unverified, never dead and never live', async ()
   // challenge, and an earlier attempt here accepted block pages as live
   // because of it. The status line is what carries the meaning instead: 401
   // and 403 say the client was refused, 404 and 410 say the resource is gone.
-  // Both fixtures below are refusals and neither may be reported either way.
+  // Every fixture below is a refusal and none may be reported either way.
   const CHALLENGE_SCRIPT =
     '<script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1"></script>';
   const external = await startServer((request, response) => {
+    if (request.url === '/not-acceptable') {
+      // Springer Nature turns the checker's Chrome away with 406.
+      response.statusCode = 406;
+      response.setHeader('content-type', 'text/html; charset=UTF-8');
+      response.end('<title>Not Acceptable</title>');
+      return;
+    }
     if (request.url === '/captcha') {
       // AWS WAF answers a CAPTCHA with 405, not 403.
       response.statusCode = 405;
@@ -187,13 +194,15 @@ test('a WAF refusal is reported unverified, never dead and never live', async ()
         response,
         `<a href="/to-interstitial">interstitial behind a redirect</a>
          <a href="/to-block">permanent block behind a redirect</a>
-         <a href="/to-captcha">AWS WAF CAPTCHA behind a redirect</a>`,
+         <a href="/to-captcha">AWS WAF CAPTCHA behind a redirect</a>
+         <a href="/to-not-acceptable">406 behind a redirect</a>`,
       );
       return;
     }
     const targets = {
       '/to-captcha': '/captcha',
       '/to-interstitial': '/interstitial',
+      '/to-not-acceptable': '/not-acceptable',
     };
     response.writeHead(302, {
       location: `${external.origin}${targets[request.url] ?? '/blocked'}`,
@@ -210,6 +219,7 @@ test('a WAF refusal is reported unverified, never dead and never live', async ()
         { url: `${root.origin}/to-interstitial` },
         { url: `${root.origin}/to-block` },
         { url: `${root.origin}/to-captcha` },
+        { url: `${root.origin}/to-not-acceptable` },
       ],
     }),
   );
@@ -250,14 +260,15 @@ test('a WAF refusal is reported unverified, never dead and never live', async ()
     assert.equal(result.code, 0, result.stderr);
     const report = jsonResult(result);
     assert.equal(report.summary.failed, 0, 'neither is counted dead');
-    assert.equal(report.summary.refused, 3);
-    assert.equal(report.refusals.count, 3);
+    assert.equal(report.summary.refused, 4);
+    assert.equal(report.refusals.count, 4);
     assert.deepEqual(report.failures, []);
 
     for (const [path, status] of [
       ['/to-interstitial', 403],
       ['/to-block', 403],
       ['/to-captcha', 405],
+      ['/to-not-acceptable', 406],
     ]) {
       const refusal = report.refusals.links.find(({ url }) =>
         url.endsWith(path),
@@ -267,17 +278,17 @@ test('a WAF refusal is reported unverified, never dead and never live', async ()
       assert.equal(refusal.kind, 'refused');
       assert.equal(refusal.status, status);
       // The redirect must not be reported as the destination reached.
-      assert.match(refusal.finalUrl, /\/(interstitial|blocked|captcha)$/);
+      assert.match(refusal.finalUrl, /\/(interstitial|blocked|captcha|not-acceptable)$/);
     }
 
     assert.equal(partial.code, 1, 'the unlisted refusal fails the run');
     const partialReport = JSON.parse(partial.stdout);
     assert.equal(partialReport.summary.refused, 1);
-    assert.equal(partialReport.summary.failed, 2);
+    assert.equal(partialReport.summary.failed, 3);
     assert.deepEqual(
       partialReport.failures.map(({ url }) => new URL(url).pathname).toSorted(),
-      ['/to-block', '/to-captcha'],
-      'the unlisted ones are the failures, a 405 included',
+      ['/to-block', '/to-captcha', '/to-not-acceptable'],
+      'the unlisted ones are the failures, a 405 and a 406 included',
     );
   } finally {
     await rm(directory, { force: true, recursive: true });
