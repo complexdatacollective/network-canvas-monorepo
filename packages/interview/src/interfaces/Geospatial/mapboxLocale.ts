@@ -11,11 +11,14 @@ export function getMapboxLocale(): NonNullable<MapOptions['locale']> {
   return {
     'Map.Title': 'Map',
     'LogoControl.Title': 'Mapbox homepage',
+    'AttributionControl.ToggleAttribution': 'Toggle attribution',
   };
 }
 
 /**
- * Marks the native controls' English names as English. Run once the map is
+ * Marks the native controls' English names as English, and removes the hover
+ * tooltip Mapbox copies the attribution control's name into: that name is for
+ * screen readers only, so no one should see it. Run once the map is
  * constructed, which is when Mapbox creates these controls.
  */
 export function markMapboxControlNames(
@@ -24,4 +27,12 @@ export function markMapboxControlNames(
   const container = map.getContainer();
   map.getCanvas().setAttribute('lang', 'en');
   container.querySelector('.mapboxgl-ctrl-logo')?.setAttribute('lang', 'en');
+  const attributionButton = container.querySelector(
+    '.mapboxgl-ctrl-attrib-button',
+  );
+  attributionButton?.setAttribute('lang', 'en');
+  attributionButton?.removeAttribute('title');
+  attributionButton
+    ?.querySelector('.mapboxgl-ctrl-icon')
+    ?.removeAttribute('title');
 }
