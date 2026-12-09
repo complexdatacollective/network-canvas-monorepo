@@ -41,12 +41,16 @@ import { getConnectivityIndex } from '../nodeLabels/connectivity';
 import { getNetworkIndex } from '../selectors/networkIndex';
 import { getCodebook } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
-import { useOnLockedAnswer } from './lockedAnswers';
+import {
+  LockedAnswerContext,
+  type OnLockedAnswer,
+  useOnLockedAnswer,
+} from './lockedAnswers';
 import {
   type DynamicValueSources,
   showsDynamicValues,
 } from './resolveDynamicText';
-import { StageDateContext } from './stageDate';
+import { StageDateContext, useStageDate } from './stageDate';
 
 const DynamicValueScopeContext = createContext<DynamicValueSources | null>(
   null,
@@ -318,6 +322,60 @@ function useStageSources(stage: Stage | undefined): Readonly<{
     readStoredAttribute,
   ]);
   return useMemo(() => ({ intrinsics, sources }), [intrinsics, sources]);
+}
+
+/**
+ * Everything text inside a stage reads about its dynamic values: the values
+ * themselves, whether the stage shows any, the date the stage reads as today
+ * (`useStageDate`), and where it tells of the encrypted answers that it read
+ * without plaintext (`DecryptLockedAnswers`).
+ */
+export type DynamicValueScope = Readonly<{
+  sources: DynamicValueSources | null;
+  showsValues: boolean;
+  date?: Date;
+  onLocked?: OnLockedAnswer;
+}>;
+
+const IGNORE_LOCKED_ANSWER: OnLockedAnswer = () => undefined;
+
+/**
+ * The dynamic values where it is called, to supply again with
+ * `RestoreDynamicValueScope` where content written here is rendered elsewhere
+ * in the tree, as a stage's controls in the navigation.
+ */
+export const useDynamicValueScope = (): DynamicValueScope => {
+  const sources = useContext(DynamicValueScopeContext);
+  const showsValues = useContext(StageShowsValuesContext);
+  const date = useStageDate();
+  const onLocked = useOnLockedAnswer();
+  return useMemo(
+    () => ({ sources, showsValues, date, onLocked }),
+    [sources, showsValues, date, onLocked],
+  );
+};
+
+/** Supplies the dynamic values read by `useDynamicValueScope` to its children. */
+export function RestoreDynamicValueScope({
+  scope,
+  children,
+}: {
+  scope: DynamicValueScope;
+  children: ReactNode;
+}) {
+  return (
+    <StageDateContext.Provider value={scope.date}>
+      <LockedAnswerContext.Provider
+        value={scope.onLocked ?? IGNORE_LOCKED_ANSWER}
+      >
+        <StageShowsValuesContext.Provider value={scope.showsValues}>
+          <DynamicValueScopeContext.Provider value={scope.sources}>
+            {children}
+          </DynamicValueScopeContext.Provider>
+        </StageShowsValuesContext.Provider>
+      </LockedAnswerContext.Provider>
+    </StageDateContext.Provider>
+  );
 }
 
 type RoleValues<T> = Readonly<Partial<Record<DynamicValueRole, T | undefined>>>;

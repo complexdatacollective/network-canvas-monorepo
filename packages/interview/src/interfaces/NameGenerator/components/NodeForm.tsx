@@ -1,6 +1,6 @@
 'use client';
 import { Plus } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   useCallback,
   useEffect,
@@ -37,9 +37,13 @@ import {
   actionIconClass,
   actionPlusBadgeVariants,
   actionPlusIconClass,
+  clusterActionBadgeClass,
+  clusterActionCircleClass,
+  clusterActionPlusIconClass,
 } from '../../../components/actionButtonVariants';
 import { addButtonName } from '../../../components/addButtonName';
 import PassphraseEntry from '../../../components/PassphraseEntry';
+import { StageChrome } from '../../../components/StageChrome';
 import { useCurrentStep } from '../../../contexts/CurrentStepContext';
 import { useFormDocument } from '../../../forms/useFormDocument';
 import useProtocolForm from '../../../forms/useProtocolForm';
@@ -54,7 +58,6 @@ import type { AttributePatch } from '../../../store/entityAttributePatch';
 import { updateNode as updateNodeAction } from '../../../store/modules/session';
 import { useAppDispatch } from '../../../store/store';
 import { useProtectedFormValues } from '../../Anonymisation/useProtectedFormValues';
-import AddCornerShade from './AddCornerShade';
 
 type NodeFormProps = {
   selectedNode: NcNode | null;
@@ -150,14 +153,6 @@ const NodeForm = (props: NodeFormProps) => {
     onClose();
   }, [onClose, selectedNode, track]);
 
-  const variants = {
-    initial: { opacity: 0, y: '100%' },
-    animate: {
-      opacity: 1,
-      y: 0,
-    },
-  };
-
   // An edited person's encrypted answers are decrypted before the form opens,
   // and the form does not open at all until the passphrase has been entered.
   // Only the questions the form asks in the language shown count: one that
@@ -234,43 +229,42 @@ const NodeForm = (props: NodeFormProps) => {
 
   return (
     <>
-      <AddCornerShade />
-      <AnimatePresence>
-        <motion.div
-          key="add-button"
-          className="absolute inset-e-12 bottom-4 z-20"
-          variants={variants}
+      <StageChrome zone="clusterAction">
+        <button
+          key="add-person"
+          type="button"
+          onClick={() => setShow(true)}
+          disabled={disabled}
+          aria-label={addButtonName(icon)}
+          lang="en"
+          className="focusable relative block aspect-square size-20 rounded-full"
         >
-          <button
-            type="button"
-            onClick={() => setShow(true)}
-            disabled={disabled}
-            aria-label={addButtonName(icon)}
-            lang="en"
-            className="focusable relative aspect-square size-28 rounded-full"
+          <motion.div
+            ref={circleRef}
+            data-toggle-circle
+            className={cx(
+              actionCircleVariants(),
+              clusterActionCircleClass,
+              'relative aspect-square transition-[background-color,filter] duration-300',
+              disabled ? 'cursor-not-allowed saturate-0' : 'cursor-pointer',
+            )}
+            style={{ backgroundColor: 'var(--primary)' }}
           >
-            <motion.div
-              ref={circleRef}
-              data-toggle-circle
-              className={cx(
-                actionCircleVariants(),
-                'relative aspect-square size-28 transition-[background-color,filter] duration-300',
-                disabled ? 'cursor-not-allowed saturate-0' : 'cursor-pointer',
+            <motion.div className="flex h-full items-center justify-center">
+              {isInterviewerIconName(icon) && (
+                <Icon name={icon} className={actionIconClass} aria-hidden />
               )}
-              style={{ backgroundColor: 'var(--primary)' }}
-            >
-              <motion.div className="flex h-full items-center justify-center">
-                {isInterviewerIconName(icon) && (
-                  <Icon name={icon} className={actionIconClass} aria-hidden />
-                )}
-              </motion.div>
             </motion.div>
-            <motion.div className={actionPlusBadgeVariants()}>
-              <Plus className={actionPlusIconClass} />
-            </motion.div>
-          </button>
-        </motion.div>
-      </AnimatePresence>
+          </motion.div>
+          <motion.div
+            className={cx(actionPlusBadgeVariants(), clusterActionBadgeClass)}
+          >
+            <Plus
+              className={cx(actionPlusIconClass, clusterActionPlusIconClass)}
+            />
+          </motion.div>
+        </button>
+      </StageChrome>
       <Dialog
         open={show && editing.status === 'ready'}
         title={<LocalizedText value={form.title} render={<span />} />}

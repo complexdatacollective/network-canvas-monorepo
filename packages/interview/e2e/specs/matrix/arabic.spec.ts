@@ -130,11 +130,11 @@ function arabicInterview() {
     shows: 'مرحبا بكم في الدراسة',
     opens: [
       {
-        name: 'the text size control',
+        name: 'the display options',
         open: async (page) => {
-          await page.getByTestId('text-size-button').click();
+          await page.getByTestId('display-options-button').click();
           await expect(
-            page.getByRole('dialog', { name: 'Text size' }),
+            page.getByRole('dialog', { name: 'Display options' }),
           ).toBeVisible();
         },
       },
@@ -416,7 +416,7 @@ function arabicInterview() {
             .click();
           await expect(
             page.getByTestId('narrative-pedigree-condition'),
-          ).toHaveText('السكري');
+          ).toHaveAccessibleName('السكري');
         },
       },
     ],

@@ -19,7 +19,6 @@ import { v4 as uuid } from 'uuid';
 import { commonMessages } from '@codaco/app-i18n/common';
 import type { MessageDescriptor } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
-import { Alert } from '@codaco/fresco-ui/Alert';
 import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import type { FormSubmissionResult } from '@codaco/fresco-ui/form/store/types';
@@ -52,8 +51,9 @@ import {
 } from '@codaco/shared-consts';
 
 import PassphraseOverlay from '../../components/PassphraseOverlay';
-import Prompts from '../../components/Prompts/Prompts';
+import PromptCard from '../../components/PromptCard';
 import { usePrompts } from '../../components/Prompts/usePrompts';
+import { StageChrome, useStageToolbarZone } from '../../components/StageChrome';
 import { NO_SOURCES } from '../../content/shownBlocks';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import {
@@ -334,7 +334,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   // in the family something applies to: selecting a person marks them, and
   // selecting them again unmarks them. The family itself cannot be changed
   // while one is showing.
-  const { prompt, prompts } = usePrompts();
+  const { prompt } = usePrompts();
   const nomination = stage.nominationPrompts?.find(
     (candidate) => candidate.id === prompt.id,
   );
@@ -840,24 +840,36 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   );
   // Where a person's add menu is drawn, over everything else on the stage.
   const [menuLayer, setMenuLayer] = useState<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const clearAreaRef = useRef<HTMLDivElement>(null);
   const promptRef = useRef<HTMLDivElement>(null);
-  const toolbarAreaRef = useRef<HTMLDivElement>(null);
-  // How far in from each edge of the canvas the prompt and the toolbar leave
-  // it clear.
+  const toolsRef = useRef<HTMLDivElement>(null);
+  const toolbarZone = useStageToolbarZone();
+  // How far in from each edge of the canvas the interview's rows of
+  // controls, the prompt and the tools leave it clear.
   const clearInsets = useCallback(() => {
-    const viewport = viewportRef.current;
-    const toolbarTop = toolbarAreaRef.current?.getBoundingClientRect().top;
-    const viewportBottom = viewport?.getBoundingClientRect().bottom;
+    const canvas = viewportRef.current?.getBoundingClientRect();
+    const clear = clearAreaRef.current?.getBoundingClientRect();
+    if (!canvas || !clear) return { top: 0, bottom: 32, left: 32, right: 32 };
+    const promptBottom =
+      promptRef.current?.firstElementChild?.getBoundingClientRect().bottom ?? 0;
+    // The tools are on the start edge, opposite the panel, and the family is
+    // kept as far from the end edge, so that it is centred on the screen.
+    // Measured by their layout, not where they are drawn, as they grow in
+    // when the stage loads.
+    const tools = toolsRef.current;
+    const besideTools = tools
+      ? (panelOnTheLeft
+          ? (tools.offsetParent?.clientWidth ?? 0) - tools.offsetLeft
+          : tools.offsetLeft + tools.offsetWidth) + 16
+      : 32;
     return {
-      top: promptRef.current?.offsetHeight ?? 0,
-      bottom:
-        toolbarTop === undefined || viewportBottom === undefined
-          ? 32
-          : viewportBottom - toolbarTop + 16,
-      left: 32,
-      right: 32,
+      top: Math.max(clear.top, promptBottom + 16) - canvas.top,
+      bottom: canvas.bottom - clear.bottom,
+      left: besideTools,
+      right: besideTools,
     };
-  }, []);
+  }, [panelOnTheLeft]);
   // Some of the family always stays in the clear part of the canvas.
   const panZoom = usePanZoom({ viewportRef, contentRef, clearInsets });
   // The whole family in the middle of the canvas, clear of the prompt above
@@ -880,6 +892,33 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     },
     [panZoom, clearInsets],
   );
+  // Whether the view is still where Show the whole family last put it.
+  const stillFramed = useCallback(() => {
+    const framed = framedView.current;
+    const headed = panZoom.headed();
+    return (
+      framed !== null &&
+      Math.abs(headed.x - framed.x) < 0.5 &&
+      Math.abs(headed.y - framed.y) < 0.5 &&
+      Math.abs(headed.scale - framed.scale) < 0.001
+    );
+  }, [panZoom]);
+  // The interview's rows of controls are measured after the stage first
+  // renders and grow with what they show, and the prompt changes size with
+  // its text and when it is minimised: a family still framed is framed
+  // afresh in the part of the canvas they leave clear. Not while the panel
+  // is open, which brings the person in it into view instead.
+  useEffect(() => {
+    const area = clearAreaRef.current;
+    const card = promptRef.current?.firstElementChild;
+    if (!area) return undefined;
+    const observer = new ResizeObserver(() => {
+      if (!drawerRef.current && stillFramed()) showWholeFamily();
+    });
+    observer.observe(area);
+    if (card) observer.observe(card);
+    return () => observer.disconnect();
+  }, [stillFramed, showWholeFamily]);
   const zoomButtons = usePedigreeZoomButtons({
     panZoom,
     onShowWholeFamily: () => showWholeFamily(),
@@ -1238,14 +1277,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     };
     heldPosition.current = now;
     if (previous?.id !== id) return;
-    const framed = framedView.current;
-    const headed = panZoom.headed();
-    const stillFramed =
-      framed !== null &&
-      Math.abs(headed.x - framed.x) < 0.5 &&
-      Math.abs(headed.y - framed.y) < 0.5 &&
-      Math.abs(headed.scale - framed.scale) < 0.001;
-    if (!stillFramed) {
+    if (!stillFramed()) {
       framedView.current = null;
       panZoom.holdInPlace(element, previous);
       return;
@@ -1301,9 +1333,14 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
         );
       // The panel covers the end of the screen: its right, or its left in a
       // right-to-left interview. The person is centred in what it leaves
-      // uncovered. The panel is measured by its width, not by where it is
-      // drawn, because it is still sliding in.
-      const covered = drawer?.offsetWidth ?? 0;
+      // uncovered. The panel is measured by the place it slides into, not by
+      // where it is drawn, because it is still sliding in.
+      const sheet = drawer?.parentElement?.getBoundingClientRect();
+      const covered = !sheet
+        ? 0
+        : panelOnTheLeft
+          ? sheet.right
+          : window.innerWidth - sheet.left;
       const canvas = viewportRef.current?.getBoundingClientRect();
       const visible = panelOnTheLeft
         ? { left: covered }
@@ -2919,21 +2956,27 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
 
   return (
     // The canvas fills the whole stage, edge to edge, without the padding
-    // other stages have; the prompt floats over its top, on a fade so people
-    // passing beneath it stay legible.
+    // other stages have; the prompt and the tools float over it.
     <PedigreeWordsProvider value={words}>
       {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- delegated: hover, menu dismissal and the undo/redo shortcut catch events from the people and controls inside, which keep their own semantics. */}
       <div
+        ref={stageRef}
         className="relative flex h-full w-full flex-col"
         onPointerDown={handleStagePointerDown}
         onPointerMove={handleStagePointerMove}
         onKeyDown={handleHistoryKeyDown}
       >
+        {/* The part of the stage the interview's rows of controls leave
+            clear, measured to keep the family in it. */}
         <div
-          ref={promptRef}
-          className="from-background via-background/80 pointer-events-none absolute inset-x-0 top-0 z-10 bg-linear-to-b to-transparent px-4 pt-4 pb-10"
-        >
-          <Prompts prompts={prompts} currentPromptId={prompt.id} />
+          ref={clearAreaRef}
+          aria-hidden
+          className="pointer-events-none invisible absolute inset-x-0 top-(--interview-top-row,0px) bottom-(--interview-bottom-row-full,0px)"
+        />
+        {/* The prompt is minimised while the panel is open, so the two do
+            not overlap, and comes back as it was when the panel closes. */}
+        <div ref={promptRef} className="contents">
+          <PromptCard dragConstraints={stageRef} minimised={panel?.open} />
         </div>
         {measurementContainer}
         <div className="relative flex min-h-0 w-full flex-1 flex-col">
@@ -3068,35 +3111,146 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
               }}
             />
           </PedigreeViewport>
+          {/* The family's tools, on the start edge, grow into place when the
+              stage first loads. */}
           {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- delegated: + and − zoom while focus is on any of the toolbar's own buttons. */}
-          <div
-            ref={toolbarAreaRef}
-            className="pointer-events-none absolute inset-x-0 bottom-6 z-20 flex flex-col items-center gap-2 px-4"
+          <motion.div
+            ref={toolsRef}
             onKeyDown={(event) => zoomForKey(event, panZoom)}
+            className="absolute inset-s-4 top-1/2 z-20 -translate-y-1/2"
+            initial={reduceMotion ? false : { scale: 0.8, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            // A heavy spring that lands with a slight rebound; the fade does
+            // not bounce.
+            transition={{
+              scale: {
+                ...springs.heavy,
+                delay: TOOLBAR_ENTRANCE_DELAY / 1000,
+              },
+              opacity: {
+                duration: 0.25,
+                delay: TOOLBAR_ENTRANCE_DELAY / 1000,
+              },
+            }}
           >
-            {detailsLocked && (
-              <Alert
-                variant="info"
-                density="compact"
-                appearance="soft"
-                className="pointer-events-auto my-0 w-auto"
-                data-testid="pedigree-passphrase-notice"
-              >
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <p className="text-sm">
-                    <AppMessage message={passphraseNotice} />
-                  </p>
-                  <Button size="sm" onClick={() => setPassphraseOpen(true)}>
-                    <AppMessage message={runtimeMessages.passphrase} />
-                  </Button>
-                </div>
-              </Alert>
-            )}
+            <SegmentedToolbar
+              aria-label="Family tree tools"
+              orientation="vertical"
+              size="lg"
+            >
+              {/* Answering a nomination prompt, selecting is all there is. */}
+              {!nomination && (
+                <ToolbarToggleGroup
+                  aria-label="What clicking a person does"
+                  disabled={detailsLocked || wordingForced}
+                  value={[tool]}
+                  onValueChange={(value) => {
+                    const next = value[0];
+                    if (isTool(next)) chooseTool(next);
+                  }}
+                >
+                  <ToolbarIconButton
+                    value="pointer"
+                    aria-label={intl.formatMessage(messages.pointerTool)}
+                    tooltip={
+                      <ToolTip
+                        name={intl.formatMessage(messages.pointerTool)}
+                        description={intl.formatMessage(
+                          messages.pointerToolDescription,
+                        )}
+                      />
+                    }
+                    icon={<MousePointer2 />}
+                    data-testid="pedigree-tool-pointer"
+                  />
+                  <ToolbarIconButton
+                    value="connect"
+                    aria-label={intl.formatMessage(messages.connectTool)}
+                    tooltip={
+                      <ToolTip
+                        name={intl.formatMessage(messages.connectTool)}
+                        description={intl.formatMessage(
+                          messages.connectToolDescription,
+                        )}
+                      />
+                    }
+                    icon={<Waypoints />}
+                    data-testid="pedigree-tool-connect"
+                  />
+                  <ToolbarIconButton
+                    value="disconnect"
+                    aria-label={intl.formatMessage(messages.disconnectTool)}
+                    tooltip={
+                      <ToolTip
+                        name={intl.formatMessage(messages.disconnectTool)}
+                        description={intl.formatMessage(
+                          messages.disconnectToolDescription,
+                        )}
+                      />
+                    }
+                    icon={<Unlink />}
+                    data-testid="pedigree-tool-disconnect"
+                  />
+                </ToolbarToggleGroup>
+              )}
+              {!nomination && participantFraming && <ToolbarSeparator />}
+              {participantFraming && (
+                <FramingControl
+                  value={chosenFraming}
+                  onChange={chooseFraming}
+                  open={framingOpen}
+                  onOpenChange={setFramingOpen}
+                />
+              )}
+              {(!nomination || participantFraming) && <ToolbarSeparator />}
+              <ToolbarGroup aria-label="History tools" disabled={historyLocked}>
+                <ToolbarIconButton
+                  aria-label={intl.formatMessage(interfaceMessages.undo)}
+                  tooltip={
+                    <ToolTip
+                      name={intl.formatMessage(interfaceMessages.undo)}
+                      description={intl.formatMessage(messages.undoDescription)}
+                    />
+                  }
+                  icon={<Undo2 />}
+                  disabled={!canUndo}
+                  onClick={() => void travel('undo')}
+                  data-testid="pedigree-undo"
+                />
+                <ToolbarIconButton
+                  aria-label={intl.formatMessage(interfaceMessages.redo)}
+                  tooltip={
+                    <ToolTip
+                      name={intl.formatMessage(interfaceMessages.redo)}
+                      description={intl.formatMessage(messages.redoDescription)}
+                    />
+                  }
+                  icon={<Redo2 />}
+                  disabled={!canRedo}
+                  onClick={() => void travel('redo')}
+                  data-testid="pedigree-redo"
+                />
+              </ToolbarGroup>
+            </SegmentedToolbar>
+          </motion.div>
+          <StageChrome zone={toolbarZone}>
+            {/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- delegated: + and − zoom while focus is on any of the toolbar's own buttons. */}
+            <div onKeyDown={(event) => zoomForKey(event, panZoom)}>
+              <SegmentedToolbar aria-label="View controls" size="lg">
+                {zoomButtons}
+              </SegmentedToolbar>
+            </div>
+          </StageChrome>
+          <StageChrome zone="bottomCentre">
             {/* Once a pair is picked, the menu or the confirmation asks its
-              own question, so the hint asks for no one else. */}
+                own question, so the hint asks for no one else. */}
             {tool !== 'pointer' && !chosenPair && (
-              <p
-                className="text-sm opacity-80"
+              <motion.p
+                key="connect-hint"
+                className="control-glass rounded-full px-4 py-2 text-sm"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
                 data-testid="pedigree-connect-hint"
               >
                 {showPiped(connectNotice ?? undefined) ??
@@ -3105,167 +3259,31 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
                       ? messages.connectHint
                       : messages.disconnectHint,
                   )}
-              </p>
+              </motion.p>
             )}
-            {/* The family's tools and the view's controls, side by side, rise
-              into place when the stage first loads. */}
-            <motion.div
-              // No wider than the stage: the view's controls go below the
-              // tools when the two do not fit side by side, and tools that do
-              // not fit on their own scroll.
-              className="flex max-w-full min-w-0 flex-wrap items-center justify-center gap-3"
-              initial={reduceMotion ? false : { y: '150%', opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              // A heavy spring that lands with a slight rebound; the fade does
-              // not bounce.
-              transition={{
-                y: {
-                  ...springs.heavy,
-                  delay: TOOLBAR_ENTRANCE_DELAY / 1000,
-                },
-                opacity: {
-                  duration: 0.25,
-                  delay: TOOLBAR_ENTRANCE_DELAY / 1000,
-                },
-              }}
-            >
-              <SegmentedToolbar
-                aria-label="Family tree tools"
-                size="lg"
-                className="pointer-events-auto"
-              >
-                {/* Answering a nomination prompt, selecting is all there is. */}
-                {!nomination && (
-                  <ToolbarToggleGroup
-                    aria-label="What clicking a person does"
-                    disabled={detailsLocked || wordingForced}
-                    value={[tool]}
-                    onValueChange={(value) => {
-                      const next = value[0];
-                      if (isTool(next)) chooseTool(next);
-                    }}
-                  >
-                    <ToolbarIconButton
-                      value="pointer"
-                      aria-label={intl.formatMessage(messages.pointerTool)}
-                      tooltip={
-                        <ToolTip
-                          name={intl.formatMessage(messages.pointerTool)}
-                          description={intl.formatMessage(
-                            messages.pointerToolDescription,
-                          )}
-                        />
-                      }
-                      icon={<MousePointer2 />}
-                      data-testid="pedigree-tool-pointer"
-                    />
-                    <ToolbarIconButton
-                      value="connect"
-                      aria-label={intl.formatMessage(messages.connectTool)}
-                      tooltip={
-                        <ToolTip
-                          name={intl.formatMessage(messages.connectTool)}
-                          description={intl.formatMessage(
-                            messages.connectToolDescription,
-                          )}
-                        />
-                      }
-                      icon={<Waypoints />}
-                      data-testid="pedigree-tool-connect"
-                    />
-                    <ToolbarIconButton
-                      value="disconnect"
-                      aria-label={intl.formatMessage(messages.disconnectTool)}
-                      tooltip={
-                        <ToolTip
-                          name={intl.formatMessage(messages.disconnectTool)}
-                          description={intl.formatMessage(
-                            messages.disconnectToolDescription,
-                          )}
-                        />
-                      }
-                      icon={<Unlink />}
-                      data-testid="pedigree-tool-disconnect"
-                    />
-                  </ToolbarToggleGroup>
-                )}
-                {!nomination && participantFraming && <ToolbarSeparator />}
-                {participantFraming && (
-                  <FramingControl
-                    value={chosenFraming}
-                    onChange={chooseFraming}
-                    open={framingOpen}
-                    onOpenChange={setFramingOpen}
-                  />
-                )}
-                {(!nomination || participantFraming) && <ToolbarSeparator />}
-                <ToolbarGroup
-                  aria-label="History tools"
-                  disabled={historyLocked}
-                >
-                  <ToolbarIconButton
-                    aria-label={intl.formatMessage(interfaceMessages.undo)}
-                    tooltip={
-                      <ToolTip
-                        name={intl.formatMessage(interfaceMessages.undo)}
-                        description={intl.formatMessage(
-                          messages.undoDescription,
-                        )}
-                      />
-                    }
-                    icon={<Undo2 />}
-                    disabled={!canUndo}
-                    onClick={() => void travel('undo')}
-                    data-testid="pedigree-undo"
-                  />
-                  <ToolbarIconButton
-                    aria-label={intl.formatMessage(interfaceMessages.redo)}
-                    tooltip={
-                      <ToolTip
-                        name={intl.formatMessage(interfaceMessages.redo)}
-                        description={intl.formatMessage(
-                          messages.redoDescription,
-                        )}
-                      />
-                    }
-                    icon={<Redo2 />}
-                    disabled={!canRedo}
-                    onClick={() => void travel('redo')}
-                    data-testid="pedigree-redo"
-                  />
-                </ToolbarGroup>
-                {progress && completeness && !nomination && (
-                  <ToolbarSeparator />
-                )}
-                {progress && completeness && !nomination && (
-                  <CompletenessTracker
-                    progress={progress}
-                    completeness={{
-                      enforcement: completeness.enforcement,
-                      ...completenessWording,
-                    }}
-                    open={trackerOpen}
-                    onOpenChange={setTrackerOpen}
-                    family={family}
-                    displayName={displayName}
-                    onItemSelect={handleTrackerItem}
-                    onItemAnswer={
-                      config.relativesNotRecordedAttribute
-                        ? (item) => void handleTrackerAnswer(item)
-                        : undefined
-                    }
-                  />
-                )}
-              </SegmentedToolbar>
-              <SegmentedToolbar
-                aria-label="View controls"
-                size="lg"
-                className="pointer-events-auto"
-              >
-                {zoomButtons}
-              </SegmentedToolbar>
-            </motion.div>
-          </div>
+          </StageChrome>
+          <StageChrome zone="cluster">
+            {progress && completeness && !nomination && (
+              <CompletenessTracker
+                key="completeness"
+                progress={progress}
+                completeness={{
+                  enforcement: completeness.enforcement,
+                  ...completenessWording,
+                }}
+                open={trackerOpen}
+                onOpenChange={setTrackerOpen}
+                family={family}
+                displayName={displayName}
+                onItemSelect={handleTrackerItem}
+                onItemAnswer={
+                  config.relativesNotRecordedAttribute
+                    ? (item) => void handleTrackerAnswer(item)
+                    : undefined
+                }
+              />
+            )}
+          </StageChrome>
         </div>
         <ConnectMenu
           pair={tool === 'connect' ? chosenPair : null}

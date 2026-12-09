@@ -681,8 +681,8 @@ export const nameGeneratorQuickAddScenarios: InterfaceScenarios = {
         expect(await stage.quickAdd.isDisabled()).toBe(true);
 
         // No Anonymisation stage came first, so nothing has been chosen yet:
-        // the 🔑 prompter asks for a passphrase to be chosen and confirmed.
-        await expect(anon.prompterButton()).toBeVisible();
+        // the key prompter asks for a passphrase to be chosen and confirmed.
+        await expect(anon.prompterBanner()).toBeVisible();
         await anon.openPrompter();
         await expect(anon.prompterDialog()).toBeVisible();
         await anon.choosePrompterPassphrase('correct horse battery');

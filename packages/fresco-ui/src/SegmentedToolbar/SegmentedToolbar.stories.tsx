@@ -110,7 +110,7 @@ The toolbar, every group, every separator, and every button participates in one 
       control: 'inline-radio',
       options: ['horizontal', 'vertical'],
     },
-    size: { control: 'inline-radio', options: ['sm', 'md', 'lg'] },
+    size: { control: 'inline-radio', options: ['sm', 'md', 'lg', 'xl'] },
     draggable: { control: 'boolean' },
     disabled: { control: 'boolean' },
   },

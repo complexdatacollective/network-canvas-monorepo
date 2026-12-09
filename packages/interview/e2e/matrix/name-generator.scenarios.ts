@@ -731,10 +731,21 @@ export const nameGeneratorScenarios: InterfaceScenarios = {
         );
 
         // Completion toast and the next button enters its ready (pulse) state.
-        await expect(
-          page.getByText(/You have completed this task/i),
-        ).toBeVisible();
+        const completedMessage = page.getByText(
+          /You have completed this task/i,
+        );
+        await expect(completedMessage).toBeVisible();
         await interview.expectReadyToContinue();
+
+        // The toast opens above the next button and can cover the add
+        // control, so close it before clicking there.
+        await page
+          .getByRole('dialog')
+          .filter({ has: completedMessage })
+          // The close button is hidden from the accessibility tree.
+          .locator('button')
+          .click();
+        await expect(completedMessage).toHaveCount(0);
 
         // Force-clicking the disabled add control opens no dialog.
         await addButton.click({ force: true });

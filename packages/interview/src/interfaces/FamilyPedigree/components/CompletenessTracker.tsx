@@ -20,6 +20,7 @@ import {
 } from '@codaco/fresco-ui/SegmentedToolbar';
 import type { FamilyPedigreeStageDefinition } from '@codaco/protocol-validation';
 
+import { useDynamicValueSources } from '../../../dynamicValues/DynamicValueScope';
 import { useLocalizedString } from '../../../localization/ProtocolLocalizationProvider';
 import { useContentFormat } from '../../../localization/useContentFormat';
 import type { CompletenessItem, CompletenessProgress } from '../completeness';
@@ -28,7 +29,7 @@ import type { Family } from '../model';
 import {
   type CompletenessWording,
   showPiped,
-  usePedigreeWords,
+  usePedigreeFormatters,
 } from '../pedigreeWords';
 
 /**
@@ -135,7 +136,9 @@ function CompletenessTracker({
   ref,
 }: CompletenessTrackerProps) {
   const intl = useAppIntl();
-  const { piped } = usePedigreeWords();
+  // The tracker is in the navigation, outside the stage's words, so it formats
+  // with the stage's dynamic values, which the stage chrome carries to it.
+  const { piped } = usePedigreeFormatters(useDynamicValueSources());
   const { text: recommendedNote } = useLocalizedString(
     completeness.recommendedNote,
   );

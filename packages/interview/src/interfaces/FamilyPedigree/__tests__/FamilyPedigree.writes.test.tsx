@@ -55,6 +55,9 @@ class MeasuringResizeObserver {
         {
           target,
           contentRect: { width: MEASURED_SIZE, height: MEASURED_SIZE },
+          borderBoxSize: [
+            { inlineSize: MEASURED_SIZE, blockSize: MEASURED_SIZE },
+          ],
         } as unknown as ResizeObserverEntry,
       ],
       this,
@@ -513,12 +516,7 @@ describe('FamilyPedigree the participant’s own label', () => {
         recordSession,
       );
       const user = userEvent.setup();
-      await user.click(
-        within(screen.getByTestId('pedigree-passphrase-notice')).getByRole(
-          'button',
-          { name: 'Passphrase' },
-        ),
-      );
+      await user.click(screen.getByTestId('passphrase-banner'));
       await enterPassphrase(user);
 
       await user.click(screen.getByRole('button', { name: 'Next Step' }));

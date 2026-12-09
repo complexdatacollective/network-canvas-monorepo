@@ -1,5 +1,5 @@
 'use client';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   useCallback,
   useContext,
@@ -33,6 +33,7 @@ import { springs } from '@codaco/fresco-ui/motion';
 import { ScrollArea } from '@codaco/fresco-ui/ScrollArea';
 
 import { useTrack } from '../../analytics/useTrack';
+import { StageChrome } from '../../components/StageChrome';
 import { buildProtocolFieldErrors } from '../../forms/buildProtocolFieldErrors';
 import { submitRegisteredForm } from '../../forms/submitRegisteredForm';
 import useFormReadyToContinue from '../../forms/useFormReadyToContinue';
@@ -263,19 +264,15 @@ const EgoFormInner = (props: EgoFormProps) => {
   }, []);
 
   return (
-    // The guidance callout floats over the bottom of the scroll region rather
-    // than taking a row of its own. A row of its own shortened the scroller
-    // whenever the callout appeared, which moved the scrollbar and the bottom
-    // fade with it. Floating, it covers whatever is at the bottom of the
-    // viewport, so it gives way as soon as the participant acts: any press, key
-    // or scroll inside the form hides it, and the 15s timer re-arms from there.
     <div className="relative flex size-full min-h-0 flex-col">
       <ScrollArea
         className="m-0 min-h-0 w-full flex-1"
+        // The questions stop clear of the controls that float over the stage,
+        // both at the end of the form and when one is scrolled into view.
+        viewportClassName="pt-(--interview-top-row) pb-(--interview-bottom-row) scroll-pt-(--interview-top-row) scroll-pb-(--interview-bottom-row)"
         ref={scrollAreaRef}
-        // Capture on the scroll region only — the callout is a sibling, so its
-        // own button is never dismissed out from under the press that
-        // activates it.
+        // Capture on the scroll region only, so the scroll button is never
+        // dismissed out from under the press that activates it.
         onPointerDownCapture={restartNudgeTimer}
         onKeyDownCapture={restartNudgeTimer}
         onScroll={restartNudgeTimer}
@@ -293,12 +290,16 @@ const EgoFormInner = (props: EgoFormProps) => {
         </div>
         <div ref={sentinelRef} aria-hidden />
       </ScrollArea>
-      <AnimatePresence>
+      {/* The scroll button sits in the middle of the navigation row, so it
+          covers none of the questions. Any press, key or scroll inside the
+          form hides it, and the 15s timer re-arms from there. */}
+      <StageChrome zone="bottomCentre">
         {showScrollNudge && (
           <motion.output
+            key="scroll-nudge"
             aria-live="polite"
             // oxlint-disable-next-line tailwindcss/no-unknown-classes -- semantic marker matching e2e scenario ids
-            className="scroll-nudge absolute inset-x-0 bottom-4 mx-auto flex w-fit"
+            className="scroll-nudge flex"
             initial={{ y: '100%', opacity: 0 }}
             animate={{
               y: 0,
@@ -310,15 +311,17 @@ const EgoFormInner = (props: EgoFormProps) => {
             <IconButton
               variant="default-inverted"
               color="secondary"
+              // As tall as the navigation cluster beside it.
+              size="xl"
               onClick={scrollToBottom}
-              icon={<ScrollDownIcon />}
+              icon={<ScrollDownIcon size={32} />}
               // Screen-reader text stays English.
               aria-label="Scroll to see more questions"
               lang="en"
             />
           </motion.output>
         )}
-      </AnimatePresence>
+      </StageChrome>
     </div>
   );
 };

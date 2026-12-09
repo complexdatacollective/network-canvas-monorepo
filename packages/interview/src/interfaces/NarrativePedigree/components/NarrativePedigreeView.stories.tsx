@@ -22,6 +22,7 @@ import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
 import protocol from '../../../store/modules/protocol';
 import session from '../../../store/modules/session';
 import ui from '../../../store/modules/ui';
+import { StandaloneStageChrome } from '../../../storybook-support/StandaloneStageChrome';
 import type { StageProps } from '../../../types';
 import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import { narrativePedigreeWords } from '../__tests__/narrativePedigreeWords';
@@ -214,8 +215,11 @@ const meta = {
       <TestProtocolLocalization>
         <Provider store={makeStore()}>
           <CurrentStepProvider currentStep={1} onStepChange={() => undefined}>
-            <div className="h-screen w-screen">
-              <Story />
+            <div className="relative h-screen w-screen">
+              {/* The view puts its controls in the interview's chrome. */}
+              <StandaloneStageChrome>
+                <Story />
+              </StandaloneStageChrome>
             </div>
           </CurrentStepProvider>
         </Provider>
@@ -336,7 +340,7 @@ export const KeyboardOperation: Story = {
     );
     await expect(
       canvas.getByTestId('narrative-pedigree-condition'),
-    ).toHaveTextContent('Breast Cancer');
+    ).toHaveAccessibleName('Breast Cancer');
     const youNow = canvas.getByRole('button', { name: 'Focus on You' });
     youNow.focus();
     await expect(youNow).toHaveFocus();

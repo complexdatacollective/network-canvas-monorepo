@@ -597,14 +597,16 @@ const dropZone = (id: string) => {
 
 /**
  * Drags `source` with a pointer, past the drag distance, and releases it over
- * `over` (over nothing when null). The pointer's events go to `source`, as
+ * `over` (over nothing when null). A target that appears only once a drag has
+ * started, as the drawer does when everyone is placed, is given as a function
+ * that finds it then. The pointer's events go to `source`, as
  * the pointer capture a drag takes sends them in a browser. Gives what was heard as the drag started,
  * and what was heard as it ended; each step is its own task, as in a browser.
  */
 async function pointerDrag(
   heard: Heard,
   source: Element,
-  over: Element | null,
+  over: Element | (() => Element) | null,
 ) {
   const at = (clientX: number) => ({ pointerId: 1, clientX, clientY: 100 });
   await act(async () => {
@@ -615,7 +617,8 @@ async function pointerDrag(
     await nextFrame();
   });
   const pickedUp = await heard();
-  underPointer = over ? [over] : [];
+  const target = typeof over === 'function' ? over() : over;
+  underPointer = target ? [target] : [];
   await act(async () => {
     fireEvent.pointerMove(source, at(150));
     await nextFrame();
@@ -814,7 +817,8 @@ describe('the sound of a drop that needs the passphrase', () => {
         'Category: Some other way',
       ),
     ).toEqual({ pickedUp: ['pick-up'], dropped: [] });
-    const lock = await screen.findByRole('button', { name: 'Passphrase' });
+    // The banner at the top asks for it.
+    const lock = await screen.findByTestId('passphrase-banner');
     expect(otherQuestion()).toBeNull();
 
     // Asked for the passphrase, the participant closes the question.
@@ -825,7 +829,7 @@ describe('the sound of a drop that needs the passphrase', () => {
     expect(await heard()).toEqual([]);
 
     // Then chooses one, and drops the person again.
-    fireEvent.click(screen.getByRole('button', { name: 'Passphrase' }));
+    fireEvent.click(screen.getByTestId('passphrase-banner'));
     const dialog = await screen.findByRole('dialog', { name: 'Passphrase' });
     for (const field of within(dialog).getAllByLabelText(/Passphrase/, {
       selector: 'input',
@@ -986,7 +990,9 @@ describe('the sound of dragging a person on the sociogram', () => {
     });
     expect(await heard()).toEqual([]);
 
-    expect(await pointerDrag(heard, alex, dropZone('node-drawer'))).toEqual({
+    expect(
+      await pointerDrag(heard, alex, () => dropZone('node-drawer')),
+    ).toEqual({
       pickedUp: ['pick-up'],
       dropped: ['toggle-off'],
     });

@@ -21,7 +21,17 @@ export const actionCircleVariants = cva({
 export const actionIconClass = 'h-full w-auto';
 
 export const actionPlusBadgeVariants = cva({
-  base: 'bg-platinum text-charcoal absolute -inset-e-4 -top-2 flex size-10 items-center justify-center rounded-full shadow-lg',
+  base: 'bg-platinum text-charcoal absolute -inset-e-1 -bottom-1 flex size-10 items-center justify-center rounded-full shadow-lg',
 });
 
 export const actionPlusIconClass = 'size-6';
+
+// The Name Generator's add button at the size of a segment of the navigation
+// toolbar, which takes its `xl` segments while the button is set into its
+// start: the circle, the Lucide icon inside it, and the plus badge, at the
+// top, centred on the circle's edge, so the badge stays inside the toolbar.
+export const clusterActionCircleClass = 'size-20 [&_.lucide]:size-10';
+
+export const clusterActionBadgeClass = 'bottom-auto -top-1 -inset-e-1 size-8';
+
+export const clusterActionPlusIconClass = 'size-5';

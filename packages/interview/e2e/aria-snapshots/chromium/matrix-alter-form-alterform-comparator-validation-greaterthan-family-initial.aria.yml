@@ -24,10 +24,12 @@
   - button "Decrease value"
   - spinbutton "Cap equal"
   - button "Increase value"
-  - navigation:
-    - button "Text size"
-    - progressbar "Progress indicator": x
-    - button "Previous Step" [disabled]
-    - button "Next Step"
-    - status: You can continue to the next step.
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
+    - status
   - region "Interview notifications"

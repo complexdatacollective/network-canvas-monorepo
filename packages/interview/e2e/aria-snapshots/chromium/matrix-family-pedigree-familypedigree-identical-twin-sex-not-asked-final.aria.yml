@@ -1,6 +1,6 @@
 - main:
-  - status:
-    - heading "Add the members of your family." [level=2]
+  - navigation "Interview navigation":
+    - status
   - region "Interview notifications"
   - dialog "About Ben":
     - heading "About Ben" [level=2]

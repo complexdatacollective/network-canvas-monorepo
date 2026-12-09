@@ -33,6 +33,10 @@ import {
 import { useStageNavigationAnalytics } from './analytics/useStageNavigationAnalytics';
 import { GeospatialOfflineIndicator } from './components/GeospatialOfflineIndicator';
 import Navigation, { TEXT_SCALE_OPTIONS } from './components/Navigation';
+import {
+  StageChromeBottomRow,
+  StageChromeProvider,
+} from './components/StageChrome';
 import StageErrorBoundary from './components/StageErrorBoundary';
 import { CurrentStepProvider } from './contexts/CurrentStepContext';
 import {
@@ -60,7 +64,6 @@ import {
   StageDynamicValues,
 } from './dynamicValues/DynamicValueScope';
 import useInterviewNavigation from './hooks/useInterviewNavigation';
-import useMediaQuery from './hooks/useMediaQuery';
 import { InterviewI18nProvider } from './i18n/InterviewI18nProvider';
 import { navigationMessages } from './i18n/navigationMessages';
 import { CompletedInterview } from './interfaces/FinishSession/FinishSession';
@@ -113,17 +116,6 @@ const variants = {
 };
 
 /**
- * Orientation of the interview Navigation. `horizontal` renders the nav as a
- * bar along the bottom (with the stage above it); `vertical` renders it as a
- * rail down the side (with the stage beside it).
- */
-export type NavigationOrientation = 'horizontal' | 'vertical';
-
-type NavigationClassnames = {
-  [Orientation in NavigationOrientation]?: string;
-};
-
-/**
  * Snap an arbitrary multiplier to the nearest selectable option so a
  * host-restored value always matches a menu radio item (and stray values
  * can't push the scale outside the supported range).
@@ -138,8 +130,6 @@ function snapTextScale(scale: number | undefined): number {
 type InterviewProps = {
   onExit?: () => void;
   hideNavigation?: boolean;
-  navigationOrientation?: NavigationOrientation;
-  navigationClassnames?: NavigationClassnames;
   allowStageNavigation?: boolean;
   allowUserScaling?: boolean;
   initialTextScale?: number;
@@ -149,6 +139,12 @@ type InterviewProps = {
 };
 
 type TextScaleStyle = CSSProperties & { '--interview-text-scale': number };
+type ChromeStyle = TextScaleStyle & {
+  '--interview-top-row': string;
+  '--interview-top-start': string;
+  '--interview-bottom-row': string;
+  '--interview-bottom-row-full': string;
+};
 
 /**
  * A finished interview shows its completed state; a review of one shows its
@@ -292,8 +288,6 @@ function CompletedShell({
 function ActiveInterview({
   onExit,
   hideNavigation = false,
-  navigationOrientation: orientationProp,
-  navigationClassnames,
   allowStageNavigation,
   allowUserScaling,
   textScale,
@@ -304,7 +298,8 @@ function ActiveInterview({
   textScale: number;
   onTextScaleChange: (scale: number) => void;
 }) {
-  const { metadata: interviewLocale } = useProtocolLocale();
+  const { metadata: interviewLocale, options: localeOptions } =
+    useProtocolLocale();
   const {
     stage,
     displayedStep,
@@ -334,27 +329,40 @@ function ActiveInterview({
   const backButtonRef = useRef<HTMLButtonElement>(null);
   const [toastManager] = useState(() => Toast.createToastManager());
 
-  // When the host doesn't force an orientation, derive it from the viewport
-  // aspect ratio: tall viewports get a horizontal (bottom) nav bar, wide ones
-  // get a vertical (side) rail.
-  //
-  // The threshold is intentionally generous (5/4 rather than the square 1/1, or
-  // the previous 3/4) so a software keyboard opening on a portrait tablet — which
-  // shrinks the viewport height and can push the aspect ratio just past square —
-  // doesn't flip the nav from bottom to side mid-interview. Hosts with a known
-  // device context can pass `navigationOrientation` to bypass this detection.
-  const prefersHorizontalNav = useMediaQuery('(max-aspect-ratio: 5/4)');
-  const navigationOrientation: NavigationOrientation =
-    orientationProp ?? (prefersHorizontalNav ? 'horizontal' : 'vertical');
-  const isHorizontalNav = navigationOrientation === 'horizontal';
-
   // The participant-chosen multiplier, applied on top of the viewport ramp
   // below, is owned by `Interview` so it survives stage navigation and carries
   // into the completed state; hosts opt in via `allowUserScaling` and may
   // persist it across remounts (e.g. the Interviewer's lock screen) with
   // `initialTextScale`/`onTextScaleChange`.
-  const textScaleStyle: TextScaleStyle = {
+  // The heights of the rows of controls that float over the stage, so a stage
+  // can keep its content clear of them (`pb-(--interview-bottom-row)`).
+  //
+  // - `--interview-top-row`: the row with Exit.
+  // - `--interview-top-start`: how far the session controls at the top start
+  //   reach from the edge, with a gap after them, for a heading at the top
+  //   that must clear them on both sides to stay centred.
+  // - `--interview-bottom-row`: the row with the navigation cluster, the same
+  //   on every screen, for content that must not move when a drawer opens.
+  // - `--interview-bottom-row-full`: the whole bottom row, which grows with an
+  //   open drawer or a tall bottom-start control, for content that moves
+  //   up out of their way.
+  const [topRowHeight, setTopRowHeight] = useState(0);
+  const [sessionControlsWidth, setSessionControlsWidth] = useState(0);
+  const [clusterHeight, setClusterHeight] = useState(0);
+  const [bottomRowHeight, setBottomRowHeight] = useState(0);
+  const chromeStyle: ChromeStyle = {
     '--interview-text-scale': textScale,
+    '--interview-top-row': hideNavigation ? '0px' : `${topRowHeight}px`,
+    '--interview-top-start':
+      hideNavigation || sessionControlsWidth === 0
+        ? '0px'
+        : `calc(${sessionControlsWidth}px + var(--spacing) * 8)`,
+    '--interview-bottom-row': hideNavigation
+      ? '0px'
+      : `calc(${clusterHeight}px + var(--spacing) * 8 + env(safe-area-inset-bottom))`,
+    '--interview-bottom-row-full': hideNavigation
+      ? '0px'
+      : `${bottomRowHeight}px`,
   };
 
   // The interview's language boundary. Everything the Shell renders (stage,
@@ -368,7 +376,7 @@ function ActiveInterview({
       dir={interviewLocale.direction}
       render={
         <main
-          style={textScaleStyle}
+          style={chromeStyle}
           className={cx(
             'relative flex size-full flex-1 overflow-hidden',
             // Fluid viewport ramp for the --theme-root-size type-scale
@@ -383,13 +391,6 @@ function ActiveInterview({
             // prop above), so one factor scales type, spacing, and touch
             // targets coherently.
             'shell-type-ramp',
-            isHorizontalNav ? 'flex-col' : 'flex-row-reverse',
-            // Between one stage leaving and the next arriving, the bar is
-            // the only item. `justify-end` keeps it at its own edge (the
-            // bottom, or the start of the line) rather than letting it jump
-            // to the other side, where its controls would be measured and
-            // then glide back.
-            'justify-end',
           )}
         />
       }
@@ -397,85 +398,101 @@ function ActiveInterview({
       <DirectionProvider direction={interviewLocale.direction}>
         <DialogProvider>
           <DndStoreProvider>
-            <StageMetadataProvider value={registerBeforeNext}>
-              <InterviewToastProvider
-                toastManager={toastManager}
-                forwardButtonRef={forwardButtonRef}
-                backButtonRef={backButtonRef}
-                orientation={navigationOrientation}
-              >
-                <AnimatePresence
-                  mode="wait"
-                  onExitComplete={handleExitComplete}
+            <StageChromeProvider>
+              <StageMetadataProvider value={registerBeforeNext}>
+                <InterviewToastProvider
+                  toastManager={toastManager}
+                  forwardButtonRef={forwardButtonRef}
+                  backButtonRef={backButtonRef}
                 >
-                  {showStage && stage && (
-                    <motion.div
-                      key={displayedStep}
-                      data-stage-step={displayedStep}
-                      // pt insets the stage below the device's top safe area
-                      // (status bar/notch) so stage content never slides under
-                      // it in an installed PWA; env() is 0 everywhere else. The
-                      // navigation owns its own inset (via navigationClassnames)
-                      // so its background can still meet the screen edge.
-                      className="flex min-h-0 min-w-0 flex-1 pt-[env(safe-area-inset-top)]"
-                      initial="initial"
-                      animate="animate"
-                      exit="exit"
-                      variants={variants}
-                      transition={{ duration: 0.5 }}
-                    >
-                      <div
-                        className="relative flex size-full flex-col items-center justify-center"
-                        id="stage"
-                        key={stage.id}
-                      >
-                        {canRenderStage && (
-                          <GeospatialOfflineIndicator
-                            onMapStage={stage.type === 'Geospatial'}
-                          />
+                  <AnimatePresence
+                    mode="wait"
+                    onExitComplete={handleExitComplete}
+                  >
+                    {showStage && stage && (
+                      <motion.div
+                        key={displayedStep}
+                        data-stage-step={displayedStep}
+                        // The stage fills the screen and the controls float over
+                        // it. pt insets it below the device's top safe area
+                        // (status bar/notch) so stage content never slides under
+                        // it in an installed PWA; env() is 0 everywhere else.
+                        // Below that sits the navigation's progress strip.
+                        className={cx(
+                          'flex min-h-0 min-w-0 flex-1',
+                          hideNavigation
+                            ? 'pt-[env(safe-area-inset-top)]'
+                            : 'pt-[calc(env(safe-area-inset-top)+--spacing(1.5))]',
                         )}
-                        <StageErrorBoundary>
-                          {canRenderStage && CurrentInterface && (
-                            <DecryptLockedAnswers key={stage.id}>
-                              <StageDynamicValues stage={stage}>
-                                <CurrentInterface
-                                  stage={stage}
-                                  getNavigationHelpers={getNavigationHelpers}
-                                />
-                              </StageDynamicValues>
-                            </DecryptLockedAnswers>
+                        initial="initial"
+                        animate="animate"
+                        exit="exit"
+                        variants={variants}
+                        transition={{ duration: 0.5 }}
+                      >
+                        <div
+                          className="relative flex size-full flex-col items-center justify-center"
+                          id="stage"
+                          key={stage.id}
+                        >
+                          {canRenderStage && (
+                            <GeospatialOfflineIndicator
+                              onMapStage={stage.type === 'Geospatial'}
+                            />
                           )}
-                        </StageErrorBoundary>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </InterviewToastProvider>
-            </StageMetadataProvider>
-            {!hideNavigation && (
-              <Navigation
-                moveBackward={moveBackward}
-                moveForward={moveForward}
-                goToStage={goToStage}
-                allowStageNavigation={allowStageNavigation}
-                disableMoveForward={disableMoveForward}
-                disableMoveBackward={disableMoveBackward}
-                pulseNext={pulseNext}
-                screenId={`${displayedStep}:${promptIndex}`}
-                progress={progress}
-                orientation={navigationOrientation}
-                className={navigationClassnames?.[navigationOrientation]}
-                forwardButtonRef={forwardButtonRef}
-                backButtonRef={backButtonRef}
-                onExit={onExit}
-                reviewMode={reviewMode}
-                allowUserScaling={allowUserScaling}
-                // The Language Chooser offers the same choice on screen.
-                showLanguageSwitcher={stage?.type !== 'LanguageChooser'}
-                textScale={textScale}
-                onTextScaleChange={onTextScaleChange}
-              />
-            )}
+                          <StageErrorBoundary>
+                            {canRenderStage && CurrentInterface && (
+                              <DecryptLockedAnswers key={stage.id}>
+                                <StageDynamicValues stage={stage}>
+                                  <CurrentInterface
+                                    stage={stage}
+                                    getNavigationHelpers={getNavigationHelpers}
+                                  />
+                                </StageDynamicValues>
+                              </DecryptLockedAnswers>
+                            )}
+                          </StageErrorBoundary>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </InterviewToastProvider>
+              </StageMetadataProvider>
+              {hideNavigation ? (
+                // Without the navigation, the stage's own controls still
+                // float in their places.
+                // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+                <StageChromeBottomRow aria-label="Screen controls" />
+              ) : (
+                <Navigation
+                  moveBackward={moveBackward}
+                  moveForward={moveForward}
+                  goToStage={goToStage}
+                  allowStageNavigation={allowStageNavigation}
+                  disableMoveForward={disableMoveForward}
+                  disableMoveBackward={disableMoveBackward}
+                  pulseNext={pulseNext}
+                  screenId={`${displayedStep}:${promptIndex}`}
+                  progress={progress}
+                  forwardButtonRef={forwardButtonRef}
+                  backButtonRef={backButtonRef}
+                  onExit={onExit}
+                  reviewMode={reviewMode}
+                  allowUserScaling={allowUserScaling}
+                  // The Language Chooser offers the same choice on screen.
+                  showLanguageSwitcher={
+                    localeOptions.length > 1 &&
+                    stage?.type !== 'LanguageChooser'
+                  }
+                  textScale={textScale}
+                  onTextScaleChange={onTextScaleChange}
+                  onTopRowHeightChange={setTopRowHeight}
+                  onSessionControlsWidthChange={setSessionControlsWidth}
+                  onClusterHeightChange={setClusterHeight}
+                  onBottomRowHeightChange={setBottomRowHeight}
+                />
+              )}
+            </StageChromeProvider>
             {/*
              * A stable manager belongs to this Shell alone. The
              * viewport's portal lands inside ThemedRegion (themed
@@ -656,20 +673,11 @@ type ShellProps = {
    */
   reviewMode?: boolean;
   /**
-   * Render the interview without the Navigation rail/bar so the stage fills
+   * Render the interview without the navigation so the stage fills
    * the viewport. Used by screenshot-capture stories; not intended for
    * production interviews.
    */
   hideNavigation?: boolean;
-  /**
-   * Force the Navigation orientation (`horizontal` = bottom bar, `vertical` =
-   * side rail) instead of deriving it from the viewport aspect ratio. Useful
-   * on devices where the viewport resizes dynamically — e.g. a portrait tablet
-   * whose software keyboard would otherwise flip the nav mid-interview. When
-   * omitted, the orientation responds to the aspect ratio automatically.
-   */
-  navigationOrientation?: NavigationOrientation;
-  navigationClassnames?: NavigationClassnames;
   allowStageNavigation?: boolean;
   /**
    * Let the participant adjust the interview's text size from a settings menu
@@ -735,8 +743,6 @@ const Shell = ({
   openFinishedAsActive = false,
   reviewMode,
   hideNavigation,
-  navigationOrientation,
-  navigationClassnames,
   allowStageNavigation,
   allowUserScaling,
   initialTextScale,
@@ -1011,8 +1017,6 @@ const Shell = ({
                         <Interview
                           onExit={onExit}
                           hideNavigation={hideNavigation}
-                          navigationOrientation={navigationOrientation}
-                          navigationClassnames={navigationClassnames}
                           allowStageNavigation={
                             allowStageNavigation &&
                             (currentStep === undefined ||

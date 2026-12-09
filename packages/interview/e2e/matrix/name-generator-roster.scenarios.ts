@@ -1112,9 +1112,7 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
         // position in the roster list.
         await expect(firstOption).toHaveAccessibleName('Node 1');
         await expect(firstOption).not.toHaveAttribute('aria-disabled', 'true');
-        await expect(
-          new AnonymisationFixture(page).prompterButton(),
-        ).toBeHidden();
+        await expect(new AnonymisationFixture(page).prompter()).toBeHidden();
 
         await roster.addNode('Node 1');
         await expect(roster.getAddedNode('Node 1')).toBeVisible();

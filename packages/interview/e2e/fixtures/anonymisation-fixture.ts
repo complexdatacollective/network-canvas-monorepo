@@ -6,6 +6,9 @@ const RELEASE_KEY_DERIVATION_EVENT = 'e2e:release-key-derivation';
 
 const SUCCESS_MESSAGE = 'Passphrase accepted! Click "Next" to continue.';
 
+const PROMPTER_BANNER_TEXT =
+  'Some answers here are protected by your passphrase. Enter your passphrase to see and change them.';
+
 /**
  * Fixture for Anonymisation stages and the passphrase prompter.
  *
@@ -15,9 +18,9 @@ const SUCCESS_MESSAGE = 'Passphrase accepted! Click "Next" to continue.';
  * has been chosen, a remounted interview asks for it again (one Passphrase
  * field and a line saying it was chosen earlier). Once the key is in force the
  * form is replaced by a success alert. When a later stage needs the key and it
- * is not in force, the shared PassphrasePrompter (🔑 button + dialog) appears
- * in the navigation, in both the vertical rail and the horizontal bar, in the
- * same choose or verify mode.
+ * is not in force, the shared PassphrasePrompter appears in the same choose or
+ * verify mode: a banner at the top centre that opens its dialog, which leaves a
+ * key button beside Exit when dismissed.
  *
  * Locators cite packages/interview/src/interfaces/Anonymisation/Anonymisation.tsx
  * and packages/interview/src/components/PassphrasePrompter.tsx.
@@ -123,14 +126,35 @@ export class AnonymisationFixture {
   }
 
   /**
-   * The 🔑 PassphrasePrompter button in the navigation. Only rendered while
-   * a screen needs the interview's key and it is not in force.
+   * The banner that asks for the passphrase. Shown while a screen needs the
+   * interview's key, it is not in force, and the banner was not dismissed.
    */
-  prompterButton(): Locator {
+  prompterBanner(): Locator {
+    return this.page.getByRole('button', {
+      name: PROMPTER_BANNER_TEXT,
+      exact: true,
+    });
+  }
+
+  /** The key button the banner leaves beside Exit when it is dismissed. */
+  prompterKeyButton(): Locator {
     return this.page.getByRole('button', {
       name: 'Passphrase',
       exact: true,
     });
+  }
+
+  /** The prompter in whichever form it is shown: the banner or the key. */
+  prompter(): Locator {
+    return this.prompterBanner().or(this.prompterKeyButton());
+  }
+
+  async dismissPrompterBanner(): Promise<void> {
+    await this.page
+      .getByTestId('passphrase-banner')
+      .locator('xpath=..')
+      .getByRole('button', { name: 'Close', exact: true })
+      .click();
   }
 
   /**
@@ -146,7 +170,7 @@ export class AnonymisationFixture {
   }
 
   async openPrompter(): Promise<void> {
-    await this.prompterButton().click();
+    await this.prompter().click();
     await this.page.getByRole('dialog').waitFor({ state: 'visible' });
   }
 

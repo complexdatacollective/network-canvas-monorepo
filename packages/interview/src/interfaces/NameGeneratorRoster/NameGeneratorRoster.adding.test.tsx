@@ -61,6 +61,8 @@ const external = vi.hoisted(() => ({
   }[],
 }));
 
+vi.mock('../../hooks/useMediaQuery', () => ({ default: () => false }));
+
 vi.mock('../../hooks/useExternalData', () => ({
   default: () => ({
     externalData: external.rosterPeople,

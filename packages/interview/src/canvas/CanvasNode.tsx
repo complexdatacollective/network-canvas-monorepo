@@ -145,9 +145,9 @@ export default function CanvasNode({
       // The canvas itself watches pointer-down for background taps and lasso
       // starts; a press on a node is neither.
       onPointerDown={stopPropagation}
-      // While dragged, lift the node above overlapping drop targets
-      // (the unplaced-node drawer sits at z-10).
-      className={cx('absolute outline-offset-8!', isDragging && 'z-20')}
+      // While dragged, lift the node above the interview's floating controls
+      // (z-40), so it stays visible when carried onto the drawer's segment.
+      className={cx('absolute outline-offset-8!', isDragging && 'z-50')}
       style={{
         ...(canReposition ? dragStyle : null),
         left: `${position.x * 100}%`,

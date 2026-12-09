@@ -610,19 +610,31 @@ const renderProtectedInterview = () => (
 
 const openLockedSlide = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
+  // The form's own notice: the passphrase banner above the stage repeats the
+  // same sentence.
+  const form = within(
+    await waitFor(
+      () => {
+        const element = canvasElement.querySelector<HTMLElement>(
+          '[data-stage-section="form"]',
+        );
+        if (!element) throw new Error('No form section');
+        return element;
+      },
+      { timeout: 10_000 },
+    ),
+  );
   await expect(
-    // The notice also describes the form from a hidden element, which is
-    // not the text a participant reads.
-    await canvas.findByText(
+    await form.findByText(
       /Some answers here are protected by your passphrase/,
-      { ignore: 'script, style, [hidden]' },
+      {},
       { timeout: 10_000 },
     ),
   ).toBeInTheDocument();
   await expect(canvas.queryByRole('textbox')).not.toBeInTheDocument();
   await expect(canvas.queryByRole('spinbutton')).not.toBeInTheDocument();
   await expect(
-    await canvas.findByRole('button', { name: 'Passphrase' }),
+    await canvas.findByTestId('passphrase-banner'),
   ).toBeInTheDocument();
 };
 

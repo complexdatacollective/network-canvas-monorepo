@@ -42,10 +42,11 @@ import { OVERTAKEN_EDIT_NOTICE } from './composerWords';
 // What the drawer is asked to show on each render: the real drawer renders
 // it, and a test can read what it was given while it slides away.
 const drawerRenders = vi.hoisted(
-  (): { open: boolean; title: string; showsEditor: boolean }[] => [],
+  (): { open: boolean; title: ReactNode; showsEditor: boolean }[] => [],
 );
-vi.mock('../ComposerDrawer', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../ComposerDrawer')>();
+vi.mock('../../../components/EdgeSheet', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../../components/EdgeSheet')>();
   const { createElement } = await import('react');
   const RecordingDrawer = (props: Parameters<typeof actual.default>[0]) => {
     drawerRenders.push({
@@ -464,6 +465,34 @@ describe('NetworkComposer inspector — node', () => {
     await screen.findByTestId('inspector-panel');
 
     expect(drawerRenders.at(-1)?.title).toBe('Alice Smith');
+  });
+
+  it('keeps a name for a sheet whose person has a blank Label, while its heading shows nothing', async () => {
+    const store = makeStore(false, stage, {
+      ...codebook,
+      node: {
+        [NODE_TYPE]: {
+          ...personType,
+          // A Label that comes out blank for every person.
+          label: { en: '' },
+        },
+      },
+    });
+    renderInterface(store);
+
+    const [nameless] = await screen.findAllByRole('button', {
+      name: 'Item without a name',
+    });
+    act(() => {
+      tapNode(nameless!);
+    });
+
+    const sheet = await screen.findByRole('dialog', {
+      name: 'Item without a name',
+    });
+    const heading = sheet.querySelector('h2');
+    expect(heading?.textContent).toBe('Item without a name');
+    expect(heading?.firstElementChild).toHaveClass('sr-only');
   });
 
   it('keeps showing the person while the drawer slides away', async () => {

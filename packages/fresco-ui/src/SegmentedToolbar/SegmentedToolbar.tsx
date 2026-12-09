@@ -27,6 +27,7 @@ import useTokenRadius from '../hooks/useTokenRadius';
 import { MotionSurface } from '../layout/Surface';
 import { growPresence, springs } from '../motion';
 import { Popover, PopoverContent, PopoverTrigger } from '../Popover';
+import type { PopupSide } from '../popupSide';
 import { usePrefersReducedMotion } from '../reducedMotion';
 import { squareSizeVariants } from '../styles/controlVariants';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../Tooltip';
@@ -38,7 +39,7 @@ import {
   setHorizontalOverflowVariables,
 } from '../utils/horizontalOverflow';
 
-export type SegmentSize = 'sm' | 'md' | 'lg';
+export type SegmentSize = 'sm' | 'md' | 'lg' | 'xl';
 export type ToolbarOrientation = 'horizontal' | 'vertical';
 export type Position = { x: number; y: number };
 export type ToolbarRestPosition = 'start' | 'end';
@@ -144,7 +145,7 @@ export type ToolbarIconButtonProps = FrescoIconButtonProps &
     size?: SegmentSize;
     /** Tooltip content. Pass `false` to suppress the automatic aria-label tooltip. */
     tooltip?: React.ReactNode | false;
-    tooltipSide?: 'top' | 'right' | 'bottom' | 'left';
+    tooltipSide?: PopupSide;
   };
 
 export type ToolbarGroupProps = Omit<
@@ -744,7 +745,9 @@ export function ToolbarIconButton({
     <Tooltip>
       <TooltipTrigger render={control} />
       <TooltipContent
-        side={tooltipSide ?? (orientation === 'vertical' ? 'right' : undefined)}
+        side={
+          tooltipSide ?? (orientation === 'vertical' ? 'inline-end' : undefined)
+        }
       >
         {tooltipContent}
       </TooltipContent>
@@ -778,7 +781,7 @@ export function ToolbarMenu({
         className={cx('shadow-(--effect-shadow-lg)', contentProps?.className)}
         side={
           contentProps?.side ??
-          (orientation === 'vertical' ? 'right' : 'bottom')
+          (orientation === 'vertical' ? 'inline-end' : 'bottom')
         }
       >
         {children}
@@ -818,7 +821,7 @@ export function ToolbarPopover({
         className={cx('shadow-(--effect-shadow-lg)', contentProps?.className)}
         side={
           contentProps?.side ??
-          (orientation === 'vertical' ? 'right' : 'bottom')
+          (orientation === 'vertical' ? 'inline-end' : 'bottom')
         }
       >
         {children}
@@ -975,6 +978,7 @@ const dragHandleSizes: Record<SegmentSize, string> = {
   sm: 'p-1 [&_svg]:size-4',
   md: 'p-1.5 [&_svg]:size-5',
   lg: 'p-2 [&_svg]:size-6',
+  xl: 'p-2.5 [&_svg]:size-7',
 };
 
 /**

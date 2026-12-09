@@ -59,6 +59,18 @@ export const NAVIGATION_INTERFACE_TEXT = {
     ids: ['interview.navigation.exitFailed'],
     wording: 'interview.navigation.exitFailed',
   },
+  textSize: {
+    ids: ['interview.navigation.textSize'],
+    wording: 'interview.navigation.textSize',
+  },
+  language: {
+    ids: ['interview.navigation.language'],
+    wording: 'interview.navigation.language',
+  },
+  displayOptions: {
+    ids: ['interview.navigation.displayOptions'],
+    wording: 'interview.navigation.displayOptions',
+  },
 } as const satisfies Readonly<Record<string, InterfaceTextEntry>>;
 
 export const INTERVIEWER_INTERFACE_TEXT = {

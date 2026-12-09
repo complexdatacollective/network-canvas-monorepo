@@ -72,7 +72,10 @@ import {
   type ReviewStore,
 } from './protocolReviewStore';
 
-vi.mock('~/analytics', () => ({ posthog: { capture: vi.fn() } }));
+vi.mock('~/analytics', () => ({
+  posthog: { capture: vi.fn() },
+  sendFeedbackEvent: vi.fn(async () => {}),
+}));
 
 const FINDINGS: Finding[] = [
   makeFinding(

@@ -239,6 +239,9 @@ describe('TranslationTable', () => {
       'Interview navigation › Back button',
       'Interview navigation › Continue button',
       'Interview navigation › Exit failed message',
+      'Interview navigation › Text size heading',
+      'Interview navigation › Language heading',
+      'Interview navigation › Display options tooltip',
       // Words only an interviewer sees, held by every protocol.
       'Interviewer controls › Exit review button',
       'Interviewer controls › Exit review question',
@@ -513,12 +516,12 @@ describe('TranslationTable', () => {
     });
 
     await user.type(search, 'bienvenida');
-    expect(shownCount()).toHaveTextContent('Showing 1 of 27 strings');
+    expect(shownCount()).toHaveTextContent('Showing 1 of 30 strings');
     expect(rowHeaders().map(rowName)).toEqual(['Stage name']);
 
     await user.clear(search);
     await user.type(search, 'thanks');
-    expect(shownCount()).toHaveTextContent('Showing 2 of 27 strings');
+    expect(shownCount()).toHaveTextContent('Showing 2 of 30 strings');
 
     await user.clear(search);
     await user.type(search, 'nothing like this');
@@ -531,13 +534,13 @@ describe('TranslationTable', () => {
     const { user } = renderTable();
 
     expect(filterMenu()).toHaveDisplayValue('All translations');
-    expect(shownCount()).toHaveTextContent('Showing 27 of 27 strings');
+    expect(shownCount()).toHaveTextContent('Showing 30 of 30 strings');
     await user.selectOptions(filterMenu(), 'Missing in any shown language');
 
     // Neither stage's name or content is translated into every language.
     // Network Canvas supplies the default label of a node only in English
     // until its wording is translated, so it is missing in Spanish too.
-    expect(shownCount()).toHaveTextContent('Showing 6 of 27 strings');
+    expect(shownCount()).toHaveTextContent('Showing 6 of 30 strings');
     expect(rowHeaders().map(rowName)).toEqual([
       'Stage name',
       'Content',
@@ -561,7 +564,7 @@ describe('TranslationTable', () => {
     expect(window.location.search).toBe('?missing=any');
 
     await user.selectOptions(filterMenu(), 'All translations');
-    expect(shownCount()).toHaveTextContent('Showing 27 of 27 strings');
+    expect(shownCount()).toHaveTextContent('Showing 30 of 30 strings');
     expect(window.location.search).toBe('');
   });
 
@@ -573,7 +576,7 @@ describe('TranslationTable', () => {
     // The two of the second stage, and the default label of a node, which
     // Network Canvas supplies only in English until its wording is
     // translated.
-    expect(shownCount()).toHaveTextContent('Showing 3 of 27 strings');
+    expect(shownCount()).toHaveTextContent('Showing 3 of 30 strings');
     expect(screen.getByRole('link', { name: 'Thanks' })).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Welcome' }),
@@ -595,7 +598,7 @@ describe('TranslationTable', () => {
     renderTable();
 
     expect(filterMenu()).toHaveDisplayValue('Missing Spanish');
-    expect(shownCount()).toHaveTextContent('Showing 3 of 27 strings');
+    expect(shownCount()).toHaveTextContent('Showing 3 of 30 strings');
   });
 
   it('opens on one language beside the default language when a link asks for it', () => {
@@ -654,7 +657,7 @@ describe('TranslationTable', () => {
     renderTable();
 
     expect(filterMenu()).toHaveDisplayValue('All translations');
-    expect(shownCount()).toHaveTextContent('Showing 27 of 27 strings');
+    expect(shownCount()).toHaveTextContent('Showing 30 of 30 strings');
   });
 
   it('shows the column of the language whose gaps it lists', async () => {

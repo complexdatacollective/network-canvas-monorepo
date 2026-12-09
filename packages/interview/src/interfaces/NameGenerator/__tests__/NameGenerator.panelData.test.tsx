@@ -45,7 +45,6 @@ vi.mock('../../../components/Prompts', () => ({ default: () => null }));
 vi.mock('../components/NodePanels', () => ({ default: () => null }));
 vi.mock('../components/NodeForm', () => ({ default: () => null }));
 vi.mock('../components/QuickNodeForm', () => ({ default: () => null }));
-vi.mock('../../../hooks/usePortalTarget', () => ({ default: () => null }));
 vi.mock('../../../hooks/useMediaQuery', () => ({ default: () => false }));
 
 const { default: NameGenerator } = await import('../NameGenerator');

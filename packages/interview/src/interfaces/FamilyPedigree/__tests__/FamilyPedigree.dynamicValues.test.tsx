@@ -63,6 +63,9 @@ class MeasuringResizeObserver {
         {
           target,
           contentRect: { width: MEASURED_SIZE, height: MEASURED_SIZE },
+          borderBoxSize: [
+            { inlineSize: MEASURED_SIZE, blockSize: MEASURED_SIZE },
+          ],
         } as unknown as ResizeObserverEntry,
       ],
       this,
@@ -738,9 +741,7 @@ describe('the node label in a Family Pedigree panel’s questions', () => {
 
   it('asks for no passphrase when only another language’s form asks an encrypted question', async () => {
     await interview({ encryptedQuestionOnlyInFrench: true });
-    expect(
-      screen.queryByTestId('pedigree-passphrase-notice'),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId('passphrase-banner')).not.toBeInTheDocument();
 
     const user = await openPanelOf('mum');
     const age = within(panel()).getByRole('spinbutton', {
@@ -757,12 +758,7 @@ describe('the node label in a Family Pedigree panel’s questions', () => {
   it('calls a relative by their encrypted name once it is decrypted', async () => {
     await interview({ mumEncryptedName: 'Julie' });
     const user = userEvent.setup();
-    await user.click(
-      within(screen.getByTestId('pedigree-passphrase-notice')).getByRole(
-        'button',
-        { name: 'Passphrase' },
-      ),
-    );
+    await user.click(screen.getByTestId('passphrase-banner'));
     const dialog = await screen.findByRole('dialog', { name: 'Passphrase' });
     await user.type(
       within(dialog).getByLabelText(/^Passphrase/, { selector: 'input' }),
@@ -786,12 +782,7 @@ describe('the node label in a Family Pedigree panel’s questions', () => {
     });
     expect(canvasLabel('mum')).toBe('Mother');
     const user = userEvent.setup();
-    await user.click(
-      within(screen.getByTestId('pedigree-passphrase-notice')).getByRole(
-        'button',
-        { name: 'Passphrase' },
-      ),
-    );
+    await user.click(screen.getByTestId('passphrase-banner'));
     const dialog = await screen.findByRole('dialog', { name: 'Passphrase' });
     await user.type(
       within(dialog).getByLabelText(/^Passphrase/, { selector: 'input' }),
@@ -801,7 +792,7 @@ describe('the node label in a Family Pedigree panel’s questions', () => {
     await waitFor(
       () =>
         expect(
-          screen.queryByTestId('pedigree-passphrase-notice'),
+          screen.queryByTestId('passphrase-banner'),
         ).not.toBeInTheDocument(),
       { timeout: 30_000 },
     );

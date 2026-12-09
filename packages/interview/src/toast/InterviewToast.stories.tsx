@@ -59,7 +59,6 @@ function ToastOverDialogDemo() {
         toastManager={toastManager}
         forwardButtonRef={forwardButtonRef}
         backButtonRef={backButtonRef}
-        orientation="horizontal"
       >
         <Button ref={backButtonRef}>Back</Button>
         <OpenDialog />

@@ -5,8 +5,6 @@ type BackgroundImageStyle = {
   objectPosition: string;
 };
 
-type Orientation = 'landscape' | 'portrait';
-
 const getBackgroundImageStyle = (
   image: Locator,
 ): Promise<BackgroundImageStyle> =>
@@ -18,11 +16,11 @@ const getBackgroundImageStyle = (
     };
   });
 
-const getFullBleedChecks = (image: Locator, orientation: Orientation) =>
-  image.evaluate((element, expectedOrientation) => {
+const getFullBleedChecks = (image: Locator) =>
+  image.evaluate((element) => {
     const interfaceRoot = element.closest('.interface');
     const canvasRoot = element.closest('[role="application"]');
-    const navigation = document.querySelector('nav');
+    const progress = document.querySelector('[role="progressbar"]');
 
     if (!(interfaceRoot instanceof HTMLElement)) {
       throw new Error('Background image is not inside an interface root.');
@@ -32,14 +30,14 @@ const getFullBleedChecks = (image: Locator, orientation: Orientation) =>
       throw new Error('Background image is not inside a canvas.');
     }
 
-    if (!(navigation instanceof HTMLElement)) {
-      throw new Error('Interview navigation was not found.');
+    if (!(progress instanceof HTMLElement)) {
+      throw new Error('The progress strip was not found.');
     }
 
     const imageRect = element.getBoundingClientRect();
     const interfaceRect = interfaceRoot.getBoundingClientRect();
     const canvasRect = canvasRoot.getBoundingClientRect();
-    const navigationRect = navigation.getBoundingClientRect();
+    const progressRect = progress.getBoundingClientRect();
     const close = (first: number, second: number) =>
       Math.abs(first - second) <= 1;
 
@@ -54,18 +52,15 @@ const getFullBleedChecks = (image: Locator, orientation: Orientation) =>
         imageRect.top <= canvasRect.top + 1 &&
         imageRect.right >= canvasRect.right - 1 &&
         imageRect.bottom >= canvasRect.bottom - 1,
-      excludesOnlyNavigation:
-        expectedOrientation === 'landscape'
-          ? close(imageRect.left, navigationRect.right) &&
-            close(imageRect.top, 0) &&
-            close(imageRect.right, window.innerWidth) &&
-            close(imageRect.bottom, window.innerHeight)
-          : close(imageRect.left, 0) &&
-            close(imageRect.top, 0) &&
-            close(imageRect.right, window.innerWidth) &&
-            close(imageRect.bottom, navigationRect.top),
+      // In every orientation the stage spans the screen below the progress
+      // strip, and the navigation floats over it.
+      excludesOnlyProgress:
+        close(imageRect.left, 0) &&
+        close(imageRect.top, progressRect.bottom) &&
+        close(imageRect.right, window.innerWidth) &&
+        close(imageRect.bottom, window.innerHeight),
     };
-  }, orientation);
+  });
 
 /**
  * Canvas backgrounds must show the whole image and keep it centred on both
@@ -84,11 +79,11 @@ export async function expectResponsiveCanvasBackgroundImage(
       objectPosition: '50% 50%',
     });
   await expect
-    .poll(() => getFullBleedChecks(image, 'landscape'))
+    .poll(() => getFullBleedChecks(image))
     .toEqual({
       fillsInterface: true,
       coversCanvas: true,
-      excludesOnlyNavigation: true,
+      excludesOnlyProgress: true,
     });
 
   await page.setViewportSize({ width: 768, height: 1024 });
@@ -99,10 +94,10 @@ export async function expectResponsiveCanvasBackgroundImage(
       objectPosition: '50% 50%',
     });
   await expect
-    .poll(() => getFullBleedChecks(image, 'portrait'))
+    .poll(() => getFullBleedChecks(image))
     .toEqual({
       fillsInterface: true,
       coversCanvas: true,
-      excludesOnlyNavigation: true,
+      excludesOnlyProgress: true,
     });
 }
