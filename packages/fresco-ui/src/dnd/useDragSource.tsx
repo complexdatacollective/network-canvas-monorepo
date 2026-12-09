@@ -13,435 +13,326 @@ import {
   useState,
 } from 'react';
 
-import { DRAG_DISTANCE } from '../hooks/useNodeGestures';
+import { PAGE_AXES, touchActionFor } from '../gesture/scrollSharing';
+import { usePointerGesture } from '../gesture/usePointerGesture';
+import { useScrollAxes } from '../ScrollArea';
 import type { Prettify } from '../utils/prettify';
 import { useDndStore, useDndStoreApi } from './DndStoreProvider';
 import { useDragFeedback } from './DragFeedbackListener';
-import type { DragMetadata } from './types';
+import { DragPreviewStack } from './DragPreviewStack';
+import { getSourceDragState } from './store';
+import type { DragMode, DragPayload } from './types';
 import {
   getDropTargetDescription,
   getKeyboardDragAnnouncement,
   useAccessibilityAnnouncements,
 } from './useAccessibilityAnnouncements';
-import { useScrollAwareDrag } from './useScrollAwareDrag';
 import { findSourceZone, rafThrottle } from './utils';
 
-// Hook-specific types
+/** How a pointer drag ended, for a host that moves the element itself. */
+type DragSourceEndResult = {
+  /** True when the pointer sequence was cancelled rather than released. */
+  cancelled: boolean;
+  /** True when a drop target took the drag. */
+  droppedOnTarget: boolean;
+};
+
 type DragSourceOptions = {
-  type: string;
-  metadata?: DragMetadata;
+  /**
+   * What a drag from here carries, read when the drag starts. Without it the
+   * element can still be dragged by pointer, for a host that moves it itself
+   * (`sourceMoves`), but nothing is offered to drop targets and there is no
+   * keyboard drag.
+   */
+  payload?: () => DragPayload;
+  /**
+   * This source's id in a payload's `sourceIds`. A drag that carries it,
+   * from here or from another source (several things selected together),
+   * shows it as dragged. Defaults to an id of its own.
+   */
+  id?: string;
+  /** The name announced while a keyboard drag carries what is dragged. */
   announcedName?: string;
+  /**
+   * What follows the pointer. Defaults to a copy of the element. A drag that
+   * carries several things shows it on a stack, with their number.
+   */
   preview?: ReactNode;
+  /**
+   * The host moves the element itself while it is dragged, as a canvas moves
+   * its nodes: no preview is drawn, and the element is never hidden.
+   */
+  sourceMoves?: boolean;
+  /**
+   * Whether a touch drag shares its gesture with the scroll regions around
+   * the element: movement along an axis they scroll scrolls them, unless a
+   * still press has first freed the drag. Defaults to true. A canvas, where
+   * nothing scrolls, passes false: the element takes `touch-action: none` and
+   * a touch drags in every direction at once.
+   */
+  scrollAware?: boolean;
+  /** Disabling the source ends a drag from it that is under way. */
   disabled?: boolean;
-  /** Movement in pixels before a pointer drag starts. */
-  dragThreshold?: number;
+  /** Every movement of a pointer drag, including the one that started it. */
+  onDragMove?: (event: PointerEvent) => void;
+  /** The end of a pointer drag. */
+  onDragEnd?: (result: DragSourceEndResult) => void;
 };
 
-type PendingDrag = {
-  startPosition: { x: number; y: number };
-  element: HTMLElement;
-};
-
-/** The pointer sequence a drag source is following, press to release. */
-type PointerGesture = {
-  pointerId: number;
-  element: HTMLElement;
-  /** Removes every listener the gesture attached. */
-  detach: () => void;
-};
+/**
+ * Elements that act on Enter by themselves: buttons and links are activated
+ * (a click), and form fields and disclosure summaries have their own Enter
+ * behaviour.
+ */
+const HANDLES_ENTER_ITSELF =
+  'button, a[href], area[href], input, select, textarea, summary';
 
 type UseDragSourceReturn = {
   dragProps: {
     'ref': (element: HTMLElement | null) => void;
-    'onPointerDown': (e: React.PointerEvent) => void;
     'onKeyDown': (e: React.KeyboardEvent) => void;
     'style'?: React.CSSProperties;
     'aria-label'?: string;
     'role'?: string;
     'tabIndex'?: number;
-    /** Present while this source is being dragged, by pointer or keyboard. */
+    /**
+     * Present while a drag carries this source, by pointer or keyboard,
+     * whether it started here or at another source dragged with it.
+     */
     'data-dragging'?: true;
-    /** Present once a hold has freed the drag to move in any direction. */
-    'data-drag-armed'?: true;
+    /**
+     * Present while a deliberate press shows its feedback here: a press that
+     * is about to reveal something, or has freed the drag to move along a
+     * scrolling region. Absent on an element whose own component draws that
+     * feedback, such as a `Node`.
+     */
+    'data-holding'?: true;
   };
+  /** Whether a drag that started here is under way. */
   isDragging: boolean;
+  dragMode: DragMode | 'none';
 };
 
+/**
+ * Makes an element a drag source: by pointer, through the element's one
+ * gesture recognizer (joined through `dragProps.ref`, so a `Node` that the
+ * props are spread onto classifies each press once), and by keyboard (Ctrl+D
+ * or Alt+Space to pick up, arrow keys between drop targets, Enter or Space to
+ * drop, Escape to cancel). It is the one thing that drives a drag in the DnD
+ * store.
+ */
 export function useDragSource(
   options: Prettify<DragSourceOptions>,
 ): Prettify<UseDragSourceReturn> {
   const {
-    type,
-    metadata,
+    payload,
+    id,
     announcedName,
     preview,
+    sourceMoves = false,
+    scrollAware = true,
     disabled = false,
-    dragThreshold = DRAG_DISTANCE,
+    onDragMove,
+    onDragEnd,
   } = options;
-  // Read when they are needed — a drag starting, an announcement — rather
-  // than captured by the handlers: hosts rebuild metadata and previews on
-  // every render, and handlers depending on them would make `dragProps` new
-  // on every render too. Updated in a layout effect, before anything can
-  // start a drag.
+  const ownId = useId();
+  const sourceId = id ?? ownId;
+  // Read when they are needed (a drag starting, an announcement) rather than
+  // captured by the handlers: hosts rebuild payloads and previews on every
+  // render, and handlers depending on them would make `dragProps` new on
+  // every render too. Updated in a layout effect, before anything can start a
+  // drag.
   const latestRef = useRef({
-    type,
-    metadata,
+    payload,
+    sourceId,
     announcedName,
     preview,
-    dragThreshold,
+    sourceMoves,
+    onDragMove,
+    onDragEnd,
   });
   useLayoutEffect(() => {
     latestRef.current = {
-      type,
-      metadata,
+      payload,
+      sourceId,
       announcedName,
       preview,
-      dragThreshold,
+      sourceMoves,
+      onDragMove,
+      onDragEnd,
     };
   });
 
   const { announce } = useAccessibilityAnnouncements();
-  const { onDragStart } = useDragFeedback();
+  const { onDragStart: reportDragStart } = useDragFeedback();
+  const storeApi = useDndStoreApi();
 
-  const [dragMode, setDragMode] = useState<'none' | 'pointer' | 'keyboard'>(
-    'none',
-  );
+  const [dragMode, setDragMode] = useState<DragMode | 'none'>('none');
+  const dragModeRef = useRef<DragMode | 'none'>('none');
+  const setMode = useCallback((mode: DragMode | 'none') => {
+    dragModeRef.current = mode;
+    setDragMode(mode);
+  }, []);
   const [currentDropTargetIndex, setCurrentDropTargetIndex] = useState(-1);
-  const dragId = useId();
   const elementRef = useRef<HTMLElement | null>(null);
-  const pendingDragRef = useRef<PendingDrag | null>(null);
-  const gestureRef = useRef<PointerGesture | null>(null);
-  const {
-    touchAction,
-    isArmed,
-    ref: setScrollAwareRef,
-    begin: beginScrollAware,
-    claimsMove,
-    end: endScrollAware,
-  } = useScrollAwareDrag();
+  // Whether the drag under way was offered to drop targets through the store.
+  const inStoreRef = useRef(false);
+  // The name of what the drag under way carries, fixed when it starts.
+  const draggedNameRef = useRef<string | undefined>(undefined);
 
-  const startDrag = useDndStore((state) => state.startDrag);
-  const updateDragPosition = useDndStore((state) => state.updateDragPosition);
-  const setActiveDropTarget = useDndStore((state) => state.setActiveDropTarget);
-  const endDrag = useDndStore((state) => state.endDrag);
+  const [updatePosition] = useState(() =>
+    rafThrottle((x: number, y: number) =>
+      storeApi.getState().updateDragPosition(x, y),
+    ),
+  );
+  useEffect(() => () => updatePosition.cancel(), [updatePosition]);
 
-  const [updatePosition] = useState(() => rafThrottle(updateDragPosition));
+  const sourceDragState = useDndStore((state) =>
+    getSourceDragState(state, sourceId),
+  );
 
   const createPreview = useCallback(
-    (element: HTMLElement | null): ReactNode => {
-      const latestPreview = latestRef.current.preview;
-      if (latestPreview !== undefined) return latestPreview;
-      if (!element) return null;
-
-      // Capture the element's exact computed size
-      const rect = element.getBoundingClientRect();
-      const computedStyle = window.getComputedStyle(element);
-
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- cloneNode returns Node; deep-cloning an HTMLElement yields an HTMLElement
-      const clonedElement = element.cloneNode(true) as HTMLElement;
-      clonedElement.style.pointerEvents = 'none';
-
-      // Ensure the preview shows the dragging state
-      clonedElement.setAttribute('data-dragging', 'true');
-      clonedElement.removeAttribute('data-drag-armed');
-
-      // Apply the exact computed dimensions to ensure visual consistency
-      clonedElement.style.width = `${rect.width}px`;
-      clonedElement.style.height = `${rect.height}px`;
-      clonedElement.style.minWidth = `${rect.width}px`;
-      clonedElement.style.minHeight = `${rect.height}px`;
-      clonedElement.style.maxWidth = `${rect.width}px`;
-      clonedElement.style.maxHeight = `${rect.height}px`;
-
-      // Preserve box-sizing to ensure dimensions are applied correctly
-      clonedElement.style.boxSizing = computedStyle.boxSizing;
-
-      clonedElement.removeAttribute('id');
-      clonedElement.querySelectorAll('[id]').forEach((el) => {
-        el.removeAttribute('id');
-      });
-
-      return createElement('div', {
-        dangerouslySetInnerHTML: { __html: clonedElement.outerHTML },
-      });
+    (element: HTMLElement, count: number): ReactNode => {
+      const own = latestRef.current.preview;
+      const single = own === undefined ? clonePreview(element) : own;
+      if (count <= 1) return single;
+      return <DragPreviewStack count={count}>{single}</DragPreviewStack>;
     },
     [],
   );
 
-  // Unified drag initialization logic
-  const initializeDrag = useCallback(
+  /** Offers what the drag carries to the drop targets, through the store. */
+  const startInStore = useCallback(
     (
       element: HTMLElement,
       position: { x: number; y: number },
-      mode: 'pointer' | 'keyboard',
+      mode: DragMode,
     ) => {
-      elementRef.current = element;
-      setDragMode(mode);
-
+      const latest = latestRef.current;
+      const carried = latest.payload?.();
+      if (!carried || carried.items.length === 0) return false;
+      draggedNameRef.current = carried.announcedName ?? latest.announcedName;
       const rect = element.getBoundingClientRect();
-      const sourceZone = findSourceZone(element);
-      const dragItem = {
-        id: dragId,
-        type: latestRef.current.type,
-        metadata: latestRef.current.metadata,
-        _sourceZone: sourceZone,
-      };
-      const dragPosition = {
-        ...position,
-        width: rect.width,
-        height: rect.height,
-      };
-      const dragPreview = createPreview(element);
-
-      startDrag(dragItem, dragPosition, dragPreview);
-      onDragStart();
-
-      // Only hide the element during pointer drag
-      if (mode === 'pointer') {
-        element.style.visibility = 'hidden';
-      }
+      storeApi.getState().startDrag(
+        {
+          id: latest.sourceId,
+          type: carried.type,
+          items: carried.items,
+          sourceIds: carried.sourceIds ?? [latest.sourceId],
+          mode,
+          _sourceZone: findSourceZone(element),
+        },
+        { ...position, width: rect.width, height: rect.height },
+        latest.sourceMoves
+          ? null
+          : createPreview(element, carried.items.length),
+      );
+      inStoreRef.current = true;
+      return true;
     },
-    [dragId, createPreview, startDrag, onDragStart],
+    [storeApi, createPreview],
   );
 
-  // Unified drag end logic
-  const storeApi = useDndStoreApi();
-  const finishDrag = useCallback(
-    (shouldDrop = true) => {
-      const activeDropTargetId = storeApi.getState().activeDropTargetId;
-      const isSuccessfulDrop = shouldDrop && activeDropTargetId !== null;
+  /** Ends the drag in the store, returning the target it was dropped on. */
+  const endInStore = useCallback(
+    (drop: boolean) => {
+      if (!inStoreRef.current) return null;
+      inStoreRef.current = false;
+      updatePosition.cancel();
+      return storeApi.getState().endDrag(drop);
+    },
+    [storeApi, updatePosition],
+  );
 
-      if (!shouldDrop) {
-        storeApi.getState().setActiveDropTarget(null);
-      }
+  // The recognizer calls these through the participant it was given when the
+  // drag began, so they are stable and read everything else through refs.
+  const gestureDrag = useMemo(
+    () => ({
+      onStart: (event: PointerEvent) => {
+        const element = elementRef.current;
+        if (!element) return;
+        setMode('pointer');
+        reportDragStart();
+        startInStore(
+          element,
+          { x: event.clientX, y: event.clientY },
+          'pointer',
+        );
+      },
+      onMove: (event: PointerEvent) => {
+        if (inStoreRef.current) updatePosition(event.clientX, event.clientY);
+        latestRef.current.onDragMove?.(event);
+      },
+      onEnd: (_event: PointerEvent, info: { cancelled: boolean }) => {
+        const droppedOn = endInStore(!info.cancelled);
+        setMode('none');
+        latestRef.current.onDragEnd?.({
+          cancelled: info.cancelled,
+          droppedOnTarget: droppedOn !== null,
+        });
+      },
+    }),
+    [setMode, reportDragStart, startInStore, updatePosition, endInStore],
+  );
 
-      endDrag();
-      setDragMode('none');
+  const scrollAxes = useScrollAxes() ?? PAGE_AXES;
+  const { ref: gestureRef, showsHoldFeedback } = usePointerGesture({
+    drag: {
+      scroll: scrollAware ? scrollAxes : 'none',
+      ...gestureDrag,
+    },
+    disabled,
+  });
+
+  const finishKeyboardDrag = useCallback(
+    (drop: boolean) => {
+      const droppedOn = endInStore(drop);
+      setMode('none');
       setCurrentDropTargetIndex(-1);
-
-      const element = elementRef.current;
-      if (element) {
-        if (isSuccessfulDrop) {
-          // Leave the element hidden so AnimatePresence exit doesn't flash
-          // the item back in its original position. The element will be
-          // removed from the DOM when the exit animation completes.
-          // Safety net: restore visibility if the item is still in the DOM
-          // after the exit animation would have completed (e.g. the drop
-          // handler didn't actually remove the item).
-          setTimeout(() => {
-            if (element.isConnected) {
-              element.style.visibility = '';
-            }
-          }, 500);
-        } else {
-          element.style.visibility = '';
-        }
-      }
-
-      // Announce keyboard drag result for failed drops only
-      // Successful drops are announced by the drop target
-      if (dragMode === 'keyboard' && !isSuccessfulDrop) {
+      // A successful drop is announced by the host of the target.
+      if (droppedOn === null) {
         announce(
-          `Drop cancelled, ${latestRef.current.announcedName ?? 'Item'} returned to original position`,
+          `Drop cancelled, ${draggedNameRef.current ?? 'Item'} returned to original position`,
         );
       }
     },
-    [endDrag, dragMode, announce, storeApi],
-  );
-
-  // The gesture's listeners are attached once, at pointerdown, and outlive
-  // renders; they call through these refs so they always run the latest
-  // handlers (and see the latest drag mode). A layout effect installs each
-  // render's handlers, before any event or passive effect can call them.
-  const moveRef = useRef<(event: PointerEvent) => void>(() => {});
-  const settleRef = useRef<(drop: boolean) => void>(() => {});
-  useLayoutEffect(() => {
-    moveRef.current = (e: PointerEvent) => {
-      e.preventDefault();
-
-      // Check if we have a pending drag that hasn't met the threshold yet
-      const pending = pendingDragRef.current;
-      if (pending && dragMode === 'none') {
-        const dx = e.clientX - pending.startPosition.x;
-        const dy = e.clientY - pending.startPosition.y;
-
-        // Movement the scroll region owns stays pending: the browser cancels
-        // the sequence once it starts scrolling.
-        if (
-          Math.hypot(dx, dy) >= latestRef.current.dragThreshold &&
-          claimsMove(dx, dy)
-        ) {
-          initializeDrag(pending.element, pending.startPosition, 'pointer');
-          pendingDragRef.current = null;
-        }
-        return;
-      }
-
-      // Normal drag position update
-      updatePosition(e.clientX, e.clientY);
-    };
-
-    /**
-     * Ends the pointer gesture however it ended: released (`drop`), cancelled
-     * by the browser, or interrupted from outside its own pointer sequence — a
-     * window switch, the source being disabled — which nothing else would end.
-     */
-    settleRef.current = (drop: boolean) => {
-      const gesture = gestureRef.current;
-      if (!gesture) return;
-      gestureRef.current = null;
-      gesture.detach();
-      endScrollAware();
-      if (gesture.element.hasPointerCapture(gesture.pointerId)) {
-        gesture.element.releasePointerCapture(gesture.pointerId);
-      }
-
-      // A press that never became a drag: let the click through for selection
-      if (pendingDragRef.current) {
-        pendingDragRef.current = null;
-        return;
-      }
-
-      // Suppress the click event that follows pointer up after a real drag.
-      // This prevents selection from triggering after drag-and-drop. A
-      // cancelled or interrupted gesture is followed by no click.
-      if (drop) {
-        const cleanup = () => {
-          document.removeEventListener('click', suppressClick, true);
-        };
-        const suppressClick = (clickEvent: MouseEvent) => {
-          clickEvent.stopPropagation();
-          clickEvent.preventDefault();
-          cleanup();
-        };
-        document.addEventListener('click', suppressClick, true);
-
-        // Safety cleanup: when pointer capture caused significant movement
-        // (a real drag), the browser won't synthesize a click event, leaving
-        // the listener to swallow the user's next intentional click. Remove
-        // it after the current event cycle — any synthetic click from this
-        // pointer-up sequence fires synchronously before setTimeout(0).
-        setTimeout(cleanup, 0);
-      }
-
-      finishDrag(drop);
-    };
-  });
-
-  const handlePointerDown = useCallback(
-    (e: React.PointerEvent) => {
-      if (disabled || e.button !== 0) return;
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the handler is attached to the draggable HTMLElement; React types currentTarget as Element
-      const element = e.currentTarget as HTMLElement;
-      // A second finger landing while the first still holds the element is
-      // not a new gesture.
-      const current = gestureRef.current;
-      if (current && current.element.hasPointerCapture(current.pointerId)) {
-        return;
-      }
-      // One that lost its capture without a pointerup has ended unseen.
-      settleRef.current(false);
-
-      // Only the pointer that began the gesture advances or ends it: on a
-      // tablet a second finger moving or lifting elsewhere must not steer or
-      // end a drag it did not start.
-      const { pointerId } = e;
-      const handleMove = (event: PointerEvent) => {
-        if (event.pointerId === pointerId) moveRef.current(event);
-      };
-      const handleEnd = (event: PointerEvent) => {
-        if (event.pointerId !== pointerId) return;
-        // A cancelled sequence (the browser claimed the gesture after all) is
-        // not a release over whatever happened to be under the finger.
-        settleRef.current(event.type !== 'pointercancel');
-      };
-      // The window lost the pointer without a pointerup or pointercancel (an
-      // app switch, a release outside the browser).
-      const handleBlur = () => settleRef.current(false);
-
-      document.addEventListener('pointermove', handleMove);
-      document.addEventListener('pointerup', handleEnd);
-      document.addEventListener('pointercancel', handleEnd);
-      window.addEventListener('blur', handleBlur);
-      gestureRef.current = {
-        pointerId,
-        element,
-        detach: () => {
-          document.removeEventListener('pointermove', handleMove);
-          document.removeEventListener('pointerup', handleEnd);
-          document.removeEventListener('pointercancel', handleEnd);
-          window.removeEventListener('blur', handleBlur);
-        },
-      };
-
-      // Store pending drag - actual drag starts when threshold is exceeded
-      pendingDragRef.current = {
-        startPosition: { x: e.clientX, y: e.clientY },
-        element,
-      };
-      beginScrollAware(e);
-      element.setPointerCapture(pointerId);
-
-      // Prevent default to avoid text selection during potential drag
-      e.preventDefault();
-    },
-    [disabled, beginScrollAware],
-  );
-
-  // Disabling the source mid-gesture ends the gesture, and a drag with it.
-  useEffect(() => {
-    if (disabled) settleRef.current(false);
-  }, [disabled]);
-
-  // An unmount before anything was picked up leaves nothing to finish. A
-  // live drag is left to run: its payload is in the store, and a virtualised
-  // list unmounts a source scrolled out of view mid-drag.
-  useEffect(
-    () => () => {
-      if (pendingDragRef.current) settleRef.current(false);
-    },
-    [],
+    [announce, endInStore, setMode],
   );
 
   const startKeyboardDrag = useCallback(
     (element: HTMLElement) => {
       const rect = element.getBoundingClientRect();
-      initializeDrag(
+      const started = startInStore(
         element,
-        {
-          x: rect.left + rect.width / 2,
-          y: rect.top + rect.height / 2,
-        },
+        { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
         'keyboard',
       );
-
-      // Announce the enhanced grab message
+      if (!started) return;
+      setMode('keyboard');
+      reportDragStart();
       announce(
-        `${latestRef.current.announcedName ?? 'Item'} grabbed, use arrow keys to navigate to drop targets, press Escape to cancel`,
+        `${draggedNameRef.current ?? 'Item'} grabbed, use arrow keys to navigate to drop targets, press Escape to cancel`,
       );
     },
-    [initializeDrag, announce],
+    [startInStore, setMode, reportDragStart, announce],
   );
-
-  useEffect(() => () => updatePosition.cancel(), [updatePosition]);
 
   const setDragRef = useCallback(
     (element: HTMLElement | null) => {
       elementRef.current = element;
-      setScrollAwareRef(element);
+      gestureRef(element);
     },
-    [setScrollAwareRef],
+    [gestureRef],
   );
 
   const isDragging = dragMode !== 'none';
 
-  const compatibleTargets = useMemo(() => {
-    if (!isDragging) return [];
-    return storeApi.getState().getCompatibleTargets();
-  }, [isDragging, storeApi]);
-
   const navigateDropTargets = useCallback(
     (direction: 'next' | 'prev') => {
+      // Read at each key press, not when the drag started, because a target
+      // can appear during the drag, as a drawer that is shown only while a
+      // drag that it accepts is under way.
+      const compatibleTargets = storeApi.getState().getCompatibleTargets();
       if (compatibleTargets.length === 0) return;
 
       const nextIndex =
@@ -453,7 +344,8 @@ export function useDragSource(
       setCurrentDropTargetIndex(nextIndex);
       const target = compatibleTargets[nextIndex];
       if (target) {
-        updateDragPosition(
+        const state = storeApi.getState();
+        state.updateDragPosition(
           target.x + target.width / 2,
           target.y + target.height / 2,
         );
@@ -461,7 +353,7 @@ export function useDragSource(
         // explicitly so the drop doesn't depend on elementsFromPoint
         // seeing the bin at the stored center — which is racy in WebKit
         // right after Ctrl+D (drag overlay mount) before layout stabilises.
-        setActiveDropTarget(target.id);
+        state.setActiveDropTarget(target.id);
         const description = getDropTargetDescription(
           nextIndex,
           compatibleTargets.length,
@@ -470,13 +362,7 @@ export function useDragSource(
         announce(getKeyboardDragAnnouncement('navigate', description));
       }
     },
-    [
-      currentDropTargetIndex,
-      updateDragPosition,
-      setActiveDropTarget,
-      announce,
-      compatibleTargets,
-    ],
+    [currentDropTargetIndex, storeApi, announce],
   );
 
   const handleKeyDown = useCallback(
@@ -485,7 +371,7 @@ export function useDragSource(
 
       // During keyboard drag mode, handle navigation and stop propagation
       // to prevent selection handlers from firing
-      if (dragMode === 'keyboard') {
+      if (dragModeRef.current === 'keyboard') {
         e.preventDefault();
         e.stopPropagation();
         switch (e.key) {
@@ -497,9 +383,9 @@ export function useDragSource(
             return navigateDropTargets('prev');
           case 'Enter':
           case ' ':
-            return finishDrag(true);
+            return finishKeyboardDrag(true);
           case 'Escape':
-            return finishDrag(false);
+            return finishKeyboardDrag(false);
         }
         return;
       }
@@ -509,51 +395,114 @@ export function useDragSource(
       const isCtrlD = e.ctrlKey && e.key.toLowerCase() === 'd';
       const isAltSpace = e.altKey && e.key === ' ';
 
-      if (isCtrlD || isAltSpace) {
+      if ((isCtrlD || isAltSpace) && latestRef.current.payload) {
         e.preventDefault();
         e.stopPropagation();
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the handler is attached to the draggable HTMLElement; React types currentTarget as Element
         startKeyboardDrag(e.currentTarget as HTMLElement);
       } else if (e.key === 'Enter') {
-        // Trigger click for selection - role="button" elements need this
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the handler is attached to the draggable HTMLElement; React types currentTarget as Element
-        (e.currentTarget as HTMLElement).click();
+        const element = e.currentTarget as HTMLElement;
+        // Enter activates a drag source once. An element given
+        // `role="button"` does nothing on Enter by itself, so it is clicked
+        // here, and the key is marked as used (`preventDefault`) so that a
+        // handler that checks `defaultPrevented`, such as a collection
+        // item's, does not act on it again. A native control acts on Enter by
+        // itself, so it is left to do so: clicking it here as well would
+        // activate it twice.
+        if (!element.matches(HANDLES_ENTER_ITSELF)) {
+          e.preventDefault();
+          element.click();
+        }
       }
     },
-    [disabled, dragMode, navigateDropTargets, finishDrag, startKeyboardDrag],
+    [disabled, navigateDropTargets, finishKeyboardDrag, startKeyboardDrag],
   );
+
+  // A source shows as dragged while a drag carries it, whether the drag
+  // started here or at another source dragged with it. During a pointer drag
+  // it is hidden, because the preview stands in for it, and stays hidden
+  // while a drop takes it away (`'landing'`).
+  const shownAsDragged =
+    sourceDragState === 'pointer' ||
+    sourceDragState === 'keyboard' ||
+    isDragging;
+  const hidden =
+    !sourceMoves &&
+    (sourceDragState === 'pointer' || sourceDragState === 'landing');
 
   return useMemo(
     () => ({
       dragProps: {
         'ref': setDragRef,
-        'onPointerDown': handlePointerDown,
         'onKeyDown': handleKeyDown,
         'role': 'button',
         'tabIndex': disabled ? -1 : 0,
         'aria-label': announcedName,
-        'data-dragging': isDragging || undefined,
-        'data-drag-armed': isArmed || undefined,
+        'data-dragging': shownAsDragged || undefined,
+        'data-holding': showsHoldFeedback || undefined,
         'style': {
           cursor: disabled ? 'not-allowed' : isDragging ? 'grabbing' : 'grab',
-          touchAction,
-          // Feedback that the hold has freed the drag, where the finger hides
-          // most of the element. A filter keeps the element transform-free.
-          filter: isArmed ? 'brightness(1.25)' : undefined,
+          touchAction: scrollAware ? touchActionFor(scrollAxes) : 'none',
+          // Feedback that a deliberate press has freed the drag, where the
+          // finger hides most of the element. A filter keeps the element
+          // transform-free.
+          filter: showsHoldFeedback ? 'brightness(1.25)' : undefined,
+          visibility: hidden ? 'hidden' : undefined,
           userSelect: 'none',
         },
       },
       isDragging,
+      dragMode,
     }),
     [
       setDragRef,
-      handlePointerDown,
       handleKeyDown,
-      isDragging,
       disabled,
       announcedName,
-      isArmed,
-      touchAction,
+      shownAsDragged,
+      showsHoldFeedback,
+      isDragging,
+      scrollAware,
+      scrollAxes,
+      hidden,
+      dragMode,
     ],
   );
+}
+
+/** A copy of the element, at its exact size, showing as dragged. */
+function clonePreview(element: HTMLElement): ReactNode {
+  const rect = element.getBoundingClientRect();
+  const computedStyle = window.getComputedStyle(element);
+
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- cloneNode returns Node; deep-cloning an HTMLElement yields an HTMLElement
+  const clonedElement = element.cloneNode(true) as HTMLElement;
+  clonedElement.style.pointerEvents = 'none';
+  clonedElement.style.visibility = '';
+
+  // Ensure the preview shows the dragging state
+  clonedElement.setAttribute('data-dragging', 'true');
+  clonedElement.removeAttribute('data-holding');
+  clonedElement.style.filter = '';
+
+  // Apply the exact computed dimensions to ensure visual consistency
+  clonedElement.style.width = `${rect.width}px`;
+  clonedElement.style.height = `${rect.height}px`;
+  clonedElement.style.minWidth = `${rect.width}px`;
+  clonedElement.style.minHeight = `${rect.height}px`;
+  clonedElement.style.maxWidth = `${rect.width}px`;
+  clonedElement.style.maxHeight = `${rect.height}px`;
+
+  // Preserve box-sizing to ensure dimensions are applied correctly
+  clonedElement.style.boxSizing = computedStyle.boxSizing;
+
+  clonedElement.removeAttribute('id');
+  clonedElement.querySelectorAll('[id]').forEach((el) => {
+    el.removeAttribute('id');
+  });
+
+  return createElement('div', {
+    dangerouslySetInnerHTML: { __html: clonedElement.outerHTML },
+  });
 }

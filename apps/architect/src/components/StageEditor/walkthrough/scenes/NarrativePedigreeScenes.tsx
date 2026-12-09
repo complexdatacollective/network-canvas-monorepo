@@ -1,6 +1,7 @@
-import { Camera, ChevronUp, Scan, ZoomIn, ZoomOut } from 'lucide-react';
+import { Camera, Dna } from 'lucide-react';
 
 import { backOut, segment } from '@codaco/art/illustration/motion';
+import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import {
   Chip,
@@ -10,16 +11,18 @@ import {
   lerp,
   smooth,
   STAGE,
-  STAGE_CENTER_X,
   type Point,
 } from './parts';
 import {
-  BottomToolbar,
   FAMILY,
   FAMILY_MEMBERS,
   FamilyLines,
   PedigreePerson,
-  TOOLBAR_Y,
+  TOOLS,
+  ToolsPill,
+  ZOOM_TOP,
+  ZOOM_Y,
+  ZoomControls,
   type FamilyMember,
   type PedigreeShape,
   type PedigreeStatus,
@@ -150,98 +153,62 @@ function Family({
   );
 }
 
-const TOOLBAR_WIDTH = 400;
-const TOOLBAR_X = STAGE_CENTER_X - TOOLBAR_WIDTH / 2;
-const SELECT_AT: Point = [TOOLBAR_X + 90, TOOLBAR_Y];
-/** The toolbar: the condition menu, the zoom buttons and Save snapshot. */
+const TOOL_BUTTON = 36;
+const SELECT_AT: Point = [TOOLS.x, TOOLS.y - TOOL_BUTTON / 2];
+const SNAPSHOT_AT: Point = [TOOLS.x, TOOLS.y + TOOL_BUTTON / 2];
+
+/**
+ * The toolbars: the condition menu and Save snapshot along the start edge,
+ * the chosen condition's colour on its button, and the zoom controls in the
+ * bottom start corner.
+ */
 function Toolbar({ chosen }: { chosen?: Condition }) {
-  const icons = [ZoomOut, ZoomIn, Scan];
   return (
-    <BottomToolbar width={TOOLBAR_WIDTH}>
-      <rect
-        x={TOOLBAR_X + 8}
-        y={TOOLBAR_Y - 15}
-        width={164}
-        height={30}
-        rx={15}
-        className="fill-white/10"
-      />
-      {chosen === undefined ? null : (
-        <circle
-          cx={TOOLBAR_X + 24}
-          cy={TOOLBAR_Y}
-          r={6}
-          className={chosen.fill}
-        />
-      )}
-      <text
-        x={TOOLBAR_X + (chosen === undefined ? 20 : 36)}
-        y={TOOLBAR_Y + 4.5}
-        fontSize={12}
-        fontWeight={800}
-        className="fill-white"
-      >
-        {chosen?.name ?? TEXT.select}
-      </text>
-      <ChevronUp
-        x={TOOLBAR_X + 150}
-        y={TOOLBAR_Y - 8}
-        width={16}
-        height={16}
-        strokeWidth={2.6}
-        className="text-white"
-      />
-      {icons.map((Glyph, i) => (
-        <Glyph
-          key={i}
-          x={TOOLBAR_X + 186 + i * 30}
-          y={TOOLBAR_Y - 9}
-          width={18}
-          height={18}
-          strokeWidth={2.4}
-          className="text-white"
-        />
-      ))}
-      <line
-        x1={TOOLBAR_X + 278}
-        y1={TOOLBAR_Y - 12}
-        x2={TOOLBAR_X + 278}
-        y2={TOOLBAR_Y + 12}
-        className="stroke-white/20"
-        strokeWidth={2}
-      />
-      <Camera
-        x={TOOLBAR_X + 290}
-        y={TOOLBAR_Y - 8}
-        width={16}
-        height={16}
+    <g>
+      <ToolsPill height={TOOL_BUTTON * 2 + 16} />
+      <Dna
+        x={SELECT_AT[0] - 9}
+        y={SELECT_AT[1] - 9}
+        width={18}
+        height={18}
         strokeWidth={2.4}
         className="text-white"
       />
-      <text
-        x={TOOLBAR_X + 312}
-        y={TOOLBAR_Y + 4.5}
-        fontSize={12}
-        fontWeight={800}
-        className="fill-white"
-      >
-        {TEXT.snapshot}
-      </text>
-    </BottomToolbar>
+      {chosen === undefined ? null : (
+        <circle
+          cx={SELECT_AT[0] + 10}
+          cy={SELECT_AT[1] - 10}
+          r={5.5}
+          className={cx(chosen.fill, 'stroke-cyber-grape')}
+          strokeWidth={2}
+        />
+      )}
+      <Camera
+        x={SNAPSHOT_AT[0] - 9}
+        y={SNAPSHOT_AT[1] - 9}
+        width={18}
+        height={18}
+        strokeWidth={2.4}
+        className="text-white"
+      />
+      <ZoomControls />
+    </g>
   );
 }
 
-/** The condition menu, opening upward from the toolbar. */
+const MENU_HEIGHT = CONDITION_ORDER.length * 30 + 8;
+const MENU_TOP = SELECT_AT[1] - MENU_HEIGHT / 2;
+
+/** The condition menu, opening beside its button in the toolbar. */
 function ConditionMenu({ k }: { k: number }) {
   if (k <= 0) return null;
-  const top = TOOLBAR_Y - 30 - CONDITION_ORDER.length * 30 - 8;
   return (
     <g opacity={Math.min(1, k * 2)}>
       <rect
-        x={TOOLBAR_X + 8}
-        y={top}
+        x={TOOLS.menuX}
+        y={MENU_TOP}
         width={190}
-        height={CONDITION_ORDER.length * 30 + 8}
+        height={MENU_HEIGHT}
         rx={12}
         className="fill-white"
       />
@@ -250,14 +217,14 @@ function ConditionMenu({ k }: { k: number }) {
         return (
           <g key={key}>
             <circle
-              cx={TOOLBAR_X + 26}
-              cy={top + 19 + i * 30}
+              cx={TOOLS.menuX + 18}
+              cy={MENU_TOP + 19 + i * 30}
               r={6}
               className={condition.fill}
             />
             <text
-              x={TOOLBAR_X + 40}
-              y={top + 23.5 + i * 30}
+              x={TOOLS.menuX + 32}
+              y={MENU_TOP + 23.5 + i * 30}
               fontSize={13}
               fontWeight={700}
               className="fill-navy-taupe"
@@ -272,11 +239,16 @@ function ConditionMenu({ k }: { k: number }) {
 }
 
 const menuItemAt = (i: number): Point => [
-  TOOLBAR_X + 90,
-  TOOLBAR_Y - 30 - CONDITION_ORDER.length * 30 - 8 + 19 + i * 30,
+  TOOLS.menuX + 82,
+  MENU_TOP + 19 + i * 30,
 ];
 
-const KEY = { x: CONTENT.right - 196, width: 196 } as const;
+const KEY = {
+  x: CONTENT.right - 12 - 196,
+  y: STAGE.y + 12,
+  width: 196,
+  height: ZOOM_TOP - 10 - (STAGE.y + 12),
+} as const;
 
 /** The key: a side panel naming each symbol, shown once a condition is chosen. */
 function Key({
@@ -300,17 +272,18 @@ function Key({
     : ['affected', 'obligateCarrier', 'unknown'];
   const shape: PedigreeShape = 'square';
   return (
-    <g transform={`translate(${(1 - k) * (KEY.width + 10)} 0)`}>
+    <g transform={`translate(${(1 - k) * (KEY.width + 22)} 0)`}>
       <rect
         x={KEY.x}
-        y={CONTENT.y}
+        y={KEY.y}
         width={KEY.width}
-        height={CONTENT.bottom - CONTENT.y}
+        height={KEY.height}
+        rx={16}
         className="fill-cyber-grape"
       />
       <text
         x={KEY.x + 14}
-        y={CONTENT.y + 28}
+        y={KEY.y + 26}
         fontSize={15}
         fontWeight={900}
         className="fill-white"
@@ -318,7 +291,7 @@ function Key({
         {TEXT.key}
       </text>
       {rows.map((status, i) => {
-        const y = CONTENT.y + 62 + i * 46;
+        const y = KEY.y + 54 + i * 42;
         return (
           <g key={status}>
             <g
@@ -354,9 +327,6 @@ function Key({
 /** Shifts the family left, clear of the key. */
 const KEY_SHIFT = -75;
 
-/** Centres the toolbar in the space the key leaves. */
-const TOOLBAR_SHIFT = -KEY.width / 2;
-
 /**
  * Shows a narrative pedigree where the participant picks a condition from the
  * toolbar menu, each relative is marked with their status and a key appears,
@@ -387,10 +357,8 @@ export const NarrativePedigreeIntroScene = defineScene(7.2, ({ t }) => {
             />
           ) : null}
         </g>
-        <g transform={`translate(${lerp(0, TOOLBAR_SHIFT, key)} 0)`}>
-          <Toolbar {...(chosen === undefined ? {} : { chosen })} />
-          <ConditionMenu k={menu} />
-        </g>
+        <Toolbar {...(chosen === undefined ? {} : { chosen })} />
+        <ConditionMenu k={menu} />
         <Key condition={CONDITIONS.cf} atRisk={false} k={key} />
       </>
     ),
@@ -577,7 +545,7 @@ export const NarrativePedigreeConditionsScene = defineScene(8.4, ({ t }) => {
   };
 });
 
-const SWITCH: Point = [STAGE.x + 34, STAGE.bottom - 30];
+const SWITCH: Point = [CONTENT.x + 12 + 22, ZOOM_Y];
 
 /**
  * Shows a narrative pedigree where switching on possible statuses adds "may

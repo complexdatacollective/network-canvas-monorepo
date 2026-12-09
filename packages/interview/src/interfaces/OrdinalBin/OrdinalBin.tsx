@@ -20,7 +20,9 @@ import {
   getNetworkNodesForType,
 } from '../../selectors/session';
 import type { StageProps } from '../../types';
-import OrdinalBinItem from './components/OrdinalBinItem';
+import OrdinalBinItem, {
+  BIN_NODE_DRAG_SOURCE,
+} from './components/OrdinalBinItem';
 import { useOrdinalBins } from './useOrdinalBins';
 
 type OrdinalBinStageProps = StageProps<'OrdinalBin'>;
@@ -68,7 +70,9 @@ const OrdinalBin = ({ stage }: OrdinalBinStageProps) => {
   });
 
   return (
-    <div className="interface overflow-hidden pb-0">
+    // The columns end above the navigation's row and stay put when the
+    // drawer opens over their foot.
+    <div className="interface overflow-hidden pb-(--interview-bottom-row) portrait:pt-(--interview-top-row)">
       <BinPrompts focalNode={focalNode} />
       <div className="min-h-0 w-full flex-1">
         <AnimatePresence mode="wait">
@@ -123,8 +127,8 @@ const OrdinalBin = ({ stage }: OrdinalBinStageProps) => {
       )}
       <NodeDrawer
         nodes={unplacedNodes}
-        itemType="NODE"
-        draggable={!selectMode}
+        // In select mode the participant taps people instead of dragging them.
+        dragSource={selectMode ? undefined : BIN_NODE_DRAG_SOURCE}
         collapsible={!selectMode}
         selectedNodeId={focalNode?.[entityPrimaryKeyProperty]}
         onNodeClick={selectMode ? choose : undefined}

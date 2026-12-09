@@ -40,6 +40,7 @@ import {
   useFixEditContexts,
 } from './fixEditText';
 import { GuardedButton, ProtocolPlaceLink } from './reviewControls';
+import ReviewProblemRating from './ReviewProblemRating';
 import {
   categoryMessage,
   formatLocation,
@@ -366,7 +367,8 @@ const editIsValid = (edit: FixTextEdit, value: string) =>
 type Refusal = {
   findingId: string;
   reason: DecisionRefusal;
-  edited: boolean;
+  /** Whether the refused fix had been edited first. */
+  edited?: boolean;
 };
 
 const refusalMessages: Record<DecisionRefusal, MessageDescriptor> = {
@@ -517,11 +519,7 @@ const ReviewProblemView = ({
     const result = await dispatch(undoFix(current.id));
     setBusy(false);
     if (!result.ok) {
-      setRefusal({
-        findingId: current.id,
-        reason: result.reason,
-        edited: false,
-      });
+      setRefusal({ findingId: current.id, reason: result.reason });
       return;
     }
     announce(`Fix undone: ${current.title}`);
@@ -744,6 +742,13 @@ const ReviewProblemView = ({
                 </div>
               ))}
             </section>
+            <ReviewProblemRating
+              finding={current}
+              onRefusal={(reason) =>
+                setRefusal(reason && { findingId: current.id, reason })
+              }
+              announce={announce}
+            />
             {availability === 'checking' && (
               <span id={checkingId} className="sr-only" lang="en">
                 {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text */}

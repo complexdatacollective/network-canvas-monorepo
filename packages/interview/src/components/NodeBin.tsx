@@ -2,16 +2,22 @@
 
 import { motion } from 'motion/react';
 
-import { type DragMetadata, useDropTarget } from '@codaco/fresco-ui/dnd/dnd';
+import { useDropTarget } from '@codaco/fresco-ui/dnd/dnd';
 import { springs } from '@codaco/fresco-ui/motion';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { NcNode } from '@codaco/shared-consts';
 
 import type { DropSound } from '../sounds/InteractionSounds';
+import { toDropTargetOptions } from './dragAndDropProps';
 
 type NodeBinProps = {
-  accepts: (node: NcNode) => boolean;
-  dropHandler: (node: NcNode, metadata?: DragMetadata) => void;
+  /**
+   * The drag types of the people who can go in the bin. While anyone else is
+   * dragged, the bin stays hidden, and a drop on it is no drop.
+   */
+  accepts: string[];
+  /** Deletes the people dropped in the bin. */
+  onDrop: (nodes: readonly NcNode[]) => void;
 };
 
 const LID_ROTATION = 'rotate(-11.65)';
@@ -121,21 +127,15 @@ const BinIllustration = () => (
   </svg>
 );
 
-const NodeBin = ({ accepts, dropHandler }: NodeBinProps) => {
+const NodeBin = ({ accepts, onDrop }: NodeBinProps) => {
   const { dropProps, isOver, willAccept } = useDropTarget({
     id: 'node-bin',
-    accepts: ['EXISTING_NODE', 'FAMILY_TREE_NODE'],
-    announcedName: 'Delete bin',
-    // A person the stage does not let go in the bin is not taken at all: the
-    // bin stays hidden while they are dragged, and a drop on it is no drop.
-    acceptsFilter: (metadata) =>
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- drag metadata is the dragged node, set by the Node drag source (fresco-ui types it as a record)
-      metadata !== undefined && accepts(metadata as NcNode),
-    dropFeedback: 'discard' satisfies DropSound,
-    onDrop: (metadata) => {
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- drag metadata is the dragged node, set by the Node drag source (fresco-ui types it as a record)
-      dropHandler(metadata as NcNode, metadata);
-    },
+    ...toDropTargetOptions({
+      accepts,
+      announcedName: 'Delete bin',
+      onDrop,
+      dropSound: 'discard' satisfies DropSound,
+    }),
   });
 
   return (
@@ -143,8 +143,7 @@ const NodeBin = ({ accepts, dropHandler }: NodeBinProps) => {
       {...dropProps}
       data-drop-target-valid={willAccept || undefined}
       className={cx(
-        'pointer-events-auto absolute bottom-7 left-1/2 z-50',
-        'h-28 w-20 -translate-x-1/2 overflow-hidden',
+        'pointer-events-auto relative z-50 h-28 w-20 overflow-hidden',
         'drop-shadow-[0_calc(2.4*var(--theme-root-size))_calc(2.4*var(--theme-root-size))_var(--nc-drop-shadow-color,rgba(0,0,0,0.3))]',
       )}
       initial={{ opacity: 0, y: '25%' }}

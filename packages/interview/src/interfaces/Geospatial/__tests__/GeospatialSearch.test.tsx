@@ -50,6 +50,8 @@ vi.mock('es-toolkit', async (importOriginal) => ({
 
 import type { Map as MapboxMap } from 'mapbox-gl/esm';
 
+import { SegmentedToolbar } from '@codaco/fresco-ui/SegmentedToolbar';
+
 import { InterviewI18nProvider } from '../../../i18n/InterviewI18nProvider';
 import {
   suppliedInterfaceText,
@@ -76,14 +78,16 @@ const flyTo = vi.fn();
 const mockMap = { flyTo } as unknown as MapboxMap;
 
 /**
- * Renders the search beside a control that follows it in the tab order, the
- * way `Geospatial.tsx` puts the zoom toolbar after the search panel.
+ * Renders the search in a toolbar, as `Geospatial.tsx` does, followed by a
+ * control that comes after it in the tab order.
  */
 const setup = () => {
   const user = userEvent.setup();
   const view = render(
     <TestProtocolLocalization>
-      <GeospatialSearch accessToken="test-token" map={mockMap} />
+      <SegmentedToolbar aria-label="Map controls">
+        <GeospatialSearch accessToken="test-token" map={mockMap} />
+      </SegmentedToolbar>
       <button type="button">Zoom In</button>
     </TestProtocolLocalization>,
   );
@@ -135,7 +139,9 @@ describe('GeospatialSearch', () => {
           locale={locale}
           interfaceText={interfaceText}
         >
-          <GeospatialSearch accessToken="test-token" map={mockMap} />
+          <SegmentedToolbar aria-label="Map controls">
+            <GeospatialSearch accessToken="test-token" map={mockMap} />
+          </SegmentedToolbar>
         </TestProtocolLocalization>
       </InterviewI18nProvider>
     );

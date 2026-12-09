@@ -1,6 +1,6 @@
 - main:
-  - status:
-    - heading "Add the members of your family." [level=2]
+  - navigation "Interview navigation":
+    - status
   - region "Interview notifications"
   - dialog "Add your parent":
     - heading "Add your parent" [level=2]

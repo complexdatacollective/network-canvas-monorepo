@@ -1,6 +1,7 @@
 - main:
   - status:
-    - heading "Add the members of your family." [level=2]
+    - heading "Add the members of your family." [level=4]
+  - button "Hide instructions" [expanded]
   - region "Your family":
     - button "Egg donor"
     - button "Surrogate"
@@ -17,16 +18,19 @@
     - group "History tools":
       - button "Undo" [disabled]
       - button "Redo" [disabled]
-    - separator
-    - button "Your family tree has everything needed. Show what’s still needed."
-  - toolbar "View controls":
-    - button "Zoom out"
-    - button "Zoom in"
-    - button "Show the whole family"
-  - navigation:
-    - button "Text size"
-    - progressbar "Progress indicator": x
-    - button "Previous Step" [disabled]
-    - button "Next Step"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "View controls":
+      - button "Zoom out"
+      - button "Zoom in"
+      - button "Show the whole family"
+    - toolbar "Interview controls":
+      - group "Screen controls":
+        - button "Your family tree has everything needed. Show what’s still needed."
+      - separator
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status: You can continue to the next step.
   - region "Interview notifications"

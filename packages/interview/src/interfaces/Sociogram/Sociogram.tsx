@@ -1,12 +1,12 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { DragMetadata } from '@codaco/fresco-ui/dnd/types';
 import { useAccessibilityAnnouncements } from '@codaco/fresco-ui/dnd/useAccessibilityAnnouncements';
 import Node from '@codaco/fresco-ui/Node';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
+  type NcNode,
 } from '@codaco/shared-consts';
 
 import { elapsedMs } from '../../analytics/elapsed';
@@ -16,6 +16,7 @@ import StageBackground from '../../canvas/StageBackground';
 import { useAutoLayout } from '../../canvas/useAutoLayout';
 import { createCanvasStore, useCanvasStore } from '../../canvas/useCanvasStore';
 import NodeDrawer from '../../components/NodeDrawer';
+import PromptCard from '../../components/PromptCard';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { writeSucceeded } from '../../forms/writeSubmissionResult';
@@ -42,7 +43,6 @@ import { useAppDispatch } from '../../store/store';
 import type { StageProps } from '../../types';
 import { useCachedOutcomes } from '../Anonymisation/useDecryptionScope';
 import { useNodeLabeller } from '../Anonymisation/useNodeLabel';
-import CollapsablePrompts from './CollapsablePrompts';
 import SimulationPanel from './SimulationPanel';
 
 type SociogramProps = StageProps<'Sociogram'>;
@@ -50,6 +50,8 @@ type SociogramProps = StageProps<'Sociogram'>;
 // DnD item type registered while dragging an already-placed node, so the
 // unplaced-node drawer can accept it back.
 const PLACED_NODE_ITEM_TYPE = 'PLACED_NODE';
+const PLACED_NODE_DRAG_SOURCE = { type: PLACED_NODE_ITEM_TYPE };
+const UNPLACED_NODE_DRAG_SOURCE = { type: 'UNPOSITIONED_NODE' };
 
 export function unplaceNodeAttributePatch(
   layoutVariable: string,
@@ -318,9 +320,13 @@ const Sociogram = (stageProps: SociogramProps) => {
       announcedName: 'Drawer',
       // Back in the drawer, the person is no longer placed.
       dropSound: 'toggle-off' as const,
-      onDrop: (metadata?: DragMetadata) => {
-        const nodeId = metadata?.nodeId;
-        return typeof nodeId === 'string' && handleUnplaceNode(nodeId);
+      onDrop: async (nodes: readonly NcNode[]) => {
+        let stored = false;
+        for (const node of nodes) {
+          stored =
+            (await handleUnplaceNode(node[entityPrimaryKeyProperty])) || stored;
+        }
+        return stored;
       },
     }),
     [handleUnplaceNode],
@@ -378,26 +384,26 @@ const Sociogram = (stageProps: SociogramProps) => {
         onNodeDragEnd={handleNodeDragEnd}
         onDrop={handleDrop}
         simulation={simulationHandlers}
-        nodeDragItemType={
-          layoutMode === 'MANUAL' ? PLACED_NODE_ITEM_TYPE : undefined
+        nodeDragSource={
+          layoutMode === 'MANUAL' ? PLACED_NODE_DRAG_SOURCE : undefined
         }
         onNodeRemove={layoutMode === 'MANUAL' ? handleUnplaceNode : null}
       />
       {layoutMode === 'MANUAL' && (
         <NodeDrawer
           nodes={sortedUnplacedNodes}
-          floating
+          dragSource={UNPLACED_NODE_DRAG_SOURCE}
           dropTarget={drawerDropTarget}
         />
       )}
-      <CollapsablePrompts dragConstraints={interfaceRef}>
+      <PromptCard dragConstraints={interfaceRef}>
         {layoutMode === 'AUTOMATIC' && (
           <SimulationPanel
             simulationEnabled={simulation.simulationEnabled}
             onToggle={simulation.toggleSimulation}
           />
         )}
-      </CollapsablePrompts>
+      </PromptCard>
     </div>
   );
 };

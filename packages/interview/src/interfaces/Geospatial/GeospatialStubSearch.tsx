@@ -1,15 +1,17 @@
 'use client';
 
-import { Toggle } from '@base-ui/react';
 import { Search, X } from 'lucide-react';
-import { useCallback, useId, useRef, useState } from 'react';
+import { type Ref, useCallback, useId, useRef, useState } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
-import { MotionSurface } from '@codaco/fresco-ui/layout/Surface';
-import { cx } from '@codaco/fresco-ui/utils/cva';
+import {
+  defineToolbarChild,
+  ToolbarIconButton,
+  ToolbarPopover,
+} from '@codaco/fresco-ui/SegmentedToolbar';
 
 const STUB_SUGGESTIONS = [
   { id: 'stub-1', name: 'Stub Suggestion 1', place: 'Test City, Test State' },
@@ -18,15 +20,16 @@ const STUB_SUGGESTIONS = [
 ] as const;
 
 type Props = {
-  className?: string;
+  ref?: Ref<HTMLButtonElement>;
 };
 
-export default function GeospatialStubSearch({ className }: Props) {
+function GeospatialStubSearch({ ref }: Props) {
   const intl = useAppIntl();
   const listboxId = useId();
   const searchLabelText = intl.formatMessage(commonMessages.search);
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const reset = useCallback(() => {
@@ -35,9 +38,10 @@ export default function GeospatialStubSearch({ className }: Props) {
   }, []);
 
   /**
-   * Mirrors GeospatialSearch's intentional-close rule: picking a suggestion or
-   * pressing Escape closes the panel AND returns focus to the toggle, so a
-   * keyboard assertion written against the real component holds here too.
+   * Mirrors GeospatialSearch's intentional-close rule: picking a suggestion
+   * closes the panel AND returns focus to the toggle (the popover itself does
+   * so on Escape), so a keyboard assertion written against the real component
+   * holds here too.
    *
    * The stub deliberately stops there. It has no map and no Mapbox response,
    * so it has no search outcome to announce — a stubbed "Map moved to …" would
@@ -48,12 +52,11 @@ export default function GeospatialStubSearch({ className }: Props) {
     buttonRef.current?.focus();
   }, [reset]);
 
-  const handleToggle = useCallback(
-    (pressed: boolean) => {
-      if (pressed) {
+  const handleOpenChange = useCallback(
+    (open: boolean) => {
+      if (open) {
         setIsOpen(true);
       } else {
-        // Closing from the toggle itself: it already holds focus.
         reset();
       }
     },
@@ -71,110 +74,96 @@ export default function GeospatialStubSearch({ className }: Props) {
   const showSuggestions = query.trim().length > 0;
 
   return (
-    <div className={cx('flex items-center gap-2', className)}>
-      <Toggle
-        pressed={isOpen}
-        onPressedChange={handleToggle}
-        render={
-          <IconButton
-            ref={buttonRef}
-            icon={<Search />}
-            color={isOpen ? 'secondary' : 'default'}
-            aria-label={isOpen ? 'Close search' : 'Search location'}
-            lang="en"
-            aria-expanded={isOpen}
-            data-testid="geospatial-search-toggle"
-            size="lg"
+    <ToolbarPopover
+      ref={ref}
+      open={isOpen}
+      onOpenChange={handleOpenChange}
+      trigger={
+        <ToolbarIconButton
+          ref={buttonRef}
+          icon={<Search />}
+          aria-label={isOpen ? 'Close search' : 'Search location'}
+          tooltip={false}
+          data-testid="geospatial-search-toggle"
+        />
+      }
+      contentProps={{
+        'side': 'top',
+        'align': 'start',
+        'spacing': 'none',
+        'initialFocus': inputRef,
+        'aria-label': 'Search location',
+        'className': 'w-sm',
+      }}
+    >
+      <div className="flex flex-col-reverse">
+        <div className="p-2">
+          <InputField
+            ref={inputRef}
+            type="text"
+            placeholder={searchLabelText}
+            value={query}
+            onChange={handleQueryChange}
+            data-testid="geospatial-search-input"
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- InputField renders an <input>; the role makes it the ARIA combobox for the suggestion popup.
+            role="combobox"
+            aria-label={searchLabelText}
+            aria-expanded={showSuggestions}
+            aria-controls={listboxId}
+            aria-autocomplete="list"
+            aria-haspopup="listbox"
+            suffixComponent={
+              query ? (
+                <IconButton
+                  icon={<X />}
+                  variant="text"
+                  size="sm"
+                  onClick={handleClear}
+                  aria-label="Clear search"
+                  lang="en"
+                  data-testid="geospatial-search-clear"
+                  tabIndex={-1}
+                />
+              ) : undefined
+            }
           />
-        }
-      />
-
-      {isOpen && (
-        <div className="relative">
-          <MotionSurface
-            noContainer
-            spacing="none"
-            shadow="none"
-            className="bg-surface/80 w-sm rounded-xl shadow-xl backdrop-blur-md"
-          >
-            <InputField
-              type="text"
-              autoFocus
-              placeholder={searchLabelText}
-              value={query}
-              onChange={handleQueryChange}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  closeSearch();
-                }
-              }}
-              data-testid="geospatial-search-input"
-              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- InputField renders an <input>; the role makes it the ARIA combobox for the suggestion popup.
-              role="combobox"
-              aria-label={searchLabelText}
-              aria-expanded={showSuggestions}
-              aria-controls={listboxId}
-              aria-autocomplete="list"
-              aria-haspopup="listbox"
-              suffixComponent={
-                query ? (
-                  <IconButton
-                    icon={<X />}
-                    variant="text"
-                    size="sm"
-                    onClick={handleClear}
-                    aria-label="Clear search"
-                    lang="en"
-                    data-testid="geospatial-search-clear"
-                    tabIndex={-1}
-                  />
-                ) : undefined
-              }
-            />
-          </MotionSurface>
-
-          {showSuggestions && (
-            <MotionSurface
-              noContainer
-              spacing="none"
-              shadow="none"
-              floating
-              className="absolute inset-s-0 mt-2 flex max-h-64 w-sm flex-col shadow-xl"
-            >
-              <div
-                id={listboxId}
-                // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- ARIA combobox popup, as in GeospatialSearch; <select> and <datalist> cannot hold the two-line suggestion layout.
-                role="listbox"
-                aria-label="Search suggestions"
-                className="flex flex-col p-1"
-              >
-                {STUB_SUGGESTIONS.map((s) => (
-                  <div
-                    key={s.id}
-                    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- ARIA combobox popup: a native <option> cannot hold the two-line suggestion layout.
-                    role="option"
-                    aria-selected="false"
-                    tabIndex={0}
-                    onClick={closeSearch}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        closeSearch();
-                      } else if (e.key === 'Escape') {
-                        closeSearch();
-                      }
-                    }}
-                    className="hover:bg-accent/10 flex cursor-pointer flex-col gap-0.5 px-3 py-2 transition-colors outline-none"
-                  >
-                    <span className="text-sm">{s.name}</span>
-                    <span className="text-xs">{s.place}</span>
-                  </div>
-                ))}
-              </div>
-            </MotionSurface>
-          )}
         </div>
-      )}
-    </div>
+
+        {showSuggestions && (
+          <div className="border-outline flex max-h-64 flex-col border-b">
+            <div
+              id={listboxId}
+              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- ARIA combobox popup, as in GeospatialSearch; <select> and <datalist> cannot hold the two-line suggestion layout.
+              role="listbox"
+              aria-label="Search suggestions"
+              className="flex flex-col p-1"
+            >
+              {STUB_SUGGESTIONS.map((s) => (
+                <div
+                  key={s.id}
+                  // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- ARIA combobox popup: a native <option> cannot hold the two-line suggestion layout.
+                  role="option"
+                  aria-selected="false"
+                  tabIndex={0}
+                  onClick={closeSearch}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      closeSearch();
+                    }
+                  }}
+                  className="hover:bg-accent/10 flex cursor-pointer flex-col gap-0.5 px-3 py-2 transition-colors outline-none"
+                >
+                  <span className="text-sm">{s.name}</span>
+                  <span className="text-xs">{s.place}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </ToolbarPopover>
   );
 }
+
+export default defineToolbarChild(GeospatialStubSearch);

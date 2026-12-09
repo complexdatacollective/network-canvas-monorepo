@@ -30,6 +30,7 @@ import { InterviewI18nProvider } from '../../../i18n/InterviewI18nProvider';
 import protocol from '../../../store/modules/protocol';
 import session from '../../../store/modules/session';
 import ui from '../../../store/modules/ui';
+import { StandaloneStageChrome } from '../../../storybook-support/StandaloneStageChrome';
 import type { StageProps } from '../../../types';
 import {
   suppliedInterfaceText,
@@ -44,6 +45,7 @@ import { narrativePedigreeWords } from './narrativePedigreeWords';
 const exportSnapshotMock =
   vi.fn<(element: HTMLElement, filename: string) => Promise<void>>();
 exportSnapshotMock.mockResolvedValue(undefined);
+vi.mock('../../../hooks/useMediaQuery', () => ({ default: () => false }));
 vi.mock('../export/snapshot', () => ({
   exportSnapshot: (element: HTMLElement, filename: string) =>
     exportSnapshotMock(element, filename),
@@ -288,7 +290,9 @@ function TestHost({ children }: { children: ReactNode }) {
         )
       }
     >
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      <QueryClientProvider client={client}>
+        <StandaloneStageChrome>{children}</StandaloneStageChrome>
+      </QueryClientProvider>
     </ContractProvider>
   );
 }
@@ -694,7 +698,7 @@ describe('NarrativePedigreeView — node mode selection', () => {
     ).toHaveAccessibleDescription('Condition <b>A</b>: Affected');
     expect(
       screen.getByTestId('narrative-pedigree-condition'),
-    ).toHaveTextContent('Condition <b>A</b>');
+    ).toHaveAccessibleName('Condition <b>A</b>');
     expect(
       screen.getByRole('button', { name: 'Quitar el foco' }),
     ).toBeInTheDocument();
@@ -784,11 +788,7 @@ describe('NarrativePedigreeView — condition colours', () => {
     });
 
     await userEvent.click(conditionOption);
-    expect(
-      screen
-        .getByTestId('narrative-pedigree-condition')
-        .querySelector('span[aria-hidden][style]'),
-    ).toHaveStyle({
+    expect(screen.getByTestId('narrative-pedigree-condition')).toHaveStyle({
       backgroundColor: 'var(--node-3)',
     });
     await waitFor(() =>

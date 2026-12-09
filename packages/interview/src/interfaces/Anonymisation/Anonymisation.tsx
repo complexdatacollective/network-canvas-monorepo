@@ -145,9 +145,12 @@ function AnonymisationInner(props: AnonymisationProps) {
   return (
     <>
       <EncryptionBackground thresholdPosition={unlocked ? 20 : 100} />
-      <ScrollArea className="m-0 size-full">
+      <ScrollArea
+        className="m-0 size-full"
+        viewportClassName="scroll-py-(--interview-bottom-row)"
+      >
         {/* oxlint-disable-next-line tailwindcss/no-conflicting-classes -- min-h-full deliberately overrides the interface utility's min-h-0, so the stage fills the scroll area */}
-        <div className="interface mx-auto min-h-full max-w-[80ch]">
+        <div className="interface mx-auto min-h-full max-w-[80ch] py-(--interview-bottom-row)">
           <MotionSurface
             noContainer
             spacing="lg"

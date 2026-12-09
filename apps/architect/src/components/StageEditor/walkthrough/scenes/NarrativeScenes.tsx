@@ -1,11 +1,11 @@
 import {
   ChevronLeft,
   ChevronRight,
+  Minus,
   Pencil,
   RotateCcw,
   Snowflake,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
 
 import { segment } from '@codaco/art/illustration/motion';
 import { cx } from '@codaco/fresco-ui/utils/cva';
@@ -115,68 +115,102 @@ function Network({
   );
 }
 
+/** The preset card, in the top start corner below Display options. */
 const SWITCHER = {
-  width: 220,
-  height: 46,
-  x: STAGE.right - 236,
-  y: STAGE.bottom - 62,
+  width: 214,
+  height: 50,
+  x: STAGE.x + 12,
+  y: STAGE.y + 44,
 } as const;
-const NEXT_PRESET: Point = [
-  SWITCHER.x + SWITCHER.width - 24,
-  SWITCHER.y + SWITCHER.height / 2,
-];
+const SWITCHER_MID = SWITCHER.y + SWITCHER.height / 2;
+const PREVIOUS_PRESET: Point = [SWITCHER.x + 24, SWITCHER_MID];
+const NEXT_PRESET: Point = [SWITCHER.x + 150, SWITCHER_MID];
+const COLLAPSE: Point = [SWITCHER.x + SWITCHER.width - 25, SWITCHER_MID];
 
-/** The preset switcher at the bottom right: previous, the label, next. */
+/**
+ * The preset card: previous, the preset's label and next, and the button
+ * that folds the card away.
+ */
 function PresetSwitcher({
   label,
   first,
   last,
-  popover,
 }: {
   label: string;
   first: boolean;
   last: boolean;
-  popover?: ReactNode;
 }) {
-  const mid = SWITCHER.y + SWITCHER.height / 2;
   return (
     <g>
-      {popover}
       <rect
         x={SWITCHER.x}
         y={SWITCHER.y}
         width={SWITCHER.width}
         height={SWITCHER.height}
-        rx={SWITCHER.height / 2}
+        rx={16}
         className="fill-cyber-grape"
       />
-      {/* oxlint-disable-next-line direction/inline-arrow-turns -- the scene is drawn at fixed coordinates and does not mirror, so this marks the switcher's physical left end */}
+      <circle
+        cx={PREVIOUS_PRESET[0]}
+        cy={SWITCHER_MID}
+        r={13}
+        className="fill-white/10"
+      />
+      {/* oxlint-disable-next-line direction/inline-arrow-turns -- the scene is drawn at fixed coordinates and does not mirror, so this marks the previous preset on the physical left */}
       <ChevronLeft
-        x={SWITCHER.x + 12}
-        y={mid - 12}
-        width={24}
-        height={24}
+        x={PREVIOUS_PRESET[0] - 9}
+        y={SWITCHER_MID - 9}
+        width={18}
+        height={18}
         strokeWidth={3}
         className={first ? 'text-white/30' : 'text-white'}
       />
       <text
-        x={SWITCHER.x + SWITCHER.width / 2}
-        y={mid + 6}
+        x={(PREVIOUS_PRESET[0] + NEXT_PRESET[0]) / 2}
+        y={SWITCHER_MID + 6}
         textAnchor="middle"
-        fontSize={17}
+        fontSize={16}
         fontWeight={800}
         className="fill-white"
       >
         {label}
       </text>
-      {/* oxlint-disable-next-line direction/inline-arrow-turns -- the scene is drawn at fixed coordinates and does not mirror, so this marks the switcher's physical right end */}
+      <circle
+        cx={NEXT_PRESET[0]}
+        cy={SWITCHER_MID}
+        r={13}
+        className="fill-white/10"
+      />
+      {/* oxlint-disable-next-line direction/inline-arrow-turns -- the scene is drawn at fixed coordinates and does not mirror, so this marks the next preset on the physical right */}
       <ChevronRight
-        x={NEXT_PRESET[0] - 12}
-        y={mid - 12}
-        width={24}
-        height={24}
+        x={NEXT_PRESET[0] - 9}
+        y={SWITCHER_MID - 9}
+        width={18}
+        height={18}
         strokeWidth={3}
         className={last ? 'text-white/30' : 'text-white'}
+      />
+      <line
+        x1={NEXT_PRESET[0] + 21}
+        y1={SWITCHER.y + 10}
+        x2={NEXT_PRESET[0] + 21}
+        y2={SWITCHER.y + SWITCHER.height - 10}
+        className="stroke-white/20"
+        strokeWidth={2}
+      />
+      <circle
+        cx={COLLAPSE[0]}
+        cy={COLLAPSE[1]}
+        r={13}
+        className="fill-white/10"
+      />
+      <Minus
+        x={COLLAPSE[0] - 8}
+        y={COLLAPSE[1] - 8}
+        width={16}
+        height={16}
+        strokeWidth={3}
+        className="text-white"
       />
     </g>
   );
@@ -222,7 +256,7 @@ export const NarrativeIntroScene = defineScene(6.2, ({ t }) => {
   };
 });
 
-const TOOLBAR = { x: STAGE.x + 16, y: STAGE.bottom - 62, height: 46 } as const;
+const TOOLBAR = { x: STAGE.x + 12, y: STAGE.bottom - 65, height: 46 } as const;
 const toolAt = (i: number): Point => [
   TOOLBAR.x + 28 + i * 46,
   TOOLBAR.y + TOOLBAR.height / 2,

@@ -1,0 +1,5 @@
+/* Architect's own stylesheet, plus this folder for Tailwind's class scanner:
+   the REDCap toolbar components live outside apps/architect, so Tailwind's
+   automatic source detection (rooted in apps/architect) does not see them. */
+@import '@codaco/architect/src/styles/tailwind.css';
+@source '.';

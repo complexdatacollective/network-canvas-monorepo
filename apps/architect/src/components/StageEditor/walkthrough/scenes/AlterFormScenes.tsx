@@ -25,7 +25,7 @@ const CARD = {
   width: 360,
   height: 230,
   x: STAGE_CENTER_X - 130,
-  y: STAGE.y + 80,
+  y: STAGE.y + 34,
 } as const;
 const OPTION_Y = (i: number) => CARD.y + 150 + i * 26;
 const NODE_R = 34;

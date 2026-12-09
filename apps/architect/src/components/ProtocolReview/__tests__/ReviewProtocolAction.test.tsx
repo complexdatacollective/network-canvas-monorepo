@@ -56,7 +56,10 @@ const PERSON_FINDING = makeFinding(
 );
 
 vi.unmock('@codaco/fresco-ui/dialogs/useDialog');
-vi.mock('~/analytics', () => ({ posthog: { capture: vi.fn() } }));
+vi.mock('~/analytics', () => ({
+  posthog: { capture: vi.fn() },
+  sendFeedbackEvent: vi.fn(async () => {}),
+}));
 
 // Neither request may reach a network: the review, and the question of which
 // providers have budget left that the panel asks when it opens. Unless a
@@ -379,7 +382,7 @@ describe('the results', () => {
     );
   });
 
-  it('has two buttons under the list, and nothing about when, by whom or reviewing again', async () => {
+  it('has the feedback and review buttons under the list, and nothing about when, by whom or reviewing again', async () => {
     await reviewed(store);
     renderToolbar(store);
 
@@ -391,6 +394,7 @@ describe('the results', () => {
       .map(nameOf);
     expect(outsideTheList).toEqual([
       'Close',
+      'Leave feedback on this review',
       'Dismiss review',
       'Go through 4 problems',
     ]);
@@ -515,7 +519,7 @@ describe('the results', () => {
     );
   });
 
-  it('says plainly when a review found nothing, and leaves only Dismiss review', async () => {
+  it('says plainly when a review found nothing, and leaves only feedback and Dismiss review', async () => {
     await reviewed(store, { ...RESULT, findings: [] });
     renderToolbar(store);
     expect(reviewButton()).toHaveAccessibleName('Review protocol');
@@ -529,6 +533,7 @@ describe('the results', () => {
     ).toBeNull();
     expect(within(panel).getAllByRole('button').map(nameOf)).toEqual([
       'Close',
+      'Leave feedback on this review',
       'Dismiss review',
     ]);
   });
@@ -710,6 +715,36 @@ describe('notices, while there is no review', () => {
     await userEvent.click(startButton(panel));
     expect(screen.queryByTestId('wizard-next')).toBeNull();
     expect(client.requestReview).not.toHaveBeenCalled();
+  });
+
+  it('offers the researcher’s own model while every budget is spent, even with no time it starts again', async () => {
+    await openProtocol(store);
+    client.requestProviderStatus.mockResolvedValue([
+      {
+        provider: 'anthropic',
+        available: false,
+        reason: 'monthly_limit',
+        retryAt: null,
+      },
+      {
+        provider: 'openai',
+        available: false,
+        reason: 'daily_limit',
+        retryAt: null,
+      },
+    ]);
+    renderToolbar(store);
+    await waitFor(() =>
+      expect(Object.keys(store.getState().protocolReview.spent)).toHaveLength(
+        2,
+      ),
+    );
+
+    const panel = await openPanel();
+    expect(startButton(panel)).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      within(panel).getByRole('button', { name: 'Use your own model instead' }),
+    ).toBeVisible();
   });
 
   it('says every budget is spent when the last provider with any refuses a review', async () => {

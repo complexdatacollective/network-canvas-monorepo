@@ -64,6 +64,14 @@ class StubObserver {
 beforeAll(() => {
   vi.stubGlobal('ResizeObserver', StubObserver);
   vi.stubGlobal('IntersectionObserver', StubObserver);
+  // jsdom has no matchMedia either; the stage sizes the focal node by the
+  // width of the screen.
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
 });
 
 const EDGE_TYPE = testTypeId('friendship');
@@ -167,9 +175,12 @@ async function renderCensus({
     </AnalyticsContext.Provider>,
   );
 
-  // The focal person is the one drawn above the list, with className z-10.
+  // The focal person is the one in the header joined to the list; while one
+  // leaves and the next arrives, the one arriving last.
   const focalLabel = () =>
-    container.querySelector('button.z-10')?.getAttribute('aria-label') ?? null;
+    [...container.querySelectorAll('[data-slide-header] button')]
+      .at(-1)
+      ?.getAttribute('aria-label') ?? null;
 
   const targets = () =>
     [...container.querySelectorAll('[data-testid="targets"] li')].map(

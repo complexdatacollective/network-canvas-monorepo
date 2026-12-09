@@ -11,14 +11,15 @@ import {
 } from 'vitest';
 
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
-import type { DropCallback } from '@codaco/fresco-ui/dnd/types';
 import type { Variable } from '@codaco/protocol-validation';
 import {
   entityPrimaryKeyProperty,
   entitySecureAttributesMeta,
+  type NcNode,
 } from '@codaco/shared-consts';
 
 import { testId, testVariableId } from '../../__tests__/testIds';
+import type { DropTargetProp } from '../../components/dragAndDropProps';
 import { CurrentStepProvider } from '../../contexts/CurrentStepContext';
 import { InterviewI18nProvider } from '../../i18n/InterviewI18nProvider';
 import { runtimeMessages } from '../../i18n/runtimeMessages';
@@ -47,6 +48,12 @@ const aliceRow = {
   attributes: { [NAME_VARIABLE]: 'Alice', [AGE_VARIABLE]: 40 },
 };
 
+const bobRow = {
+  _uid: 'roster-bob',
+  type: NODE_TYPE,
+  attributes: { [NAME_VARIABLE]: 'Bob', [AGE_VARIABLE]: 52 },
+};
+
 const external = vi.hoisted(() => ({
   rosterPeople: [] as {
     _uid: string;
@@ -54,6 +61,8 @@ const external = vi.hoisted(() => ({
     attributes: Record<string, string | number>;
   }[],
 }));
+
+vi.mock('../../hooks/useMediaQuery', () => ({ default: () => false }));
 
 vi.mock('../../hooks/useExternalData', () => ({
   default: () => ({
@@ -78,10 +87,11 @@ vi.mock('@codaco/fresco-ui/collection/components/Collection', () => ({
   },
 }));
 
-let dropOnAddedList: DropCallback | undefined;
+type DropOnList = DropTargetProp['onDrop'];
+let dropOnAddedList: DropOnList | undefined;
 vi.mock('../../components/NodeList', () => ({
-  default: (props: { onDrop?: DropCallback }) => {
-    dropOnAddedList = props.onDrop;
+  default: (props: { dropTarget?: DropTargetProp }) => {
+    dropOnAddedList = props.dropTarget?.onDrop;
     return null;
   },
 }));
@@ -163,7 +173,7 @@ async function renderRoster(
   // waiting for the add to finish.
   const startDroppingAlice = (alice: UseItemElement) => {
     act(() => {
-      void dropOnAddedList?.({ ...alice, itemType: 'SOURCE_NODES' });
+      void dropOnAddedList?.([alice.data]);
     });
   };
 
@@ -173,9 +183,10 @@ async function renderRoster(
     const [alice] = roster.items;
     if (!alice) throw new Error('The roster lists Alice');
     expect(dropOnAddedList).toBeInstanceOf(Function);
-    let taken: Awaited<ReturnType<DropCallback>> = undefined;
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
     await act(async () => {
-      taken = await dropOnAddedList?.({ ...alice, itemType: 'SOURCE_NODES' });
+      // A drag from the roster carries the people themselves.
+      taken = await dropOnAddedList?.([alice.data]);
     });
     return taken;
   };
@@ -279,6 +290,30 @@ describe('NameGeneratorRoster adding people whose answers are encrypted', () => 
     await expect(decryptValue(key, stored.value, stored.value)).resolves.toBe(
       'Alice',
     );
+  });
+});
+
+describe('NameGeneratorRoster adding several people at once', () => {
+  it('adds everyone dropped together, in the order of the drop', async () => {
+    external.rosterPeople = [aliceRow, bobRow];
+    const { store } = await renderRoster({ resumed: true, locked: false });
+    const people = roster.items.map((item) => item.data);
+    expect(people).toHaveLength(2);
+
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await dropOnAddedList?.(people);
+    });
+
+    // The drop resolves once everyone in it is added.
+    expect(taken).toBe(true);
+    expect(
+      store
+        .getState()
+        .session.network.nodes.map(
+          (node: NcNode) => node[entityPrimaryKeyProperty],
+        ),
+    ).toEqual(['roster-alice', 'roster-bob']);
   });
 });
 
