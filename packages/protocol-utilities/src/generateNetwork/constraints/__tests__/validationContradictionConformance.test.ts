@@ -41,6 +41,25 @@ const nameGenerator = {
 } as unknown as Stage;
 
 const reference = asEntityAttributeReference;
+
+/**
+ * `variables` with every answer required. The interview skips a blank answer
+ * in a comparison, so generation refuses a contradiction only where every
+ * answer that it involves must be given; protocol-validation reports it either
+ * way.
+ */
+function requiringEvery(variables: Variables): Variables {
+  return Object.fromEntries(
+    Object.entries(variables).map(([id, variable]) => {
+      const validation =
+        'validation' in variable ? variable.validation : undefined;
+      return [
+        id,
+        { ...variable, validation: { ...validation, required: true } },
+      ];
+    }),
+  ) as Variables;
+}
 const option = (value: string | number) => ({
   id: testId(`option-${String(value)}`),
   label: { 'en-US': `Option ${String(value)}` },
@@ -329,7 +348,7 @@ describe('validation contradiction delegation conformance', () => {
         node: {
           person: {
             color: 'node-color-seq-1',
-            variables: fixture.variables,
+            variables: requiringEvery(fixture.variables),
           },
         },
       };
@@ -504,7 +523,7 @@ describe('validation contradiction delegation conformance', () => {
       node: {
         person: {
           color: 'node-color-seq-1',
-          variables,
+          variables: requiringEvery(variables),
         },
       },
     };

@@ -5,10 +5,13 @@ import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { ENGLISH_FORMS } from '../../../__tests__/englishForms.ts';
 import { generateNetwork } from '../../../generateNetwork.ts';
-import { collectBinOnlyVariables } from '../binOnlyVariables.ts';
 import { SyntheticDataConstraintError } from '../error.ts';
+import { variablesNoFormAsks } from '../stageWrites.ts';
 
-/** Three people, so a two-value `unique` space is one short of the count. */
+/**
+ * Three people, so a two-value `unique` space is one short of the count. Its
+ * form asks only for a name, so no form asks `rank`.
+ */
 const nameGenerator = {
   id: 'stage-people',
   type: 'NameGenerator',
@@ -21,6 +24,10 @@ const nameGenerator = {
   label: 'People',
   subject: { entity: 'node', type: 'person' },
   prompts: [{ id: 'p1', text: 'Name people' }],
+  form: {
+    title: 'About this person',
+    fields: [{ id: 'field-name', variable: 'name', prompt: 'Name' }],
+  },
   behaviours: { minNodes: 3, maxNodes: 3 },
 } as unknown as Stage;
 
@@ -38,6 +45,7 @@ const codebook = {
       name: 'Person',
       color: 'node-color-seq-1',
       variables: {
+        name: { name: 'Name', type: 'text', component: 'Text' },
         rank: {
           name: 'Rank',
           type: 'ordinal',
@@ -46,7 +54,7 @@ const codebook = {
             { label: 'Low', value: 1 },
             { label: 'High', value: 2 },
           ],
-          validation: { unique: true },
+          validation: { required: true, unique: true },
         },
       },
     },
@@ -165,46 +173,83 @@ describe('a unique variable used only by a binning stage', () => {
   });
 });
 
-describe('collectBinOnlyVariables', () => {
-  it('names a binning stage prompt variable nothing else references', () => {
-    expect(collectBinOnlyVariables([nameGenerator, ordinalBin])).toEqual(
-      new Map([['person', new Set(['rank'])]]),
+describe('variablesNoFormAsks', () => {
+  const people = nameGenerator;
+
+  const variables = {
+    name: { name: 'Name', type: 'text' },
+    rank: { name: 'Rank', type: 'ordinal' },
+    contexts: { name: 'Contexts', type: 'categorical' },
+    otherContext: { name: 'Other context', type: 'text' },
+    given: { name: 'Given', type: 'boolean' },
+    trusted: { name: 'Trusted', type: 'boolean' },
+    layout: { name: 'Layout', type: 'layout' },
+  };
+  const edgeVariables = {
+    strength: { name: 'Strength', type: 'ordinal' },
+    asked: { name: 'Asked', type: 'boolean' },
+  };
+  const wide = {
+    node: { person: { name: 'Person', variables } },
+    edge: { knows: { name: 'Knows', variables: edgeVariables } },
+  } as unknown as StructuralCodebook;
+
+  const nodesOf = (stages: Stage[]) =>
+    variablesNoFormAsks(wide, stages).node.get('person');
+
+  it('names every variable that only a stage without a form gives', () => {
+    const sociogram = {
+      id: 'stage-sociogram',
+      type: 'Sociogram',
+      label: 'Sociogram',
+      subject: { entity: 'node', type: 'person' },
+      prompts: [
+        {
+          id: 'p4',
+          text: 'Tap',
+          layout: { layoutVariable: 'layout' },
+          highlight: { allowHighlighting: true, variable: 'trusted' },
+        },
+      ],
+    } as unknown as Stage;
+    const giving = {
+      ...people,
+      prompts: [
+        {
+          id: 'p1',
+          text: 'Name people',
+          additionalAttributes: [{ variable: 'given', value: true }],
+        },
+      ],
+    } as unknown as Stage;
+
+    expect(nodesOf([giving, ordinalBin, sociogram])).toEqual(
+      new Set([
+        'rank',
+        'contexts',
+        'otherContext',
+        'given',
+        'trusted',
+        'layout',
+      ]),
     );
   });
 
-  it('drops a variable a form field also renders', () => {
-    expect(
-      collectBinOnlyVariables([nameGeneratorRankingRank, ordinalBin]),
-    ).toEqual(new Map());
+  it('leaves out a variable that a form field also asks', () => {
+    expect(nodesOf([nameGeneratorRankingRank, ordinalBin])).not.toContain(
+      'rank',
+    );
   });
 
-  it('ignores read-only references to a binning stage variable', () => {
-    expect(
-      collectBinOnlyVariables([
-        nameGenerator,
-        ordinalBin,
-        narrativeDisplayingRank,
-      ]),
-    ).toEqual(new Map([['person', new Set(['rank'])]]));
-  });
-
-  it('keeps a variable two binning stages share', () => {
-    const categoricalBin = {
-      id: 'stage-categorical-bin',
-      type: 'CategoricalBin',
-      label: 'Sort people again',
-      subject: { entity: 'node', type: 'person' },
-      prompts: [{ id: 'p3', text: 'Sort', variable: 'rank' }],
-    } as unknown as Stage;
-
-    expect(
-      collectBinOnlyVariables([nameGenerator, ordinalBin, categoricalBin]),
-    ).toEqual(new Map([['person', new Set(['rank'])]]));
+  it('ignores a stage that only shows a variable', () => {
+    expect(nodesOf([people, ordinalBin, narrativeDisplayingRank])).toContain(
+      'rank',
+    );
   });
 
   // CategoricalBin's `otherVariable` is the one value a binning stage does
-  // collect in a `Field`, so its rules are enforced like any other form field's.
-  it("excludes a categorical bin prompt's other variable", () => {
+  // collect in a `Field`, so its rules are checked like any other field's.
+  it("leaves out a categorical bin prompt's other variable", () => {
     const categoricalBin = {
       id: 'stage-categorical-bin',
       type: 'CategoricalBin',
@@ -221,8 +266,49 @@ describe('collectBinOnlyVariables', () => {
       ],
     } as unknown as Stage;
 
-    expect(collectBinOnlyVariables([nameGenerator, categoricalBin])).toEqual(
-      new Map([['person', new Set(['contexts'])]]),
-    );
+    const unasked = nodesOf([people, categoricalBin]);
+    expect(unasked).toContain('contexts');
+    expect(unasked).not.toContain('otherContext');
+  });
+
+  it('names an edge variable that only a Tie Strength Census gives', () => {
+    const tieStrength = {
+      id: 'stage-tie-strength',
+      type: 'TieStrengthCensus',
+      label: 'How close',
+      subject: { entity: 'node', type: 'person' },
+      prompts: [
+        {
+          id: 'p5',
+          text: 'How close?',
+          createEdge: 'knows',
+          edgeVariable: 'strength',
+        },
+      ],
+    } as unknown as Stage;
+    const edgeForm = {
+      id: 'stage-edge-form',
+      type: 'AlterEdgeForm',
+      label: 'About each tie',
+      subject: { entity: 'edge', type: 'knows' },
+      form: { fields: [{ id: 'field-asked', variable: 'asked', prompt: 'Q' }] },
+    } as unknown as Stage;
+
+    expect(
+      variablesNoFormAsks(wide, [people, tieStrength, edgeForm]).edge.get(
+        'knows',
+      ),
+    ).toEqual(new Set(['strength']));
+  });
+
+  it('names no node variable for a protocol with a Family Pedigree', () => {
+    const pedigree = {
+      id: 'stage-pedigree',
+      type: 'FamilyPedigree',
+      label: 'Family',
+      subject: { entity: 'node', type: 'person' },
+    } as unknown as Stage;
+
+    expect(nodesOf([people, ordinalBin, pedigree])).toBeUndefined();
   });
 });

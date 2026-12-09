@@ -39,14 +39,14 @@ const nameGenerator = {
   behaviours: { maxNodes: 8 },
 } as unknown as Stage;
 
-/** Five booleans in a ring of differentFrom: an odd cycle, unsatisfiable. */
+/** Five required booleans in a ring of differentFrom: an odd cycle, unsatisfiable. */
 function oddRingVariables(): Record<string, unknown> {
   const variables: Record<string, unknown> = {};
   for (let i = 0; i < 5; i++) {
     variables[`v${i}`] = {
       name: `V${i}`,
       type: 'boolean',
-      validation: { differentFrom: i > 0 ? `v${i - 1}` : 'v4' },
+      validation: { required: true, differentFrom: i > 0 ? `v${i - 1}` : 'v4' },
     };
   }
   return variables;

@@ -30,8 +30,10 @@ import { ENGLISH_FORMS } from './englishForms.ts';
  *    satisfying every rule.
  *
  * Every shape carries an edge type as well as a node type: a name generator of
- * a fixed size, a DyadCensus over its people, and sometimes a
- * TieStrengthCensus answering the same edge type again. The edge type's
+ * a fixed size, a DyadCensus over its people, sometimes a TieStrengthCensus
+ * answering the same edge type again, and an Alter Edge Form that asks every
+ * edge variable, so that the interview checks their rules (a census answer is
+ * given without a form, and no rule of it is checked). The edge type's
  * variables come from the same rule grammar the node families use, plus at
  * most one `unique` variable — which is what puts the entity COUNT inside the
  * oracle's reach. Without a `unique` rule nothing measures a variable's value
@@ -723,7 +725,10 @@ function codebookVariables(
   const variables: Record<string, unknown> = {};
 
   for (const variable of declared) {
-    const validation: Record<string, unknown> = {};
+    // Every answer is required, as the brute-force oracle reads the rules:
+    // the interview skips a blank answer in a comparison, so an optional
+    // answer could always be left blank.
+    const validation: Record<string, unknown> = { required: true };
     for (const rule of variable.rules) validation[rule.kind] = rule.target;
     if (variable.unique) validation.unique = true;
 
@@ -796,9 +801,10 @@ function codebookFor(shape: CorpusShape): Codebook {
 
 /**
  * The shape's stages, in the order `generateNetwork` runs them: a name
- * generator of a fixed size, a DyadCensus pairing everyone it built, and
+ * generator of a fixed size, a DyadCensus pairing everyone it built,
  * sometimes a TieStrengthCensus answering the same edge type over the very
- * edges the census left.
+ * edges the census left, and an Alter Edge Form asking every edge variable on
+ * those edges.
  *
  * Both censuses take the whole population — the pair set a stage reaches is the
  * people standing when it runs, so putting them after the name generator is
@@ -844,6 +850,19 @@ function stagesFor(shape: CorpusShape): Stage[] {
       ],
     } as unknown as Stage);
   }
+
+  stages.push({
+    id: 'stage-4',
+    type: 'AlterEdgeForm',
+    label: 'About the connection',
+    subject: { entity: 'edge', type: 'link' },
+    form: {
+      fields: shape.edgeVariables.map(({ id }) => ({
+        variable: id,
+        prompt: 'Tell us about it',
+      })),
+    },
+  } as unknown as Stage);
 
   return stages;
 }

@@ -83,14 +83,44 @@ function heldEqualOrdinals(a: number[], b: number[]): Record<string, unknown> {
     values.map((value) => ({ label: `Option ${value}`, value }));
 
   return {
-    a: { name: 'Rating A', type: 'ordinal', options: options(a) },
+    a: {
+      name: 'Rating A',
+      type: 'ordinal',
+      options: options(a),
+      validation: { required: true },
+    },
     b: {
       name: 'Rating B',
       type: 'ordinal',
       options: options(b),
-      validation: { sameAs: 'a' },
+      validation: { required: true, sameAs: 'a' },
     },
   };
+}
+
+/**
+ * A Name Generator whose form asks every variable of a person, and which adds
+ * nobody. Rules apply only to the variables that some form asks, so with it
+ * the draw holds the values that a roster row carries to their rules (it
+ * passes over a row that breaks them), and changes no person's values.
+ */
+function askingNobody(codebook: Codebook): Stage {
+  const variables = Object.keys(codebook.node?.person?.variables ?? {});
+  return {
+    id: 'stage-asking-nobody',
+    type: 'NameGenerator',
+    label: 'Name generator',
+    subject: { entity: 'node', type: 'person' },
+    form: {
+      fields: variables.map((variable) => ({
+        id: `field-asking-nobody-${variable}`,
+        variable,
+        prompt: variable,
+      })),
+    },
+    prompts: [{ id: 'asking-nobody-prompt', text: 'Name people' }],
+    behaviours: { minNodes: 0, maxNodes: 0 },
+  } as unknown as Stage;
 }
 
 // A full "First Last" name, as a realistic name is drawn when nothing
@@ -294,7 +324,7 @@ describe('generateNetwork constraint conformance', () => {
           code: {
             name: 'Code',
             type: 'text',
-            validation: { minLength: 24, maxLength: 10 },
+            validation: { required: true, minLength: 24, maxLength: 10 },
           },
         }),
         stages: [nameGeneratorStage],
@@ -329,7 +359,7 @@ describe('generateNetwork constraint conformance', () => {
               { label: 'A', value: 1 },
               { label: 'B', value: 2 },
             ],
-            validation: { unique: true },
+            validation: { required: true, unique: true },
           },
         }),
         stages: [nameGeneratorStage],
@@ -792,9 +822,10 @@ describe('scalar comparisons inside the normalised scale', () => {
         name: `S${index}`,
         type: 'scalar',
         component: 'VisualAnalogScale',
-        ...(index < length - 1
-          ? { validation: { lessThanVariable: `s${index + 1}` } }
-          : {}),
+        validation: {
+          required: true,
+          ...(index < length - 1 ? { lessThanVariable: `s${index + 1}` } : {}),
+        },
       };
     }
 
@@ -1130,12 +1161,13 @@ describe('a strict comparison between numbers in fractional ranges', () => {
       a: {
         name: 'A',
         type: 'number',
-        validation: { minValue: 0.1, maxValue: 0.11 },
+        validation: { required: true, minValue: 0.1, maxValue: 0.11 },
       },
       b: {
         name: 'B',
         type: 'number',
         validation: {
+          required: true,
           minValue: 0.1,
           maxValue: 0.11,
           greaterThanVariable: 'a',
@@ -1145,6 +1177,7 @@ describe('a strict comparison between numbers in fractional ranges', () => {
         name: 'C',
         type: 'number',
         validation: {
+          required: true,
           minValue: 0.1,
           maxValue: 0.11,
           greaterThanVariable: 'b',
@@ -1178,12 +1211,18 @@ describe('a strict date comparison at the end of the calendar', () => {
   /** `until` after `since`, strictly or not, over the whole calendar. */
   function datedPair(strict: boolean, since = window) {
     return personCodebook({
-      since: { name: 'Since', type: 'datetime', parameters: since },
+      since: {
+        name: 'Since',
+        type: 'datetime',
+        parameters: since,
+        validation: { required: true },
+      },
       until: {
         name: 'Until',
         type: 'datetime',
         parameters: window,
         validation: {
+          required: true,
           [strict ? 'greaterThanVariable' : 'greaterThanOrEqualToVariable']:
             'since',
         },
@@ -1192,14 +1231,14 @@ describe('a strict date comparison at the end of the calendar', () => {
   }
 
   /**
-   * A stage pinning `since` to the last date the picker offers, whose form
-   * asks `until`: a variable that no stage asks is absent, and no rule applies
-   * to it.
+   * A stage pinning `since` to the last date the picker offers, whose
+   * quick-add field asks `until` and reads the prompt's values: a variable
+   * that no stage asks is absent, and no rule applies to it.
    */
   const pinningStage = {
     id: 'stage-1',
-    type: 'NameGenerator',
-    form: { fields: [{ id: 'field-until', variable: 'until', prompt: 'U' }] },
+    type: 'NameGeneratorQuickAdd',
+    quickAdd: 'until',
     minNodesNotice: {
       en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
     },
@@ -1524,7 +1563,8 @@ describe('cross-variable rules across a seed sweep', () => {
   it('solves the rest of a component around a prompt-fixed attribute', () => {
     // additionalAttributes fixes `flag` before anything is drawn, so the
     // solve must treat it as assigned — `twin differentFrom flag` leaves
-    // exactly one boolean for every node. The form asks `twin`.
+    // exactly one boolean for every node. The quick-add field asks `twin`,
+    // and reads the prompt's values.
     const codebook = personCodebook({
       flag: { name: 'Flag', type: 'boolean' },
       twin: {
@@ -1535,8 +1575,8 @@ describe('cross-variable rules across a seed sweep', () => {
     });
     const stage = {
       id: 'stage-1',
-      type: 'NameGenerator',
-      form: { fields: [{ id: 'field-twin', variable: 'twin', prompt: 'T' }] },
+      type: 'NameGeneratorQuickAdd',
+      quickAdd: 'twin',
       minNodesNotice: {
         en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
       },
@@ -1648,16 +1688,15 @@ describe('cross-variable rules across a seed sweep', () => {
 describe('rules spanning a fixed and a drawn attribute', () => {
   /**
    * A name generator whose prompt pins `a` to false on every node it makes.
-   * One that fabricates people asks `b` in its form: a variable that no stage
-   * asks is absent, and no rule applies to it.
+   * One that fabricates people asks `b` in its quick-add field, which reads
+   * the prompt's values (a Name Generator's form does not): a variable that
+   * no stage asks is absent, and no rule applies to it.
    */
   function pinningStage(fabricates: boolean): Stage {
     return {
       id: 'stage-1',
-      type: fabricates ? 'NameGenerator' : 'NameGeneratorRoster',
-      ...(fabricates
-        ? { form: { fields: [{ id: 'field-b', variable: 'b', prompt: 'B' }] } }
-        : {}),
+      type: fabricates ? 'NameGeneratorQuickAdd' : 'NameGeneratorRoster',
+      ...(fabricates ? { quickAdd: 'b' } : {}),
       label: 'Name generator',
       subject: { entity: 'node', type: 'person' },
       prompts: [
@@ -1773,7 +1812,7 @@ describe('rules spanning a fixed and a drawn attribute', () => {
         ...ENGLISH_FORMS,
         seed,
         codebook,
-        stages: [pinningStage(false)],
+        stages: [pinningStage(false), askingNobody(codebook)],
         externalData: { 'stage-1': rows.map((row) => ({ ...row })) },
       });
 
@@ -1799,12 +1838,12 @@ describe('rules spanning a fixed and a drawn attribute', () => {
 });
 
 /**
- * A rule whose two ends are both fixed leaves the draw nothing to choose: the
- * assignment either satisfies the rule as it arrives or no generation can make
- * it. Where the protocol states both values — one prompt's `additionalAttributes`
- * naming both variables — that is a refusal, decidable before any drawing.
- * Where the data supplies them, a roster row is a candidate the run may simply
- * pass over.
+ * A rule whose two ends are both fixed leaves the draw nothing to choose. Where
+ * the protocol states both values — one prompt's `additionalAttributes` naming
+ * both variables — no form shows either of them, so the interview never
+ * checks the rule, and the protocol generates with the values as the prompt
+ * gives them. Where the data supplies them, a roster row is a candidate the
+ * run may simply pass over.
  */
 describe('a rule between two fixed attributes', () => {
   /** A name generator whose prompt pins both `a` and `b` on every node. */
@@ -1843,46 +1882,37 @@ describe('a rule between two fixed attributes', () => {
     b: { name: 'B', type: 'boolean', validation: { differentFrom: 'a' } },
   });
 
-  it('refuses a prompt fixing a sameAs pair to values that disagree', () => {
-    const build = () =>
-      generateNetwork({
-        ...ENGLISH_FORMS,
-        seed: 3,
-        codebook: sameAsPair,
-        stages: [pinningBoth(false, true)],
-      });
+  /** The values of `a` and `b` on each person that `seed` generates. */
+  const pairsOn = (codebook: typeof sameAsPair, stage: Stage, seed: number) =>
+    generateNetwork({
+      ...ENGLISH_FORMS,
+      seed,
+      codebook,
+      stages: [stage],
+    }).network.nodes.map((node) => {
+      const { a, b } = node[entityAttributesProperty];
+      return [a, b];
+    });
 
-    expect(build).toThrow(SyntheticDataConstraintError);
-    expect(build).toThrow(
-      'a prompt fixes these attributes to false and true, which sameAs cannot hold',
-    );
-  });
-
-  it('refuses a prompt fixing a differentFrom pair to one value', () => {
-    const build = () =>
-      generateNetwork({
-        ...ENGLISH_FORMS,
-        seed: 3,
-        codebook: differentFromPair,
-        stages: [pinningBoth(true, true)],
-      });
-
-    expect(build).toThrow(SyntheticDataConstraintError);
-    expect(build).toThrow(
-      'a prompt fixes these attributes to true and true, which differentFrom cannot hold',
-    );
-  });
-
-  it('refuses identically regardless of seed', () => {
+  it('generates a prompt fixing a sameAs pair to values that disagree', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
-      expect(() =>
-        generateNetwork({
-          ...ENGLISH_FORMS,
-          seed,
-          codebook: sameAsPair,
-          stages: [pinningBoth(false, true)],
-        }),
-      ).toThrow(SyntheticDataConstraintError);
+      expect(pairsOn(sameAsPair, pinningBoth(false, true), seed)).toEqual([
+        [false, true],
+        [false, true],
+        [false, true],
+      ]);
+    }
+  });
+
+  it('generates a prompt fixing a differentFrom pair to one value', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      expect(pairsOn(differentFromPair, pinningBoth(true, true), seed)).toEqual(
+        [
+          [true, true],
+          [true, true],
+          [true, true],
+        ],
+      );
     }
   });
 
@@ -1982,7 +2012,7 @@ describe('a rule between two fixed attributes', () => {
         ...ENGLISH_FORMS,
         seed,
         codebook,
-        stages: [rosterStage(3)],
+        stages: [rosterStage(3), askingNobody(codebook)],
         externalData: { 'stage-1': rows.map((row) => ({ ...row })) },
       });
 
@@ -2032,7 +2062,7 @@ describe('a rule between two fixed attributes', () => {
         ...ENGLISH_FORMS,
         seed,
         codebook,
-        stages: [rosterStage(2)],
+        stages: [rosterStage(2), askingNobody(codebook)],
         externalData: { 'stage-1': rows.map((row) => ({ ...row })) },
       });
 
@@ -2079,7 +2109,7 @@ describe('a rule between two fixed attributes', () => {
       ...ENGLISH_FORMS,
       seed: 3,
       codebook,
-      stages: [rosterStage(2)],
+      stages: [rosterStage(2), askingNobody(codebook)],
       externalData: { 'stage-1': rows.map((row) => ({ ...row })) },
     });
 
@@ -2100,7 +2130,7 @@ describe('a rule between two fixed attributes', () => {
         ...ENGLISH_FORMS,
         seed,
         codebook: sameAsPair,
-        stages: [rosterStage(2)],
+        stages: [rosterStage(2), askingNobody(sameAsPair)],
         externalData: { 'stage-1': rows.map((row) => ({ ...row })) },
       });
 
@@ -2137,7 +2167,7 @@ describe('a rule between two fixed attributes', () => {
         ...ENGLISH_FORMS,
         seed,
         codebook: differentFromPair,
-        stages: [rosterStage(2)],
+        stages: [rosterStage(2), askingNobody(differentFromPair)],
         externalData: { 'stage-1': rows.map((row) => ({ ...row })) },
       });
 
@@ -2171,7 +2201,7 @@ describe('a rule between two fixed attributes', () => {
         ...ENGLISH_FORMS,
         seed,
         codebook: sameAsPair,
-        stages: [rosterStage(2, ['a', false])],
+        stages: [rosterStage(2, ['a', false]), askingNobody(sameAsPair)],
         externalData: { 'stage-1': rows.map((row) => ({ ...row })) },
       });
 
@@ -2250,7 +2280,7 @@ describe('a rule between two fixed attributes', () => {
         ...ENGLISH_FORMS,
         seed,
         codebook,
-        stages: [rosterStage(3)],
+        stages: [rosterStage(3), askingNobody(codebook)],
         externalData: {
           'stage-1': rows.map((row) => ({
             ...row,
@@ -2396,7 +2426,7 @@ describe('a fixed value its own rules reject', () => {
       ...ENGLISH_FORMS,
       seed,
       codebook,
-      stages: [rosterStage(count, extra)],
+      stages: [rosterStage(count, extra), askingNobody(codebook)],
       externalData: {
         'stage-1': rows.map(
           (row) =>
@@ -2719,7 +2749,9 @@ describe('a fixed value its own rules reject', () => {
     expect(failures).toEqual([]);
   });
 
-  it('refuses a prompt fixing a date its picker cannot collect', () => {
+  it('generates a prompt fixing a date its picker cannot collect', () => {
+    // No form shows the date that the prompt gives, so the interview never
+    // checks it against the picker's range.
     const fixing = {
       id: 'stage-1',
       type: 'NameGenerator',
@@ -2742,18 +2774,16 @@ describe('a fixed value its own rules reject', () => {
     } as unknown as Stage;
 
     for (const seed of [1, 2, 3, 4, 5]) {
-      const build = () =>
-        generateNetwork({
-          ...ENGLISH_FORMS,
-          seed,
-          codebook: yearPicker,
-          stages: [fixing],
-        });
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        seed,
+        codebook: yearPicker,
+        stages: [fixing, askingNobody(yearPicker)],
+      });
 
-      expect(build).toThrow(SyntheticDataConstraintError);
-      expect(build).toThrow(
-        'a prompt fixes this attribute to 2005-05-01, which parameters does not allow',
-      );
+      expect(
+        network.nodes.map((node) => node[entityAttributesProperty].met),
+      ).toEqual(['2005-05-01', '2005-05-01']);
     }
   });
 
@@ -2887,7 +2917,7 @@ describe('a fixed value its own rules reject', () => {
         ...ENGLISH_FORMS,
         seed,
         codebook,
-        stages: [panelStage],
+        stages: [panelStage, askingNobody(codebook)],
         externalData: {
           'stage-1': [{ age: 5 }, { age: 6 }, { age: 7 }].map(
             (values, index) =>
@@ -2934,9 +2964,9 @@ describe('a fixed value its own rules reject', () => {
     expect(failures).toEqual([]);
   });
 
-  it('refuses a prompt fixing a value its variable cannot hold', () => {
-    // A prompt states the value itself, so whether the variable can hold it is
-    // protocol rather than draw: refused on every seed or on none.
+  it('generates a prompt fixing a value its variable cannot hold', () => {
+    // No form shows the value that the prompt gives, so the interview never
+    // checks it against the variable's options.
     const codebook = personCodebook({
       band: { name: 'Band', type: 'ordinal', options: bands },
     });
@@ -2962,18 +2992,16 @@ describe('a fixed value its own rules reject', () => {
     } as unknown as Stage;
 
     for (const seed of [1, 2, 3, 4, 5]) {
-      const build = () =>
-        generateNetwork({
-          ...ENGLISH_FORMS,
-          seed,
-          codebook,
-          stages: [fixing],
-        });
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        seed,
+        codebook,
+        stages: [fixing, askingNobody(codebook)],
+      });
 
-      expect(build).toThrow(SyntheticDataConstraintError);
-      expect(build).toThrow(
-        'a prompt fixes this attribute to true, which options does not allow',
-      );
+      expect(
+        network.nodes.map((node) => node[entityAttributesProperty].band),
+      ).toEqual([true, true, true]);
     }
   });
 });
@@ -2981,10 +3009,11 @@ describe('a fixed value its own rules reject', () => {
 /**
  * A prompt's `additionalAttributes` are written onto every node the prompt
  * creates, not drawn once per node, so a value a prompt fixes cannot vary with
- * the seed. Fixing a `unique` value on a stage that can create more than one
- * person therefore asks for a value two people hold, which no assignment
- * satisfies — and asks for it on every seed, so it is refused before the draw
- * rather than discovered partway through one.
+ * the seed. No form shows that value, so the interview never checks it
+ * against the `unique` rule: two people holding it generate. A form that asks
+ * the variable checks each answer against the values that the other people
+ * hold, and the draw keeps its answers away from the value that the prompt
+ * gives.
  */
 describe('a unique value a prompt fixes', () => {
   /** A name generator pinning `flagged` on every person it creates. */
@@ -3021,35 +3050,36 @@ describe('a unique value a prompt fixes', () => {
   }
 
   const uniqueFlag = personCodebook({
-    flagged: { name: 'Flagged', type: 'boolean', validation: { unique: true } },
+    flagged: {
+      name: 'Flagged',
+      type: 'boolean',
+      validation: { required: true, unique: true },
+    },
   });
 
-  it('refuses a stage that can create two people holding it', () => {
-    const build = () =>
-      generateNetwork({
-        ...ENGLISH_FORMS,
-        seed: 3,
-        codebook: uniqueFlag,
-        stages: [fixingStage(2)],
-      });
+  /** The value of `flagged` on each person that `seed` generates. */
+  const flagsOn = (
+    stages: Stage[],
+    seed: number,
+    codebook: Codebook = uniqueFlag,
+  ) =>
+    generateNetwork({
+      ...ENGLISH_FORMS,
+      seed,
+      codebook,
+      stages,
+    }).network.nodes.map((node) => node[entityAttributesProperty].flagged);
 
-    expect(build).toThrow(SyntheticDataConstraintError);
-    expect(build).toThrow(
-      'a prompt fixes this to true on up to 2 nodes, but unique allows one node to hold a value',
-    );
+  it('generates a stage that creates two people holding it, on every seed', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      expect(flagsOn([fixingStage(2)], seed)).toEqual([true, true]);
+    }
   });
 
-  it('refuses two stages that fix it once each', () => {
-    // Neither stage spends the value twice on its own; between them they spend
-    // it twice, which is what `unique` counts.
-    expect(() =>
-      generateNetwork({
-        ...ENGLISH_FORMS,
-        seed: 3,
-        codebook: uniqueFlag,
-        stages: [fixingStage(1, 'stage-a'), fixingStage(1, 'stage-b')],
-      }),
-    ).toThrow(SyntheticDataConstraintError);
+  it('generates two stages that fix it once each', () => {
+    expect(
+      flagsOn([fixingStage(1, 'stage-a'), fixingStage(1, 'stage-b')], 3),
+    ).toEqual([true, true]);
   });
 
   it(`generates a one-person stage whose two prompts both fix it, over ${SEEDS} seeds`, () => {
@@ -3095,14 +3125,14 @@ describe('a unique value a prompt fixes', () => {
     expect(failures).toEqual([]);
   });
 
-  it('refuses it on a variable held equal to a unique one', () => {
-    // `flagged` is not itself unique; it shares a value with one that is, so
-    // fixing it spends the group's value just as fixing `token` would, where
-    // the stage asks `token`.
-    const build = () =>
-      generateNetwork({
+  it('generates it on a variable that declares itself equal to a unique one', () => {
+    // `flagged` declares that it must be the same as `token`, which is
+    // unique, but no form asks `flagged`, so the rule is never checked: the
+    // two people answer `token` true and false.
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const { network } = generateNetwork({
         ...ENGLISH_FORMS,
-        seed: 3,
+        seed,
         codebook: personCodebook({
           token: {
             name: 'Token',
@@ -3117,23 +3147,24 @@ describe('a unique value a prompt fixes', () => {
         }),
         stages: [fixingStage(2, 'stage-fix', ['token'])],
       });
+      const people = network.nodes.map(
+        (node) => node[entityAttributesProperty],
+      );
 
-    expect(build).toThrow(SyntheticDataConstraintError);
-    expect(build).toThrow('(unique, additionalAttributes)');
-    expect(build).toThrow('these attributes, which are held equal, to true');
+      expect(people.map(({ flagged }) => flagged)).toEqual([true, true]);
+      expect(
+        people.map(({ token }) => JSON.stringify(token)).toSorted(),
+      ).toEqual(['false', 'true']);
+    }
   });
 
-  it('refuses identically regardless of seed', () => {
-    for (const seed of [1, 2, 3, 4, 5]) {
-      expect(() =>
-        generateNetwork({
-          ...ENGLISH_FORMS,
-          seed,
-          codebook: uniqueFlag,
-          stages: [fixingStage(2)],
-        }),
-      ).toThrow(SyntheticDataConstraintError);
-    }
+  it('still refuses a form that asks the unique variable of more people than it has values', () => {
+    // Three people answer `flagged`, a Boolean with two values.
+    expect(() =>
+      flagsOn([fixingStage(3, 'stage-fix', ['flagged'])], 3),
+    ).toThrow(
+      'only 2 distinct values are possible, but up to 3 nodes of this type can be generated',
+    );
   });
 
   it(`generates a stage that creates one person holding it, over ${SEEDS} seeds`, () => {
@@ -3688,7 +3719,7 @@ describe('a unique value two roster rows share', () => {
       ...ENGLISH_FORMS,
       seed,
       codebook: banded,
-      stages: [rosterStage],
+      stages: [rosterStage, askingNobody(banded)],
       externalData: { 'stage-roster': rosterOf(bands) },
     });
     return network.nodes.map((node) =>
@@ -3746,31 +3777,42 @@ describe('a unique value two roster rows share', () => {
  * deciding this up front exists to prevent.
  */
 describe('a prompt the stage node ceiling leaves nothing for', () => {
-  const differentFromPair = personCodebook({
-    a: { name: 'A', type: 'boolean' },
-    b: { name: 'B', type: 'boolean', validation: { differentFrom: 'a' } },
+  // `b` is asked by the quick-add field, which reads the prompt's values, and
+  // must be greater than `a`, inside [0, 1]. The second prompt gives `a`
+  // true, which reads as 1, so no answer to `b` meets the rule on the people
+  // that prompt adds.
+  const comparatorPair = personCodebook({
+    a: { name: 'A', type: 'number' },
+    b: {
+      name: 'B',
+      type: 'number',
+      validation: {
+        required: true,
+        minValue: 0,
+        maxValue: 1,
+        greaterThanVariable: 'a',
+      },
+    },
   });
   const plainPair = personCodebook({
     a: { name: 'A', type: 'boolean' },
-    b: { name: 'B', type: 'boolean' },
+    b: { name: 'B', type: 'number' },
   });
 
-  /** A name generator whose second prompt pins `a` and `b` to one value. */
+  /** A quick-add name generator that asks `b`, whose second prompt gives `a`. */
   function pinningSecondPrompt(minNodes: number, maxNodes: number): Stage {
     return {
       id: 'stage-1',
-      type: 'NameGenerator',
+      type: 'NameGeneratorQuickAdd',
       label: 'Name generator',
       subject: { entity: 'node', type: 'person' },
+      quickAdd: 'b',
       prompts: [
         { id: 'p1', text: 'Name people' },
         {
           id: 'p2',
           text: 'Name more people',
-          additionalAttributes: [
-            { variable: 'a', value: true },
-            { variable: 'b', value: true },
-          ],
+          additionalAttributes: [{ variable: 'a', value: true }],
         },
       ],
       behaviours: { minNodes, maxNodes },
@@ -3804,7 +3846,7 @@ describe('a prompt the stage node ceiling leaves nothing for', () => {
     expect(seedsReachingTheSecondPrompt(1, 1)).toBe(0);
   });
 
-  it(`generates a stage whose unreachable prompt fixes a pair no rule allows, over ${SEEDS} seeds`, () => {
+  it(`generates a stage whose unreachable prompt gives a value that no answer can meet, over ${SEEDS} seeds`, () => {
     const failures: string[] = [];
 
     for (let seed = 1; seed <= SEEDS; seed++) {
@@ -3813,7 +3855,7 @@ describe('a prompt the stage node ceiling leaves nothing for', () => {
         nodes = generateNetwork({
           ...ENGLISH_FORMS,
           seed,
-          codebook: differentFromPair,
+          codebook: comparatorPair,
           stages: [pinningSecondPrompt(1, 1)],
         }).network.nodes;
       } catch (error) {
@@ -3830,8 +3872,8 @@ describe('a prompt the stage node ceiling leaves nothing for', () => {
         const { a, b } = node[entityAttributesProperty];
         complain(
           failures,
-          a !== b,
-          () => `seed ${seed}: a and b are both ${JSON.stringify(a)}`,
+          a === undefined && typeof b === 'number' && b >= 0 && b <= 1,
+          () => `seed ${seed}: a ${JSON.stringify(a)}, b ${JSON.stringify(b)}`,
         );
       }
     }
@@ -3849,14 +3891,12 @@ describe('a prompt the stage node ceiling leaves nothing for', () => {
       generateNetwork({
         ...ENGLISH_FORMS,
         seed: 3,
-        codebook: differentFromPair,
+        codebook: comparatorPair,
         stages: [pinningSecondPrompt(1, 2)],
       });
 
     expect(build).toThrow(SyntheticDataConstraintError);
-    expect(build).toThrow(
-      'a prompt fixes these attributes to true and true, which differentFrom cannot hold',
-    );
+    expect(build).toThrow('a prompt fixes "A" to true');
   });
 
   it('refuses regardless of seed where the prompt can be reached', () => {
@@ -3865,7 +3905,7 @@ describe('a prompt the stage node ceiling leaves nothing for', () => {
         generateNetwork({
           ...ENGLISH_FORMS,
           seed,
-          codebook: differentFromPair,
+          codebook: comparatorPair,
           stages: [pinningSecondPrompt(1, 2)],
         }),
       ).toThrow(SyntheticDataConstraintError);
@@ -4197,7 +4237,10 @@ describe('a variable a roster row and a prompt both settle', () => {
         ...ENGLISH_FORMS,
         seed,
         codebook: uniqueFlag,
-        stages: [stageOf('stage-roster', 'NameGeneratorRoster', false)],
+        stages: [
+          stageOf('stage-roster', 'NameGeneratorRoster', false),
+          askingNobody(uniqueFlag),
+        ],
         externalData: {
           'stage-roster': rowsOf([{ flag: true, name: 'Rowan' }], 'roster'),
         },
@@ -4229,6 +4272,7 @@ describe('a variable a roster row and a prompt both settle', () => {
         stages: [
           stageOf('stage-roster', 'NameGeneratorRoster'),
           stageOf('stage-panel', 'NameGenerator', false),
+          askingNobody(uniqueFlag),
         ],
         externalData: {
           'stage-roster': rowsOf([{ flag: true, name: 'Ann' }], 'roster'),
@@ -4265,6 +4309,7 @@ describe('a variable a roster row and a prompt both settle', () => {
         stages: [
           stageOf('stage-first', 'NameGeneratorRoster'),
           stageOf('stage-second', 'NameGeneratorRoster', true),
+          askingNobody(uniqueFlag),
         ],
         externalData: {
           'stage-first': rowsOf([{ flag: true, name: 'Ann' }], 'first'),
@@ -4341,7 +4386,7 @@ describe('two roster rows a caller gave one primary key', () => {
       ...ENGLISH_FORMS,
       seed,
       codebook: aged,
-      stages: [rosterStage],
+      stages: [rosterStage, askingNobody(aged)],
       externalData: { 'stage-roster': rowsAged(ages) },
     });
 
@@ -4393,7 +4438,7 @@ describe('two roster rows a caller gave one primary key', () => {
         ...ENGLISH_FORMS,
         seed,
         codebook: aged,
-        stages: [rosterStage],
+        stages: [rosterStage, askingNobody(aged)],
         externalData: { 'stage-roster': rowsAged([30, 40]) },
       });
 

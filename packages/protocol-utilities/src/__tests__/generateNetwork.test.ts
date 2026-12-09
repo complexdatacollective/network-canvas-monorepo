@@ -274,7 +274,7 @@ function makeSkipRoutingCodebook(): Codebook {
           blocked: {
             name: 'Blocked',
             type: 'text',
-            validation: { minLength: 10, maxLength: 5 },
+            validation: { required: true, minLength: 10, maxLength: 5 },
           },
         },
       },

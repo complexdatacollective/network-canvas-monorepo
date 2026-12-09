@@ -12,13 +12,13 @@ import {
   type DyadCensusMetadataItem,
   entityAttributesProperty,
   entityPrimaryKeyProperty,
+  type NcEdge,
   type NcNode,
   type VariableValue,
 } from '@codaco/shared-consts';
 
 import { drawAnswers } from './attributes.ts';
 import type { EntityScopeRef } from './constraints/generateEntityAttributes.ts';
-import { withRuleTiedVariables } from './constraints/stageWrites.ts';
 import { valueKey } from './constraints/uniqueRegistry.ts';
 import type {
   GenerationContext,
@@ -138,7 +138,6 @@ export function handleSociogram(
   if (subjectType === undefined) return;
 
   const subjectNodes = getStageFilteredNodes(ctx, draft, stage, subjectType);
-  const nodeTypeDef = ctx.codebook.node?.[subjectType];
   const scope: EntityScopeRef = { entity: 'node', type: subjectType };
 
   for (const prompt of stage.prompts) {
@@ -178,50 +177,25 @@ export function handleSociogram(
     // Tapping a node toggles the prompt's highlight variable, so the synthetic
     // walk must settle it here now that node creation no longer fills unrelated
     // variables. Gate it exactly as the interface does: highlighting is the
-    // alternative to edge creation and only runs when explicitly enabled.
+    // alternative to edge creation and only runs when explicitly enabled. No
+    // form shows the highlight, so the interview checks none of its rules,
+    // and any person may be highlighted (`StageWrite`).
     const highlightVariable =
       prompt.highlight?.allowHighlighting === true && !createEdge
         ? prompt.highlight.variable
         : undefined;
     if (highlightVariable) {
-      const connected = withRuleTiedVariables(
-        nodeTypeDef?.variables,
-        new Set([highlightVariable]),
-      );
-      const highlightRules = ctx.entityConstraints.node
-        .get(subjectType)
-        ?.get(highlightVariable)?.constraints;
-      const requiresConstraintDraw =
-        connected.size > 1 || highlightRules?.unique === true;
-
-      for (let nodeIndex = 0; nodeIndex < subjectNodes.length; nodeIndex++) {
-        const node = subjectNodes[nodeIndex]!;
-        if (!requiresConstraintDraw) {
-          node[entityAttributesProperty][highlightVariable] =
-            ctx.valueGen.randomFloat(0, 1) <
-            ctx.config.sociogramHighlightProbability;
-          continue;
-        }
-
-        // A highlight is a write onto an existing node. When its variable is
-        // tied to another value, or is unique across nodes, it is drawn
-        // against the values that the node holds, so both the finished
-        // attributes and the unique registry continue to describe the same
-        // valid assignment. The stage writes no other variable: one that a
-        // rule ties to the highlight and the node does not hold is absent,
-        // and its rules do not apply (`presentConstraints`). Where no value
-        // meets its rules, the highlight is left blank, and a value that the
-        // node held for it is removed with its claim.
-        const attributes = node[entityAttributesProperty];
-        const blank = drawAnswers(
+      const uniqueSlot = uniqueSlotFor(ctx, scope, highlightVariable);
+      for (const node of subjectNodes) {
+        assignGivenValue(
           ctx,
+          node,
           scope,
-          nodeIndex,
-          node[entityPrimaryKeyProperty],
-          attributes,
-          { existing: attributes, only: new Set([highlightVariable]) },
+          highlightVariable,
+          ctx.valueGen.randomFloat(0, 1) <
+            ctx.config.sociogramHighlightProbability,
+          uniqueSlot,
         );
-        for (const variable of blank) delete attributes[variable];
       }
     }
   }
@@ -326,27 +300,34 @@ export function handleTieStrengthCensus(
       draft.edges,
     );
 
-    if (edgeVariable) {
+    const edgeDefinition = edgeVariable
+      ? ctx.codebook.edge?.[createEdgeType]?.variables?.[edgeVariable]
+      : undefined;
+    const edgeOptions =
+      edgeDefinition !== undefined && 'options' in edgeDefinition
+        ? (edgeDefinition.options ?? []).map((option) => option.value)
+        : [];
+    if (edgeVariable && edgeOptions.length > 0) {
       // Over the reused edges as well as the new ones: an ordinal answer on a
       // pair that already has an edge dispatches `updateEdge` with just
       // `{ [edgeVariable]: value }`, and the reducer merges it into whatever
-      // the edge already held. Regeneration goes through the draw machinery,
-      // whose claim replaces the edge's claim on the value it held. Where no
-      // value meets its rules, the answer is left blank, and a value that the
-      // edge held for it is removed with its claim.
-      const answered = [...created, ...reused];
-      for (let edgeIdx = 0; edgeIdx < answered.length; edgeIdx++) {
-        const { edge } = answered[edgeIdx]!;
-        const attrs = edge[entityAttributesProperty];
-        const blank = drawAnswers(
+      // the edge already held. The participant picks one of the options
+      // without a form, so the interview checks none of the variable's rules
+      // (`StageWrite`).
+      const edgeScope: EntityScopeRef = {
+        entity: 'edge',
+        type: createEdgeType,
+      };
+      const uniqueSlot = uniqueSlotFor(ctx, edgeScope, edgeVariable);
+      for (const { edge } of [...created, ...reused]) {
+        assignGivenValue(
           ctx,
-          { entity: 'edge', type: createEdgeType },
-          edgeIdx,
-          edge[entityPrimaryKeyProperty],
-          attrs,
-          { existing: attrs, only: new Set([edgeVariable]) },
+          edge,
+          edgeScope,
+          edgeVariable,
+          edgeOptions[ctx.valueGen.randomInt(0, edgeOptions.length - 1)]!,
+          uniqueSlot,
         );
-        for (const variable of blank) delete attrs[variable];
       }
     }
 
@@ -368,37 +349,39 @@ export function handleTieStrengthCensus(
 }
 
 /**
- * Writes the value a binning stage's interaction decides onto a node, and
- * squares the `unique` registry with it.
+ * Writes a value that a stage gives without a form onto a node or an edge,
+ * and squares the `unique` registry with it: the bin that a binning stage
+ * places a person in, a Sociogram's highlight, and a Tie Strength Census
+ * answer.
  *
- * The value is not claimed. Neither binning interface renders a form field for
- * its prompt variable — OrdinalBin renders no `Field` at all, CategoricalBin one
- * only for a prompt's `otherVariable` — so the interview never validates it, and
- * two nodes sharing a bin is an arrangement the interface offers rather than a
- * duplicate to be prevented (49142e017).
+ * The value is not claimed. None of these interfaces renders a form field for
+ * the variable — OrdinalBin renders no `Field` at all, CategoricalBin one only
+ * for a prompt's `otherVariable` — so the interview never validates it, and
+ * two people sharing a bin is an arrangement the interface offers rather than
+ * a duplicate to be prevented (49142e017).
  *
- * What the write does do is overwrite the value the node held, so the node's
- * claim on it is given back: no node holds it any more, and leaving it claimed
- * drains a space feasibility sized against the entity count. A bin landing on
- * the value the node already carried displaces nothing, and the claim still
- * describes what the node holds. The claim is the node's own, so giving it back
- * never frees a value that another node holds.
+ * What the write does do is overwrite the value the entity held, so the
+ * entity's claim on it is given back: no entity holds it any more, and leaving
+ * it claimed drains a space feasibility sized against the entity count. A
+ * value the entity already held displaces nothing, and the claim still
+ * describes what the entity holds. The claim is the entity's own, so giving it
+ * back never frees a value that another entity holds.
  */
-function assignBinValue(
+function assignGivenValue(
   ctx: GenerationContext,
-  node: NcNode,
+  entity: NcNode | NcEdge,
   scope: EntityScopeRef,
   variableId: string,
   value: VariableValue,
   uniqueSlot: UniqueSlot | undefined,
 ): void {
-  const attrs = node[entityAttributesProperty];
+  const attrs = entity[entityAttributesProperty];
   const previous = attrs[variableId];
   attrs[variableId] = value;
 
   if (uniqueSlot === undefined) return;
   if (previous !== undefined && valueKey(value) === valueKey(previous)) return;
-  release(ctx, scope, uniqueSlot, node[entityPrimaryKeyProperty]);
+  release(ctx, scope, uniqueSlot, entity[entityPrimaryKeyProperty]);
 }
 
 export function handleOrdinalBin(
@@ -424,7 +407,7 @@ export function handleOrdinalBin(
 
     for (const node of subjectNodes) {
       const optionIndex = ctx.valueGen.randomInt(0, variableOptions.length - 1);
-      assignBinValue(
+      assignGivenValue(
         ctx,
         node,
         scope,
@@ -472,7 +455,7 @@ export function handleCategoricalBin(
           variableOptions[(startIdx + c) % variableOptions.length]!.value,
         );
       }
-      assignBinValue(ctx, node, scope, prompt.variable, picked, uniqueSlot);
+      assignGivenValue(ctx, node, scope, prompt.variable, picked, uniqueSlot);
     }
   }
 }

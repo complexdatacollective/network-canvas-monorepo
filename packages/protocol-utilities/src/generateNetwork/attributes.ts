@@ -94,7 +94,8 @@ function checkedConstraintsFor(
  * both, or a rule whose target sits outside the subset has nothing to resolve
  * against. A partial regeneration applies only the rules between the values
  * that are present, as `generateEntityAttributes` says, with `checked` and
- * `answers` saying which of `existing` a form checks and can change.
+ * `answers` saying which of `existing` a form checks and can change, and
+ * `unseen` which of them it cannot read.
  * `owner` is the id of the entity, whose claims in the `unique` slots the
  * draw replaces.
  */
@@ -107,6 +108,7 @@ export function generateAttributesForEntity(
     existing?: Readonly<Record<string, VariableValue>>;
     only?: Set<string>;
     checked?: ReadonlySet<string>;
+    unseen?: ReadonlySet<string>;
     answers?: ReadonlySet<string>;
   },
 ): Record<string, VariableValue> {
@@ -131,6 +133,7 @@ export function drawAnswers(
     existing: Readonly<Record<string, VariableValue>>;
     only: Set<string>;
     checked?: ReadonlySet<string>;
+    unseen?: ReadonlySet<string>;
     answers?: ReadonlySet<string>;
   },
 ): ReadonlySet<string> {
@@ -260,9 +263,9 @@ export function rosterRowIsDrawable(
  * the entity count would then run out. A reservation only redirects a draw that
  * has somewhere else to go.
  *
- * `fixedByType` is the same tally feasibility counts against the node ceiling,
- * so a value it found could never land — every row of a roster stage already
- * supplying the variable — is absent here too and reserves nothing.
+ * A value that could never land — every row of a roster stage already
+ * supplying the variable — is absent from `fixedByType` and reserves nothing
+ * (`countPromptFixedValues`).
  */
 export function reservePromptFixedValues(
   ctx: GenerationContext,

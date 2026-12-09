@@ -121,6 +121,11 @@ const SPREAD = testId('spread');
 /** May only be 5, and must be at least Spread. */
 const CAPPED = testId('capped');
 
+/** Must be the same as K. */
+const SAME_AS_K = testId('same-as-k');
+/** Must be different from K. */
+const DIFFERENT_FROM_K = testId('different-from-k');
+
 /** The same variables on edges, which need ids of their own. */
 const EDGE_A = testId('edge-a');
 const EDGE_B = testId('edge-b');
@@ -141,7 +146,7 @@ const variables = {
     name: 'a',
     type: 'number',
     component: 'Number',
-    validation: { unique: true, minValue: 1, maxValue: 1 },
+    validation: { required: true, unique: true, minValue: 1, maxValue: 1 },
   },
   [B]: {
     name: 'b',
@@ -333,9 +338,27 @@ const variables = {
     name: 'sole',
     type: 'number',
     component: 'Number',
-    validation: { unique: true, minValue: 1, maxValue: 1, sameAs: SOLE_TWIN },
+    validation: {
+      required: true,
+      unique: true,
+      minValue: 1,
+      maxValue: 1,
+      sameAs: SOLE_TWIN,
+    },
   },
   [SOLE_TWIN]: { name: 'sole_twin', type: 'number', component: 'Number' },
+  [SAME_AS_K]: {
+    name: 'same_as_k',
+    type: 'boolean',
+    component: 'Boolean',
+    validation: { sameAs: K },
+  },
+  [DIFFERENT_FROM_K]: {
+    name: 'different_from_k',
+    type: 'boolean',
+    component: 'Boolean',
+    validation: { differentFrom: K },
+  },
   [SPREAD]: {
     name: 'spread',
     type: 'number',
@@ -468,7 +491,7 @@ const nameGenerator = (
   content: ContentNodes,
   asked: string[],
   people: number,
-  given?: Record<string, boolean>,
+  given?: Record<string, boolean | number>,
   id = 'name-generator',
 ): Stage =>
   ({
@@ -1464,10 +1487,11 @@ describe('an answer that a form shows and has not drawn yet', () => {
 });
 
 describe('a value that a prompt gives, held equal to a unique answer', () => {
-  it('is refused when a logic block may ask that answer', () => {
-    // The prompt gives Given = false to two people, and Given must be the
-    // same as Only one, which is unique. The block shows Only one, so the
-    // two people would hold one value.
+  it('is not held to the rule that it declares, which no form checks', () => {
+    // The prompt gives Given = false to two people, and Given declares that
+    // it must be the same as Only one, which is unique. No form asks Given,
+    // so the interview never checks its rule: the block shows Only one, and
+    // the two people answer it true and false.
     const stages = [
       nameGenerator(
         [field(NAME), whenMissing('node', NEVER, [field(ONLY_ONE)])],
@@ -1476,15 +1500,116 @@ describe('a value that a prompt gives, held equal to a unique answer', () => {
         { [GIVEN]: false },
       ),
     ];
-    expectValid(stages);
-    expect(() =>
+    const nodes = generated(stages, nodesOf, 2);
+    for (let start = 0; start < nodes.length; start += 2) {
+      const people = nodes.slice(start, start + 2);
+      for (const person of people) expect(person[GIVEN]).toBe(false);
+      expect(sortedValues(people.map((person) => person[ONLY_ONE]))).toEqual([
+        'false',
+        'true',
+      ]);
+    }
+  });
+});
+
+/** Generates with every seed, and returns the error of each seed that is refused. */
+const refusals = (stages: Stage[], people: number) => {
+  expectValid(stages);
+  return SEEDS.flatMap((seed) => {
+    try {
       generateNetwork({
         ...ENGLISH_FORMS,
         codebook,
         stages,
-        seed: 1,
-        config: { nodeCount: { min: 2, max: 2 } },
+        seed,
+        config: {
+          censusEdgeProbability: { min: 1, max: 1 },
+          nodeCount: { min: people, max: people },
+        },
+      });
+      return [];
+    } catch (error) {
+      if (!(error instanceof SyntheticDataConstraintError)) throw error;
+      return [error];
+    }
+  });
+};
+
+describe('values that no form asks', () => {
+  it('lend their own rules to nothing when a form asks the answer that they name', () => {
+    // A prompt gives both values true. One must be the same as K and the
+    // other different from K, so no answer to K meets both rules, but no
+    // form asks either value: the interview never checks their rules, and
+    // the form asks K freely.
+    const stages = [
+      nameGenerator([field(NAME), field(K)], [NAME, K], 2, {
+        [SAME_AS_K]: true,
+        [DIFFERENT_FROM_K]: true,
       }),
-    ).toThrow(SyntheticDataConstraintError);
+    ];
+    const nodes = generated(stages, nodesOf, 2);
+    for (const node of nodes) {
+      expect(node[SAME_AS_K]).toBe(true);
+      expect(node[DIFFERENT_FROM_K]).toBe(true);
+      expect(typeof node[K]).toBe('boolean');
+    }
+    expect(new Set(nodes.map((node) => node[K]))).toEqual(
+      new Set([true, false]),
+    );
+  });
+
+  it('may repeat a value of a unique variable', () => {
+    // A prompt gives Only one = true to three people. Only one is unique,
+    // but no form asks it, so the interview never checks that rule.
+    const stages = [
+      nameGenerator([field(NAME)], [NAME], 3, { [ONLY_ONE]: true }),
+    ];
+    const nodes = generated(stages, nodesOf, 3);
+    expect(nodes).toHaveLength(3 * SEEDS.length);
+    for (const node of nodes) expect(node[ONLY_ONE]).toBe(true);
+  });
+
+  it('may repeat a value of a unique edge variable', () => {
+    // Every pair of three people is joined. A is unique and may only be 1,
+    // but no form asks it on an edge, so three edges are not refused, and
+    // its own rules apply to no value that the edges are given.
+    const stages = [nameGenerator([field(NAME)], [NAME], 3), dyadCensus];
+    const edges = generated(stages, edgesOf, 3);
+    expect(edges).toHaveLength(3 * SEEDS.length);
+  });
+});
+
+describe('a field inside a logic block', () => {
+  it('is asked of everyone when the block reads only a value that no stage asks', () => {
+    // A is unique and may only be 1. The block shows it while Never has no
+    // answer, and no stage asks Never, so every person is asked A: two
+    // people cannot both answer it.
+    const stages = [
+      nameGenerator(
+        [field(NAME), whenMissing('node', NEVER, [field(A)])],
+        [NAME, A],
+        2,
+      ),
+    ];
+    const refused = refusals(stages, 2);
+    expect(refused).toHaveLength(SEEDS.length);
+    for (const error of refused) {
+      expect(
+        error.conflicts.map(({ variableIds }) => variableIds),
+      ).toContainEqual([A]);
+    }
+  });
+
+  it('is not refused when the block reads an answer that the form asks', () => {
+    // The same field, shown only once K is true: a participant can answer K
+    // false for one of the two people, so the protocol can be completed.
+    const stages = [
+      nameGenerator(
+        [field(NAME), field(K), whenTrue('node', K, [field(A)])],
+        [NAME, K, A],
+        2,
+      ),
+    ];
+    expect(refusals(stages, 2)).toEqual([]);
   });
 });

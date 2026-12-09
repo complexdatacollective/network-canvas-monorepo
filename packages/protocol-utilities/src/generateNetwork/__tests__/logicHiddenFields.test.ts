@@ -148,7 +148,12 @@ const codebook = (
           [EDGE_NUMBER]: {
             name: 'edge_number',
             type: 'number',
-            validation: { unique: true, minValue: 1, maxValue: 1 },
+            validation: {
+              required: true,
+              unique: true,
+              minValue: 1,
+              maxValue: 1,
+            },
           },
           [EDGE_CLOSE]: { name: 'edge_close', type: 'boolean' },
           // No form asks it, so every edge is given it when it is created.
@@ -622,7 +627,9 @@ describe('an edge variable that a form asks inside a logic block, and another st
     });
   });
 
-  it('is counted when a Tie Strength Census answers it', () => {
+  it('is not counted when only a Tie Strength Census answers it', () => {
+    // The census gives its answer without a form, so the interview never
+    // checks its `unique` rule, and the hidden field is never shown.
     const tieStrengthCensus = {
       id: testId('tie-strength-census'),
       label: en('How close are they?'),
@@ -637,16 +644,15 @@ describe('an edge variable that a form asks inside a logic block, and another st
         },
       ],
     } as unknown as Stage;
-    expect(
-      attempt(threeEdges(hidesEdgeNumber, tieStrengthCensus), codebook(1), 1),
-    ).toMatchObject({
-      conflicts: [
-        {
-          reasonCode: 'insufficientUniqueValues',
-          variableNames: ['edge_number'],
-        },
-      ],
-    });
+    for (const seed of SEEDS) {
+      // A refusal throws, and fails the test.
+      const network = run(
+        threeEdges(hidesEdgeNumber, tieStrengthCensus),
+        codebook(1),
+        seed,
+      );
+      expect(network.edges).toHaveLength(3);
+    }
   });
 
   it('is counted when a Network Composer edge form asks it', () => {

@@ -2555,8 +2555,9 @@ describe('generateEntityAttributes', () => {
  *
  * The codebook below is the smallest shape that reaches it: `age` declares no
  * bounds at all, so neither it nor `retired` can be enumerated, while `retired`
- * is required both to stay at or under 0 and to exceed `age`. A row fixing
- * `age` to 1 leaves `retired` a floor of 2 and a ceiling of 0.
+ * must both stay at or under 0 and exceed `age`. A row fixing `age` to 1
+ * leaves `retired` a floor of 2 and a ceiling of 0. A form after the roster
+ * asks `retired`, which is required, and `tag`, so their rules are checked.
  */
 describe('a fixed value the greedy draw can only complete by breaking a rule', () => {
   type Codebook = Parameters<typeof generateNetwork>[0]['codebook'];
@@ -2567,11 +2568,25 @@ describe('a fixed value the greedy draw can only complete by breaking a rule', (
       name: 'Retired',
       type: 'number',
       validation: {
+        required: true,
         maxValue: 0,
         greaterThanVariable: asEntityAttributeReference('age'),
       },
     },
   };
+
+  const asksLater = {
+    id: 'stage-asks-later',
+    type: 'AlterForm',
+    label: 'About each person',
+    subject: { entity: 'node', type: 'person' },
+    form: {
+      fields: [
+        { id: 'field-retired', variable: 'retired', prompt: 'Retired' },
+        { id: 'field-tag', variable: 'tag', prompt: 'Tag' },
+      ],
+    },
+  } as unknown as Stage;
 
   function personCodebook(variables: Record<string, unknown>): Codebook {
     return {
@@ -2614,7 +2629,7 @@ describe('a fixed value the greedy draw can only complete by breaking a rule', (
       ...ENGLISH_FORMS,
       seed,
       codebook,
-      stages: [stage],
+      stages: [stage, asksLater],
       externalData: { 'stage-roster': pool },
     });
     return network.nodes.map((node) => node[entityAttributesProperty]);

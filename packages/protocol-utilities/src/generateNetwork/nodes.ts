@@ -25,6 +25,7 @@ import {
 } from './constraints/generateEntityAttributes.ts';
 import {
   declaresNodeCollection,
+  nodeValuesGivenAfterForm,
   nodeVariablesDrawnOnCreation,
 } from './constraints/stageWrites.ts';
 import type { EntityConstraints } from './constraints/types.ts';
@@ -95,47 +96,14 @@ function getPromptAdditionalAttributes(
 }
 
 /**
- * The nodes one value the draw never chose can be written onto, keyed by
- * variable id and then by the value's registry key. See
+ * The values that prompts' `additionalAttributes` can write onto nodes, keyed
+ * by variable id and then by the value's registry key. See
  * {@link countPromptFixedValues}.
  */
-type FixedValueTally = {
-  /** The fixed value itself, as written onto the node. */
-  value: VariableValue;
-  count: number;
-  /**
-   * The last stage that writes this value onto a node whatever the registry
-   * already holds, if any does.
-   *
-   * A stage that may fabricate writes its prompt's value onto every node it
-   * creates: where the row it would have drawn is passed over for holding a
-   * value the network already has, it builds a node of its own and writes the
-   * value there instead. Nothing stands between such a write and the finished
-   * network, so a roster row offered before that stage can hold the same value
-   * alongside it — see {@link countRosterCarriedValues}, which is what reads
-   * this.
-   *
-   * `undefined` where every stage fixing the value draws from rows and only
-   * from rows. Every node such a stage builds comes from a row the registry
-   * judged first, and it is the merged assignment that is judged — the prompt's
-   * value included — so the value reaches a node only where the network could
-   * still take it.
-   */
-  stampedAt?: number;
-};
-
-export type PromptFixedValues = Map<string, Map<string, FixedValueTally>>;
-
-/**
- * The values roster rows carry, keyed by variable id and then by the value's
- * registry key, each held against the first stage that can draw a row holding
- * it. See {@link countRosterCarriedValues}.
- *
- * The value itself is not kept. What reads this already holds it — a row is
- * only ever weighed against a value something else fixes, and that tally
- * carries the value it displays.
- */
-export type RosterCarriedValues = Map<string, Map<string, number>>;
+export type PromptFixedValues = Map<
+  string,
+  Map<string, Readonly<{ value: VariableValue }>>
+>;
 
 /** The name-generator variants, the only stages whose prompts fix a value. */
 type PromptedNodeStage = StageOfType<
@@ -180,30 +148,16 @@ function promptCanDraw(
 }
 
 /**
- * How many nodes of each type a prompt's `additionalAttributes` can write each
- * of its values onto, keyed by node type.
+ * The values that prompts' `additionalAttributes` can write onto nodes, keyed
+ * by node type, which the draw holds back from the stages that run before
+ * them (`reservePromptFixedValues`).
  *
- * A prompt writes its additional attributes onto every node it creates, so
- * unlike a drawn value this one cannot vary with the seed — which makes it
- * decidable before any drawing whether more nodes than a `unique` variable
- * allows are going to end up holding it. Counted at each stage's node ceiling,
- * for the same reason the rest of feasibility counts worst cases.
- *
- * Every fabricating prompt is counted against the capacity left after the
- * minimum its predecessors must spend. A stage allowed one node therefore
- * creates one node however many prompts fix the value, while a later prompt
- * cannot be credited with capacity already guaranteed to earlier prompts.
- * Where several prompts fix the same value their ceilings are maxed rather
- * than summed: they spend one shared stage capacity. Stages are summed against
- * each other, because a `unique` value is claimed once for the whole run.
- *
- * A roster stage is the one place a prompt's value can fail to land: the row's
- * own value for the variable wins there (see `createNodesForStage`), so only
- * the rows leaving it unset are counted.
- *
- * Where each value is written is recorded alongside how often — see
- * {@link FixedValueTally.stampedAt}, which is what decides whether a roster row
- * carrying the same value can be holding it at the same time.
+ * A prompt that the stage's node ceiling leaves nothing for writes its values
+ * onto no node: a fabricating stage spends at least its minimum on every
+ * prompt before it. A roster stage is the one place a prompt's value can fail
+ * to land: the row's own value for the variable wins there (see
+ * `createNodesForStage`), so a value is counted only where some row leaves the
+ * variable unset.
  */
 export function countPromptFixedValues(
   stages: Stage[],
@@ -212,7 +166,7 @@ export function countPromptFixedValues(
 ): Map<string, PromptFixedValues> {
   const byType = new Map<string, PromptFixedValues>();
 
-  for (const [stageIndex, stage] of stages.entries()) {
+  for (const stage of stages) {
     if (!isPromptedNodeStage(stage)) continue;
 
     const nodeType = getSubjectType(stage.subject, 'node');
@@ -229,7 +183,7 @@ export function countPromptFixedValues(
     const fabricates =
       stage.type !== 'NameGeneratorRoster' || pool === undefined;
 
-    const forStage: PromptFixedValues = new Map();
+    const forType: PromptFixedValues = byType.get(nodeType) ?? new Map();
 
     for (const [index, prompt] of stage.prompts.entries()) {
       const promptCeiling = fabricatedPromptNodeCeiling(index, bounds);
@@ -252,250 +206,11 @@ export function countPromptFixedValues(
         if (carriers === 0) continue;
 
         const forVariable =
-          forStage.get(variable) ?? new Map<string, FixedValueTally>();
-        // Keyed as the registry keys it, so this counts the same values the
-        // registry would judge equal.
-        const key = valueKey(value);
-        forVariable.set(key, {
-          value,
-          // The most this stage can spend, not the sum of what its prompts
-          // could each spend alone: they share the stage's capacity.
-          count: Math.max(forVariable.get(key)?.count ?? 0, carriers),
-          ...(fabricates ? { stampedAt: stageIndex } : {}),
-        });
-        forStage.set(variable, forVariable);
-      }
-    }
-
-    if (forStage.size === 0) continue;
-
-    const forType: PromptFixedValues = byType.get(nodeType) ?? new Map();
-    for (const [variable, values] of forStage) {
-      const running =
-        forType.get(variable) ?? new Map<string, FixedValueTally>();
-      for (const [key, { value, count, stampedAt }] of values) {
-        const carried = running.get(key);
-        // The last stage stamping the value, because a roster row offered
-        // before any of them can hold it alongside that stage's node.
-        const stamped =
-          stampedAt === undefined
-            ? carried?.stampedAt
-            : Math.max(carried?.stampedAt ?? stampedAt, stampedAt);
-        running.set(key, {
-          value,
-          count: (carried?.count ?? 0) + count,
-          ...(stamped === undefined ? {} : { stampedAt: stamped }),
-        });
-      }
-      forType.set(variable, running);
-    }
-    byType.set(nodeType, forType);
-  }
-
-  return byType;
-}
-
-/**
- * The variables a stage settles for itself whatever row it draws: the ones
- * every prompt that can draw fixes.
- *
- * A stage that may fabricate spreads its prompt's `additionalAttributes` over
- * the row's own values, so a variable that prompt fixes is one the row never
- * writes — `fixedValuesFor` settles that merge, and `rosterRowIsDrawable` is
- * asked about the merged assignment for the same reason. It takes every
- * reachable prompt to settle it, because a row drawn under a prompt that fixes
- * nothing keeps its own value; a prompt the ceiling leaves nothing for settles
- * nothing, since no row is ever drawn under it (see {@link promptCanDraw}).
- *
- * A roster stage settles none of them: the row's value wins the collision
- * there, so every value a drawn row carries is written onto its node.
- */
-function variablesEveryPromptFixes(
-  stage: PromptedNodeStage,
-  bounds: { minNodes: number; maxNodes: number },
-): ReadonlySet<string> {
-  if (stage.type === 'NameGeneratorRoster') return new Set();
-
-  let shared: Set<string> | undefined;
-
-  for (const [index, prompt] of stage.prompts.entries()) {
-    if (!promptCanDraw(index, bounds)) break;
-
-    const fixed = new Set<string>(
-      (prompt.additionalAttributes ?? []).map(({ variable }) => variable),
-    );
-    shared =
-      shared === undefined
-        ? fixed
-        : new Set([...shared].filter((variable) => fixed.has(variable)));
-    if (shared.size === 0) break;
-  }
-
-  return shared ?? new Set();
-}
-
-/** What judging one node type's rows takes: its rules, and the draw's own check. */
-type RowJudge = {
-  constraints: EntityConstraints;
-  canComplete: (fixed: Record<string, VariableValue>) => boolean;
-};
-
-/**
- * Whether any seed could build a node from a roster row — the half of
- * `createNodesForStage`'s pass-over the protocol settles, asked here of a row
- * the draw has not reached yet.
- *
- * The assignment judged is the one the node would be written with, merged in
- * whichever order the stage's interface settles a collision: a roster stage
- * lets the row's own value win, a name generator drawing a panel lets the
- * prompt's. Both readings are `fixedValuesFor`'s, and both halves of the
- * verdict are the primitives its `rulesAllow` composes — a rule the values
- * break between or within themselves, and a draw left no way to complete the
- * node around them. Neither consults the network, the registry or the seed, so
- * a row they reject is one no seed can draw.
- *
- * A row is drawable where ANY prompt admits it, because which prompt draws a
- * row is a seed's business. Prompts the stage's node ceiling leaves nothing for
- * are read alongside the rest: such a prompt can only keep a row that would
- * otherwise be excluded, which counts a carrier the run never builds, and that
- * is the safe direction.
- */
-function rowCanBeDrawn(
-  stage: PromptedNodeStage,
-  row: NcNode,
-  { constraints, canComplete }: RowJudge,
-): boolean {
-  const rowValues = row[entityAttributesProperty];
-  const additional = stage.prompts.map((prompt) =>
-    getPromptAdditionalAttributes(prompt.additionalAttributes),
-  );
-  // A stage with no prompt creates no node, so the row's own values are all
-  // there would be to judge it by.
-  const assignments = additional.length > 0 ? additional : [{}];
-
-  return assignments.some((fixed) => {
-    const merged: Record<string, VariableValue> =
-      stage.type === 'NameGeneratorRoster'
-        ? { ...fixed, ...rowValues }
-        : { ...rowValues, ...fixed };
-
-    return (
-      ruleBrokenByFixedValues(constraints, merged) === undefined &&
-      canComplete(merged)
-    );
-  });
-}
-
-/**
- * The values roster rows can carry into the network, keyed by node type, with
- * the first stage that can draw a row holding each of them.
- *
- * A row's values are the researcher's rather than the registry's, and the node
- * built from a row holds them: `createNodesForStage` generates around them
- * exactly as it generates around a prompt's `additionalAttributes`. So a value
- * a row carries and something else fixes has two writers and no draw between
- * either of them and the finished network — which is what makes it a question
- * for this pass rather than for the draw. What `rosterRowIsDrawable` settles at
- * the draw is only which node carries such a value: where the row is passed
- * over, a stage that may fabricate builds a node of its own and writes the
- * fixed value onto that instead, and the network holds the value twice.
- *
- * Read from every stage that draws rows rather than from the roster stages
- * alone, as `reserveExternalRosterValues` reads them: a name generator given a
- * panel draws its rows too, and their values reach the network the same way.
- *
- * The first stage offering each value is kept because the collision is one of
- * order: this says which values are on offer and from where, and
- * `analyseFeasibility` weighs each against {@link FixedValueTally.stampedAt}.
- * A row offered before the value is stamped can be drawn and claim it, leaving
- * the stamp to duplicate it; a row offered after meets a value the network
- * already holds and is passed over, which is the interview's own reading of a
- * roster as a pool of candidates rather than a list of people it must add.
- *
- * A row the rules leave dead carries nothing, and `nodeConstraints` is what
- * says so: a row whose merged values break a rule of their own, or leave the
- * draw no way to complete the node around them, is passed over on every seed,
- * so no node of the run ever holds them. That is the same static judgement
- * `createNodesForStage`'s own `rulesAllow` makes, from the same two primitives
- * over the same merged assignment, so the two cannot disagree about a row.
- * Without the lookup every row is counted, which over-refuses rather than
- * under-refuses.
- *
- * What stays loose is the order inside a stage. A row is kept where ANY of the
- * stage's prompts admits it, the prompts the node ceiling leaves nothing for
- * included: which prompt draws a row is a seed's business, and reading them
- * together can only keep a row some seed really reaches. So is the dynamic
- * direction, here as everywhere: a row the network's own values would turn away
- * when its stage runs is counted, because a different seed draws it before
- * whatever claimed the value. Both leave a value counted that some run does not
- * spend, which is the direction to err in for `unique` — the other one emits a
- * value two nodes hold, on every seed.
- *
- * One carrier per value however many rows carry it, and however many stages
- * offer them — a row's value is claimed in each `unique` slot of its group, so
- * the second row offering a value the network already holds is passed over —
- * but that is `analyseFeasibility`'s to apply, since the slots are a whole
- * equality group's rather than one variable's.
- */
-export function countRosterCarriedValues(
-  stages: Stage[],
-  config: GenerationConfig,
-  externalData: Record<string, NcNode[]> | undefined,
-  nodeConstraints?: (nodeType: string) => EntityConstraints | undefined,
-): Map<string, RosterCarriedValues> {
-  const byType = new Map<string, RosterCarriedValues>();
-  // `completionCheckFor` resolves a whole type's generation order and solves its
-  // tractable components, so a type's judge is built once rather than once per
-  // stage offering rows of it.
-  const judges = new Map<string, RowJudge | undefined>();
-  const judgeFor = (nodeType: string): RowJudge | undefined => {
-    if (nodeConstraints === undefined) return undefined;
-    if (judges.has(nodeType)) return judges.get(nodeType);
-
-    const constraints = nodeConstraints(nodeType);
-    const judge =
-      constraints === undefined
-        ? undefined
-        : { constraints, canComplete: completionCheckFor(constraints) };
-    judges.set(nodeType, judge);
-    return judge;
-  };
-
-  for (const [stageIndex, stage] of stages.entries()) {
-    if (!isPromptedNodeStage(stage)) continue;
-
-    const rows = externalData?.[stage.id];
-    if (rows === undefined || rows.length === 0) continue;
-
-    const nodeType = getSubjectType(stage.subject, 'node');
-    if (nodeType === undefined) continue;
-
-    const bounds = getNodeCountBounds(stage, config);
-    // A stage that can build no node draws no row, so its rows carry nothing.
-    if (bounds.maxNodes <= 0) continue;
-
-    const settled = variablesEveryPromptFixes(stage, bounds);
-    const judge = judgeFor(nodeType);
-    const forType: RosterCarriedValues = byType.get(nodeType) ?? new Map();
-
-    for (const row of rows) {
-      if (judge !== undefined && !rowCanBeDrawn(stage, row, judge)) continue;
-
-      for (const [variable, value] of Object.entries(
-        row[entityAttributesProperty],
-      )) {
-        if (value === undefined) continue;
-        if (settled.has(variable)) continue;
-
-        const forVariable = forType.get(variable) ?? new Map<string, number>();
-        // Keyed as the registry keys it, so the rows counted here are the ones
-        // the registry would judge equal — and so a row's value meets a
-        // prompt's under one key.
-        const key = valueKey(value);
-        forVariable.set(
-          key,
-          Math.min(forVariable.get(key) ?? stageIndex, stageIndex),
-        );
+          forType.get(variable) ??
+          new Map<string, Readonly<{ value: VariableValue }>>();
+        // Keyed as the registry keys it, so the same values are held back
+        // that the registry would judge equal.
+        forVariable.set(valueKey(value), { value });
         forType.set(variable, forVariable);
       }
     }
@@ -505,6 +220,13 @@ export function countRosterCarriedValues(
 
   return byType;
 }
+
+/** The values that one prompt gives every node it creates, and the prompt. */
+type PromptFixedAssignment = Readonly<{
+  stageIndex: number;
+  promptIndex: number;
+  values: Record<string, VariableValue>;
+}>;
 
 /**
  * The values one prompt's `additionalAttributes` write onto every node it
@@ -531,10 +253,10 @@ export function collectPromptFixedAssignments(
   stages: Stage[],
   config: GenerationConfig,
   externalData: Record<string, NcNode[]> | undefined,
-): Map<string, Record<string, VariableValue>[]> {
-  const byType = new Map<string, Record<string, VariableValue>[]>();
+): Map<string, PromptFixedAssignment[]> {
+  const byType = new Map<string, PromptFixedAssignment[]>();
 
-  for (const stage of stages) {
+  for (const [stageIndex, stage] of stages.entries()) {
     if (!isPromptedNodeStage(stage)) continue;
     if (
       stage.type === 'NameGeneratorRoster' &&
@@ -558,7 +280,7 @@ export function collectPromptFixedAssignments(
       for (const { variable, value } of additional) values[variable] = value;
 
       const forType = byType.get(nodeType) ?? [];
-      forType.push(values);
+      forType.push({ stageIndex, promptIndex: index, values });
       byType.set(nodeType, forType);
     }
   }
@@ -772,6 +494,9 @@ export function createNodesForStage(
     : new Set(variableIds);
   const constraints: EntityConstraints =
     ctx.entityConstraints.node.get(nodeType) ?? new Map();
+  // The values that the prompt gives the person once the form is submitted,
+  // which the form's rules do not compare with.
+  const unseen = nodeValuesGivenAfterForm(stage, prompt);
 
   /** Every value the node is given rather than drawn, settled before the draw. */
   const fixedValuesFor = (
@@ -899,7 +624,11 @@ export function createNodesForStage(
     // before anything is drawn, so the rest of the node is generated around the
     // values it actually ends up holding. Generating first and overwriting
     // after would leave a `sameAs`, `differentFrom` or comparator spanning a
-    // fixed and a drawn variable broken on the finished node.
+    // fixed and a drawn variable broken on the finished node. No form shows
+    // those values, so their own rules are not checked (`StageWrite`): the
+    // draw names no value as `checked`, and only the rules of the variables
+    // that it draws compare against them, except where the form cannot read
+    // them (`unseen`).
     const hasFixed = Object.keys(fixed).length > 0;
     const generated = generateAttributesForEntity(
       ctx,
@@ -911,6 +640,7 @@ export function createNodesForStage(
         only: new Set(
           variableIds.filter((id) => stageWrites.has(id) && !(id in fixed)),
         ),
+        unseen,
       },
     );
 
@@ -932,9 +662,12 @@ export function createNodesForStage(
         return drawAnswers(ctx, scope, nodeIndex, primaryKey, attrs, {
           existing: answers,
           only,
-          // The person is given the values that the node was given with the
-          // form's answers, as when it was created, so their rules apply.
-          checked: new Set([...shown, ...Object.keys(definedFixed)]),
+          // The form checks the rules of the fields that it shows. The values
+          // that the node was given without a form are present, and the
+          // rules of the fields compare against them, but their own rules are
+          // never checked (`StageWrite`).
+          checked: shown,
+          unseen,
           answers: new Set([...shown].filter((id) => !(id in fixed))),
         });
       },

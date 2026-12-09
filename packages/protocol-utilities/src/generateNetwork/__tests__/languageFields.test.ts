@@ -72,7 +72,7 @@ const codebook = {
       [EGO_AGE]: {
         name: 'ego_age',
         type: 'number',
-        validation: { unique: true },
+        validation: { required: true, unique: true },
       },
     },
   },
@@ -85,7 +85,12 @@ const codebook = {
         [AGE]: {
           name: 'age',
           type: 'number',
-          validation: { unique: true, minValue: 1, maxValue: 1 },
+          validation: {
+            required: true,
+            unique: true,
+            minValue: 1,
+            maxValue: 1,
+          },
         },
       },
     },

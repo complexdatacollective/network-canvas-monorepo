@@ -2123,7 +2123,14 @@ export class SyntheticInterview {
               { entity: 'node', type: nodeEntry.type },
               index,
               nodeEntry.uid,
-              { existing: explicit, only },
+              {
+                existing: explicit,
+                only,
+                // The builder answers every variable as one participant
+                // would, so the caller's own values are answers whose rules
+                // apply with the drawn ones.
+                checked: new Set(Object.keys(explicit)),
+              },
             );
 
         if (drawn) {
@@ -2190,7 +2197,14 @@ export class SyntheticInterview {
               { entity: 'edge', type: edgeEntry.type },
               index,
               edgeEntry.uid,
-              { existing: explicit, only },
+              {
+                existing: explicit,
+                only,
+                // The builder answers every variable as one participant
+                // would, so the caller's own values are answers whose rules
+                // apply with the drawn ones.
+                checked: new Set(Object.keys(explicit)),
+              },
             );
 
         if (drawn) {
@@ -2315,9 +2329,9 @@ export class SyntheticInterview {
    * not have: nodes here are the ones the caller asked for, not ones a stage
    * fabricated.
    *
-   * A rule the interview would not actually apply — a binning stage's prompt
-   * variable, which `generateNetwork` drops via `collectBinOnlyVariables` — is
-   * kept rather than dropped. Reading it needs the stage list typed as `Stage`,
+   * A rule the interview would not actually apply — the rule of a variable
+   * that no form asks, which `generateNetwork` drops via
+   * `variablesNoFormAsks` — is kept rather than dropped. Reading it needs the stage list typed as `Stage`,
    * which this builder's stage configs only satisfy at runtime, and honouring
    * a rule nothing enforces yields a value that is valid either way.
    */

@@ -106,7 +106,11 @@ describe('stage-linear node writes', () => {
     expect(observedSecondPrompt).toBe(true);
   });
 
-  it('preserves unique and sameAs rules when a Sociogram writes highlights', () => {
+  it('gives highlights without the rules of a variable that no form asks', () => {
+    // Highlighted is unique, and no form asks it, so the interview never
+    // checks that rule: every person may be highlighted. Highlight echo must
+    // be the same as Highlighted, but the form asks it before the Sociogram
+    // gives Highlighted, so there is nothing to compare it with.
     const codebook = {
       node: {
         person: {
@@ -166,31 +170,29 @@ describe('stage-linear node writes', () => {
       ],
     } as unknown as Stage;
 
-    const { network } = generateNetwork({
-      ...ENGLISH_FORMS,
-      codebook,
-      stages: [people, sociogram],
-      seed: 1,
-      config: { sociogramHighlightProbability: 1 },
-    });
-    const highlights = network.nodes.map(
-      (node) => node[entityAttributesProperty].highlighted,
-    );
+    const echoes = new Set<unknown>();
+    for (let seed = 1; seed <= 20; seed++) {
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages: [people, sociogram],
+        seed,
+        config: { sociogramHighlightProbability: 1 },
+      });
 
-    expect(new Set(highlights).size).toBe(2);
-    for (const node of network.nodes) {
-      expect(node[entityAttributesProperty].highlightEcho).toBe(
-        node[entityAttributesProperty].highlighted,
-      );
+      expect(network.nodes).toHaveLength(2);
+      for (const node of network.nodes) {
+        expect(node[entityAttributesProperty].highlighted).toBe(true);
+        echoes.add(node[entityAttributesProperty].highlightEcho);
+      }
     }
+    expect(echoes).toEqual(new Set([true, false]));
   });
 
-  it('removes a highlight that a Sociogram leaves blank', () => {
-    // Highlighted must be the same as Close, and its control offers only
-    // true. The person holds a highlight from an earlier stage, and Close is
-    // now false, so the Sociogram finds no value for Highlighted: the value
-    // that the person held is removed rather than kept against a Close that
-    // it no longer matches.
+  it('gives a highlight without comparing it with another answer', () => {
+    // Highlighted must be the same as Close, but the Sociogram asks it in no
+    // form, so the interview never checks that rule: each person is
+    // highlighted whatever their answer to Close.
     const variables: Variables = {
       close: { name: 'Close', type: 'boolean' },
       highlighted: {
@@ -204,7 +206,10 @@ describe('stage-linear node writes', () => {
     const ctx: GenerationContext = {
       codebook: { node: { person: { name: 'Person', variables } } },
       valueGen: new ValueGenerator(1, TODAY),
-      config: resolveGenerationConfig({ today: TODAY }),
+      config: resolveGenerationConfig({
+        today: TODAY,
+        sociogramHighlightProbability: 1,
+      }),
       usedRosterUids: new Set(),
       externalData: undefined,
       respectSkipLogicAndFiltering: false,
@@ -221,12 +226,12 @@ describe('stage-linear node writes', () => {
     const person = (id: string, close: boolean): NcNode => ({
       [entityPrimaryKeyProperty]: id,
       type: 'person',
-      [entityAttributesProperty]: { close, highlighted: true },
+      [entityAttributesProperty]: { close },
     });
     const draft: NetworkDraft = {
       egoUid: 'ego',
       egoAttributes: {},
-      nodes: [person('kept', true), person('removed', false)],
+      nodes: [person('close', true), person('not-close', false)],
       edges: [],
       stageMetadata: {},
     };
@@ -247,15 +252,15 @@ describe('stage-linear node writes', () => {
 
     expect(draft.nodes.map((node) => node[entityAttributesProperty])).toEqual([
       { close: true, highlighted: true },
-      { close: false },
+      { close: false, highlighted: true },
     ]);
   });
 
-  it('removes an edge value, and its unique claim, that a Tie Strength Census leaves blank', () => {
-    // Strength must differ from Level, and its only option is 1. The edge
-    // already holds Level 1 and Strength 1, so the census finds no value for
-    // Strength: the value that the edge held is removed, and the edge no
-    // longer takes 1 in Strength's unique slot.
+  it('gives a tie strength without the rules of a variable that no form asks', () => {
+    // Strength is unique and must differ from Level, and its only option is
+    // 1. The census asks it in no form, so the interview never checks those
+    // rules: the edge is given Strength 1 although its Level is 1 and another
+    // edge has already taken 1.
     const edgeVariables: Variables = {
       level: {
         name: 'Level',
@@ -303,7 +308,7 @@ describe('stage-linear node writes', () => {
       type: 'person',
       [entityAttributesProperty]: {},
     });
-    ctx.uniqueRegistry.claim('edge:knows', 'strength', 1, 'edge-ab');
+    ctx.uniqueRegistry.claim('edge:knows', 'strength', 1, 'edge-other');
     const draft: NetworkDraft = {
       egoUid: 'ego',
       egoAttributes: {},
@@ -314,7 +319,7 @@ describe('stage-linear node writes', () => {
           type: 'knows',
           from: 'a',
           to: 'b',
-          [entityAttributesProperty]: { level: 1, strength: 1 },
+          [entityAttributesProperty]: { level: 1 },
         },
       ],
       stageMetadata: {},
@@ -342,10 +347,7 @@ describe('stage-linear node writes', () => {
     );
 
     expect(draft.edges.map((edge) => edge[entityAttributesProperty])).toEqual([
-      { level: 1 },
+      { level: 1, strength: 1 },
     ]);
-    expect(
-      ctx.uniqueRegistry.isTaken('edge:knows', 'strength', 1, 'another-edge'),
-    ).toBe(false);
   });
 });

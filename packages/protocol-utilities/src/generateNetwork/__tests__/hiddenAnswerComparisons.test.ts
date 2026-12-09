@@ -331,11 +331,12 @@ describe('a rule never compares with an answer that the form hides', () => {
     }
   });
 
-  it('still compares with a prompt’s attribute that a name generator form hides', () => {
-    // The interview gives each person the prompt's attributes with the
-    // form's answers, whatever the form shows, so the person keeps Close
-    // and Not close must differ from it. Not close is asked in a block that
-    // is always shown, so the form draws it, not the person's creation.
+  it('never compares with a prompt’s attribute on a name generator form', () => {
+    // The interview gives each person the prompt's attributes only once the
+    // form is submitted, and the form compares only with its own answers. So
+    // the person keeps Close, and Not close may take either value, whatever
+    // the form shows. Not close is asked in a block that is always shown, so
+    // the form draws it, not the person's creation.
     const stages = [
       nameGenerator(
         [
@@ -346,9 +347,12 @@ describe('a rule never compares with an answer that the form hides', () => {
         3,
       ),
     ];
-    for (const node of generated(stages, nodesOf)) {
+    const nodes = generated(stages, nodesOf);
+    for (const node of nodes) {
       expect(node[CLOSE]).toBe(true);
-      expect(node[NOT_CLOSE]).toBe(false);
     }
+    expect(new Set(nodes.map((node) => node[NOT_CLOSE]))).toEqual(
+      new Set([true, false]),
+    );
   });
 });

@@ -781,9 +781,10 @@ export function completionCheckFor(
  * A draw narrowed by `only` applies only the rules between the variables that
  * are present: those it draws and those that `existing` gives a value
  * (`presentConstraints`). The rules that a value in `existing` declares
- * apply only when it is `checked` (every one of them, unless the caller says
+ * apply only when it is `checked` (none of them, unless the caller says
  * otherwise): a form checks the rules of the fields that it shows, and of no
- * other answer that the entity holds. An answer of `answers`, the answers
+ * other value that the entity holds, such as a value that a prompt or a roster
+ * row gives it. An answer of `answers`, the answers
  * that the form shows and the participant can change, that a rule ties to a
  * drawn variable is drawn again with it, as a participant changes the answers
  * that the rule compares, and is emitted. The variables that a later stage
@@ -824,6 +825,8 @@ type EntityDrawOptions = Readonly<{
   existing?: Readonly<Record<string, VariableValue>>;
   only?: Set<string>;
   checked?: ReadonlySet<string>;
+  /** The values of `existing` that the form cannot read (`presentConstraints`). */
+  unseen?: ReadonlySet<string>;
   answers?: ReadonlySet<string>;
   owner?: string;
 }>;
@@ -1095,6 +1098,14 @@ function withHeldNumbers(
 }
 
 /**
+ * The values that the entity holds whose rules a draw checks, unless the
+ * caller names them: none. The interview checks a variable's rules only when
+ * a form that shows it is submitted, so only the caller, which knows the
+ * form, can say which held values its fields show.
+ */
+const NO_CHECKED_VALUES: ReadonlySet<string> = new Set();
+
+/**
  * What a draw narrowed to `only` reads (`presentConstraints`), what it emits
  * and what it draws. It emits `only`, and every answer of `answers` that a
  * rule ties to one of them, through the answers it adds: a participant who
@@ -1122,7 +1133,8 @@ function presentDraw(
   const { constraints: entity, toCome } = presentConstraints(declared, {
     drawn: only,
     held,
-    checked: options?.checked ?? held,
+    checked: options?.checked ?? NO_CHECKED_VALUES,
+    ...(options?.unseen === undefined ? {} : { unseen: options.unseen }),
     ...(later === undefined ? {} : { later }),
   });
 

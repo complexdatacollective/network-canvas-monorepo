@@ -8,8 +8,12 @@ import {
   type ContentNodes,
   fieldBlockMarkdown,
   type LocalizationDeclaration,
+  chooseVersion,
+  type DynamicValueRole,
   type LocalizedString,
+  type LogicInputs,
   logicVersions,
+  parseDynamicValueName,
   resolveLocalizedString,
   type Stage,
 } from '@codaco/protocol-validation';
@@ -40,7 +44,9 @@ import type { AnswerClaims } from './uniqueClaims.ts';
  *
  * Feasibility checks before anything is drawn that every field that is
  * always shown can be answered (`askedFieldsOf`). A field inside a logic block
- * may never be shown, so it is not counted there. Whenever the draw finds no
+ * may never be shown, so it is not counted there, unless the block reads only
+ * a value that no stage asks or gives: that value is missing in every
+ * interview, so the block shows the same version in every interview. Whenever the draw finds no
  * value that meets every rule of an answer, given the answers that are
  * present, it leaves that answer blank (`drawGroup`), whether or not the field
  * is always shown; a text answer for which the generator finds no value that
@@ -136,19 +142,79 @@ export function readAskedForm(
 
 /** The variables of a form's fields, by whether logic decides if they are shown. */
 type AskedFields = Readonly<{
-  /** Fields outside every logic block, which are shown whatever the answers. */
+  /**
+   * Fields that are shown whatever the answers: those outside every logic
+   * block, and those inside blocks that read only values that are never
+   * present (`AlwaysMissing`).
+   */
   always: ReadonlySet<string>;
-  /** Fields inside a logic block, which are shown only when it shows them. */
+  /** Fields that a logic block shows only for some answers. */
   whenShown: ReadonlySet<string>;
 }>;
 
-/** The variables that `reading` asks, by whether logic decides if they are shown. */
-export function askedFieldsOf(reading: FormDocumentReading): AskedFields {
-  const outside = new Set(
-    reading.nodes.flatMap((node) =>
-      node.kind === 'field' ? [node.fieldId] : [],
-    ),
-  );
+/**
+ * Whether a value that logic reads is missing in every interview: an
+ * attribute of the entity that the form describes, or of the participant,
+ * that no stage of the protocol asks or gives. Logic reads a missing value
+ * the same way every time, so the block that reads it shows the same
+ * version in every interview.
+ */
+export type AlwaysMissing = (
+  role: DynamicValueRole,
+  variableId: string,
+) => boolean;
+
+const NOTHING_ALWAYS_MISSING: AlwaysMissing = () => false;
+
+/** Logic that reads only missing values, as `chooseVersion` reads it. */
+const MISSING_INPUTS: Omit<LogicInputs, 'locale'> = {
+  conditionMet: () => undefined,
+  valueOf: () => ({ missing: true }),
+};
+
+/**
+ * The version of a logic block that every interview shows, when the block
+ * reads a value that is always missing (`AlwaysMissing`); undefined when the
+ * version shown depends on the answers or on the network.
+ */
+function versionAlwaysShown(
+  node: Extract<ContentNodes[number], Readonly<{ kind: 'logic' }>>,
+  locale: string,
+  alwaysMissing: AlwaysMissing,
+): ContentNodes | undefined {
+  if (node.logic.kind === 'conditions') return undefined;
+  const read = parseDynamicValueName(node.logic.value);
+  if (read?.kind !== 'attribute') return undefined;
+  if (!alwaysMissing(read.role, read.variableId)) return undefined;
+  return chooseVersion(node.logic, { ...MISSING_INPUTS, locale });
+}
+
+/**
+ * The variables that `reading` asks, by whether logic decides if they are
+ * shown. A field inside a logic block that reads only values that are
+ * always missing (`alwaysMissing`) is shown, or hidden, in every interview,
+ * so one that is shown is asked as a field outside every block is.
+ */
+export function askedFieldsOf(
+  reading: FormDocumentReading,
+  alwaysMissing: AlwaysMissing = NOTHING_ALWAYS_MISSING,
+): AskedFields {
+  const outside = new Set<string>();
+  const visit = (nodes: ContentNodes, shownAlways: boolean) => {
+    for (const node of nodes) {
+      if (node.kind === 'field') {
+        if (shownAlways) outside.add(node.fieldId);
+      } else if (node.kind === 'logic') {
+        const shown = shownAlways
+          ? versionAlwaysShown(node, reading.locale, alwaysMissing)
+          : undefined;
+        for (const { content } of logicVersions(node.logic)) {
+          visit(content, content === shown);
+        }
+      }
+    }
+  };
+  visit(reading.nodes, true);
   const always = new Set<string>();
   const whenShown = new Set<string>();
   for (const [fieldId, variable] of reading.fieldVariables) {

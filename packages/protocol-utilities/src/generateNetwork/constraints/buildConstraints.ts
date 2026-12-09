@@ -467,7 +467,7 @@ function withoutValidation(entry: VariableEntry): VariableEntry {
  * value must satisfy.
  *
  * `unvalidated` names variables whose declared rules the interview never
- * applies — see `collectBinOnlyVariables`. They stay in the map, so the
+ * applies — see `variablesNoFormAsks`. They stay in the map, so the
  * generator still produces a value for each, but carry no rules: feasibility
  * then finds nothing to conflict over, and the draw cannot exhaust a value
  * space it was never meant to honour. Omitting the argument analyses every

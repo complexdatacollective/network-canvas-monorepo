@@ -160,9 +160,9 @@ function lastShellProps(): ShellProps {
   return props;
 }
 
-// A protocol whose validation rules cannot all be satisfied: minLength exceeds
-// maxLength, so no value exists and generateNetwork throws
-// SyntheticDataConstraintError.
+// A protocol whose validation rules cannot all be satisfied: the required
+// answer's minLength exceeds its maxLength, so no value exists and
+// generateNetwork throws SyntheticDataConstraintError.
 function makeUnsatisfiableProtocol() {
   return withTestCodebookIds({
     name: 'T',
@@ -193,7 +193,7 @@ function makeUnsatisfiableProtocol() {
             'var-code': {
               name: 'Code',
               type: 'text',
-              validation: { minLength: 24, maxLength: 10 },
+              validation: { required: true, minLength: 24, maxLength: 10 },
             },
           },
         },

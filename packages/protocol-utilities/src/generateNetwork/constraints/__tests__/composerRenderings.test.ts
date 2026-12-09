@@ -35,10 +35,10 @@ type ComposerField = {
 
 function codebookWith(options: {
   nodeParameters?: DatePickerParameters;
-  nodeValidation?: { unique?: boolean };
+  nodeValidation?: { required?: boolean; unique?: boolean };
   booleanComponent?: 'Boolean' | 'Toggle';
   booleanOptions?: { label: LocalizedString; value: boolean }[];
-  booleanValidation?: { unique?: boolean };
+  booleanValidation?: { required?: boolean; unique?: boolean };
 }): StructuralCodebook {
   return {
     node: {
@@ -306,7 +306,9 @@ describe('NetworkComposer field renderings', () => {
     const generate = () =>
       generateNetwork({
         ...ENGLISH_FORMS,
-        codebook: codebookWith({ nodeValidation: { unique: true } }),
+        codebook: codebookWith({
+          nodeValidation: { required: true, unique: true },
+        }),
         stages: [
           composerStage({
             nodeFields: [
@@ -665,7 +667,7 @@ describe('NetworkComposer field renderings', () => {
         ...ENGLISH_FORMS,
         codebook: codebookWith({
           booleanOptions: [{ label: { 'en-US': 'Yes' }, value: true }],
-          booleanValidation: { unique: true },
+          booleanValidation: { required: true, unique: true },
         }),
         stages: [
           composerStage({

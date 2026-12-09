@@ -18,8 +18,10 @@ import { ruleBrokenByFixedValues } from './brokenRules.ts';
 import { completionCheckFor } from './generateEntityAttributes.ts';
 import {
   declaresNodeCollection,
-  lastExistingWriterByType,
-  nodeVariablesDrawnOnCreation,
+  edgeAskersByType,
+  lastExistingAskerByType,
+  nodeVariablesAskedOnCreation,
+  protocolWrites,
 } from './stageWrites.ts';
 import type { EntityConstraints } from './types.ts';
 import { valueKey } from './uniqueRegistry.ts';
@@ -62,8 +64,9 @@ type NodeCreation = {
   count: number;
   stageIndex: number;
   /**
-   * Prompt-specific creation-time writes and their remaining capacities, or
-   * the conservative whole-type fallback.
+   * The variables that the stage asks on the nodes that each prompt creates
+   * (`nodeVariablesAskedOnCreation`) and their remaining capacities, or the
+   * conservative whole-type fallback.
    */
   writes:
     | readonly {
@@ -80,8 +83,10 @@ type NodeTally = {
   rosterDrawn: number;
   /** Rows those stages offer between them, keyed by primary key. */
   rosterRows: RosterRows;
-  /** Last stage index writing each variable onto pre-existing nodes. */
-  written: Map<string, number>;
+  /** The same, for each roster-bounded stage. */
+  rosterStages: { stageIndex: number; drawn: number; pool: NcNode[] }[];
+  /** Last stage index asking each variable on pre-existing nodes. */
+  asked: Map<string, number>;
 };
 
 /**
@@ -244,7 +249,8 @@ function tallyFor(tallies: NodeCounts, nodeType: string): NodeTally {
     fabricated: [],
     rosterDrawn: 0,
     rosterRows: new Map(),
-    written: new Map(),
+    rosterStages: [],
+    asked: new Map(),
   };
   tallies.set(nodeType, tally);
   return tally;
@@ -409,10 +415,14 @@ function nodeTotal(tally: NodeTally): number {
  * them — one variable, or every member of a group held to a single value.
  *
  * Fabricated nodes each draw their own value, so they spend one apiece, and
- * are counted where a stage gives one of `variableIds`. Roster rows do not:
- * see {@link rosterCarrierCount}, which counts what they can spend as the rows
- * the run could actually draw rather than as the rows it was handed, read
- * across `rowIds` (the whole equality group, where it differs).
+ * are counted where a form asks one of `variableIds` on them, in a field that
+ * it always shows: the interview checks a variable's `unique` rule only when a
+ * form that shows its field is submitted (`StageWrite`). A value that a prompt
+ * gives is not counted. A roster asks nothing, so its people are counted
+ * only where a later form asks one of `variableIds` on them, and then by
+ * {@link rosterCarrierCount}, which counts them as the rows the run could
+ * actually draw rather than as the rows it was handed, read across `rowIds`
+ * (the whole equality group, where it differs).
  *
  * Per group rather than per type, because which rows repeat a value is a
  * question about the variables in play — a roster whose `nickname` column is
@@ -428,16 +438,16 @@ export function nodeCountFor(
   const tally = counts.get(type);
   if (tally === undefined) return 0;
 
-  let writtenAt = -1;
+  let askedAt = -1;
   for (const id of variableIds) {
-    const at = tally.written.get(id);
-    if (at !== undefined) writtenAt = Math.max(writtenAt, at);
+    const at = tally.asked.get(id);
+    if (at !== undefined) askedAt = Math.max(askedAt, at);
   }
 
   let fabricated = 0;
   for (const creation of tally.fabricated) {
     const { writes } = creation;
-    if (writes === 'all' || creation.stageIndex <= writtenAt) {
+    if (writes === 'all' || creation.stageIndex <= askedAt) {
       fabricated += creation.count;
       continue;
     }
@@ -457,27 +467,16 @@ export function nodeCountFor(
     );
   }
 
-  return (
-    fabricated +
-    Math.min(tally.rosterDrawn, rosterCarrierCount(tally.rosterRows, rowIds))
+  // A roster asks nothing (`StageWrite`), so its people are counted only
+  // where a later form asks one of `variableIds` on them.
+  const rosters = tally.rosterStages.filter(
+    ({ stageIndex }) => stageIndex <= askedAt,
   );
-}
-
-/** Variables whose equality group no stage ever writes on an existing node. */
-export function unwrittenNodeVariables(
-  counts: NodeCounts,
-  type: string,
-  groups: readonly (readonly string[])[],
-): ReadonlySet<string> {
-  const unwritten = new Set<string>();
-  if (!counts.has(type)) return unwritten;
-
-  for (const members of groups) {
-    if (nodeCountFor(counts, type, members) > 0) continue;
-    for (const id of members) unwritten.add(id);
-  }
-
-  return unwritten;
+  if (rosters.length === 0) return fabricated;
+  const rows: RosterRows = new Map();
+  for (const { pool } of rosters) addRosterRows(rows, pool);
+  const drawn = rosters.reduce((sum, roster) => sum + roster.drawn, 0);
+  return fabricated + Math.min(drawn, rosterCarrierCount(rows, rowIds));
 }
 
 /** Unordered pairs over `count` entities, as `createEdgesForPairs` walks them. */
@@ -648,6 +647,7 @@ export function worstCaseEntityCounts(
     paired.set(edgeType, byNodeType);
   }
 
+  const protocol = protocolWrites(stages);
   for (let stageIndex = 0; stageIndex < stages.length; stageIndex++) {
     const stage = stages[stageIndex]!;
     // One pass, in stage order, because a pair set is bounded by the population
@@ -680,16 +680,17 @@ export function worstCaseEntityCounts(
             ? [
                 {
                   count: maxNodes,
-                  variables: nodeVariablesDrawnOnCreation(stage),
+                  variables: nodeVariablesAskedOnCreation(stage, protocol)
+                    .always,
                 },
               ]
             : stage.type === 'NameGeneratorRoster'
-              ? 'all'
+              ? []
               : stage.prompts
                   .map((prompt, promptIndex) => ({
                     count: fabricatedPromptNodeCeiling(promptIndex, bounds),
                     variables: declaresNodeCollection(stage, prompt)
-                      ? nodeVariablesDrawnOnCreation(stage, prompt)
+                      ? nodeVariablesAskedOnCreation(stage, protocol).always
                       : ('all' as const),
                   }))
                   .filter(({ count }) => count > 0);
@@ -699,8 +700,10 @@ export function worstCaseEntityCounts(
           writes,
         });
       } else {
-        tally.rosterDrawn += Math.min(maxNodes, pool.length);
+        const drawn = Math.min(maxNodes, pool.length);
+        tally.rosterDrawn += drawn;
         addRosterRows(tally.rosterRows, pool);
+        tally.rosterStages.push({ stageIndex, drawn, pool });
       }
 
       if (stage.type === 'NetworkComposer') {
@@ -791,15 +794,73 @@ export function worstCaseEntityCounts(
     add(base, edgeType, count);
   }
 
-  for (const [nodeType, writers] of lastExistingWriterByType(
+  for (const [nodeType, askers] of lastExistingAskerByType(
     stages,
     respectSkipLogicAndFiltering,
   )) {
-    tallyFor(node, nodeType).written = writers;
+    tallyFor(node, nodeType).asked = askers;
   }
 
   return {
     node,
     edge: base,
+  };
+}
+
+/**
+ * How many edges of `type` a form asks one of `variableIds` on, in a field
+ * that it always shows: the edges that exist when the last Alter Edge Form
+ * that asks one of them runs, and the edges that each later Network Composer
+ * whose edge form asks one of them creates (`edgeAskersByType`). An edge that
+ * a stage creates after the last form that asks the variable is never asked
+ * it, so the interview checks its `unique` rule on none of those edges.
+ *
+ * Returns a function of the edge type and the variables, which keeps the
+ * counts that it reads.
+ */
+export function edgeCounter(
+  stages: Stage[],
+  config: GenerationConfig,
+  externalData?: Record<string, NcNode[]>,
+  nodeConstraints?: NodeConstraintsFor,
+  respectSkipLogicAndFiltering = false,
+): (type: string, variableIds: readonly string[]) => number {
+  const askers = edgeAskersByType(stages, respectSkipLogicAndFiltering);
+  const before = new Map<number, EdgeCounts>();
+  const edgesBefore = (stageIndex: number): EdgeCounts => {
+    const known = before.get(stageIndex);
+    if (known !== undefined) return known;
+    const counted = worstCaseEntityCounts(
+      stages.slice(0, stageIndex),
+      config,
+      externalData,
+      nodeConstraints,
+      respectSkipLogicAndFiltering,
+    ).edge;
+    before.set(stageIndex, counted);
+    return counted;
+  };
+  const total = edgesBefore(stages.length);
+
+  return (type, variableIds) => {
+    const asking = (askers.get(type) ?? []).filter(({ variables }) =>
+      variableIds.some((id) => variables.has(id)),
+    );
+    const lastOnExisting = Math.max(
+      -1,
+      ...asking
+        .filter(({ onExisting }) => onExisting)
+        .map(({ stageIndex }) => stageIndex),
+    );
+    let count =
+      lastOnExisting < 0 ? 0 : (edgesBefore(lastOnExisting).get(type) ?? 0);
+    for (const { stageIndex, onExisting } of asking) {
+      if (onExisting || stageIndex < lastOnExisting) continue;
+      const stage = stages[stageIndex];
+      if (stage === undefined || !isNodeCreationStage(stage)) continue;
+      if (!createsEdges(config.networkComposerEdgeProbability)) continue;
+      count += pairCount(getNodeCountBounds(stage, config).maxNodes);
+    }
+    return Math.min(count, total.get(type) ?? 0);
   };
 }

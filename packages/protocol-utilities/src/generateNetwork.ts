@@ -17,7 +17,6 @@ import {
   type GenerationConfig,
   resolveGenerationConfig,
 } from './generateNetwork/config.ts';
-import { collectBinOnlyVariables } from './generateNetwork/constraints/binOnlyVariables.ts';
 import { buildEntityConstraints } from './generateNetwork/constraints/buildConstraints.ts';
 import {
   applyComposerRenderings,
@@ -30,6 +29,7 @@ import { reachableStagesForFeasibility } from './generateNetwork/constraints/rea
 import {
   edgeVariablesAskedWhenShown,
   nodeWriteLineages,
+  variablesNoFormAsks,
   writtenAfter,
 } from './generateNetwork/constraints/stageWrites.ts';
 import type { EntityConstraints } from './generateNetwork/constraints/types.ts';
@@ -191,15 +191,14 @@ export function generateNetwork(
   const runSeed = seed ?? Math.floor(Math.random() * 100000);
   const valueGen = new ValueGenerator(runSeed, resolvedConfig.today);
 
-  // Read once and applied to both the node and the edge codebook: the same
-  // variable ids that feasibility declined to analyse must also be drawn
-  // without their rules, or the draw leaves answers blank for a value space
-  // that no rule was ever going to be enforced against. No edge type can hold one (both binning
-  // stages take a node subject), so the edge map simply never matches.
-  const binOnly = collectBinOnlyVariables(feasibilityStages);
+  // The variables that no form asks, whose rules the interview never checks:
+  // the draw gives them values without their rules, as feasibility reads
+  // them, or it would leave answers blank for rules that apply to nothing.
+  const unasked = variablesNoFormAsks(renderedCodebook, feasibilityStages);
 
   const constraintsByType = (
     definitions: StructuralCodebook['node'] | StructuralCodebook['edge'],
+    unvalidated: ReadonlyMap<string, ReadonlySet<string>>,
   ): Map<string, EntityConstraints> =>
     new Map(
       Object.entries(definitions ?? {}).map(([type, definition]) => [
@@ -207,12 +206,15 @@ export function generateNetwork(
         buildEntityConstraints(
           definition.variables,
           resolvedConfig.today,
-          binOnly.get(type),
+          unvalidated.get(type),
         ),
       ]),
     );
 
-  const nodeConstraints = constraintsByType(renderedCodebook.node);
+  const nodeConstraints = constraintsByType(
+    renderedCodebook.node,
+    unasked.node,
+  );
   // What the reachable stages write on the nodes that each one creates, as
   // feasibility reads it, so both hold a value that a node is given in the
   // same `unique` slots (`uniqueSlotsHeldEqual`).
@@ -240,12 +242,16 @@ export function generateNetwork(
         resolvedConfig.today,
       ),
       node: nodeConstraints,
-      edge: constraintsByType(renderedCodebook.edge),
+      edge: constraintsByType(renderedCodebook.edge, unasked.edge),
     },
     checkedNodeConstraints: new Map(
       [...nodeConstraints].map(([type, constraints]) => [
         type,
-        checkedConstraints(constraints, lineages.get(type) ?? []),
+        checkedConstraints(
+          constraints,
+          (lineages.get(type) ?? []).map(({ steps }) => steps),
+          { whenShown: true },
+        ),
       ]),
     ),
     writtenLater: (ref) => later(ref, running),
