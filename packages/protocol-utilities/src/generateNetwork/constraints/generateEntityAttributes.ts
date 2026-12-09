@@ -487,8 +487,9 @@ function applyComparatorBounds(
  *
  * Exported so the feasibility pass asks the draw's own arithmetic rather than
  * repeating it. The two readings of a fixed value are made for different
- * reasons — a roster row is passed over, a prompt's value refuses the protocol
- * — but the question underneath them is one question, and a second copy of this
+ * reasons — a roster row is taken only when no better row is left, a prompt's
+ * value refuses the protocol — but the question underneath them is one
+ * question, and a second copy of this
  * fold that drifted from this one could only disagree with the draw it is
  * supposed to describe.
  */
@@ -667,8 +668,8 @@ export function uniqueSlotsHeldEqual(
  * produces — and where the fixed value pushes its counterpart past the
  * counterpart's own bounds, no value it can produce meets it, and the draw
  * leaves that counterpart blank (`drawGroup`). A roster row or a prompt that
- * would leave an answer blank that way is judged before it is taken, so the
- * row can be passed over and the prompt refused.
+ * would leave an answer blank that way is judged before it is taken, so a row
+ * that the draw can complete is taken first and the prompt is refused.
  *
  * Judged in two passes, neither of which guesses.
  *

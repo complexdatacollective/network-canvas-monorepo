@@ -1805,12 +1805,14 @@ describe('a value a prompt fixes and a roster row carries', () => {
   });
 
   /**
-   * A row no seed can draw carries nothing into the network, so the value it
-   * holds collides with nothing either. The two ways a row dies are the two the
-   * draw's own pass-over reads: a value its own variable's rules reject, and a
-   * set of values leaving the draw no way to complete the node around them.
+   * A roster stage adds its people from its rows, and the interview does not
+   * let the participant add fewer than the stage's minimum. A later form shows
+   * a row's value as the field's initial value and lets the participant change
+   * it, so the draw adds a row whose value such a form asks and changes the
+   * value there. A row that leaves the draw no value for an answer is still
+   * added when no other row is left, and that answer is left blank.
    */
-  describe('a row the rules leave dead', () => {
+  describe('a row that the draw cannot complete as it is given', () => {
     /** The flag, plus an age floor a row can be written below. */
     const flagAndAge = codebookWith({
       flagged: {
@@ -1844,9 +1846,8 @@ describe('a value a prompt fixes and a roster row carries', () => {
       },
     });
 
-    // A later form asks Age and Retired at, so their rules apply to the
-    // people that the roster adds, and the draw passes over a row that breaks
-    // them. No form asks Flagged.
+    // A later form asks Age and Retired at, so the participant can change a
+    // row's age there. No form asks Flagged.
     const stagesFor = (codebook: StructuralCodebook) => [
       rosterStage,
       panelStage(true),
@@ -1875,19 +1876,35 @@ describe('a value a prompt fixes and a roster row carries', () => {
       );
     }
 
-    it('carries no value its own rules reject', () => {
-      // The row is one no participant's form would have accepted, so the roster
-      // stage draws nobody and the panel's node is the only holder of `true`.
-      const dead = { 'stage-roster': [row('r1', { flagged: true, age: 5 })] };
+    it('adds a row whose age the later form lets the participant change', () => {
+      // The row's age is below the floor, but the later form asks Age, so the
+      // roster stage adds the row and the form gives it an age that the floor
+      // admits. No form asks Flagged, so the row and the panel's person both
+      // hold `true`.
+      const young = { 'stage-roster': [row('r1', { flagged: true, age: 5 })] };
 
       expect(
-        analyseFeasibility(flagAndAge, stagesFor(flagAndAge), config, dead),
+        analyseFeasibility(flagAndAge, stagesFor(flagAndAge), config, young),
       ).toEqual([]);
 
       for (let seed = 1; seed <= 20; seed++) {
-        expect(flagsDrawn(flagAndAge, dead, seed), `seed ${seed}`).toEqual([
+        expect(flagsDrawn(flagAndAge, young, seed), `seed ${seed}`).toEqual([
+          true,
           true,
         ]);
+        const { network } = generateNetwork({
+          ...ENGLISH_FORMS,
+          seed,
+          codebook: flagAndAge,
+          stages: stagesFor(flagAndAge),
+          externalData: young,
+        });
+        expect(
+          network.nodes
+            .map((node) => node[entityAttributesProperty].age)
+            .filter((age) => !(Number(age) >= 18)),
+          `seed ${seed}`,
+        ).toEqual([]);
       }
     });
 
@@ -1902,23 +1919,47 @@ describe('a value a prompt fixes and a roster row carries', () => {
       ).toEqual([]);
     });
 
-    it('carries no value the draw cannot complete a node around', () => {
-      const dead = { 'stage-roster': [row('r1', { flagged: true, age: 1 })] };
+    it('adds a row that leaves Retired at blank when no other row is left', () => {
+      // Here the later form asks only Retired at, so the row's age of 1 stays
+      // as it is given and leaves Retired at no value. The roster stage must
+      // add one person and this row is the only one, so the draw adds it and
+      // leaves Retired at blank.
+      const stages = [
+        rosterStage,
+        panelStage(true),
+        alterFormAsking('retired'),
+      ];
+      const unfit = { 'stage-roster': [row('r1', { flagged: true, age: 1 })] };
 
       expect(
-        analyseFeasibility(
-          flagAndComparator,
-          stagesFor(flagAndComparator),
-          config,
-          dead,
-        ),
+        analyseFeasibility(flagAndComparator, stages, config, unfit),
       ).toEqual([]);
 
       for (let seed = 1; seed <= 20; seed++) {
+        const { network } = generateNetwork({
+          ...ENGLISH_FORMS,
+          seed,
+          codebook: flagAndComparator,
+          stages,
+          externalData: unfit,
+        });
+        const added = network.nodes.find(
+          (node) => node[entityPrimaryKeyProperty] === 'r1',
+        );
         expect(
-          flagsDrawn(flagAndComparator, dead, seed),
+          network.nodes.map((node) => node[entityAttributesProperty].flagged),
           `seed ${seed}`,
-        ).toEqual([true]);
+        ).toEqual([true, true]);
+        expect(
+          added === undefined
+            ? undefined
+            : {
+                age: added[entityAttributesProperty].age,
+                // Blank, whether the answer is absent or null.
+                retired: added[entityAttributesProperty].retired ?? null,
+              },
+          `seed ${seed}`,
+        ).toEqual({ age: 1, retired: null });
       }
     });
 
@@ -3184,13 +3225,10 @@ describe('a text length beyond what a generated value can hold', () => {
   });
 });
 
-describe('roster rows the rules turn away, at the seam the counts feed', () => {
-  // The collector excludes a row whose merged values its own rules reject —
-  // statically dead on every seed — and this is the wiring that hands it the
-  // constraints the draw judges by. Without the lookup the counter reads the
-  // whole pool, and this protocol was refused for three edges the run never
-  // creates. A later form asks Age, so its floor applies to the people that
-  // the roster adds.
+describe('roster rows whose values a later form asks, at the seam the counts feed', () => {
+  // The collector judges a row by the values that no later form asks, as the
+  // draw does. A later form asks Age here, so the participant can change a
+  // row's age there, and every row becomes a person whatever age it gives.
   const codebook = {
     node: {
       person: {
@@ -3264,31 +3302,26 @@ describe('roster rows the rules turn away, at the seam the counts feed', () => {
     };
   }
 
-  it('accepts a census over people no row can become', () => {
-    const externalData = ages(5, 6, 7);
+  it('counts the people that rows below the floor become', () => {
+    // The ages are below the floor that Age declares, but the later form lets
+    // the participant change them. Three people make three pairs, and a
+    // two-value unique domain cannot cover them.
+    const conflicts = analyseFeasibility(
+      codebook,
+      [roster, alterFormAsking('age'), census, strengthForm],
+      config,
+      ages(5, 6, 7),
+    );
 
-    expect(
-      analyseFeasibility(
-        codebook,
-        [roster, alterFormAsking('age'), census, strengthForm],
-        config,
-        externalData,
-      ),
-    ).toEqual([]);
-    expect(() =>
-      generateNetwork({
-        ...ENGLISH_FORMS,
-        seed: 1,
-        codebook: codebook as Parameters<typeof generateNetwork>[0]['codebook'],
-        stages: [roster, census],
-        externalData,
-      }),
-    ).not.toThrow();
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]?.reason).toMatch(
+      /up to 3 edges of this type can be generated/,
+    );
   });
 
-  it('still refuses when the rows really do become people', () => {
+  it('refuses when the rows give ages that the floor admits', () => {
     // Three admitted rows make three pairs, and a two-value unique domain
-    // cannot cover them — the refusal the shape above must not lose.
+    // cannot cover them.
     const conflicts = analyseFeasibility(
       codebook,
       [roster, alterFormAsking('age'), census, strengthForm],

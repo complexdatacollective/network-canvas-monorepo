@@ -11,7 +11,9 @@ import {
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
+  entityPrimaryKeyProperty,
   type NcNetwork,
+  type NcNode,
   type VariableValue,
 } from '@codaco/shared-consts';
 
@@ -21,6 +23,7 @@ import { generateNetwork } from '../../generateNetwork.ts';
 import { resolveGenerationConfig } from '../config.ts';
 import type { ConstraintConflict } from '../constraints/error.ts';
 import { analyseFeasibility } from '../constraints/feasibility.ts';
+import { variablesNoFormAsks } from '../constraints/stageWrites.ts';
 
 // The interview checks a variable's rules only when a form that shows the
 // variable's field is submitted, and only against the values that the form
@@ -322,6 +325,17 @@ const roster = (
     ],
     behaviours: { minNodes: people, maxNodes: people },
   }) as unknown as Stage;
+
+/** The rows of a roster's data file: one for each value of `k2`, which gives K2 that value. */
+const rosterRows = (k2: readonly boolean[]): NcNode[] =>
+  k2.map(
+    (value, index) =>
+      ({
+        [entityPrimaryKeyProperty]: `row-${index}`,
+        type: PERSON,
+        [entityAttributesProperty]: { [K2]: value },
+      }) as unknown as NcNode,
+  );
 
 const alterForm = (id: string, content: ContentNodes): Stage =>
   ({
@@ -630,6 +644,125 @@ describe('a roster asks nothing', () => {
     expect(reasonsOf(stages)).toEqual([
       { reasonCode: 'insufficientUniqueValues', variableNames: ['flag'] },
     ]);
+  });
+
+  // A roster stage has no form: its schema has no `form` key, and the
+  // interview adds a row without showing one. A `form` on a hand-built roster
+  // stage is therefore not read as asking its fields, so their rules apply to
+  // nothing and the draw takes the rows as they are.
+  it('does not read a form on its own stage, which the interview never shows', () => {
+    const withForm = (content: ContentNodes, people: number) =>
+      ({
+        ...roster('roster', people),
+        form: form(content, 'roster-'),
+      }) as unknown as Stage;
+
+    expect(reasonsOf([withForm([field(FLAG, 'roster-')], 3)])).toEqual([]);
+    expect(
+      variablesNoFormAsks(codebook, [
+        withForm([field(FLAG, 'roster-')], 3),
+      ]).node.get(PERSON),
+    ).toContain(FLAG);
+
+    // Only true offers only true and must be different from K2, so a form
+    // that showed it could not be completed for a row that gives K2 = true.
+    const stages = [withForm([field(ONLY_TRUE, 'roster-')], 2)];
+    for (const seed of SEEDS) {
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages,
+        seed,
+        externalData: { [testId('roster')]: rosterRows([true, true]) },
+      });
+      expect(nodesOf(network).map((node) => node[K2])).toEqual([true, true]);
+    }
+  });
+
+  // The participant chooses whom to add, so the draw adds the rows that the
+  // later form can complete before any other. For a row that gives K2 = true,
+  // no answer fits Only true, which offers only true and must be different
+  // from K2.
+  it('adds the rows that a later form can complete', () => {
+    const stages = [
+      roster('roster', 2),
+      alterForm('alter', [field(ONLY_TRUE, 'alter-')]),
+    ];
+    for (const seed of SEEDS) {
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages,
+        seed,
+        externalData: {
+          [testId('roster')]: rosterRows([true, false, true, false]),
+        },
+      });
+      expect(
+        nodesOf(network).map((node) => [node[K2], node[ONLY_TRUE]]),
+      ).toEqual([
+        [false, true],
+        [false, true],
+      ]);
+    }
+  });
+  // A later form shows the row's value as the field's initial value, and the
+  // participant can change it there. So a row that gives K2 = true can be
+  // completed when the form also shows K2, and the draw changes K2 to fit.
+  it('adds rows whose value the later form shows, and changes that value to fit', () => {
+    const stages = [
+      roster('roster', 2),
+      alterForm('alter', [field(K2, 'alter-'), field(ONLY_TRUE, 'alter-')]),
+    ];
+    expect(reasonsOf(stages)).toEqual([]);
+    for (const seed of SEEDS) {
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages,
+        seed,
+        externalData: { [testId('roster')]: rosterRows([true, true]) },
+      });
+      expect(
+        nodesOf(network).map((node) => [node[K2], node[ONLY_TRUE]]),
+      ).toEqual([
+        [false, true],
+        [false, true],
+      ]);
+    }
+  });
+
+  // The interview does not let the participant add fewer people than the
+  // stage's minimum. When no row that the later form can complete is left, the
+  // draw adds a row that it cannot complete and leaves Only true blank, since
+  // no answer fits.
+  it('adds a row that it cannot complete when no other row is left', () => {
+    const stages = [
+      roster('roster', 2),
+      alterForm('alter', [field(ONLY_TRUE, 'alter-')]),
+    ];
+    expect(reasonsOf(stages)).toEqual([]);
+    for (const seed of SEEDS) {
+      const drawn = (rows: boolean[]) =>
+        nodesOf(
+          generateNetwork({
+            ...ENGLISH_FORMS,
+            codebook,
+            stages,
+            seed,
+            externalData: { [testId('roster')]: rosterRows(rows) },
+          }).network,
+        ).map((node) => [node[K2], node[ONLY_TRUE] ?? null]);
+
+      expect(drawn([true, false, true])).toEqual([
+        [false, true],
+        [true, null],
+      ]);
+      expect(drawn([true, true])).toEqual([
+        [true, null],
+        [true, null],
+      ]);
+    }
   });
 });
 

@@ -961,6 +961,14 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
     return constraintsFor({ person: variables });
   }
 
+  /**
+   * How many people the roster stages are counted to add, whichever form asks
+   * their variables.
+   */
+  function rosterDrawn(counts: ReturnType<typeof worstCaseEntityCounts>) {
+    return counts.node.get('person')?.rosterDrawn ?? 0;
+  }
+
   const adult = personConstraints({
     age: {
       name: 'Age',
@@ -997,10 +1005,26 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
   });
 
   it('counts no node and no pair for rows the variable’s own bounds reject', () => {
-    // Every row is below the floor `age` declares, so `ruleBrokenByFixedValues`
-    // turns each of them away before any drawing and the stage builds nobody.
-    // Counting them claimed three people and C(3, 2) = 3 pairs, which refused a
-    // two-value `unique` edge domain over edges the run never creates.
+    // Every row is below the floor `age` declares and no later form asks Age,
+    // so `ruleBrokenByFixedValues` turns each of them away before any drawing
+    // and the stage builds nobody. Counting them claimed three people and
+    // C(3, 2) = 3 pairs, which refused a two-value `unique` edge domain over
+    // edges the run never creates.
+    const counts = worstCaseEntityCounts(
+      [rosterStage(), census],
+      config,
+      underage,
+      adult,
+    );
+
+    expect(rosterDrawn(counts)).toBe(0);
+    expect(counts.edge.get('knows') ?? 0).toBe(0);
+  });
+
+  it('counts the rows whose value a later form asks, which the participant can change there', () => {
+    // The same rows, with a later form that asks Age. The form shows each
+    // row's age as the field's initial value and the participant can change
+    // it, so the draw adds the rows and gives them an age the floor admits.
     const counts = countsAskedLater(
       [rosterStage(), census],
       config,
@@ -1008,8 +1032,8 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
       adult,
     );
 
-    expect(nodeCountFor(counts.node, 'person', ['age'])).toBe(0);
-    expect(counts.edge.get('knows') ?? 0).toBe(0);
+    expect(nodeCountFor(counts.node, 'person', ['age'])).toBe(3);
+    expect(counts.edge.get('knows') ?? 0).toBe(3);
   });
 
   it('keeps counting rows whose values their own rules accept', () => {
@@ -1028,7 +1052,7 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
   });
 
   it('counts the rows the rules admit out of a mixed roster', () => {
-    const counts = countsAskedLater(
+    const counts = worstCaseEntityCounts(
       [rosterStage({ behaviours: { maxNodes: 5 } }), census],
       config,
       {
@@ -1042,7 +1066,7 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
       adult,
     );
 
-    expect(nodeCountFor(counts.node, 'person', ['age'])).toBe(2);
+    expect(rosterDrawn(counts)).toBe(2);
     expect(counts.edge.get('knows') ?? 0).toBe(1);
   });
 
@@ -1058,7 +1082,7 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
       },
     });
 
-    const counts = countsAskedLater(
+    const counts = worstCaseEntityCounts(
       [rosterStage()],
       config,
       {
@@ -1070,14 +1094,15 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
       dated,
     );
 
-    expect(nodeCountFor(counts.node, 'person', ['endYear'])).toBe(1);
+    expect(rosterDrawn(counts)).toBe(1);
   });
 
-  it('counts no node for a row leaving the draw no value to complete around', () => {
+  it('counts a row leaving the draw no value to complete around', () => {
     // Nothing the row carries breaks a rule on its own or against another value
-    // it carries: `endYear` is simply pinned where the comparator leaves its
-    // partner nothing under its own ceiling. That is the completability fold
-    // `completionCheckFor` performs, and the draw passes the row over by it.
+    // it carries: `startYear` is simply pinned where the comparator leaves
+    // `endYear` nothing under its own ceiling. The draw prefers a row that it
+    // can complete, but when none is left it adds this one and leaves End
+    // blank, so the row is counted.
     const capped = personConstraints({
       startYear: { name: 'Start', type: 'number' },
       endYear: {
@@ -1090,7 +1115,7 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
       },
     });
 
-    const counts = countsAskedLater(
+    const counts = worstCaseEntityCounts(
       [rosterStage()],
       config,
       {
@@ -1102,7 +1127,7 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
       capped,
     );
 
-    expect(nodeCountFor(counts.node, 'person', ['startYear'])).toBe(1);
+    expect(rosterDrawn(counts)).toBe(2);
   });
 
   /**
@@ -1141,16 +1166,17 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
 
     it('judges a row against the assignment its node is written with', () => {
       // The prompt writes `flag: true` onto every node it builds, and the row
-      // says `consented: true`, which the two cannot both be. Judging the row
-      // on its own would have counted a person the stage never adds.
-      const counts = countsAskedLater(
+      // says `consented: true`, which the two cannot both be. No later form
+      // asks either. Judging the row on its own would have counted a person
+      // the stage never adds.
+      const counts = worstCaseEntityCounts(
         [promptedRoster(['flag'])],
         config,
         { 'stage-roster': [valuedRow('a', { consented: true })] },
         exclusive,
       );
 
-      expect(nodeCountFor(counts.node, 'person', ['consented'])).toBe(0);
+      expect(rosterDrawn(counts)).toBe(0);
     });
 
     it('lets the row win the collision, as the roster interface does', () => {
@@ -1274,13 +1300,11 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
     expect(nodeCountFor(counts.node, 'person', ['age'])).toBe(3);
   });
 
-  it('draws none of those rows and none of their edges, on any seed', () => {
-    // The proof the zero above is exact rather than merely safe. The same
-    // roster and census, with nothing `unique` for the old count to have
-    // refused: `rosterRowIsDrawable` is never even reached, because
-    // `rulesAllow` turns every row away, so the stage ends without a person and
-    // the census walks no pair. A later form asks Age, so its floor applies
-    // to the people that the roster adds.
+  it('draws those rows and their edges, and changes each age at the later form', () => {
+    // The proof that the count of three above is exact. The same roster and
+    // census, with a later form that asks Age: the draw adds every row, the
+    // census pairs all three people, and the form gives each of them an age
+    // that the floor admits.
     const codebook = {
       node: {
         person: {
@@ -1301,18 +1325,28 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
     } as unknown as Parameters<typeof generateNetwork>[0]['codebook'];
 
     const drawn = new Set<string>();
+    const ages: (VariableValue | undefined)[] = [];
     for (let seed = 1; seed <= 50; seed++) {
       const { network } = generateNetwork({
         ...ENGLISH_FORMS,
         seed,
         codebook,
-        stages: [rosterStage(), census, nodeAlterForm('person', 'age')],
+        stages: [
+          rosterStage({ behaviours: { minNodes: 3, maxNodes: 3 } }),
+          census,
+          nodeAlterForm('person', 'age'),
+        ],
         externalData: underage,
+        config: { censusEdgeProbability: { min: 1, max: 1 } },
       });
       drawn.add(`${network.nodes.length}/${network.edges.length}`);
+      ages.push(
+        ...network.nodes.map((node) => node[entityAttributesProperty].age),
+      );
     }
 
-    expect([...drawn]).toEqual(['0/0']);
+    expect([...drawn]).toEqual(['3/3']);
+    expect(ages.filter((age) => !(Number(age) >= 18))).toEqual([]);
   });
 
   it('leaves a fabricating stage’s panel rows alone', () => {

@@ -27,6 +27,7 @@ import {
   declaresNodeCollection,
   nodeValuesGivenAfterForm,
   nodeVariablesDrawnOnCreation,
+  valuesNoLaterFormAsks,
 } from './constraints/stageWrites.ts';
 import type { EntityConstraints } from './constraints/types.ts';
 import { valueKey } from './constraints/uniqueRegistry.ts';
@@ -362,8 +363,22 @@ export function releaseExternalRosterValues(
 }
 
 /**
+ * How the run can use a roster row: `completes` for a row the draw can build a
+ * whole node around, `leavesBlank` for a row the network can take although the
+ * draw would have to leave an answer blank, and `undefined` for a row the
+ * network cannot take.
+ */
+type RosterRowUse = 'completes' | 'leavesBlank' | undefined;
+
+/**
  * Takes a roster row the run can use from the drawable window `pool[from..]`,
  * swapping it into `pool[from]` so drawn rows stay behind the window.
+ *
+ * The participant chooses whom to add, so a row that the draw can complete is
+ * taken before one that leaves an answer blank. A row that leaves an answer
+ * blank is taken only when the window holds no row that the draw can complete:
+ * a roster stage adds its people from its rows, and the interview does not let
+ * the participant add fewer than the stage's minimum.
  *
  * The starting point is random, as an undrawn pool is drawn in random order,
  * and the search walks on from there — so a pool with nothing to pass over
@@ -376,24 +391,32 @@ function takeDrawableRosterRow(
   ctx: GenerationContext,
   pool: NcNode[],
   from: number,
-  isDrawable: (row: NcNode) => boolean,
+  useOf: (row: NcNode) => RosterRowUse,
 ): NcNode | undefined {
   const window = pool.length - from;
   if (window <= 0) return undefined;
 
   const start = ctx.valueGen.randomInt(from, pool.length - 1);
+  let blankIndex: number | undefined;
 
   for (let step = 0; step < window; step++) {
     const index = from + ((start - from + step) % window);
-    const candidate = pool[index]!;
-    if (!isDrawable(candidate)) continue;
-
-    pool[index] = pool[from]!;
-    pool[from] = candidate;
-    return candidate;
+    const use = useOf(pool[index]!);
+    if (use === 'completes') return takeRosterRow(pool, from, index);
+    if (use === 'leavesBlank') blankIndex ??= index;
   }
 
-  return undefined;
+  return blankIndex === undefined
+    ? undefined
+    : takeRosterRow(pool, from, blankIndex);
+}
+
+/** Swaps the row at `index` into `pool[from]` and returns it. */
+function takeRosterRow(pool: NcNode[], from: number, index: number): NcNode {
+  const row = pool[index]!;
+  pool[index] = pool[from]!;
+  pool[from] = row;
+  return row;
 }
 
 export function getNodeCountBounds(
@@ -514,9 +537,14 @@ export function createNodesForStage(
 
   const canComplete = completionCheckFor(constraints);
 
+  // The variables that a later form asks on the nodes of this type. Such a
+  // form shows the row's value as the field's initial value, and the
+  // participant can change it there, so a row is judged only by the values
+  // that no later form asks (`valuesNoLaterFormAsks`).
+  const askedLater = ctx.writtenLater?.(scope) ?? [];
+
   /**
-   * Whether the rules accept the assignment a row would be built from,
-   * memoised by the row itself.
+   * How the rules let the run use a row, memoised by the row itself.
    *
    * The verdict is a function of the row and the prompt's own attributes, both
    * of which stand still for the whole draw, while `takeDrawableRosterRow`
@@ -533,34 +561,39 @@ export function createNodesForStage(
    *
    * Only what the protocol settles is memoised. Whether the network can still
    * take the assignment's `unique` values is not: that changes as nodes are
-   * built, and {@link rowIsDrawable} asks it afresh for every candidate.
+   * built, and {@link rowUse} asks it afresh for every candidate.
    */
-  const rowVerdicts = new WeakMap<NcNode, boolean>();
+  const rowVerdicts = new WeakMap<NcNode, RosterRowUse>();
   const rulesAllow = (
     row: NcNode,
     fixed: Record<string, VariableValue>,
-  ): boolean => {
-    const memoised = rowVerdicts.get(row);
-    if (memoised !== undefined) return memoised;
+  ): RosterRowUse => {
+    if (rowVerdicts.has(row)) return rowVerdicts.get(row);
 
+    const standing = valuesNoLaterFormAsks(fixed, askedLater);
     // A row whose value its own rules reject, or whose values break a rule
     // between two of them or between one of them and a value the prompt fixes,
     // is passed over exactly as one repeating a `unique` value is: no draw
     // stands between those values and the finished node, so the row is simply
     // not one this protocol can use. A row that breaks nothing itself but
-    // leaves the draw no value to satisfy a rule with is passed over for the
-    // same reason — the node it would build is one whose drawn half cannot be
-    // made to fit. Refusing instead would fail a roster of hundreds over rows
-    // the draw might never have reached.
-    const verdict =
-      ruleBrokenByFixedValues(constraints, fixed) === undefined &&
-      canComplete(fixed);
+    // leaves the draw no value to satisfy a rule with can still be added: the
+    // draw then leaves blank the answer that no value fits. Such a row is
+    // taken only when no row that the draw can complete is left, and never by
+    // a stage that can make up a person instead.
+    const verdict: RosterRowUse =
+      ruleBrokenByFixedValues(constraints, standing) !== undefined
+        ? undefined
+        : canComplete(standing)
+          ? 'completes'
+          : roster.allowFabrication
+            ? undefined
+            : 'leavesBlank';
     rowVerdicts.set(row, verdict);
     return verdict;
   };
 
   /**
-   * Whether the run can build a node from this row.
+   * How the run can build a node from this row (`RosterRowUse`).
    *
    * Every judgement a row is put to reads one assignment: the values the node
    * will actually be written with, which `fixedValuesFor` settles by merging
@@ -581,14 +614,13 @@ export function createNodesForStage(
    * a repeated key, where a copy the rules reject must not answer for a copy
    * they accept.
    */
-  const rowIsDrawable = (row: NcNode): boolean => {
-    if (roster.used.has(row[entityPrimaryKeyProperty])) return false;
+  const rowUse = (row: NcNode): RosterRowUse => {
+    if (roster.used.has(row[entityPrimaryKeyProperty])) return undefined;
 
     const fixed = fixedValuesFor(row);
-    return (
-      rosterRowIsDrawable(ctx, scope, fixed, row[entityPrimaryKeyProperty]) &&
-      rulesAllow(row, fixed)
-    );
+    return rosterRowIsDrawable(ctx, scope, fixed, row[entityPrimaryKeyProperty])
+      ? rulesAllow(row, fixed)
+      : undefined;
   };
 
   for (let i = 0; i < count; i++) {
@@ -599,7 +631,7 @@ export function createNodesForStage(
       (!roster.allowFabrication ||
         ctx.valueGen.randomFloat(0, 1) < ctx.config.rosterDrawRatio);
     const picked = wantsRosterRow
-      ? takeDrawableRosterRow(ctx, pool, drawn, rowIsDrawable)
+      ? takeDrawableRosterRow(ctx, pool, drawn, rowUse)
       : undefined;
 
     // A roster stage builds nodes only from rows, so a pool holding none the

@@ -829,6 +829,24 @@ export function writtenAfter(
   return (ref, index) => after[index]?.get(scopeKeyOf(ref)) ?? none;
 }
 
+/**
+ * The values of `values` that no later form asks, read from what `writtenAfter`
+ * gives for the stage that writes them. A form that shows a variable's field
+ * gives the stored value as the field's initial value, and the participant can
+ * change it before the form is submitted, so only the values that no later form
+ * asks stay as they were given. A roster row is judged by these values.
+ */
+export function valuesNoLaterFormAsks<Value>(
+  values: Readonly<Record<string, Value>>,
+  later: readonly ReadonlySet<string>[],
+): Record<string, Value> {
+  return Object.fromEntries(
+    Object.entries(values).filter(
+      ([id]) => !later.some((asked) => asked.has(id)),
+    ),
+  );
+}
+
 /** Variable ids per entity type, for the types that have any. */
 type VariablesByType = Map<string, ReadonlySet<string>>;
 

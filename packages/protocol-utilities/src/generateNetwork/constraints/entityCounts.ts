@@ -15,13 +15,14 @@ import {
 } from '../nodes.ts';
 import { getSubjectType } from '../subject.ts';
 import { ruleBrokenByFixedValues } from './brokenRules.ts';
-import { completionCheckFor } from './generateEntityAttributes.ts';
 import {
   declaresNodeCollection,
   edgeAskersByType,
   lastExistingAskerByType,
   nodeVariablesAskedOnCreation,
   protocolWrites,
+  valuesNoLaterFormAsks,
+  writtenAfter,
 } from './stageWrites.ts';
 import type { EntityConstraints } from './types.ts';
 import { valueKey } from './uniqueRegistry.ts';
@@ -124,14 +125,8 @@ export type NodeConstraintsFor = (
   nodeType: string,
 ) => EntityConstraints | undefined;
 
-/** Whether the draw can complete a node around one set of fixed values. */
-type CompletionCheck = (fixed: Record<string, VariableValue>) => boolean;
-
-/** What judging one node type's rows takes, built once and kept. */
-type RowJudge = {
-  constraints: EntityConstraints;
-  canComplete: CompletionCheck;
-};
+/** What `writtenAfter` gives: the variables that the forms after a stage ask. */
+type AskedAfter = ReturnType<typeof writtenAfter>;
 
 /** The values one prompt writes onto every node it creates. */
 function promptFixedValues(
@@ -158,19 +153,19 @@ function promptFixedValues(
  * both.
  *
  * The other judgement is `rulesAllow`, and it is settled before any drawing.
- * Its two halves read nothing but the type's constraints and the assignment the
- * node will be written with: {@link ruleBrokenByFixedValues} answers whether a
- * value its own variable's bounds reject, or a pair of the row's own values
- * breaking a rule spanning them, is present; `completionCheckFor`'s predicate
- * answers whether those values leave the draw a way to complete the rest of the
- * node around them. Neither consults the network, the registry or the seed, so
- * a row they reject is one no seed can draw — counting it claims a node the run
+ * It turns a row away only where {@link ruleBrokenByFixedValues} finds a value
+ * its own variable's bounds reject, or a pair of the row's own values breaking
+ * a rule spanning them. A row that leaves the draw no value for an answer is
+ * still drawn when no row that the draw can complete is left, so it is
+ * counted. Both read only the values that no later form asks
+ * (`valuesNoLaterFormAsks`, from `askedLater`), the values that the draw judges
+ * the row by. Neither consults the network, the registry or the seed, so a row
+ * turned away here is one no seed can draw — counting it claims a node the run
  * will never build, and with it a pair set and a value spend that nothing
  * reaches.
  *
- * Both halves are asked of exactly what the draw asks them of, rather than of a
- * second reading of the same rules. The completion check is the very closure
- * `createNodesForStage` builds, and the constraints are the map it reads, so
+ * The rule check is asked of exactly what the draw asks it of, rather than of a
+ * second reading of the same rules: the constraints are the map it reads, so
  * this cannot come to a different verdict than the pass-over it describes.
  *
  * A row is kept where ANY of the stage's prompts admits it. Which prompt draws
@@ -191,7 +186,7 @@ function drawableRosterRows(
   stage: StageOfType<'NameGeneratorRoster'>,
   pool: NcNode[],
   constraints: EntityConstraints,
-  canComplete: CompletionCheck,
+  askedLater: readonly ReadonlySet<string>[],
 ): NcNode[] {
   const promptValues = stage.prompts.map(promptFixedValues);
   // A stage with no prompt creates no node, so the row's own values are all
@@ -202,8 +197,10 @@ function drawableRosterRows(
     assignments.some((fixed) => {
       const merged = { ...fixed, ...row[entityAttributesProperty] };
       return (
-        ruleBrokenByFixedValues(constraints, merged) === undefined &&
-        canComplete(merged)
+        ruleBrokenByFixedValues(
+          constraints,
+          valuesNoLaterFormAsks(merged, askedLater),
+        ) === undefined
       );
     }),
   );
@@ -566,6 +563,12 @@ function createsEdges(probability: { min: number; max: number }): boolean {
  * reaches — see {@link drawableRosterRows}. It is asked only of the node types
  * a roster stage draws people of, and omitting it counts every row, in the same
  * direction as omitting `externalData`.
+ *
+ * `askedAfter` says which variables the forms after each stage ask, which
+ * decides the values that a roster row is judged by (`valuesNoLaterFormAsks`).
+ * It is read from `stages` unless a caller that counts only the first stages of
+ * a protocol gives the one read from the whole protocol, since a form after the
+ * counted stages still lets the participant change a row's value.
  */
 export function worstCaseEntityCounts(
   stages: Stage[],
@@ -573,41 +576,35 @@ export function worstCaseEntityCounts(
   externalData?: Record<string, NcNode[]>,
   nodeConstraints?: NodeConstraintsFor,
   respectSkipLogicAndFiltering = false,
+  askedAfter: AskedAfter = writtenAfter(stages, new Set(stages)),
 ): WorstCaseCounts {
   const base = new Map<string, number>();
   const node: NodeCounts = new Map();
 
-  // `completionCheckFor` resolves a whole type's generation order and solves
-  // its tractable components, so a type's judge is built once rather than once
-  // per roster stage reading it.
-  const judges = new Map<string, RowJudge | undefined>();
+  const constraintsByType = new Map<string, EntityConstraints | undefined>();
   /**
    * A roster stage's drawable rows, keeping `externalData`'s three-way meaning:
    * `undefined` is a stage with no roster entry, which fabricates.
    */
   const drawableRosterPool = (
     stage: StageOfType<'NameGeneratorRoster'>,
+    stageIndex: number,
     nodeType: string,
     pool: NcNode[] | undefined,
   ): NcNode[] | undefined => {
     if (pool === undefined || nodeConstraints === undefined) return pool;
 
-    let judge = judges.get(nodeType);
-    if (judge === undefined && !judges.has(nodeType)) {
-      const constraints = nodeConstraints(nodeType);
-      judge =
-        constraints === undefined
-          ? undefined
-          : { constraints, canComplete: completionCheckFor(constraints) };
-      judges.set(nodeType, judge);
+    if (!constraintsByType.has(nodeType)) {
+      constraintsByType.set(nodeType, nodeConstraints(nodeType));
     }
-    if (judge === undefined) return pool;
+    const constraints = constraintsByType.get(nodeType);
+    if (constraints === undefined) return pool;
 
     return drawableRosterRows(
       stage,
       pool,
-      judge.constraints,
-      judge.canComplete,
+      constraints,
+      askedAfter({ entity: 'node', type: nodeType }, stageIndex),
     );
   };
 
@@ -671,7 +668,12 @@ export function worstCaseEntityCounts(
       // them can be drawn from ends the stage exactly as an exhausted one does.
       const pool =
         stage.type === 'NameGeneratorRoster'
-          ? drawableRosterPool(stage, nodeType, externalData?.[stage.id])
+          ? drawableRosterPool(
+              stage,
+              stageIndex,
+              nodeType,
+              externalData?.[stage.id],
+            )
           : undefined;
 
       if (pool === undefined) {
@@ -827,6 +829,9 @@ export function edgeCounter(
 ): (type: string, variableIds: readonly string[]) => number {
   const askers = edgeAskersByType(stages, respectSkipLogicAndFiltering);
   const before = new Map<number, EdgeCounts>();
+  // Read from the whole protocol, so the rows counted before a stage are judged
+  // as the draw judges them (`worstCaseEntityCounts`).
+  const askedAfter = writtenAfter(stages, new Set(stages));
   const edgesBefore = (stageIndex: number): EdgeCounts => {
     const known = before.get(stageIndex);
     if (known !== undefined) return known;
@@ -836,6 +841,7 @@ export function edgeCounter(
       externalData,
       nodeConstraints,
       respectSkipLogicAndFiltering,
+      askedAfter,
     ).edge;
     before.set(stageIndex, counted);
     return counted;

@@ -2677,7 +2677,10 @@ describe('a fixed value the greedy draw can only complete by breaking a rule', (
     expect(completionCheckFor(entity)({ age: 1 })).toBe(true);
   });
 
-  it('emits no entity whose drawn value fails its comparator', () => {
+  it('leaves Retired blank rather than draw a value that fails its comparator', () => {
+    // The roster stage must add one person and this row is the only one, so
+    // the draw adds it. No value of Retired is above 1 and at or under 0, so
+    // the later form's answer is left blank.
     const codebook = personCodebook(unboundedPair);
     const failures: string[] = [];
 
@@ -2688,24 +2691,35 @@ describe('a fixed value the greedy draw can only complete by breaking a rule', (
         rosterStage(1),
         rows([{ age: 1 }]),
       );
-      const broken = invalid(attributes);
-      if (broken.length > 0) {
-        failures.push(`seed ${seed}: ${JSON.stringify(broken)}`);
+      const answers = attributes.map(({ age, retired }) => ({
+        age,
+        retired: retired ?? null,
+      }));
+      if (
+        JSON.stringify(answers) !== JSON.stringify([{ age: 1, retired: null }])
+      ) {
+        failures.push(`seed ${seed}: ${JSON.stringify(attributes)}`);
       }
     }
 
     expect(failures).toEqual([]);
   });
 
-  it('draws nothing and completes when every row fails the same way', () => {
-    // The degradation a roster whose rows all break their own rules already
-    // has: the stage produces no nodes and the run finishes.
+  it('adds every row and leaves Retired blank when every row fails the same way', () => {
+    // The interview does not let the participant add fewer people than the
+    // stage's minimum, so the draw adds both rows and leaves blank the answer
+    // that no value fits.
     const codebook = personCodebook(unboundedPair);
 
     for (let seed = 1; seed <= 25; seed++) {
       expect(
-        run(seed, codebook, rosterStage(2), rows([{ age: 1 }, { age: 2 }])),
-      ).toEqual([]);
+        run(seed, codebook, rosterStage(2), rows([{ age: 1 }, { age: 2 }]))
+          .map(({ age, retired }) => ({ age, retired: retired ?? null }))
+          .toSorted((a, b) => Number(a.age) - Number(b.age)),
+      ).toEqual([
+        { age: 1, retired: null },
+        { age: 2, retired: null },
+      ]);
     }
   });
 

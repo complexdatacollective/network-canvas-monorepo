@@ -2085,12 +2085,11 @@ describe('a rule between two fixed attributes', () => {
     expect(failures).toEqual([]);
   });
 
-  it('draws nothing from a roster whose every row leaves the draw no completion', () => {
-    // The same outcome a roster whose every row breaks a rule of its own
-    // already has, reached the same way: a roster stage builds nodes only from
-    // rows, so a pool holding none the network can take ends the stage rather
-    // than failing the run. An empty stage is the honest result — every person
-    // this roster offers is one the protocol's own rules cannot describe.
+  it('adds rows that leave the draw no completion when no other row is left', () => {
+    // A roster stage builds nodes only from rows, and the interview does not
+    // let the participant add fewer people than the stage's minimum. When no
+    // row that the draw can complete is left, the draw adds rows that it
+    // cannot complete and leaves blank the answer that no value fits.
     const codebook = personCodebook({
       age: {
         name: 'Age',
@@ -2113,7 +2112,15 @@ describe('a rule between two fixed attributes', () => {
       externalData: { 'stage-1': rows.map((row) => ({ ...row })) },
     });
 
-    expect(network.nodes).toEqual([]);
+    expect(
+      network.nodes.map((node) => {
+        const { age, retired } = node[entityAttributesProperty];
+        return { age, retired: retired ?? null };
+      }),
+    ).toEqual([
+      { age: 1, retired: null },
+      { age: 1, retired: null },
+    ]);
   });
 
   it(`passes over a row breaking sameAs between two of its own values, over ${SEEDS} seeds`, () => {
