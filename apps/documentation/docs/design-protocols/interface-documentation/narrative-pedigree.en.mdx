@@ -52,7 +52,7 @@ The **Customize built-in wording** section holds the words participants read on 
 
 Under **Specific to this stage** are:
 
-- the condition menu's text while no condition is chosen, which is also its choice for showing none ("Select a condition");
+- the name of the condition button while no condition is chosen, which is also the label of the condition menu's choice for showing none ("Select a condition");
 - the label of the **Save snapshot** button;
 - the titles of saved snapshots, one for a snapshot of a condition and one for a snapshot focused on a person. They show the stage's label and the condition's name, and the second also shows the person's name, where their placeholders are.
 
@@ -64,14 +64,13 @@ The stage opens on the whole family, drawn as the Family Pedigree draws it and f
 
 Each symbol takes the shape the Family Pedigree's [Symbols choice](/en/design-protocols/interface-documentation/family-pedigree#how-each-persons-symbol-is-drawn) gives it. Mapped to sex assigned at birth, a person recorded female is drawn as a circle, a person recorded male as a square, and everyone else as a diamond. A person whose type gives them a [custom shape](/en/design-protocols/tutorials/custom-node-shapes) is drawn with it until a condition is chosen. Standard notation is drawn only on a circle, a square or a diamond, so once a condition is chosen that person is drawn as a circle.
 
-A toolbar below the family holds, in reading order (from right to left in an interview shown in a right-to-left language):
+A vertical toolbar at the left edge of the screen, or at the right edge in an interview shown in a right-to-left language, contains these buttons, each named by a tooltip:
 
-- the **condition menu**, which lists every condition beside its color, after a first choice that shows none;
+- the **condition button**, which opens the **condition menu**. The menu lists every condition beside its color, after a first choice that shows none. Once a condition is chosen, the button is filled with the condition's color and named after the condition;
 - **Clear focus**, while a person is focused on;
-- **Zoom out**, **Zoom in**, and a button that shows the whole family;
 - **Save snapshot**.
 
-The participant can also drag the canvas to pan it, and zoom with the mouse wheel, by pinching, or with the + and − keys.
+**Zoom out**, **Zoom in**, and a button that shows the whole family are in the bottom left corner of the screen, or the bottom right corner in an interview shown in a right-to-left language. The participant can also drag the canvas to pan it, and zoom with the mouse wheel, by pinching, or with the + and − keys.
 
 Until a condition is chosen, every person is drawn as a plain symbol in the person type's color, with their label inside it. Choosing a condition redraws each symbol in standard notation, in the condition's color, with the label beneath it, and opens a key beside the family that explains each symbol. The participant can widen or narrow the key by dragging its edge. Only one condition is shown at a time. Choosing **Select a condition** from the menu returns to the plain drawing and closes the key.
 
