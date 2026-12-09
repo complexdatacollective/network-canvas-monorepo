@@ -792,15 +792,21 @@ export function completionCheckFor(
  * may write on the entity (`ctx.writtenLater`) and that a rule ties to the
  * draw are drawn with it, by the rules that they declare, because the
  * interview checks those rules against the values drawn now when it asks
- * them: the values drawn now should leave them a value. Their values are
- * claimed like the others, so the entities drawn after this one leave them
- * room too, and the later stage's draw replaces those claims
- * (`UniqueRegistry`), but they are not emitted. This is a preference, never
- * a cost: whether a later stage asks a variable can depend on answers that
- * do not exist yet. Where the draw with the variables to come leaves more of
- * the answers that it emits blank than the draw without them, the draw gives
- * back the values that it claimed and keeps the draw of the present variables
- * alone, as if no stage came after it.
+ * them: the values drawn now should leave them a value. They are not
+ * emitted, and their `unique` values are not answers: each is reserved for
+ * the entity (`UniqueRegistry.reserveFor`), so the draws for the entities
+ * after this one prefer other values and leave them room too, but no value
+ * is taken from another entity's answer on account of an answer that may
+ * never be given. A reserved value is kept apart from the values that other
+ * entities hold for the same variable, whether answers or reservations
+ * (`isTakenFor`). The later stage that asks the variable draws it against
+ * the answers that other entities hold then, and its claim replaces the
+ * reservation. This is a preference, never a cost: whether a later stage
+ * asks a variable can depend on answers that do not exist yet. Where the draw
+ * with the variables to come leaves more of the answers that it emits blank
+ * than the draw without them, the draw gives back the values that it claimed
+ * and reserved and keeps the draw of the present variables alone, as if no
+ * stage came after it.
  *
  * Where no value meets every rule of an answer, given the values that are
  * present, the draw leaves that answer blank (`drawGroup`): it is not
@@ -1273,9 +1279,14 @@ function solveTractableComponent(
               const slots = uniqueSlots.get(group) ?? [];
               return slots.every(
                 (slot) =>
-                  !ctx.uniqueRegistry.isTaken(registry, slot, value, owner) &&
+                  !isTakenFor(ctx, state, slot, value) &&
                   (allowReserved ||
-                    !ctx.uniqueRegistry.isReserved(registry, slot, value)),
+                    !ctx.uniqueRegistry.isReserved(
+                      registry,
+                      slot,
+                      value,
+                      owner,
+                    )),
               );
             },
           }
@@ -1291,9 +1302,10 @@ function solveTractableComponent(
     });
   };
 
-  // Values reserved for roster rows still to be drawn give way exactly as
-  // they do on the greedy path: preferred against while anything else
-  // satisfies the component, taken once nothing else provably does. Only a
+  // Values reserved for roster rows still to be drawn, and for answers that
+  // other entities may give later, give way exactly as they do on the greedy
+  // path: preferred against while anything else satisfies the component,
+  // taken once nothing else provably does. Only a
   // proven unsat unlocks them — an unknown means unreserved assignments may
   // remain unexplored, and is handled like any other exhausted budget.
   let verdict = solveWith(false);
@@ -1391,6 +1403,40 @@ const emitsGroup = (memberIds: readonly string[], state: DrawState): boolean =>
   state.emitted === undefined ||
   memberIds.some((id) => state.emitted?.has(id) === true);
 
+/**
+ * Whether the value of `id` after the draw is an answer: whether the draw
+ * emits `id`, or `id` keeps a value that the entity holds. The value of any
+ * other variable is provisional: a later stage may ask the variable, or may
+ * never ask it. A provisional `unique` value is reserved, not claimed
+ * (`UniqueRegistry.reserveFor`), so it takes no value from another entity's
+ * answer. It is kept apart from the values that other entities hold for the
+ * variable, provisional values included (`isTakenFor`).
+ */
+const answersVariable = (id: string, state: DrawState): boolean => {
+  if (state.emitted === undefined || state.emitted.has(id)) return true;
+  const held = state.existing?.[id];
+  return state.drawn?.has(id) !== true && held !== undefined && held !== null;
+};
+
+/**
+ * Whether `value` is taken for the slot of `id` on the entity being drawn.
+ * An answer may take any value that no other entity holds as an answer: a
+ * value that another entity holds for an answer still to come only steers it
+ * (`isReserved`). A provisional value may take no value that another entity
+ * holds, as an answer or as a provisional value.
+ */
+const isTakenFor = (
+  ctx: GenerationContext,
+  state: DrawState,
+  id: string,
+  value: VariableValue,
+): boolean => {
+  const registry = scopeKey(state.scope);
+  return answersVariable(id, state)
+    ? ctx.uniqueRegistry.isTaken(registry, id, value, state.owner)
+    : ctx.uniqueRegistry.isHeld(registry, id, value, state.owner);
+};
+
 let unowned = 0;
 
 /** An owner for a draw that names none: a new entity, holding no claim. */
@@ -1472,10 +1518,18 @@ function drawGroup(
   // A claim replaces the one the entity held in the slot, so a redrawn group
   // never leaves the entity holding two of a slot's values while it holds
   // one, which would drain a value space that feasibility sized against the
-  // entity count.
+  // entity count. The value is an answer in the slot of each member whose
+  // value is an answer (`answersVariable`). Any other member may never be
+  // asked, so its slot only holds the value back (`reserveFor`): the draws
+  // for other entities prefer other values, and a value that the entity
+  // never answers is taken from no other answer.
   const claim = (value: VariableValue): VariableValue => {
     for (const slot of slots) {
-      ctx.uniqueRegistry.claim(registry, slot, value, owner);
+      if (answersVariable(slot, state)) {
+        ctx.uniqueRegistry.claim(registry, slot, value, owner);
+      } else {
+        ctx.uniqueRegistry.reserveFor(registry, slot, value, owner);
+      }
     }
     return value;
   };
@@ -1488,11 +1542,11 @@ function drawGroup(
     return undefined;
   };
   const isTaken = (value: VariableValue): boolean =>
-    slots.some((slot) =>
-      ctx.uniqueRegistry.isTaken(registry, slot, value, owner),
-    );
+    slots.some((slot) => isTakenFor(ctx, state, slot, value));
   const isReserved = (value: VariableValue): boolean =>
-    slots.some((slot) => ctx.uniqueRegistry.isReserved(registry, slot, value));
+    slots.some((slot) =>
+      ctx.uniqueRegistry.isReserved(registry, slot, value, owner),
+    );
   // Whether giving `value` to the members breaks one of their own rules, which
   // no other value the generator builds for the same rules can then mend.
   const breaksOwnRule = (value: VariableValue): boolean =>
@@ -1525,9 +1579,7 @@ function drawGroup(
       const held = existing[id];
       if (!drawn.has(id) && held !== undefined && held !== null) {
         if (
-          givenSlots.some((slot) =>
-            ctx.uniqueRegistry.isTaken(registry, slot, held, owner),
-          ) ||
+          givenSlots.some((slot) => isTakenFor(ctx, state, slot, held)) ||
           breaksOwnRule(held) ||
           breaksCrossRule(held)
         ) {
@@ -1591,7 +1643,10 @@ function drawGroup(
     // sequence has to offer has been offered, and the space really is full.
     let skips = slots.reduce(
       (sum, slot) =>
-        sum + ctx.uniqueRegistry.claimedCount(registry, slot, owner),
+        sum +
+        (answersVariable(slot, state)
+          ? ctx.uniqueRegistry.claimedCount(registry, slot, owner)
+          : ctx.uniqueRegistry.heldCount(registry, slot, owner)),
       0,
     );
 
@@ -1667,8 +1722,10 @@ function drawGroup(
   // Values reserved for roster rows still to be drawn are a precaution of the
   // same kind, and give way for the same reason: a row that is never drawn
   // holds nothing, so a value it reserved is better taken than left unused.
-  // So is the one value that the rules leave a counterpart still to be drawn
-  // (`pinnedKeys`).
+  // So is a value that another entity holds for an answer that it may give
+  // later, which may never be asked, except to a provisional value
+  // (`isTakenFor`), and the one value that the rules leave a counterpart
+  // still to be drawn (`pinnedKeys`).
   const outcome =
     attempt(true, true) ??
     (unique ? attempt(false, true) : undefined) ??

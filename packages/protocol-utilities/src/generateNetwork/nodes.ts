@@ -16,6 +16,7 @@ import {
   releaseRosterValues,
   reserveRosterValues,
   rosterRowIsDrawable,
+  rosterRowIsHeldBack,
 } from './attributes.ts';
 import type { GenerationConfig } from './config.ts';
 import { ruleBrokenByFixedValues } from './constraints/brokenRules.ts';
@@ -364,21 +365,24 @@ export function releaseExternalRosterValues(
 
 /**
  * How the run can use a roster row: `completes` for a row the draw can build a
- * whole node around, `leavesBlank` for a row the network can take although the
- * draw would have to leave an answer blank, and `undefined` for a row the
- * network cannot take.
+ * whole node around, `heldBack` for such a row with a `unique` value that
+ * another node holds for an answer that a later stage may ask it
+ * (`rosterRowIsHeldBack`), `leavesBlank` for a row the network can take
+ * although the draw would have to leave an answer blank, and `undefined` for
+ * a row the network cannot take.
  */
-type RosterRowUse = 'completes' | 'leavesBlank' | undefined;
+type RosterRowUse = 'completes' | 'heldBack' | 'leavesBlank' | undefined;
 
 /**
  * Takes a roster row the run can use from the drawable window `pool[from..]`,
  * swapping it into `pool[from]` so drawn rows stay behind the window.
  *
  * The participant chooses whom to add, so a row that the draw can complete is
- * taken before one that leaves an answer blank. A row that leaves an answer
- * blank is taken only when the window holds no row that the draw can complete:
- * a roster stage adds its people from its rows, and the interview does not let
- * the participant add fewer than the stage's minimum.
+ * taken first, then one that the draw can complete although another node
+ * holds one of its values for a later answer, and then one that leaves an
+ * answer blank. Each is taken only when the window holds no row of the kinds
+ * before it: a roster stage adds its people from its rows, and the interview
+ * does not let the participant add fewer than the stage's minimum.
  *
  * The starting point is random, as an undrawn pool is drawn in random order,
  * and the search walks on from there — so a pool with nothing to pass over
@@ -397,18 +401,21 @@ function takeDrawableRosterRow(
   if (window <= 0) return undefined;
 
   const start = ctx.valueGen.randomInt(from, pool.length - 1);
+  let heldBackIndex: number | undefined;
   let blankIndex: number | undefined;
 
   for (let step = 0; step < window; step++) {
     const index = from + ((start - from + step) % window);
     const use = useOf(pool[index]!);
     if (use === 'completes') return takeRosterRow(pool, from, index);
+    if (use === 'heldBack') heldBackIndex ??= index;
     if (use === 'leavesBlank') blankIndex ??= index;
   }
 
-  return blankIndex === undefined
+  const fallback = heldBackIndex ?? blankIndex;
+  return fallback === undefined
     ? undefined
-    : takeRosterRow(pool, from, blankIndex);
+    : takeRosterRow(pool, from, fallback);
 }
 
 /** Swaps the row at `index` into `pool[from]` and returns it. */
@@ -618,9 +625,15 @@ export function createNodesForStage(
     if (roster.used.has(row[entityPrimaryKeyProperty])) return undefined;
 
     const fixed = fixedValuesFor(row);
-    return rosterRowIsDrawable(ctx, scope, fixed, row[entityPrimaryKeyProperty])
-      ? rulesAllow(row, fixed)
-      : undefined;
+    const owner = row[entityPrimaryKeyProperty];
+    if (!rosterRowIsDrawable(ctx, scope, fixed, owner)) return undefined;
+    const use = rulesAllow(row, fixed);
+    if (use !== 'completes' || !rosterRowIsHeldBack(ctx, scope, fixed, owner)) {
+      return use;
+    }
+    // Like a row that leaves an answer blank, a row held back is taken only
+    // by a stage that cannot make up a person instead.
+    return roster.allowFabrication ? undefined : 'heldBack';
   };
 
   for (let i = 0; i < count; i++) {
@@ -661,7 +674,12 @@ export function createNodesForStage(
     // draw names no value as `checked`, and only the rules of the variables
     // that it draws compare against them, except where the form cannot read
     // them (`unseen`).
-    const hasFixed = Object.keys(fixed).length > 0;
+    // The given values are recorded before the draw, so an answer that the
+    // draw gives a variable held equal to one of them replaces the
+    // reservation that the given value made for it (`claimFixedValues`).
+    if (Object.keys(fixed).length > 0) {
+      claimFixedValues(ctx, scope, definedFixed, primaryKey);
+    }
     const generated = generateAttributesForEntity(
       ctx,
       scope,
@@ -680,7 +698,6 @@ export function createNodesForStage(
       ...generated,
       ...definedFixed,
     };
-    if (hasFixed) claimFixedValues(ctx, scope, definedFixed, primaryKey);
     settleAttributes?.(
       primaryKey,
       attrs,

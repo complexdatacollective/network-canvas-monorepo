@@ -11,6 +11,7 @@ import {
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
+  entityPrimaryKeyProperty,
   type NcNetwork,
   type VariableValue,
 } from '@codaco/shared-consts';
@@ -74,6 +75,8 @@ const BELOW_Q = testId('below-q');
 const U = testId('u');
 /** From 1 to 3. */
 const U_TWIN = testId('u-twin');
+/** From 1 to 3, and at least Twin of U. */
+const ABOVE_U_TWIN = testId('above-u-twin');
 /** At least 5, and must be less than Ceiling. */
 const FLOOR = testId('floor');
 /** From 1 to 10. */
@@ -115,6 +118,28 @@ const UNDER = testId('under');
 const SOLE = testId('sole');
 /** No rules of its own. */
 const SOLE_TWIN = testId('sole-twin');
+
+/** May only be 1. */
+const ONE = testId('one');
+/** Required, unique, may only be 1, and must be the same as One. */
+const SOLE_OF_ONE = testId('sole-of-one');
+/** Must be the same as One. */
+const ECHO_OF_ONE = testId('echo-of-one');
+
+/**
+ * Unique, a number from 1 to a million, which is too many values to search,
+ * and must be the same as Twin of Wide.
+ */
+const WIDE = testId('wide');
+/** From 1 to a million. */
+const WIDE_TWIN = testId('wide-twin');
+
+/** Unique, a day from 1 to 3 January 2020, and the same as Twin of Day. */
+const DAY = testId('day');
+/** A day from 1 to 3 January 2020. */
+const DAY_TWIN = testId('day-twin');
+/** A day from 1 to 3 January 2020, and no earlier than Twin of Day. */
+const AFTER_DAY_TWIN = testId('after-day-twin');
 
 /** Unique, from 5 to 14. */
 const SPREAD = testId('spread');
@@ -347,6 +372,77 @@ const variables = {
     },
   },
   [SOLE_TWIN]: { name: 'sole_twin', type: 'number', component: 'Number' },
+  [ABOVE_U_TWIN]: {
+    name: 'above_u_twin',
+    type: 'number',
+    component: 'Number',
+    validation: {
+      minValue: 1,
+      maxValue: 3,
+      greaterThanOrEqualToVariable: U_TWIN,
+    },
+  },
+  [ONE]: {
+    name: 'one',
+    type: 'number',
+    component: 'Number',
+    validation: { minValue: 1, maxValue: 1 },
+  },
+  [SOLE_OF_ONE]: {
+    name: 'sole_of_one',
+    type: 'number',
+    component: 'Number',
+    validation: {
+      required: true,
+      unique: true,
+      minValue: 1,
+      maxValue: 1,
+      sameAs: ONE,
+    },
+  },
+  [ECHO_OF_ONE]: {
+    name: 'echo_of_one',
+    type: 'number',
+    component: 'Number',
+    validation: { sameAs: ONE },
+  },
+  [WIDE]: {
+    name: 'wide',
+    type: 'number',
+    component: 'Number',
+    validation: {
+      unique: true,
+      minValue: 1,
+      maxValue: 1_000_000,
+      sameAs: WIDE_TWIN,
+    },
+  },
+  [WIDE_TWIN]: {
+    name: 'wide_twin',
+    type: 'number',
+    component: 'Number',
+    validation: { minValue: 1, maxValue: 1_000_000 },
+  },
+  [DAY]: {
+    name: 'day',
+    type: 'datetime',
+    component: 'DatePicker',
+    parameters: { type: 'full', min: '2020-01-01', max: '2020-01-03' },
+    validation: { unique: true, sameAs: DAY_TWIN },
+  },
+  [DAY_TWIN]: {
+    name: 'day_twin',
+    type: 'datetime',
+    component: 'DatePicker',
+    parameters: { type: 'full', min: '2020-01-01', max: '2020-01-03' },
+  },
+  [AFTER_DAY_TWIN]: {
+    name: 'after_day_twin',
+    type: 'datetime',
+    component: 'DatePicker',
+    parameters: { type: 'full', min: '2020-01-01', max: '2020-01-03' },
+    validation: { greaterThanOrEqualToVariable: DAY_TWIN },
+  },
   [SAME_AS_K]: {
     name: 'same_as_k',
     type: 'boolean',
@@ -512,7 +608,11 @@ const nameGenerator = (
           : {
               additionalAttributes: Object.entries(given).map(
                 ([variable, value]) => ({
-                  id: testId(`given-${variable}`),
+                  id: testId(
+                    id === 'name-generator'
+                      ? `given-${variable}`
+                      : `${id}-given-${variable}`,
+                  ),
                   variable,
                   value,
                 }),
@@ -988,6 +1088,41 @@ const peopleOfEachSeed = (stages: Stage[], people: number) => {
   );
 };
 
+/** A roster that adds `people` people from the rows of its data file. */
+const rosterStage = (people: number): Stage =>
+  ({
+    id: testId('roster'),
+    label: en('Roster'),
+    type: 'NameGeneratorRoster',
+    subject: { entity: 'node', type: PERSON },
+    dataSource: 'roster-asset',
+    prompts: [{ id: testId('roster-prompt'), text: en('Who?') }],
+    behaviours: { minNodes: people, maxNodes: people },
+  }) as unknown as Stage;
+
+/**
+ * The people of the network that each seed generates, with a roster whose
+ * rows give Twin of Slot the values of `twins`.
+ */
+const rosterPeopleOfEachSeed = (stages: Stage[], twins: readonly boolean[]) => {
+  const rows = twins.map((twin, index) => ({
+    [entityPrimaryKeyProperty]: `row-${index}`,
+    type: PERSON,
+    [entityAttributesProperty]: { [NAME]: `Row ${index}`, [SLOT_TWIN]: twin },
+  }));
+  return SEEDS.map((seed) =>
+    nodesOf(
+      generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages,
+        seed,
+        externalData: { [testId('roster')]: rows },
+      }).network,
+    ),
+  );
+};
+
 describe('a shown answer that a rule ties to an answer drawn again', () => {
   it('is drawn again with it', () => {
     // Q and Below Q are drawn while P is hidden, so Q is free and Below Q is
@@ -1285,6 +1420,382 @@ describe('a later stage steers the answers drawn now and never refuses them', ()
     ];
     const nodes = generated(hidden, nodesOf, 2);
     for (const node of nodes) expect(node).not.toHaveProperty(CAPPED);
+  });
+});
+
+describe('a value drawn for an answer that a later form may ask', () => {
+  it('is held back from the values drawn for that answer for other people', () => {
+    // Twin of U and Above Twin of U, which must be at least Twin, are
+    // answered when each of three people is added. The Alter Form asks U,
+    // which is unique, from 1 to 3, and must be the same as Twin, so the
+    // Twins are drawn with a value for U in view. The comparison makes the
+    // draw search Twin and Above together, and each person's search prefers a
+    // value for U that no earlier person's search chose, so the three U's
+    // asked later are 1, 2 and 3.
+    const stages = [
+      nameGenerator(
+        [field(NAME), field(U_TWIN), field(ABOVE_U_TWIN)],
+        [NAME, U_TWIN, ABOVE_U_TWIN],
+        3,
+      ),
+      alterForm('asks-u', [field(U, 'u-')], [U], 'u-'),
+    ];
+    for (const nodes of peopleOfEachSeed(stages, 3)) {
+      for (const node of nodes) expect(node[U]).toBe(node[U_TWIN]);
+      expect(sortedValues(nodes.map((node) => node[U]))).toEqual([
+        '1',
+        '2',
+        '3',
+      ]);
+    }
+  });
+
+  it('is kept apart from the values that other people hold for that answer when the draw searches answers together', () => {
+    // Four people answer Twin of Day and After Twin of Day, which must be no
+    // earlier than Twin, when they are added. The Alter Form asks Day, which
+    // is unique, one of three days, and must be the same as Twin. The
+    // comparison makes the draw search Twin and After together. The first
+    // three people hold the three days for Day, so no day is left for the
+    // fourth person's Day. The search does not give it one of theirs: the
+    // fourth person's Twin is drawn as if no form came after it, and is not
+    // always the same day.
+    const stages = [
+      nameGenerator(
+        [field(NAME), field(DAY_TWIN), field(AFTER_DAY_TWIN)],
+        [NAME, DAY_TWIN, AFTER_DAY_TWIN],
+        4,
+      ),
+      alterForm('asks-day', [field(DAY, 'day-')], [DAY], 'day-'),
+    ];
+    const fourthTwins = peopleOfEachSeed(stages, 4).map(
+      (nodes) => nodes[3]?.[DAY_TWIN],
+    );
+    expect(new Set(fourthTwins).size).toBeGreaterThan(1);
+  });
+
+  it('walks past every value that other people hold for that answer', () => {
+    // A name generator adds nine people from rows that give Twin of Wide the
+    // values 1 to 9, and asks only their names. Wide is unique and must be
+    // the same as Twin, and the Alter Form asks it of everyone, so each of
+    // those people holds their value for Wide, as a value for an answer to
+    // come. The last person answers Twin when they are added. Wide has too
+    // many values to search, so the draw offers them in order from 1, and
+    // walks past the nine values that the others hold to leave the last
+    // person's Wide 10.
+    const stages = [
+      nameGenerator([field(NAME, 'given-')], [NAME], 9, undefined, 'given'),
+      nameGenerator(
+        [field(NAME, 'last-'), field(WIDE_TWIN, 'last-')],
+        [NAME, WIDE_TWIN],
+        1,
+        undefined,
+        'last',
+      ),
+      alterForm('asks-wide', [field(WIDE, 'wide-')], [WIDE], 'wide-'),
+    ];
+    const rows = Array.from({ length: 9 }, (_, index) => ({
+      [entityPrimaryKeyProperty]: `row-${index}`,
+      type: PERSON,
+      [entityAttributesProperty]: {
+        [NAME]: `Row ${index}`,
+        [WIDE_TWIN]: index + 1,
+      },
+    }));
+    for (const seed of SEEDS) {
+      const nodes = nodesOf(
+        generateNetwork({
+          ...ENGLISH_FORMS,
+          codebook,
+          stages,
+          seed,
+          externalData: { [testId('given')]: rows },
+          config: { rosterDrawRatio: 1 },
+        }).network,
+      );
+      expect(nodes).toHaveLength(10);
+      for (const node of nodes) expect(node[WIDE]).toBe(node[WIDE_TWIN]);
+      expect(nodes[9]?.[WIDE]).toBe(10);
+    }
+  });
+
+  it('is taken by no other person when the form never shows that answer', () => {
+    // Each person answers One, which may only be 1, when they are added. The
+    // Alter Form shows Sole of One, which is unique, may only be 1 and must
+    // be the same as One, only while K has no answer, and the prompt that
+    // adds the first person gives K. The value drawn for the first person's
+    // Sole of One while One was drawn is never an answer, so it does not
+    // take 1 from the second person, who is asked Sole of One.
+    const stages = [
+      nameGenerator(
+        [field(NAME, 'first-'), field(ONE, 'first-')],
+        [NAME, ONE],
+        1,
+        { [K]: true },
+        'first',
+      ),
+      nameGenerator(
+        [field(NAME, 'second-'), field(ONE, 'second-')],
+        [NAME, ONE],
+        1,
+        undefined,
+        'second',
+      ),
+      alterForm(
+        'may-show-sole-of-one',
+        [whenMissing('node', K, [field(SOLE_OF_ONE, 'sole-of-one-')])],
+        [SOLE_OF_ONE],
+        'sole-of-one-',
+      ),
+    ];
+    for (const nodes of peopleOfEachSeed(stages, 2)) {
+      const [first, second] = nodes;
+      expect(first).toMatchObject({ [K]: true, [ONE]: 1 });
+      expect(first).not.toHaveProperty(SOLE_OF_ONE);
+      expect(second).not.toHaveProperty(K);
+      expect(second).toMatchObject({ [ONE]: 1, [SOLE_OF_ONE]: 1 });
+    }
+  });
+
+  it('is taken by no other person when it is held equal to that answer only through an earlier answer', () => {
+    // As above, but a form between them asks Echo of One, which must be the
+    // same as One. Echo of One is tied to Sole of One only through One, which
+    // each person answered when they were added, so the value that the form
+    // gives Sole of One is the value of One. It is not an answer, and does
+    // not take 1 from the second person, who is asked Sole of One.
+    const stages = [
+      nameGenerator(
+        [field(NAME, 'first-'), field(ONE, 'first-')],
+        [NAME, ONE],
+        1,
+        { [K]: true },
+        'first',
+      ),
+      nameGenerator(
+        [field(NAME, 'second-'), field(ONE, 'second-')],
+        [NAME, ONE],
+        1,
+        undefined,
+        'second',
+      ),
+      alterForm(
+        'asks-echo-of-one',
+        [field(ECHO_OF_ONE, 'echo-of-one-')],
+        [ECHO_OF_ONE],
+        'echo-of-one-',
+      ),
+      alterForm(
+        'may-show-sole-of-one',
+        [whenMissing('node', K, [field(SOLE_OF_ONE, 'sole-of-one-')])],
+        [SOLE_OF_ONE],
+        'sole-of-one-',
+      ),
+    ];
+    for (const nodes of peopleOfEachSeed(stages, 2)) {
+      const [first, second] = nodes;
+      expect(first).toMatchObject({ [K]: true, [ONE]: 1, [ECHO_OF_ONE]: 1 });
+      expect(first).not.toHaveProperty(SOLE_OF_ONE);
+      expect(second).toMatchObject({
+        [ONE]: 1,
+        [ECHO_OF_ONE]: 1,
+        [SOLE_OF_ONE]: 1,
+      });
+    }
+  });
+
+  it('does not steer the answers of a person toward a value that another person holds for that answer', () => {
+    // Three people answer Twin of Slot when they are added. The Alter Form
+    // shows Slot, which is unique and must be the same as Twin, only while
+    // Twin is true. The first two people hold true and false for Slot, so
+    // no value is left for the third person's Slot. Their Twin is then drawn
+    // as if no form came after it, and is not always the value that makes
+    // the form show Slot to them.
+    const stages = [
+      nameGenerator([field(NAME), field(SLOT_TWIN)], [NAME, SLOT_TWIN], 3),
+      alterForm(
+        'may-show-slot',
+        [whenTrue('node', SLOT_TWIN, [field(SLOT, 'slot-')])],
+        [SLOT],
+        'slot-',
+      ),
+    ];
+    const thirdTwins = peopleOfEachSeed(stages, 3).map(
+      (nodes) => nodes[2]?.[SLOT_TWIN],
+    );
+    expect(new Set(thirdTwins)).toEqual(new Set([true, false]));
+  });
+});
+
+describe('a value that a prompt gives, held equal to a unique answer to come', () => {
+  it('is taken by no other person when the form never shows that answer', () => {
+    // Each prompt gives Twin of Slot = true, and the first also gives K. The
+    // Alter Form shows Slot, which is unique and must be the same as Twin,
+    // only while K has no answer. The first person is never asked Slot, so
+    // the value that their Twin holds for it does not take true from the
+    // second person, who is asked Slot.
+    const stages = [
+      nameGenerator(
+        [field(NAME, 'first-')],
+        [NAME],
+        1,
+        { [K]: true, [SLOT_TWIN]: true },
+        'first',
+      ),
+      nameGenerator(
+        [field(NAME, 'second-')],
+        [NAME],
+        1,
+        { [SLOT_TWIN]: true },
+        'second',
+      ),
+      alterForm(
+        'may-show-slot',
+        [whenMissing('node', K, [field(SLOT, 'slot-')])],
+        [SLOT],
+        'slot-',
+      ),
+    ];
+    for (const nodes of peopleOfEachSeed(stages, 2)) {
+      const [first, second] = nodes;
+      expect(first).toMatchObject({ [K]: true, [SLOT_TWIN]: true });
+      expect(first).not.toHaveProperty(SLOT);
+      expect(second).not.toHaveProperty(K);
+      expect(second).toMatchObject({ [SLOT_TWIN]: true, [SLOT]: true });
+    }
+  });
+});
+
+describe('a value that a roster row gives, held equal to a unique answer', () => {
+  it('is replaced by the answer that the roster gives', () => {
+    // The two roster rows give Twin of Slot true and false, and the roster
+    // gives each person every other value, so each answers Slot, which is
+    // unique, the same as Twin. The Alter Form asks Slot of everyone and
+    // checks that it is the same as Twin. Each roster person's answer
+    // replaces the value that their Twin holds for Slot, so the third
+    // person, asked Slot when they are added, has no value left, and the
+    // roster people keep their answers on the Alter Form.
+    const stages = [
+      rosterStage(2),
+      nameGenerator(
+        [field(NAME, 'third-'), field(SLOT, 'third-')],
+        [NAME, SLOT],
+        1,
+        undefined,
+        'third',
+      ),
+      alterForm('asks-slot', [field(SLOT, 'slot-')], [SLOT], 'slot-'),
+    ];
+    for (const nodes of rosterPeopleOfEachSeed(stages, [true, false])) {
+      expect(nodes).toHaveLength(3);
+      const [first, second, third] = nodes;
+      expect(first?.[SLOT]).toBe(first?.[SLOT_TWIN]);
+      expect(second?.[SLOT]).toBe(second?.[SLOT_TWIN]);
+      expect(third).not.toHaveProperty(SLOT);
+    }
+  });
+
+  it('is passed over while another row is left, when another person holds that value for an answer to come', () => {
+    // The first person answers Twin of Slot when they are added. The Alter
+    // Form asks Slot of everyone, and Slot is unique and must be the same as
+    // Twin, so the first person's Twin holds its value for Slot. Of the two
+    // roster rows, one gives Twin the same value. The roster prefers the
+    // other row, so the person added from the roster can answer Slot too.
+    const stages = [
+      nameGenerator(
+        [field(NAME, 'first-'), field(SLOT_TWIN, 'first-')],
+        [NAME, SLOT_TWIN],
+        1,
+        undefined,
+        'first',
+      ),
+      rosterStage(1),
+      alterForm('asks-slot', [field(SLOT, 'slot-')], [SLOT], 'slot-'),
+    ];
+    for (const nodes of rosterPeopleOfEachSeed(stages, [true, false])) {
+      expect(nodes).toHaveLength(2);
+      for (const node of nodes) expect(node[SLOT]).toBe(node[SLOT_TWIN]);
+      expect(sortedValues(nodes.map((node) => node[SLOT]))).toEqual([
+        'false',
+        'true',
+      ]);
+    }
+  });
+
+  it('is still drawn when no other row is left, when another person holds that value for an answer that is never asked', () => {
+    // The first person answers Twin of Slot when they are added, and their
+    // prompt gives K. The Alter Form shows Slot only while K has no answer,
+    // so the first person is never asked Slot, and the value that their Twin
+    // holds for it is never an answer. The roster adds two people, one from
+    // each row, although one row gives Twin the first person's value.
+    const stages = [
+      nameGenerator(
+        [field(NAME, 'first-'), field(SLOT_TWIN, 'first-')],
+        [NAME, SLOT_TWIN],
+        1,
+        { [K]: true },
+        'first',
+      ),
+      rosterStage(2),
+      alterForm(
+        'may-show-slot',
+        [whenMissing('node', K, [field(SLOT, 'slot-')])],
+        [SLOT],
+        'slot-',
+      ),
+    ];
+    for (const nodes of rosterPeopleOfEachSeed(stages, [true, false])) {
+      expect(nodes).toHaveLength(3);
+      const [first, ...roster] = nodes;
+      expect(first).toMatchObject({ [K]: true });
+      expect(first).not.toHaveProperty(SLOT);
+      expect(sortedValues(roster.map((node) => node[SLOT_TWIN]))).toEqual([
+        'false',
+        'true',
+      ]);
+    }
+  });
+
+  it('is passed over for a person made up instead, by a stage that can make one up', () => {
+    // The first person answers Twin of Slot when they are added, and the
+    // Alter Form asks Slot of everyone, so the first person's Twin holds its
+    // value for Slot. The second name generator adds two people, from the
+    // two rows of its data file where it can. One row gives Twin the first
+    // person's value, and the stage makes up a person rather than add it.
+    const stages = [
+      nameGenerator(
+        [field(NAME, 'first-'), field(SLOT_TWIN, 'first-')],
+        [NAME, SLOT_TWIN],
+        1,
+        undefined,
+        'first',
+      ),
+      nameGenerator([field(NAME, 'second-')], [NAME], 2, undefined, 'second'),
+      alterForm('asks-slot', [field(SLOT, 'slot-')], [SLOT], 'slot-'),
+    ];
+    expectValid(stages);
+    const rows = [true, false].map((twin, index) => ({
+      [entityPrimaryKeyProperty]: `row-${index}`,
+      type: PERSON,
+      [entityAttributesProperty]: { [NAME]: `Row ${index}`, [SLOT_TWIN]: twin },
+    }));
+    for (const seed of SEEDS) {
+      const { nodes } = generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages,
+        seed,
+        externalData: { [testId('second')]: rows },
+        config: { rosterDrawRatio: 1 },
+      }).network;
+      expect(nodes).toHaveLength(3);
+      const first = nodes[0]?.[entityAttributesProperty];
+      const fromRows = nodes.filter((node) =>
+        node[entityPrimaryKeyProperty].startsWith('row-'),
+      );
+      expect(fromRows).toHaveLength(1);
+      expect(fromRows[0]?.[entityAttributesProperty][SLOT_TWIN]).not.toBe(
+        first?.[SLOT_TWIN],
+      );
+    }
   });
 });
 

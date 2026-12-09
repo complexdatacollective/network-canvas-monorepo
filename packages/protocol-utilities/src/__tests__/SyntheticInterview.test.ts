@@ -2799,6 +2799,79 @@ describe('validation rules on generated nodes', () => {
     );
   });
 
+  it('refuses a unique value the caller sets on two nodes through variables held equal, in either order', () => {
+    // Every variable of a procedural node is drawn, so a node given Alias
+    // answers Code name with the same value. Which node is given which
+    // variable does not matter.
+    for (const order of [
+      ['codeName', 'alias'],
+      ['alias', 'codeName'],
+    ] as const) {
+      const si = new SyntheticInterview(42);
+      const nt = si.addNodeType();
+      const codeName = nt.addVariable({
+        type: 'text',
+        name: 'codeName',
+        validation: { unique: true },
+      });
+      const alias = nt.addVariable({
+        type: 'text',
+        name: 'alias',
+        validation: { sameAs: codeName.id },
+      });
+      const ids = { codeName: codeName.id, alias: alias.id };
+      si.addStage('Sociogram', {
+        subject: { entity: 'node', type: nt.id },
+        initialNodes: { count: 2 },
+      });
+      si.setNodeAttribute(0, ids[order[0]], 'Raven');
+      si.setNodeAttribute(1, ids[order[1]], 'Raven');
+
+      expect(() => si.getNetwork(), order.join(' then ')).toThrow(
+        /the caller sets these variables, which are held equal, to "Raven" on two nodes/,
+      );
+    }
+  });
+
+  it('lets a manual node hold a value that another node holds in a unique variable held equal to it, in either order', () => {
+    // A manual node keeps the variables that it was not built with neutral,
+    // so the node built with Alias holds no Code name of "Raven".
+    for (const order of [
+      ['codeName', 'alias'],
+      ['alias', 'codeName'],
+    ] as const) {
+      const si = new SyntheticInterview(42);
+      const nt = si.addNodeType();
+      const codeName = nt.addVariable({
+        type: 'text',
+        name: 'codeName',
+        validation: { unique: true },
+      });
+      const alias = nt.addVariable({
+        type: 'text',
+        name: 'alias',
+        validation: { sameAs: codeName.id },
+      });
+      const ids = { codeName: codeName.id, alias: alias.id };
+      const stage = si.addStage('Narrative', {
+        subject: { entity: 'node', type: nt.id },
+      });
+      si.addManualNode(stage.id, nt.id, 'person-1', {
+        [ids[order[0]]]: 'Raven',
+      });
+      si.addManualNode(stage.id, nt.id, 'person-2', {
+        [ids[order[1]]]: 'Raven',
+      });
+
+      const codeNames = attributesOf(si.getNetwork()).map(
+        (attrs) => attrs[codeName.id],
+      );
+      expect(codeNames, order.join(' then ')).toEqual(
+        order.map((variable) => (variable === 'codeName' ? 'Raven' : '')),
+      );
+    }
+  });
+
   it('lets one node hold a unique value across every variable of its group', () => {
     const si = new SyntheticInterview(42);
     const nt = si.addNodeType();

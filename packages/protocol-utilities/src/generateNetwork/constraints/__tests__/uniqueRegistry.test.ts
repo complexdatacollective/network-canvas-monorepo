@@ -47,8 +47,7 @@ describe('UniqueRegistry', () => {
   });
 
   it('holds one value for each entity in a slot, replacing its claim', () => {
-    // An answer drawn again, or drawn for a variable whose value the entity
-    // held for it while it was to come, replaces the entity's claim.
+    // An answer drawn again replaces the entity's claim.
     const registry = new UniqueRegistry();
     registry.claim('node:person', 'band', 1, 'n1');
     registry.claim('node:person', 'band', 2, 'n1');
@@ -159,25 +158,25 @@ describe('UniqueRegistry', () => {
 
     registry.unreserve('node:person', 'band', 2);
 
-    expect(registry.isReserved('node:person', 'band', 2)).toBe(true);
+    expect(registry.isReserved('node:person', 'band', 2, 'n1')).toBe(true);
 
     registry.unreserve('node:person', 'band', 2);
 
-    expect(registry.isReserved('node:person', 'band', 2)).toBe(false);
+    expect(registry.isReserved('node:person', 'band', 2, 'n1')).toBe(false);
   });
 
   it('separates reservations when colons make concatenated slot names equal', () => {
     const registry = new UniqueRegistry();
     registry.reserve('node:a', 'b:c', 2);
 
-    expect(registry.isReserved('node:a', 'b:c', 2)).toBe(true);
-    expect(registry.isReserved('node:a:b', 'c', 2)).toBe(false);
+    expect(registry.isReserved('node:a', 'b:c', 2, 'n1')).toBe(true);
+    expect(registry.isReserved('node:a:b', 'c', 2, 'n1')).toBe(false);
 
     registry.reserve('node:a:b', 'c', 2);
     registry.unreserve('node:a', 'b:c', 2);
 
-    expect(registry.isReserved('node:a', 'b:c', 2)).toBe(false);
-    expect(registry.isReserved('node:a:b', 'c', 2)).toBe(true);
+    expect(registry.isReserved('node:a', 'b:c', 2, 'n1')).toBe(false);
+    expect(registry.isReserved('node:a:b', 'c', 2, 'n1')).toBe(true);
   });
 
   it('ignores an unreserve of a value nothing is holding', () => {
@@ -189,7 +188,117 @@ describe('UniqueRegistry', () => {
     registry.unreserve('node:person', 'band', 2);
     registry.unreserve('node:person', 'band', 2);
 
-    expect(registry.isReserved('node:person', 'band', 2)).toBe(false);
+    expect(registry.isReserved('node:person', 'band', 2, 'n1')).toBe(false);
+  });
+
+  it('holds back a value reserved for a later answer without taking it', () => {
+    // A value drawn for an answer that a later stage may ask is not an
+    // answer: no other entity is refused it, and it is not counted as one.
+    const registry = new UniqueRegistry();
+    registry.reserveFor('node:person', 'band', 2, 'n1');
+
+    expect(registry.isTaken('node:person', 'band', 2, 'n2')).toBe(false);
+    expect(registry.claimedCount('node:person', 'band', 'n2')).toBe(0);
+    expect(registry.isReserved('node:person', 'band', 2, 'n2')).toBe(true);
+    expect(registry.isReserved('node:person', 'band', 2, 'n1')).toBe(false);
+    expect(registry.isReserved('node:person', 'band', 3, 'n2')).toBe(false);
+
+    // Another entity's answer is taken for an entity that only reserves the
+    // same value.
+    registry.claim('node:person', 'band', 2, 'n2');
+
+    expect(registry.isTaken('node:person', 'band', 2, 'n1')).toBe(true);
+    expect(registry.isTaken('node:person', 'band', 2, 'n2')).toBe(false);
+    expect(registry.claimedCount('node:person', 'band', 'n1')).toBe(1);
+  });
+
+  it('replaces a reservation for a later answer with the answer', () => {
+    const registry = new UniqueRegistry();
+    registry.reserveFor('node:person', 'band', 2, 'n1');
+    registry.claim('node:person', 'band', 3, 'n1');
+
+    expect(registry.isReserved('node:person', 'band', 2, 'n2')).toBe(false);
+    expect(registry.isTaken('node:person', 'band', 3, 'n2')).toBe(true);
+
+    registry.reserveFor('node:person', 'band', 4, 'n1');
+
+    expect(registry.isTaken('node:person', 'band', 3, 'n2')).toBe(false);
+    expect(registry.isReserved('node:person', 'band', 4, 'n2')).toBe(true);
+
+    registry.release('node:person', 'band', 'n1');
+
+    expect(registry.isReserved('node:person', 'band', 4, 'n2')).toBe(false);
+  });
+
+  it('keeps a value held back while another entity still reserves it', () => {
+    const registry = new UniqueRegistry();
+    registry.reserveFor('node:person', 'band', 2, 'n1');
+    registry.reserveFor('node:person', 'band', 2, 'n2');
+
+    expect(registry.isReserved('node:person', 'band', 2, 'n1')).toBe(true);
+
+    registry.release('node:person', 'band', 'n2');
+
+    expect(registry.isReserved('node:person', 'band', 2, 'n1')).toBe(false);
+    expect(registry.isReserved('node:person', 'band', 2, 'n3')).toBe(true);
+  });
+
+  it('keeps reservations for later answers apart from holds of no entity', () => {
+    // An unreserve that outnumbers the holds of no entity gives back nothing
+    // that an entity reserved.
+    const registry = new UniqueRegistry();
+    registry.reserveFor('node:person', 'band', 2, 'n1');
+    registry.reserve('node:person', 'band', 2);
+
+    registry.unreserve('node:person', 'band', 2);
+    registry.unreserve('node:person', 'band', 2);
+
+    expect(registry.isReserved('node:person', 'band', 2, 'n2')).toBe(true);
+    expect(registry.isReserved('node:person', 'band', 2, 'n1')).toBe(false);
+
+    registry.reserve('node:person', 'band', 2);
+
+    expect(registry.isReserved('node:person', 'band', 2, 'n1')).toBe(true);
+  });
+
+  it('counts the values that other entities hold as answers or reservations', () => {
+    // A value drawn for a later answer may take no value that another entity
+    // holds, either way, and walks past each of them once.
+    const registry = new UniqueRegistry();
+    registry.claim('node:person', 'band', 1, 'n1');
+    registry.reserveFor('node:person', 'band', 2, 'n2');
+    registry.reserveFor('node:person', 'band', 1, 'n3');
+
+    expect(registry.isHeld('node:person', 'band', 1, 'n4')).toBe(true);
+    expect(registry.isHeld('node:person', 'band', 2, 'n4')).toBe(true);
+    expect(registry.isHeld('node:person', 'band', 2, 'n2')).toBe(false);
+    expect(registry.isHeld('node:person', 'band', 3, 'n4')).toBe(false);
+    expect(registry.heldCount('node:person', 'band', 'n4')).toBe(2);
+    expect(registry.heldCount('node:person', 'band', 'n2')).toBe(1);
+    expect(registry.heldCount('node:person', 'band', 'n3')).toBe(2);
+
+    // A hold of no entity is not counted.
+    registry.reserve('node:person', 'band', 4);
+
+    expect(registry.isHeld('node:person', 'band', 4, 'n4')).toBe(false);
+    expect(registry.heldCount('node:person', 'band', 'n4')).toBe(2);
+  });
+
+  it('puts back an answer or a reservation at a checkpoint', () => {
+    const registry = new UniqueRegistry();
+    registry.claim('node:person', 'band', 1, 'n1');
+    registry.reserveFor('node:person', 'rank', 5, 'n1');
+    const restore = registry.checkpoint('node:person', ['band', 'rank'], 'n1');
+
+    registry.reserveFor('node:person', 'band', 2, 'n1');
+    registry.claim('node:person', 'rank', 6, 'n1');
+    restore();
+
+    expect(registry.isTaken('node:person', 'band', 1, 'n2')).toBe(true);
+    expect(registry.isReserved('node:person', 'band', 2, 'n2')).toBe(false);
+    expect(registry.isReserved('node:person', 'rank', 5, 'n2')).toBe(true);
+    expect(registry.isTaken('node:person', 'rank', 5, 'n2')).toBe(false);
+    expect(registry.isTaken('node:person', 'rank', 6, 'n2')).toBe(false);
   });
 
   it('separates sequences when colons make concatenated slot names equal', () => {

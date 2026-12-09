@@ -489,6 +489,22 @@ const withFilterRuleIds = <F extends { rules: readonly object[] }>(
   scope: string,
 ) => ({ ...filter, rules: withRowIds(filter.rules, `${scope}/rules`) });
 
+/**
+ * The variables whose values an entity that the builder creates answers. A
+ * procedural entity is drawn whole, so it answers every variable: a value
+ * written onto one variable is its answer to each variable that `sameAs`
+ * holds equal to it. A manual entity answers only the variables that it was
+ * built with, and keeps the rest neutral.
+ */
+function answersOf(
+  entry: Readonly<{ manual?: boolean }>,
+  explicit: Readonly<Record<string, VariableValue>>,
+): (variableId: string) => boolean {
+  if (entry.manual !== true) return () => true;
+  return (variableId) =>
+    explicit[variableId] !== undefined && explicit[variableId] !== null;
+}
+
 export class SyntheticInterview {
   private seed: number;
   private idCounter = 0;
@@ -2062,17 +2078,20 @@ export class SyntheticInterview {
         { entity: 'node', type: nodeEntry.type },
         explicit,
       );
+      const answers = answersOf(nodeEntry, explicit);
       this.refuseDuplicateFixedValues(
         ctx,
         { entity: 'node', type: nodeEntry.type },
         explicit,
         nodeEntry.uid,
+        answers,
       );
       claimFixedValues(
         ctx,
         { entity: 'node', type: nodeEntry.type },
         explicit,
         nodeEntry.uid,
+        answers,
       );
     }
 
@@ -2086,17 +2105,20 @@ export class SyntheticInterview {
         { entity: 'edge', type: edgeEntry.type },
         explicit,
       );
+      const answers = answersOf(edgeEntry, explicit);
       this.refuseDuplicateFixedValues(
         ctx,
         { entity: 'edge', type: edgeEntry.type },
         explicit,
         edgeEntry.uid,
+        answers,
       );
       claimFixedValues(
         ctx,
         { entity: 'edge', type: edgeEntry.type },
         explicit,
         edgeEntry.uid,
+        answers,
       );
     }
 
@@ -2536,9 +2558,11 @@ export class SyntheticInterview {
    * one value is settled before any drawing, on every seed.
    *
    * Read against what earlier entities claimed in the slot of each `unique`
-   * variable that `sameAs` holds equal to the one set (`uniqueSlotsHeldEqual`):
-   * a single entity setting every member of such a group to one value claims
-   * it once in each slot and is no duplicate.
+   * variable that `sameAs` holds equal to the one set (`uniqueSlotsHeldEqual`)
+   * and that the entity answers (`answers`): a single entity setting every
+   * member of such a group to one value claims it once in each slot and is no
+   * duplicate. A slot that the entity does not answer holds no value of its
+   * own, so it is no duplicate either.
    *
    * Nodes and edges share this because they share the rule: `unique` is
    * declared per variable and scoped per type, and which of the two carries the
@@ -2549,6 +2573,7 @@ export class SyntheticInterview {
     ref: { entity: 'node' | 'edge'; type: string },
     fixed: Record<string, VariableValue>,
     owner: string,
+    answers: (variableId: string) => boolean,
   ): void {
     const constraints = ctx.entityConstraints[ref.entity].get(ref.type);
     if (!constraints) return;
@@ -2559,8 +2584,10 @@ export class SyntheticInterview {
       const value = fixed[id];
       if (value === undefined) continue;
       if (
-        !slots.some((slot) =>
-          ctx.uniqueRegistry.isTaken(registry, slot, value, owner),
+        !slots.some(
+          (slot) =>
+            answers(slot) &&
+            ctx.uniqueRegistry.isTaken(registry, slot, value, owner),
         )
       )
         continue;

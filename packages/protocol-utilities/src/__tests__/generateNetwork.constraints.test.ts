@@ -2123,6 +2123,77 @@ describe('a rule between two fixed attributes', () => {
     ]);
   });
 
+  it('adds a row whose value another person holds for a later answer before a row that leaves the draw no completion', () => {
+    // The first person's prompt gives Twin = true, and the Alter Form asks
+    // Slot, which is unique and must be the same as Twin, so the first
+    // person's Twin holds true for Slot. Of the two rows, the draw cannot
+    // complete the one with age 1, and the other gives Twin true. A value
+    // held for a later answer may never be an answer, so the roster adds
+    // that row rather than leave an answer blank.
+    const codebook = personCodebook({
+      age: {
+        name: 'Age',
+        type: 'number',
+        validation: { minValue: 0, maxValue: 1 },
+      },
+      retired: {
+        name: 'Retired at',
+        type: 'number',
+        validation: { minValue: 0, maxValue: 1, greaterThanVariable: 'age' },
+      },
+      twin: { name: 'Twin', type: 'boolean' },
+      slot: {
+        name: 'Slot',
+        type: 'boolean',
+        validation: { unique: true, sameAs: 'twin' },
+      },
+    });
+    const first = {
+      id: 'stage-first',
+      type: 'NameGenerator',
+      label: 'First',
+      subject: { entity: 'node', type: 'person' },
+      form: { fields: [{ id: 'field-first-age', variable: 'age' }] },
+      prompts: [
+        {
+          id: 'first-prompt',
+          text: 'Name a person',
+          additionalAttributes: [{ variable: 'twin', value: true }],
+        },
+      ],
+      behaviours: { minNodes: 1, maxNodes: 1 },
+    } as unknown as Stage;
+    const asksSlot = {
+      id: 'stage-asks-slot',
+      type: 'AlterForm',
+      label: 'Slot',
+      subject: { entity: 'node', type: 'person' },
+      form: { fields: [{ id: 'field-slot', variable: 'slot' }] },
+    } as unknown as Stage;
+    const rows = rowsOf([
+      { age: 1, twin: false },
+      { age: 0, twin: true },
+    ]);
+
+    for (let seed = 1; seed <= 20; seed++) {
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        seed,
+        codebook,
+        stages: [first, rosterStage(1), askingNobody(codebook), asksSlot],
+        externalData: { 'stage-1': rows.map((row) => ({ ...row })) },
+      });
+
+      const added = network.nodes.find((node) =>
+        node[entityPrimaryKeyProperty].startsWith('roster-'),
+      );
+      expect(added?.[entityPrimaryKeyProperty], `seed ${seed}`).toBe(
+        'roster-1',
+      );
+      expect(added?.[entityAttributesProperty].retired, `seed ${seed}`).toBe(1);
+    }
+  });
+
   it(`passes over a row breaking sameAs between two of its own values, over ${SEEDS} seeds`, () => {
     const failures: string[] = [];
     const rows = rowsOf([

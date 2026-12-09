@@ -321,12 +321,13 @@ function rosterValueCount(rows: RosterRows, variableId: string): number {
 /**
  * The same count read across a whole equality group rather than one member.
  *
- * A drawn row claims every value it carries into each `unique` slot of the
- * group — `claimFixedValues` walks `uniqueSlotsHeldEqual` — and
- * `rosterRowIsDrawable` passes over any later row carrying a value one of
- * those slots already holds. Two drawn rows therefore share no value
- * between them, so the rows carrying any of the group's values can build at
- * most as many nodes as there are distinct values among them, and at most as
+ * `sameAs` holds the members of the group equal, so a value that a row gives
+ * any member is the only value that each `unique` member of the group can
+ * hold on the node built from it. Two rows that carry one value can build two
+ * nodes (`rosterRowIsDrawable` passes over a row only where another node
+ * holds the value as an answer), but only one of those nodes can hold the
+ * value. So the rows carrying any of the group's values hold at most as many
+ * values between them as there are distinct values among them, and at most as
  * many as there are such rows. Rows carrying none of them are the unset case
  * again: the draw supplies the group's value, so they count one apiece.
  *
@@ -373,9 +374,10 @@ function rosterGroupValueCount(
  * equality group `variableIds`.
  *
  * Every member of the group bounds the whole group on its own, by the argument
- * {@link rosterValueCount} makes: a drawn row's value for any member is claimed
- * in each `unique` slot of the group, so it is what a later row carrying that
- * same value is turned away by. Reading the group as a whole bounds it again, and neither
+ * {@link rosterValueCount} makes: a drawn row's value for any member is the
+ * only value that each `unique` member of the group can hold on its node, so
+ * rows carrying one value hold it once between them. Reading the group as a
+ * whole bounds it again, and neither
  * reading dominates the other — a group whose members are populated unevenly is
  * tightest per member, while rows spreading one value across different members
  * are tightest read together. Both are upper bounds on the same quantity, so

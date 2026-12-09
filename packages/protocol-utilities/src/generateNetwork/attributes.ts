@@ -219,14 +219,52 @@ export function releaseRosterValues(
  * and refusing on account of rows the draw may never reach would fail a
  * protocol that generates perfectly well.
  *
- * Reservations are not consulted: the whole drawable pool is reserved before a
- * draw begins, so every row would fail a check that read them.
+ * Only answers turn a row away. A value that another node holds for an answer
+ * that a later stage may ask it (`reserveFor`) may never be an answer, so it
+ * takes no person from the roster; the roster only prefers other rows
+ * (`rosterRowIsHeldBack`). The reservations of no node are not consulted
+ * either: the whole drawable pool is reserved before a draw begins, so every
+ * row would fail a check that read them.
  */
 export function rosterRowIsDrawable(
   ctx: GenerationContext,
   ref: EntityScopeRef,
   fixed: Record<string, VariableValue>,
   owner: string,
+): boolean {
+  return !rosterRowHolds(ctx, ref, fixed, (registry, slot, value) =>
+    ctx.uniqueRegistry.isTaken(registry, slot, value, owner),
+  );
+}
+
+/**
+ * Whether another node holds a `unique` value of the row for an answer that
+ * a later stage may ask it (`reserveFor`), or as an answer. The node built
+ * from such a row leaves that answer no value if both nodes are asked it, so
+ * the roster draws the row only where no other row that the draw can complete
+ * is left. A stage that can make up a person makes one up instead, as it does
+ * for a row that leaves an answer blank.
+ */
+export function rosterRowIsHeldBack(
+  ctx: GenerationContext,
+  ref: EntityScopeRef,
+  fixed: Record<string, VariableValue>,
+  owner: string,
+): boolean {
+  return rosterRowHolds(ctx, ref, fixed, (registry, slot, value) =>
+    ctx.uniqueRegistry.isHeld(registry, slot, value, owner),
+  );
+}
+
+/**
+ * Whether `holds` is true of a value that the row gives, in the slot of a
+ * `unique` variable that `sameAs` holds equal to the variable that it gives.
+ */
+function rosterRowHolds(
+  ctx: GenerationContext,
+  ref: EntityScopeRef,
+  fixed: Record<string, VariableValue>,
+  holds: (registry: string, slot: string, value: VariableValue) => boolean,
 ): boolean {
   const registry = scopeKey(ref);
 
@@ -235,14 +273,10 @@ export function rosterRowIsDrawable(
   )) {
     const value = fixed[id];
     if (value === undefined || value === null) continue;
-    for (const slot of slots) {
-      if (ctx.uniqueRegistry.isTaken(registry, slot, value, owner)) {
-        return false;
-      }
-    }
+    if (slots.some((slot) => holds(registry, slot, value))) return true;
   }
 
-  return true;
+  return false;
 }
 
 /**
@@ -295,20 +329,28 @@ export function reservePromptFixedValues(
  * Generation is handed these as existing values and draws the rest of the
  * entity around them, so nothing was ever issued for them. What is left is to
  * record them: they are in the network, and a later entity issued one as well
- * would be the duplicate `unique` forbids. Each is claimed in the slot of every
+ * would be the duplicate `unique` forbids. Each is held in the slot of every
  * `unique` variable that `sameAs` can hold equal to the variable that holds it
  * (`uniqueSlotsHeldEqual`), as it was checked and held back. A slot holds one
- * value for each entity, so a slot whose own variable was given a value
- * claims that one.
+ * value for each entity. A slot whose own variable the entity answers
+ * (`answers`: by default, a variable that was given a value) claims the value
+ * as an answer. Any other slot has no answer: a later stage may ask that
+ * variable, and the value is reserved for it (`reserveFor`), so it is taken
+ * from no other entity's answer. Called before the rest of the entity is
+ * drawn, so an answer that the draw gives that variable replaces the
+ * reservation.
  */
 export function claimFixedValues(
   ctx: GenerationContext,
   ref: EntityScopeRef,
   fixed: Record<string, VariableValue>,
   owner: string,
+  answers: (variableId: string) => boolean = (id) =>
+    fixed[id] !== undefined && fixed[id] !== null,
 ): void {
   const registry = scopeKey(ref);
   const claims = new Map<string, VariableValue>();
+  const reservations = new Map<string, VariableValue>();
 
   for (const [id, { slots }] of uniqueSlotsHeldEqual(
     checkedConstraintsFor(ctx, ref),
@@ -316,11 +358,15 @@ export function claimFixedValues(
     const value = fixed[id];
     if (value === undefined || value === null) continue;
     for (const slot of slots) {
-      if (slot === id || !claims.has(slot)) claims.set(slot, value);
+      const held = answers(slot) ? claims : reservations;
+      if (slot === id || !held.has(slot)) held.set(slot, value);
     }
   }
 
   for (const [slot, value] of claims) {
     ctx.uniqueRegistry.claim(registry, slot, value, owner);
+  }
+  for (const [slot, value] of reservations) {
+    ctx.uniqueRegistry.reserveFor(registry, slot, value, owner);
   }
 }
