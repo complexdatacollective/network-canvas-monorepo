@@ -108,6 +108,57 @@ class NetworkCanvasModule extends AbstractExternalModule
     }
 
     /**
+     * Proposed hook (not in REDCap yet; see
+     * redcap_module_survey_settings_saved in the External Module framework's
+     * hooks.md): an instrument's survey settings were saved. When the
+     * interview survey no longer lets respondents return without a code, the
+     * partial-response marks are cleared at once, as the unmark-partial API
+     * action does by hand.
+     */
+    public function redcap_module_survey_settings_saved($project_id, $instrument)
+    {
+        if (!$project_id) return;
+        $pid = (int)$project_id;
+        $host = (string)$this->getProjectSetting('interview-instrument', $pid);
+        if ($host === '' || (string)$instrument !== $host) return;
+        $survey = $this->surveySettings($pid, $host);
+        if (!$survey || ((int)$survey['save_and_return'] === 1 && (int)$survey['save_and_return_code_bypass'] === 1)) return;
+        try {
+            $this->unmarkPartial($pid, false);
+        } catch (\Throwable $e) {
+            // The unmark-partial API action does the same by hand.
+        }
+    }
+
+    /**
+     * Without the proposed hook: a participant link that opens the interview
+     * survey while it requires a return code clears this participant's
+     * partial-response mark before REDCap checks for a code (Surveys/index.php
+     * asks for one only when first_submit_time is set). This hook runs in
+     * REDCap's project initialisation, before that check.
+     */
+    public function redcap_every_page_before_render($project_id)
+    {
+        if (!$project_id || !defined('PAGE') || PAGE !== 'surveys/index.php') return;
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET' || !isset($_GET['s'])) return;
+        try {
+            $pid = (int)$project_id;
+            $host = (string)$this->getProjectSetting('interview-instrument', $pid);
+            if ($host === '') return;
+            $survey = $this->surveySettings($pid, $host);
+            if (!$survey || ((int)$survey['save_and_return'] === 1 && (int)$survey['save_and_return_code_bypass'] === 1)) return;
+            $row = $this->query(
+                'select r.record from redcap_surveys_participants p join redcap_surveys_response r on r.participant_id = p.participant_id
+                 where p.hash = ? and p.survey_id = ? and r.completion_time is null and r.first_submit_time is not null limit 1',
+                [(string)$_GET['s'], (int)$survey['survey_id']]
+            )->fetch_assoc();
+            if ($row) $this->unmarkPartial($pid, false, (string)$row['record']);
+        } catch (\Throwable $e) {
+            // Never break REDCap's survey page.
+        }
+    }
+
+    /**
      * Display only: an interview in progress is shown as a partial response
      * (REDCap's own orange icon, titled "Network Canvas interview in
      * progress") for the interview instrument on the Participant List, the
@@ -475,13 +526,19 @@ HTML;
      *
      * @return array{unmarked: string[], kept: string[]}
      */
-    private function unmarkPartial($pid, $dryRun)
+    private function unmarkPartial($pid, $dryRun, $onlyRecord = null)
     {
         $host = (string)$this->getProjectSetting('interview-instrument', $pid);
         $survey = $this->surveySettings($pid, $host);
         if (!$survey) return ['unmarked' => [], 'kept' => [], 'note' => 'the interview instrument is not a survey'];
         $log = \Logging::getLogEventTable($pid);
-        $q = $this->query("select pk, ts from $log where project_id = ? and description = 'Network Canvas interview started' order by log_event_id", [$pid]);
+        $sql = "select pk, ts from $log where project_id = ? and description = 'Network Canvas interview started'";
+        $params = [$pid];
+        if ($onlyRecord !== null) {
+            $sql .= ' and pk = ?';
+            $params[] = (string)$onlyRecord;
+        }
+        $q = $this->query("$sql order by log_event_id", $params);
         $marks = [];
         while ($r = $q->fetch_assoc()) $marks[(string)$r['pk']][] = \DateTime::createFromFormat('YmdHis', (string)$r['ts'])->format('Y-m-d H:i:s');
         $out = ['unmarked' => [], 'kept' => []];

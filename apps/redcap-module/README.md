@@ -154,10 +154,17 @@ REDCap is at http://localhost:8090/redcap/, and Mailpit, which receives every
 email that REDCap sends, is at http://localhost:8091/. Both listen on
 127.0.0.1 only.
 
-The module also uses an External Module hook that has been proposed to REDCap
-but is not part of it (`redcap_module_draft_mode_changed`). It is optional.
-Without it, the module finds out about Draft Mode changes only when Architect
-is open and next checks the project's status.
+The module also uses External Module hooks that have been proposed to REDCap
+but are not part of it. Both are optional.
+
+- `redcap_module_draft_mode_changed`. Without it, the module finds out about
+  Draft Mode changes only when Architect is open and next checks the
+  project's status.
+- `redcap_module_survey_settings_saved`. When a researcher changes the
+  interview survey so that it no longer lets respondents return without a
+  code, the module clears its partial-response marks at once. Without the
+  hook, run the module's `unmark-partial` API action
+  (`scripts/require_return_code.py`) after the change.
 
 ## Building and installing the module
 
