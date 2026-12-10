@@ -131,6 +131,10 @@ async function redcapPages(admin, what) {
     )
       ?.split('/')
       .pop(),
+    moduleMarker: await row
+      .locator('img[src*="stop_gray"], img[src*="circle_"]')
+      .first()
+      .getAttribute('data-nc-marker'),
     link: await row
       .locator('a[href*="surveys/?s="]')
       .first()
@@ -151,7 +155,10 @@ async function redcapPages(admin, what) {
     )
     .first();
   await cell.waitFor();
-  res.dashboard = { icon: (await cell.getAttribute('src')).split('/').pop() };
+  res.dashboard = {
+    icon: (await cell.getAttribute('src')).split('/').pop(),
+    moduleMarker: await cell.getAttribute('data-nc-marker'),
+  };
   res.dashboard.screenshot = await shot(admin, `${what}-dashboard`);
   // Record home page
   await admin.goto(
@@ -163,6 +170,7 @@ async function redcapPages(admin, what) {
   await homeIcon.waitFor();
   res.recordHome = {
     icon: (await homeIcon.getAttribute('src')).split('/').pop(),
+    moduleMarker: await homeIcon.getAttribute('data-nc-marker'),
   };
   res.recordHome.screenshot = await shot(admin, `${what}-record-home`);
   return res;

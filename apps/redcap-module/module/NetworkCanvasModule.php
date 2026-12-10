@@ -480,7 +480,7 @@ HTML;
         $host = (string)$this->getProjectSetting('interview-instrument', $pid);
         $survey = $this->surveySettings($pid, $host);
         if (!$survey) return ['unmarked' => [], 'kept' => [], 'note' => 'the interview instrument is not a survey'];
-        $log = \Logging::getLogEventTable($pid);
+        $log = $this->getProject($pid)->getLogTable();
         $q = $this->query("select pk, ts from $log where project_id = ? and description = 'Network Canvas interview started' order by log_event_id", [$pid]);
         $marks = [];
         while ($r = $q->fetch_assoc()) $marks[(string)$r['pk']][] = \DateTime::createFromFormat('YmdHis', (string)$r['ts'])->format('Y-m-d H:i:s');
@@ -1234,8 +1234,10 @@ HTML;
      * directly, so the response is changed only when the interview survey has
      * Save & Return Later with that option. Otherwise it is left as it is.
      *
-     * There is no REDCap method for this; it updates redcap_surveys_response
-     * (an internal table) for this record's own response only.
+     * The External Module framework's markSurveyResponseStarted() does this
+     * where the framework has it. Otherwise the module updates
+     * redcap_surveys_response (an internal table) for this record's own
+     * response only.
      */
     private function markResponseStarted($pid, $record, $form, $eventId, $instance, $responseId)
     {
@@ -1244,6 +1246,19 @@ HTML;
         if ((int)$survey['save_and_return'] !== 1 || (int)$survey['save_and_return_code_bypass'] !== 1) return 'unchanged: survey settings';
         $instance = (int)($instance ?: 1);
         if (!$eventId) $eventId = (new \Project($pid))->firstEventId;
+        if (method_exists($this->framework, 'markSurveyResponseStarted')) {
+            // The External Module framework's method (proposed): REDCap's own
+            // update, logged by REDCap, for this record's participant response.
+            try {
+                $res = $this->framework->markSurveyResponseStarted($pid, (string)$record, $form, $eventId, $instance);
+            } catch (\Throwable $e) {
+                return 'unchanged: ' . $e->getMessage();
+            }
+            if ($res['status'] === 'completed') return 'complete';
+            if ($res['status'] === 'already-started') return 'partial';
+            \REDCap::logEvent('Network Canvas interview started', 'Survey response marked as partially completed', null, (string)$record, (int)$eventId, (int)$pid);
+            return 'marked partial';
+        }
         $q = $this->query(
             'select r.response_id, r.first_submit_time, r.completion_time from redcap_surveys_response r
              join redcap_surveys_participants p on p.participant_id = r.participant_id
