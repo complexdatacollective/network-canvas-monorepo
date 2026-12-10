@@ -154,10 +154,17 @@ REDCap is at http://localhost:8090/redcap/, and Mailpit, which receives every
 email that REDCap sends, is at http://localhost:8091/. Both listen on
 127.0.0.1 only.
 
-The module also uses an External Module hook that has been proposed to REDCap
-but is not part of it (`redcap_module_draft_mode_changed`). It is optional.
-Without it, the module finds out about Draft Mode changes only when Architect
-is open and next checks the project's status.
+The module also uses two External Module hooks that have been proposed to
+REDCap but are not part of it: `redcap_module_draft_mode_changed($project_id,
+$action)`, with `$action` one of `enter`, `submit`, `approve`, `auto_approve`,
+`reject`, `reset` and `cancel`, and `redcap_module_project_status_changed(
+$project_id, $old_status, $new_status)`. Both are optional. With them, the
+request that changes the project (whoever makes it, with Architect closed)
+writes waiting changes into a draft that has just been opened, makes new
+instruments repeating and gives users rights to them after an approval, and
+records the change for Architect's status. Without them, the module finds out
+only when Architect is open and next checks the project's status, or (for
+repeating instruments and rights) when someone next opens a project page.
 
 ## Building and installing the module
 

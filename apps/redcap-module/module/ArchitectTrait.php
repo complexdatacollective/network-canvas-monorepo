@@ -546,10 +546,12 @@ trait ArchitectTrait
                 $this->archGrantRights($pid);
             } catch (\Throwable $e) {
             }
-            // A draft that was written but then rejected or reset: the live
-            // fields still lack the changes, so they are waiting again.
+            // A draft that was written but then cancelled, removed by an
+            // administrator, or discarded by moving the project back to
+            // development: the live fields still lack the changes, so they
+            // are waiting again (in development they are applied at once).
             $last = $this->archJson($pid, 'architect-sync');
-            if (!$pending && $rowsJson && $status === 1 && $draft === 0 && ($last['outcome'] ?? '') === 'drafted' && $this->archFieldsMatch($this->archModuleRows($pid, false, $this->archHost($pid)), $rows)) {
+            if (!$pending && $rowsJson && $draft === 0 && ($last['outcome'] ?? '') === 'drafted' && $this->archFieldsMatch($this->archModuleRows($pid, false, $this->archHost($pid)), $rows)) {
                 $this->archSet($pid, 'architect-applied-hash', '');
                 $this->archSync($pid);
                 $pending = true;
@@ -608,7 +610,9 @@ trait ArchitectTrait
     /**
      * Called by the proposed redcap_module_draft_mode_changed hook when
      * REDCap changes the project's Draft Mode ($action: enter, submit,
-     * approve, auto_approve, reject, reset or cancel), whether or not
+     * approve, auto_approve, reject, reset or cancel), and by the proposed
+     * redcap_module_project_status_changed hook ($action:
+     * status_<old>_to_<new>), whether or not
      * Architect is open. Runs the status check's work at once (write waiting
      * changes into a draft that is now open, make new nc_ instruments
      * repeating, give users rights to them, record "held" after a review)
@@ -647,6 +651,8 @@ trait ArchitectTrait
                 'made_repeating' => implode(',', $event['madeRepeating'] ?? []),
                 'gave_rights' => implode(',', $event['gaveRights'] ?? []),
                 'sync' => (string)($event['sync'] ?? ''),
+                'page' => defined('PAGE') ? (string)PAGE : '',
+                'user' => (string)(defined('USERID') ? USERID : ''),
             ]);
         } catch (\Throwable $e) {
             // Never break REDCap's Draft Mode page; Architect's status check

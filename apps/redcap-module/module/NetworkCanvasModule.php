@@ -99,12 +99,24 @@ class NetworkCanvasModule extends AbstractExternalModule
     /**
      * Proposed hook (not in REDCap yet; see redcap_module_draft_mode_changed
      * in the External Module framework's hooks.md): the project's Draft Mode
-     * changed. Architect's part is in ArchitectTrait.php.
+     * changed. $action is enter, submit, approve, auto_approve, reject,
+     * reset or cancel. Architect's part is in ArchitectTrait.php.
      */
     public function redcap_module_draft_mode_changed($project_id, $action)
     {
         if (!$project_id) return;
         $this->archDraftModeChanged((int)$project_id, (string)$action);
+    }
+
+    /**
+     * Proposed hook (not in REDCap yet): the project moved between
+     * development (0), production (1) and analysis/cleanup (2). Moving back
+     * to development also discards an open or submitted draft.
+     */
+    public function redcap_module_project_status_changed($project_id, $old_status, $new_status)
+    {
+        if (!$project_id) return;
+        $this->archDraftModeChanged((int)$project_id, 'status_' . (int)$old_status . '_to_' . (int)$new_status);
     }
 
     /**
