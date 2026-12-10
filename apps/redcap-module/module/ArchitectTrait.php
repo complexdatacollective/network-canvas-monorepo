@@ -163,7 +163,13 @@ trait ArchitectTrait
             'hostInstrument' => $this->archHost($pid),
             'names' => $this->archJson($pid, 'architect-names'),
             'status' => $this->archLocked($pid, function () use ($pid) {
-                $this->archGrantRights($pid);
+                try {
+                    $this->archGrantRights($pid);
+                } catch (\Throwable $e) {
+                    // Without the User Rights privilege (framework
+                    // copyFormRights()): a user who has it does this when
+                    // they next open a project page.
+                }
                 $status = $this->archStatus($pid, true);
                 if ($this->archShouldAutoPublish($pid, $status)) $status = $this->archPublishNow($pid, $this->getUser()->getUsername(), true)['status'] ?? $status;
                 return $status;
@@ -367,8 +373,12 @@ trait ArchitectTrait
             } elseif ($status === 1 && $draft === 1 && $this->archDraftWrites()) {
                 $before = $this->archModuleRows($pid, true, $host);
                 $current = array_values(\REDCap::getDataDictionary($pid, 'array', false, null, null, true));
-                $this->archWriteDraft($pid, $this->archMerge($current, $rows, $host));
-                $this->archApplyLabels($pid, 'redcap_metadata_temp');
+                if (method_exists($this->framework, 'importDataDictionaryToDraft')) {
+                    $this->framework->importDataDictionaryToDraft($pid, $this->archCsv($this->archMerge($current, $rows, $host)), ',', $this->archJson($pid, 'architect-labels') ?: []);
+                } else {
+                    $this->archWriteDraft($pid, $this->archMerge($current, $rows, $host));
+                    $this->archApplyLabels($pid, 'redcap_metadata_temp');
+                }
                 $info['outcome'] = 'drafted';
                 $info['ms'] = (int)round((microtime(true) - $t) * 1000);
                 $after = $this->archModuleRows($pid, true, $host);
@@ -391,7 +401,14 @@ trait ArchitectTrait
             $info['error'] = $e->getMessage();
         }
         $info['repeatingSet'] = $this->archEnsureRepeating($pid);
-        $info['rightsSet'] = $this->archGrantRights($pid);
+        try {
+            $info['rightsSet'] = $this->archGrantRights($pid);
+        } catch (\Throwable $e) {
+            // Without the User Rights privilege: a user who has it does this
+            // when they next open a project page (archEveryPageTop).
+            $info['rightsSet'] = [];
+            $info['rightsRefused'] = $e->getMessage();
+        }
         $this->archSet($pid, 'architect-sync', json_encode($info));
         $this->log('nc-architect-fields', ['outcome' => $info['outcome'], 'ms' => $info['ms'] ?? 0, 'added' => count($info['added'] ?? []), 'changed' => count($info['changed'] ?? []), 'removed' => count($info['removed'] ?? [])]);
         return $info;
@@ -415,20 +432,40 @@ trait ArchitectTrait
         if ($sqlErrors) throw new \Exception('REDCap could not save the draft: ' . implode(' ', (array)$sqlErrors));
     }
 
-    /** Makes the listed instruments repeating once they exist in the live dictionary. */
+    /**
+     * Makes the listed instruments repeating once they exist in the live
+     * dictionary. With the framework's setFormRepeating(), REDCap's rule for
+     * production applies: only administrators may change the repeating
+     * setup, unless the server lets everyone. When the current user may not,
+     * the instruments wait (architect-repeating-refused) until an
+     * administrator opens any page of the project (archEveryPageTop), such as
+     * the page that REDCap shows after approving the draft.
+     */
     private function archEnsureRepeating($pid)
     {
         $wanted = $this->archJson($pid, 'architect-repeating') ?: [];
         $Proj = new \Project($pid, true);
         $event = $Proj->firstEventId;
         $set = [];
+        $refused = null;
+        $framework = method_exists(\ExternalModules\Project::class, 'setFormRepeating') ? $this->getProject($pid) : null;
         foreach ($wanted as $r) {
             $form = $r['form_name'] ?? '';
             if (!isset($Proj->forms[$form]) || $Proj->isRepeatingForm($event, $form)) continue;
             $label = trim((string)($r['custom_form_label'] ?? ''));
+            if ($framework) {
+                try {
+                    if ($framework->setFormRepeating($form, $event, $label === '' ? null : $label)) $set[] = $form;
+                } catch (\Throwable $e) {
+                    $refused = $e->getMessage();
+                    break;
+                }
+                continue;
+            }
             $this->query('insert into redcap_events_repeat (event_id, form_name, custom_repeat_form_label) values (?, ?, ?)', [$event, $form, $label === '' ? null : $label]);
             $set[] = $form;
         }
+        if ($framework && $refused !== $this->archGet($pid, 'architect-repeating-refused')) $this->archSet($pid, 'architect-repeating-refused', $refused);
         if ($set) \REDCap::logEvent('Network Canvas Architect: made instruments repeating', implode(', ', $set), null, null, null, $pid);
         return $set;
     }
@@ -505,7 +542,10 @@ trait ArchitectTrait
                 }
             }
             if ($status === 1 && $draft === 1) $this->archApplyLabels($pid, 'redcap_metadata_temp');
-            $this->archGrantRights($pid);
+            try {
+                $this->archGrantRights($pid);
+            } catch (\Throwable $e) {
+            }
             // A draft that was written but then rejected or reset: the live
             // fields still lack the changes, so they are waiting again.
             $last = $this->archJson($pid, 'architect-sync');
@@ -531,7 +571,7 @@ trait ArchitectTrait
         if (!$rowsJson) $blocked = 'Nothing has been saved yet.';
         elseif ($status === 0 && $pending) $blocked = 'REDCap\'s fields have not been changed yet.';
         elseif ($problems) $blocked = $status === 0 ? 'REDCap\'s fields do not match the protocol.' : 'REDCap\'s live fields do not match the protocol yet. The changes take effect when the draft is approved.';
-        elseif ($repeatingMissing) $blocked = 'Some instruments are not repeating yet: ' . implode(', ', $repeatingMissing);
+        elseif ($repeatingMissing) $blocked = 'Some instruments are not repeating yet: ' . implode(', ', $repeatingMissing) . ($this->archGet($pid, 'architect-repeating-refused') ? '. Only an administrator can make instruments repeating in production: they are made repeating when an administrator next opens any page of this project.' : '');
         $refusal = $this->archJson($pid, 'architect-refusal');
         if ($blocked === null && $refusal && (int)$refusal['revision'] === $revision && $refusal['reason'] !== '') $blocked = 'Architect cannot hand out the protocol: ' . $refusal['reason'] . '.';
         // A public survey link opens the project's first instrument before
@@ -550,6 +590,8 @@ trait ArchitectTrait
             'sync' => $this->archJson($pid, 'architect-sync'),
             'fieldProblems' => array_slice($problems, 0, 10),
             'repeatingMissing' => $repeatingMissing,
+            // Why the current user could not make them repeating (framework setFormRepeating()).
+            'repeatingRefused' => $repeatingMissing ? $this->archGet($pid, 'architect-repeating-refused') : null,
             // The last Draft Mode change that REDCap reported through the
             // redcap_module_draft_mode_changed hook (null without the hook).
             'draftModeEvent' => $this->archJson($pid, 'architect-draft-event'),
@@ -781,6 +823,20 @@ trait ArchitectTrait
         if (!isset($Proj->forms[$host])) return [];
         $new = array_values(array_diff(array_filter(array_keys($Proj->forms), fn($f) => str_starts_with($f, 'nc_')), $done));
         if (!$new) return [];
+        if (method_exists(\ExternalModules\Project::class, 'copyFormRights')) {
+            // REDCap's own user and role updates (logged, DAG kept, Access
+            // Control Groups respected). Throws unless the current user has
+            // the User Rights privilege: the instruments then wait for a
+            // user who has it to open a project page.
+            $result = $this->getProject($pid)->copyFormRights($host, $new);
+            $refusals = [];
+            foreach (['users', 'roles'] as $kind) {
+                foreach ($result[$kind] as $who => $r) if ($r !== true) $refusals[] = "$who: " . implode('; ', (array)$r);
+            }
+            $this->archSet($pid, 'architect-rights-forms', json_encode(array_values(array_merge($done, $new))));
+            \REDCap::logEvent('Network Canvas Architect: gave users the same rights to new instruments as to the interview instrument', implode(', ', $new) . " (as $host)" . ($refusals ? '; REDCap refused: ' . implode(' | ', $refusals) : ''), null, null, null, $pid);
+            return $new;
+        }
         foreach (['redcap_user_rights' => 'username', 'redcap_user_roles' => 'role_id'] as $table => $key) {
             $q = $this->query("select $key as k, data_entry, data_export_instruments from $table where project_id = ?", [$pid]);
             while ($row = $q->fetch_assoc()) {
@@ -924,6 +980,15 @@ trait ArchitectTrait
             $this->archGrantRights($project_id);
         } catch (\Throwable $e) {
             // Never break a REDCap page; the next page tries again.
+        }
+        // In production only administrators may make instruments repeating
+        // (framework setFormRepeating()), so new instruments wait for a page
+        // view by one, such as the page that follows approving the draft.
+        if (method_exists(\ExternalModules\Project::class, 'canSetFormRepeating') && $this->archGet($project_id, 'architect-repeating') && $this->getProject($project_id)->canSetFormRepeating()) {
+            try {
+                $this->archEnsureRepeating($project_id);
+            } catch (\Throwable $e) {
+            }
         }
         if (!in_array(PAGE, ['Design/online_designer.php', 'Design/data_dictionary_upload.php'], true)) return;
         $Proj = new \Project($project_id);

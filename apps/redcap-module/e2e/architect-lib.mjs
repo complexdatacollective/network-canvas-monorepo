@@ -196,31 +196,25 @@ export async function selectOrCreateNodeType(frame, name) {
   await dialog.waitFor({ state: 'detached' });
 }
 
-const SPOTLIGHT = '[data-variable-spotlight][data-open]';
-
 async function chooseOrCreateAttribute(frame, fieldLocator, attributeName) {
-  await fieldLocator
-    .getByRole('button', { name: /^(Select|Change) attribute$/ })
-    .click();
-  const win = frame.locator(SPOTLIGHT);
-  await win.waitFor();
-  await win
-    .getByRole('searchbox', { name: /^Find (?:or create )?an attribute$/ })
-    .fill(attributeName);
-  const existing = win.getByRole('option', {
-    name: attributeName,
-    exact: true,
+  // The attribute control is a combobox ("Select an attribute"); its list
+  // has a search box and offers "Create “name”" for a name it does not have.
+  await fieldLocator.locator('[data-field-focus-target]').first().click();
+  const search = frame.getByRole('combobox', {
+    name: /^Find (?:or create )?an attribute$/,
   });
-  const create = win.getByRole('option', {
-    name: `Create new attribute called “${attributeName}”.`,
-    exact: true,
-  });
+  await search.waitFor();
+  await search.fill(attributeName);
+  const existing = frame
+    .locator('[role="option"]:not([data-create-name])')
+    .filter({ hasText: new RegExp(`^\\s*${attributeName}\\b`) });
+  const create = frame.locator(
+    `[role="option"][data-create-name="${attributeName}"][data-create-state="offered"]`,
+  );
   await existing.or(create).first().waitFor();
-  if (await existing.count()) await existing.click();
+  if (await existing.count()) await existing.first().click();
   else await create.click();
-  await fieldLocator
-    .getByRole('button', { name: 'Change attribute' })
-    .waitFor();
+  await search.waitFor({ state: 'detached', timeout: 30000 });
 }
 
 export async function quickAddVariable(frame, name) {
@@ -279,7 +273,11 @@ export async function addFormField(
 }
 
 export async function finishEditing(frame) {
-  await frame.getByRole('button', { name: 'Finished Editing' }).click();
+  // The button sits in a toolbar that can be scrolled out of REDCap's
+  // viewport; it submits the stage form, so press it in place.
+  await frame
+    .getByRole('button', { name: 'Finished Editing' })
+    .evaluate((b) => b.click());
   await frame.waitForFunction(() => location.pathname === '/protocol', null, {
     timeout: 30000,
   });
