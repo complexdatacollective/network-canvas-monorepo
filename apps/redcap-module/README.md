@@ -154,26 +154,34 @@ REDCap is at http://localhost:8090/redcap/, and Mailpit, which receives every
 email that REDCap sends, is at http://localhost:8091/. Both listen on
 127.0.0.1 only.
 
-The module also uses two External Module hooks that have been proposed to
-REDCap but are not part of it: `redcap_module_draft_mode_changed($project_id,
-$action)`, with `$action` one of `enter`, `submit`, `approve`, `auto_approve`,
-`reject`, `reset` and `cancel`, and `redcap_module_project_status_changed(
-$project_id, $old_status, $new_status)`. Both are optional. With them, the
-request that changes the project (whoever makes it, with Architect closed)
-writes waiting changes into a draft that has just been opened, makes new
-instruments repeating and gives users rights to them after an approval, and
-records the change for Architect's status. Without them, the module finds out
-only when Architect is open and next checks the project's status, or (for
-repeating instruments and rights) when someone next opens a project page.
+The module also uses External Module hooks that have been proposed to REDCap
+but are not part of it. All are optional.
 
-A second proposed hook, `redcap_module_survey_requires_return_code`, lets a
-participant's own link (invitation, Automated Survey Invitation, Survey Queue)
-reopen an interview in progress when the interview survey requires a return
-code, and when Save & Return Later is off, where REDCap would otherwise offer
-only "Start over" (which erases the answers); the public link still asks for
-the code. Where REDCap has it, the module also marks a started interview as a
-partial survey response on such a survey. Without it, the module marks
-responses only on a survey that allows returning without a code.
+- `redcap_module_draft_mode_changed($project_id, $action)`, with `$action` one
+  of `enter`, `submit`, `approve`, `auto_approve`, `reject`, `reset` and
+  `cancel`, and `redcap_module_project_status_changed($project_id,
+  $old_status, $new_status)`. With them, the request that changes the project
+  (whoever makes it, with Architect closed) writes waiting changes into a
+  draft that has just been opened, makes new instruments repeating and gives
+  users rights to them after an approval, and records the change for
+  Architect's status. Without them, the module finds out only when Architect
+  is open and next checks the project's status, or (for repeating
+  instruments and rights) when someone next opens a project page.
+- `redcap_module_survey_requires_return_code` lets a participant's own link
+  (invitation, Automated Survey Invitation, Survey Queue) reopen an interview
+  in progress when the interview survey requires a return code, and when Save
+  & Return Later is off, where REDCap would otherwise offer only "Start over"
+  (which erases the answers); the public link still asks for the code. Where
+  REDCap has it, the module also marks a started interview as a partial
+  survey response on such a survey. Without it, the module marks responses
+  only on a survey that allows returning without a code.
+- `redcap_module_survey_settings_saved` (used only without
+  `redcap_module_survey_requires_return_code`). When a researcher changes the
+  interview survey so that it no longer lets respondents return without a
+  code, the module clears its partial-response marks at once. Without the
+  hook, the module clears a participant's mark when they next open their
+  link; run the module's `unmark-partial` API action
+  (`scripts/require_return_code.py`) to clear them all after the change.
 
 ## Building and installing the module
 
