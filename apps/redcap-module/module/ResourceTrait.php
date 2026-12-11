@@ -19,10 +19,15 @@ namespace NetworkCanvas\NetworkCanvasModule;
  *                       a different protocol-file (a new upload in the module
  *                       settings) is imported on the next request.
  *
- * Files reach the browser from pages/resource.php (a no-auth module page) by
- * signed address: HMAC(pid, sha256, expiry), handed out only by requests that
- * REDCap has already authorised (the interview's survey or record context, or
- * a signed-in user with Project Design or export rights).
+ * Files reach the browser through REDCap's own file download
+ * (DataEntry/file_download.php), where it supports byte ranges and
+ * revalidation (Files::sendDownloadRangeHeaders): the link that
+ * Files::getDownloadLink makes, through the survey endpoint with the
+ * participant's survey hash in a survey. Older REDCap: from pages/resource.php
+ * (a no-auth module page) by signed address: HMAC(pid, sha256, expiry). Either
+ * address is handed out only by requests that REDCap has already authorised
+ * (the interview's survey or record context, or a signed-in user with Project
+ * Design or export rights).
  */
 trait ResourceTrait
 {
@@ -34,6 +39,8 @@ trait ResourceTrait
     ];
     /** Signed addresses stay the same for 30 days (so browsers can cache) and expire after 30 to 60 days. */
     private static $RES_PERIOD = 2592000;
+    /** Superseded version documents, deleted once no setting names them (resDiscardSuperseded). */
+    private $resSuperseded = [];
 
     /* -------------------------------------------------------- registry */
 
@@ -106,14 +113,45 @@ trait ResourceTrait
         return $this->resBaseUrl($pid) . "&h=$hash&e=$exp&t=" . $this->resSign($pid, $hash, $exp);
     }
 
+    /** Whether REDCap's file download serves byte ranges and revalidation, and makes links for survey participants. */
+    private function resCoreDownloads()
+    {
+        return $this->redcapHas('sendDownloadRangeHeaders');
+    }
+
+    /**
+     * REDCap's download link for a stored file. Its extra hash is encrypted
+     * afresh each time, so the first one is kept in the registry (`link2`):
+     * the address, and so the browser's copy, stay the same.
+     */
+    private function resCoreUrl($pid, $doc, $link2, $surveyHash)
+    {
+        $url = \Files::getDownloadLink($doc, $pid, false, $surveyHash ?: null);
+        return preg_replace('/([?&]doc_id_hash2=)[^&]*/', '${1}' . rawurlencode($link2), $url);
+    }
+
     /** {assetId: sha256} → {assetId: {hash, size, type, url}} for files that exist. */
-    private function resManifest($pid, $map)
+    private function resManifest($pid, $map, $surveyHash = null)
     {
         $reg = $this->resJson($pid, 'nc-resources') ?: [];
+        $core = $this->resCoreDownloads();
+        if ($core && array_filter((array)$map, fn($h) => isset($reg[$h]) && !isset($reg[$h]['link2']))) {
+            $reg = $this->resLocked($pid, function () use ($pid) {
+                $reg = $this->resJson($pid, 'nc-resources') ?: [];
+                foreach ($reg as $hash => $r) {
+                    if (isset($r['link2'])) continue;
+                    parse_str((string)parse_url(\Files::getDownloadLink((int)$r['doc'], $pid), PHP_URL_QUERY), $q);
+                    $reg[$hash]['link2'] = $q['doc_id_hash2'];
+                }
+                $this->resPut($pid, 'nc-resources', $reg);
+                return $reg;
+            });
+        }
         $out = [];
         foreach (($map ?: []) as $id => $hash) {
             if (!isset($reg[$hash])) continue;
-            $out[$id] = ['hash' => $hash, 'size' => $reg[$hash]['size'], 'type' => $reg[$hash]['type'], 'url' => $this->resUrl($pid, $hash)];
+            $url = $core ? $this->resCoreUrl($pid, (int)$reg[$hash]['doc'], $reg[$hash]['link2'], $surveyHash) : $this->resUrl($pid, $hash);
+            $out[$id] = ['hash' => $hash, 'size' => $reg[$hash]['size'], 'type' => $reg[$hash]['type'], 'url' => $url];
         }
         return $out;
     }
@@ -149,9 +187,9 @@ trait ResourceTrait
         if (!empty($entry['auto']) && (int)$Proj->project['status'] === 0) {
             // In development each automatic publication replaces the previous
             // automatic one (interviews in development are test interviews).
-            $versions = array_values(array_filter($versions, function ($v) use ($pid) {
+            $versions = array_values(array_filter($versions, function ($v) {
                 if (empty($v['auto'])) return true;
-                \Files::deleteFileByDocId((int)$v['doc'], (int)$pid);
+                $this->resSuperseded[] = (int)$v['doc'];
                 return false;
             }));
         }
@@ -167,17 +205,45 @@ trait ResourceTrait
         $keep = array_flip($keep);
         $reg = $this->resJson($pid, 'nc-resources') ?: [];
         $removed = [];
+        $docs = [];
         foreach ($reg as $hash => $r) {
             if (isset($keep[$hash])) continue;
-            \Files::deleteFileByDocId((int)$r['doc'], (int)$pid);
+            $docs[] = (int)$r['doc'];
             unset($reg[$hash]);
             $removed[] = $r['name'];
         }
         if ($removed) {
             $this->resPut($pid, 'nc-resources', $reg);
+            foreach ($docs as $doc) $this->resDeleteFile($pid, $doc);
             $this->log('nc-resources-removed', ['files' => implode(', ', $removed)]);
         }
         return $removed;
+    }
+
+    /**
+     * Marks a module-owned file as deleted. With the framework's deleteFile, a
+     * file that something still uses (another setting, a field, an
+     * attachment) is kept, and the module log says why.
+     */
+    private function resDeleteFile($pid, $doc)
+    {
+        if ($this->redcapHas('deleteFile')) {
+            try {
+                $this->framework->deleteFile((int)$doc, (int)$pid);
+            } catch (\Throwable $e) {
+                $this->log('nc-file-kept', ['doc_id' => (int)$doc, 'reason' => $e->getMessage()]);
+            }
+            return;
+        }
+        \Files::deleteFileByDocId((int)$doc, (int)$pid);
+    }
+
+    /** Deletes the version documents that resKeepVersion superseded, after the settings that named them have changed. */
+    private function resDiscardSuperseded($pid)
+    {
+        $docs = $this->resSuperseded;
+        $this->resSuperseded = [];
+        foreach ($docs as $doc) $this->resDeleteFile($pid, $doc);
     }
 
     /* ---------------------------------------------- legacy imports */
@@ -284,7 +350,7 @@ trait ResourceTrait
                 $protocol = json_decode((string)$this->getProjectSetting('architect-protocol', $pid), true) ?: [];
                 $this->resPut($pid, 'architect-resources', $this->resImportArchive($pid, $archiveDoc, $protocol));
                 $this->setProjectSetting('architect-assets-doc', null, $pid);
-                \Files::deleteFileByDocId($archiveDoc, (int)$pid);
+                $this->resDeleteFile($pid, $archiveDoc);
                 $this->log('nc-resources-migrated', ['what' => 'working copy', 'doc_id' => $archiveDoc]);
             }
             // 2. The interview protocol file (uploaded, or published by Architect before this change).
@@ -313,7 +379,7 @@ trait ResourceTrait
                     $this->resPut($pid, 'protocol-current', ['doc' => $doc, 'from' => 0]);
                     $old = $this->queryLogs('select log_id, doc_id where project_id = ? and message = ?', [$pid, 'nc-architect-published']);
                     while ($r = $old->fetch_assoc()) {
-                        if ($r['doc_id']) \Files::deleteFileByDocId((int)$r['doc_id'], (int)$pid);
+                        if ($r['doc_id']) $this->resDeleteFile($pid, (int)$r['doc_id']);
                     }
                 } else {
                     // The researcher's own upload is kept as it is.
@@ -322,6 +388,7 @@ trait ResourceTrait
                 $this->log('nc-resources-migrated', ['what' => $byArchitect ? 'published version' : 'uploaded protocol', 'doc_id' => $fileDoc, 'version_doc' => $doc, 'files' => count($imp['assets'])]);
             }
             $this->resCollect($pid);
+            $this->resDiscardSuperseded($pid);
         });
     }
 
@@ -332,7 +399,7 @@ trait ResourceTrait
      * name parts, and a signed address for each resource. Replaces sending
      * the whole .netcanvas file.
      */
-    private function resPayload($pid, $t0, $keys = 'stages')
+    private function resPayload($pid, $t0, $keys = 'stages', $surveyHash = null)
     {
         $this->resMigrate($pid);
         $current = $this->resJson($pid, 'protocol-current');
@@ -345,7 +412,7 @@ trait ResourceTrait
             // API keys: 'stages' (interviews), 'all' (Architect) or 'none' (SecretTrait).
             'protocol' => $this->secOpenProtocol($pid, $v['protocol'], $keys),
             'names' => $v['names'] ?? null,
-            'assets' => $this->resManifest($pid, $v['assets'] ?? []),
+            'assets' => $this->resManifest($pid, $v['assets'] ?? [], $surveyHash),
             'ms' => (int)round((microtime(true) - $t0) * 1000),
         ];
     }
