@@ -279,12 +279,15 @@ export default function QuickAddField({
           <motion.div
             // Grows from the button towards the start, widening the
             // navigation around it.
-            className="overflow-hidden"
+            // The padding clears the input's focus ring (outline-2 plus
+            // outline-offset-3), which this clip would otherwise cut; the
+            // negative margin keeps that padding out of the layout.
+            className="-m-0.5 overflow-hidden"
             initial={{ width: 0, opacity: 0 }}
             animate={{ width: 'auto', opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
           >
-            <div className="w-72 max-w-[calc(100vw-var(--spacing)*60)] p-1">
+            <div className="w-73 max-w-[calc(100vw-var(--spacing)*59)] p-1.5">
               <Tooltip open={showErrors && !!meta.errors?.length}>
                 <TooltipTrigger render={<div className="w-full" />}>
                   <Tooltip open={showTooltip && !showErrors}>
