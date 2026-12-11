@@ -482,7 +482,7 @@ HTML;
 
         switch ($action) {
             case 'get-protocol':
-                return $this->protocolPayload($project_id, $t0);
+                return $this->protocolPayload($project_id, $t0, 'stages', $survey_hash);
             case 'load':
                 return $this->load($project_id, $record, $event, $t0);
             case 'previous-wave':
@@ -504,12 +504,12 @@ HTML;
      * name parts and a signed address for each resource (ResourceTrait.php).
      * The resources are fetched one by one, only when a stage shows them.
      */
-    private function protocolPayload($pid, $t0, $keys = 'stages')
+    private function protocolPayload($pid, $t0, $keys = 'stages', $surveyHash = null)
     {
         try {
             // API keys: interviews get the keys that a stage uses (a map
             // token); the export page gets none (SecretTrait.php).
-            return $this->resPayload($pid, $t0, $keys);
+            return $this->resPayload($pid, $t0, $keys, $surveyHash);
         } catch (\Throwable $e) {
             return ['error' => 'The protocol could not be loaded: ' . $e->getMessage()];
         }
@@ -982,7 +982,7 @@ HTML;
         //    history.
         $previousDoc = (string)($stored['host']['nc_network'] ?? '');
         if ($previousDoc !== '' && $previousDoc !== (string)$networkDoc && ($stored['host']['nc_status'] ?? '') !== '2') {
-            $this->discardFile($pid, $previousDoc);
+            $this->discardNetworkVersion($pid, $record, $event, $previousDoc);
         }
 
         if ($finished) {
@@ -1065,10 +1065,40 @@ HTML;
         return $add;
     }
 
-    /** Marks a stored file for deletion (REDCap deletes it from the server 30 days later). */
+    /**
+     * Marks a stored file that nothing refers to as deleted (REDCap deletes it
+     * from the server 30 days later). With the framework's deleteFile, a file
+     * that something still uses is kept, and the module log says why.
+     */
     private function discardFile($pid, $docId)
     {
         if (!ctype_digit((string)$docId)) return;
+        if (method_exists($this->framework, 'deleteFile')) {
+            try {
+                $this->framework->deleteFile((int)$docId, (int)$pid);
+            } catch (\Throwable $e) {
+                $this->log('nc-file-kept', ['doc_id' => (int)$docId, 'reason' => $e->getMessage()]);
+            }
+            return;
+        }
+        $this->query('update redcap_edocs_metadata set delete_date = ? where doc_id = ? and project_id = ? and delete_date is null', [NOW, (int)$docId, (int)$pid]);
+    }
+
+    /**
+     * Deletes the record's previous network file, as REDCap's File Version
+     * History does: it shows as a deleted version of nc_network.
+     */
+    private function discardNetworkVersion($pid, $record, $event, $docId)
+    {
+        if (!ctype_digit((string)$docId)) return;
+        if (method_exists($this->framework, 'deleteFileVersion')) {
+            try {
+                $this->framework->deleteFileVersion((string)$record, self::HOST_FIELDS['network'], (int)$docId, $event ?: null, 1);
+            } catch (\Throwable $e) {
+                $this->log('nc-file-kept', ['record' => (string)$record, 'doc_id' => (int)$docId, 'reason' => $e->getMessage()]);
+            }
+            return;
+        }
         $this->query('update redcap_edocs_metadata set delete_date = ? where doc_id = ? and project_id = ? and delete_date is null', [NOW, (int)$docId, (int)$pid]);
     }
 
