@@ -34,6 +34,8 @@ trait ResourceTrait
     ];
     /** Signed addresses stay the same for 30 days (so browsers can cache) and expire after 30 to 60 days. */
     private static $RES_PERIOD = 2592000;
+    /** Superseded version documents, deleted once no setting names them (resDiscardSuperseded). */
+    private $resSuperseded = [];
 
     /* -------------------------------------------------------- registry */
 
@@ -149,9 +151,9 @@ trait ResourceTrait
         if (!empty($entry['auto']) && (int)$Proj->project['status'] === 0) {
             // In development each automatic publication replaces the previous
             // automatic one (interviews in development are test interviews).
-            $versions = array_values(array_filter($versions, function ($v) use ($pid) {
+            $versions = array_values(array_filter($versions, function ($v) {
                 if (empty($v['auto'])) return true;
-                \Files::deleteFileByDocId((int)$v['doc'], (int)$pid);
+                $this->resSuperseded[] = (int)$v['doc'];
                 return false;
             }));
         }
@@ -167,17 +169,45 @@ trait ResourceTrait
         $keep = array_flip($keep);
         $reg = $this->resJson($pid, 'nc-resources') ?: [];
         $removed = [];
+        $docs = [];
         foreach ($reg as $hash => $r) {
             if (isset($keep[$hash])) continue;
-            \Files::deleteFileByDocId((int)$r['doc'], (int)$pid);
+            $docs[] = (int)$r['doc'];
             unset($reg[$hash]);
             $removed[] = $r['name'];
         }
         if ($removed) {
             $this->resPut($pid, 'nc-resources', $reg);
+            foreach ($docs as $doc) $this->resDeleteFile($pid, $doc);
             $this->log('nc-resources-removed', ['files' => implode(', ', $removed)]);
         }
         return $removed;
+    }
+
+    /**
+     * Marks a module-owned file as deleted. With the framework's deleteFile, a
+     * file that something still uses (another setting, a field, an
+     * attachment) is kept, and the module log says why.
+     */
+    private function resDeleteFile($pid, $doc)
+    {
+        if (method_exists($this->framework, 'deleteFile')) {
+            try {
+                $this->framework->deleteFile((int)$doc, (int)$pid);
+            } catch (\Throwable $e) {
+                $this->log('nc-file-kept', ['doc_id' => (int)$doc, 'reason' => $e->getMessage()]);
+            }
+            return;
+        }
+        \Files::deleteFileByDocId((int)$doc, (int)$pid);
+    }
+
+    /** Deletes the version documents that resKeepVersion superseded, after the settings that named them have changed. */
+    private function resDiscardSuperseded($pid)
+    {
+        $docs = $this->resSuperseded;
+        $this->resSuperseded = [];
+        foreach ($docs as $doc) $this->resDeleteFile($pid, $doc);
     }
 
     /* ---------------------------------------------- legacy imports */
@@ -284,7 +314,7 @@ trait ResourceTrait
                 $protocol = json_decode((string)$this->getProjectSetting('architect-protocol', $pid), true) ?: [];
                 $this->resPut($pid, 'architect-resources', $this->resImportArchive($pid, $archiveDoc, $protocol));
                 $this->setProjectSetting('architect-assets-doc', null, $pid);
-                \Files::deleteFileByDocId($archiveDoc, (int)$pid);
+                $this->resDeleteFile($pid, $archiveDoc);
                 $this->log('nc-resources-migrated', ['what' => 'working copy', 'doc_id' => $archiveDoc]);
             }
             // 2. The interview protocol file (uploaded, or published by Architect before this change).
@@ -313,7 +343,7 @@ trait ResourceTrait
                     $this->resPut($pid, 'protocol-current', ['doc' => $doc, 'from' => 0]);
                     $old = $this->queryLogs('select log_id, doc_id where project_id = ? and message = ?', [$pid, 'nc-architect-published']);
                     while ($r = $old->fetch_assoc()) {
-                        if ($r['doc_id']) \Files::deleteFileByDocId((int)$r['doc_id'], (int)$pid);
+                        if ($r['doc_id']) $this->resDeleteFile($pid, (int)$r['doc_id']);
                     }
                 } else {
                     // The researcher's own upload is kept as it is.
@@ -322,6 +352,7 @@ trait ResourceTrait
                 $this->log('nc-resources-migrated', ['what' => $byArchitect ? 'published version' : 'uploaded protocol', 'doc_id' => $fileDoc, 'version_doc' => $doc, 'files' => count($imp['assets'])]);
             }
             $this->resCollect($pid);
+            $this->resDiscardSuperseded($pid);
         });
     }
 

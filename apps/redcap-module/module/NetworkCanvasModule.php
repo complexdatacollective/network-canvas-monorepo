@@ -906,7 +906,7 @@ HTML;
         //    history.
         $previousDoc = (string)($stored['host']['nc_network'] ?? '');
         if ($previousDoc !== '' && $previousDoc !== (string)$networkDoc && ($stored['host']['nc_status'] ?? '') !== '2') {
-            $this->discardFile($pid, $previousDoc);
+            $this->discardNetworkVersion($pid, $record, $event, $previousDoc);
         }
 
         if ($finished) {
@@ -989,10 +989,40 @@ HTML;
         return $add;
     }
 
-    /** Marks a stored file for deletion (REDCap deletes it from the server 30 days later). */
+    /**
+     * Marks a stored file that nothing refers to as deleted (REDCap deletes it
+     * from the server 30 days later). With the framework's deleteFile, a file
+     * that something still uses is kept, and the module log says why.
+     */
     private function discardFile($pid, $docId)
     {
         if (!ctype_digit((string)$docId)) return;
+        if (method_exists($this->framework, 'deleteFile')) {
+            try {
+                $this->framework->deleteFile((int)$docId, (int)$pid);
+            } catch (\Throwable $e) {
+                $this->log('nc-file-kept', ['doc_id' => (int)$docId, 'reason' => $e->getMessage()]);
+            }
+            return;
+        }
+        $this->query('update redcap_edocs_metadata set delete_date = ? where doc_id = ? and project_id = ? and delete_date is null', [NOW, (int)$docId, (int)$pid]);
+    }
+
+    /**
+     * Deletes the record's previous network file, as REDCap's File Version
+     * History does: it shows as a deleted version of nc_network.
+     */
+    private function discardNetworkVersion($pid, $record, $event, $docId)
+    {
+        if (!ctype_digit((string)$docId)) return;
+        if (method_exists($this->framework, 'deleteFileVersion')) {
+            try {
+                $this->framework->deleteFileVersion((string)$record, self::HOST_FIELDS['network'], (int)$docId, $event ?: null, 1);
+            } catch (\Throwable $e) {
+                $this->log('nc-file-kept', ['record' => (string)$record, 'doc_id' => (int)$docId, 'reason' => $e->getMessage()]);
+            }
+            return;
+        }
         $this->query('update redcap_edocs_metadata set delete_date = ? where doc_id = ? and project_id = ? and delete_date is null', [NOW, (int)$docId, (int)$pid]);
     }
 

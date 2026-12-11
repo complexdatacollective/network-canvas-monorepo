@@ -709,6 +709,7 @@ trait ArchitectTrait
         }
         $docId = $info['versionDoc'];
         $this->archSet($pid, 'architect-published', json_encode($info));
+        $this->resDiscardSuperseded($pid);
         $this->archSet($pid, 'architect-publish-error', '');
         if (!$this->archGet($pid, 'interview-instrument')) $this->archSet($pid, 'interview-instrument', $this->archHost($pid));
         $this->log('nc-architect-published', ['version' => $version, 'revision' => $revision, 'version_doc' => (int)$docId, 'file' => $file]);
