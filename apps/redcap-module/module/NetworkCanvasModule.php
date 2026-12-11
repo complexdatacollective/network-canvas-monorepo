@@ -112,11 +112,12 @@ class NetworkCanvasModule extends AbstractExternalModule
     /**
      * Proposed hook (not in REDCap yet; see
      * redcap_module_survey_requires_return_code in the External Module
-     * framework's hooks.md): REDCap would send a participant who opened their
-     * own link (an invitation, an Automated Survey Invitation, the Survey
-     * Queue or the record's survey link) to the return code page, because
-     * the survey requires a return code and the response is started. REDCap
-     * never asks this for the public survey link.
+     * framework's hooks.md): a participant opened their own link (an
+     * invitation, an Automated Survey Invitation, the Survey Queue or the
+     * record's survey link) to a started response, which REDCap would not
+     * reopen from the link alone: it asks for the return code (Save &
+     * Return Later on) or offers only "Start over" (Save & Return Later
+     * off). REDCap never asks this for the public survey link.
      *
      * The module lets the participant's own link reopen their interview
      * while it is in progress, as "return without a code" would, and only
@@ -158,7 +159,8 @@ class NetworkCanvasModule extends AbstractExternalModule
     }
 
     /**
-     * Whether this REDCap calls redcap_module_survey_requires_return_code.
+     * Whether this REDCap calls redcap_module_survey_requires_return_code,
+     * with Save & Return Later on and off.
      * Spike: the local REDCap that carries the proposed hook is 17.3.28; a
      * release would name the first REDCap version that ships it.
      */
@@ -171,9 +173,9 @@ class NetworkCanvasModule extends AbstractExternalModule
      * Display only: an interview in progress is shown as a partial response
      * (REDCap's own orange icon, titled "Network Canvas interview in
      * progress") for the interview instrument on the Participant List, the
-     * Record Status Dashboard and the record home page. With Save & Return
-     * Later requiring a return code, in a REDCap without the proposed hook
-     * redcap_module_survey_requires_return_code, the module does not mark the
+     * Record Status Dashboard and the record home page. In a REDCap without
+     * the proposed hook redcap_module_survey_requires_return_code, unless the
+     * survey allows returning without a code, the module does not mark the
      * response as partial (see markResponseStarted), so REDCap itself shows
      * these interviews as not started. Nothing in REDCap's data changes: exports,
      * reports, the dashboard's status filters and the invitation dialog's
@@ -1293,10 +1295,10 @@ HTML;
      * partial response. "Allow respondents to return without needing a
      * return code" lets the invitation, ASI and survey queue links open it
      * directly; so does the module's answer to the proposed hook
-     * redcap_module_survey_requires_return_code where REDCap has it. So the
-     * response is changed only when the interview survey has Save & Return
-     * Later, and either that option or the hook. Otherwise it is left as it
-     * is.
+     * redcap_module_survey_requires_return_code where REDCap has it, with or
+     * without Save & Return Later. So the response is changed only when
+     * REDCap has the hook, or the interview survey allows returning without
+     * a code. Otherwise it is left as it is.
      *
      * The External Module framework's markSurveyResponseStarted() does this
      * where the framework has it. Otherwise the module updates
@@ -1307,8 +1309,8 @@ HTML;
     {
         $survey = $this->surveySettings($pid, $form);
         if (!$survey) return 'no-survey';
-        if ((int)$survey['save_and_return'] !== 1) return 'unchanged: survey settings';
-        if ((int)$survey['save_and_return_code_bypass'] !== 1 && !$this->returnCodeHookAvailable()) return 'unchanged: survey settings';
+        $returnWithoutCode = (int)$survey['save_and_return'] === 1 && (int)$survey['save_and_return_code_bypass'] === 1;
+        if (!$returnWithoutCode && !$this->returnCodeHookAvailable()) return 'unchanged: survey settings';
         $instance = (int)($instance ?: 1);
         if (!$eventId) $eventId = (new \Project($pid))->firstEventId;
         if (method_exists($this->framework, 'markSurveyResponseStarted')) {

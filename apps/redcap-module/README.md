@@ -162,10 +162,11 @@ is open and next checks the project's status.
 A second proposed hook, `redcap_module_survey_requires_return_code`, lets a
 participant's own link (invitation, Automated Survey Invitation, Survey Queue)
 reopen an interview in progress when the interview survey requires a return
-code; the public link still asks for the code. Where REDCap has it, the module
-also marks a started interview as a partial survey response on such a survey.
-Without it, the module marks responses only on a survey that allows returning
-without a code.
+code, and when Save & Return Later is off, where REDCap would otherwise offer
+only "Start over" (which erases the answers); the public link still asks for
+the code. Where REDCap has it, the module also marks a started interview as a
+partial survey response on such a survey. Without it, the module marks
+responses only on a survey that allows returning without a code.
 
 ## Building and installing the module
 

@@ -271,8 +271,10 @@ if (!longitudinal) {
   );
 }
 
-// 5. Save & Return Later off on the interview survey: the started response
-//    gets REDCap's "Start over" page; the hook is not asked.
+// 5. Save & Return Later off on the interview survey: REDCap would offer only
+//    "Start over" for the started response; the hook is asked here too, so
+//    the participant's own link reopens the interview
+//    (e2e/resume-without-save-return.mjs covers this case in full).
 if (!longitudinal) {
   sql(
     `update redcap_surveys set save_and_return = 0 where survey_id = ${project.surveys.interview}`,
