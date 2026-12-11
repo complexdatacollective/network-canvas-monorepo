@@ -1,5 +1,4 @@
 import {
-  collectEntityAttributeReferences,
   collectEntityTypeReferences,
   type Stage,
   type StructuralCodebook,
@@ -10,15 +9,7 @@ import type { NcNode, VariableValue } from '@codaco/shared-consts';
 
 import type { ResolvedGenerationConfig } from '../config.ts';
 import { isContentStage } from '../contentStages.ts';
-import {
-  collectPromptFixedAssignments,
-  countPromptFixedValues,
-  countRosterCarriedValues,
-  type PromptFixedValues,
-  type RosterCarriedValues,
-  ruleBrokenByFixedValues,
-} from '../nodes.ts';
-import { collectBinOnlyVariables } from './binOnlyVariables.ts';
+import { collectPromptFixedAssignments } from '../nodes.ts';
 import { buildEntityConstraints } from './buildConstraints.ts';
 import {
   type ComparatorEdge,
@@ -26,8 +17,8 @@ import {
 } from './dependencyOrder.ts';
 import { describeValue } from './describeValue.ts';
 import {
+  edgeCounter,
   nodeCountFor,
-  unwrittenNodeVariables,
   worstCaseEntityCounts,
 } from './entityCounts.ts';
 import type { ConstraintConflict, ConstraintReasonCode } from './error.ts';
@@ -39,16 +30,30 @@ import {
   intersectGroupConstraints,
   propagateComparatorBounds,
 } from './groupConstraints.ts';
+import {
+  askedVariables,
+  checkedConstraints,
+  type StageWrite,
+} from './presence.ts';
 import { solvableComponents, solveComponent } from './solver.ts';
+import {
+  edgeWriteLineages,
+  egoWrites,
+  nodeWriteLineages,
+  variablesNoFormAsks,
+} from './stageWrites.ts';
 import {
   COMPARISON_RULES,
   type ConstrainedVariable,
   type EntityConstraints,
+  type VariableConstraints,
 } from './types.ts';
 import { delegatedValidationContradictions } from './validationContradictions.ts';
 import {
+  booleanDomainValues,
   distinctOptionValues,
   MAX_TEXT_DRAW_LENGTH,
+  textAnswerLeftBlank,
   valueSpaceSize,
 } from './valueSpace.ts';
 
@@ -57,49 +62,54 @@ type EntityScope = {
   entityType?: string;
   entityTypeName?: string;
   variables: Variables | undefined;
-  /** Variables of this type whose rules nothing in the interview applies. */
+  /**
+   * Variables of this type whose rules the interview never checks on every
+   * route: no form asks them in a field that it always shows (`StageWrite`).
+   */
   unvalidated: ReadonlySet<string>;
   /**
-   * How many distinct values of one equality group entities of this type can
-   * spend between them. Asked of the group rather than of the type, because
-   * roster rows repeating one of the group's values spend it once
-   * between them. Asked of the whole group at once rather than of its members
-   * one at a time, because the members share a single value and a single
-   * `unique` slot: what turns a roster row away is any of them, so no member's
-   * count read on its own describes the group.
+   * What the stages write on each set of entities of this type, in interview
+   * order. Only the rules that the interview checks on every route with these
+   * writes are analysed (`checkedConstraints`).
    */
-  worstCaseCountFor: (variableIds: readonly string[]) => number;
-  /** Values prompts write onto this type, and how many entities can hold each. */
-  fixedValues: PromptFixedValues;
-  /** The values roster rows of this type carry, and where they are offered. */
-  rosterCarriedValues: RosterCarriedValues;
-  /** Each prompt's whole set of values, as one entity ends up holding it. */
-  fixedAssignments: readonly Record<string, VariableValue>[];
+  lineages: readonly (readonly StageWrite[])[];
+  /** The index of the stage that creates the entities of each lineage. */
+  lineageStages: readonly number[];
+  /**
+   * How many entities of this type a form asks one of `variableIds` on, in a
+   * field that it always shows: the entities whose answers a `unique` rule of
+   * one of them is checked on, and which each need a value of their own.
+   * Roster rows are read across `rowIds`, the whole equality group
+   * (`variableIds` unless the caller says otherwise): rows repeating one of
+   * the group's values spend it once between them (`nodeCountFor`).
+   */
+  worstCaseCountFor: (
+    variableIds: readonly string[],
+    rowIds?: readonly string[],
+  ) => number;
+  /**
+   * Each prompt's `additionalAttributes`, as the nodes that it creates are
+   * given them, with what the stages write on those nodes.
+   */
+  fixedAssignments: readonly FixedAssignment[];
 };
 
 /**
- * Which writer put a value on an entity that the draw never got to choose: a
- * part of the protocol, or a roster row the researcher supplied.
+ * One prompt's `additionalAttributes`, the index of its stage, and what the
+ * stages write on the nodes that it creates.
  */
-type FixedValueOrigin = 'prompt' | 'roster';
-
-/** How many entities hold one fixed value, and what wrote it onto them. */
-type FixedCarriers = {
-  count: number;
-  origins: Set<FixedValueOrigin>;
-  /**
-   * The last stage writing the value onto an entity whatever the registry holds
-   * — the group's, folded from every member's `stampedAt`. `undefined` where
-   * nothing writes it that way, which is what leaves a roster row carrying it
-   * nothing to collide with.
-   */
-  stampedAt?: number;
-};
+type FixedAssignment = Readonly<{
+  values: Readonly<Record<string, VariableValue>>;
+  stageIndex: number;
+  lineage: readonly StageWrite[];
+}>;
 
 const NO_UNVALIDATED_VARIABLES: ReadonlySet<string> = new Set();
-const NO_FIXED_VALUES: PromptFixedValues = new Map();
-const NO_ROSTER_VALUES: RosterCarriedValues = new Map();
-const NO_FIXED_ASSIGNMENTS: readonly Record<string, VariableValue>[] = [];
+const NO_FIXED_ASSIGNMENTS: readonly FixedAssignment[] = [];
+
+/** The rules that the interview checks on every route, and those it may check. */
+const ALWAYS_ASKED = { whenShown: false } as const;
+const ASKED_WHEN_SHOWN = { whenShown: true } as const;
 
 // The reference-bearing constraints that can merge two variables into one
 // group: `sameAs` directly, and a comparator as one link of a non-strict cycle.
@@ -114,31 +124,19 @@ function namesOf(entity: EntityConstraints, ids: string[]): string[] {
 }
 
 /**
- * What to call whatever wrote a fixed value, and the verb agreeing with it, so
- * the message points at the part of the protocol its author would edit.
- *
- * A roster is named alongside the protocol's own writer rather than folded into
- * "the protocol" with it. The two are edited in different places — one is a
- * prompt in the protocol, the other a column of the researcher's
- * data — and either one changing resolves the conflict, so naming only one of
- * them would send its reader to a file that is not necessarily the one they
- * meant to change.
+ * The variables of `variables` that no step of `lineages` asks in a field
+ * that a form always shows. Their rules are not checked on every route: a
+ * field inside a logic block may never be shown, and a value that is given
+ * without a form is never checked (`StageWrite`).
  */
-function fixedBy(origins: ReadonlySet<FixedValueOrigin>): {
-  writers: string;
-  verb: string;
-} {
-  const inProtocol = [...origins].filter((origin) => origin !== 'roster');
-
-  if (inProtocol.length === 0) {
-    return { writers: 'a roster row', verb: 'fixes' };
-  }
-
-  const writer = inProtocol.length > 1 ? 'the protocol' : 'a prompt';
-
-  return origins.has('roster')
-    ? { writers: `${writer} and a roster row`, verb: 'fix' }
-    : { writers: writer, verb: 'fixes' };
+function variablesNotAlwaysAsked(
+  variables: Variables | undefined,
+  lineages: readonly (readonly StageWrite[])[],
+  today: string,
+): Set<string> {
+  const entity = buildEntityConstraints(variables, today);
+  const asked = askedVariables(entity, lineages, ALWAYS_ASKED);
+  return new Set([...entity.keys()].filter((id) => !asked.has(id)));
 }
 
 /**
@@ -211,20 +209,14 @@ function referencedByPopulationForm(
 }
 
 /**
- * The scopes a protocol's stages name in a way that could put a value on an
- * entity: the codebook node and edge types — as a subject, as a prompt's
- * created edge, or as a filter rule's target — and whether any stage takes ego as its subject.
+ * The node and edge types that a protocol's stages name in a way that could
+ * put a value on an entity: as a subject, as a prompt's created edge, or as a
+ * filter rule's target.
  *
  * Read from the schema's own reference tags rather than from a hand-listed set
- * of stage keys, as `collectBinOnlyVariables` reads the attribute tags: a stage
- * type added to the schema later names its types through the same tags, so it
+ * of stage keys: a stage type added to the schema later names its types through the same tags, so it
  * counts as a use — and keeps its scope analysed — without anything here being
- * updated. Ego has no type id to tag, so it is read from the attribute half of
- * the same walk: a form field's `variable` resolves against its stage's
- * subject, and that subject is ego exactly for the stages the schema gives an
- * ego subject. A filter rule's `attribute` resolves against the rule rather
- * than the stage and so names no scope here, which is right — an `ego` rule
- * reads a value, it does not write one.
+ * updated.
  *
  * The tags describe the protocol, though, and not what the generator does with
  * it, so a stage that only DISPLAYS a type names it just as loudly as one that
@@ -241,7 +233,6 @@ function referencedByPopulationForm(
  * `edges.create` alone.
  */
 function collectReferencedScopes(stages: Stage[]): {
-  ego: boolean;
   node: ReadonlySet<string>;
   edge: ReadonlySet<string>;
 } {
@@ -254,55 +245,7 @@ function collectReferencedScopes(stages: Stage[]): {
     (hit.entity === 'edge' ? edge : node).add(hit.typeId);
   }
 
-  const ego = collectEntityAttributeReferences({ stages }).some(
-    (hit) => hit.subject?.entity === 'ego',
-  );
-
-  return { ego, node, edge };
-}
-
-/**
- * Whether `generateNetwork` runs a handler that writes ego's attributes for any
- * of these stages — the ego counterpart of `worstCaseEntityCounts`' own reading
- * of the stage list, and the second of the two readers the ego scope needs.
- *
- * `handleEgoForm` is the only writer of `egoAttributes`, and it draws the
- * codebook's whole ego attribute set rather than the fields its form declares.
- * So this asks after the stage and not after the variables it names: an
- * EgoForm still mid-edit, with no field added yet, draws every ego variable all
- * the same.
- */
-function stagesWriteEgo(stages: Stage[]): boolean {
-  return stages.some((stage) => stage.type === 'EgoForm');
-}
-
-/**
- * One entity type's variables, gathered into the equality groups `analyseEntity`
- * holds to a single value — the unit `unwrittenNodeVariables` asks its question
- * in.
- *
- * Built from the declared rules rather than from the exempted ones, because
- * this is what decides the exemption. A variable's own `sameAs` is what puts it
- * in a group, so resolving groups from constraints an exemption had already
- * stripped would dissolve the group first and then ask about its members one at
- * a time — which is how the member carrying a group's `unique` rule comes to
- * look unwritten while the sibling a form renders writes the value it shares.
- *
- * `resolveGenerationOrder` is the same grouping `analyseEntity` performs, over
- * the same variables, so no second notion of a group enters. It runs there
- * again on the exempted constraints, where the groups can only be these or
- * finer: a group with any written member is exempted in full or not at all, so
- * the only ones an exemption can dissolve are groups nothing remains to analyse
- * in.
- */
-function equalityGroupsOf(
-  variables: Variables | undefined,
-  today: string,
-): string[][] {
-  const { membersOf } = resolveGenerationOrder(
-    buildEntityConstraints(variables, today),
-  );
-  return [...membersOf.values()];
+  return { node, edge };
 }
 
 /**
@@ -571,87 +514,195 @@ function adaptDelegatedContradiction(
   };
 }
 
+/**
+ * The contradictions in the rules that one variable declares on its own, which
+ * the shared analyser does not check (`delegatedValidationContradictions`).
+ */
+function ownRuleConflicts(
+  id: string,
+  constraints: VariableConstraints,
+): DelegatedConflict[] {
+  const found: DelegatedConflict[] = [];
+
+  // The schema bounds neither length rule, so an imported protocol can ask
+  // for a value no run can build: a floor of a billion characters reaches
+  // `padEnd` and throws, and floors well short of that allocate hundreds of
+  // megabytes into the tab running the preview.
+  //
+  // Refused here rather than clamped at the draw. Clamping would emit a value
+  // shorter than its own `minLength` — data the interview's own validator
+  // rejects — and the draw, which finds no value that meets the rule, would
+  // leave the answer blank on every entity, so the protocol is turned away
+  // before a seed is consulted instead. A `maxLength` above the cap needs no
+  // refusal: `textDrawLength` draws shorter, which satisfies it, and the value
+  // space is counted at that same length.
+  if (
+    constraints.minLength !== undefined &&
+    constraints.minLength > MAX_TEXT_DRAW_LENGTH
+  ) {
+    found.push({
+      variableIds: [id],
+      rules: ['minLength'],
+      reason: `minLength ${constraints.minLength} exceeds the ${MAX_TEXT_DRAW_LENGTH} characters a generated value can hold`,
+      reasonCode: 'textGenerationLimit',
+    });
+  }
+
+  // Schema R1 prevents this in validated protocols; hand-built codebooks still need the guard.
+  // A ceiling below zero contradicts more than `maxLength: 0` does: no
+  // string's length can be at or under it, so the runtime's maxLength
+  // validator rejects every string it is handed — `""` included, with "Too
+  // long. Enter fewer than -1 characters." Only a blank answer passes it, so
+  // it contradicts the answer that every route gives (`AskedFields`), which
+  // is a required one. A negative `minLength` is the mirror image and
+  // deliberately left alone: no string is shorter than a negative floor, so
+  // that rule is vacuous, not broken.
+  if (constraints.maxLength !== undefined && constraints.maxLength < 0) {
+    found.push({
+      variableIds: [id],
+      rules: ['maxLength'],
+      reason: `maxLength ${constraints.maxLength} permits no string at all`,
+      reasonCode: 'negativeTextMaximum',
+    });
+  }
+
+  // Schema R1 prevents this in validated protocols; hand-built codebooks still need the guard.
+  // The selection sibling, on the same reasoning: a negative `maxSelected`
+  // rejects every array including the empty one, while a negative
+  // `minSelected` is vacuous. Value bounds are not checked this way —
+  // `minValue` and `maxValue` bound a number, which has no floor at zero.
+  if (constraints.maxSelected !== undefined && constraints.maxSelected < 0) {
+    found.push({
+      variableIds: [id],
+      rules: ['maxSelected'],
+      reason: `maxSelected ${constraints.maxSelected} permits no selection at all`,
+      reasonCode: 'negativeSelectionMaximum',
+    });
+  }
+
+  const window = constraints.dateWindow;
+  if (
+    window?.min !== undefined &&
+    window.max !== undefined &&
+    window.min > window.max
+  ) {
+    found.push({
+      variableIds: [id],
+      rules: ['parameters'],
+      reason: `the date range ${window.min} to ${window.max} is empty`,
+      reasonCode: 'emptyDateRange',
+    });
+  }
+
+  // A variable naming the same target for both `sameAs` and `differentFrom`
+  // forces that pair into one equality group whose `differentFrom` then
+  // points at itself; `resolveGenerationOrder`'s cycle detection already
+  // reports that self-loop, so no separate check is needed here.
+
+  return found;
+}
+
+/**
+ * The contradictions in the rules that an entity type declares, which no
+ * value meets whatever the other answers are and however many entities there
+ * are: the shared analyser's (`delegatedValidationContradictions`) and each
+ * variable's own (`ownRuleConflicts`), as `analyseEntity` reports them.
+ *
+ * Read by `SyntheticInterview`, which has no feasibility pass: its entities
+ * are the ones the caller asks for, so it refuses only an answer that the draw
+ * leaves blank because the rules of the answer contradict one another.
+ * `variables` are the type's codebook variables, with the rendering of any
+ * NetworkComposer field folded in, and `entity` the rules built from them.
+ */
+export function declaredRuleConflicts(
+  subject: Pick<EntityScope, 'entity' | 'entityType' | 'entityTypeName'>,
+  variables: Record<string, unknown>,
+  entity: EntityConstraints,
+): ConstraintConflict[] {
+  const { membersOf, groupOf } = resolveGenerationOrder(entity);
+  const groups = intersectGroupConstraints(entity, membersOf);
+  const found = [
+    ...delegatedValidationContradictions(
+      variables,
+      NO_UNVALIDATED_VARIABLES,
+    ).map((contradiction) =>
+      adaptDelegatedContradiction(
+        contradiction,
+        entity,
+        groups,
+        groupOf,
+        membersOf,
+      ),
+    ),
+    ...[...entity].flatMap(([id, { constraints }]) =>
+      ownRuleConflicts(id, constraints),
+    ),
+  ];
+
+  return found.map(({ variableIds, rules, reason, reasonCode }) => ({
+    entity: subject.entity,
+    ...(subject.entityType !== undefined
+      ? { entityType: subject.entityType }
+      : {}),
+    ...(subject.entityTypeName !== undefined
+      ? { entityTypeName: subject.entityTypeName }
+      : {}),
+    variableIds,
+    variableNames: namesOf(entity, variableIds),
+    rules,
+    reason,
+    reasonCode,
+  }));
+}
+
+/** The values of a Boolean or ordinal variable, or undefined for any other. */
+function enumerableValuesOf(
+  variable: ConstrainedVariable | undefined,
+): (string | number | boolean)[] | undefined {
+  if (variable === undefined) return undefined;
+  const { entry } = variable;
+  if (entry.type === 'boolean') return booleanDomainValues(entry);
+  if (entry.type === 'ordinal') return distinctOptionValues(entry);
+  return undefined;
+}
+
+type Report = (
+  variableIds: string[],
+  rules: string[],
+  reason: string,
+  reasonCode: ConstraintReasonCode,
+) => void;
+
 function analyseEntity(
   scope: EntityScope,
   config: ResolvedGenerationConfig,
 ): ConstraintConflict[] {
-  const entity = buildEntityConstraints(
+  const declared = buildEntityConstraints(
     scope.variables,
     config.today,
     scope.unvalidated,
   );
+  // A rule is analysed only where the interview checks it on every route: a
+  // form that always shows the field of the variable that declares it is
+  // submitted while the rule's target has a value (`checkedConstraints`). So
+  // two variables that `sameAs` joins form a group only where both are
+  // present on one entity and a form asks the one that declares the rule. The
+  // draw holds a value that a node is given in the `unique` slots of the
+  // groups that the interview may check (`uniqueSlotsHeldEqual`).
+  const entity = checkedConstraints(declared, scope.lineages, ALWAYS_ASKED);
   const conflicts: ConstraintConflict[] = [];
 
   const { order, membersOf, groupOf, cycles } = resolveGenerationOrder(entity);
   const groups = intersectGroupConstraints(entity, membersOf);
   const uniqueReported = new Set<string>();
-  const fixedReported = new Set<string>();
   // Groups an earlier check has already refused. The complete search below
   // skips components touching them: re-proving a contradiction that already
-  // has a targeted message would only report it twice, less usefully.
+  // has a targeted message would only report it twice, less usefully. Kept
+  // by variable as well, for the checks of a prompt's values, which read the
+  // rules of the nodes that the prompt creates and so form groups of their
+  // own.
   const implicated = new Set<string>();
-
-  // Folded onto groups because a `unique` value is claimed once for the whole
-  // group its members share: two prompts fixing one value on two variables held
-  // equal spend the same value twice, exactly as one prompt fixing it twice.
-  const fixedByGroup = new Map<string, Map<string, FixedCarriers>>();
-  const fixedDisplay = new Map<string, string>();
-  const foldFixedValues = (
-    values: PromptFixedValues,
-    origin: FixedValueOrigin,
-  ): void => {
-    for (const [id, tallies] of values) {
-      if (!entity.has(id)) continue;
-      const group = groupOf.get(id) ?? id;
-      const carriers =
-        fixedByGroup.get(group) ?? new Map<string, FixedCarriers>();
-      for (const [key, { value, count, stampedAt }] of tallies) {
-        const carrier = carriers.get(key) ?? {
-          count: 0,
-          origins: new Set<FixedValueOrigin>(),
-        };
-        carrier.count += count;
-        carrier.origins.add(origin);
-        if (stampedAt !== undefined) {
-          carrier.stampedAt = Math.max(
-            carrier.stampedAt ?? stampedAt,
-            stampedAt,
-          );
-        }
-        carriers.set(key, carrier);
-        fixedDisplay.set(key, describeValue(value));
-      }
-      fixedByGroup.set(group, carriers);
-    }
-  };
-  foldFixedValues(scope.fixedValues, 'prompt');
-
-  // Roster rows join a value the protocol already fixes, rather than starting a
-  // tally of their own: rows repeating a value between them are the pass-over's
-  // business and spend it once, which `worstCaseCountFor` already counts. What
-  // no pass-over reaches is a row holding a value some stage will write onto a
-  // node of its own regardless — and only where the row can be drawn first.
-  // Once the stage has written it the value is claimed, and every row carrying
-  // it from there on is passed over, which is what the stage indices settle.
-  //
-  // Counted once per value however many members of the group carry it and
-  // however many rows do: the members share a single `unique` slot, so one row
-  // holding the value on two of them is one node holding it, and the second row
-  // to offer it is passed over.
-  for (const [id, carried] of scope.rosterCarriedValues) {
-    if (!entity.has(id)) continue;
-    const carriers = fixedByGroup.get(groupOf.get(id) ?? id);
-    if (carriers === undefined) continue;
-
-    for (const [key, offeredAt] of carried) {
-      const carrier = carriers.get(key);
-      if (carrier?.stampedAt === undefined) continue;
-      if (offeredAt > carrier.stampedAt) continue;
-      if (carrier.origins.has('roster')) continue;
-      carrier.count += 1;
-      carrier.origins.add('roster');
-    }
-  }
+  const implicatedIds = new Set<string>();
 
   /** Every declared variable belonging to one of these groups, in codebook order. */
   const idsInGroups = (representatives: readonly string[]): string[] => {
@@ -661,13 +712,15 @@ function analyseEntity(
     );
   };
 
-  const report = (
-    variableIds: string[],
-    rules: string[],
-    reason: string,
-    reasonCode: ConstraintReasonCode,
-  ): void => {
-    for (const id of variableIds) implicated.add(groupOf.get(id) ?? id);
+  const report: Report = (variableIds, rules, reason, reasonCode) => {
+    for (const id of variableIds) {
+      const group = groupOf.get(id) ?? id;
+      implicated.add(group);
+      for (const member of membersOf.get(group) ?? [id]) {
+        implicatedIds.add(member);
+      }
+      implicatedIds.add(id);
+    }
     conflicts.push({
       entity: scope.entity,
       ...(scope.entityType !== undefined
@@ -687,6 +740,7 @@ function analyseEntity(
   for (const contradiction of delegatedValidationContradictions(
     scope.variables,
     scope.unvalidated,
+    entity,
   )) {
     const delegated = adaptDelegatedContradiction(
       contradiction,
@@ -703,189 +757,145 @@ function analyseEntity(
     );
   }
 
-  // A value a prompt fixes is settled before anything is drawn: the protocol
-  // states it, so what the finished node holds is what the protocol wrote.
-  // Nothing a seed does can rescue a value the variable's own rules reject, or
-  // a pair a rule between them cannot hold, which is what makes these refusals
-  // here rather than draws that fail on some seeds and not others.
-  const brokenReported = new Set<string>();
-  for (const assignment of scope.fixedAssignments) {
-    const broken = ruleBrokenByFixedValues(entity, assignment);
-    if (broken === undefined) continue;
+  /** Whether a lineage asks `id` in a field that every route answers. */
+  const asksOn = (lineage: readonly StageWrite[], id: string): boolean =>
+    askedVariables(declared, [lineage], ALWAYS_ASKED).has(id);
 
-    const key = `${broken.rule}:${broken.variableIds.join(',')}`;
-    if (brokenReported.has(key)) continue;
-    brokenReported.add(key);
+  /**
+   * The members of `id`'s group that a checked rule joins to it on every
+   * lineage that asks it (`checkedConstraints` over that lineage alone).
+   */
+  const membersOnEveryAsker = (id: string): string[] => {
+    const all = membersOf.get(groupOf.get(id) ?? id) ?? [id];
+    if (all.length === 1) return all;
+    let common = new Set(all);
+    for (const lineage of scope.lineages) {
+      if (!asksOn(lineage, id)) continue;
+      const own = resolveGenerationOrder(
+        checkedConstraints(declared, [lineage], ALWAYS_ASKED),
+      );
+      const joined = new Set(own.membersOf.get(own.groupOf.get(id) ?? id));
+      common = new Set([...common].filter((member) => joined.has(member)));
+    }
+    return all.filter((member) => member === id || common.has(member));
+  };
 
-    const fixedTo = broken.values
-      .map((value) => describeValue(value))
-      .join(' and ');
-    report(
-      broken.variableIds,
-      [broken.rule, 'additionalAttributes'],
-      broken.variableIds.length === 1
-        ? `a prompt fixes this attribute to ${fixedTo}, which ${broken.rule} does not allow`
-        : `a prompt fixes these attributes to ${fixedTo}, which ${broken.rule} cannot hold`,
-      'fixedValueRejected',
+  /**
+   * How many distinct values of `id` prompts give before any form asks it, on
+   * people that no form ever asks it: the values that no answer to a form that
+   * asks it can take. Counted only where each is certain to be a value that
+   * the answers could otherwise take: one of the Boolean or ordinal values of
+   * every member of the group.
+   */
+  const givenValues = (
+    id: string,
+    groupVariable: ConstrainedVariable,
+    members: readonly string[],
+  ): number => {
+    const firstAsker = Math.min(
+      ...scope.lineages.flatMap((lineage, index) =>
+        asksOn(lineage, id) ? [scope.lineageStages[index] ?? -1] : [],
+      ),
     );
-  }
+    const domain = enumerableValues(groupVariable, members);
+    if (domain === undefined) return 0;
+    const given = new Set<string>();
+    for (const { values, stageIndex, lineage } of scope.fixedAssignments) {
+      const value = values[id];
+      if (value === undefined || value === null) continue;
+      if (stageIndex >= firstAsker) continue;
+      if (askedVariables(declared, [lineage], ASKED_WHEN_SHOWN).has(id)) {
+        continue;
+      }
+      if (domain.some((candidate) => candidate === value)) {
+        given.add(JSON.stringify(value));
+      }
+    }
+    return given.size;
+  };
+
+  /**
+   * The values of a Boolean or ordinal variable that every member of its group
+   * offers, or undefined for any other variable.
+   */
+  const enumerableValues = (
+    groupVariable: ConstrainedVariable,
+    members: readonly string[],
+  ): (string | number | boolean)[] | undefined => {
+    let domain = enumerableValuesOf(groupVariable);
+    for (const member of members) {
+      const offered = enumerableValuesOf(entity.get(member));
+      if (domain === undefined || offered === undefined) return undefined;
+      domain = domain.filter((value) => offered.includes(value));
+    }
+    return domain;
+  };
 
   for (const [id, variable] of entity) {
     const { constraints } = variable;
 
-    // The schema bounds neither length rule, so an imported protocol can ask
-    // for a value no run can build: a floor of a billion characters reaches
-    // `padEnd` and throws, and floors well short of that allocate hundreds of
-    // megabytes into the tab running the preview.
+    for (const conflict of ownRuleConflicts(id, constraints)) {
+      report(
+        conflict.variableIds,
+        conflict.rules,
+        conflict.reason,
+        conflict.reasonCode,
+      );
+    }
+
+    if (!constraints.unique) continue;
+    if (scope.entity === 'ego') {
+      report(
+        [id],
+        ['unique'],
+        'unique is not supported on ego attributes',
+        'uniqueEgo',
+      );
+      continue;
+    }
+
+    // `unique` is this variable's own rule, so it is checked on the entities
+    // that a form asks it on, and each of them needs a value of its own: the
+    // variable is `required`, or no rule here would apply (`AskedFields`). A
+    // value that an entity is given without a form is never checked against
+    // it, but it is present, so a value given before every form that asks the
+    // variable is one that none of those answers can take (`givenValues`). A
+    // roster row is counted for the values it carries, so three rows all
+    // carrying `a` build one node between them.
     //
-    // Refused here rather than clamped at the draw. Clamping would emit a value
-    // shorter than its own `minLength` — data the interview's own validator
-    // rejects, which is the defect class this pass exists to remove — so the
-    // protocol is turned away before a seed is consulted instead. A `maxLength`
-    // above the cap needs no refusal: `textDrawLength` draws shorter, which
-    // satisfies it, and the value space is counted at that same length.
+    // Measured against the rules of the variables that are present with it,
+    // because a variable held equal to a narrower one reaches only the
+    // narrower value space, however wide its own is. Only the members that a
+    // checked rule joins to it on every lineage that asks it are read: the
+    // entities of a lineage that does not join them are not held to the
+    // narrower space (`membersOnEveryAsker`).
+    const members = membersOnEveryAsker(id);
+    const holders = scope.worstCaseCountFor([id], members);
+    const groupVariable =
+      intersectGroupConstraints(entity, new Map([[id, members]])).get(id) ??
+      variable;
+    const taken = givenValues(id, groupVariable, members);
+    const spaceSize = valueSpaceSize(groupVariable, holders + taken);
+    const size =
+      spaceSize === 'unbounded' ? spaceSize : Math.max(0, spaceSize - taken);
+
+    // A text answer that the generator leaves blank claims no value, so its
+    // empty value space runs out for nobody (`textAnswerLeftBlank`).
     if (
-      constraints.minLength !== undefined &&
-      constraints.minLength > MAX_TEXT_DRAW_LENGTH
+      size !== 'unbounded' &&
+      !textAnswerLeftBlank(groupVariable.constraints) &&
+      size < holders &&
+      !uniqueReported.has(id)
     ) {
+      uniqueReported.add(id);
       report(
-        [id],
-        ['minLength'],
-        `minLength ${constraints.minLength} exceeds the ${MAX_TEXT_DRAW_LENGTH} characters a generated value can hold`,
-        'textGenerationLimit',
+        members,
+        ['unique'],
+        taken > 0
+          ? `only ${size} distinct values are left once prompts give ${taken} of them, but up to ${holders} ${scope.entity}s of this type can be generated`
+          : `only ${size} distinct values are possible${members.length > 1 ? ' once these attributes are held equal' : ''}, but up to ${holders} ${scope.entity}s of this type can be generated`,
+        'insufficientUniqueValues',
       );
-    }
-
-    // Schema R1 prevents this in validated protocols; hand-built codebooks still need the guard.
-    // A ceiling below zero needs no `required` to contradict: no string's
-    // length can be at or under it, so the runtime's maxLength validator
-    // rejects every string it is handed — `""` included, with "Too long. Enter
-    // fewer than -1 characters." That is what separates it from `maxLength: 0`,
-    // where the empty string is a value the rule genuinely permits. A negative
-    // `minLength` is the mirror image and deliberately left alone: no string is
-    // shorter than a negative floor, so that rule is vacuous, not broken.
-    if (constraints.maxLength !== undefined && constraints.maxLength < 0) {
-      report(
-        [id],
-        ['maxLength'],
-        `maxLength ${constraints.maxLength} permits no string at all`,
-        'negativeTextMaximum',
-      );
-    }
-
-    // Schema R1 prevents this in validated protocols; hand-built codebooks still need the guard.
-    // The selection sibling, on the same reasoning: a negative `maxSelected`
-    // rejects every array including the empty one, while a negative
-    // `minSelected` is vacuous. Value bounds are not checked this way —
-    // `minValue` and `maxValue` bound a number, which has no floor at zero.
-    if (constraints.maxSelected !== undefined && constraints.maxSelected < 0) {
-      report(
-        [id],
-        ['maxSelected'],
-        `maxSelected ${constraints.maxSelected} permits no selection at all`,
-        'negativeSelectionMaximum',
-      );
-    }
-
-    const window = constraints.dateWindow;
-    if (
-      window?.min !== undefined &&
-      window.max !== undefined &&
-      window.min > window.max
-    ) {
-      report(
-        [id],
-        ['parameters'],
-        `the date range ${window.min} to ${window.max} is empty`,
-        'emptyDateRange',
-      );
-    }
-
-    // A variable naming the same target for both `sameAs` and `differentFrom`
-    // forces that pair into one equality group whose `differentFrom` then
-    // points at itself; `resolveGenerationOrder`'s cycle detection (below)
-    // already reports that self-loop, so no separate check is needed here.
-
-    if (constraints.unique) {
-      if (scope.entity === 'ego') {
-        report(
-          [id],
-          ['unique'],
-          'unique is not supported on ego attributes',
-          'uniqueEgo',
-        );
-      } else {
-        // Measured against the group's intersected rules, because that is what
-        // the generator draws against: a variable held equal to a narrower one
-        // reaches only the narrower value space, however wide its own is.
-        const group = groupOf.get(id) ?? id;
-        const members = membersOf.get(group) ?? [id];
-        // Counted over the group rather than over its members one at a time.
-        // Every entity carrying any member of the group spends the group's
-        // value — a variable a form fills on nine edges spends nine, however
-        // few carry the member held equal to it — but the members' counts also
-        // constrain each other, because they share one `unique` slot: three
-        // roster rows all carrying `a` build one node between them whatever
-        // the count of a `b` they leave unset says.
-        const holders = scope.worstCaseCountFor(members);
-        const size = valueSpaceSize(groups.get(group) ?? variable, holders);
-
-        if (
-          size !== 'unbounded' &&
-          size < holders &&
-          !uniqueReported.has(group)
-        ) {
-          uniqueReported.add(group);
-          report(
-            members,
-            ['unique'],
-            `only ${size} distinct values are possible${members.length > 1 ? ' once these attributes are held equal' : ''}, but up to ${holders} ${scope.entity}s of this type can be generated`,
-            'insufficientUniqueValues',
-          );
-        }
-
-        // A value a prompt fixes is written onto every node the prompt creates
-        // rather than drawn, so no seed can spread it over more than one
-        // holder: a prompt that fixes a `unique` value and can create two
-        // people is asking for a value two of them hold, which no assignment
-        // satisfies. Refused here rather than at the draw, so the protocol
-        // fails the same way on every seed instead of on the ones whose node
-        // count happened to reach two.
-        //
-        // A roster row carrying the same value is the second writer, and the one
-        // whose collision the draw looks like it settles and does not: the row
-        // is passed over, and the value the protocol fixes is then written onto
-        // the node fabricated in its place. Counted here rather than left to
-        // `rosterRowIsDrawable`, which decides which node carries a fixed value
-        // and never whether the protocol left room for it at all.
-        const spent = [...(fixedByGroup.get(group) ?? [])].filter(
-          ([, carrier]) => carrier.count > 1,
-        );
-        if (spent.length > 0 && !fixedReported.has(group)) {
-          fixedReported.add(group);
-          const detail = spent
-            .map(
-              ([key, { count }]) =>
-                `${fixedDisplay.get(key) ?? key} on up to ${count} ${scope.entity}s`,
-            )
-            .join(' and to ');
-          const origins = new Set(
-            spent.flatMap(([, carrier]) => [...carrier.origins]),
-          );
-          const { writers, verb } = fixedBy(origins);
-          report(
-            members,
-            [
-              // Only the protocol's own writers name a rule: a roster row is
-              // data the run is handed, and the schema has no key for it.
-              'unique',
-              ...(origins.has('prompt') ? ['additionalAttributes'] : []),
-            ],
-            `${writers} ${verb} ${members.length > 1 ? 'these attributes, which are held equal,' : 'this'} to ${detail}, but unique allows one ${scope.entity} to hold a value`,
-            'duplicateFixedValues',
-          );
-        }
-      }
     }
   }
 
@@ -985,147 +995,193 @@ function analyseEntity(
     );
   }
 
-  // The same search, run again around the values a prompt states.
-  //
-  // A prompt's `additionalAttributes` settle their own variables and nothing
-  // else: the draw is asked only for the variables they leave over, and a rule
-  // spanning a fixed value and one of those is met by whichever value that draw
-  // produces — or by none of them. `applyComparatorBounds` keeps the draw inside
-  // its own bounds when a fixed value pushes it past them, so what the stage
-  // emits is an entity holding a pair the rule rejects rather than a draw that
-  // fails.
-  //
-  // Refused here rather than passed over, which is where this parts company with
-  // the identical check a roster row gets. A row is one candidate among many, so
-  // the draw moves on to the next one; a prompt's values are stated by the
-  // protocol, every entity the stage creates carries them, and there is no next
-  // candidate for any seed to reach.
-  //
-  // Judged by the same `solveComponent` the loop above and the roster check
-  // call, over the same components, pinned the way `completionCheckFor` pins
-  // them — so the three cannot come to different conclusions about one set of
-  // rules. Only a proven `unsat` refuses: an oversized component, an
-  // unenumerable domain and an exhausted budget all leave the search with
-  // nothing to say, and the fold below is what then speaks for the draw.
   for (const assignment of scope.fixedAssignments) {
-    const pins = new Map<string, VariableValue>();
-    for (const [id, value] of Object.entries(assignment)) {
-      if (!entity.has(id)) continue;
-      // A null binds no comparator and collides with no drawn value, so it
-      // settles nothing here either — the reading the draw gives a null
-      // counterpart.
-      if (value === null || value === undefined) continue;
-      pins.set(groupOf.get(id) ?? id, value);
-    }
-    if (pins.size === 0) continue;
-
-    /**
-     * What this assignment states about the variables of these groups, named
-     * from the codebook entry rather than keyed by it: an Architect-authored
-     * protocol keys its variables by UUID, and a message built from those keys
-     * names nothing its author would recognise.
-     */
-    const statedIn = (groupIds: readonly string[]): string[] => {
-      const inComponent = new Set(groupIds);
-      const stated: string[] = [];
-      for (const [id, variable] of entity) {
-        const value = assignment[id];
-        if (value === null || value === undefined) continue;
-        if (!inComponent.has(groupOf.get(id) ?? id)) continue;
-        stated.push(`"${variable.entry.name}" to ${describeValue(value)}`);
-      }
-      return stated;
-    };
-
-    // Groups a `sat` proof has already answered for. A completion the search
-    // found is one the fold below cannot contradict — some value satisfies
-    // every comparison there, so no fold of theirs is empty — and skipping them
-    // keeps the second pass off the path the first one settled.
-    const settled = new Set<string>();
-
-    for (const component of components) {
-      const { tractable } = component;
-      if (tractable === undefined) continue;
-      if (component.groups.some((group) => implicated.has(group))) continue;
-      if (!component.groups.some((group) => pins.has(group))) continue;
-      // A component the fixed values settle entirely leaves nothing to complete.
-      // Whether those values may stand together is what `ruleBrokenByFixedValues`
-      // above already answered, and answering it twice could only disagree.
-      if (component.groups.every((group) => pins.has(group))) continue;
-
-      const verdict = solveComponent(tractable, { pins });
-      if (verdict.kind === 'sat') {
-        for (const group of component.groups) settled.add(group);
-        continue;
-      }
-      if (verdict.kind !== 'unsat') continue;
-
-      const ids = idsInGroups(component.groups);
-      const stated = statedIn(component.groups);
-
-      report(
-        ids,
-        [...solvedComponentRules(entity, ids), 'additionalAttributes'],
-        `a prompt fixes ${stated.join(' and ')}, and no combination of values these rules allow can complete the rest around ${stated.length > 1 ? 'them' : 'it'}`,
-        'fixedCompletion',
-      );
-    }
-
-    // What the draw does where the search declined to answer.
-    //
-    // A component with an unenumerable domain — a number left without a bound
-    // on one side is enough — is never handed to the search, so the loop above
-    // passes over it and hands the assignment to the greedy path unexamined.
-    // That path is not undecided about it: it folds each remaining group's
-    // comparators against the fixed values, and where the fold leaves the range
-    // empty it clamps back inside the group's own bounds and draws there. So
-    // the value it emits is settled, and it is one the folded comparison has
-    // already been pushed past.
-    //
-    // Asked of `comparatorFoldEmptied` — the draw's own arithmetic, shared with
-    // the roster check rather than restated here — and asked only of groups no
-    // `sat` proof settled, so the two passes cannot disagree. An empty fold is
-    // not a second opinion about satisfiability: `tighten` only raises floors
-    // and lowers ceilings, so a floor above the ceiling at that point is an
-    // exact statement that every value the draw can still produce for the group
-    // breaks one of the comparisons folded in. A comparator whose counterpart
-    // this prompt leaves unfixed contributes no bound, a fold left open on one
-    // side cannot be empty, and a group with no comparators is never read — all
-    // three keep accepting, which is what stops this refusing a protocol that
-    // generates.
-    for (const component of comparatorComponents(edges)) {
-      if (component.some((group) => implicated.has(group))) continue;
-      if (!component.some((group) => pins.has(group))) continue;
-
-      const emptied = component.filter((group) => {
-        if (pins.has(group) || settled.has(group)) return false;
-        const variable = propagated.get(group);
-        if (variable === undefined) return false;
-        return comparatorFoldEmptied(
-          variable,
-          group,
-          { edges, membersOf },
-          assignment,
-        );
-      });
-      if (emptied.length === 0) continue;
-
-      const ids = idsInGroups(component);
-      const stated = statedIn(component);
-      const drawn = namesOf(entity, idsInGroups(emptied)).map(
-        (name) => `"${name}"`,
-      );
-
-      report(
-        ids,
-        [...solvedComponentRules(entity, ids), 'additionalAttributes'],
-        `a prompt fixes ${stated.join(' and ')}, and every value the draw can give ${drawn.join(' and ')} breaks a comparison against ${stated.length > 1 ? 'them' : 'it'}`,
-        'fixedCompletion',
-      );
-    }
+    fixedCompletionConflicts(scope, config, assignment, implicatedIds, report);
   }
 
   return conflicts;
+}
+
+/**
+ * The same search as `analyseEntity`'s, run again around the values that one
+ * prompt's `additionalAttributes` give the nodes that it creates.
+ *
+ * A given value is never checked against its own rules: no form shows it
+ * (`StageWrite`). But it is present, so a form that asks another variable on
+ * those nodes checks that variable's rules against it, and where no answer
+ * meets them, no participant can complete the form. So the search reads the
+ * rules that the interview checks on every route on the nodes that the prompt
+ * creates (`checkedConstraints`, over their lineage alone), and pins the
+ * prompt's values that no form asks on those nodes. A value that a form asks
+ * later, even inside a logic block, is the participant's to change, so it is
+ * not pinned, and nothing about it is proved.
+ *
+ * A row is one candidate among many, so the draw moves on to the next one; a
+ * prompt's values are stated by the protocol, every node that the stage
+ * creates carries them, and there is no next candidate for any seed to reach.
+ *
+ * Judged by the same `solveComponent` that `analyseEntity` and the roster
+ * check call, pinned the way `completionCheckFor` pins them, so the three
+ * cannot come to different conclusions about one set of rules. Only a proven
+ * `unsat` refuses: an oversized component, an unenumerable domain and an
+ * exhausted budget all leave the search with nothing to say, and the fold
+ * below is what then speaks for the draw.
+ */
+function fixedCompletionConflicts(
+  scope: EntityScope,
+  config: ResolvedGenerationConfig,
+  { values, lineage }: FixedAssignment,
+  implicatedIds: ReadonlySet<string>,
+  report: Report,
+): void {
+  const declared = buildEntityConstraints(
+    scope.variables,
+    config.today,
+    variablesNotAlwaysAsked(scope.variables, [lineage], config.today),
+  );
+  const entity = checkedConstraints(declared, [lineage], ALWAYS_ASKED);
+  const asked = askedVariables(declared, [lineage], ASKED_WHEN_SHOWN);
+
+  const pinned: Record<string, VariableValue> = {};
+  for (const [id, value] of Object.entries(values)) {
+    if (!entity.has(id) || asked.has(id)) continue;
+    // A null binds no comparator and collides with no drawn value, so it
+    // settles nothing here either — the reading the draw gives a null
+    // counterpart.
+    if (value === null || value === undefined) continue;
+    pinned[id] = value;
+  }
+  if (Object.keys(pinned).length === 0) return;
+
+  const { order, membersOf, groupOf } = resolveGenerationOrder(entity);
+  const groups = intersectGroupConstraints(entity, membersOf);
+  const edges = groupComparatorEdges(entity, groupOf);
+  const { groups: propagated } = propagateComparatorBounds(
+    groups,
+    order,
+    edges,
+  );
+  const components = solvableComponents(
+    propagated,
+    order,
+    edges,
+    differentFromGroups(entity, groupOf),
+  );
+  const implicated = (group: string): boolean =>
+    (membersOf.get(group) ?? [group]).some((id) => implicatedIds.has(id));
+  const idsInGroups = (representatives: readonly string[]): string[] => {
+    const members = new Set(representatives);
+    return [...entity.keys()].filter((id) =>
+      members.has(groupOf.get(id) ?? id),
+    );
+  };
+
+  const pins = new Map<string, VariableValue>();
+  for (const [id, value] of Object.entries(pinned)) {
+    pins.set(groupOf.get(id) ?? id, value);
+  }
+
+  /**
+   * What the prompt states about the variables of these groups, named from
+   * the codebook entry rather than keyed by it: an Architect-authored protocol
+   * keys its variables by UUID, and a message built from those keys names
+   * nothing its author would recognise.
+   */
+  const statedIn = (groupIds: readonly string[]): string[] => {
+    const inComponent = new Set(groupIds);
+    const stated: string[] = [];
+    for (const [id, variable] of entity) {
+      const value = pinned[id];
+      if (value === undefined) continue;
+      if (!inComponent.has(groupOf.get(id) ?? id)) continue;
+      stated.push(`"${variable.entry.name}" to ${describeValue(value)}`);
+    }
+    return stated;
+  };
+
+  // Groups a `sat` proof has already answered for. A completion the search
+  // found is one the fold below cannot contradict — some value satisfies
+  // every comparison there, so no fold of theirs is empty — and skipping them
+  // keeps the second pass off the path the first one settled.
+  const settled = new Set<string>();
+
+  for (const component of components) {
+    const { tractable } = component;
+    if (tractable === undefined) continue;
+    if (component.groups.some(implicated)) continue;
+    if (!component.groups.some((group) => pins.has(group))) continue;
+    // A component the given values settle entirely leaves nothing to
+    // complete, and no rule of a given value is checked.
+    if (component.groups.every((group) => pins.has(group))) continue;
+
+    const verdict = solveComponent(tractable, { pins });
+    if (verdict.kind === 'sat') {
+      for (const group of component.groups) settled.add(group);
+      continue;
+    }
+    if (verdict.kind !== 'unsat') continue;
+
+    const ids = idsInGroups(component.groups);
+    const stated = statedIn(component.groups);
+
+    report(
+      ids,
+      [...solvedComponentRules(entity, ids), 'additionalAttributes'],
+      `a prompt fixes ${stated.join(' and ')}, and no combination of values these rules allow can complete the rest around ${stated.length > 1 ? 'them' : 'it'}`,
+      'fixedCompletion',
+    );
+  }
+
+  // What the draw does where the search declined to answer.
+  //
+  // A component with an unenumerable domain — a number left without a bound
+  // on one side is enough — is never handed to the search, so the loop above
+  // passes over it. The draw folds each remaining group's comparators against
+  // the given values, and where the fold leaves the range empty it leaves the
+  // group blank, on every node that the prompt creates: no answer meets the
+  // rules that the form checks.
+  //
+  // Asked of `comparatorFoldEmptied` — the draw's own arithmetic, shared with
+  // the roster check rather than restated here — and asked only of groups no
+  // `sat` proof settled, so the two passes cannot disagree. An empty fold is
+  // not a second opinion about satisfiability: `tighten` only raises floors
+  // and lowers ceilings, so a floor above the ceiling at that point is an
+  // exact statement that every value the draw can still produce for the group
+  // breaks one of the comparisons folded in. A comparator whose counterpart
+  // the prompt leaves unpinned contributes no bound, a fold left open on one
+  // side cannot be empty, and a group with no comparators is never read — all
+  // three keep accepting, which is what stops this refusing a protocol that
+  // generates.
+  for (const component of comparatorComponents(edges)) {
+    if (component.some(implicated)) continue;
+    if (!component.some((group) => pins.has(group))) continue;
+
+    const emptied = component.filter((group) => {
+      if (pins.has(group) || settled.has(group)) return false;
+      const variable = propagated.get(group);
+      if (variable === undefined) return false;
+      return comparatorFoldEmptied(
+        variable,
+        group,
+        { edges, membersOf },
+        pinned,
+      );
+    });
+    if (emptied.length === 0) continue;
+
+    const ids = idsInGroups(component);
+    const stated = statedIn(component);
+    const drawn = namesOf(entity, idsInGroups(emptied)).map(
+      (name) => `"${name}"`,
+    );
+
+    report(
+      ids,
+      [...solvedComponentRules(entity, ids), 'additionalAttributes'],
+      `a prompt fixes ${stated.join(' and ')}, and every value the draw can give ${drawn.join(' and ')} breaks a comparison against ${stated.length > 1 ? 'them' : 'it'}`,
+      'fixedCompletion',
+    );
+  }
 }
 
 /**
@@ -1171,6 +1227,17 @@ function solvedComponentRules(
  * `externalData` is the roster rows generation will draw from, keyed by stage
  * id. Omitting it reads every roster stage as fabricating people, which counts
  * more entities rather than fewer — see {@link worstCaseEntityCounts}.
+ *
+ * A protocol is refused only where no participant could complete the
+ * interview. The interview checks a variable's rules only when a form that
+ * shows its field is submitted, and every rule but `required` passes a blank
+ * answer, so only the rules of the `required` variables that a form always
+ * asks are analysed, against the values that are certain to be present when
+ * it does (`StageWrite`, `checkedConstraints`). A value that is given without
+ * a form (a prompt's `additionalAttributes`, a roster row, a bin) is present,
+ * so it is read by those rules, but its own rules apply to nothing. What this
+ * cannot prove impossible is left to the draw, which leaves an answer blank
+ * where no value meets its rules.
  */
 export function analyseFeasibility(
   codebook: StructuralCodebook,
@@ -1179,15 +1246,13 @@ export function analyseFeasibility(
   externalData?: Record<string, NcNode[]>,
   respectSkipLogicAndFiltering = false,
 ): ConstraintConflict[] {
-  const binOnly = collectBinOnlyVariables(stages);
-  // The map the draw judges a roster row against, so a row this pass counts is
-  // one `createNodesForStage` would really build a node from — read both by the
-  // entity counts and by the collision counter below, which ask the same
-  // question of the same rows. Per type on demand: both readers ask only about
-  // types a stage draws rows of, so a stale bound on an unused type keeps being
-  // skipped rather than thrown on. `binOnly` is load-bearing — the draw builds
-  // its constraints with it, and building without it would exclude rows the draw
-  // really does use.
+  const unasked = variablesNoFormAsks(codebook, stages);
+  // The map the draw judges a roster row against, so a row the counts include
+  // is one `createNodesForStage` would really build a node from. Per type on
+  // demand: the counts ask only about types a stage draws rows of, so a stale
+  // bound on an unused type keeps being skipped rather than thrown on.
+  // `unasked` is load-bearing — the draw builds its constraints with it, and
+  // building without it would exclude rows the draw really does use.
   const builtConstraints = new Map<string, EntityConstraints | undefined>();
   const nodeConstraints = (type: string): EntityConstraints | undefined => {
     if (builtConstraints.has(type)) return builtConstraints.get(type);
@@ -1196,7 +1261,11 @@ export function analyseFeasibility(
     const built =
       variables === undefined
         ? undefined
-        : buildEntityConstraints(variables, config.today, binOnly.get(type));
+        : buildEntityConstraints(
+            variables,
+            config.today,
+            unasked.node.get(type),
+          );
     builtConstraints.set(type, built);
     return built;
   };
@@ -1205,15 +1274,7 @@ export function analyseFeasibility(
     config,
     externalData,
     nodeConstraints,
-    (type) => codebook.node?.[type]?.variables,
     respectSkipLogicAndFiltering,
-  );
-  const promptFixed = countPromptFixedValues(stages, config, externalData);
-  const rosterCarried = countRosterCarriedValues(
-    stages,
-    config,
-    externalData,
-    nodeConstraints,
   );
   const promptAssignments = collectPromptFixedAssignments(
     stages,
@@ -1221,68 +1282,53 @@ export function analyseFeasibility(
     externalData,
   );
   const referenced = collectReferencedScopes(stages);
+  const lineages = nodeWriteLineages(stages);
   const scopes: EntityScope[] = [];
 
-  // The network always carries an ego entity, but its attributes stay empty
-  // until a stage writes them, and only an ego-subject stage does. A stage list
-  // with none draws no ego value and submits none, so a rule declared on an ego
-  // variable is never applied — and analysing ego then refuses a protocol over
-  // a variable the run never reaches, exactly as an unused node type did.
-  //
-  // Read as a whole scope rather than variable by variable, for the reason the
-  // node and edge scopes are: `handleEgoForm` draws the codebook's whole ego
-  // attribute set rather than the fields its form declares, so an ego variable
-  // no field names is drawn all the same wherever an EgoForm exists, and has no
-  // exemption to claim.
-  //
-  // Both readers have to agree ego is absent, as for a node or edge type below.
-  // The schema's tags see an ego subject through a form field's `variable`,
-  // which resolves against its stage's subject; `generateNetwork`'s own
-  // dispatch sees the stage whose handler writes ego. So neither a tag dropped
-  // from the schema nor a field list still empty mid-edit can on its own delete
-  // a refusal — which matters more here than it does for a node or edge type,
-  // because dropping this scope wrongly does not make the draw fail. It makes
-  // it emit a value the rule rejects.
-  if (referenced.ego || stagesWriteEgo(stages)) {
+  // The network always carries an ego entity, but only an Ego Form asks its
+  // variables, and the interview checks the rules of only the variables that
+  // a form asks. A field inside a logic block may never be shown, so it is not
+  // counted: when it is shown and its rules leave it no value, the draw leaves
+  // it blank. With no ego variable that an Ego Form always asks, no rule of
+  // the ego is checked on every route, and there is nothing to analyse.
+  const egoLineages = [egoWrites(stages)];
+  const egoUnvalidated = variablesNotAlwaysAsked(
+    codebook.ego?.variables,
+    egoLineages,
+    config.today,
+  );
+  if (
+    Object.keys(codebook.ego?.variables ?? {}).some(
+      (id) => !egoUnvalidated.has(id),
+    )
+  ) {
     scopes.push({
       entity: 'ego',
       variables: codebook.ego?.variables,
-      unvalidated: NO_UNVALIDATED_VARIABLES,
+      unvalidated: egoUnvalidated,
+      lineages: egoLineages,
+      lineageStages: [-1],
       worstCaseCountFor: () => 1,
       // No stage fixes a value on ego: `additionalAttributes` belongs to a
-      // name-generator prompt, whose subject is always a node. A roster row is a node too — it is
-      // drawn into the network as one — so it writes nothing here either.
-      fixedValues: NO_FIXED_VALUES,
-      rosterCarriedValues: NO_ROSTER_VALUES,
+      // name-generator prompt, whose subject is always a node.
       fixedAssignments: NO_FIXED_ASSIGNMENTS,
     });
   }
 
   // A codebook type the stage list never names carries no entity: no stage
   // creates one, and nothing writes onto one. No value of its variables is ever
-  // drawn or submitted, so a rule declared on them is never applied. For a type
-  // that is created, the same reasoning applies per equality group: a shared
-  // node type can carry variables collected by only one of several stages, and
-  // rules on a variable no stage writes must not refuse an otherwise feasible
-  // protocol. See `unwrittenNodeVariables`.
+  // drawn or submitted, so a rule declared on them is never applied.
   //
   // Asked of the type rather than of the counts, because the zeroes reaching
   // this pass do not all mean the same thing. An edge type's per-variable count
-  // is zero for every variable no form fills, while its edges exist all the
+  // is zero for every variable no form asks, while its edges exist all the
   // same, so reading that zero as "unused" would delete the whole type's
-  // analysis on the strength of one unwritten variable.
+  // analysis on the strength of one unasked variable.
   //
   // Both readers have to agree the type is absent. The schema's tags and
   // `worstCaseEntityCounts`' own field reads see the same stage list
   // independently, so neither a tag dropped from the schema nor a creating
   // stage the counter does not model can on its own delete a refusal.
-  //
-  // What the tag reader keeps at a count of zero is a type some stage names
-  // while this counter models nothing creating one — a creating stage the
-  // counter does not model, or one whose reading of a configured bound differs.
-  // That fallback is why the counts alone do not decide this, and dropping a
-  // scope wrongly is the expensive direction: it does not make the draw fail,
-  // it makes it emit a value the rule rejects.
   //
   // It is only worth having for a naming that is evidence of an entity, though.
   // Two kinds are not, and both are dropped before they get here — see
@@ -1296,8 +1342,27 @@ export function analyseFeasibility(
     counted: boolean,
   ): boolean => !referenced[entity].has(type) && !counted;
 
+  // Each prompt's values, with what the stages write on the nodes it creates.
+  const assignmentsFor = (type: string): FixedAssignment[] => {
+    const forType = lineages.get(type) ?? [];
+    return (promptAssignments.get(type) ?? []).flatMap(
+      ({ stageIndex, promptIndex, values }) => {
+        const lineage = forType.find(
+          (candidate) =>
+            candidate.stageIndex === stageIndex &&
+            candidate.promptIndex === promptIndex,
+        );
+        return lineage === undefined
+          ? []
+          : [{ values, stageIndex, lineage: lineage.steps }];
+      },
+    );
+  };
+
   for (const [type, definition] of Object.entries(codebook.node ?? {})) {
     if (carriesNothing('node', type, counts.node.has(type))) continue;
+    const forType = lineages.get(type) ?? [];
+    const nodeLineages = forType.map(({ steps }) => steps);
 
     scopes.push({
       entity: 'node',
@@ -1306,27 +1371,38 @@ export function analyseFeasibility(
         ? { entityTypeName: definition.name }
         : {}),
       variables: definition.variables,
-      unvalidated: new Set([
-        ...(binOnly.get(type) ?? NO_UNVALIDATED_VARIABLES),
-        ...unwrittenNodeVariables(
-          counts.node,
-          type,
-          equalityGroupsOf(definition.variables, config.today),
-        ),
-      ]),
-      // Count only nodes that can actually carry this equality group: those
-      // whose creating stage writes it, plus earlier nodes reached by a later
-      // stage writer. Roster values remain row-driven.
-      worstCaseCountFor: (variableIds) =>
-        nodeCountFor(counts.node, type, variableIds),
-      fixedValues: promptFixed.get(type) ?? NO_FIXED_VALUES,
-      rosterCarriedValues: rosterCarried.get(type) ?? NO_ROSTER_VALUES,
-      fixedAssignments: promptAssignments.get(type) ?? NO_FIXED_ASSIGNMENTS,
+      unvalidated: variablesNotAlwaysAsked(
+        definition.variables,
+        nodeLineages,
+        config.today,
+      ),
+      lineages: nodeLineages,
+      lineageStages: forType.map(({ stageIndex }) => stageIndex),
+      // Count only the nodes that a form asks the variable on: those whose
+      // creating stage asks it, plus earlier nodes that a later form asks it
+      // on. Roster values remain row-driven.
+      worstCaseCountFor: (variableIds, rowIds) =>
+        nodeCountFor(counts.node, type, variableIds, rowIds),
+      fixedAssignments: assignmentsFor(type),
     });
   }
 
+  const edgeLineages = edgeWriteLineages(stages);
+  const edgeCount = edgeCounter(
+    stages,
+    config,
+    externalData,
+    nodeConstraints,
+    respectSkipLogicAndFiltering,
+  );
   for (const [type, definition] of Object.entries(codebook.edge ?? {})) {
     if (carriesNothing('edge', type, counts.edge.has(type))) continue;
+    const forType = edgeLineages.get(type) ?? [];
+    const unvalidated = variablesNotAlwaysAsked(
+      definition.variables,
+      forType.map(({ steps }) => steps),
+      config.today,
+    );
 
     scopes.push({
       entity: 'edge',
@@ -1335,20 +1411,22 @@ export function analyseFeasibility(
         ? { entityTypeName: definition.name }
         : {}),
       variables: definition.variables,
-      // Both binning stages take a node subject, so no edge variable is
-      // bin-assigned, and every edge a stage creates is given the type's whole
-      // attribute set.
-      unvalidated: NO_UNVALIDATED_VARIABLES,
-      worstCaseCountFor: () => counts.edge.get(type) ?? 0,
-      // No PROMPT writes a value onto an edge the draw did not choose:
-      // `additionalAttributes` belongs to a name-generator prompt, whose subject
-      // is always a node, and a census prompt's `edgeVariable` names an edge
-      // variable but supplies no value for it — `handleDyadCensus` fills it
-      // through `generateEntityAttributes` like any other drawn attribute.
-      // Roster rows are nodes, and no stage draws an edge from one, so they
-      // write nothing here either.
-      fixedValues: NO_FIXED_VALUES,
-      rosterCarriedValues: NO_ROSTER_VALUES,
+      unvalidated,
+      lineages: forType.map(({ steps }) => steps),
+      lineageStages: forType.map(({ stageIndex }) => stageIndex),
+      // Only the edges that a form asks the variable on, in a field that it
+      // always shows: those that exist when an Alter Edge Form asks it, and
+      // those that a Network Composer's edge form asks it on (`edgeCounter`).
+      // A field inside a logic block may never be shown, so no edge is
+      // counted for it: when it is shown and its rules leave it no value, the
+      // draw leaves it blank (`answerForm`).
+      worstCaseCountFor: (variableIds) =>
+        edgeCount(
+          type,
+          variableIds.filter((id) => !unvalidated.has(id)),
+        ),
+      // No prompt gives an edge a value: `additionalAttributes` belongs to a
+      // name-generator prompt, whose subject is always a node.
       fixedAssignments: NO_FIXED_ASSIGNMENTS,
     });
   }

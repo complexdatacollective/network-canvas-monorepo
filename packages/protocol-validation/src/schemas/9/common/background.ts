@@ -19,15 +19,14 @@ export const imageOrCirclesBackgroundSchema = z
         ctx.addIssue({
           code: 'custom' as const,
           message:
-            'concentricCircles is required when background has no image.',
+            'A background without an image must have a number of circles.',
           path: ['concentricCircles'],
         });
       }
     } else if (background.concentricCircles !== undefined) {
       ctx.addIssue({
         code: 'custom' as const,
-        message:
-          'concentricCircles cannot be set when background has an image.',
+        message: 'A background with an image cannot also have circles.',
         path: ['concentricCircles'],
       });
     }

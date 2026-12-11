@@ -7,12 +7,12 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { suppliedInterfaceText } from '@codaco/interview/supplied-wording';
 import {
-  interfaceTextArguments,
+  interfaceTextContextualValues,
+  interfaceTextShape,
   type LocalizedString,
 } from '@codaco/protocol-validation';
 
-import LocalizedMessageField from '../../fields/LocalizedMessageField.tsx';
-import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
+import DynamicTextField from '../../fields/DynamicTextField.tsx';
 import { REQUIRED } from '../../form/requiredField.ts';
 import {
   sharedWordingFieldName,
@@ -166,31 +166,26 @@ function SharedWord({
   }, [group, name, standing, storeApi, wordKey]);
 
   const validation = useMemo(
-    () =>
-      sharedWordingValidation(group, wordKey, heldWording, defaultLocale, intl),
-    [defaultLocale, group, heldWording, intl, wordKey],
+    () => sharedWordingValidation(group, wordKey, heldWording, defaultLocale),
+    [defaultLocale, group, heldWording, wordKey],
   );
-  const declaration = interfaceTextArguments(group, wordKey);
-  const common = {
-    name,
-    label: nameInterfaceText(intl, wordKey),
-    hint: hintInterfaceText(intl, wordKey),
-    initialValue: standing,
-    readOnly,
-    required: REQUIRED,
-    custom: validation,
-  };
-  return declaration === undefined ? (
-    <Field<typeof LocalizedInputField>
-      {...common}
-      component={LocalizedInputField}
-      wraps
-    />
-  ) : (
-    <Field<typeof LocalizedMessageField>
-      {...common}
-      component={LocalizedMessageField}
-      arguments={declaration}
+  const contextualValues = interfaceTextContextualValues(group, wordKey);
+  // Interface text is shown on every stage of this kind and outside stages
+  // too, so it can show its own contextual attributes and the interview
+  // attributes, and nothing of this stage (`DynamicTextField`).
+  return (
+    <Field<typeof DynamicTextField>
+      name={name}
+      component={DynamicTextField}
+      label={nameInterfaceText(intl, wordKey)}
+      hint={hintInterfaceText(intl, wordKey)}
+      initialValue={standing}
+      readOnly={readOnly}
+      required={REQUIRED}
+      custom={validation}
+      dynamicValues="interfaceText"
+      shape={interfaceTextShape(group, wordKey)}
+      {...(contextualValues !== undefined && { contextualValues })}
     />
   );
 }

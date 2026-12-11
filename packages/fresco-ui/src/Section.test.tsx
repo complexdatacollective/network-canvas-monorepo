@@ -489,4 +489,54 @@ describe('Section', () => {
     });
     expect(heading).toHaveClass('text-xl');
   });
+  it('takes a name of its own when its title would repeat another region’s', () => {
+    render(
+      <div>
+        <Section title="Validation">Page rules</Section>
+        <Section
+          title="Validation"
+          accessibleName="Quick add attribute validation"
+        >
+          Quick add rules
+        </Section>
+      </div>,
+    );
+
+    // Each region answers to one name, so a screen reader's list of landmarks
+    // can tell them apart.
+    expect(
+      screen.getByRole('region', { name: 'Validation' }),
+    ).toHaveTextContent('Page rules');
+    const named = screen.getByRole('region', {
+      name: 'Quick add attribute validation',
+    });
+    expect(named).toHaveTextContent('Quick add rules');
+    // The title is still the heading that the region shows.
+    expect(
+      within(named).getByRole('heading', { name: 'Validation' }),
+    ).toBeVisible();
+  });
+
+  it('pads its header and panel less when it is compact', () => {
+    const { container } = render(
+      <Section title="Validation" density="compact">
+        <div>Rules</div>
+      </Section>,
+    );
+
+    expect(container.querySelector('header')).toHaveClass('px-4', 'py-2');
+    expect(container.querySelector('header')).not.toHaveClass('px-8');
+    expect(container.querySelector('fieldset')).toHaveClass('px-4', 'py-3');
+  });
+
+  it('keeps its usual padding by default', () => {
+    const { container } = render(
+      <Section title="Validation">
+        <div>Rules</div>
+      </Section>,
+    );
+
+    expect(container.querySelector('header')).toHaveClass('px-8', 'py-6');
+    expect(container.querySelector('fieldset')).toHaveClass('px-8', 'py-6');
+  });
 });

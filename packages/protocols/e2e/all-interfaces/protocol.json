@@ -107,7 +107,8 @@
             "name": "age",
             "type": "number"
           }
-        }
+        },
+        "label": "default"
       },
       "d2904722-c463-5fe3-8f6d-032114d8ed55": {
         "name": "family member",
@@ -223,7 +224,8 @@
             "name": "hasConditionX",
             "type": "boolean"
           }
-        }
+        },
+        "label": "default"
       }
     },
     "ego": {
@@ -380,15 +382,10 @@
       "label": {
         "en-US": "Ego Form"
       },
-      "introductionPanel": {
-        "title": {
-          "en-US": "Introduction"
-        },
-        "text": {
-          "en-US": "There are a few questions about you before we begin."
-        }
-      },
       "form": {
+        "content": {
+          "en-US": "# Introduction\n\nThere are a few questions about you before we begin.\n\n![](field:2893e491-8b03-5f25-8d6f-d859e78da8d7)"
+        },
         "fields": [
           {
             "id": "2893e491-8b03-5f25-8d6f-d859e78da8d7",
@@ -423,6 +420,9 @@
       "form": {
         "title": {
           "en-US": "Add a person"
+        },
+        "content": {
+          "en-US": "![](field:07514def-8157-561e-a846-464893211399)"
         },
         "fields": [
           {
@@ -486,6 +486,16 @@
         "type": "f7a9fa56-4b42-57df-865a-ea1fc6569f42"
       },
       "dataSource": "roster_data",
+      "columnMapping": [
+        {
+          "column": "name",
+          "variable": "7b37ada5-9796-57be-914f-6505c629dfe3"
+        },
+        {
+          "column": "age",
+          "variable": "fb622478-f9ba-59d7-8b9a-5b8606091fb2"
+        }
+      ],
       "panelTitle": {
         "en-US": "Available to add"
       },
@@ -496,7 +506,7 @@
             "label": {
               "en-US": "Age"
             },
-            "variable": "age"
+            "variable": "fb622478-f9ba-59d7-8b9a-5b8606091fb2"
           }
         ]
       },
@@ -504,7 +514,7 @@
         "sortOrder": [
           {
             "id": "bb944dfa-5ff0-529a-a465-dd339d74a3e3",
-            "property": "age",
+            "property": "fb622478-f9ba-59d7-8b9a-5b8606091fb2",
             "direction": "desc"
           }
         ],
@@ -514,13 +524,16 @@
             "label": {
               "en-US": "Age"
             },
-            "variable": "age"
+            "variable": "fb622478-f9ba-59d7-8b9a-5b8606091fb2"
           }
         ]
       },
       "searchOptions": {
         "fuzziness": 0.4,
-        "matchProperties": ["name", "age"]
+        "matchProperties": [
+          "7b37ada5-9796-57be-914f-6505c629dfe3",
+          "fb622478-f9ba-59d7-8b9a-5b8606091fb2"
+        ]
       },
       "prompts": [
         {
@@ -533,9 +546,6 @@
       "behaviours": {
         "minNodes": 1,
         "maxNodes": 8
-      },
-      "unnamedLabel": {
-        "en-US": "Unnamed {count}"
       }
     },
     {
@@ -709,6 +719,9 @@
         "type": "f7a9fa56-4b42-57df-865a-ea1fc6569f42"
       },
       "form": {
+        "content": {
+          "en-US": "![](field:cdc8f988-8bce-5f7e-a82a-ff1ae5c54fc4)\n\n![](field:36a57d13-dcda-5a7a-9fb9-dab86378e41e)"
+        },
         "fields": [
           {
             "id": "cdc8f988-8bce-5f7e-a82a-ff1ae5c54fc4",
@@ -738,6 +751,9 @@
         "type": "be546dd6-d6dc-5f85-b821-974abd0845e5"
       },
       "form": {
+        "content": {
+          "en-US": "![](field:8d5f881e-f920-5245-b5b1-edff6559e538)"
+        },
         "fields": [
           {
             "id": "8d5f881e-f920-5245-b5b1-edff6559e538",
@@ -1354,9 +1370,6 @@
       },
       "loading": {
         "en-US": "Loading…"
-      },
-      "unnamed": {
-        "en-US": "Unnamed"
       }
     },
     "search": {

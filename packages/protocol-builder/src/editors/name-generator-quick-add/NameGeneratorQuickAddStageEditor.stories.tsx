@@ -114,12 +114,12 @@ export const RulesForTheAttribute: Story = {
     const canvas = within(canvasElement);
     await awaitPassiveEffects();
 
-    // The fixture's `name` already carries a rule, so the section is open.
+    // The fixture's `name` already carries a rule, which is checked.
     await expect(
-      canvas.getByRole('switch', { name: 'Validation' }),
-    ).toHaveAttribute('aria-checked', 'true');
+      await canvas.findByRole('checkbox', { name: 'Unique value' }),
+    ).toBeChecked();
     await userEvent.click(
-      await canvas.findByRole('switch', { name: 'Minimum text length' }),
+      await canvas.findByRole('checkbox', { name: 'Minimum text length' }),
     );
     // Each rule's number carries steppers named for that rule, so a screen
     // holding several of them does not offer three buttons all called
@@ -153,9 +153,7 @@ export const RulesInSpanish: Story = {
     const canvas = within(canvasElement);
     await awaitPassiveEffects();
 
-    await expect(
-      await canvas.findByRole('switch', { name: 'Validación' }),
-    ).toBeInTheDocument();
+    await expect(await canvas.findByText('Validación')).toBeInTheDocument();
   },
 };
 

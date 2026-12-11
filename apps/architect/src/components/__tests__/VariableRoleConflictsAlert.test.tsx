@@ -8,6 +8,7 @@ import {
   testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 
 import VariableRoleConflictsAlert from '../VariableRoleConflictsAlert';
 
@@ -20,7 +21,7 @@ const CATEGORY = testVariableId('category');
 
 const codebook = {
   node: {
-    [PERSON]: {
+    [PERSON]: withDefaultNodeLabel({
       name: 'Person',
       color: 'node-color-seq-1',
       variables: {
@@ -33,7 +34,7 @@ const codebook = {
           ],
         },
       },
-    },
+    }),
   },
 };
 

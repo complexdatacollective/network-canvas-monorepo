@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { STAGE_LABEL_MAX_LENGTH } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -43,18 +44,20 @@ const contextWith = (
   protocolContextFromSections({
     [sectionId({ kind: 'settings' })]: { localization },
     [sectionId({ kind: 'stageOrder' })]: { stages: [] },
-    [sectionId({ kind: 'codebookNode', typeId: PERSON })]: {
-      name: 'Person',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: {
-        [DIABETES]: {
-          name: 'Diabetes',
-          type: 'boolean',
+    [sectionId({ kind: 'codebookNode', typeId: PERSON })]: withDefaultNodeLabel(
+      {
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: {
+          [DIABETES]: {
+            name: 'Diabetes',
+            type: 'boolean',
+          },
+          [ASTHMA]: { name: 'Asthma', type: 'boolean' },
         },
-        [ASTHMA]: { name: 'Asthma', type: 'boolean' },
       },
-    },
+    ),
     [sectionId({ kind: 'codebookEdge', typeId: FRIENDSHIP })]: {
       name: 'Friendship',
       variables: {
@@ -348,12 +351,13 @@ describe('the language a proposal is in', () => {
         localization: inLanguage('es'),
       },
       [sectionId({ kind: 'stageOrder' })]: { stages: [] },
-      [sectionId({ kind: 'codebookNode', typeId: PERSON })]: {
-        name: longName,
-        color: 'node-color-seq-1',
-        shape: { default: 'circle' },
-        variables: {},
-      },
+      [sectionId({ kind: 'codebookNode', typeId: PERSON })]:
+        withDefaultNodeLabel({
+          name: longName,
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+          variables: {},
+        }),
     });
     const label = proposeStageLabel(
       {

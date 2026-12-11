@@ -29,7 +29,7 @@ import { useStageSelector } from '../../../hooks/useStageSelector';
 import { useStageSubjectName } from '../../../hooks/useStageSubjectName';
 import {
   useContentLocale,
-  useResolveLocalizedMessage,
+  useResolveLocalizedString,
 } from '../../../localization/ProtocolLocalizationProvider';
 import {
   getValidationContext,
@@ -115,7 +115,7 @@ const QuickNodeForm = ({
   addNode,
 }: QuickNodeFormProps) => {
   const intl = useAppIntl();
-  const resolveMessage = useResolveLocalizedMessage();
+  const resolve = useResolveLocalizedString();
   const contentLocale = useContentLocale();
   const subjectName = useStageSubjectName();
   const newNodeAttributes = useStageSelector(getPromptAdditionalAttributes);
@@ -132,7 +132,7 @@ const QuickNodeForm = ({
     targetVariable,
   );
   const validationProps = targetValidationMetadata
-    ? validationPropsFor(targetValidationMetadata)
+    ? validationPropsFor(targetValidationMetadata, (text) => resolve(text).text)
     : {};
 
   // Context-dependent rules resolve against the live network and this stage's
@@ -181,7 +181,10 @@ const QuickNodeForm = ({
         };
       }
 
-      const patchResult = formValuesToAttributePatch(values, [targetVariable]);
+      const patchResult = formValuesToAttributePatch(values, {
+        fields: [targetVariable],
+        shown: new Set([targetVariable]),
+      });
       if (!patchResult.success) {
         return {
           success: false,
@@ -220,9 +223,9 @@ const QuickNodeForm = ({
           <QuickAddField
             name={targetVariable}
             disabled={disabled}
-            placeholder={
-              resolveMessage(placeholder, { subject: subjectName }).text
-            }
+            // An attribute shows only text, so the values are written into
+            // the sentence rather than marked out.
+            placeholder={resolve(placeholder, { subject: subjectName }).text}
             hint={intl.formatMessage(interfaceMessages.quickAddHint)}
             onShowInput={onShowForm ?? undefined}
             successfulSubmissionCount={successfulSubmissionCount}

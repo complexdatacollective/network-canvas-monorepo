@@ -1,0 +1,14 @@
+- main:
+  - status:
+    - heading "Who does Alice know?" [level=2]
+  - button "Alice"
+  - listbox "Target nodes":
+    - option "Node 1"
+    - option "Node 3"
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step"
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

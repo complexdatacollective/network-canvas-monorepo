@@ -8,6 +8,7 @@ import {
   type VariableValue,
 } from '@codaco/shared-consts';
 
+import { ENGLISH_FORMS } from '../../__tests__/englishForms.ts';
 import { generateNetwork } from '../../generateNetwork.ts';
 import type { EntityConstraints } from '../constraints/types.ts';
 
@@ -38,10 +39,11 @@ vi.mock('../constraints/generateEntityAttributes.ts', async () => {
 type Codebook = Parameters<typeof generateNetwork>[0]['codebook'];
 
 /**
- * A pair a comparator orders inside a range holding no room above 1: a row
- * carrying `age: 1` breaks nothing on its own and leaves the draw nowhere to
- * put `retired`, so the completability check is what turns it away — and every
- * row judged costs exactly one of the checks counted above.
+ * A pair a comparator orders inside a range that contains no room above 1: a
+ * row carrying `age: 1` breaks nothing on its own and leaves the later form
+ * no answer to `retired`, which is required, so the completability check is
+ * what turns it away — and every row judged costs exactly one of the checks
+ * counted above.
  */
 const codebook = {
   node: {
@@ -56,7 +58,12 @@ const codebook = {
         retired: {
           name: 'Retired at',
           type: 'number',
-          validation: { minValue: 0, maxValue: 1, greaterThanVariable: 'age' },
+          validation: {
+            required: true,
+            minValue: 0,
+            maxValue: 1,
+            greaterThanVariable: 'age',
+          },
         },
       },
     },
@@ -68,13 +75,23 @@ function rosterStage(count: number): Stage {
     id: 'stage-roster',
     type: 'NameGeneratorRoster',
     allAddedNotice: { en: 'There is nothing left to add from this list.' },
-    unnamedLabel: { en: 'Unnamed {count}' },
     label: 'Roster',
     subject: { entity: 'node', type: 'person' },
     prompts: [{ id: 'p1', text: 'Pick people' }],
     behaviours: { minNodes: count, maxNodes: count },
   } as unknown as Stage;
 }
+
+/** Asks `retired` of everyone the roster adds, so its rules are checked. */
+const asksRetired = {
+  id: 'stage-asks-retired',
+  type: 'AlterForm',
+  label: 'About each person',
+  subject: { entity: 'node', type: 'person' },
+  form: {
+    fields: [{ id: 'field-retired', variable: 'retired', prompt: 'Retired' }],
+  },
+} as unknown as Stage;
 
 function rowsOf(ages: number[], keyed: (index: number) => string): NcNode[] {
   return ages.map(
@@ -89,9 +106,10 @@ function rowsOf(ages: number[], keyed: (index: number) => string): NcNode[] {
 
 function draw(seed: number, count: number, rows: NcNode[]): number[] {
   const { network } = generateNetwork({
+    ...ENGLISH_FORMS,
     seed,
     codebook,
-    stages: [rosterStage(count)],
+    stages: [rosterStage(count), asksRetired],
     externalData: { 'stage-roster': rows },
   });
   return network.nodes.map((node) =>

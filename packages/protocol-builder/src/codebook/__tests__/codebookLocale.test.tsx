@@ -9,6 +9,7 @@ import { createAppIntl, type IntlShape } from '@codaco/app-i18n/messages';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import { frescoUiCatalogLoaders } from '@codaco/fresco-ui/locales';
 import { protocolValidationCatalogLoaders } from '@codaco/protocol-validation/locales';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { protocolBuilderCatalogLoaders } from '../../locales/catalogs.ts';
@@ -79,7 +80,7 @@ const inProtocol = (children: ReactNode) => (
 const context: ProtocolBuilderProtocolContext = {
   codebook: {
     node: {
-      [PERSON]: {
+      [PERSON]: nodeTypeFixture({
         name: 'Person',
         color: 'node-color-seq-1',
         icon: 'add-a-person',
@@ -91,7 +92,7 @@ const context: ProtocolBuilderProtocolContext = {
             component: 'Number',
           },
         },
-      },
+      }),
     },
     edge: {
       [KNOWS]: {
@@ -256,7 +257,7 @@ describe('the codebook read in Spanish', () => {
  * they raise is copy a reader only sees when something has already gone wrong
  * and is the least likely to be looked at in review.
  */
-const PERSON_DOCUMENT: SectionDoc = {
+const PERSON_DOCUMENT: SectionDoc = nodeTypeFixture({
   name: 'Person',
   color: 'node-color-seq-1',
   icon: 'add-a-person',
@@ -287,7 +288,7 @@ const PERSON_DOCUMENT: SectionDoc = {
       component: 'Number',
     },
   },
-};
+});
 
 /** A refusal that names no holder, so the editor reads the package's words. */
 const refused = async (): Promise<CodebookWriteOutcome> => ({

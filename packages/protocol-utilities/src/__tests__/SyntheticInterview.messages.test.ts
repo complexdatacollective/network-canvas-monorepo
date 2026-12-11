@@ -98,7 +98,7 @@ const refusals: RefusalCase[] = [
       'Los valores fijos asignados entran en conflicto con estas reglas de validación. Cambia los valores fijos o las reglas incompatibles.',
   },
   {
-    name: 'undrawable ego values',
+    name: 'contradictory ego length rules',
     build: () => {
       const interview = new SyntheticInterview(42);
       interview.addEgoVariable({
@@ -108,14 +108,13 @@ const refusals: RefusalCase[] = [
       });
       return interview;
     },
-    reasonCode: 'noSolution',
+    reasonCode: 'invertedBounds',
     variableNames: ['Biography'],
-    diagnostic:
-      /the closest value these rules leave drawable is .*maxLength rejects/,
+    diagnostic: /minLength 10 exceeds maxLength 5/,
     english:
-      'No combination of permitted values satisfies all these rules. Review the rules for the listed attributes.',
+      'The minimum exceeds the maximum, so no answer is allowed. Adjust these limits.',
     spanish:
-      'Ninguna combinación de valores permitidos satisface todas estas reglas. Revisa las reglas de los atributos indicados.',
+      'El mínimo supera el máximo, por lo que no se permite ninguna respuesta. Ajusta estos límites.',
   },
   {
     name: 'incompatible composer controls',

@@ -1,10 +1,11 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
   fixtureStageIds,
   fixtureStageId,
   fixtureTypeId,
+  fixtureVariableId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { writeInto } from '../../__tests__/writeInto.ts';
@@ -17,6 +18,19 @@ const ROSTER_INDEX = fixtureStageIds().indexOf(
 
 const stageNameInput = (): HTMLElement =>
   screen.getByRole('textbox', { name: 'Stage name' });
+
+/** The headings in the first cell of each row of the column mapping table. */
+const mappingHeadings = (): string[] => {
+  const section = screen.getByRole('region', { name: 'Data file columns' });
+  return within(section)
+    .queryAllByRole('row')
+    .slice(1)
+    .map(
+      (row) =>
+        within(row).getAllByRole('cell')[0]?.firstElementChild?.textContent ??
+        '',
+    );
+};
 
 /**
  * The whole journey a researcher makes to a saveable roster, which is what
@@ -51,9 +65,8 @@ describe('creating a roster name generator', () => {
     await harness.user.click(
       await screen.findByRole('button', { name: 'Roster' }),
     );
-    await screen.findByText(
-      'The people in it carry these attributes: age and name.',
-    );
+    // The file's columns, in the order of the file, once it has been read.
+    await waitFor(() => expect(mappingHeadings()).toEqual(['name', 'age']));
 
     await harness.user.click(
       screen.getByRole('button', { name: 'Create new prompt' }),
@@ -73,6 +86,24 @@ describe('creating a roster name generator', () => {
       type: 'NameGeneratorRoster',
       subject: { entity: 'node', type: fixtureTypeId('node', 'person') },
       dataSource: 'roster_data',
+      // Mapped automatically once the file has been read: each column is
+      // stored in the attribute of the same name, in the order of the file.
+      columnMapping: [
+        {
+          column: 'name',
+          variable: fixtureVariableId(
+            { entity: 'node', typeName: 'person' },
+            'name',
+          ),
+        },
+        {
+          column: 'age',
+          variable: fixtureVariableId(
+            { entity: 'node', typeName: 'person' },
+            'age',
+          ),
+        },
+      ],
     });
     // The heading over the people it offers, which the researcher was never
     // asked for: the interview shows Network Canvas's, so the stage holds none.
@@ -108,9 +139,7 @@ describe('creating a roster name generator', () => {
     await harness.user.click(
       await screen.findByRole('button', { name: 'Roster' }),
     );
-    await screen.findByText(
-      'The people in it carry these attributes: age and name.',
-    );
+    await waitFor(() => expect(mappingHeadings()).toEqual(['name', 'age']));
 
     expect(harness.outline().map((section) => section.title)).toEqual(order);
   });

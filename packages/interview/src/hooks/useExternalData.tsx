@@ -4,7 +4,11 @@ import { skipToken, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useSelector } from 'react-redux';
 
-import type { Panel, StageSubject } from '@codaco/protocol-validation';
+import type {
+  ColumnMapping,
+  Panel,
+  StageSubject,
+} from '@codaco/protocol-validation';
 import { ensureError } from '@codaco/shared-consts';
 
 import { useCaptureException } from '../analytics/useTrack';
@@ -32,9 +36,15 @@ const IDLE: ExternalDataStatus = { state: 'idle' };
 const LOADING: ExternalDataStatus = { state: 'loading' };
 const READY: ExternalDataStatus = { state: 'ready' };
 
+/**
+ * The nodes that a data file offers the participant: one for each row, carrying
+ * the columns that `columnMapping` names, each stored under the attribute it is
+ * mapped to.
+ */
 const useExternalData = (
   dataSource: Panel['dataSource'],
   subject: StageSubject | null,
+  columnMapping: ColumnMapping | undefined,
 ) => {
   const assetManifest = useSelector(getAssetManifest);
   const codebook = useSelector(getCodebook);
@@ -50,9 +60,11 @@ const useExternalData = (
   const asset = source ? assetManifest[source] : undefined;
 
   // The codebook and asset manifest belong to the protocol, which the query
-  // client is already scoped to, so the source and subject identify a read.
+  // client is already scoped to, so the source, subject and mapping identify
+  // a read. The mapping is part of it because two stages may map one file's
+  // columns differently.
   const { data, error, isPending } = useQuery({
-    queryKey: ['external-data', source, externalSubject],
+    queryKey: ['external-data', source, externalSubject, columnMapping ?? []],
     queryFn:
       asset && externalSubject
         ? async () => {
@@ -66,6 +78,7 @@ const useExternalData = (
                 url,
                 codebook,
                 subject: externalSubject,
+                columnMapping,
               });
             } catch (e) {
               const readError = ensureError(e);

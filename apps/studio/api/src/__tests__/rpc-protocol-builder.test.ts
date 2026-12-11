@@ -17,6 +17,7 @@ import {
   createVariableId,
   isEntityTypeId,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { parseSectionId } from '@codaco/studio-sync/taxonomy';
 
 import { createStudio, type Studio } from '../app.ts';
@@ -1103,13 +1104,15 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
         protocolId,
         requestId: randomUUID(),
         kind: 'codebookNode',
-        document: Redacted.make({
-          name: 'Minted',
-          color: 'node-color-seq-3',
-          icon: 'add-a-person',
-          shape: { default: 'circle' },
-          variables: {},
-        }),
+        document: Redacted.make(
+          withDefaultNodeLabel({
+            name: 'Minted',
+            color: 'node-color-seq-3',
+            icon: 'add-a-person',
+            shape: { default: 'circle' },
+            variables: {},
+          }),
+        ),
       }),
     );
     const parsed = parseSectionId(created.sectionId);
@@ -1731,13 +1734,13 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
   });
   describe('codebook sections saved with a stage', () => {
     const INVENTED = sid(`codebook:node:${randomUUID()}`);
-    const invented = {
+    const invented = withDefaultNodeLabel({
       name: 'Invented',
       color: 'node-color-seq-2',
       icon: 'add-a-person',
       shape: { default: 'circle' },
       variables: {},
-    };
+    });
 
     const read = (sectionId: ReturnType<typeof sid>) =>
       call(ADA, host.rpc('GetSection', { protocolId, sectionId }));

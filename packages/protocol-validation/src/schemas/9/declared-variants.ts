@@ -19,13 +19,28 @@ import type { z } from 'zod';
  * Kept in a module of its own so that the schemas can declare a variant and the
  * scan can read the declaration without the two importing each other.
  */
-const DECLARED_VARIANTS = new WeakSet<z.core.$ZodType>();
+const DECLARED_VARIANTS = new WeakMap<z.core.$ZodType, z.core.$ZodType>();
 
-/** Declares this schema a choice between shapes, and answers with it. */
-export function asExclusiveVariants<T extends z.core.$ZodType>(schema: T): T {
-  DECLARED_VARIANTS.add(schema);
+/**
+ * Declares this schema a choice between shapes, the union `variants` that
+ * its transform narrows to, and answers with it.
+ */
+export function asExclusiveVariants<T extends z.core.$ZodType>(
+  schema: T,
+  variants: z.core.$ZodType,
+): T {
+  DECLARED_VARIANTS.set(schema, variants);
   return schema;
 }
 
 export const isDeclaredExclusiveVariants = (schema: z.core.$ZodType): boolean =>
   DECLARED_VARIANTS.has(schema);
+
+/**
+ * The union that a declared schema narrows to (`asExclusiveVariants`). Walks
+ * of the schema read its loose input side, so a test checks that the two
+ * sides agree (the tags of the text in each, for one).
+ */
+export const declaredVariantsOf = (
+  schema: z.core.$ZodType,
+): z.core.$ZodType | undefined => DECLARED_VARIANTS.get(schema);

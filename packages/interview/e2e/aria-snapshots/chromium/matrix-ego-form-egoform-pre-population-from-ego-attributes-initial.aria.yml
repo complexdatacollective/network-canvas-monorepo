@@ -1,7 +1,7 @@
 - main:
   - heading "About You" [level=1]
   - text: What is your name?
-  - textbox "What is your name?": Nikita Crist
+  - textbox "What is your name?": Nikita
   - progressbar "Progress indicator": x
   - button "Display options"
   - navigation "Interview navigation":

@@ -4664,9 +4664,12 @@ describe('Migration V7 to V8', () => {
         },
         stages: [],
       };
-      return migrationV7toV8.migrate(v7Protocol as unknown as Protocol<7>, {
-        name: 'Test Protocol',
-      });
+      // Checked against schema 8's own rules, so the migration stops there.
+      return migrationV7toV8.migrate(
+        v7Protocol as unknown as Protocol<7>,
+        { name: 'Test Protocol' },
+        8,
+      );
     };
 
     it('truncates finer-than-resolution bounds and strips coarser ones', () => {
@@ -5259,7 +5262,7 @@ describe('Migration V7 to V8', () => {
     });
 
     // V8 puts `.int()` on all six numeric bound rules (minLength, maxLength,
-    // minValue, maxValue, minSelected, maxSelected — validation.ts), but v7
+    // minValue, maxValue, minSelected, maxSelected), but v7
     // is a `looseObject` that never enforced it, so a hand-authored
     // fractional value survives migration untouched and then fails v8
     // validation on import — the exact class of import blocker the other
@@ -5330,6 +5333,62 @@ describe('Migration V7 to V8', () => {
       expect(variables?.t).toHaveProperty('validation.maxLength', 20);
       expect(variables?.c).toHaveProperty('validation.minSelected', 1);
       expect(variables?.c).not.toHaveProperty('validation.maxSelected');
+    });
+
+    // Schema 9 takes a decimal minimum and maximum, as the interview has
+    // always compared a number's answer with them: a migration that goes on
+    // to schema 9 keeps them, and a decimal minimum still marks the answer
+    // required, as a whole one does.
+    it('keeps a decimal minValue and maxValue when migrating on to schema 9', () => {
+      const v7Protocol = {
+        schemaVersion: 7 as const,
+        codebook: {
+          ego: {
+            variables: {
+              dose: {
+                name: 'dose',
+                type: 'number',
+                validation: { minValue: 0.5, maxValue: 2.5 },
+              },
+              count: {
+                name: 'count',
+                type: 'number',
+                validation: { minValue: 1, maxValue: 3.5 },
+              },
+            },
+          },
+        },
+        stages: [],
+      };
+      const migrated = migrateProtocol(
+        v7Protocol as unknown as Protocol<7>,
+        9,
+        { name: 'Test Protocol' },
+      );
+      // Schema 9 gives each attribute a new id: found by name.
+      const validationOf = (name: string) =>
+        Object.values(
+          (
+            migrated.codebook as {
+              ego?: {
+                variables?: Record<
+                  string,
+                  { name?: string; validation?: unknown }
+                >;
+              };
+            }
+          ).ego?.variables ?? {},
+        ).find((variable) => variable.name === name)?.validation;
+      expect(validationOf('dose')).toEqual({
+        required: true,
+        minValue: 0.5,
+        maxValue: 2.5,
+      });
+      expect(validationOf('count')).toEqual({
+        required: true,
+        minValue: 1,
+        maxValue: 3.5,
+      });
     });
 
     it('does not fabricate required from a fractional minValue that gets stripped', () => {

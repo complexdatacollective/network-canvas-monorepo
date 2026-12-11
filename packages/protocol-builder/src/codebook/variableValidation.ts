@@ -7,6 +7,7 @@ import {
 } from '@codaco/app-i18n/messages';
 import {
   findValidationContradictions,
+  type LocalizedString,
   VARIABLE_REFERENCE_VALIDATIONS,
   VARIABLE_TYPE_COMPONENTS,
   VARIABLE_TYPE_VALIDATIONS,
@@ -14,6 +15,7 @@ import {
   type ValidationName,
   type VariableType,
   VariableTypes,
+  compilesAsTextPattern,
 } from '@codaco/protocol-validation';
 import {
   validationContradictionMessages,
@@ -21,6 +23,7 @@ import {
 } from '@codaco/protocol-validation/messages';
 
 import type { CodebookSubject } from '../protocol-context.ts';
+import { unicodeModeRefusedPart } from './unicodeModeFault.ts';
 import {
   hasConflictingUse as roleMapHasConflictingUse,
   type VariableRoleMap,
@@ -53,7 +56,16 @@ const NUMBER_RULES = new Set<string>([
   'maxSelected',
 ]);
 
-const VALUELESS_RULES = new Set<string>(['required', 'unique']);
+/**
+ * The two bounds that may be decimals: a number answer may be one. Every other
+ * number rule counts characters or choices.
+ */
+const DECIMAL_RULES = new Set<string>(['minValue', 'maxValue']);
+
+const VALUELESS_RULES = new Set<string>(['required', 'email', 'unique']);
+
+/** Rules whose value is a regular expression with two sentences about it. */
+const PATTERN_RULES = new Set<string>(['pattern']);
 
 /**
  * What each validation rule is called.
@@ -67,42 +79,51 @@ const VALUELESS_RULES = new Set<string>(['required', 'unique']);
 const VALIDATION_LABELS = validationRuleMessages;
 
 const messages = defineMessages({
-  requirementsHeading: {
-    id: 'protocolBuilder.variableValidation.requirementsHeading',
-    defaultMessage: 'Requirements',
-    description:
-      'Heading over the validation rules that say an answer must be given at all, rather than what it may contain.',
-  },
-  limitsHeading: {
-    id: 'protocolBuilder.variableValidation.limitsHeading',
-    defaultMessage: 'Limits',
-    description:
-      'Heading over the validation rules that bound an answer by a number the researcher types — a length, a value, or how many options may be chosen.',
-  },
-  comparisonsHeading: {
-    id: 'protocolBuilder.variableValidation.comparisonsHeading',
-    defaultMessage: 'Compare to another attribute',
-    description:
-      'Heading over the validation rules that judge this attribute’s answer against another attribute’s. "Attribute" is a codebook variable.',
-  },
   incompleteReferenceRule: {
     id: 'protocolBuilder.variableValidation.incompleteReferenceRule',
     defaultMessage:
-      'Choose a comparison attribute for "{label}", or switch the rule off.',
+      'Choose a comparison attribute for "{label}", or uncheck the rule.',
     description:
-      'Refusal shown when a rule comparing this attribute against another one has been switched on without saying which. label is that rule’s own name, already translated.',
+      'Refusal shown when a rule comparing this attribute against another one has been checked without saying which. Each rule has a checkbox. label is that rule’s own name, already translated.',
+  },
+  incompletePatternRule: {
+    id: 'protocolBuilder.variableValidation.incompletePatternRule',
+    defaultMessage:
+      'Enter the regular expression, the hint and the error message for "{label}", or uncheck the rule.',
+    description:
+      'Refusal shown when the rule that an answer must match a text pattern has been checked without all three of its parts: the regular expression, the hint shown to the participant before they answer, and the message shown when an answer does not match. label is that rule’s own name, already translated.',
+  },
+  invalidPattern: {
+    id: 'protocolBuilder.variableValidation.invalidPattern',
+    defaultMessage: 'This is not a valid regular expression.',
+    description:
+      'Refusal shown under the regular expression of a text pattern rule when it is not a valid JavaScript regular expression in any mode, for example because a bracket is not closed.',
+  },
+  patternInvalidInUnicodeMode: {
+    id: 'protocolBuilder.variableValidation.patternInvalidInUnicodeMode',
+    defaultMessage:
+      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. To learn more, see "Text Field Validation" on the "Field Validation" page of the Network Canvas documentation.',
+    description:
+      'Refusal shown under the regular expression of a text pattern rule when the expression is valid in ordinary JavaScript but not in Unicode mode (the u flag), which Network Canvas uses to read every pattern, and the part of the expression that Unicode mode does not accept cannot be found. Unicode mode is the standard name of that mode of regular expressions. "Field Validation" is the title of a page of the Network Canvas documentation, and "Text Field Validation" is the title of a section on that page. Where the documentation is translated into the same language, use the titles from the translated page.',
+  },
+  patternPartInvalidInUnicodeMode: {
+    id: 'protocolBuilder.variableValidation.patternPartInvalidInUnicodeMode',
+    defaultMessage:
+      'Network Canvas reads every regular expression in Unicode mode, and this one is not valid in that mode. The first part of the expression that Unicode mode does not accept is "{part}". To learn more, see "Text Field Validation" on the "Field Validation" page of the Network Canvas documentation.',
+    description:
+      'Refusal shown under the regular expression of a text pattern rule when the expression is valid in ordinary JavaScript but not in Unicode mode (the u flag), which Network Canvas uses to read every pattern. part is the first part of the expression that Unicode mode does not accept, copied from the expression, such as \\-, \\A, { or ]. It is regular expression syntax and is not translated. Unicode mode is the standard name of that mode of regular expressions. "Field Validation" is the title of a page of the Network Canvas documentation, and "Text Field Validation" is the title of a section on that page. Where the documentation is translated into the same language, use the titles from the translated page.',
   },
   incompleteValueRule: {
     id: 'protocolBuilder.variableValidation.incompleteValueRule',
-    defaultMessage: 'Enter a value for "{label}", or switch the rule off.',
+    defaultMessage: 'Enter a value for "{label}", or uncheck the rule.',
     description:
-      'Refusal shown when a rule that needs a number has been switched on without one. label is that rule’s own name, already translated.',
+      'Refusal shown when a rule that needs a number has been checked without one. Each rule has a checkbox. label is that rule’s own name, already translated.',
   },
   wholeNumberRule: {
     id: 'protocolBuilder.variableValidation.wholeNumberRule',
     defaultMessage: '{rule} must be a whole number',
     description:
-      'Refusal shown when a rule counting characters or choices was given a fraction. rule is the schema’s own name for the rule, such as minValue, and is not translated.',
+      'Refusal shown when a rule counting characters or choices was given a fraction. rule is the schema’s own name for the rule, such as minLength, and is not translated.',
   },
   ruleFloor: {
     id: 'protocolBuilder.variableValidation.ruleFloor',
@@ -196,24 +217,34 @@ export const isValidationWithoutValue = (validation: string): boolean =>
 export const isValidationWithNumberValue = (validation: string): boolean =>
   NUMBER_RULES.has(validation);
 
+/** Whether a number rule takes a decimal, rather than a whole number. */
+export const isValidationWithDecimalValue = (validation: string): boolean =>
+  DECIMAL_RULES.has(validation);
+
 export const isValidationWithListValue = (validation: string): boolean =>
   VARIABLE_REFERENCE_VALIDATIONS.some((key) => key === validation);
+
+export const isValidationWithPatternValue = (validation: string): boolean =>
+  PATTERN_RULES.has(validation);
+
+/**
+ * Whether a rule's value is typed into a box (a number) or chosen as one
+ * string (another attribute), and so passes through `parseForRule`.
+ */
+export const isValidationWithTypedValue = (validation: string): boolean =>
+  isValidationWithNumberValue(validation) ||
+  isValidationWithListValue(validation);
 
 export type ValidationOption = Readonly<{
   label: string;
   value: ValidationName;
 }>;
 
-export type ValidationGroup = Readonly<{
-  id: 'requirements' | 'limits' | 'comparisons';
-  heading: string;
-  rules: readonly ValidationOption[];
-}>;
-
 const isValidationName = (value: string): value is ValidationName =>
   isValidationWithoutValue(value) ||
   isValidationWithNumberValue(value) ||
-  isValidationWithListValue(value);
+  isValidationWithListValue(value) ||
+  isValidationWithPatternValue(value);
 
 const validationNamesFor = (variableType: string): ValidationName[] => {
   if (variableType === 'passphrase') return [...PASSPHRASE_VALIDATIONS];
@@ -225,82 +256,71 @@ const validationNamesFor = (variableType: string): ValidationName[] => {
     : Object.keys(entry[1]).filter(isValidationName);
 };
 
+/**
+ * The rules each formatter has already been given, held against the formatter
+ * itself.
+ *
+ * The rule names in a cached list are already formatted, so what a cached list
+ * is true of is the formatter that produced it — not its language tag. Two
+ * formatters can share a tag and disagree about the words: `AppI18nProvider`
+ * builds a new one whenever its catalog changes, and a catalog arriving after
+ * boot, a module replacement in development, or a nested provider over the
+ * same language all change the catalog without changing the tag. Keyed by the
+ * tag, the second formatter is served the first one's words.
+ *
+ * A `WeakMap` because a formatter that has been replaced is exactly what this
+ * must not go on holding lists for.
+ */
+const optionsCache = new WeakMap<IntlShape, Map<string, ValidationOption[]>>();
+
+/**
+ * The rules an attribute of this kind can be given, in the order an editor
+ * offers them: the order of its `VARIABLE_TYPE_VALIDATIONS` entry, which puts
+ * Required first, then the limits, then the comparisons. A participant's own
+ * record has nothing to be unique among, so ego attributes are not offered
+ * Unique.
+ */
 export const getValidationOptionsForVariableType = (
   variableType: string,
   entity: string,
   intl: IntlShape,
-): ValidationOption[] =>
-  validationNamesFor(variableType)
+): ValidationOption[] => {
+  let byVariableType = optionsCache.get(intl);
+  if (byVariableType === undefined) {
+    byVariableType = new Map();
+    optionsCache.set(intl, byVariableType);
+  }
+  const key = JSON.stringify([variableType, entity]);
+  const cached = byVariableType.get(key);
+  if (cached !== undefined) return cached;
+  const options = validationNamesFor(variableType)
     .filter((validation) => entity !== 'ego' || validation !== 'unique')
     .map((validation) => ({
       label: getValidationLabel(validation, intl),
       value: validation,
     }));
-
-const VALIDATION_GROUPS = [
-  {
-    id: 'requirements' as const,
-    heading: messages.requirementsHeading,
-    includes: isValidationWithoutValue,
-  },
-  {
-    id: 'limits' as const,
-    heading: messages.limitsHeading,
-    includes: isValidationWithNumberValue,
-  },
-  {
-    id: 'comparisons' as const,
-    heading: messages.comparisonsHeading,
-    includes: isValidationWithListValue,
-  },
-] as const;
-
-/**
- * The groups each formatter has already been given, held against the formatter
- * itself.
- *
- * The headings and rule names in a cached group are already formatted, so what
- * a cached group is true of is the formatter that produced it — not its
- * language tag. Two formatters can share a tag and disagree about the words:
- * `AppI18nProvider` builds a new one whenever its catalog changes, and a
- * catalog arriving after boot, a module replacement in development, or a
- * nested provider over the same language all change the catalog without
- * changing the tag. Keyed by the tag, the second formatter is served the
- * first one's words.
- *
- * A `WeakMap` because a formatter that has been replaced is exactly what this
- * must not go on holding groups for.
- */
-const groupsCache = new WeakMap<IntlShape, Map<string, ValidationGroup[]>>();
-
-export const getGroupedValidationsForVariableType = (
-  variableType: string,
-  entity: string,
-  intl: IntlShape,
-): ValidationGroup[] => {
-  let byVariableType = groupsCache.get(intl);
-  if (byVariableType === undefined) {
-    byVariableType = new Map();
-    groupsCache.set(intl, byVariableType);
-  }
-  const key = JSON.stringify([variableType, entity]);
-  const cached = byVariableType.get(key);
-  if (cached !== undefined) return cached;
-  const options = getValidationOptionsForVariableType(
-    variableType,
-    entity,
-    intl,
-  );
-  const groups = VALIDATION_GROUPS.map(({ id, heading, includes }) => ({
-    id,
-    heading: intl.formatMessage(heading),
-    rules: options.filter(({ value }) => includes(value)),
-  })).filter(({ rules }) => rules.length > 0);
-  byVariableType.set(key, groups);
-  return groups;
+  byVariableType.set(key, options);
+  return options;
 };
 
-export type ValidationValue = boolean | number | string | null;
+/**
+ * A text pattern rule as an editor holds it while it is being written: the
+ * regular expression, and the two sentences the participant reads. Complete
+ * only when all three are there (`isRuleValueComplete`), which is the shape
+ * the schema's `PatternRuleSchema` accepts.
+ */
+export type PatternRuleDraft = Readonly<{
+  regex: string;
+  hint?: LocalizedString;
+  errorMessage?: LocalizedString;
+}>;
+
+export type ValidationValue =
+  | boolean
+  | number
+  | string
+  | null
+  | PatternRuleDraft;
 export type ValidationMap = Record<string, ValidationValue>;
 
 export const parseForRule = (key: string, text: string): ValidationValue => {
@@ -379,7 +399,73 @@ export const isRuleValueComplete = (
   if (isValidationWithListValue(ruleKey)) {
     return typeof value === 'string' && value.length > 0;
   }
+  if (isValidationWithPatternValue(ruleKey)) return isPatternComplete(value);
   return value !== null && value !== undefined;
+};
+
+/** Whether a localized sentence says something in at least one language. */
+const hasWords = (value: unknown): boolean =>
+  isRecord(value) &&
+  Object.values(value).some(
+    (translation) =>
+      typeof translation === 'string' && translation.trim() !== '',
+  );
+
+/**
+ * Whether a pattern rule has all three of its parts. Whether the expression
+ * compiles is a separate question (`floorIssue`), asked of a complete rule.
+ */
+const isPatternComplete = (value: unknown): boolean =>
+  isRecord(value) &&
+  typeof value.regex === 'string' &&
+  value.regex !== '' &&
+  hasWords(value.hint) &&
+  hasWords(value.errorMessage);
+
+/**
+ * Whether `source` is a regular expression outside Unicode mode, as a
+ * researcher who tried it in a browser's console or an online tester may
+ * have.
+ */
+const compilesWithoutFlags = (source: string): boolean => {
+  try {
+    return new RegExp(source) instanceof RegExp;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The refusal of an expression that only Unicode mode refuses, which quotes
+ * the first part that Unicode mode refuses where that part is found
+ * (`unicodeModeRefusedPart`).
+ */
+const unicodeModeRefusal = (source: string): string => {
+  const refused = unicodeModeRefusedPart(source);
+  return refused === undefined
+    ? createMessageError(messages.patternInvalidInUnicodeMode)
+    : createMessageError(messages.patternPartInvalidInUnicodeMode, {
+        part: refused.text,
+      });
+};
+
+/**
+ * What is wrong with a pattern rule's expression, if anything. An expression
+ * that only Unicode mode refuses (`compilesAsTextPattern`) is refused with
+ * the reason (`unicodeModeRefusal`), since it is valid everywhere else.
+ */
+export const patternRegexIssue = (value: unknown): string | undefined => {
+  if (
+    !isRecord(value) ||
+    typeof value.regex !== 'string' ||
+    value.regex === '' ||
+    compilesAsTextPattern(value.regex)
+  ) {
+    return undefined;
+  }
+  return compilesWithoutFlags(value.regex)
+    ? unicodeModeRefusal(value.regex)
+    : createMessageError(messages.invalidPattern);
 };
 
 export const completeRuleValues = (
@@ -412,15 +498,25 @@ export const incompleteRuleIssue = (
 ): string | undefined => {
   for (const [ruleKey, value] of Object.entries(rules)) {
     if (isRuleValueComplete(ruleKey, value)) continue;
-    return createMessageError(
-      isValidationWithListValue(ruleKey)
-        ? messages.incompleteReferenceRule
-        : messages.incompleteValueRule,
-      { label: validationLabelValue(ruleKey) },
-    );
+    const message = isValidationWithListValue(ruleKey)
+      ? messages.incompleteReferenceRule
+      : isValidationWithPatternValue(ruleKey)
+        ? messages.incompletePatternRule
+        : messages.incompleteValueRule;
+    return createMessageError(message, {
+      label: validationLabelValue(ruleKey),
+    });
   }
   return undefined;
 };
+
+/**
+ * The refusal for a rule that is switched on with nothing in it, for a rule
+ * that is not a key of the rule map (a date picker's earliest or latest date)
+ * and so is named by the caller. `label` is already in the reader's language.
+ */
+export const unansweredRuleIssue = (label: string): string =>
+  createMessageError(messages.incompleteValueRule, { label });
 
 const RULE_FLOORS: Record<string, number> = {
   minLength: 0,
@@ -433,8 +529,10 @@ export const floorIssue = (
   ruleKey: string,
   value: unknown,
 ): string | undefined => {
+  if (isValidationWithPatternValue(ruleKey)) return patternRegexIssue(value);
   if (
     NUMBER_RULES.has(ruleKey) &&
+    !DECIMAL_RULES.has(ruleKey) &&
     typeof value === 'number' &&
     !Number.isInteger(value)
   ) {
@@ -444,6 +542,51 @@ export const floorIssue = (
   return floor !== undefined && typeof value === 'number' && value < floor
     ? createMessageError(messages.ruleFloor, { rule: ruleKey, floor })
     : undefined;
+};
+
+/**
+ * Whether a rule can be written on its own: it has every part it needs, and
+ * none of them is refused by itself (`floorIssue`). A rule that cannot is
+ * held on screen while the researcher finishes it; it never holds back the
+ * rules beside it.
+ */
+const isRuleWritable = (ruleKey: string, value: unknown): boolean =>
+  isRuleValueComplete(ruleKey, value) &&
+  floorIssue(ruleKey, value) === undefined;
+
+/**
+ * The rules of a map on screen (`next`) that are being finished, and so are
+ * not written: kept on screen over the rules that the codebook returns as a
+ * write lands.
+ */
+export const heldRuleValues = <TValue>(
+  next: Readonly<Record<string, TValue>>,
+): Record<string, TValue> =>
+  Object.fromEntries(
+    Object.entries(next).filter(
+      ([ruleKey, value]) => !isRuleWritable(ruleKey, value),
+    ),
+  );
+
+/**
+ * What a map on screen (`next`) writes over the attribute's rules
+ * (`committed`): every rule that can be written on its own as it is on
+ * screen, and, for a rule being finished, the rule that the attribute already
+ * has under that name, if it has one. A rule switched on but not finished
+ * keeps none of the other changes from being written.
+ */
+export const writableRuleValues = <TValue>(
+  next: Readonly<Record<string, TValue>>,
+  committed: Readonly<Record<string, TValue>>,
+): Record<string, TValue> => {
+  const writable: Record<string, TValue> = {};
+  for (const [ruleKey, value] of Object.entries(next)) {
+    const kept = isRuleWritable(ruleKey, value) ? value : committed[ruleKey];
+    if (kept !== undefined && isRuleWritable(ruleKey, kept)) {
+      writable[ruleKey] = kept;
+    }
+  }
+  return writable;
 };
 
 export const ruleMapPrecheck = (
@@ -600,14 +743,35 @@ const describeDraftContradiction = (
   // field so far. Everything else is named from the codebook.
   const draftId =
     draft.currentVariableId || draftVariableId(draft.allVariables);
-  const nameOf = (id: string): NameValue => {
-    if (id === draftId && !Object.hasOwn(draft.allVariables, draftId)) {
-      const authored = draft.draftVariableName;
-      return typeof authored === 'string' && authored.trim() !== ''
-        ? authored
-        : unnamed();
+  return describeContradiction(contradiction, draft.allVariables, (id) => {
+    if (id !== draftId || Object.hasOwn(draft.allVariables, draftId)) {
+      return undefined;
     }
-    const variable = draft.allVariables[id];
+    const authored = draft.draftVariableName;
+    return typeof authored === 'string' && authored.trim() !== ''
+      ? authored
+      : unnamed();
+  });
+};
+
+/**
+ * The sentence that tells the researcher about `contradiction`, wherever it
+ * is found (the attribute's validation section, or a codebook write that it
+ * refuses): the catalog's sentence for its class
+ * (`validationContradictionMessages`), naming each attribute by its name in
+ * `variables`, or as "this attribute" where it has none. `named` names an
+ * attribute that `variables` does not, such as one still being drafted.
+ * Encoded, as `describeDraftContradiction` says.
+ */
+export const describeContradiction = (
+  contradiction: ValidationContradiction,
+  variables: Readonly<Record<string, unknown>>,
+  named: (id: string) => NameValue | undefined = () => undefined,
+): string => {
+  const nameOf = (id: string): NameValue => {
+    const given = named(id);
+    if (given !== undefined) return given;
+    const variable = variables[id];
     return isRecord(variable) &&
       typeof variable.name === 'string' &&
       variable.name !== ''

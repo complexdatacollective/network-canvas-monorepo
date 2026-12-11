@@ -77,8 +77,8 @@ export default function CensusPairCard({
           <>
             <span id={labelId} className="sr-only">
               {intl.formatList([
-                fromLabel ?? 'First item',
-                toLabel ?? 'second item',
+                fromLabel || 'First item',
+                toLabel || 'second item',
               ])}
             </span>
             <JoinedPair

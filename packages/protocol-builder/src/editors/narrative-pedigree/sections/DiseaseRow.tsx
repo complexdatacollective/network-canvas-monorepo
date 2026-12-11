@@ -275,9 +275,10 @@ export function DiseaseEditor({ item, editIndex }: RowEditorProps) {
  * the nomination prompt rather than at the next submit.
  *
  * The attribute being GONE, re-typed, or claimed by one of the pedigree's own
- * slots is reported in full here and nowhere else. Those are the codebook's
- * facts rather than this stage's, so they are reported and the stage still
- * saves — see {@link diseaseRowIssue}. The row is marked invalid as well as
+ * slots is reported in full here. Those are the codebook's facts rather than
+ * this stage's, so the row is where the researcher learns which disease to
+ * act on; the save is refused for them by the editor's check of the draft —
+ * see {@link diseaseRowIssue}. The row is marked invalid as well as
  * described, so it does not read as an acceptable mapping while carrying the
  * sentence that says it is not.
  */

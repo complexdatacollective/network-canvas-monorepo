@@ -1,4 +1,8 @@
 import type { Codebook } from '../schemas/9/codebook/index.ts';
+import {
+  attributeOfType,
+  attributeOfTypes,
+} from '../schemas/9/variables/attribute-type-phrase.ts';
 import { VARIABLE_REFERENCE_VALIDATIONS } from '../schemas/9/variables/validation.ts';
 import { collectEntityAttributeReferences } from './collectEntityAttributeReferences.ts';
 import type { EntityAttributeReferenceHit } from './schemaReferenceWalk.ts';
@@ -32,7 +36,8 @@ export const validateReferences = (
     if (!variableExists(codebook, hit.subject, hit.variableId)) {
       issues.push({
         code: 'custom',
-        message: `The attribute "${hit.variableId}" does not exist in the codebook`,
+        message:
+          'This setting uses an attribute that is not in the codebook. Choose another attribute.',
         path: hit.path,
       });
       continue;
@@ -44,7 +49,7 @@ export const validateReferences = (
       if (variable && !hit.requireType.includes(variable.type)) {
         issues.push({
           code: 'custom',
-          message: `The attribute "${hit.variableId}" must be of type ${hit.requireType.join(' or ')}`,
+          message: `This setting needs ${attributeOfTypes(hit.requireType)}, but "${variable.name}" is ${attributeOfType(variable.type)}.`,
           path: hit.path,
         });
       }
@@ -67,7 +72,7 @@ export const validateReferences = (
       if (source && target && source.type !== target.type) {
         issues.push({
           code: 'custom',
-          message: `The "${rule}" rule on attribute "${source.name}" must reference another ${source.type} attribute, but "${target.name}" is ${target.type}`,
+          message: `The attribute "${source.name}" is compared with "${target.name}", which is ${attributeOfType(target.type)}. An attribute can only be compared with another attribute of the same type.`,
           path: hit.path,
         });
       }

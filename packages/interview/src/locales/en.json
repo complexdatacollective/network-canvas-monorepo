@@ -131,6 +131,10 @@
     "defaultMessage": "{hasLabel, select, true {Your answer must be different from your answer to ''{label}''.} other {Your answer must be different from your earlier answer.}}",
     "description": "Error and hint for a must-differ comparison. hasLabel says whether the other question has a visible label; label is that label."
   },
+  "interview.interfaceText.validation.email": {
+    "defaultMessage": "Enter a valid email address.",
+    "description": "Error and hint shown when the answer to a question must be an email address."
+  },
   "interview.interfaceText.validation.greaterThan": {
     "defaultMessage": "{hasLabel, select, true {Your answer must be greater than your answer to ''{label}''.} other {Your answer must be greater than your earlier answer.}}",
     "description": "Error and hint for a must-be-greater comparison. hasLabel says whether the other question has a visible label; label is that label."
@@ -403,6 +407,10 @@
     "defaultMessage": "Copy",
     "description": "Label of the button under the interview error message that copies the debug information the participant can send to the study organizer. The message above it calls this “the button below”."
   },
+  "interview.runtime.defaultNodeLabel": {
+    "defaultMessage": "{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Node {number}}}}}",
+    "description": "Label shown on, and read out for, a person or other item, unless the study gives its type a label of its own. {hasName} is true when the item has an answer in a text attribute whose name contains \"name\", and {name} is that answer. {hasLabel} is true when the item has an answer in a text attribute whose name contains \"label\", and {label} is that answer. {number} is the position of the item among the items of the same type, in the order in which they were added. Keep the select structure and the case names \"true\" and \"other\". Translate only the word \"Node\", and add any words that your language needs around {number}."
+  },
   "interview.runtime.hiddenByAnswers": {
     "defaultMessage": "Hidden by answers",
     "description": "Status on a screen unavailable because of answers given so far."
@@ -438,10 +446,6 @@
   "interview.runtime.taskErrorDescription": {
     "defaultMessage": "# There was an error\n\nThere was an error with the interview software, and this task could not be displayed.\n\nSome tasks, such as maps, need an internet connection, so check your connection and then try refreshing the page.\n\nIf the problem persists, please contact the study organizer and send them the debug information, which you can copy with the button below. You may be able to continue your interview by clicking the next button.",
     "description": "Recovery instructions when an interview screen cannot be displayed, whether from a crash or a lost connection, written in markdown: a heading line starting with “# ” and three paragraphs separated by blank lines. Keep the markdown. The copy button is shown below this text."
-  },
-  "interview.runtime.unnamed": {
-    "defaultMessage": "Unnamed",
-    "description": "Label shown on, and read out for, a person or other item the participant added without giving it a name."
   },
   "interview.stageWording.bins.unplacedNodesNotice": {
     "defaultMessage": "You must place every item before you can continue.",
@@ -822,10 +826,6 @@
   "interview.stageWording.nameGeneratorRoster.panelTitle": {
     "defaultMessage": "Available to add",
     "description": "The heading above the people a Name Generator Roster offers, in each language Network Canvas's apps ship in."
-  },
-  "interview.stageWording.nameGeneratorRoster.unnamedLabel": {
-    "defaultMessage": "Unnamed {count}",
-    "description": "The label of an item the roster has no name for, numbered to tell unnamed items apart."
   },
   "interview.stageWording.narrative.attributesHeading": {
     "defaultMessage": "Attributes",

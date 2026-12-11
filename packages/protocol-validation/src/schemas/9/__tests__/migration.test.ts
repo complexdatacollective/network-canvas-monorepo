@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  HIDDEN_FIELD_BLOCK,
+  withFieldIdsHidden,
+} from '../../../__tests__/fieldBlocks.ts';
 import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import {
   testId,
   withOriginalCodebookKeys,
   withTestCodebookIds,
 } from '../../../__tests__/testIds.ts';
+import { fieldBlockMarkdown } from '../../../localization/fieldBlock.ts';
 import {
   MigrationContentRefusedError,
   MigrationResultInvalidError,
@@ -342,6 +347,101 @@ const protocolWithRulesOnEncryptedName = (
   };
 };
 
+// A rule about the participant, which schema 8 accepted in any filter.
+const egoRule = {
+  type: 'ego' as const,
+  id: testId('rule-ego'),
+  options: { attribute: 'egoAge', operator: 'GREATER_THAN', value: 18 },
+};
+
+describe('Migrating rules about the participant in filters from schema 8 to 9', () => {
+  // Schema 8's interview ignored them in a stage's filter and in a panel's,
+  // so removing them where nothing can test the participant changes nothing
+  // that a participant sees. A panel over the interview's network now tests
+  // the participant, so its rule stays.
+  it('removes them from stage filters and data-file panels, and keeps them in skip logic and network panels', () => {
+    const base = createBaseProtocol();
+    const [nameGenerator, sociogram] = base.stages;
+    const migrated = migrateReadable(
+      asSchema8Protocol({
+        ...base,
+        assetManifest: {
+          'previous-people': {
+            id: 'previous-people',
+            type: 'network',
+            name: 'Previous people',
+            source: 'previous-people.csv',
+          },
+        },
+        stages: [
+          {
+            ...nameGenerator,
+            skipLogic: { action: 'SKIP', filter: { rules: [egoRule] } },
+            panels: [
+              networkPanel({ join: 'AND', rules: [egoRule, ageRule] }),
+              {
+                id: testId('panel-external'),
+                title: localized('People from before'),
+                dataSource: 'previous-people',
+                filter: { join: 'AND', rules: [egoRule, ageRule] },
+              },
+              {
+                id: testId('panel-external-ego'),
+                title: localized('Everyone from before'),
+                dataSource: 'previous-people',
+                filter: { rules: [egoRule] },
+              },
+            ],
+          },
+          { ...sociogram, filter: { join: 'OR', rules: [egoRule, nameRule] } },
+        ],
+      }),
+      9,
+    );
+    const [migratedNameGenerator, migratedSociogram] = migrated.stages;
+
+    expect(withoutIds(migratedNameGenerator)).toMatchObject(
+      objectWithoutIds({
+        skipLogic: { action: 'SKIP', filter: { rules: [egoRule] } },
+        panels: [
+          { filter: { join: 'AND', rules: [egoRule, ageRule] } },
+          { filter: { join: 'AND', rules: [ageRule] } },
+          {},
+        ],
+      }),
+    );
+    expect(
+      (migratedNameGenerator as { panels?: object[] }).panels?.[2],
+    ).not.toHaveProperty('filter');
+    expect(withoutIds(migratedSociogram)).toMatchObject(
+      objectWithoutIds({ filter: { join: 'OR', rules: [nameRule] } }),
+    );
+    expect(
+      ProtocolSchemaV9.safeParse(withTestCodebookIds(migrated)).error?.issues ??
+        [],
+    ).toEqual([]);
+
+    // Schema 9 refuses a rule about the participant in a panel that lists
+    // the rows of a data file, which has no participant to test.
+    const external = (
+      migratedNameGenerator as { panels: { filter?: { rules: unknown[] } }[] }
+    ).panels[1];
+    external?.filter?.rules.push({
+      ...egoRule,
+      id: testId('rule-ego-external'),
+    });
+    expect(
+      ProtocolSchemaV9.safeParse(withTestCodebookIds(migrated)).error?.issues,
+    ).toEqual([
+      expect.objectContaining({
+        message:
+          'A side panel that lists the rows of a data file cannot filter them by a rule about the participant. Remove this rule.',
+        path: ['stages', 0, 'panels', 1, 'filter', 'rules', 1, 'type'],
+      }),
+    ]);
+  });
+});
+
 describe('Migrating rules on encrypted attributes from schema 8 to 9', () => {
   it('removes them while the attribute stays encrypted, with any filter or skip logic left empty', () => {
     const [nameGenerator, sociogram] = migrateReadable(
@@ -354,13 +454,13 @@ describe('Migrating rules on encrypted attributes from schema 8 to 9', () => {
     expect(nameGenerator).not.toHaveProperty('skipLogic');
     expect(withoutIds(nameGenerator)).toMatchObject(
       objectWithoutIds({
-        panels: [
-          { filter: { join: 'AND', rules: [ageRule] } },
-          // The external file's rows are not encrypted, so its rule still works.
-          { filter: { rules: [nameRule] } },
-        ],
+        panels: [{ filter: { join: 'AND', rules: [ageRule] } }, {}],
       }),
     );
+    // The external file's rows were not encrypted, but no column of the file
+    // can be stored in an encrypted attribute, so `mapDataFileColumns`
+    // removes its rule too.
+    expect(nameGenerator).not.toHaveProperty(['panels', 1, 'filter']);
     expect(sociogram).not.toHaveProperty('filter');
   });
 
@@ -984,6 +1084,21 @@ const migratedStageBefore = (
   return stages[stages.findIndex((stage) => stage.id === newId) - 1];
 };
 
+// The document of a migrated stage's form, with each field block naming one
+// stand-in id (`withFieldIdsHidden`): the migration gives each field an id of
+// its own choosing.
+const formDocumentOf = (stage: unknown): unknown => {
+  const content = (stage as { form?: { content?: unknown } } | undefined)?.form
+    ?.content;
+  if (typeof content !== 'object' || content === null) return content;
+  return Object.fromEntries(
+    Object.entries(content).map(([locale, message]) => [
+      locale,
+      typeof message === 'string' ? withFieldIdsHidden(message) : message,
+    ]),
+  );
+};
+
 // The stages the migration step itself gives, before validation.
 const stagesMigratedFrom = (document: unknown): unknown[] => {
   const { stages } = withOriginalCodebookKeys(
@@ -995,6 +1110,7 @@ const stagesMigratedFrom = (document: unknown): unknown[] => {
 
 // `value` with every `id` key removed, for comparing what the migration gives
 // apart from the ids it chooses.
+// A field block names its field by id, so its address is left out as well.
 const withoutIds = (value: unknown): unknown =>
   Array.isArray(value)
     ? value.map(withoutIds)
@@ -1004,7 +1120,9 @@ const withoutIds = (value: unknown): unknown =>
             .filter(([key]) => key !== 'id')
             .map(([key, child]) => [key, withoutIds(child)]),
         )
-      : value;
+      : typeof value === 'string'
+        ? withFieldIdsHidden(value)
+        : value;
 
 const objectWithoutIds = (value: object): object => {
   const stripped = withoutIds(value);
@@ -1200,7 +1318,7 @@ describe('Migrating introduction panels from schema 8 to 9', () => {
     ]);
   });
 
-  it("keeps an Ego Form's panel where it is, above its questions", async () => {
+  it("puts an Ego Form's panel at the top of its form, above its questions", async () => {
     const migrated = migrateReadable(
       schema8WithStages(egoFormWithPanel({ title: 'Welcome', text: 'Hello' })),
       9,
@@ -1215,13 +1333,15 @@ describe('Migrating introduction panels from schema 8 to 9', () => {
       'EgoForm',
       'FinishSession',
     ]);
-    expect(migrated.stages[2]).toMatchObject({
-      introductionPanel: {
-        title: localized('Welcome'),
-        text: localized('Hello'),
-      },
-    });
-    expect(migrated.stages[2]).not.toHaveProperty('form.title');
+    const stage = migrated.stages[2];
+    const fieldId =
+      stage?.type === 'EgoForm' ? stage.form.fields[0]?.id : undefined;
+    expect(stage).toHaveProperty(
+      'form.content',
+      localized(`# Welcome\n\nHello\n\n${fieldBlockMarkdown(String(fieldId))}`),
+    );
+    expect(stage).not.toHaveProperty('introductionPanel');
+    expect(stage).not.toHaveProperty('form.title');
   });
 
   // Published protocols (SIXHUMENE Waves 1-3) give a panel a body of a single
@@ -1234,10 +1354,9 @@ describe('Migrating introduction panels from schema 8 to 9', () => {
         testId('ego-form'),
       );
 
-      expect(stage).toMatchObject({
-        introductionPanel: { title: localized('Welcome') },
-      });
-      expect(stage).not.toHaveProperty('introductionPanel.text');
+      expect(formDocumentOf(stage)).toEqual(
+        localized(`# Welcome\n\n${HIDDEN_FIELD_BLOCK}`),
+      );
     },
   );
 
@@ -1255,18 +1374,15 @@ describe('Migrating introduction panels from schema 8 to 9', () => {
 
   it('keeps text that says something, padded or not', () => {
     expect(
-      findMigratedStage(
-        schema8WithStages(
-          egoFormWithPanel({ title: 'Welcome', text: ' Hello ' }),
+      formDocumentOf(
+        findMigratedStage(
+          schema8WithStages(
+            egoFormWithPanel({ title: 'Welcome', text: ' Hello ' }),
+          ),
+          testId('ego-form'),
         ),
-        testId('ego-form'),
       ),
-    ).toMatchObject({
-      introductionPanel: {
-        title: localized('Welcome'),
-        text: localized(' Hello '),
-      },
-    });
+    ).toEqual(localized(`# Welcome\n\nHello \n\n${HIDDEN_FIELD_BLOCK}`));
   });
 
   // The 7 to 8 migration gives a panel with no title the stage's label.
@@ -1274,16 +1390,13 @@ describe('Migrating introduction panels from schema 8 to 9', () => {
     'gives a title of %s the stage label, as a missing title gets',
     (_, title) => {
       expect(
-        findMigratedStage(
-          schema8WithStages(egoFormWithPanel({ title, text: 'Hello' })),
-          testId('ego-form'),
+        formDocumentOf(
+          findMigratedStage(
+            schema8WithStages(egoFormWithPanel({ title, text: 'Hello' })),
+            testId('ego-form'),
+          ),
         ),
-      ).toMatchObject({
-        introductionPanel: {
-          title: localized('About you'),
-          text: localized('Hello'),
-        },
-      });
+      ).toEqual(localized(`# About you\n\nHello\n\n${HIDDEN_FIELD_BLOCK}`));
       expect(
         migratedStageBefore(
           schema8WithStages(alterFormWithPanel({ title, text: 'Hello' })),
@@ -1304,9 +1417,9 @@ describe('Migrating introduction panels from schema 8 to 9', () => {
       'label',
       localized(`Stage ${position}`),
     );
-    expect(stages.at(-2)).toHaveProperty('introductionPanel', {
-      title: localized(`Stage ${position}`),
-    });
+    expect(formDocumentOf(stages.at(-2))).toEqual(
+      localized(`# Stage ${position}\n\n${HIDDEN_FIELD_BLOCK}`),
+    );
   });
 
   // Two published protocols in the validation corpus failed here: their
@@ -1362,21 +1475,15 @@ describe('Migrating introduction panels from schema 8 to 9', () => {
 
     expect(result.success).toBe(true);
     expect(migrated.stages.slice(0, 4)).toMatchObject([
-      {
-        label: localized('About you'),
-        introductionPanel: { title: localized('About you') },
-      },
-      {
-        label: localized('Stage 2'),
-        introductionPanel: {
-          title: localized('Stage 2'),
-          text: localized('Some more questions.'),
-        },
-      },
+      { label: localized('About you') },
+      { label: localized('Stage 2') },
       { type: 'Information', content: localized('# About them') },
       { type: 'AlterForm', label: localized('About them') },
     ]);
-    expect(migrated.stages[0]).not.toHaveProperty('introductionPanel.text');
+    expect(migrated.stages.slice(0, 2).map(formDocumentOf)).toEqual([
+      localized(`# About you\n\n${HIDDEN_FIELD_BLOCK}`),
+      localized(`# Stage 2\n\nSome more questions.\n\n${HIDDEN_FIELD_BLOCK}`),
+    ]);
   });
 });
 

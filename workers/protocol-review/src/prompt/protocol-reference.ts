@@ -5,14 +5,18 @@
 //
 // Derived from the zod schemas in
 // packages/protocol-validation/src/schemas/9 (stages, common/prompts,
-// common/forms, common/panels, common/skipLogic, filters/filter, codebook,
-// variables/variable, localized-string, stage-wording) and the ICU escaping in
-// packages/protocol-validation/src/localization/messageSyntax.ts. It describes
+// common/forms, common/panels, common/skipLogic, common/data-file-columns,
+// filters/filter, codebook, variables/variable, localized-string,
+// stage-wording, conditions, functions, dynamic-attributes,
+// default-node-label, dynamic-value-names), the ICU escaping in
+// packages/protocol-validation/src/localization/messageSyntax.ts, and the
+// reading of multi-line text in localization/contentDocument.ts and
+// localization/fieldBlock.ts. It describes
 // only what a fix needs to write; the model reads every other shape from the
 // protocol it is given. Keep it as short as accuracy allows: it is sent with
 // every review. Bump the version when the text changes.
 
-export const PROTOCOL_REFERENCE = `# Protocol reference (schema 9), v4
+export const PROTOCOL_REFERENCE = `# Protocol reference (schema 9), v7
 
 This is what you need to write fixes that leave the protocol valid. For anything not described here, copy the shape the protocol already uses.
 
@@ -28,23 +32,26 @@ Every participant-facing text is an object keyed by language tag: { "en": "Who d
 
 - Write ONLY the protocol's default language (localization.defaultLocale). To change a text, set its default-language key: /stages/<stageId>/prompts/<promptId>/text/en. A new text object holds only that key: { "en": "…" }. Never add, change or remove another language's key: a text needs a version in only one language, and the researcher's translators own the others.
 - Write protocol text in the protocol's default language, whatever language your findings are in.
-- Each value is an ICU MessageFormat message that must be literal text. Write a literal { or } as '{' or '}'. An apostrophe is literal ("Don't", "the participant's") except directly before another apostrophe, {, }, < or >, where it must be doubled (''). Plural, select and placeholders such as {name} are not allowed, with two exceptions: keep a placeholder or select that is already in a text you edit, and write the minimum notice's plural exactly as shown below. A placeholder already in a text shows an attribute, a node's label or today's date, or chooses the text's wording by an answer or a condition. It names the value directly: {ego_<variable id>} for one of the participant's attributes, {node_label} for a person's label, {condition_<condition id>}, {now}, always with each - of an id written as _. A select chooses by an option's id written the same way, or by true and false.
-- Single-line texts (stage labels, prompts, form questions and hints, option labels, titles) cannot contain a line break. Information content and FinishSession content may have several lines.
-- Markdown (**bold**, *italic*) is allowed in prompts, form questions and hints, option labels and Information content; stage labels and titles are plain text. Bold the key phrase of a prompt.
+- Each value is an ICU MessageFormat message that must be literal text. Write a literal { or } as '{' or '}'. An apostrophe is literal ("Don't", "the participant's") except directly before another apostrophe, {, }, < or >, where it must be doubled (''). Plural, select and placeholders such as {name} are not allowed, with two exceptions: keep a placeholder or logic that is already in a text you edit, and write the minimum notice's plural exactly as shown below. A placeholder shows a value in a sentence. It names the value directly, always with each - of an id written as _: {<role>_<variable id>} for an attribute (role: ego for the participant; node, edge, dyadSource, dyadTarget or focal for the person or tie a stage asks about); {<role>_label} (such as {node_label}, {dyadSource_label}, {edgeFrom_label}) for that person's Label, the codebook text that labels every person of their type; {<role>_dynamic_<id>} for a dynamic attribute of that entity's type (below); {function_<id>} for a use of a function declared in the "functions" of the stage or codebook entity; {now} for today's date; {interviewId}, {protocolName} and {interviewLanguage}.
+- Single-line texts (stage labels, prompts, form questions and hints, option labels, titles) cannot contain a line break. Information content, FinishSession content and a form's content may have several lines.
+- Markdown (**bold**, *italic*) is allowed in prompts, form questions and hints, option labels, Information content and a form's content; stage labels and titles are plain text. Bold the key phrase of a prompt.
+- Logic chooses which version of part of a text is shown. Its shapes: {condition_<condition id>, select, true {…} other {…}} (a condition of the "conditions" of the stage, or of the codebook entity whose text it is, is met; false {…} for not met; an "other" version that is one further such select is an "else if"); {<role>_<variable id>, select, missing {…} <answer> {…} … other {…}} (by the answer of a categorical, ordinal or boolean attribute; an answer is an option's id written with _, or true or false; missing is no answer); {<value>, select, missing {…} other {{<value>, plural, one {…} other {…}}}} (by a number attribute or function). A condition's rule { "type": "participant", "id", "options": { "is": true } } asks whether the person is the participant; only the conditions of a Family Pedigree stage, used by the text of its person form, may contain one, and never those of a codebook entity. Logic is placed in one of two ways. Inline logic is a select inside one line of text or one paragraph; its versions are whole sentences or parts of one line and never contain a line break. A logic block is a select that is a whole block of a multi-line text, with a blank line (or the start or end of the text or version) before and after it, never inside a sentence or a list; each version is a markdown document of its own and may contain any block: paragraphs, headings, lists, asset blocks, field blocks and further logic blocks. Never add logic, and never change its structure. In logic that is already there, edit the words inside its versions as any other text, and keep its select, its keys and its braces exactly as written. Inside a plural's version, write a literal # as '#'.
 - A stage label is at most 100 characters.
 
 ## Codebook
 
 { "node"?: { <typeId>: NodeType }, "edge"?: { <typeId>: EdgeType }, "ego"?: { "variables"?: { … } } }
 
-- NodeType: { "name", "color": "node-color-seq-1" … "node-color-seq-8", "shape": { "default": "circle" | "square" | "diamond" }, "icon"?, "variables"?: { <variableId>: Variable } }
-- EdgeType: { "name", "color"?: "edge-color-seq-1" … "edge-color-seq-8", "variables"? }
+- NodeType: { "name", "color": "node-color-seq-1" … "node-color-seq-8", "shape": { "default": "circle" | "square" | "diamond" }, "icon"?, "label", "variables"?: { <variableId>: Variable }, "dynamicAttributes"?, "conditions"?, "functions"? }
+- EdgeType: { "name", "color"?: "edge-color-seq-1" … "edge-color-seq-8", "variables"?, "dynamicAttributes"?, "conditions"?, "functions"? }; "ego" may also have "dynamicAttributes", "conditions" and "functions".
+- "label" is the Label, which labels every person of the node type wherever the interview shows them. It is required: "default" (the label supplied by Network Canvas: the person's name, found by searching their text attributes whose names contain "name", or else "label", or else "Node" and a number; leave it as it is) or a one-line text, written as any text above, that shows that type's own attributes, dynamic attributes and functions. Never remove or rename the Label, and never replace one with the other. In a text Label, edit only the words, and keep its placeholders and its inline logic's select, keys and braces exactly as written. A new node type gets "label": "default".
+- "dynamicAttributes" ({ <UUID>: { "name", "text": {…} } }) are values that any stage's text shows as {<role>_dynamic_<id>}, such as a nickname; "text" follows the same rules as a text Label. You may rewrite the words of a dynamic attribute's default-language text. Never add, remove or rename a dynamic attribute, or change its logic. The "conditions" and "functions" of a codebook entity belong to its Label and dynamic attributes: never change them.
 - Every type id and every variable id is a UUID, used as the object key; a readable key such as "person" or "age" makes the protocol invalid. A new type or variable gets a fresh UUID v4. A type id must be unique among the node types or among the edge types, and a variable id must be unique across the whole codebook. A variable's name is its column name in exported data: unique within its entity, no leading or trailing spaces.
 - Variable: { "name", "type", "component"?, "options"?, "parameters"?, "validation"? }. A variable shown in a form field must have a component.
 
 | type | component | answer recorded | settings |
-| text | Text, TextArea | a string | validation: required, minLength, maxLength, unique |
-| number | Number | a number | validation: required, minValue, maxValue (whole numbers), unique |
+| text | Text, TextArea | a string | validation: required, minLength, maxLength, email, pattern, unique. email: true requires an email address, and maxLength must then be at least 6. pattern: { "regex", "hint": {…}, "errorMessage": {…} } requires the answer to match the regular expression, which is read as a JavaScript regular expression in Unicode mode (the u flag): it matches anywhere in the answer unless anchored with ^ and $, and it is case-sensitive. In Unicode mode an escape of a character that has no special meaning, such as \\- outside a character class, makes the protocol invalid, and so does a range next to a class escape, such as [\\w-.]: write - outside a class as -, and put it first or last in a class ([\\w.-]). hint and errorMessage are one-line texts that the participant reads, both required |
+| number | Number | a number | validation: required, minValue, maxValue (whole or decimal numbers), unique |
 | boolean | Boolean, Toggle | true or false | Boolean may take options: [{ "label": {…}, "value": true }, { "label": {…}, "value": false, "negative": true }]; validation: required |
 | ordinal | RadioGroup, LikertScale | one option value | options (at least 2, in scale order); validation: required |
 | categorical | CheckboxGroup, ToggleButtonGroup | a list of option values | options (at least 2); validation: required, minSelected, maxSelected |
@@ -63,13 +70,13 @@ Each of these objects has an "id": a stage, a prompt, a panel, a form field, a f
 
 Every stage: { "id", "type", "label": { "en": "…" }, "skipLogic"?, "interviewScript"? (plain text for the interviewer, never shown to the participant) }. Stages about people carry "subject": { "entity": "node", "type": <nodeTypeId> }; an AlterEdgeForm carries "subject": { "entity": "edge", "type": <edgeTypeId> }. A stage marked filter? below accepts "filter": Filter.
 
-- Information: "content": {…}, the whole page as one markdown text. A heading that opens it ("# Welcome") is the page's heading. An image, audio recording or video is a markdown image in a paragraph of its own whose address names an asset by id: ![description](asset:<assetId>?size=small|medium|large&align=start|end&autoplay=false&loop=false), every setting optional. Keep each one exactly as written when you rewrite the text around it.
-- EgoForm: "form": { "fields": [Field, …] }, "introductionPanel": { "title": {…}, "text"?: {…} }. Fields use ego variables.
-- AlterForm (filter?): "form": { "fields": [ … ] }: one form per person shown. Fields use the subject node type's variables.
-- AlterEdgeForm (filter?): "form": { "fields": [ … ] }: one form per tie of the subject edge type. Fields use that edge type's variables.
-- NameGenerator: "form": { "title": {…}, "fields": [ … ] } (a form for each person added), "prompts", "panels"?, "behaviours"?
+- Information: "content": {…}, the whole page as one markdown text. A heading that opens it ("# Welcome") is the page's heading. An image, audio recording or video is a markdown image in a paragraph of its own whose address names an asset by id: ![description](asset:<assetId>?size=small|medium|large&autoplay=false&loop=false), every setting optional. Keep each one exactly as written when you rewrite the text around it.
+- EgoForm: "form": Form. Fields use ego variables. Its content usually opens with a heading and text that introduce the questions.
+- AlterForm (filter?): "form": Form: one form per person shown. Fields use the subject node type's variables.
+- AlterEdgeForm (filter?): "form": Form: one form per tie of the subject edge type. Fields use that edge type's variables.
+- NameGenerator: "form": { "title": {…}, "content": {…}, "fields": [ … ] } (a Form shown for each person added, with a one-line title as the heading of its dialog), "prompts", "panels"?, "behaviours"?
 - NameGeneratorQuickAdd: "quickAdd": <variableId the typed name is stored in>, "prompts", "addNamePlaceholder": {…}, "panels"?, "behaviours"?
-- NameGeneratorRoster: "dataSource": <assetId>, "prompts", "behaviours"?, and settings for its card list
+- NameGeneratorRoster: "dataSource": <assetId>, "columnMapping": [{ "column", "variable" }, …] (which variable stores each column of the data file), "prompts", "behaviours"?, and settings for its card list, which name mapped variables. Never change a columnMapping, of a roster stage or of a side panel whose data source is a file: it decides which data is stored.
 - Sociogram (filter?): "background", "behaviours"?, "prompts": [{ "id", "text", "layout": { "layoutVariable": <layout variableId> }, "edges"?: { "create"?: <edgeTypeId>, "display"?: [<edgeTypeId>, …] }, "highlight"?: { "allowHighlighting": true, "variable": <boolean variableId> } }]. A prompt cannot both create edges and highlight.
 - DyadCensus (filter?): "prompts": [{ "id", "text", "createEdge": <edgeTypeId> }]: one yes/no screen per pair.
 - OneToManyDyadCensus (filter?): "behaviours": { "removeAfterConsideration": true | false }, "prompts": [{ "id", "text", "createEdge" }]
@@ -86,7 +93,9 @@ Name generator limits: "behaviours": { "minNodes"?: whole number ≥ 0, "maxNode
 
 A bin stage whose behaviours.requireCompletePlacement is true needs "unplacedNodesNotice": {…}.
 
-Form field: { "id", "variable": <variableId>, "prompt": {…}, "hint"?: {…} }. A form keeps at least one field and asks each variable once. A variable recorded by a bin, a Sociogram highlight, a census or a prompt tag must not also be asked in a form.
+Form: { "content": {…}, "fields": [Field, …] }. content is the form's page: one multi-line markdown text per language, like Information content (headings, paragraphs, asset blocks, logic blocks). Each field is placed in it, in the order the participant answers, as a field block: a paragraph of its own that contains only ![](field:<fieldId>), with nothing between the brackets. A field block may also be the whole of a paragraph in a version of a logic block, which shows the field only when that version is shown. A logic block cannot depend on a field inside it, or on a field in another version of a logic block that contains it, because the participant sees only one version of each logic block. Each language's content places at least one field, places a field at most once, and places only fields in fields; every field in fields is placed by at least one language's content. Languages may place different fields, so a fix changes only the default-language content: to add a field, insert it into fields and set the default-language content with its block where it belongs; to remove one, set the default-language content without its block, and remove the field from fields only when no other language's content places it.
+
+Field: { "id", "variable": <variableId>, "prompt": {…}, "hint"?: {…}, "showValidationHints"?: true | false }. A form asks each variable once. A variable recorded by a bin, a Sociogram highlight, a census or a prompt tag must not also be asked in a form.
 
 ## Filters and skip logic
 
@@ -119,7 +128,7 @@ A fix is a list of operations, applied in order; a later operation may rely on a
 - Every new object listed under Object ids, and every new codebook type and variable, gets a fresh UUID v4 that the protocol does not already use.
 - Change only the default-language key of a text; never touch another language's.
 - Make the smallest edit that fixes the problem, and leave the protocol valid: every id a fix refers to must exist (or be created by an earlier operation), and every required setting must be present.
-- Removing a stage or a variable: first check that nothing else refers to it (skip destinations, filters, forms, prompts, panels, other stages' settings), and change those too. Prefer removing a form field to deleting its variable.
+- Removing a stage or a variable: first check that nothing else refers to it (skip destinations, filters, forms, prompts, panels, placeholders, logic, conditions, functions, column mappings, other stages' settings, and the Labels, dynamic attributes and functions of the codebook, which refer to attributes), and change those too. If a Label, a dynamic attribute or a column mapping refers to the variable, do not delete the variable. Prefer removing a form field to deleting its variable.
 - Moving a stage: remove it, then insert an exact copy of it (same id, every key as the protocol has it) before the stage it should precede. Afterwards every skip destination must still be a stage after the stage that names it, and no stage but a FinishSession may follow the first FinishSession.
 
 Worked examples (the protocol's default language is "en"; <…> stands for ids from the protocol, or new UUIDs):
@@ -131,12 +140,14 @@ Worked examples (the protocol's default language is "en"; <…> stands for ids f
 { "op": "set", "path": "/stages/<stageId>/filter", "value": "{\\"rules\\":[{\\"id\\":\\"<new UUID>\\",\\"type\\":\\"node\\",\\"options\\":{\\"type\\":\\"<nodeTypeId>\\",\\"attribute\\":\\"<variableId>\\",\\"operator\\":\\"EXACTLY\\",\\"value\\":true}}]}" }
 To add a rule to an existing filter of one rule, insert the rule at /stages/<stageId>/filter/rules/- and set /stages/<stageId>/filter/join to "\\"AND\\"".
 
-3. Remove a form field:
+3. Remove a form field that no other language's content places:
+{ "op": "set", "path": "/stages/<stageId>/form/content/en", "value": "\\"<the content, exactly as the protocol has it, without the paragraph ![](field:<fieldId>)>\\"" }
 { "op": "remove", "path": "/stages/<stageId>/form/fields/<fieldId>", "value": null }
 
 4. Add an ordinal variable to a node type, and a field for it at the end of a form:
 { "op": "set", "path": "/codebook/node/<nodeTypeId>/variables/<new UUID A>", "value": "{\\"name\\":\\"closeness\\",\\"type\\":\\"ordinal\\",\\"component\\":\\"RadioGroup\\",\\"options\\":[{\\"id\\":\\"<new UUID C>\\",\\"label\\":{\\"en\\":\\"Not close\\"},\\"value\\":1},{\\"id\\":\\"<new UUID D>\\",\\"label\\":{\\"en\\":\\"Close\\"},\\"value\\":2},{\\"id\\":\\"<new UUID E>\\",\\"label\\":{\\"en\\":\\"Very close\\"},\\"value\\":3}],\\"validation\\":{\\"required\\":true}}" }
 { "op": "insert", "path": "/stages/<stageId>/form/fields/-", "value": "{\\"id\\":\\"<new UUID B>\\",\\"variable\\":\\"<new UUID A>\\",\\"prompt\\":{\\"en\\":\\"How close are you to this person?\\"}}" }
+{ "op": "set", "path": "/stages/<stageId>/form/content/en", "value": "\\"<the content, exactly as the protocol has it>\\\\n\\\\n![](field:<new UUID B>)\\"" }
 
 5. Move a stage so it comes before another:
 { "op": "remove", "path": "/stages/<stageId>", "value": null }

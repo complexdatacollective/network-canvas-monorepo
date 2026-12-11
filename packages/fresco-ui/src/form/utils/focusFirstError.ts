@@ -243,6 +243,93 @@ const earliestInDocument = (
   );
 
 /**
+ * The errored field that a refused submission goes to, of `fieldNames`: the
+ * topmost in the document to scroll to, and the topmost that a person can act
+ * on to focus. Pure, so that a caller can ask which field that is before
+ * anything is focused (`firstErrorFieldName`).
+ */
+const firstError = (
+  fieldNames: readonly string[],
+  root: ParentNode | null | undefined,
+  formId: string | undefined,
+):
+  | Readonly<{
+      scrollTarget: HTMLElement;
+      /** The field to focus, and its control unless the container itself takes focus. */
+      focus:
+        | Readonly<{
+            fieldName: string;
+            container: HTMLElement;
+            control: HTMLElement | undefined;
+          }>
+        | undefined;
+    }>
+  | undefined => {
+  const candidates = fieldCandidates(root, formId);
+  const named = new Map<HTMLElement, string>();
+  for (const fieldName of fieldNames) {
+    const container = findFieldContainer(candidates, fieldName);
+    if (container && !named.has(container)) named.set(container, fieldName);
+  }
+  const containers = [...named.keys()];
+
+  const scrollTarget = earliestInDocument(containers);
+  if (!scrollTarget) return undefined;
+
+  // Scroll to the topmost problem, but focus the topmost problem a person can
+  // actually act on. Architect's whole-editor contradiction alert is a
+  // container with no control in it, and it renders above every field: without
+  // this split it would win document order and swallow the focus for the whole
+  // submission, parking the researcher on a heading with every offending
+  // control still to be found by hand.
+  const operable = earliestInDocument(
+    containers.filter((candidate) => findOperableControl(candidate)),
+  );
+  // Only when NO errored field owns a control does the container itself become
+  // the target. Ordered after the search above, never merged into it: a
+  // container fallback that competed on equal terms would let the contradiction
+  // alert win document order over the real fields below it, which is the case
+  // the split exists to prevent.
+  //
+  // `isReachable`, not `isOperable`: a container this fallback has already
+  // stamped on an earlier failed submit still carries its `tabindex="-1"`,
+  // and filtering it out here would silently skip the topmost problem.
+  const container =
+    operable ?? earliestInDocument(containers.filter(isReachable));
+  const fieldName = container === undefined ? undefined : named.get(container);
+  return {
+    scrollTarget,
+    focus:
+      container === undefined || fieldName === undefined
+        ? undefined
+        : {
+            fieldName,
+            container,
+            control:
+              operable === undefined
+                ? undefined
+                : findOperableControl(operable),
+          },
+  };
+};
+
+/**
+ * The name of the errored field that `focusFirstError` would focus for the
+ * same errors, without focusing anything: for a caller that has to act on
+ * that field's error first, such as showing the language that its problem is
+ * in.
+ */
+export const firstErrorFieldName = (
+  errors: FlattenedErrors | null,
+  root?: ParentNode | null,
+  formId?: string,
+): string | undefined =>
+  errors === null
+    ? undefined
+    : firstError(Object.keys(errors.fieldErrors), root, formId)?.focus
+        ?.fieldName;
+
+/**
  * Send the person filling in the form to the first thing that blocked
  * submission.
  *
@@ -283,16 +370,10 @@ export const focusFirstError = (
   const fieldNames = Object.keys(errors.fieldErrors);
   if (fieldNames.length === 0) return;
 
-  const candidates = fieldCandidates(root, formId);
-  const containers: HTMLElement[] = [];
-  for (const fieldName of fieldNames) {
-    const container = findFieldContainer(candidates, fieldName);
-    if (container) containers.push(container);
-  }
+  const first = firstError(fieldNames, root, formId);
 
   // If no errored field is in the DOM, prevent crash.
-  const scrollTarget = earliestInDocument(containers);
-  if (!scrollTarget) {
+  if (!first) {
     // eslint-disable-next-line no-console
     console.warn(
       `focusFirstError(): no element found in DOM for ${fieldNames
@@ -301,34 +382,12 @@ export const focusFirstError = (
     );
     return;
   }
-
-  // Scroll to the topmost problem, but focus the topmost problem a person can
-  // actually act on. Architect's whole-editor contradiction alert is a
-  // container with no control in it, and it renders above every field: without
-  // this split it would win document order and swallow the focus for the whole
-  // submission, parking the researcher on a heading with every offending
-  // control still to be found by hand.
-  let focusTarget = earliestInDocument(
-    containers.filter((candidate) => findOperableControl(candidate)),
-  );
-  let focusableElement = focusTarget
-    ? findOperableControl(focusTarget)
-    : undefined;
-
-  // Only when NO errored field owns a control does the container itself become
-  // the target. Ordered after the search above, never merged into it: a
-  // container fallback that competed on equal terms would let the contradiction
-  // alert win document order over the real fields below it, which is the case
-  // the split exists to prevent.
-  if (!focusableElement) {
-    // `isReachable`, not `isOperable`: a container this fallback has already
-    // stamped on an earlier failed submit still carries its `tabindex="-1"`,
-    // and filtering it out here would silently skip the topmost problem.
-    focusTarget = earliestInDocument(containers.filter(isReachable));
-    focusableElement = focusTarget
-      ? makeContainerFocusable(focusTarget)
-      : undefined;
-  }
+  const { scrollTarget } = first;
+  const focusTarget = first.focus?.container;
+  const focusableElement =
+    first.focus === undefined
+      ? undefined
+      : (first.focus.control ?? makeContainerFocusable(first.focus.container));
 
   const ownerDocument = scrollTarget.ownerDocument;
 

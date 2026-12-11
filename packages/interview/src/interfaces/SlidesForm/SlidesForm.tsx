@@ -47,6 +47,7 @@ import {
 } from '../../forms/buildProtocolFieldErrors';
 import QuestionFlow from '../../forms/QuestionFlow';
 import { submitRegisteredForm } from '../../forms/submitRegisteredForm';
+import { useFormDocument } from '../../forms/useFormDocument';
 import useFormReadyToContinue from '../../forms/useFormReadyToContinue';
 import useProtocolForm from '../../forms/useProtocolForm';
 import useBeforeNext from '../../hooks/useBeforeNext';
@@ -133,6 +134,12 @@ type SlideContentProps = {
    */
   scrollAreaRef: RefObject<HTMLElement | null>;
   /**
+   * Told, before the slide is painted and whenever that changes, whether its
+   * form shows nothing because logic hides every field (see
+   * `useProtocolForm`'s `isEmpty`).
+   */
+  onEmptyChange: (empty: boolean) => void;
+  /**
    * False until the answers can be given. Until then the card may not yet be
    * as tall as the answers, so how far they have been scrolled is judged only
    * from then.
@@ -158,6 +165,7 @@ const SlideContentInner = forwardRef<SlideHandle, SlideFormProps>(
       focusFirst,
       form_kind,
       scrollAreaRef,
+      onEmptyChange,
       live,
       initialValues,
       unavailableVariables,
@@ -168,19 +176,29 @@ const SlideContentInner = forwardRef<SlideHandle, SlideFormProps>(
     const id = item[entityPrimaryKeyProperty];
 
     const {
-      fieldComponents,
+      formContent,
+      isEmpty,
       toAttributePatch,
       componentByVariable,
+      fieldComponents,
       variableByFieldPath,
       passphraseNeeded,
     } = useProtocolForm({
-      fields: form.fields,
+      form,
       autoFocus: false,
       initialValues,
       subject,
       currentEntityId: id,
       unavailableVariables,
     });
+
+    const reportEmpty = useRef(onEmptyChange);
+    useLayoutEffect(() => {
+      reportEmpty.current = onEmptyChange;
+    }, [onEmptyChange]);
+    useLayoutEffect(() => {
+      reportEmpty.current(isEmpty);
+    }, [isEmpty]);
 
     const handleSubmit: FormSubmitHandler = async (values) => {
       const patchResult = toAttributePatch(values);
@@ -224,9 +242,7 @@ const SlideContentInner = forwardRef<SlideHandle, SlideFormProps>(
     useEffect(() => {
       track('form_opened', {
         form_kind,
-        field_details: form.fields.map(
-          (f) => componentByVariable[f.variable] ?? 'unknown',
-        ),
+        field_details: fieldComponents,
         ...(form_kind === 'alter' || form_kind === 'alter_edge'
           ? { entity_id: id }
           : {}),
@@ -267,7 +283,7 @@ const SlideContentInner = forwardRef<SlideHandle, SlideFormProps>(
         >
           {/* Wrap fields so the last field's :last-child match isn't broken by the hidden submit button. */}
           <QuestionFlow onComplete={onComplete} focusFirst={focusFirst}>
-            {fieldComponents}
+            {formContent}
           </QuestionFlow>
           {submitButton}
         </FormWithoutProvider>
@@ -331,11 +347,10 @@ const SlideContent = forwardRef<SlideHandle, SlideContentProps>(
       subject.entity === 'node' && subject.type
         ? getNodeVariables(subject.type)
         : NO_VARIABLES;
-    const protectedValues = useProtectedFormValues(
-      item,
-      form.fields,
-      variables,
-    );
+    // Only the questions the form asks in the language shown are protected:
+    // one that only another language's text asks is neither shown nor saved.
+    const { fields } = useFormDocument(form);
+    const protectedValues = useProtectedFormValues(item, fields, variables);
 
     if (protectedValues.status === 'pending') {
       return (
@@ -438,6 +453,19 @@ export default function SlidesForm({
   // The slide a completed form moved on to, which takes the focus: the
   // answer that had it left with the slide before.
   const [focusedSlide, setFocusedSlide] = useState<number | null>(null);
+  // The slides whose form shows nothing, which are drawn without the card.
+  const [emptySlides, setEmptySlides] = useState<ReadonlySet<number>>(
+    () => new Set(),
+  );
+  const reportEmpty = useCallback((index: number, empty: boolean) => {
+    setEmptySlides((known) => {
+      if (known.has(index) === empty) return known;
+      const next = new Set(known);
+      if (empty) next.add(index);
+      else next.delete(index);
+      return next;
+    });
+  }, []);
 
   const shownIndex = useRef(activeIndex);
   useLayoutEffect(() => {
@@ -592,6 +620,7 @@ export default function SlidesForm({
         }
         form_kind={form_kind}
         scrollAreaRef={scrollAreaRef}
+        onEmptyChange={(empty) => reportEmpty(index, empty)}
         live={live}
       />
     );
@@ -609,6 +638,7 @@ export default function SlidesForm({
           return item ? renderHeader(item) : null;
         }}
         renderAnswers={renderSlide}
+        empty={emptySlides.has(activeIndex)}
         onSettled={() => {
           changing.current = false;
         }}

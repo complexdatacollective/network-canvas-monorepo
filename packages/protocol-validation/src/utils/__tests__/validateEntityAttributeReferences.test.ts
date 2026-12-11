@@ -32,7 +32,8 @@ describe('validateReferences', () => {
     expect(issues).toEqual([
       {
         code: 'custom',
-        message: 'The attribute "MISSING" does not exist in the codebook',
+        message:
+          'This setting uses an attribute that is not in the codebook. Choose another attribute.',
         path: ['stages', 0, 'prompts', 0, 'variable'],
       },
     ]);
@@ -50,7 +51,8 @@ describe('validateReferences', () => {
     expect(issues).toEqual([
       {
         code: 'custom',
-        message: 'The attribute "age" must be of type ordinal',
+        message:
+          'This setting needs an ordinal attribute, but "age" is a number attribute.',
         path: ['p'],
       },
     ]);
@@ -100,7 +102,7 @@ describe('validateReferences', () => {
       {
         code: 'custom',
         message:
-          'The "sameAs" rule on attribute "age" must reference another number attribute, but "rank" is ordinal',
+          'The attribute "age" is compared with "rank", which is an ordinal attribute. An attribute can only be compared with another attribute of the same type.',
         path,
       },
     ]);

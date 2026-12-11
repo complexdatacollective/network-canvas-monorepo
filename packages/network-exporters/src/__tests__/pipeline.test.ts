@@ -12,6 +12,7 @@ import { InterviewRepository } from '../services/InterviewRepository';
 import { Output } from '../services/Output';
 import { ProtocolRepository } from '../services/ProtocolRepository';
 import type * as GetFormatterModule from '../utils/getFormatter';
+import { currentProtocolWording } from './suppliedWordingFixture';
 
 vi.mock('../utils/getFormatter', async (importOriginal) => {
   const original = await importOriginal<typeof GetFormatterModule>();
@@ -42,6 +43,7 @@ const protocol = (hash: string): ProtocolExportInput => ({
   hash,
   name: `Protocol ${hash}`,
   codebook: { node: {}, edge: {} },
+  ...currentProtocolWording,
 });
 
 const recordingOutput = () => {

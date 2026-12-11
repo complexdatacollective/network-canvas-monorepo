@@ -8,6 +8,7 @@ import {
   migrateProtocol,
   validateProtocol,
 } from '../index.ts';
+import { collectDataFileColumns } from '../utils/dataFileColumns.ts';
 import { extractProtocol } from '../utils/extractProtocol.ts';
 import { downloadAndDecryptProtocols } from './utils.ts';
 
@@ -40,7 +41,7 @@ const hasGitHubToken = !!process.env.GITHUB_TOKEN;
  * the researcher removes values in the schema 8 Architect before upgrading.
  */
 const EXPECTED_REFUSALS: Readonly<Record<string, string>> = {
-  'FGZ_SeBeMi_Protocol_version_1.9.netcanvas': `but the interface supports at most ${CATEGORICAL_BIN_MAX_BINS}.`,
+  'FGZ_SeBeMi_Protocol_version_1.9.netcanvas': `but at most ${CATEGORICAL_BIN_MAX_BINS} bins fit on the screen.`,
 };
 
 const protocolFiles = hasGitHubToken
@@ -64,7 +65,7 @@ describe.skipIf(!hasGitHubToken)('Test protocols', () => {
     // 60s the whole corpus used to share.
     { timeout: 30_000 },
     async ({ filename, buffer }, ctx) => {
-      const { protocol } = await extractProtocol(buffer);
+      const { protocol, assets } = await extractProtocol(buffer);
 
       // schemaVersion is typed as a number but legacy protocols carry it as a
       // numeric string ("1"); coerce those so they aren't wrongly skipped, while
@@ -88,6 +89,12 @@ describe.skipIf(!hasGitHubToken)('Test protocols', () => {
       }
 
       const protocolName = filename.replace(/\.netcanvas$/, '');
+      // What a host passes when it upgrades an archive: the protocol's name,
+      // and the columns of each data file that a stage creates nodes from.
+      const dependencies = {
+        name: protocolName,
+        dataFileColumns: await collectDataFileColumns(protocol, assets),
+      };
 
       if (protocolVersion === CURRENT_SCHEMA_VERSION) {
         // Validate current-version protocols directly
@@ -119,7 +126,7 @@ describe.skipIf(!hasGitHubToken)('Test protocols', () => {
       if (expectedRefusal !== undefined) {
         const refusal = (() => {
           try {
-            migrateProtocol(protocol, undefined, { name: protocolName });
+            migrateProtocol(protocol, undefined, dependencies);
           } catch (error) {
             return error;
           }
@@ -141,9 +148,7 @@ describe.skipIf(!hasGitHubToken)('Test protocols', () => {
 
       let migratedProtocol: CurrentProtocol;
       try {
-        migratedProtocol = migrateProtocol(protocol, undefined, {
-          name: protocolName,
-        });
+        migratedProtocol = migrateProtocol(protocol, undefined, dependencies);
       } catch (error) {
         console.error(
           `Migration failed for ${filename} (v${protocolVersion} → v${CURRENT_SCHEMA_VERSION}):`,

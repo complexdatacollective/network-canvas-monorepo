@@ -3,6 +3,7 @@ import { unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 
 import type { Codebook } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -18,6 +19,7 @@ import { exportPipeline } from '../pipeline';
 import { InterviewRepository } from '../services/InterviewRepository';
 import { Output } from '../services/Output';
 import { ProtocolRepository } from '../services/ProtocolRepository';
+import { currentProtocolWording } from './suppliedWordingFixture';
 import { testVariableId } from './testIds';
 
 const options: ExportOptions = {
@@ -54,7 +56,7 @@ const codebook: Codebook = {
   node: Object.fromEntries(
     Object.entries(nodeTypes).map(([id, name]) => [
       id,
-      {
+      withDefaultNodeLabel({
         name,
         color: 'node-color-seq-1' as const,
         shape: { default: 'circle' as const },
@@ -64,7 +66,7 @@ const codebook: Codebook = {
             type: 'text' as const,
           },
         },
-      },
+      }),
     ]),
   ),
   edge: Object.fromEntries(
@@ -114,7 +116,12 @@ const repositories = Layer.mergeAll(
   Layer.succeed(ProtocolRepository, {
     getProtocols: () =>
       Effect.succeed({
-        'protocol-1': { hash: 'protocol-1', name: 'Protocol', codebook },
+        'protocol-1': {
+          hash: 'protocol-1',
+          name: 'Protocol',
+          codebook,
+          ...currentProtocolWording,
+        },
       }),
   }),
 );

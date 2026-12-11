@@ -31,6 +31,18 @@
     "defaultMessage": "Some columns were given new names",
     "description": "Heading of the warning shown after an export when some columns in the exported files were renamed because another column in the same file already had their name."
   },
+  "networkExporters.warning.nodeLabelUnworded.description": {
+    "defaultMessage": "These node types use the default Label, but the wording of the default Label was not given to the export, so their nodes were written without a label. The application that ran the export must pass the wording supplied by Network Canvas. The affected node types are:",
+    "description": "Explanation in the warning shown after an export, followed by a list of the node types whose nodes have no label in the GraphML files. A node type is a kind of person, place or thing in the network. The Label is the name that Network Canvas shows for each node; the default Label is the one that Network Canvas provides. GraphML is a network file format."
+  },
+  "networkExporters.warning.nodeLabelUnworded.item": {
+    "defaultMessage": "The node type “{nodeTypeName}” in {protocolName}",
+    "description": "One entry in the list of node types whose nodes have no label in the GraphML files. {nodeTypeName} is the name the researcher gave the node type, a kind of person, place or thing. {protocolName} is the name of the protocol, the study design a researcher builds."
+  },
+  "networkExporters.warning.nodeLabelUnworded.title": {
+    "defaultMessage": "Some nodes have no label in the GraphML files",
+    "description": "Heading of the warning shown after an export when the nodes of some node types were written to the GraphML files without a label. A node is a person, place or thing in the network. GraphML is a network file format."
+  },
   "networkExporters.warning.protocolText.description": {
     "defaultMessage": "Some of the protocol’s own text contained characters that GraphML cannot store, so they were removed in the GraphML files. These characters are usually invisible, so each one is named by its Unicode code point, such as U+0007. The affected text is:",
     "description": "Explanation in the warning shown after an export, followed by a list of the protocol’s names that lost characters in the GraphML files. A protocol is the study design a researcher builds. GraphML is a network file format. A Unicode code point, written like U+0007, is the standard number that identifies a character; keep “U+0007” as it is."

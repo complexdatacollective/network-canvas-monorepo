@@ -319,6 +319,7 @@ export default function ComposerNodesSection() {
         <CodebookVariableValidationSection
           subject={subject}
           variableId={quickAdd}
+          accessibleName="Quick add attribute validation"
         />
       </Section>
 

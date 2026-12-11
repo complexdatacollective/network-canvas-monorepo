@@ -1,6 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
+import { expect, within } from 'storybook/test';
 
+import {
+  contrastRatio,
+  opacityOf,
+} from '../../storybook-support/colorContrast';
 import Heading from '../../typography/Heading';
 import Paragraph from '../../typography/Paragraph';
 import DatePickerField from './DatePicker';
@@ -83,6 +88,27 @@ const meta: Meta<typeof DatePickerField> = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/**
+ * The contrast of an element's text against the first opaque background
+ * behind it. An empty picker's format hint or placeholder is text that a
+ * participant has to read, so it is held to the 4.5:1 that WCAG AA asks of
+ * text, as axe's colour-contrast check holds it.
+ */
+const textContrast = (element: HTMLElement): number => {
+  let backdrop: HTMLElement | null = element;
+  while (
+    backdrop !== null &&
+    opacityOf(getComputedStyle(backdrop).backgroundColor) !== 1
+  ) {
+    backdrop = backdrop.parentElement;
+  }
+  if (backdrop === null) throw new Error('No opaque background behind it.');
+  return contrastRatio(
+    getComputedStyle(element).color,
+    getComputedStyle(backdrop).backgroundColor,
+  );
+};
+
 export const FullDate: Story = {
   name: 'Full Date Picker',
   render: () => {
@@ -102,6 +128,11 @@ export const FullDate: Story = {
         </Paragraph>
       </div>
     );
+  },
+  play: async ({ canvasElement }) => {
+    const input = within(canvasElement).getByLabelText('Full date');
+    await expect(input).toHaveValue('');
+    await expect(textContrast(input)).toBeGreaterThanOrEqual(4.5);
   },
   parameters: {
     docs: {
@@ -162,6 +193,13 @@ export const YearOnly: Story = {
         </Paragraph>
       </div>
     );
+  },
+  play: async ({ canvasElement }) => {
+    const select = within(canvasElement).getByRole('combobox', {
+      name: 'Year only',
+    });
+    await expect(select).toHaveValue('');
+    await expect(textContrast(select)).toBeGreaterThanOrEqual(4.5);
   },
   parameters: {
     docs: {

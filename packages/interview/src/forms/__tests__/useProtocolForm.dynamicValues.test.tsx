@@ -11,10 +11,14 @@ import Form from '@codaco/fresco-ui/form/Form';
 import {
   asEntityAttributeReference,
   dynamicValueNameFor,
+  fieldBlockMarkdown,
   type FormField,
+  type Label,
+  type NodeDefinition,
   optionCaseKey,
   type Stage,
 } from '@codaco/protocol-validation';
+import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -50,6 +54,7 @@ vi.mock('../../dynamicValues/FormDynamicValues', async (importOriginal) => {
 
 const NODE_TYPE = testTypeId('person');
 const KNOWS = testTypeId('knows');
+const PLACE_TYPE = testTypeId('place');
 const NAME = testVariableId('name');
 const CLOSE = testVariableId('close');
 const NOTE = testVariableId('note');
@@ -93,15 +98,13 @@ const stageShowing = (prompt: string) =>
     type: 'NameGenerator',
     label: { en: 'People' },
     subject: { entity: 'node', type: NODE_TYPE },
-    form: {
-      fields: [
-        {
-          id: testId('field-L97'),
-          variable: asEntityAttributeReference(NOTE),
-          prompt: { en: prompt },
-        },
-      ],
-    },
+    form: formOf([
+      {
+        id: testId('field-L97'),
+        variable: asEntityAttributeReference(NOTE),
+        prompt: { en: prompt },
+      },
+    ]),
     prompts: [{ id: 'prompt', text: { en: 'Who?' } }],
   }) as unknown as Stage;
 
@@ -111,8 +114,10 @@ function renderForm(
     'precedingVariables' | 'newEntityAttributes' | 'labelNode'
   >,
   prompt: string,
-  /** The node type's own label, where the test gives it one. */
-  dynamicLabel?: unknown,
+  /** The node type's own Label, where the test gives it one. */
+  label?: Label,
+  /** The node type's dynamic attributes, where the test gives it some. */
+  dynamicAttributes?: NodeDefinition['dynamicAttributes'],
 ) {
   const stage = stageShowing(prompt);
   const store = configureStore({
@@ -135,8 +140,9 @@ function renderForm(
         codebook: {
           node: {
             [NODE_TYPE]: {
-              name: 'person',
-              ...(dynamicLabel === undefined ? {} : { dynamicLabel }),
+              ...nodeTypeFixture({ name: 'person' }),
+              ...(label === undefined ? {} : { label }),
+              ...(dynamicAttributes === undefined ? {} : { dynamicAttributes }),
               variables: {
                 [NAME]: { name: 'name', type: 'text', component: 'Text' },
                 [CLOSE]: { name: 'close', type: 'boolean' },
@@ -162,11 +168,12 @@ function renderForm(
     middleware: (getDefault) => getDefault({ serializableCheck: false }),
   });
 
-  const fields = (stage as unknown as { form: { fields: FormField[] } }).form
-    .fields;
+  const { form } = stage as unknown as {
+    form: ReturnType<typeof formOf<FormField>>;
+  };
 
   function PersonFields() {
-    const { fieldComponents } = useProtocolForm({ fields, ...options });
+    const { formContent } = useProtocolForm({ form, ...options });
     return (
       <>
         {/* A control the interface asks before the protocol's fields. */}
@@ -187,7 +194,7 @@ function renderForm(
             { value: 'cousin', label: 'Cousin' },
           ]}
         />
-        {fieldComponents}
+        {formContent}
       </>
     );
   }
@@ -239,10 +246,11 @@ describe('useProtocolForm dynamic values', () => {
 
   it('names the node being created by its label as it is typed', () => {
     renderForm({ precedingVariables: [NAME] }, `How old is {${NAMES.label}}?`);
-    // With no name yet, the node is unnamed.
+    // With no name yet, the node has the number it will have among its
+    // type: the first.
     expect(
-      screen.getByText('Unnamed', { selector: 'bdi' }).closest('label'),
-    ).toHaveTextContent(/^How old is Unnamed/);
+      screen.getByText('Node 1', { selector: 'bdi' }).closest('label'),
+    ).toHaveTextContent(/^How old is Node 1/);
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Their name' }), {
       target: { value: 'Ada' },
@@ -250,10 +258,10 @@ describe('useProtocolForm dynamic values', () => {
     expect(
       screen.getByText('Ada', { selector: 'bdi' }).closest('label'),
     ).toHaveTextContent(/^How old is Ada/);
-    expect(screen.queryByText('Unnamed', { selector: 'bdi' })).toBeNull();
+    expect(screen.queryByText('Node 1', { selector: 'bdi' })).toBeNull();
   });
 
-  it('names the node by the interface’s own label in place of the codebook’s rules, from every answer as it is given', () => {
+  it('names the node by the interface’s own label in place of its type’s Label, from every answer as it is given', () => {
     const labelNode = vi.fn((attributes: Readonly<Record<string, unknown>>) => {
       const kinds = attributes[KINDS];
       return Array.isArray(kinds) && kinds.length > 0
@@ -269,11 +277,11 @@ describe('useProtocolForm dynamic values', () => {
         .getByText(/^How old is/)
         .closest('label')
         ?.querySelector('[data-dynamic-value] bdi')?.textContent;
-    // Not the word the codebook's rules give a node with no name.
+    // Not the number its type's Label gives a node with no name.
     expect(shownLabel()).toBe('Their relative');
-    expect(screen.queryByText('Unnamed', { selector: 'bdi' })).toBeNull();
+    expect(screen.queryByText('Node 1', { selector: 'bdi' })).toBeNull();
 
-    // Nor its name, which the codebook's rules would show.
+    // Nor its name, which its type's Label would show.
     fireEvent.change(screen.getByRole('textbox', { name: 'Their name' }), {
       target: { value: 'Ada' },
     });
@@ -295,17 +303,15 @@ describe('useProtocolForm dynamic values', () => {
     );
   });
 
-  // A node type's own label can test any of the node's attributes, so the
-  // node the form labels has to carry every answer, not only the text and
-  // numbers a default label is read from.
+  // A node type's own Label can choose by any of the node's attributes, so
+  // the node the form labels has to carry every answer, not only the text
+  // the default Label shows.
   it('labels the node being created by its own label, from an answer that is a list of options', () => {
     renderForm(
       { precedingVariables: [KINDS] },
       `How old is {${NAMES.label}}?`,
       {
-        text: {
-          en: `{${NAMES.kinds}, select, ${optionCaseKey(AUNT)} {An aunt} other {Someone}}`,
-        },
+        en: `{${NAMES.kinds}, select, missing {Someone} ${optionCaseKey(AUNT)} {An aunt} other {Someone}}`,
       },
     );
     expect(
@@ -319,6 +325,35 @@ describe('useProtocolForm dynamic values', () => {
     expect(screen.queryByText('Someone', { selector: 'bdi' })).toBeNull();
   });
 
+  // Codebook text has no stage context: the interface's own label (the
+  // Family Pedigree's "You") names the node only in the stage's own text.
+  it('shows the codebook Label, not the interface’s own label, in a dynamic attribute of the node’s type', () => {
+    const CALLED = testId('dynamic called');
+    const called = dynamicValueNameFor({
+      kind: 'dynamicAttribute',
+      role: 'node',
+      id: CALLED,
+    });
+    renderForm(
+      { precedingVariables: [NAME], labelNode: () => 'You' },
+      `{${NAMES.label}} / {${called}}`,
+      {
+        en: `{${NAMES.name}, select, missing {Someone} other {{${NAMES.name}}}}`,
+      },
+      {
+        [CALLED]: { name: 'called', text: { en: `called {${NAMES.label}}` } },
+      },
+    );
+    const prompt = () =>
+      screen.getByText('You', { selector: 'bdi' }).closest('label');
+    expect(prompt()).toHaveTextContent(/^You \/ called Someone/);
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Their name' }), {
+      target: { value: 'Ada' },
+    });
+    expect(prompt()).toHaveTextContent(/^You \/ called Ada/);
+  });
+
   it('shows what a new person will be created with', () => {
     renderForm(
       { newEntityAttributes: { [CLOSE]: true } },
@@ -329,20 +364,26 @@ describe('useProtocolForm dynamic values', () => {
 });
 
 describe('useProtocolForm dynamic values on an edge form', () => {
-  function renderEdgeForm(prompt: string, edgeAttributes: object = {}) {
-    const fields: FormField[] = [
+  function renderEdgeForm(
+    prompt: string,
+    edgeAttributes: object = {},
+    edgeId = 'e1',
+    functions: object = {},
+  ) {
+    const form = formOf<FormField>([
       {
         id: testId('field-1'),
         variable: asEntityAttributeReference(EDGE_NOTE),
         prompt: { en: prompt },
       },
-    ];
+    ]);
     const edgeStage = {
       id: 'edges',
       type: 'AlterEdgeForm',
       label: { en: 'Ties' },
       subject: { entity: 'edge', type: KNOWS },
-      form: { fields },
+      form,
+      functions,
     } as unknown as Stage;
     const store = configureStore({
       reducer: { session, protocol, ui },
@@ -362,6 +403,11 @@ describe('useProtocolForm dynamic values on an edge form', () => {
                 type: NODE_TYPE,
                 [entityAttributesProperty]: {},
               },
+              {
+                [entityPrimaryKeyProperty]: 'p1',
+                type: PLACE_TYPE,
+                [entityAttributesProperty]: { [NAME]: 'Harbour' },
+              },
             ],
             edges: [
               {
@@ -370,6 +416,13 @@ describe('useProtocolForm dynamic values on an edge form', () => {
                 from: 'n1',
                 to: 'n2',
                 [entityAttributesProperty]: edgeAttributes,
+              },
+              {
+                [entityPrimaryKeyProperty]: 'e2',
+                type: KNOWS,
+                from: 'n1',
+                to: 'p1',
+                [entityAttributesProperty]: {},
               },
             ],
             ego: { [entityAttributesProperty]: {} },
@@ -382,11 +435,21 @@ describe('useProtocolForm dynamic values on an edge form', () => {
           localization: { defaultLocale: 'en', locales: ['en'] },
           codebook: {
             node: {
-              [NODE_TYPE]: {
+              [NODE_TYPE]: nodeTypeFixture({
                 name: 'person',
                 variables: {
                   [NAME]: { name: 'name', type: 'text', component: 'Text' },
                 },
+              }),
+              // A place is labelled by a Label of its own.
+              [PLACE_TYPE]: {
+                ...nodeTypeFixture({
+                  name: 'place',
+                  variables: {
+                    [NAME]: { name: 'name', type: 'text', component: 'Text' },
+                  },
+                }),
+                label: { en: `the place {${NAMES.name}}` },
               },
             },
             edge: {
@@ -415,12 +478,12 @@ describe('useProtocolForm dynamic values on an edge form', () => {
     });
 
     function EdgeFields() {
-      const { fieldComponents } = useProtocolForm({
-        fields,
+      const { formContent } = useProtocolForm({
+        form,
         subject: { entity: 'edge', type: KNOWS },
-        currentEntityId: 'e1',
+        currentEntityId: edgeId,
       });
-      return <>{fieldComponents}</>;
+      return <>{formContent}</>;
     }
 
     render(
@@ -441,13 +504,40 @@ describe('useProtocolForm dynamic values on an edge form', () => {
   it('names both nodes the edge joins by their labels', () => {
     renderEdgeForm(`How did {${NAMES.from}} meet {${NAMES.to}}?`);
 
-    // The second node has no name, so it is unnamed.
+    // The second node has no name, so it has its number among its type.
     expect(
       screen.getByText('Ada', { selector: 'bdi' }).closest('label'),
-    ).toHaveTextContent(/^How did Ada.* meet Unnamed/);
+    ).toHaveTextContent(/^How did Ada.* meet Node 2/);
+    expect(screen.getByText('Node 2', { selector: 'bdi' })).toBeInTheDocument();
+  });
+
+  it('names each node the edge joins by the Label of its own type', () => {
+    renderEdgeForm(`How did {${NAMES.from}} meet {${NAMES.to}}?`, {}, 'e2');
     expect(
-      screen.getByText('Unnamed', { selector: 'bdi' }),
-    ).toBeInTheDocument();
+      screen.getByText('Ada', { selector: 'bdi' }).closest('label'),
+    ).toHaveTextContent(/^How did Ada.* meet the place Harbour\?$/);
+  });
+
+  it('reads the functions of the nodes that the edge joins', () => {
+    const FIND_NAME = testId('function find name of first node');
+    const SECOND_NUMBER = testId('function number of second node');
+    renderEdgeForm(
+      `First: {${dynamicValueNameFor({ kind: 'function', id: FIND_NAME })}}, second: {${dynamicValueNameFor({ kind: 'function', id: SECOND_NUMBER })}}`,
+      {},
+      'e1',
+      {
+        [FIND_NAME]: {
+          function: 'findAttribute',
+          about: 'edgeFrom',
+          search: { text: 'name' },
+        },
+        [SECOND_NUMBER]: { function: 'nodeNumber', about: 'edgeTo' },
+      },
+    );
+
+    expect(
+      screen.getByText('Ada', { selector: 'bdi' }).closest('label'),
+    ).toHaveTextContent(/^First: Ada, second: 2/);
   });
 
   it('shows an attribute of the edge the form is about', () => {
@@ -462,5 +552,314 @@ describe('useProtocolForm dynamic values on an edge form', () => {
       /^Closeness: EDGE_SENTINEL/,
     );
     expect(screen.queryByText('How close?')).toBeNull();
+  });
+});
+
+describe('useProtocolForm dynamic values on a form whose logic hides a field', () => {
+  const NAME_FIELD = testId('field name');
+  const NOTE_FIELD = testId('field note');
+  const THEIR_WORD = testId('their word');
+  const theirWord = dynamicValueNameFor({
+    kind: 'dynamicAttribute',
+    id: THEIR_WORD,
+    role: 'node',
+  });
+
+  /**
+   * A form that asks for the node's name only while "Aunt" is checked (in a
+   * control the interface asks before the form), and then a question that
+   * shows the node's label.
+   */
+  function renderHidingForm({
+    ownLabel,
+    labelNode,
+    storedName,
+    showsName,
+    stageLogic,
+  }: {
+    /** The node type's own Label, and the dynamic attributes it shows. */
+    ownLabel?: Pick<NodeDefinition, 'label' | 'dynamicAttributes'>;
+    labelNode?: Parameters<typeof useProtocolForm>[0]['labelNode'];
+    /** Edits a stored node with this name, in place of adding one. */
+    storedName?: string;
+    /** The logic that shows the name's question, in place of "Aunt". */
+    showsName?: (nameField: string) => string;
+    /** The stage's conditions and functions, which `showsName` may read. */
+    stageLogic?: Readonly<Record<string, unknown>>;
+  } = {}) {
+    const nameQuestion = fieldBlockMarkdown(NAME_FIELD);
+    const form = {
+      content: {
+        en: [
+          showsName === undefined
+            ? `{${NAMES.kinds}, select, missing {} ${optionCaseKey(AUNT)} {${nameQuestion}} other {}}`
+            : showsName(nameQuestion),
+          fieldBlockMarkdown(NOTE_FIELD),
+        ].join('\n\n'),
+      },
+      fields: [
+        {
+          id: NAME_FIELD,
+          variable: asEntityAttributeReference(NAME),
+          prompt: { en: 'Their name' },
+        },
+        {
+          id: NOTE_FIELD,
+          variable: asEntityAttributeReference(NOTE),
+          // The label, then the name itself, as a value.
+          prompt: { en: `How old is {${NAMES.label}}{${NAMES.name}}?` },
+        },
+      ],
+    } as unknown as ReturnType<typeof formOf<FormField>>;
+    const stage = {
+      id: 'stage',
+      type: 'NameGenerator',
+      label: { en: 'People' },
+      subject: { entity: 'node', type: NODE_TYPE },
+      form,
+      prompts: [{ id: 'prompt', text: { en: 'Who?' } }],
+      ...stageLogic,
+    } as unknown as Stage;
+    const store = configureStore({
+      reducer: { session, protocol, ui },
+      preloadedState: {
+        session: {
+          id: 's',
+          promptIndex: 0,
+          network: {
+            nodes:
+              storedName === undefined
+                ? []
+                : [
+                    {
+                      [entityPrimaryKeyProperty]: 'stored',
+                      type: NODE_TYPE,
+                      [entityAttributesProperty]: { [NAME]: storedName },
+                    },
+                  ],
+            edges: [],
+            ego: { [entityAttributesProperty]: {} },
+          },
+        } as never,
+        protocol: {
+          id: 'p',
+          hash: 'h',
+          schemaVersion: 9,
+          localization: { defaultLocale: 'en', locales: ['en'] },
+          codebook: {
+            node: {
+              [NODE_TYPE]: {
+                ...nodeTypeFixture({ name: 'person' }),
+                ...ownLabel,
+                variables: {
+                  [NAME]: { name: 'name', type: 'text', component: 'Text' },
+                  [NOTE]: { name: 'note', type: 'text', component: 'Text' },
+                  [KINDS]: {
+                    name: 'kinds',
+                    type: 'categorical',
+                    component: 'CheckboxGroup',
+                    options: [
+                      { id: AUNT, value: 'aunt', label: { en: 'Aunt' } },
+                      { id: COUSIN, value: 'cousin', label: { en: 'Cousin' } },
+                    ],
+                  },
+                },
+              },
+            },
+            edge: {},
+            ego: { variables: {} },
+          },
+          stages: [stage],
+        } as never,
+      },
+      middleware: (getDefault) => getDefault({ serializableCheck: false }),
+    });
+
+    function HidingFields() {
+      const { formContent } = useProtocolForm({
+        form,
+        precedingVariables: [KINDS],
+        ...(labelNode !== undefined && { labelNode }),
+        ...(storedName !== undefined && { currentEntityId: 'stored' }),
+      });
+      return (
+        <>
+          <Field
+            component={CheckboxGroupField}
+            name={KINDS}
+            nameMode="opaque"
+            label="How they are related"
+            options={[
+              { value: 'aunt', label: 'Aunt' },
+              { value: 'cousin', label: 'Cousin' },
+            ]}
+          />
+          {formContent}
+        </>
+      );
+    }
+
+    render(
+      <TestProtocolLocalization>
+        <Provider store={store}>
+          <CurrentStepProvider currentStep={0} onStepChange={() => undefined}>
+            <StageDynamicValues stage={stage}>
+              <Form onSubmit={() => ({ success: true })}>
+                <HidingFields />
+              </Form>
+            </StageDynamicValues>
+          </CurrentStepProvider>
+        </Provider>
+      </TestProtocolLocalization>,
+    );
+  }
+
+  const question = () => screen.getByText(/^How old is/).closest('label');
+
+  /**
+   * Checks "Aunt", names the node Ada, then unchecks "Aunt": the label, and
+   * the name shown after it, while the name's question is shown and once it
+   * is hidden.
+   */
+  const nameThenHide = (labelWhileShown: string, labelWhenHidden: string) => {
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Aunt' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Their name' }), {
+      target: { value: 'Ada' },
+    });
+    expect(question()).toHaveTextContent(`How old is ${labelWhileShown}Ada?`);
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Aunt' }));
+    expect(screen.queryByRole('textbox', { name: 'Their name' })).toBeNull();
+    expect(question()).toHaveTextContent(`How old is ${labelWhenHidden}?`);
+  };
+
+  it('labels the node without the answer to a question that logic hides', () => {
+    renderHidingForm();
+    nameThenHide('Ada', 'Node 1');
+  });
+
+  it('chooses the wording of the node type’s own label without the answer to a question that logic hides', () => {
+    renderHidingForm({
+      ownLabel: {
+        label: { en: `{${theirWord}}` },
+        dynamicAttributes: {
+          [THEIR_WORD]: {
+            name: 'their word',
+            text: {
+              en: `{${NAMES.name}, select, missing {someone unnamed} other {someone named}}`,
+            },
+          },
+        },
+      },
+    });
+    nameThenHide('someone named', 'someone unnamed');
+  });
+
+  it('gives the interface’s own label the answers as the form shows them, with a hidden question’s answer as none', () => {
+    const labelNode = vi.fn(
+      (
+        attributes: Readonly<Record<string, unknown>>,
+        answered: Readonly<Record<string, boolean>>,
+      ) => {
+        const name = attributes[NAME];
+        // Answered, so a name that is stored is not shown in its place.
+        if (!answered[NAME]) return 'Stored name';
+        return typeof name === 'string' ? name : 'Their relative';
+      },
+    );
+    renderHidingForm({ labelNode });
+    nameThenHide('Ada', 'Their relative');
+    expect(labelNode).toHaveBeenLastCalledWith(
+      expect.not.objectContaining({ [NAME]: expect.anything() }),
+      expect.objectContaining({ [NAME]: true }),
+    );
+  });
+
+  // The node's label is worked out from the form's shown answers, so its
+  // logic cannot read the label first; it reads it as present, as the node
+  // always has one while the form is on screen.
+  it('reads the node’s label as present, so a question shown only while the node has a label keeps its answer', () => {
+    renderHidingForm({
+      showsName: (nameQuestion) =>
+        `{${NAMES.label}, select, missing {} other {${nameQuestion}}}`,
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Their name' }), {
+      target: { value: 'Ada' },
+    });
+    expect(question()).toHaveTextContent('How old is AdaAda?');
+  });
+
+  it('labels a stored node without its stored answer to a question that logic hides', () => {
+    const labelNode = vi.fn(
+      (
+        attributes: Readonly<Record<string, unknown>>,
+        answered: Readonly<Record<string, boolean>>,
+      ) => {
+        // As a Family Pedigree does: an unanswered name is the stored one.
+        if (!answered[NAME]) return 'Stored name';
+        const name = attributes[NAME];
+        return typeof name === 'string' ? name : 'Their relative';
+      },
+    );
+    renderHidingForm({ labelNode, storedName: 'Ada' });
+    expect(screen.queryByRole('textbox', { name: 'Their name' })).toBeNull();
+    expect(question()).toHaveTextContent('How old is Their relative?');
+  });
+
+  it('labels a stored node by its type’s Label without its stored answer to a question that logic hides', () => {
+    renderHidingForm({ storedName: 'Ada' });
+    expect(screen.queryByRole('textbox', { name: 'Their name' })).toBeNull();
+    expect(question()).toHaveTextContent('How old is Node 1?');
+  });
+
+  // The interview gives a node that the form is adding the next Node number
+  // of its type, both when it works out which fields the form shows and when
+  // it shows them, so the two always agree.
+  describe('for a question shown only while the node has a Node number', () => {
+    const NUMBERED = testId('numbered');
+    const NODE_NUMBER = testId('node number');
+    const stageLogic = {
+      functions: { [NODE_NUMBER]: { function: 'nodeNumber', about: 'node' } },
+      conditions: {
+        [NUMBERED]: {
+          rules: [
+            {
+              type: 'function',
+              id: testId('numbered rule'),
+              options: {
+                function: NODE_NUMBER,
+                operator: 'GREATER_THAN',
+                value: 0,
+              },
+            },
+          ],
+        },
+      },
+    };
+    const showsName = (nameQuestion: string) =>
+      `{${dynamicValueNameFor({ kind: 'condition', conditionId: NUMBERED })}, select, true {${nameQuestion}} other {}}`;
+
+    it('shows the answer to that question as it is typed for a node being added', () => {
+      renderHidingForm({ stageLogic, showsName });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Their name' }), {
+        target: { value: 'Ada' },
+      });
+      expect(question()).toHaveTextContent('How old is AdaAda?');
+    });
+
+    it('shows that question for a node being added that the interface labels itself', () => {
+      renderHidingForm({
+        stageLogic,
+        showsName,
+        labelNode: (attributes) => {
+          const name = attributes[NAME];
+          return typeof name === 'string' ? name : 'Their relative';
+        },
+      });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Their name' }), {
+        target: { value: 'Ada' },
+      });
+      expect(question()).toHaveTextContent('How old is AdaAda?');
+    });
   });
 });

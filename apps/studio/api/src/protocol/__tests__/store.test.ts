@@ -5,6 +5,8 @@ import { Effect, Exit, Redacted } from 'effect';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { CurrentProtocol } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
+import { ASSET_KEY_PLACEHOLDER } from '@codaco/studio-sync/protocol-document';
 import { SYNC_TABLES } from '@codaco/studio-sync/schema';
 import { SectionValidationFailedError } from '@codaco/studio-sync/section-validation';
 import {
@@ -17,7 +19,7 @@ import {
 import { TestDatabase } from '../../__tests__/support/database.ts';
 import { testCipher } from '../../__tests__/support/secrets.ts';
 import { type ScopeOptions, Transaction } from '../../db/tenant.ts';
-import { ASSET_KEY_PLACEHOLDER, openAssetKey } from '../asset-keys.ts';
+import { openAssetKey } from '../asset-keys.ts';
 import {
   DraftStructureError,
   addCodebookEntity,
@@ -615,11 +617,11 @@ describe.skipIf(!storeDb)('ProtocolStore drafts', () => {
       addCodebookEntity(TEST_TEAM_ID, {
         draftId,
         ref: { entity: 'node', typeId: testTypeId('place') },
-        definition: {
+        definition: withDefaultNodeLabel({
           name: 'Place',
           color: 'node-color-seq-3',
           shape: { default: 'square' },
-        },
+        }),
       }),
     );
     let document = (await run(getDraftDocument(TEST_TEAM_ID, draftId))) as {
@@ -634,11 +636,11 @@ describe.skipIf(!storeDb)('ProtocolStore drafts', () => {
         addCodebookEntity(TEST_TEAM_ID, {
           draftId,
           ref: { entity: 'node', typeId: testTypeId('place') },
-          definition: {
+          definition: withDefaultNodeLabel({
             name: 'Place',
             color: 'node-color-seq-3',
             shape: { default: 'square' },
-          },
+          }),
         }),
       ),
     ).rejects.toThrow(/already exists/);
@@ -664,11 +666,11 @@ describe.skipIf(!storeDb)('ProtocolStore drafts', () => {
         addCodebookEntity(TEST_TEAM_ID, {
           draftId,
           ref: { entity: 'node', typeId: 'person type' },
-          definition: {
+          definition: withDefaultNodeLabel({
             name: 'Person Type',
             color: 'node-color-seq-3',
             shape: { default: 'square' },
-          },
+          }),
         }),
       ),
     ).rejects.toThrow(DraftStructureError);

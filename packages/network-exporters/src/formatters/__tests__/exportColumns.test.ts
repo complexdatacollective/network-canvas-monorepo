@@ -113,7 +113,7 @@ describe.each([true, false])(
         const document = new DOMParser().parseFromString(
           await graphMLGenerator(
             network,
-            namesCodebook,
+            { codebook: namesCodebook },
             options,
             () => undefined,
           ),

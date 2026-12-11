@@ -14,6 +14,7 @@ import {
   type PedigreeRelationshipKind,
   type PedigreeSexAssignedAtBirth,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -300,7 +301,7 @@ function TestHost({ children }: { children: ReactNode }) {
 function makeCodebook(encryptNames = false, customShape = false) {
   return {
     node: {
-      [NODE_TYPE]: {
+      [NODE_TYPE]: withDefaultNodeLabel({
         name: 'Person',
         color: 'node-color-seq-1',
         ...(customShape
@@ -320,7 +321,7 @@ function makeCodebook(encryptNames = false, customShape = false) {
               },
             }
           : {},
-      },
+      }),
     },
     edge: {
       [EDGE_TYPE]: {
@@ -620,6 +621,47 @@ describe('NarrativePedigreeView — labels for unnamed relatives', () => {
       ).toBeInTheDocument();
     },
   );
+
+  it('describes them in the source stage’s words, worded by that stage’s own conditions', async () => {
+    const isAda = testId('condition is Ada');
+    const isAdaName = dynamicValueNameFor({
+      kind: 'condition',
+      conditionId: isAda,
+    });
+    renderView({
+      network: unnamed,
+      sourceFraming: 'gendered',
+      chosenFraming: 'gamete',
+      withStageValues: true,
+      egoAttributes: { [NAME_VAR]: 'Ada' },
+      sourceSettings: {
+        wording: {
+          relativeTerm: {
+            en: `{term, select, mother {{${isAdaName}, select, true {Mum} other {Mother}}} father {Father} other {Relative}}`,
+          },
+        },
+        conditions: {
+          [isAda]: {
+            rules: [
+              {
+                type: 'ego',
+                id: testId('rule is Ada'),
+                options: {
+                  attribute: NAME_VAR,
+                  operator: 'EXACTLY',
+                  value: 'Ada',
+                },
+              },
+            ],
+          },
+        },
+      },
+    });
+    await selectCondition('Disease A');
+    expect(
+      await screen.findByRole('button', { name: 'Focus on Mum' }),
+    ).toBeInTheDocument();
+  });
 
   it('describes them by the gametes they gave when the participant chose that framing', async () => {
     renderView({

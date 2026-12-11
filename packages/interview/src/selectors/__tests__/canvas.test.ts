@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import {
   asEntityAttributeReference,
   type CurrentProtocol,
+  type NodeDefinition,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -34,7 +36,7 @@ describe('Sociogram placement selectors', () => {
       localization: { defaultLocale: 'en', locales: ['en'] },
       codebook: {
         node: {
-          [PERSON]: {
+          [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
             name: 'Person',
             color: 'node-color-seq-1',
             shape: { default: 'circle' },
@@ -44,7 +46,7 @@ describe('Sociogram placement selectors', () => {
                 type: 'layout',
               },
             },
-          },
+          }),
         },
         edge: {},
         ego: { variables: {} },

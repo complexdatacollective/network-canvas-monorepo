@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { JSONContent } from '@tiptap/react';
 import { useState } from 'react';
@@ -178,6 +184,37 @@ describe('emoji suggested as a name is typed in a RichTextEditorField', () => {
     expect(editor.textContent).not.toContain(':roc');
   });
 
+  // The list follows the caret as the text scrolls, so it can move under a
+  // pointer that stays still; the browser then says the pointer entered the
+  // emoji under it, and may send a move with no movement.
+  it('highlights the emoji the pointer is moved over, not one the list moves under the pointer', async () => {
+    const user = withSafeTypingIntoRichText(userEvent.setup());
+    render(<Host />);
+    const editor = await screen.findByRole('textbox', { name: 'Note' });
+
+    await user.click(editor);
+    await user.keyboard(':roc');
+    const list = await suggestionsShown();
+    const options = within(list).getAllByRole('option');
+    const [first, , third] = options;
+    if (first === undefined || third === undefined) {
+      throw new Error('Too few suggestions');
+    }
+    expect(first).toHaveAttribute('aria-selected', 'true');
+
+    // The list moves under the pointer.
+    fireEvent.mouseEnter(third);
+    fireEvent.mouseMove(third, { movementX: 0, movementY: 0 });
+    expect(first).toHaveAttribute('aria-selected', 'true');
+    expect(third).toHaveAttribute('aria-selected', 'false');
+
+    // The pointer moves.
+    fireEvent.mouseMove(third, { movementX: 3, movementY: 1 });
+    await waitFor(() => expect(third).toHaveAttribute('aria-selected', 'true'));
+    expect(first).toHaveAttribute('aria-selected', 'false');
+    expect(editor).toHaveFocus();
+  });
+
   it('takes the one clicked, without the caret leaving the text', async () => {
     const user = withSafeTypingIntoRichText(userEvent.setup());
     render(<Host />);
@@ -308,90 +345,7 @@ describe('the emoji menu in the toolbar', () => {
 
     await waitFor(() => expect(editor).toHaveTextContent('🏥'));
     // The character itself, not an element standing for it.
-    expect(editor.querySelector('[data-token], img')).toBeNull();
+    expect(editor.querySelector('[data-inline-value], img')).toBeNull();
     await waitFor(() => expect(editor).toHaveFocus());
-  });
-});
-
-// A version's own editor uses the arrow keys to move between rows and Escape
-// to fold the element. While emoji are being suggested there, those keys are
-// the list's.
-describe('emoji suggestions inside a version', () => {
-  function VersionsHost() {
-    const [value, setValue] = useState<JSONContent | undefined>({
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-          content: [
-            { type: 'text', text: 'Hello' },
-            {
-              type: 'versions',
-              attrs: {
-                label: 'Depending on the name',
-                versions: [
-                  { key: 'known', label: 'If known', content: [] },
-                  { key: 'missing', label: 'If not known', content: [] },
-                ],
-              },
-            },
-          ],
-        },
-      ],
-    });
-    return (
-      <RichTextEditorField
-        id="note"
-        name="note"
-        aria-describedby="note-hint"
-        aria-label="Note"
-        singleLine
-        versions
-        changeMode="input"
-        value={value}
-        onChange={setValue}
-      />
-    );
-  }
-
-  const openFirstVersion = async (user: ReturnType<typeof userEvent.setup>) => {
-    await screen.findByRole('textbox', { name: 'Note' });
-    await user.click(
-      await screen.findByRole('button', { name: 'Depending on the name' }),
-    );
-    const version = await screen.findByRole('textbox', { name: 'If known' });
-    await user.click(version);
-    await user.keyboard(':roc');
-    return { version, list: await screen.findByRole('listbox') };
-  };
-
-  it('moves through the list with the arrow keys, not on to the next version', async () => {
-    const user = withSafeTypingIntoRichText(userEvent.setup());
-    render(<VersionsHost />);
-    const { version, list } = await openFirstVersion(user);
-
-    const options = within(list).getAllByRole('option');
-    expect(options.length).toBeGreaterThan(1);
-    await user.keyboard('{ArrowDown}');
-    await waitFor(() =>
-      expect(options[1]).toHaveAttribute('aria-selected', 'true'),
-    );
-    expect(version).toHaveFocus();
-
-    await user.keyboard('{Enter}');
-    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
-    expect(version.textContent).not.toContain(':roc');
-    expect(version.textContent).not.toBe('');
-  });
-
-  it('is put away by Escape, which leaves the version open', async () => {
-    const user = withSafeTypingIntoRichText(userEvent.setup());
-    render(<VersionsHost />);
-    const { version } = await openFirstVersion(user);
-
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
-    expect(version).toHaveFocus();
-    expect(version).toHaveTextContent(':roc');
   });
 });

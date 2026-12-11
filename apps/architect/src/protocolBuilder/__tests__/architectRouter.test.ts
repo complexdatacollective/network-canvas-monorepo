@@ -63,6 +63,7 @@ import {
   type Experiments,
   type ExtractedAsset,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import { parseSectionId, sectionId } from '@codaco/studio-sync/taxonomy';
 import { timelineActions } from '~/ducks/middleware/timeline';
@@ -2624,13 +2625,13 @@ describe('shared words saved with a stage', () => {
 
 describe('codebook sections saved with a stage', () => {
   const NEW_TYPE = sectionId({ kind: 'codebookNode', typeId: INVENTED_TYPE });
-  const INVENTED = {
+  const INVENTED = withDefaultNodeLabel({
     name: 'Invented',
     color: 'node-color-seq-2',
     icon: 'add-a-person',
     shape: { default: 'circle' },
     variables: {},
-  };
+  });
 
   const personColor = (store: ArchitectStore): unknown =>
     getProtocol(store.getState())?.codebook.node?.[PERSON_TYPE]?.color;

@@ -9,7 +9,9 @@ import { testTypeId } from '@codaco/protocol-builder/testing/testId';
 import {
   type CurrentProtocol,
   ProtocolObjectIdSchema,
+  type NodeDefinition,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import createTimeline, { timelineActions } from '~/ducks/middleware/timeline';
 import activeProtocol, {
   actionCreators,
@@ -49,11 +51,13 @@ const englishProtocol = (): CurrentProtocol =>
     assetManifest: {},
     codebook: {
       node: {
-        [testTypeId('person')]: {
+        [testTypeId('person')]: withDefaultNodeLabel<
+          Omit<NodeDefinition, 'label'>
+        >({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
-        },
+        }),
       },
       edge: {},
       ego: {},

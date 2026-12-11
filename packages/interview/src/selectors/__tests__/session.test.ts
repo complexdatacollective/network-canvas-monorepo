@@ -6,6 +6,7 @@ import {
   type CurrentProtocol,
   type NodeDefinition,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   type DyadCensusMetadataItem,
   entityAttributesProperty,
@@ -108,12 +109,12 @@ describe('getNetworkNodesForPrompt', () => {
       localization: { defaultLocale: 'en', locales: ['en'] },
       codebook: {
         node: {
-          [PERSON]: {
+          [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
             name: 'Person',
             color: 'node-color-seq-1',
             shape: { default: 'circle' },
             variables: { [NAME]: { name: 'Name', type: 'text' } },
-          },
+          }),
         },
         edge: {},
         ego: { variables: {} },

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { dateWithinPickerRange } from '@codaco/shared-consts';
 
@@ -12,6 +13,10 @@ import {
 import { createBaseProtocol, localized } from '../../../utils/test-utils.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
 import { findValidationContradictions } from '../variables/validation-contradictions.ts';
+import {
+  isEmailAddress,
+  SHORTEST_EMAIL_ADDRESS,
+} from '../variables/validation.ts';
 import {
   EgoVariablesSchema,
   VariableSchema,
@@ -262,6 +267,183 @@ describe('findValidationContradictions — local checks', () => {
         },
       }),
     ).toEqual([]);
+  });
+});
+
+describe('findValidationContradictions — email addresses and text patterns', () => {
+  it('reports a maximum length shorter than any email address, stripping maxLength', () => {
+    const result = findValidationContradictions({
+      a: {
+        name: 'contact',
+        type: 'text',
+        validation: { email: true, maxLength: 5 },
+      },
+    });
+    expect(result).toEqual([
+      {
+        class: 'maxLengthBelowEmail',
+        message:
+          'Attribute "contact": maxLength (5) is shorter than any email address (6 characters)',
+        variableIds: ['a'],
+        strips: [{ variableId: 'a', rule: 'maxLength' }],
+      },
+    ]);
+  });
+
+  it('reports it whether or not an answer is required, as inverted bounds are', () => {
+    for (const required of [true, false]) {
+      expect(
+        findValidationContradictions({
+          a: {
+            name: 'contact',
+            type: 'text',
+            validation: { required, email: true, maxLength: 3 },
+          },
+        }).map(({ class: contradictionClass }) => contradictionClass),
+      ).toEqual(['maxLengthBelowEmail']);
+    }
+  });
+
+  it('reports an email address held the same as an attribute whose maximum length is shorter than any email address, in either direction', () => {
+    for (const { first, second } of [
+      { first: { email: true, sameAs: 'b' }, second: { maxLength: 5 } },
+      { first: { email: true }, second: { maxLength: 5, sameAs: 'a' } },
+    ]) {
+      const result = findValidationContradictions({
+        a: { name: 'contact', type: 'text', validation: first },
+        b: { name: 'short', type: 'text', validation: second },
+      });
+      expect(
+        result.map(({ class: contradictionClass, variableIds }) => ({
+          class: contradictionClass,
+          variableIds: variableIds.toSorted(),
+        })),
+      ).toEqual([{ class: 'disjointBounds', variableIds: ['a', 'b'] }]);
+      // Repaired by taking away the rule that holds them the same.
+      expect(result[0]?.strips).toEqual([
+        first.sameAs === undefined
+          ? { variableId: 'b', rule: 'sameAs' }
+          : { variableId: 'a', rule: 'sameAs' },
+      ]);
+    }
+    expect(
+      findValidationContradictions({
+        a: {
+          name: 'contact',
+          type: 'text',
+          validation: { email: true, sameAs: 'b' },
+        },
+        b: { name: 'long', type: 'text', validation: { maxLength: 6 } },
+      }),
+    ).toEqual([]);
+  });
+
+  it('accepts a maximum length that the shortest email address fits', () => {
+    expect(
+      findValidationContradictions({
+        a: {
+          name: 'contact',
+          type: 'text',
+          validation: { email: true, maxLength: 6 },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it('accepts any minimum length with an email address, since addresses can be any length', () => {
+    expect(
+      findValidationContradictions({
+        a: {
+          name: 'contact',
+          type: 'text',
+          validation: { email: true, minLength: 300 },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it('leaves a pattern to the interview, even one that no permitted length can match', () => {
+    // `^\d{3}$` matches only three characters, which `minLength: 5` refuses.
+    // Deciding that in general means reading the regular expression, which
+    // lookarounds and backreferences put beyond a certain answer, so no
+    // pattern is judged here.
+    expect(
+      findValidationContradictions({
+        a: {
+          name: 'code',
+          type: 'text',
+          validation: {
+            pattern: {
+              regex: '^\\d{3}$',
+              hint: { en: 'Three digits.' },
+              errorMessage: { en: 'Enter three digits.' },
+            },
+            minLength: 5,
+          },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it('refuses the contradiction in a parsed protocol, at the maximum length', () => {
+    const result = parseVariables({
+      contact: {
+        name: 'contact',
+        type: 'text',
+        validation: { email: true, maxLength: 4 },
+      },
+    });
+    expect(result.success).toBe(false);
+    expect(
+      result.error?.issues.map(({ path }) => path.join('.')),
+    ).toContainEqual(`${testVariableId('contact')}.validation.maxLength`);
+  });
+});
+
+describe('the sentence that names the attributes of a contradiction', () => {
+  // Every replacement pattern of String.prototype.replace: a name is put in
+  // as it is written, whatever it contains.
+  it.each(['Score ($&)', 'Spend in $$', "Before $` and after $'"])(
+    'names %s as it is written',
+    (name) => {
+      const result = parseVariables({
+        score: {
+          name,
+          type: 'text',
+          validation: { minLength: 5, maxLength: 2 },
+        },
+      });
+      expect(result.success).toBe(false);
+      const messages = result.error?.issues.map(({ message }) => message);
+      expect(messages?.some((message) => message.includes(name))).toBe(true);
+      expect(messages?.join(' ')).not.toContain('{variables}');
+    },
+  );
+});
+
+describe('the shortest email address', () => {
+  it('is one that the email rule accepts', () => {
+    expect(isEmailAddress(SHORTEST_EMAIL_ADDRESS)).toBe(true);
+    expect(z.email().safeParse(SHORTEST_EMAIL_ADDRESS).success).toBe(true);
+  });
+
+  it('cannot lose a character from any of its parts', () => {
+    // Each part is at the fewest characters that z.email() accepts in it:
+    // dropping any one character, or shortening the top-level domain, leaves
+    // no address.
+    const shorter = [
+      ...Array.from(
+        { length: SHORTEST_EMAIL_ADDRESS.length },
+        (_, index) =>
+          SHORTEST_EMAIL_ADDRESS.slice(0, index) +
+          SHORTEST_EMAIL_ADDRESS.slice(index + 1),
+      ),
+      'a@b.c',
+      'a@bc',
+      '@bc.de',
+      'a@.de',
+    ];
+    expect(shorter.filter(isEmailAddress)).toEqual([]);
   });
 });
 
@@ -2543,7 +2725,7 @@ describe('findValidationContradictions — fourteenth-wave Finding 1: anchorless
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((candidate) =>
-        candidate.message.includes('pin both to the same value'),
+        candidate.message.includes('their allowed ranges force the same value'),
       );
       expect(issue?.path).toEqual([
         testVariableId('a'),
@@ -2814,9 +2996,7 @@ describe('record schema conformance — contradiction refinement', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((candidate) =>
-        candidate.message.includes(
-          'minValue (10) is greater than maxValue (2)',
-        ),
+        candidate.message.includes('leave no permitted answer'),
       );
       expect(issue?.path).toEqual([
         testVariableId('a'),
@@ -2846,7 +3026,7 @@ describe('record schema conformance — contradiction refinement', () => {
         path: `${testVariableId('a')}.validation.greaterThanVariable`,
         code: 'custom',
         message:
-          'Attributes "start", "end" form an impossible comparison cycle',
+          'The comparisons for start and end form a cycle that no values can satisfy. Change a comparison to break the cycle.',
       },
     ]);
   });
@@ -2931,7 +3111,7 @@ describe('R1 — absolute floors on count-valued rules', () => {
         path: `${testVariableId('first_name')}.validation.maxLength`,
         code: 'custom',
         message:
-          'Attribute "first_name": required answers cannot satisfy maxLength (0)',
+          'The minimum and maximum rules for first_name leave no permitted answer. Adjust the bounds or the required-answer rule.',
       },
     ]);
     expect(
@@ -2979,7 +3159,7 @@ describe('R1 — absolute floors on count-valued rules', () => {
         path: `${testVariableId('colors')}.validation.maxSelected`,
         code: 'custom',
         message:
-          'Attribute "colors": required answers cannot satisfy maxSelected (0)',
+          'The minimum and maximum rules for colors leave no permitted answer. Adjust the bounds or the required-answer rule.',
       },
     ]);
     expect(
@@ -3055,7 +3235,9 @@ describe('R2 — reference target type must equal the source type', () => {
     if (!result.success) {
       expect(
         result.error.issues.some((issue) =>
-          issue.message.includes('must reference another text attribute'),
+          issue.message.includes(
+            'An attribute can only be compared with another attribute of the same type.',
+          ),
         ),
       ).toBe(true);
     }
@@ -3103,7 +3285,7 @@ describe('DatePicker parameters refinement', () => {
         path: 'parameters.min',
         code: 'custom',
         message:
-          'DatePicker "min" must be a valid YYYY date matching the picker\'s resolution',
+          'The earliest date must be a real date, written as YYYY to match the date resolution.',
       },
     ]);
   });
@@ -3118,7 +3300,7 @@ describe('DatePicker parameters refinement', () => {
         path: 'parameters.min',
         code: 'custom',
         message:
-          'DatePicker "min" must be a valid YYYY-MM-DD date matching the picker\'s resolution',
+          'The earliest date must be a real date, written as YYYY-MM-DD to match the date resolution.',
       },
     ]);
   });
@@ -3131,7 +3313,7 @@ describe('DatePicker parameters refinement', () => {
         path: 'parameters.min',
         code: 'custom',
         message:
-          'DatePicker "min" must be a valid YYYY-MM-DD date matching the picker\'s resolution',
+          'The earliest date must be a real date, written as YYYY-MM-DD to match the date resolution.',
       },
     ]);
     expect(
@@ -3143,7 +3325,7 @@ describe('DatePicker parameters refinement', () => {
         path: 'parameters.max',
         code: 'custom',
         message:
-          'DatePicker "max" must be a valid YYYY-MM date matching the picker\'s resolution',
+          'The latest date must be a real date, written as YYYY-MM to match the date resolution.',
       },
     ]);
   });
@@ -3156,7 +3338,9 @@ describe('DatePicker parameters refinement', () => {
     if (!result.success) {
       expect(
         result.error.issues.some((issue) =>
-          issue.message.includes('"min" must not be after "max"'),
+          issue.message.includes(
+            'The earliest date must not be after the latest date.',
+          ),
         ),
       ).toBe(true);
     }
@@ -3194,7 +3378,7 @@ describe('DatePicker parameters refinement', () => {
         path: 'parameters.min',
         code: 'custom',
         message:
-          'DatePicker "min" must be a valid YYYY-MM-DD date matching the picker\'s resolution',
+          'The earliest date must be a real date, written as YYYY-MM-DD to match the date resolution.',
       },
     ]);
   });
@@ -3212,7 +3396,7 @@ describe('DatePicker parameters refinement', () => {
     if (!result.success) {
       expect(
         result.error.issues.some((issue) =>
-          issue.message.includes('must use a four-digit year of 1000 or later'),
+          issue.message.includes('must be in the year 1000 or later'),
         ),
       ).toBe(true);
     }
@@ -3230,7 +3414,7 @@ describe('DatePicker parameters refinement', () => {
           path: 'parameters.max',
           code: 'custom',
           message:
-            'DatePicker "max" must use a four-digit year of 1000 or later at year/month resolution',
+            'When the date resolution is a month or a year, the latest date must be in the year 1000 or later.',
         },
       ]);
     },
@@ -3255,7 +3439,7 @@ describe('DatePicker parameters refinement', () => {
     if (!result.success) {
       expect(
         result.error.issues.some((issue) =>
-          issue.message.includes('native date input starts at year 0001'),
+          issue.message.includes('the date picker cannot show an earlier year'),
         ),
       ).toBe(true);
     }
@@ -4826,7 +5010,7 @@ describe('findValidationContradictions — Twenty-first-wave Finding 1: componen
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((candidate) =>
-        candidate.message.includes('must differ but their rules pin both'),
+        candidate.message.includes('their allowed ranges force the same value'),
       );
       expect(issue).toBeDefined();
       // Anchored at the NetworkComposer field, not the codebook variable —
@@ -4880,7 +5064,7 @@ describe('findValidationContradictions — Twenty-first-wave Finding 1: componen
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((candidate) =>
-        candidate.message.includes('must differ but their rules pin both'),
+        candidate.message.includes('their allowed ranges force the same value'),
       );
       expect(issue).toBeDefined();
       expect(issue?.path.slice(0, 2)).toEqual(['stages', 0]);
@@ -4981,7 +5165,7 @@ describe('findValidationContradictions — Twenty-first-wave Finding 1: componen
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((candidate) =>
-        candidate.message.includes('pinned values and differentFrom rules'),
+        candidate.message.includes('Change a fixed value or a comparison'),
       );
       expect(issue).toBeDefined();
       expect(issue?.path.slice(0, 2)).toEqual(['stages', 0]);
@@ -8987,7 +9171,9 @@ describe("findValidationContradictions — Thirty-third wave: scalar chains resp
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((candidate) =>
-        candidate.message.includes('comparison chain'),
+        candidate.message.includes(
+          'cannot be satisfied within their allowed ranges',
+        ),
       );
       expect(issue).toBeDefined();
     }

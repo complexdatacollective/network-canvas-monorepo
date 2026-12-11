@@ -1,8 +1,15 @@
 import { defineMessages } from '@codaco/app-i18n/messages';
 import type { IntlShape, MessageDescriptor } from '@codaco/app-i18n/messages';
-import type { CurrentProtocol, StageType } from '@codaco/protocol-validation';
+import {
+  type CurrentProtocol,
+  type StageType,
+} from '@codaco/protocol-validation';
+import { validationRuleMessages } from '@codaco/protocol-validation/messages';
 
-import { variableValuesMessages } from '../codebook/codebookMessages.ts';
+import {
+  validationSectionMessages,
+  variableValuesMessages,
+} from '../codebook/codebookMessages.ts';
 import { booleanAnswerFieldMessages } from '../codebook/components/VariableBooleanAnswerFields.tsx';
 import { parameterFieldMessages } from '../codebook/components/VariableParameterFields.tsx';
 import { anonymisationMessages } from '../editors/anonymisation/sections/anonymisationMessages.ts';
@@ -27,9 +34,8 @@ import { tieStrengthPromptMessages } from '../editors/tie-strength-census/sectio
 import { geospatialMessages } from '../fields/geospatial/geospatialMessages.ts';
 import { stageNameMessages } from '../naming/stageNameInternals.ts';
 import { binBehavioursMessages } from '../sections/bin-behaviours/binBehavioursMessages.ts';
+import { formDocumentMessages } from '../sections/form-document/formDocumentMessages.ts';
 import { composerFormFieldMessages } from '../sections/form-fields/composerFormFieldMessages.ts';
-import { formFieldsMessages } from '../sections/form-fields/FormFieldsSection.tsx';
-import { introductionMessages } from '../sections/introduction/IntroductionSection.tsx';
 import { nameGeneratorPromptMessages } from '../sections/name-generator-prompts/NameGeneratorPromptsSection.tsx';
 import { nameGeneratorWordingMessages } from '../sections/name-generator-wording/nameGeneratorWording.tsx';
 import { pageContentMessages } from '../sections/page-content/PageContentSection.tsx';
@@ -43,17 +49,23 @@ import {
 } from './interfaceTextNames.ts';
 
 const messages = defineMessages({
-  dynamicLabelSection: {
-    id: 'protocolBuilder.localizedTextNames.dynamicLabelSection',
-    defaultMessage: 'Dynamic label',
+  dynamicAttribute: {
+    id: 'protocolBuilder.localizedTextNames.dynamicAttribute',
+    defaultMessage: 'Dynamic attribute',
     description:
-      'Names the Dynamic label section of the node type editor where a text is listed without its translation, such as in the translation table. The section holds the label a node type gives every one of its nodes.',
+      'Begins the name of a dynamic attribute’s translatable string where it is listed without its translation, such as in the translation table. The dynamic attribute’s name follows it, as in “Dynamic attribute › Preferred name”. A dynamic attribute is a value of a node type, an edge type or the participant that is worked out for each node, edge or participant, such as a preferred name.',
   },
-  dynamicLabelText: {
-    id: 'protocolBuilder.localizedTextNames.dynamicLabelText',
+  untitledDynamicAttribute: {
+    id: 'protocolBuilder.localizedTextNames.untitledDynamicAttribute',
+    defaultMessage: 'Untitled',
+    description:
+      'Shown in place of the name of a dynamic attribute that has no name, where its translatable string is listed without its translation, such as in the translation table. It follows “Dynamic attribute”, as in “Dynamic attribute › Untitled”.',
+  },
+  nodeTypeLabel: {
+    id: 'protocolBuilder.localizedTextNames.nodeTypeLabel',
     defaultMessage: 'Label',
     description:
-      'Names the Label field of the Dynamic label section of the node type editor where a text is listed without its translation, such as in the translation table.',
+      'Names the Label of a node type where its translatable string is listed without its translation, such as in the translation table. The Label is what the interview shows on every node of the type, such as the person’s name.',
   },
   promptPosition: {
     id: 'protocolBuilder.localizedTextNames.promptPosition',
@@ -94,7 +106,10 @@ const messages = defineMessages({
 });
 
 export type LocalizedTextStep = Readonly<{
-  /** The path segments this step names, from the start of the place, JSON-encoded: identifies the step among its siblings. */
+  /**
+   * The path segments this step names, from the start of the place,
+   * JSON-encoded: identifies the step among its siblings.
+   */
   key: string;
   /** What the editor calls it, in the reader's language. */
   label: string;
@@ -266,30 +281,26 @@ const promptText = (textLabel: MessageDescriptor): Rule =>
 const NAME_GENERATOR_PROMPT = promptText(nameGeneratorPromptMessages.textLabel);
 const CENSUS_PROMPT = promptText(censusMessages.promptTextLabel);
 
-const INTRODUCTION: Step = [1, words(introductionMessages.title)];
-const INTRODUCTION_RULES: readonly Rule[] = [
-  rule('introductionPanel.title', INTRODUCTION, [
-    2,
-    words(introductionMessages.headingLabel),
-  ]),
-  rule('introductionPanel.text', INTRODUCTION, [
-    2,
-    words(introductionMessages.textLabel),
-  ]),
-];
+const FORM: Step = [1, words(formDocumentMessages.title)];
 
-const FORM: Step = [1, words(formFieldsMessages.title)];
-
-const formFieldRules = (subjectOf: SubjectOf): readonly Rule[] => {
+/**
+ * A form's documents, and its fields' questions and hints, each field named
+ * by the attribute it collects. `form` names the form's section.
+ */
+const formRules = (
+  subjectOf: SubjectOf,
+  form: Step = FORM,
+): readonly Rule[] => {
   const field: Step = [3, attributeOr(messages.fieldPosition, subjectOf)];
   return [
-    rule('form.fields.#.prompt', FORM, field, [
+    rule('form.content', form),
+    rule('form.fields.#.prompt', form, field, [
       4,
-      words(formFieldsMessages.promptLabel),
+      words(formDocumentMessages.questionName),
     ]),
-    rule('form.fields.#.hint', FORM, field, [
+    rule('form.fields.#.hint', form, field, [
       4,
-      words(formFieldsMessages.hintLabel),
+      words(formDocumentMessages.hintName),
     ]),
   ];
 };
@@ -373,10 +384,6 @@ const PEDIGREE_PERSON_FORM: Step = [
 const PEDIGREE_PEOPLE: Step = [
   0,
   words(familyPedigreeMessages.nodeConfigurationTitle),
-];
-const PEDIGREE_PERSON_FIELD: Step = [
-  3,
-  attributeOr(messages.fieldPosition, stageSubject),
 ];
 
 /**
@@ -470,8 +477,8 @@ const UNPLACED_NODES_NOTICE = wordingRule(
 );
 
 const STAGE_RULES: Readonly<Record<StageType, readonly Rule[]>> = {
-  AlterEdgeForm: formFieldRules(stageSubject),
-  AlterForm: formFieldRules(stageSubject),
+  AlterEdgeForm: formRules(stageSubject),
+  AlterForm: formRules(stageSubject),
   Anonymisation: [
     rule(
       'explanationText',
@@ -492,21 +499,14 @@ const STAGE_RULES: Readonly<Record<StageType, readonly Rule[]>> = {
     ]),
   ],
   DyadCensus: [CENSUS_PROMPT],
-  EgoForm: [...INTRODUCTION_RULES, ...formFieldRules(egoSubject)],
+  EgoForm: formRules(egoSubject),
   FamilyPedigree: [
     rule(
       'prompt',
       [0, words(familyPedigreeMessages.promptTitle)],
       [1, words(familyPedigreeMessages.promptLabel)],
     ),
-    rule('form.fields.#.prompt', PEDIGREE_PERSON_FORM, PEDIGREE_PERSON_FIELD, [
-      4,
-      words(formFieldsMessages.promptLabel),
-    ]),
-    rule('form.fields.#.hint', PEDIGREE_PERSON_FORM, PEDIGREE_PERSON_FIELD, [
-      4,
-      words(formFieldsMessages.hintLabel),
-    ]),
+    ...formRules(stageSubject, PEDIGREE_PERSON_FORM),
     rule(
       'nominationPrompts.#.text',
       [1, words(familyPedigreeMessages.nominationTitle)],
@@ -553,8 +553,8 @@ const STAGE_RULES: Readonly<Record<StageType, readonly Rule[]>> = {
     NAME_GENERATOR_PROMPT,
     ...PANEL_RULES,
     ...NAME_GENERATOR_LIMIT_RULES,
-    rule('form.title', FORM, [2, words(formFieldsMessages.formTitleLabel)]),
-    ...formFieldRules(stageSubject),
+    rule('form.title', FORM, [2, words(formDocumentMessages.dialogTitleLabel)]),
+    ...formRules(stageSubject),
   ],
   NameGeneratorQuickAdd: [
     NAME_GENERATOR_PROMPT,
@@ -570,7 +570,6 @@ const STAGE_RULES: Readonly<Record<StageType, readonly Rule[]>> = {
     rule('panelTitle', [1, words(nodePanelsMessages.panelTitleLabel)]),
     ...NAME_GENERATOR_LIMIT_RULES,
     wordingRule('allAddedNotice', nameGeneratorWordingMessages.allAddedLabel),
-    wordingRule('unnamedLabel', nameGeneratorWordingMessages.unnamedLabelLabel),
     rule(
       'cardOptions.additionalProperties.#.label',
       [1, words(cardDisplayMessages.title)],
@@ -692,6 +691,29 @@ const optionLabel: Label = ({ intl, place, at }) => {
 
 const VARIABLE: Step = [2, variableName];
 
+/**
+ * Names a dynamic attribute of a codebook entity type by its name, or as
+ * untitled where it has none.
+ */
+const codebookDynamicAttributeName: Label = ({ intl, place, at }) => {
+  const named = textAt(place, [...at, 'name']);
+  return named === undefined || named.trim() === ''
+    ? intl.formatMessage(messages.untitledDynamicAttribute)
+    : named;
+};
+
+/**
+ * The text of each dynamic attribute of a codebook entity type: one
+ * translatable string, named "Dynamic attribute › <its name>".
+ */
+const CODEBOOK_DYNAMIC_ATTRIBUTE_RULES: readonly Rule[] = [
+  rule(
+    'dynamicAttributes.*.text',
+    [1, words(messages.dynamicAttribute)],
+    [2, codebookDynamicAttributeName],
+  ),
+];
+
 const VARIABLE_RULES: readonly Rule[] = [
   rule('variables.*.options.#.label', VARIABLE, [5, optionLabel]),
   rule('variables.*.parameters.minLabel', VARIABLE, [
@@ -702,21 +724,33 @@ const VARIABLE_RULES: readonly Rule[] = [
     4,
     words(parameterFieldMessages.maxLabelLabel),
   ]),
+  // The two sentences of a text pattern rule, named as the rule's row names
+  // its fields: "<attribute> › Text pattern › Hint".
+  rule(
+    'variables.*.validation.pattern.hint',
+    VARIABLE,
+    [4, words(validationRuleMessages.pattern)],
+    [5, words(validationSectionMessages.patternHintLabel)],
+  ),
+  rule(
+    'variables.*.validation.pattern.errorMessage',
+    VARIABLE,
+    [4, words(validationRuleMessages.pattern)],
+    [5, words(validationSectionMessages.patternErrorLabel)],
+  ),
 ];
 
-const ENTITY_RULES: Readonly<Record<'node' | 'edge', readonly Rule[]>> = {
-  node: [
-    ...VARIABLE_RULES,
-    // A node type's own label, as the node type editor shows it: its
-    // section, then the one text field in it.
-    rule(
-      'dynamicLabel.text',
-      [1, words(messages.dynamicLabelSection)],
-      [2, words(messages.dynamicLabelText)],
-    ),
-  ],
-  edge: VARIABLE_RULES,
-};
+const ENTITY_RULES: Readonly<Record<'node' | 'edge' | 'ego', readonly Rule[]>> =
+  {
+    node: [
+      ...VARIABLE_RULES,
+      ...CODEBOOK_DYNAMIC_ATTRIBUTE_RULES,
+      // A node type's own Label: one translatable string.
+      rule('label', [1, words(messages.nodeTypeLabel)]),
+    ],
+    edge: [...VARIABLE_RULES, ...CODEBOOK_DYNAMIC_ATTRIBUTE_RULES],
+    ego: [...VARIABLE_RULES, ...CODEBOOK_DYNAMIC_ATTRIBUTE_RULES],
+  };
 
 type Located = Readonly<{
   place: unknown;
@@ -758,7 +792,7 @@ const locate = (protocol: CurrentProtocol, path: Path): Located | undefined => {
   if (scope === 'ego') {
     const ego = protocol.codebook.ego;
     if (!ego) return undefined;
-    return { place: ego, rules: VARIABLE_RULES, rest: inScope };
+    return { place: ego, rules: ENTITY_RULES.ego, rest: inScope };
   }
   if (scope !== 'node' && scope !== 'edge') return undefined;
   const [type, ...rest] = inScope;
@@ -789,7 +823,12 @@ export function nameLocalizedText(
     const at = rest.slice(0, covers);
     return {
       key: JSON.stringify(at),
-      label: label({ intl, codebook: protocol.codebook, place, at }),
+      label: label({
+        intl,
+        codebook: protocol.codebook,
+        place,
+        at,
+      }),
     };
   });
 }

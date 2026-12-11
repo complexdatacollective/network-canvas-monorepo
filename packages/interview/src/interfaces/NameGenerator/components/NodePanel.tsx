@@ -9,11 +9,7 @@ import Icon from '@codaco/fresco-ui/Icon';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { Panel as PanelType } from '@codaco/protocol-validation';
-import {
-  entityAttributesProperty,
-  entityPrimaryKeyProperty,
-  type NcNode,
-} from '@codaco/shared-consts';
+import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
 import type { DropTargetProp } from '../../../components/dragAndDropProps';
 import Loading from '../../../components/Loading';
@@ -24,11 +20,7 @@ import useExternalData from '../../../hooks/useExternalData';
 import { useStageSelector } from '../../../hooks/useStageSelector';
 import { useLocalizedString } from '../../../localization/ProtocolLocalizationProvider';
 import { getPanelNodes } from '../../../selectors/name-generator';
-import { getCodebookVariablesForSubjectType } from '../../../selectors/protocol';
 import { getStageSubject } from '../../../selectors/session';
-import PassphraseNotice from '../../Anonymisation/PassphraseNotice';
-import { usePassphrase } from '../../Anonymisation/usePassphrase';
-import { writesEncryptedValue } from '../../Anonymisation/utils';
 import { interfaceMessages } from '../../messages';
 import {
   PANEL_NODE,
@@ -70,27 +62,16 @@ function NodePanel(props: NodePanelProps) {
   const { externalData, status } = useExternalData(
     panelConfig.dataSource,
     stageSubject,
+    panelConfig.columnMapping,
   );
 
   const isExternalData = panelConfig.dataSource !== 'existing';
 
+  // A data file's rows never need the passphrase: the panel's column mapping
+  // keeps only the mapped columns, and a column is never mapped to an
+  // encrypted attribute. Encrypted prompt attributes are written when a row
+  // is dropped, which asks for the passphrase then.
   const nodes = useStageSelector(getPanelNodes(panelConfig, externalData));
-
-  // Adding a person from external data stores its values, and those of
-  // encrypted variables can only be stored once the interview's passphrase
-  // has been entered.
-  const stageVariables = useStageSelector(getCodebookVariablesForSubjectType);
-  const { unlocked, requirePassphrase } = usePassphrase();
-  const needsPassphrase =
-    isExternalData &&
-    !unlocked &&
-    nodes.some((node) =>
-      writesEncryptedValue(node[entityAttributesProperty], stageVariables),
-    );
-
-  useEffect(() => {
-    if (needsPassphrase) requirePassphrase();
-  }, [needsPassphrase, requirePassphrase]);
 
   // Because the index is used to determine whether node originated in this list
   // we need to supply an index for the unfiltered list for externalData.
@@ -127,9 +108,29 @@ function NodePanel(props: NodePanelProps) {
     [disableDragging, nodes],
   );
 
+  // A data file's row is not in the network yet, so its Node number is its
+  // position in the data file, as on roster cards: adding a row to the
+  // network does not renumber the rows after it. The list labels each row
+  // with it, and the row shows that label.
+  const nodeNumbers = useMemo(
+    () =>
+      new Map(
+        (externalData ?? []).map((node, index) => [
+          node[entityPrimaryKeyProperty],
+          index + 1,
+        ]),
+      ),
+    [externalData],
+  );
+
   const renderItem = useCallback(
-    (node: NcNode, itemProps: ItemProps) => (
-      <ExternalNodeItem node={node} itemProps={itemProps} size="sm" />
+    (node: NcNode, itemProps: ItemProps, label: string) => (
+      <ExternalNodeItem
+        node={node}
+        itemProps={itemProps}
+        size="sm"
+        label={label}
+      />
     ),
     [],
   );
@@ -168,8 +169,6 @@ function NodePanel(props: NodePanelProps) {
             <AppMessage message={interfaceMessages.externalDataError} />
           </Paragraph>
         </div>
-      ) : needsPassphrase ? (
-        <PassphraseNotice status="locked" className="flex-1" />
       ) : (
         <NodeList
           items={nodes}
@@ -179,7 +178,7 @@ function NodePanel(props: NodePanelProps) {
           nodeSize="sm"
           animationKey={animationKey}
           disabledKeys={disabledKeys}
-          renderItem={isExternalData ? renderItem : undefined}
+          {...(isExternalData && { nodeNumbers, renderItem })}
         />
       )}
     </Panel>

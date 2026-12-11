@@ -141,6 +141,8 @@ after the fact is marked in place.
 | `networkCanvas`              | `sections/background/`, `sections/canvas/`, `sections/canvas-behaviours/`, `sections/form-fields/composerFormFieldMessages.ts`, `editors/sociogram/sections/prompts/`, `editors/narrative/sections/presets/`, `editors/network-composer/sections/composerMessages.ts`                 | family F  |
 | `localizedTextNames`         | `localization/localizedTextNames.ts`, `localization/interfaceTextNames.ts`                                                                                                                                                                                                            | languages |
 | `stageWording`               | `sections/supplied-wording/`                                                                                                                                                                                                                                                          | languages |
+| `formDocument`               | `sections/form-document/formDocumentMessages.ts`                                                                                                                                                                                                                                      | forms     |
+| `inputControl`               | `sections/collectableTypes.ts` (the label of the select in which a field's input control is chosen, which is also the name of the popup that contains it)                                                                                                                             | forms     |
 
 Family E added one the reserved list did not hold, on the same terms:
 
@@ -418,7 +420,10 @@ long-standing names for the same controls (`TextInput`, `BooleanChoice`,
 `ToggleButtonGroup`) with their words separated. Descriptive paraphrases were
 tried in their place and reverted: they broke the correspondence between what
 the dialog offers, what the documentation calls the control, and what a
-protocol file spells it.
+protocol file spells it. Each name now has a `formFields.control*Description`
+beside it: a sentence that describes the control under its name in the input
+control popup. The description is shown in addition to the name, so the name
+still matches the documentation and the protocol file.
 
 The RESOURCE half of `schemaProblem` — what a researcher is told about a stored
 resource entry the asset schema refuses — is declared in `form/schemaProblems.ts`

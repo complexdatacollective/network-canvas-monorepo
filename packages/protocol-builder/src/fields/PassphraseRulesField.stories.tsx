@@ -64,7 +64,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Holds what a participant’s passphrase has to look like: a shortest allowed length, a longest, or neither. It is the package’s own validation-rule editor pointed at the passphrase rule catalogue, so a rule is switched on with a checkbox and given its number beside it, and a rule switched on and left empty is kept rather than quietly discarded — which is why the save is refused while one is there. The stage’s own impossibilities are refused here too: a shortest longer than the longest, and a longest of no characters at all, which the interview could never accept because it asks every participant for a passphrase. A longest shorter than the default minimum is explained rather than refused: with no minimum set, the default drops to that longest, and the minimum row says so.',
+          'Holds what a participant’s passphrase has to look like: a shortest allowed length, a longest, or neither. It is the package’s own validation-rule editor pointed at the passphrase rule catalogue, so a rule is switched on with a checkbox and given its number at the end of its row, and a rule switched on and left empty is kept rather than quietly discarded — which is why the save is refused while one is there. The stage’s own impossibilities are refused here too: a shortest longer than the longest, and a longest of no characters at all, which the interview could never accept because it asks every participant for a passphrase. A longest shorter than the default minimum is explained rather than refused: with no minimum set, the default drops to that longest, and the minimum row says so.',
       },
     },
   },
@@ -97,23 +97,26 @@ export const NoRulesYet: Story = {
     // in this file awaits its FIRST query for that reason.
     await awaitPassiveEffects();
 
-    const minimum = await canvas.findByRole('switch', {
+    const minimum = await canvas.findByRole('checkbox', {
       name: 'Minimum text length',
     });
     await expect(minimum).not.toBeChecked();
     await expect(minimum).toHaveAccessibleDescription(defaultMinimumHint);
-    const maximum = canvas.getByRole('switch', {
+    const maximum = canvas.getByRole('checkbox', {
       name: 'Maximum text length',
     });
     await expect(maximum).not.toBeChecked();
     await expect(maximum).toHaveAccessibleDescription('');
-    await expect(canvas.queryAllByRole('spinbutton')).toHaveLength(0);
+    // Each number box is drawn, and takes nothing until its rule is checked.
+    for (const box of canvas.getAllByRole('spinbutton')) {
+      await expect(box).toBeDisabled();
+    }
   },
 };
 
 /**
  * The lengths the fixture's stage holds: between four and twelve characters.
- * Each rule's number sits under the checkbox that switched it on, and the
+ * Each rule's number sits at the end of the checkbox's row, and the
  * minimum still names the default it replaces — a minimum the researcher sets
  * wins even when it is shorter than that.
  */
@@ -123,7 +126,7 @@ export const TheLengthsAStageHolds: Story = {
     await awaitPassiveEffects();
 
     await expect(
-      await canvas.findByRole('switch', { name: 'Minimum text length' }),
+      await canvas.findByRole('checkbox', { name: 'Minimum text length' }),
     ).toBeChecked();
     const minimum = canvas.getByRole('spinbutton', {
       name: 'Minimum text length',
@@ -149,7 +152,7 @@ export const AShortMaximumLowersTheDefault: Story = {
     const canvas = within(canvasElement);
     await awaitPassiveEffects();
 
-    const minimum = await canvas.findByRole('switch', {
+    const minimum = await canvas.findByRole('checkbox', {
       name: 'Minimum text length',
     });
     await expect(minimum).not.toBeChecked();
@@ -183,7 +186,7 @@ export const SwitchingARuleOn: Story = {
     await awaitPassiveEffects();
 
     await userEvent.click(
-      await canvas.findByRole('switch', { name: 'Minimum text length' }),
+      await canvas.findByRole('checkbox', { name: 'Minimum text length' }),
     );
 
     await expect(
@@ -211,14 +214,14 @@ export const ASpectator: Story = {
     await awaitPassiveEffects();
 
     await expect(
-      await canvas.findByRole('switch', { name: 'Minimum text length' }),
-    ).toBeDisabled();
+      await canvas.findByRole('checkbox', { name: 'Minimum text length' }),
+    ).toHaveAttribute('aria-readonly', 'true');
     await expect(
       canvas.getByRole('spinbutton', { name: 'Minimum text length' }),
-    ).toBeDisabled();
+    ).toHaveAttribute('readonly');
     await expect(
-      canvas.getByRole('switch', { name: 'Maximum text length' }),
-    ).toBeDisabled();
+      canvas.getByRole('checkbox', { name: 'Maximum text length' }),
+    ).toHaveAttribute('aria-readonly', 'true');
   },
 };
 

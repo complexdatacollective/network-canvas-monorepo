@@ -7,6 +7,7 @@ import {
   asEntityAttributeReference,
   type Variable,
 } from '@codaco/protocol-validation';
+import { formOf } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -76,19 +77,25 @@ const stage: StageProps<'NameGenerator'>['stage'] = {
   subject: { entity: 'node', type: NODE_TYPE },
   form: {
     title: { en: 'Add a person' },
-    fields: [
+    ...formOf([
       {
         id: testId('field-1'),
         variable: asEntityAttributeReference(NICKNAME_VAR),
         prompt: { en: 'Nickname' },
       },
-    ],
+    ]),
   },
   panels: [
     {
       id: testId('panel-1'),
       title: { en: 'Roster' },
       dataSource: 'roster-asset',
+      // Validation refuses a column mapped to an encrypted attribute, because
+      // the data file is stored unencrypted. The stage still protects an
+      // encrypted answer that reaches it, which is what these tests check.
+      columnMapping: [
+        { column: 'name', variable: asEntityAttributeReference(NAME_VAR) },
+      ],
     },
   ],
   prompts: [{ id: testId('p1'), text: { en: 'Name the people you know' } }],

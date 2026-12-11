@@ -403,9 +403,6 @@ describe('the attribute the follow-up bin’s answers are stored in', () => {
     await openFollowUp(harness);
 
     const followUp = within(followUpGroup());
-    await harness.user.click(
-      followUp.getByRole('switch', { name: 'Validation' }),
-    );
 
     // Both attributes are picked in this one dialog, and only the field each
     // control was given tells them apart — so the evidence is the rule
@@ -413,10 +410,10 @@ describe('the attribute the follow-up bin’s answers are stored in', () => {
     // is chosen from a list, and the rules about how many are chosen belong to
     // it alone.
     expect(
-      await followUp.findByRole('switch', { name: 'Minimum text length' }),
+      await followUp.findByRole('checkbox', { name: 'Minimum text length' }),
     ).toBeInTheDocument();
     expect(
-      followUp.queryByRole('switch', { name: 'Minimum selection' }),
+      followUp.queryByRole('checkbox', { name: 'Minimum selection' }),
     ).toBeNull();
   });
 
@@ -439,7 +436,7 @@ describe('the attribute the follow-up bin’s answers are stored in', () => {
 
     const group = within(followUpGroup());
     expect(
-      group.getByRole('switch', { name: 'Validation' }),
+      group.getByRole('checkbox', { name: 'Required answer' }),
     ).toBeInTheDocument();
     expect(group.queryByRole('region', { name: 'Choice values' })).toBeNull();
   });
@@ -475,14 +472,16 @@ describe('the attribute the follow-up bin’s answers are stored in', () => {
     expect(
       bins.getByRole('region', { name: 'Choice values' }),
     ).toBeInTheDocument();
-    expect(bins.queryByRole('switch', { name: 'Validation' })).toBeNull();
+    expect(
+      bins.queryByRole('checkbox', { name: 'Required answer' }),
+    ).toBeNull();
     // Both attributes are picked in this one dialog, so counting is what says
     // the remaining section belongs to the follow-up rather than to the bins —
     // and that the dialog offers ONE way to reach an attribute's rules rather
     // than a section and a button that both claim to.
     expect(
-      within(screen.getByRole('dialog')).getAllByRole('switch', {
-        name: 'Validation',
+      within(screen.getByRole('dialog')).getAllByRole('checkbox', {
+        name: 'Required answer',
       }),
     ).toHaveLength(1);
   });
@@ -802,16 +801,12 @@ describe('the rules the follow-up attribute’s answers have to satisfy', () => 
     );
     const dialog = within(await screen.findByRole('dialog'));
 
-    // `relationship_to_ego` carries no rules, so the section mounts closed and
-    // its own description says what switching it on is for.
-    await harness.user.click(
-      await dialog.findByRole('switch', { name: 'Validation' }),
-    );
+    // The section's own description says which attribute it rules.
     expect(
       dialog.getByText('Enable validation of the other attribute.'),
     ).toBeInTheDocument();
     await harness.user.click(
-      await dialog.findByRole('switch', { name: 'Required answer' }),
+      await dialog.findByRole('checkbox', { name: 'Required answer' }),
     );
     return dialog;
   };

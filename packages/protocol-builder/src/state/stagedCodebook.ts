@@ -8,6 +8,9 @@ import {
   type ProtocolSectionId,
 } from '@codaco/studio-sync/taxonomy';
 
+import { optionsShapeFor } from '../codebook/variableOptions.ts';
+import { parameterShapeFor } from '../codebook/variableParameters.ts';
+
 /**
  * One codebook section as a stage edit has changed it.
  *
@@ -23,7 +26,26 @@ import {
 export type StagedSection = Readonly<{
   base: SectionDoc | null;
   edited: SectionDoc;
+  /**
+   * The values that the editor wrote on its own, where the section had none,
+   * rather than values that the researcher chose (`SectionFill`): a value at
+   * one of these paths fills the section only while the section has no value
+   * there, and a value that a collaborator writes there meanwhile stands.
+   */
+  fills?: readonly SectionFill[];
 }>;
+
+/** A path to a value in a section, such as `['variables', id, 'component']`. */
+export type SectionPath = readonly string[];
+
+/**
+ * A value that the editor writes on its own initiative, where the section has
+ * none, at `path`: an attribute's input control, written as its default.
+ * Where a collaborator writes another value at `path` meanwhile, theirs
+ * stands, and with a control, so do the values written for it
+ * (`CONTROL_SHAPES`).
+ */
+export type SectionFill = Readonly<{ path: SectionPath }>;
 
 /** Every codebook section a stage edit has changed, by section id. */
 export type StagedCodebook = Readonly<Record<string, StagedSection>>;
@@ -39,10 +61,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> => {
 };
 
 /**
- * The records a codebook write replaces whole, by their path in a section:
- * the mapping a type's shape is drawn from, whose attribute, kind and map only
- * mean something together. Merged key by key, one person's attribute and the
- * other's map would make a mapping neither of them wrote.
+ * The records whose parts only mean something together, by their path in a
+ * section, which a merge keeps whole. Merged key by key, one person's parts
+ * and the other's would make a record neither of them wrote: the mapping a
+ * type's shape is drawn from, whose attribute, kind and map go together.
  *
  * An attribute's rules are not among them. Each rule is one the researcher
  * switched on, off or changed, so they are merged rule by rule: a rule a
@@ -53,14 +75,109 @@ const isRecord = (value: unknown): value is Record<string, unknown> => {
 const WHOLE_VALUES: readonly (readonly string[])[] = [['shape', 'dynamic']];
 
 /**
- * The records whose entries are each a change of their own: an attribute's
- * rules. Removing one of these whole (an attribute whose last rule was
- * switched off is written without `validation`) removes the entries it held,
- * not the record: a rule a collaborator added meanwhile is one the researcher
- * never switched off, and stays.
+ * The records some of whose parts are written for another part of the same
+ * record, by their path in a section, with the part they are written for:
+ *
+ * - an attribute's control settings, whose dates are written at a date
+ *   picker's resolution (`type`, which is the full date when absent; no other
+ *   control has one). Settings written for another control altogether are
+ *   not merged at all (`CONTROL_SHAPES`);
+ * - a text pattern rule, whose hint and error message describe its regular
+ *   expression.
+ *
+ * Their other parts are independent of one another (a Visual Analog Scale's
+ * two labels, each label's languages), so they are merged key by key, and a
+ * collaborator's change to a part that the researcher did not change stays.
+ * Where the two sides hold different values of the part that the others are
+ * written for, the parts of one side do not fit the other's, and the edit's
+ * record is kept whole.
+ */
+const WRITTEN_FOR: readonly Readonly<{
+  path: readonly string[];
+  part: (record: Readonly<Record<string, unknown>>) => unknown;
+}>[] = [
+  {
+    path: ['variables', '*', 'parameters'],
+    part: (parameters) => parameters.type ?? 'full',
+  },
+  {
+    path: ['variables', '*', 'validation', 'pattern'],
+    part: (rule) => rule.regex,
+  },
+];
+
+/**
+ * An attribute's values that are written for its input control, by key, with
+ * what gives each its shape: the control's settings (a date picker's dates
+ * are not a relative date picker's days), and its options, which are a
+ * boolean's two answers for a Boolean Choice, nothing at all for a Toggle,
+ * and the same list for every control of a categorical or ordinal attribute.
+ *
+ * Where the controls of the two sides give one of these values a different
+ * shape, one side's value does not fit the other's control, so it is not
+ * merged: the side whose control the merged attribute has gives it whole, or
+ * its absence (`controlShapedKeys`).
+ */
+const CONTROL_SHAPES: Readonly<
+  Record<string, (type: unknown, component: unknown) => unknown>
+> = {
+  parameters: parameterShapeFor,
+  options: optionsShapeFor,
+};
+
+/** The path of an attribute in a section. */
+const ATTRIBUTE: readonly (readonly string[])[] = [['variables', '*']];
+
+/**
+ * Of an attribute at `path`, the values that the edit's control and the
+ * protocol's control give different shapes (`CONTROL_SHAPES`), and the side
+ * that gives them: the side whose control the merged attribute has. That is
+ * the edit, where the researcher changed the control, and otherwise the
+ * protocol, whose control stands (unchanged by the edit, or written over the
+ * editor's default: `standing`). Null where the two controls give every value
+ * the same shape.
+ */
+const controlShapedKeys = (
+  path: readonly string[],
+  from: Readonly<Record<string, unknown>>,
+  edited: Readonly<Record<string, unknown>>,
+  current: Readonly<Record<string, unknown>>,
+  standing: readonly SectionPath[],
+): Readonly<{
+  keys: ReadonlySet<string>;
+  side: Readonly<Record<string, unknown>>;
+}> | null => {
+  if (!matchesAny(ATTRIBUTE, path)) return null;
+  const keys = Object.entries(CONTROL_SHAPES)
+    .filter(
+      ([, shapeFor]) =>
+        !isEqual(
+          shapeFor(edited.type, edited.component),
+          shapeFor(current.type, current.component),
+        ),
+    )
+    .map(([key]) => key);
+  if (keys.length === 0) return null;
+  const editChoseControl =
+    !matchesAny(standing, [...path, 'component']) &&
+    !isEqual(from.component, edited.component);
+  return { keys: new Set(keys), side: editChoseControl ? edited : current };
+};
+
+/**
+ * The records whose entries are each a change of their own, which the editor
+ * writes without the record once their last entry is cleared: an attribute's
+ * rules (an attribute whose last rule was switched off is written without
+ * `validation`) and its control's settings (a date picker whose only date was
+ * cleared is written without `parameters`). Removing one of these whole
+ * removes the entries it held, not the record: a rule or a setting that a
+ * collaborator added meanwhile is one the researcher never cleared, and
+ * stays. What stays of the settings is merged as `WRITTEN_FOR` says, so
+ * dates written at another resolution than the researcher's do not.
  */
 const ENTRY_BY_ENTRY: readonly (readonly string[])[] = [
   ['variables', '*', 'validation'],
+  ['variables', '*', 'parameters'],
 ];
 
 const matchesAny = (
@@ -74,19 +191,41 @@ const matchesAny = (
   );
 
 /**
+ * Whether `edited` and `current`, at `path`, are a record of `WRITTEN_FOR`
+ * with different values of the part that the others are written for.
+ */
+const writtenForDifferentParts = (
+  path: readonly string[],
+  edited: Readonly<Record<string, unknown>>,
+  current: Readonly<Record<string, unknown>>,
+): boolean =>
+  WRITTEN_FOR.some(
+    ({ path: pattern, part }) =>
+      matchesAny([pattern], path) && !isEqual(part(edited), part(current)),
+  );
+
+/**
  * `edited`'s changes from `base`, laid over `current`.
  *
  * A three-way merge over plain records, key by key: a key the edit did not
  * change takes whatever `current` holds for it (including its absence), a key
- * the edit removed is removed (of an attribute's rules, only the rules it
- * held: `ENTRY_BY_ENTRY`), and a key the edit changed takes the edit's
+ * the edit removed is removed (of an attribute's rules and of its control's
+ * settings, only the entries it held: `ENTRY_BY_ENTRY`), and a key the edit changed takes the edit's
  * value — merged again where all three are records, so an attribute whose
  * name the researcher changed keeps the options a collaborator gave it. A key
  * a collaborator removed after the edit was made stays removed, edited or not:
  * an attribute or type somebody deleted is not brought back by a change made
- * to it. Anything that is not a record (a list, a string, a number), and the
- * values a write replaces whole (`WHOLE_VALUES`), is a value of its own, and
- * the edit's wins where both sides changed it.
+ * to it. Anything that is not a record (a list, a string, a number), the
+ * records whose parts only mean something together (`WHOLE_VALUES`), and a
+ * record whose parts are written for a part that the two sides hold
+ * differently (`WRITTEN_FOR`), is a value of its own, and the edit's wins
+ * where both sides changed it. An attribute's values that are written for
+ * controls of different shapes on the two sides come whole from the side
+ * whose control the attribute keeps (`CONTROL_SHAPES`).
+ *
+ * At each of `standing`, `current`'s value stands, or its absence: the values
+ * that a collaborator's value stands at, in place of one that the editor
+ * wrote on its own initiative (`standingIn`).
  *
  * This is the rule every codebook write from a stage editor was written to:
  * each lays its change over the section "as the host holds it at the moment
@@ -98,12 +237,14 @@ export function mergeEdit(
   edited: unknown,
   current: unknown,
   path: readonly string[] = [],
+  standing: readonly SectionPath[] = [],
 ): unknown {
   if (isEqual(base, edited)) return current;
   if (
     matchesAny(WHOLE_VALUES, path) ||
     !isRecord(edited) ||
-    !isRecord(current)
+    !isRecord(current) ||
+    writtenForDifferentParts(path, edited, current)
   ) {
     return edited;
   }
@@ -114,10 +255,31 @@ export function mergeEdit(
     ...Object.keys(edited),
     ...Object.keys(from),
   ]);
+  const controlShaped = controlShapedKeys(
+    path,
+    from,
+    edited,
+    current,
+    standing,
+  );
   for (const key of keys) {
     const inBase = Object.hasOwn(from, key);
     const inEdited = Object.hasOwn(edited, key);
     const inCurrent = Object.hasOwn(current, key);
+    if (matchesAny(standing, [...path, key])) {
+      // Written by the editor where the section had nothing, or with what it
+      // wrote: what the section has now stands.
+      if (inCurrent) merged[key] = current[key];
+      continue;
+    }
+    if (controlShaped?.keys.has(key)) {
+      // Written for a control that the other side's value does not fit: the
+      // side whose control the attribute keeps gives it, or its absence.
+      if (Object.hasOwn(controlShaped.side, key)) {
+        merged[key] = controlShaped.side[key];
+      }
+      continue;
+    }
     if (!inEdited) {
       // Never there and left alone by the edit: whatever the protocol holds.
       if (!inBase) {
@@ -144,10 +306,13 @@ export function mergeEdit(
       continue;
     }
     merged[key] = inCurrent
-      ? mergeEdit(inBase ? from[key] : undefined, edited[key], current[key], [
-          ...path,
-          key,
-        ])
+      ? mergeEdit(
+          inBase ? from[key] : undefined,
+          edited[key],
+          current[key],
+          [...path, key],
+          standing,
+        )
       : edited[key];
   }
   return merged;
@@ -172,12 +337,30 @@ export function overlaySection(
   return mergeSection(staged, current);
 }
 
+/**
+ * Where `current`'s values stand over the edit's, of `fills`: at each fill
+ * where `current` has a value.
+ */
+const standingIn = (
+  fills: readonly SectionFill[],
+  current: SectionDoc,
+): readonly SectionPath[] =>
+  fills
+    .filter(({ path }) => valueAt(current, path) !== undefined)
+    .map(({ path }) => path);
+
 /** A staged section's edit laid over a section the protocol holds (`mergeEdit`). */
 export function mergeSection(
   staged: StagedSection,
   current: SectionDoc,
 ): SectionDoc {
-  const merged = mergeEdit(staged.base ?? {}, staged.edited, current);
+  const merged = mergeEdit(
+    staged.base ?? {},
+    staged.edited,
+    current,
+    [],
+    standingIn(staged.fills ?? [], current),
+  );
   return isRecord(merged) ? merged : current;
 }
 
@@ -263,6 +446,11 @@ type StagingRefusal = 'gone' | 'readOnly';
  * from, when the caller may bring it into being; without one, a missing
  * section refuses the change as `gone`. `update` may throw, which is the
  * caller's refusal and leaves the stage's edits as they were.
+ *
+ * `fills` are the values that this change writes on the editor's own
+ * initiative, where the section has none (`StagedSection.fills`). They stay
+ * fills through later changes, until a change made by the researcher writes
+ * something else at one of their paths.
  */
 export function stageSectionChange(
   staged: StagedCodebook,
@@ -270,6 +458,7 @@ export function stageSectionChange(
   current: SectionDoc | undefined,
   update: (document: SectionDoc) => SectionDoc,
   missing?: SectionDoc,
+  fills: readonly SectionFill[] = [],
 ): StagedCodebook | 'gone' {
   const entry = staged[id];
   const seen = entry === undefined ? current : overlaySection(entry, current);
@@ -278,8 +467,33 @@ export function stageSectionChange(
   const edited = update(from);
   const { [id]: _replaced, ...rest } = staged;
   if (current !== undefined && isEqual(edited, current)) return rest;
-  return { ...rest, [id]: { base: current ?? null, edited } };
+  const declared = (fill: SectionFill) =>
+    fills.some(({ path }) => isEqual(path, fill.path));
+  const kept = [
+    ...(entry?.fills ?? []).filter(
+      (fill) =>
+        !declared(fill) &&
+        isEqual(valueAt(edited, fill.path), valueAt(from, fill.path)),
+    ),
+    ...fills,
+  ];
+  return {
+    ...rest,
+    [id]: {
+      base: current ?? null,
+      edited,
+      ...(kept.length > 0 && { fills: kept }),
+    },
+  };
 }
+
+/** The value at `path` in `document`, or `undefined` where it has none. */
+const valueAt = (document: unknown, path: SectionPath): unknown =>
+  path.reduce<unknown>(
+    (value, key) =>
+      isRecord(value) && Object.hasOwn(value, key) ? value[key] : undefined,
+    document,
+  );
 
 /**
  * What a stage editor holds of the codebook while it is open.
@@ -313,6 +527,8 @@ export type StagedCodebookStore = Readonly<{
     id: ProtocolSectionId,
     update: (document: SectionDoc) => SectionDoc,
     missing?: SectionDoc,
+    /** The values that the change fills on the editor's own initiative. */
+    fills?: readonly SectionFill[],
   ) => StagingRefusal | undefined;
   /**
    * Puts back what an earlier `read` answered — a cancelled dialog's undo —

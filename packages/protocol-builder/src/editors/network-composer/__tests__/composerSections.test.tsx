@@ -115,6 +115,36 @@ const switchOnNodeForm = async (
   );
 };
 
+/** A date picker's earliest or latest date box, in the validation rows. */
+const dateBox = (key: 'earliestDate' | 'latestDate'): HTMLInputElement => {
+  const box = document.querySelector<HTMLInputElement>(
+    `input[name="validation-value-${key}"]`,
+  );
+  if (box === null) throw new Error(`no ${key} box`);
+  return box;
+};
+
+/** Opens the attribute picker of a comparison rule, and gives its list. */
+const openTargets = async (
+  user: ReturnType<typeof renderStageEditor>['user'],
+  rule: string,
+): Promise<HTMLElement> => {
+  await user.click(
+    screen.getByRole('combobox', { name: new RegExp(`^${rule}`) }),
+  );
+  return screen.findByRole('listbox');
+};
+
+/**
+ * Whether the comparison list offers this attribute as unavailable. A target
+ * that would make the rules impossible to satisfy is listed with its reason,
+ * not left out.
+ */
+const isUnavailable = (listbox: HTMLElement, name: string): boolean =>
+  within(listbox)
+    .getByRole('option', { name: new RegExp(`^${name}`) })
+    .getAttribute('aria-disabled') === 'true';
+
 describe('what a network composer lets the participant build', () => {
   it('saves a stage whose connections and forms are configured, unchanged', async () => {
     const harness = renderStageEditor(
@@ -452,7 +482,7 @@ describe('what a network composer lets the participant build', () => {
           {
             id: testId('composer-edge-2'),
             subject: { entity: 'edge', type: FAMILY_EDGE },
-            label: { en: 'Connection' },
+            label: { 'en-US': 'Connection' },
             form: {
               fields: [
                 {
@@ -530,7 +560,7 @@ describe('what a network composer lets the participant build', () => {
           {
             id: testId('gone-1'),
             subject: { entity: 'edge', type: FORMER_EDGE },
-            label: { en: 'Connection' },
+            label: { 'en-US': 'Connection' },
           },
         ],
       }),
@@ -593,12 +623,12 @@ describe('what a network composer lets the participant build', () => {
           {
             id: testId('knows-entry'),
             subject: { entity: 'edge', type: KNOWS },
-            label: { en: 'Connection' },
+            label: { 'en-US': 'Connection' },
           },
           {
             id: testId('family-entry'),
             subject: { entity: 'edge', type: FAMILY_EDGE },
-            label: { en: 'Connection' },
+            label: { 'en-US': 'Connection' },
           },
         ],
       }),
@@ -1309,10 +1339,7 @@ describe('what a network composer lets the participant build', () => {
     );
 
     await harness.user.click(
-      await dialog.findByRole('switch', { name: 'Validation' }),
-    );
-    await harness.user.click(
-      await dialog.findByRole('switch', { name: 'Required answer' }),
+      await dialog.findByRole('checkbox', { name: 'Required answer' }),
     );
 
     // Still nothing in the stage's codebook: the rules are held on the row
@@ -1655,7 +1682,7 @@ describe('inventing the attribute a connection form records', () => {
         {
           id: testId('composer-edge-1'),
           subject: { entity: 'edge', type },
-          label: { en: 'Connection' },
+          label: { 'en-US': 'Connection' },
           form: {
             fields: [
               {
@@ -1994,14 +2021,18 @@ describe('what a composer field’s control accepts', () => {
     await screen.findByText(`Records the attribute “${DATE_ATTRIBUTE_NAME}”`);
 
     const dialog = await openRow(harness, 'Edit form field');
-    fireEvent.change(dialog.getByLabelText('Latest date'), {
+    // The bounds are drawn as rules, under Validation.
+    await harness.user.click(
+      dialog.getByRole('checkbox', { name: 'Latest date' }),
+    );
+    fireEvent.change(dateBox('latestDate'), {
       target: { value: '2019-01-01' },
     });
     await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
 
-    const latest = dialog
-      .getByLabelText('Latest date')
-      .closest('[data-field-name]') as HTMLElement;
+    const latest = dateBox('latestDate').closest(
+      '[data-validation-rule]',
+    ) as HTMLElement;
     expect(
       await within(latest).findByText(
         'The latest date cannot be earlier than the earliest date.',
@@ -2009,6 +2040,43 @@ describe('what a composer field’s control accepts', () => {
     ).toBeVisible();
     // The row is still on screen holding the draft, rather than committed.
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  /**
+   * A composer field's bounds are the FIELD's settings, like its control: the
+   * latest date set in its validation rows lands in its own `parameters`, and
+   * the codebook attribute's are left as they were.
+   */
+  it('writes a bound from the validation rows into the field’s own settings', async () => {
+    const harness = openWithADate();
+    await screen.findByText(`Records the attribute “${DATE_ATTRIBUTE_NAME}”`);
+
+    const dialog = await openRow(harness, 'Edit form field');
+    expect(
+      dialog.getByRole('checkbox', { name: 'Earliest date' }),
+    ).toBeChecked();
+    await harness.user.click(
+      dialog.getByRole('checkbox', { name: 'Latest date' }),
+    );
+    fireEvent.change(dateBox('latestDate'), {
+      target: { value: '2024-12-31' },
+    });
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
+    const saved = await harness.submit();
+    expect(nodeFormFieldsOf(saved?.stageDocument ?? {})[0]).toMatchObject({
+      parameters: { type: 'full', min: '2020-01-01', max: '2024-12-31' },
+    });
+    expect(
+      Reflect.get(
+        harness.hostCodebook().node?.[PERSON]?.variables?.[DATE_ATTRIBUTE] ??
+          {},
+        'parameters',
+      ),
+    ).toEqual({ type: 'full' });
   });
 
   /**
@@ -2238,10 +2306,7 @@ describe('the rules the composer’s quick-add attribute has to satisfy', () => 
     const harness = renderStageEditor(composerHolding({}));
 
     await harness.user.click(
-      await screen.findByRole('switch', { name: 'Validation' }),
-    );
-    await harness.user.click(
-      await screen.findByRole('switch', { name: 'Required answer' }),
+      await screen.findByRole('checkbox', { name: 'Required answer' }),
     );
 
     // Part of the stage's draft: the editor's codebook carries the rule at
@@ -2340,11 +2405,11 @@ describe('the rules a composer field authors', () => {
     // And a map that carries it does not reach the codebook: the section has
     // no submit to refuse with, so what it must not do is write it.
     await harness.user.click(
-      dialog.getByRole('switch', { name: 'Required answer' }),
+      dialog.getByRole('checkbox', { name: 'Required answer' }),
     );
     await waitFor(() =>
       expect(
-        dialog.getByRole('switch', { name: 'Required answer' }),
+        dialog.getByRole('checkbox', { name: 'Required answer' }),
       ).toBeChecked(),
     );
     expect(harness.hostCodebook().node?.[PERSON]?.variables?.[MET_ON]).toEqual(
@@ -2388,33 +2453,31 @@ describe('the rules a composer field authors', () => {
       await dialog.findByRole('combobox', { name: 'Input control' }),
       'DatePicker',
     );
-    fireEvent.change(dialog.getByLabelText('Earliest date'), {
+    await harness.user.click(
+      dialog.getByRole('checkbox', { name: 'Earliest date' }),
+    );
+    fireEvent.change(dateBox('earliestDate'), {
       target: { value: '2020-01-01' },
     });
-    fireEvent.change(dialog.getByLabelText('Latest date'), {
+    await harness.user.click(
+      dialog.getByRole('checkbox', { name: 'Latest date' }),
+    );
+    fireEvent.change(dateBox('latestDate'), {
       target: { value: '2025-12-31' },
     });
 
     await harness.user.click(
-      await dialog.findByRole('switch', { name: 'Validation' }),
-    );
-    await harness.user.click(
-      await screen.findByRole('switch', {
+      await screen.findByRole('checkbox', {
         name: 'Same as another attribute',
       }),
     );
 
-    const targets = screen.getByRole('combobox', {
-      name: 'Same as another attribute',
-    });
-    await waitFor(() =>
-      expect(
-        within(targets).queryByRole('option', { name: 'bornOn' }),
-      ).not.toBeInTheDocument(),
+    const targets = await openTargets(
+      harness.user,
+      'Same as another attribute',
     );
-    expect(
-      within(targets).getByRole('option', { name: 'movedOn' }),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(isUnavailable(targets, 'bornOn')).toBe(true));
+    expect(isUnavailable(targets, 'movedOn')).toBe(false);
   });
 
   /**
@@ -2463,30 +2526,22 @@ describe('the rules a composer field authors', () => {
       });
     }
 
-    const dialog = await openRow(harness, 'Edit form field');
+    await openRow(harness, 'Edit form field');
     await harness.user.click(
-      await dialog.findByRole('switch', { name: 'Validation' }),
-    );
-    await harness.user.click(
-      await screen.findByRole('switch', {
+      await screen.findByRole('checkbox', {
         name: 'Same as another attribute',
       }),
     );
 
-    const targets = screen.getByRole('combobox', {
-      name: 'Same as another attribute',
-    });
+    const targets = await openTargets(
+      harness.user,
+      'Same as another attribute',
+    );
     // The one the sibling row narrows is gone; the one nothing narrows is
     // still there, so what is being read is the form rather than an empty
     // answer.
-    await waitFor(() =>
-      expect(
-        within(targets).queryByRole('option', { name: 'bornOn' }),
-      ).not.toBeInTheDocument(),
-    );
-    expect(
-      within(targets).getByRole('option', { name: 'movedOn' }),
-    ).toBeInTheDocument();
+    await waitFor(() => expect(isUnavailable(targets, 'bornOn')).toBe(true));
+    expect(isUnavailable(targets, 'movedOn')).toBe(false);
   });
 
   /**
@@ -2545,29 +2600,21 @@ describe('the rules a composer field authors', () => {
       ...YEAR_PICKER('2020', '2025'),
     });
 
-    const dialog = await openRow(harness, 'Edit form field');
+    await openRow(harness, 'Edit form field');
     await harness.user.click(
-      await dialog.findByRole('switch', { name: 'Validation' }),
-    );
-    await harness.user.click(
-      await screen.findByRole('switch', {
+      await screen.findByRole('checkbox', {
         name: 'Same as another attribute',
       }),
     );
 
-    const targets = await screen.findByRole('combobox', {
-      name: 'Same as another attribute',
-    });
-    await waitFor(() =>
-      expect(
-        within(targets).queryByRole('option', { name: 'bornOn' }),
-      ).not.toBeInTheDocument(),
+    const targets = await openTargets(
+      harness.user,
+      'Same as another attribute',
     );
+    await waitFor(() => expect(isUnavailable(targets, 'bornOn')).toBe(true));
     // The one the codebook can hold is still there, so what is being read is
     // the record rather than an empty answer.
-    expect(
-      within(targets).getByRole('option', { name: 'movedOn' }),
-    ).toBeInTheDocument();
+    expect(isUnavailable(targets, 'movedOn')).toBe(false);
   });
 
   /**
@@ -2608,22 +2655,18 @@ describe('the rules a composer field authors', () => {
 
     const dialog = await openRow(harness, 'Edit form field');
     await harness.user.click(
-      await dialog.findByRole('switch', { name: 'Validation' }),
-    );
-    await harness.user.click(
-      await screen.findByRole('switch', {
+      await screen.findByRole('checkbox', {
         name: 'Same as another attribute',
       }),
     );
-    const targets = await screen.findByRole('combobox', {
-      name: 'Same as another attribute',
-    });
-    await waitFor(() =>
-      expect(
-        within(targets).getByRole('option', { name: 'bornOn' }),
-      ).toBeInTheDocument(),
+    const targets = await openTargets(
+      harness.user,
+      'Same as another attribute',
     );
-    await harness.user.selectOptions(targets, BORN_ON);
+    await waitFor(() => expect(isUnavailable(targets, 'bornOn')).toBe(false));
+    await harness.user.click(
+      within(targets).getByRole('option', { name: /^bornOn/ }),
+    );
 
     // Saved with the field: a dialog's codebook changes stay with the stage
     // when it is saved (and would be taken back if it were cancelled).
@@ -2715,11 +2758,11 @@ describe('the rules a composer field authors', () => {
     ).toBeInTheDocument();
     // And a map that carries it does not reach the codebook.
     await harness.user.click(
-      dialog.getByRole('switch', { name: 'Required answer' }),
+      dialog.getByRole('checkbox', { name: 'Required answer' }),
     );
     await waitFor(() =>
       expect(
-        dialog.getByRole('switch', { name: 'Required answer' }),
+        dialog.getByRole('checkbox', { name: 'Required answer' }),
       ).toBeChecked(),
     );
     expect(harness.hostCodebook().node?.[PERSON]?.variables?.[IS_KIN]).toEqual(
@@ -2779,30 +2822,22 @@ describe('the rules a composer field authors', () => {
       },
     ]);
 
-    const dialog = await openRow(harness, 'Edit form field');
+    await openRow(harness, 'Edit form field');
     await chooseAttributeById(harness.user, picker('Attribute'), IS_CLOSE);
     await harness.user.click(
-      await dialog.findByRole('switch', { name: 'Validation' }),
-    );
-    await harness.user.click(
-      await screen.findByRole('switch', {
+      await screen.findByRole('checkbox', {
         name: 'Different from another attribute',
       }),
     );
 
-    const targets = screen.getByRole('combobox', {
-      name: 'Different from another attribute',
-    });
-    await waitFor(() =>
-      expect(
-        within(targets).getByRole('option', { name: 'isKin' }),
-      ).toBeInTheDocument(),
+    const targets = await openTargets(
+      harness.user,
+      'Different from another attribute',
     );
+    await waitFor(() => expect(isUnavailable(targets, 'isKin')).toBe(false));
     // The one this form still renders is refused, so what changed is which
     // attributes count as this form's rather than the reading itself.
-    expect(
-      within(targets).queryByRole('option', { name: 'isPinned' }),
-    ).not.toBeInTheDocument();
+    expect(isUnavailable(targets, 'isPinned')).toBe(true);
   });
 
   /**
@@ -2857,29 +2892,21 @@ describe('the rules a composer field authors', () => {
       },
     ]);
 
-    const dialog = await openRow(harness, 'Edit form field');
+    await openRow(harness, 'Edit form field');
     await harness.user.click(
-      await dialog.findByRole('switch', { name: 'Validation' }),
-    );
-    await harness.user.click(
-      await screen.findByRole('switch', {
+      await screen.findByRole('checkbox', {
         name: 'Different from another attribute',
       }),
     );
 
-    const targets = screen.getByRole('combobox', {
-      name: 'Different from another attribute',
-    });
-    await waitFor(() =>
-      expect(
-        within(targets).getByRole('option', { name: 'isClose' }),
-      ).toBeInTheDocument(),
+    const targets = await openTargets(
+      harness.user,
+      'Different from another attribute',
     );
+    await waitFor(() => expect(isUnavailable(targets, 'isClose')).toBe(false));
     // The one THIS form pins is still refused, so what changed is the reach of
     // the reading rather than the reading itself.
-    expect(
-      within(targets).queryByRole('option', { name: 'isPinned' }),
-    ).not.toBeInTheDocument();
+    expect(isUnavailable(targets, 'isPinned')).toBe(true);
   });
 });
 
@@ -2917,6 +2944,55 @@ describe('the groups a network composer divides its decisions into', () => {
       'Group hulls',
       'Editable attributes',
     ]);
+  });
+
+  /**
+   * The field dialog of the composer's form has a Validation section of its
+   * own, and the page under the dialog stays in the accessibility tree while
+   * it is open (a field's error message is a live region, which a modal
+   * dialog leaves exposed with the elements around it). Two regions that are
+   * both named "Validation" cannot be told apart in a screen reader's list of
+   * landmarks, so the quick add's section is named after its setting.
+   */
+  it('names the quick add’s Validation section apart from the field dialog’s', async () => {
+    const harness = renderStageEditor(
+      composerHolding({
+        nodeForm: {
+          fields: [
+            {
+              id: testId('field-1'),
+              variable: AGE,
+              component: 'Number',
+              label: { 'en-US': 'How old are they?' },
+            },
+          ],
+        },
+      }),
+    );
+
+    const quickAdd = within(
+      await screen.findByRole('region', { name: 'Quick add attribute' }),
+    );
+    const quickAddRules = await quickAdd.findByRole('region', {
+      name: 'Quick add attribute validation',
+    });
+    // The heading on screen is unchanged.
+    expect(
+      within(quickAddRules).getByRole('heading', { name: 'Validation' }),
+    ).toBeVisible();
+
+    const dialog = await openRow(harness, 'Edit form field');
+    const dialogRules = await dialog.findByRole('region', {
+      name: 'Validation',
+    });
+    // With the dialog open, the quick add's section is still in the tree, and
+    // each name belongs to one region only.
+    expect(screen.getAllByRole('region', { name: 'Validation' })).toEqual([
+      dialogRules,
+    ]);
+    expect(
+      screen.getAllByRole('region', { name: 'Quick add attribute validation' }),
+    ).toEqual([quickAddRules]);
   });
 
   it('gives each group Architect’s own sentence', async () => {

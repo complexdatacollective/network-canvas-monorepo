@@ -8,6 +8,10 @@ import {
   rewriteDynamicValueReferences,
 } from '../schemas/9/dynamic-values.ts';
 import {
+  FUNCTION_DEFINITIONS,
+  FUNCTION_KINDS,
+} from '../schemas/9/functions.ts';
+import {
   createProtocolObjectId,
   isProtocolObjectId,
   type ProtocolObjectId,
@@ -15,7 +19,9 @@ import {
 import { stageSchema } from '../schemas/9/stages/index.ts';
 import { collectLocalizedStringsFromSchema } from './collectLocalizedStrings.ts';
 import {
+  formPathOfField,
   renameKeys,
+  rewriteFieldBlockReferences,
   rewriteStageReferences,
   setObjectIdAt,
   unshareObjects,
@@ -27,7 +33,7 @@ export type FreshenedProtocolFragment<T> = {
   fragment: T;
   /**
    * Each id that was replaced, mapped to the id that replaced its first
-   * occurrence in the fragment. Condition keys are included.
+   * occurrence in the fragment. Condition and function keys are included.
    */
   idMap: Map<string, ProtocolObjectId>;
 };
@@ -50,6 +56,19 @@ const startsWith = (
   prefix: readonly (string | number)[],
 ) => prefix.every((step, index) => path[index] === step);
 
+/** The name of the function that `name` names, once renamed by `renames`. */
+const renamedFunctionName = (
+  name: string,
+  renames: ReadonlyMap<string, string> | undefined,
+): string | undefined => {
+  const parsed = parseDynamicValueName(name);
+  if (parsed?.kind !== 'function') return undefined;
+  const renamed = renames?.get(parsed.id);
+  return renamed === undefined
+    ? undefined
+    : dynamicValueNameFor({ ...parsed, id: renamed });
+};
+
 /**
  * A copy of `fragment` (a stage, an array of stages, or any part of a
  * protocol described by `schema`) that can be added to a protocol whose
@@ -59,11 +78,19 @@ const startsWith = (
  * new random id. Stage references inside the fragment that named a replaced
  * stage name its replacement.
  *
- * The conditions of each stage and node type label in the fragment are
- * treated alike, by their keys, and so are the options of its categorical
- * and ordinal variables, by their ids. Text in the fragment that names a
- * replaced condition (`condition_<id>`) or gives a version for a replaced
- * option of an attribute names its replacement. `fragment` is not changed.
+ * The conditions and functions of each stage in the fragment are treated
+ * alike, by their keys, and so are the options of its categorical and
+ * ordinal variables, by their ids. Text in the fragment that names a
+ * replaced condition (`condition_<id>`) or function (`function_<id>`), or
+ * gives a version for a replaced option of an attribute, names its
+ * replacement; so does a rule that compares a replaced function, a function
+ * that reads a replaced function's result, and a form's text that places a
+ * replaced field. `fragment` is not changed.
+ *
+ * The conditions and functions of a codebook entity type are unique only
+ * within it, and are named only by its own text: they keep their keys, and
+ * so does its text. Every node type's own Label made from the default Label
+ * has the same ones (`customNodeLabelFromDefault`).
  */
 export const freshenProtocolFragmentIds = <T>(
   fragment: T,
@@ -76,6 +103,11 @@ export const freshenProtocolFragmentIds = <T>(
   // By `optionKey`: two variables' options may share an id.
   const optionRenames = new Map<string, string>();
   const stagePaths: (string | number)[][] = [];
+  // By form: a form's text names only its own fields.
+  const fieldRenames = new Map<
+    string,
+    { formPath: readonly (string | number)[]; renames: Map<string, string> }
+  >();
   const copy = structuredClone(fragment);
   unshareObjects(copy);
 
@@ -100,6 +132,13 @@ export const freshenProtocolFragmentIds = <T>(
     setObjectIdAt(copy, path.slice(0, -1), fresh);
     if (id !== undefined && firstOccurrence) idMap.set(id, fresh);
     if (id !== undefined && firstStageOccurrence) stageRenames.set(id, fresh);
+    if (objectKind === 'formField' && id !== undefined) {
+      const formPath = formPathOfField(path);
+      const key = JSON.stringify(formPath);
+      const form = fieldRenames.get(key) ?? { formPath, renames: new Map() };
+      if (!form.renames.has(id)) form.renames.set(id, fresh);
+      fieldRenames.set(key, form);
+    }
     // An option's id is at `[…, 'variables', <variable id>, 'options', <index>, 'id']`.
     const variableId = objectKind === 'option' ? path.at(-4) : undefined;
     if (id !== undefined && typeof variableId === 'string') {
@@ -109,20 +148,17 @@ export const freshenProtocolFragmentIds = <T>(
   }
 
   rewriteStageReferences(schema, copy, (id) => stageRenames.get(id));
+  for (const { formPath, renames } of fieldRenames.values()) {
+    rewriteFieldBlockReferences(copy, formPath, renames);
+  }
 
-  // The texts that may name conditions and options, and the objects that
-  // declare conditions: each stage, and each node type's label.
+  // The texts that may name conditions and options. Each stage declares the
+  // conditions that its text names.
   const texts = collectLocalizedStringsFromSchema(schema, copy).filter(
     (hit) => hit.dynamicValues !== undefined,
   );
-  const owners = [
-    ...stagePaths,
-    ...texts.flatMap((hit) =>
-      hit.dynamicValues === 'nodeLabel' ? [hit.path.slice(0, -1)] : [],
-    ),
-  ];
-  // A condition's key is unique only among the conditions of its stage or
-  // node type label, not across the protocol: two stages may each declare a
+  // A condition's key is unique only among the conditions of its stage, not
+  // across the protocol: two stages may each declare a
   // condition with one key, and text names only the conditions declared
   // beside it. So each owner's renames are kept apart, and each text is
   // rewritten by the renames of the owner that declares its conditions. A
@@ -130,11 +166,12 @@ export const freshenProtocolFragmentIds = <T>(
   // destination or by an earlier object or condition in the fragment, so
   // that `idMap` names each replaced key once.
   const conditionRenames = new Map<string, Map<string, string>>();
-  for (const owner of owners) {
-    const conditions = valueAt(copy, [...owner, 'conditions']);
-    if (!isRecord(conditions)) continue;
+  // Functions are keyed like conditions, and kept apart by owner for the
+  // same reason.
+  const functionRenames = new Map<string, Map<string, string>>();
+  const renameOwnKeys = (record: Record<string, unknown>) => {
     const renames = new Map<string, string>();
-    for (const key of Object.keys(conditions)) {
+    for (const key of Object.keys(record)) {
       if (isProtocolObjectId(key) && !taken.has(key)) {
         taken.add(key);
         continue;
@@ -144,13 +181,63 @@ export const freshenProtocolFragmentIds = <T>(
       renames.set(key, fresh);
       if (!idMap.has(key)) idMap.set(key, fresh);
     }
-    renameKeys(conditions, renames);
-    conditionRenames.set(JSON.stringify(owner), renames);
+    renameKeys(record, renames);
+    return renames;
+  };
+  for (const owner of stagePaths) {
+    const conditions = valueAt(copy, [...owner, 'conditions']);
+    if (isRecord(conditions)) {
+      conditionRenames.set(JSON.stringify(owner), renameOwnKeys(conditions));
+    }
+    const functions = valueAt(copy, [...owner, 'functions']);
+    if (isRecord(functions)) {
+      functionRenames.set(JSON.stringify(owner), renameOwnKeys(functions));
+    }
+  }
+
+  // A rule names a function of its owner, and a function the result of
+  // another.
+  for (const owner of stagePaths) {
+    const renames = functionRenames.get(JSON.stringify(owner));
+    if (renames === undefined || renames.size === 0) continue;
+    const conditions = valueAt(copy, [...owner, 'conditions']);
+    for (const condition of isRecord(conditions)
+      ? Object.values(conditions)
+      : []) {
+      if (!isRecord(condition) || !Array.isArray(condition.rules)) continue;
+      for (const rule of condition.rules) {
+        if (
+          !isRecord(rule) ||
+          rule.type !== 'function' ||
+          !isRecord(rule.options) ||
+          typeof rule.options.function !== 'string'
+        ) {
+          continue;
+        }
+        rule.options.function =
+          renames.get(rule.options.function) ?? rule.options.function;
+      }
+    }
+    const functions = valueAt(copy, [...owner, 'functions']);
+    for (const use of isRecord(functions) ? Object.values(functions) : []) {
+      if (!isRecord(use) || typeof use.function !== 'string') continue;
+      const kind = FUNCTION_KINDS.find((each) => each === use.function);
+      if (kind === undefined) continue;
+      // Every parameter stored as `{ value }` may name another use.
+      for (const { key } of FUNCTION_DEFINITIONS[kind].parameters) {
+        const parameter = use[key];
+        if (!isRecord(parameter) || typeof parameter.value !== 'string') {
+          continue;
+        }
+        parameter.value =
+          renamedFunctionName(parameter.value, renames) ?? parameter.value;
+      }
+    }
   }
 
   for (const hit of texts) {
     // The innermost owner holding the text declares the conditions it names.
-    const owner = owners
+    const owner = stagePaths
       .filter((path) => startsWith(hit.path, path))
       .reduce<(string | number)[] | undefined>(
         (innermost, path) =>
@@ -163,6 +250,10 @@ export const freshenProtocolFragmentIds = <T>(
       owner === undefined
         ? undefined
         : conditionRenames.get(JSON.stringify(owner));
+    const ownFunctionRenames =
+      owner === undefined
+        ? undefined
+        : functionRenames.get(JSON.stringify(owner));
     const translations = valueAt(copy, hit.path);
     if (!isRecord(translations)) continue;
     for (const [locale, message] of Object.entries(translations)) {
@@ -170,6 +261,9 @@ export const freshenProtocolFragmentIds = <T>(
       translations[locale] = rewriteDynamicValueReferences(message, {
         name: (name) => {
           const parsed = parseDynamicValueName(name);
+          if (parsed?.kind === 'function') {
+            return renamedFunctionName(name, ownFunctionRenames);
+          }
           if (parsed?.kind !== 'condition') return undefined;
           const renamed = renames?.get(parsed.conditionId);
           return renamed === undefined

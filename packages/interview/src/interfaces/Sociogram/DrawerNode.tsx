@@ -5,6 +5,7 @@ import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
 import { ConnectedMotionNode } from '../../components/ConnectedNode';
 import type { DragSourceProp } from '../../components/dragAndDropProps';
+import { NAMELESS_NODE } from '../Anonymisation/nodeLabel';
 import { useNodeLabel } from '../Anonymisation/useNodeLabel';
 
 type DrawerNodeProps = {
@@ -34,7 +35,8 @@ function DraggableDrawerNode({
 
   const { dragProps } = useDragSource({
     payload: () => ({ type: dragSource.type, items: [node] }),
-    announcedName: label,
+    // A person whose label is blank is named in plain words.
+    announcedName: label || NAMELESS_NODE,
   });
 
   return (

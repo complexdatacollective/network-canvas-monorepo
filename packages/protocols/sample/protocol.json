@@ -168,7 +168,8 @@
         "color": "node-color-seq-1",
         "shape": {
           "default": "circle"
-        }
+        },
+        "label": "default"
       },
       "14a93cae-06c6-4d40-9c19-66c9ac434d34": {
         "name": "Clinic",
@@ -200,7 +201,8 @@
         "color": "node-color-seq-2",
         "shape": {
           "default": "circle"
-        }
+        },
+        "label": "default"
       },
       "a634a5e3-cce6-46a3-ae18-4c0cf5dbbb32": {
         "name": "University",
@@ -267,12 +269,25 @@
                 "negative": false
               }
             ]
+          },
+          "1fa1d09b-2964-5ca5-8bf5-06361de28469": {
+            "name": "country",
+            "type": "text"
+          },
+          "aea43d4f-4170-50ab-99d5-45fb454cf678": {
+            "name": "name",
+            "type": "text"
+          },
+          "6ac7fbc7-e0e9-5873-910d-dfe9917177d5": {
+            "name": "website",
+            "type": "text"
           }
         },
         "color": "node-color-seq-5",
         "shape": {
           "default": "circle"
-        }
+        },
+        "label": "default"
       },
       "83c596f7-2244-425c-b2ed-4186dbf4c815": {
         "name": "Classmate",
@@ -280,6 +295,25 @@
         "color": "node-color-seq-7",
         "shape": {
           "default": "circle"
+        },
+        "label": "default",
+        "variables": {
+          "aaea6771-82a2-5fb9-87be-ead0fc85998a": {
+            "name": "name",
+            "type": "text"
+          },
+          "8d222a50-e5aa-55f1-8826-215a75f5c1f0": {
+            "name": "first_name",
+            "type": "text"
+          },
+          "5a9169fc-a227-5e88-9cf7-2eaa7b5c69b7": {
+            "name": "last_name",
+            "type": "text"
+          },
+          "f2d1248f-89b4-500d-9628-955812bb5ba5": {
+            "name": "first_language",
+            "type": "text"
+          }
         }
       }
     },
@@ -645,15 +679,10 @@
         "en": "Consent Form"
       },
       "type": "EgoForm",
-      "introductionPanel": {
-        "title": {
-          "en": "Sample Consent Form"
-        },
-        "text": {
-          "en": "**STUDY TITLE:** A Sample Network Canvas Study\n\n**RESEARCHER DETAILS:** Joshua Melville, Northwestern University\n\n**PURPOSE OF STUDY:** Demonstration\n\nBy answering **yes** below, you confirm the following:\n\n\n1. I have read the information sheet, have asked questions and received satisfactory answers\n1. I understand that this project has been reviewed by, and received ethics clearance through, &lt;IRB OR ETHICS BOARD HERE&gt;\n1. I understand that my participation is voluntary and that I am free to withdraw myself or my data at any time, without giving any reason, and without any adverse consequences\n1. I understand who will have access to personal data provided\n1. I understand how personal data will be stored and what will happen to the data at the end of the project\n1. I understand that the research will be written up and published in the public domain.\n1. I understand how to raise concerns or make a complaint\n\n"
-        }
-      },
       "form": {
+        "content": {
+          "en": "# Sample Consent Form\n\n**STUDY TITLE:** A Sample Network Canvas Study\n\n**RESEARCHER DETAILS:** Joshua Melville, Northwestern University\n\n**PURPOSE OF STUDY:** Demonstration\n\nBy answering **yes** below, you confirm the following:\n\n\n1. I have read the information sheet, have asked questions and received satisfactory answers\n1. I understand that this project has been reviewed by, and received ethics clearance through, &lt;IRB OR ETHICS BOARD HERE&gt;\n1. I understand that my participation is voluntary and that I am free to withdraw myself or my data at any time, without giving any reason, and without any adverse consequences\n1. I understand who will have access to personal data provided\n1. I understand how personal data will be stored and what will happen to the data at the end of the project\n1. I understand that the research will be written up and published in the public domain.\n1. I understand how to raise concerns or make a complaint\n\n![](field:ac012bec-9c52-59de-a63c-7fa4f96071df)"
+        },
         "fields": [
           {
             "id": "ac012bec-9c52-59de-a63c-7fa4f96071df",
@@ -691,15 +720,10 @@
           "stageId": "d3e0747e-bcf7-563e-a7fc-5dbf4f67b959"
         }
       },
-      "introductionPanel": {
-        "title": {
-          "en": "Conventional Ego Data Collection Example"
-        },
-        "text": {
-          "en": "This screen shows an example of a more conventional participant-level data collection form. Note the collection of many different types of data, and the use of touch optimized input controls alongside more familiar text entry.\n\nInterviewer is not intended to replace dedicated participant-level survey tools. However, it can be used to collect basic ego data, and is especially useful if you need to collect information that can link your participant to survey data collected through a different platform.\n"
-        }
-      },
       "form": {
+        "content": {
+          "en": "# Conventional Ego Data Collection Example\n\nThis screen shows an example of a more conventional participant-level data collection form. Note the collection of many different types of data, and the use of touch optimized input controls alongside more familiar text entry.\n\nInterviewer is not intended to replace dedicated participant-level survey tools. However, it can be used to collect basic ego data, and is especially useful if you need to collect information that can link your participant to survey data collected through a different platform.\n\n![](field:36c00fb6-9255-5a80-9125-1d04dad32060)\n\n![](field:04514cfb-be8a-54a4-b307-814e41c7beac)\n\n![](field:fa0224f3-b245-5604-a7fe-739ea1b4ff82)\n\n![](field:51e436bd-9850-5e2b-a024-d7bafdc1ec43)\n\n![](field:de09e022-2c1d-57a5-bba5-42985bba073c)\n\n![](field:5afaf01d-98ab-52f2-95ec-e10121109038)\n\n![](field:4e2e4b34-5eef-589d-9510-d5d955ce64d5)\n\n![](field:40bcd272-5772-5933-9880-3f71eb84bfa0)\n\n![](field:02e8e4dd-6ae5-51ee-8757-9415af34b92a)"
+        },
         "fields": [
           {
             "id": "36c00fb6-9255-5a80-9125-1d04dad32060",
@@ -863,6 +887,9 @@
         "title": {
           "en": "Add a Clinic or Health Care Provider"
         },
+        "content": {
+          "en": "![](field:4934f76b-45c3-543c-9120-d09fa75fd176)\n\n![](field:7bc291c8-a9a4-5b81-9054-ee5ccdda7f66)\n\n![](field:8e6bea75-1646-5352-a0db-3b8d5ead71d9)"
+        },
         "fields": [
           {
             "id": "4934f76b-45c3-543c-9120-d09fa75fd176",
@@ -921,6 +948,24 @@
         "type": "83c596f7-2244-425c-b2ed-4186dbf4c815"
       },
       "dataSource": "86b7feeb-b71a-4c15-8eb4-25a75491d512",
+      "columnMapping": [
+        {
+          "column": "name",
+          "variable": "aaea6771-82a2-5fb9-87be-ead0fc85998a"
+        },
+        {
+          "column": "first_name",
+          "variable": "8d222a50-e5aa-55f1-8826-215a75f5c1f0"
+        },
+        {
+          "column": "last_name",
+          "variable": "5a9169fc-a227-5e88-9cf7-2eaa7b5c69b7"
+        },
+        {
+          "column": "first_language",
+          "variable": "f2d1248f-89b4-500d-9628-955812bb5ba5"
+        }
+      ],
       "cardOptions": {
         "additionalProperties": [
           {
@@ -928,14 +973,14 @@
             "label": {
               "en": "First Name"
             },
-            "variable": "first_name"
+            "variable": "8d222a50-e5aa-55f1-8826-215a75f5c1f0"
           },
           {
             "id": "60581a85-cdd4-5203-9d50-81860afb4d90",
             "label": {
               "en": "Last Name"
             },
-            "variable": "last_name"
+            "variable": "5a9169fc-a227-5e88-9cf7-2eaa7b5c69b7"
           }
         ]
       },
@@ -943,7 +988,7 @@
         "sortOrder": [
           {
             "id": "65e954d7-2693-54e3-aadf-efcae2e6c9b6",
-            "property": "first_name",
+            "property": "8d222a50-e5aa-55f1-8826-215a75f5c1f0",
             "direction": "asc"
           }
         ],
@@ -953,14 +998,14 @@
             "label": {
               "en": "First Name"
             },
-            "variable": "first_name"
+            "variable": "8d222a50-e5aa-55f1-8826-215a75f5c1f0"
           },
           {
             "id": "e99edd13-00ba-5d8c-9432-86af315e7b73",
             "label": {
               "en": "Last Name"
             },
-            "variable": "last_name"
+            "variable": "5a9169fc-a227-5e88-9cf7-2eaa7b5c69b7"
           }
         ]
       },
@@ -984,6 +1029,20 @@
         "type": "a634a5e3-cce6-46a3-ae18-4c0cf5dbbb32"
       },
       "dataSource": "d94b5dae-4ed5-42bf-9d1c-b6585fbe078d",
+      "columnMapping": [
+        {
+          "column": "country",
+          "variable": "1fa1d09b-2964-5ca5-8bf5-06361de28469"
+        },
+        {
+          "column": "name",
+          "variable": "aea43d4f-4170-50ab-99d5-45fb454cf678"
+        },
+        {
+          "column": "website",
+          "variable": "6ac7fbc7-e0e9-5873-910d-dfe9917177d5"
+        }
+      ],
       "cardOptions": {
         "additionalProperties": [
           {
@@ -991,20 +1050,24 @@
             "label": {
               "en": "Website"
             },
-            "variable": "website"
+            "variable": "6ac7fbc7-e0e9-5873-910d-dfe9917177d5"
           },
           {
             "id": "715c93a4-8a40-5c3f-b752-4421f0a8ae16",
             "label": {
               "en": "Country Code"
             },
-            "variable": "country"
+            "variable": "1fa1d09b-2964-5ca5-8bf5-06361de28469"
           }
         ]
       },
       "searchOptions": {
         "fuzziness": 0.25,
-        "matchProperties": ["website", "country", "name"]
+        "matchProperties": [
+          "6ac7fbc7-e0e9-5873-910d-dfe9917177d5",
+          "1fa1d09b-2964-5ca5-8bf5-06361de28469",
+          "aea43d4f-4170-50ab-99d5-45fb454cf678"
+        ]
       },
       "prompts": [
         {
@@ -1036,6 +1099,9 @@
         "type": "a634a5e3-cce6-46a3-ae18-4c0cf5dbbb32"
       },
       "form": {
+        "content": {
+          "en": "![](field:cc872b1a-a9b6-5198-9657-57dd05232e5e)\n\n![](field:5adfd451-c357-595f-b406-4900d5f3d30b)"
+        },
         "fields": [
           {
             "id": "cc872b1a-a9b6-5198-9657-57dd05232e5e",

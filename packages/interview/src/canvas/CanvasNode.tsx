@@ -8,6 +8,7 @@ import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
 import Node from '../components/ConnectedNode';
 import type { DragSourceProp } from '../components/dragAndDropProps';
+import { NAMELESS_NODE } from '../interfaces/Anonymisation/nodeLabel';
 import { useNodeLabel } from '../interfaces/Anonymisation/useNodeLabel';
 import { type CanvasNodeDragEnd, useCanvasDrag } from './useCanvasDrag';
 import { type CanvasStoreApi, useCanvasStore } from './useCanvasStore';
@@ -98,8 +99,9 @@ export default function CanvasNode({
   );
 
   const canReposition = !disabled && allowRepositioning;
-  // A keyboard drag names the person by the label that the node shows.
-  const label = useNodeLabel(node);
+  // A keyboard drag names the person by the label that the node shows, and
+  // one whose label is blank in plain words.
+  const label = useNodeLabel(node) || NAMELESS_NODE;
 
   const { dragProps, isDragging } = useCanvasDrag({
     node,

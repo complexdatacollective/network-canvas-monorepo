@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import type { PresentationalText } from '../../../PresentationalText';
 import {
   controlVariants,
@@ -40,6 +42,27 @@ export type SelectOption = {
    * readers switch pronunciation per option.
    */
   label: PresentationalText;
+  /**
+   * A sentence under the label in the styled select's list, saying what the
+   * option does. The trigger shows the label alone, and the native select
+   * shows no description.
+   */
+  description?: string;
+  /**
+   * A colour that the option stands for (a node type's), drawn as a dot
+   * before the label in the styled select's list and trigger. Any CSS colour.
+   * The native select shows no colour.
+   */
+  color?: string;
+  /**
+   * A picture of what the option makes, such as the control that a field is
+   * drawn with, drawn before the label in the styled select's list while it
+   * is open. Decoration only: hidden from assistive technology, out of the
+   * Tab order, and not part of the option's name, so typing to find an option
+   * matches its label alone. The trigger and the native select show no
+   * preview.
+   */
+  preview?: ReactNode;
   disabled?: boolean;
 };
 
@@ -56,6 +79,12 @@ export type SelectOption = {
  */
 export type SelectOptionGroup = {
   label: PresentationalText;
+  /**
+   * A mark drawn before the group's label in the styled select's list, such
+   * as the mark of a type of attribute. Decoration only: the label names the
+   * group. The native select's `<optgroup>` shows no icon.
+   */
+  icon?: ReactNode;
   options: SelectOption[];
 };
 

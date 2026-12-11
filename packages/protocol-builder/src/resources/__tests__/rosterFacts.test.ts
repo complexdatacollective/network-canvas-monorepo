@@ -21,6 +21,50 @@ const refusal = async (facts: ReturnType<typeof read>) => {
 };
 
 describe('readRosterFacts', () => {
+  describe('columns', () => {
+    it('lists the columns of a CSV file in the order of the file, each with the type inferred from its values', async () => {
+      expect(
+        await readCsv(
+          'surname,age,joined\nLovelace,36,1833-06\nHopper,,1934-12\n',
+        ),
+      ).toMatchObject({
+        // Sorted for the summary; in the order of the file for a mapping.
+        variableNames: ['age', 'joined', 'surname'],
+        columns: [
+          { heading: 'surname', inferredType: { type: 'text' } },
+          { heading: 'age', inferredType: { type: 'number' } },
+          {
+            heading: 'joined',
+            inferredType: { type: 'datetime', resolution: 'month' },
+          },
+        ],
+      });
+    });
+
+    it('lists the attribute names of a JSON network’s nodes in the order in which they first appear', async () => {
+      expect(
+        await read(
+          JSON.stringify({
+            nodes: [
+              { attributes: { name: 'Ada' } },
+              { attributes: { born: '1815-12-10', name: 'Grace' } },
+            ],
+            edges: [{ attributes: { weight: 1 } }],
+          }),
+          'roster.json',
+        ),
+      ).toMatchObject({
+        columns: [
+          { heading: 'name', inferredType: { type: 'text' } },
+          {
+            heading: 'born',
+            inferredType: { type: 'datetime', resolution: 'full' },
+          },
+        ],
+      });
+    });
+  });
+
   describe('headings', () => {
     it('refuses a heading with a space at the end, naming it', async () => {
       expect(await refusal(readCsv('name,"notes "\nAda,x\n'))).toBe(
@@ -76,6 +120,18 @@ describe('readRosterFacts', () => {
       ).toEqual({
         counts: { nodes: 1, edges: 0 },
         variableNames: ['__proto__', 'constructor', 'name', 'toString'],
+        columns: [
+          ['name', 'Ada'],
+          ['__proto__', 'a'],
+          ['constructor', 'b'],
+          ['toString', 'c'],
+        ].map(([heading, value]) => ({
+          heading,
+          inferredType: { type: 'text' },
+          sampleValues: [value],
+          storableTypes: [],
+          optionValues: [value],
+        })),
       });
     });
   });
@@ -85,6 +141,15 @@ describe('readRosterFacts', () => {
       expect(await readCsv('name\nAda\n\nGrace\n\n')).toEqual({
         counts: { nodes: 2, edges: 0 },
         variableNames: ['name'],
+        columns: [
+          {
+            heading: 'name',
+            inferredType: { type: 'text' },
+            sampleValues: ['Ada', 'Grace'],
+            storableTypes: [],
+            optionValues: ['Ada', 'Grace'],
+          },
+        ],
       });
     });
 

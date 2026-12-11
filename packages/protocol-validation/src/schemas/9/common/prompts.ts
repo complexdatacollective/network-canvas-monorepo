@@ -81,6 +81,17 @@ const highlightVariableReference = entityAttributeReference({
   usageRequiresSibling: 'allowHighlighting',
 });
 
+const sociogramHighlightVariants = z.union([
+  z.strictObject({
+    allowHighlighting: z.literal(true),
+    variable: highlightVariableReference,
+  }),
+  z.strictObject({
+    allowHighlighting: z.literal(false).optional(),
+    variable: highlightVariableReference.optional(),
+  }),
+]);
+
 // Loose shape + superRefine for the author-facing message, piped into a union
 // so the static type proves `variable` exists whenever highlighting is on.
 // The union must accept exactly what the refine accepts.
@@ -94,31 +105,18 @@ const sociogramHighlightSchema = z
       ctx.addIssue({
         code: 'custom' as const,
         message:
-          'highlight.variable is required when allowHighlighting is enabled.',
+          'A prompt that lets the participant highlight nodes needs an attribute to store the highlight in.',
         path: ['variable'],
       });
     }
   })
-  .transform(
-    narrowTo(
-      z.union([
-        z.strictObject({
-          allowHighlighting: z.literal(true),
-          variable: highlightVariableReference,
-        }),
-        z.strictObject({
-          allowHighlighting: z.literal(false).optional(),
-          variable: highlightVariableReference.optional(),
-        }),
-      ]),
-    ),
-  );
+  .transform(narrowTo(sociogramHighlightVariants));
 
 // Highlighting is on and names the attribute a tap writes, or it is off. A
 // value carrying the members of both is one this schema refuses, so an editor
 // writing part of one has to write the whole of it — see `asExclusiveVariants`,
 // which is how a walk of the schemas learns what the transform above hides.
-asExclusiveVariants(sociogramHighlightSchema);
+asExclusiveVariants(sociogramHighlightSchema, sociogramHighlightVariants);
 
 export const sociogramPromptSchema = promptSchema
   .extend({
@@ -146,7 +144,7 @@ export const sociogramPromptSchema = promptSchema
       ctx.addIssue({
         code: 'custom' as const,
         message:
-          'edges must set create and/or a non-empty display; an empty edges object has no effect.',
+          'A prompt with edge settings must create edges, show edges, or both.',
         path: ['edges'],
       });
     }
@@ -191,6 +189,44 @@ const categoricalBinPromptFields = {
   binSortOrder: SortOrderSchema.optional(),
 };
 
+// The attribute that the "other" bin writes.
+const otherVariableField = entityAttributeReference({
+  subject: 'stageSubject',
+  requireType: ['text'],
+  usage: 'validatedAttribute',
+});
+// The question the "other" bin asks about the node just put in it, which is a
+// one-field form about that node.
+const otherVariablePromptField = localizedString(
+  nonBlankText(),
+  { format: 'markdown', lines: 'single' },
+  { dynamicValues: 'formField' },
+);
+// The "other" bin's caption, which is not about the node being placed.
+const otherOptionLabelField = localizedString(
+  nonBlankText(),
+  { format: 'markdown', lines: 'single' },
+  { dynamicValues: 'stageText' },
+);
+
+// Each field is declared once and used on both sides of the pipe, so the
+// loose shape that walks of the schema read and the union that it narrows to
+// cannot disagree about where a field's text sits.
+const categoricalBinPromptVariants = z.union([
+  promptSchema.extend({
+    ...categoricalBinPromptFields,
+    otherVariable: otherVariableField,
+    otherVariablePrompt: otherVariablePromptField,
+    otherOptionLabel: otherOptionLabelField,
+  }),
+  promptSchema.extend({
+    ...categoricalBinPromptFields,
+    otherVariable: z.undefined().optional(),
+    otherVariablePrompt: z.undefined().optional(),
+    otherOptionLabel: z.undefined().optional(),
+  }),
+]);
+
 // Loose shape + superRefine for the author-facing messages, piped into a
 // union so the static type proves otherOptionLabel and otherVariablePrompt
 // exist whenever otherVariable is set. The union must accept exactly what the
@@ -200,34 +236,16 @@ const categoricalBinPromptFields = {
 export const categoricalBinPromptSchema = promptSchema
   .extend({
     ...categoricalBinPromptFields,
-    otherVariable: entityAttributeReference({
-      subject: 'stageSubject',
-      requireType: ['text'],
-      usage: 'validatedAttribute',
-    }).optional(),
-    // The question the "other" bin asks about the node just put in it, which
-    // is a one-field form about that node.
-    otherVariablePrompt: localizedString(
-      nonBlankText(),
-      { format: 'markdown', lines: 'single' },
-      {
-        dynamicValues: 'formField',
-      },
-    ).optional(),
-    // The "other" bin's caption, which is not about the node being placed.
-    otherOptionLabel: localizedString(
-      nonBlankText(),
-      { format: 'markdown', lines: 'single' },
-      {
-        dynamicValues: 'stageText',
-      },
-    ).optional(),
+    otherVariable: otherVariableField.optional(),
+    otherVariablePrompt: otherVariablePromptField.optional(),
+    otherOptionLabel: otherOptionLabelField.optional(),
   })
   .superRefine((prompt, ctx) => {
     if (prompt.otherVariable === '') {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'otherVariable must name an attribute.',
+        message:
+          'The bin for other answers must store its answers in an attribute.',
         path: ['otherVariable'],
       });
       return;
@@ -237,14 +255,15 @@ export const categoricalBinPromptSchema = promptSchema
     if (prompt.otherVariable && !prompt.otherVariablePrompt) {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'otherVariablePrompt is required when otherVariable is set.',
+        message:
+          'The bin for other answers needs a question to ask the participant.',
         path: ['otherVariablePrompt'],
       });
     }
     if (prompt.otherVariable && !prompt.otherOptionLabel) {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'otherOptionLabel is required when otherVariable is set.',
+        message: 'The bin for other answers needs a label.',
         path: ['otherOptionLabel'],
       });
     }
@@ -253,57 +272,26 @@ export const categoricalBinPromptSchema = promptSchema
     if (!prompt.otherVariable && prompt.otherOptionLabel !== undefined) {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'otherOptionLabel requires otherVariable to be set.',
+        message:
+          'A prompt without a bin for other answers cannot have a label for that bin.',
         path: ['otherOptionLabel'],
       });
     }
     if (!prompt.otherVariable && prompt.otherVariablePrompt !== undefined) {
       ctx.addIssue({
         code: 'custom' as const,
-        message: 'otherVariablePrompt requires otherVariable to be set.',
+        message:
+          'A prompt without a bin for other answers cannot have a question for that bin.',
         path: ['otherVariablePrompt'],
       });
     }
   })
-  .transform(
-    narrowTo(
-      z.union([
-        promptSchema.extend({
-          ...categoricalBinPromptFields,
-          otherVariable: entityAttributeReference({
-            subject: 'stageSubject',
-            requireType: ['text'],
-            usage: 'validatedAttribute',
-          }),
-          otherVariablePrompt: localizedString(
-            nonBlankText(),
-            { format: 'markdown', lines: 'single' },
-            {
-              dynamicValues: 'formField',
-            },
-          ),
-          otherOptionLabel: localizedString(
-            nonBlankText(),
-            { format: 'markdown', lines: 'single' },
-            {
-              dynamicValues: 'prompt',
-            },
-          ),
-        }),
-        promptSchema.extend({
-          ...categoricalBinPromptFields,
-          otherVariable: z.undefined().optional(),
-          otherVariablePrompt: z.undefined().optional(),
-          otherOptionLabel: z.undefined().optional(),
-        }),
-      ]),
-    ),
-  );
+  .transform(narrowTo(categoricalBinPromptVariants));
 
 // The ROW is the variant here: a bin prompt that offers an 'other' option
 // carries all three of the fields that describe it, and one that does not
 // carries none of them. Half of each is a prompt the schema refuses.
-asExclusiveVariants(categoricalBinPromptSchema);
+asExclusiveVariants(categoricalBinPromptSchema, categoricalBinPromptVariants);
 
 export const oneToManyDyadCensusPromptSchema = promptSchema.extend({
   createEdge: entityTypeReference({ entity: 'edge' }),

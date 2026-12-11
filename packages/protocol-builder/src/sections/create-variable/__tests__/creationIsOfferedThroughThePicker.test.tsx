@@ -136,14 +136,19 @@ const SLOT_INVENT_LABEL_IDS = [
  *   network composer form field's create row opens. That row is landing on
  *   this branch (spec §3.1's remaining work), and its slot is not one of the
  *   nineteen until it does.
+ * - `columnMapping.createNamed` is an item of the attribute list in each row
+ *   of a data file's column mapping, which creates an attribute named after
+ *   the column's heading: creation offered inside the picker's own list, as
+ *   it belongs.
  *
- * An entry may be absent — one of these two is being removed and the other
- * added while this is written — so the check below is a subset rather than an
+ * An entry may be absent — one of these is being removed and another added
+ * while this is written — so the check below is a subset rather than an
  * equality.
  */
 const ALSO_ACCOUNTED_FOR = [
   'protocolBuilder.formFields.createNewOption',
   'protocolBuilder.networkCanvas.formFieldVariableCreateTitle',
+  'protocolBuilder.columnMapping.createNamed',
 ] as const;
 
 const catalog = enCatalog as Record<string, { defaultMessage: string }>;
@@ -232,25 +237,35 @@ const expectNoInventControl = (where: string): void => {
  * composer's node-attribute form, the pedigree's family-member form — and the
  * two rule-builder ones are the creation-free sites tested in their own right
  * below.
+ *
+ * A form's fields have no picker on the page: the attribute list opens only
+ * when the researcher adds a field to the form's document, and the create row
+ * is inside that list (`sections/form-document/FieldInsertPicker.tsx`, tested
+ * in its own right). So the form stages count only their other pickers.
+ *
+ * A validation section draws a picker for each comparison rule ("Same as",
+ * "Different from") while another attribute of the type can be compared,
+ * switched on or not: two each in the quick-add form and the network
+ * composer.
  */
 const PICKERS_REACHED: Readonly<Record<string, number>> = {
-  [fixtureStageId('alter-edge-form-1')]: 1,
-  [fixtureStageId('alter-form-1')]: 2,
+  [fixtureStageId('alter-edge-form-1')]: 0,
+  [fixtureStageId('alter-form-1')]: 0,
   [fixtureStageId('anonymisation-1')]: 0,
   [fixtureStageId('categorical-bin-1')]: 1,
   [fixtureStageId('dyad-census-1')]: 0,
-  [fixtureStageId('ego-form-1')]: 1,
+  [fixtureStageId('ego-form-1')]: 0,
   [fixtureStageId('family-pedigree-1')]: 8,
   [fixtureStageId('finish')]: 0,
   [fixtureStageId('geospatial-1')]: 1,
   [fixtureStageId('information-1')]: 0,
   [fixtureStageId('language-chooser-1')]: 0,
-  [fixtureStageId('name-generator-1')]: 1,
-  [fixtureStageId('name-generator-quick-add-1')]: 1,
+  [fixtureStageId('name-generator-1')]: 0,
+  [fixtureStageId('name-generator-quick-add-1')]: 3,
   [fixtureStageId('name-generator-roster-1')]: 0,
   [fixtureStageId('narrative-1')]: 2,
   [fixtureStageId('narrative-pedigree-1')]: 1,
-  [fixtureStageId('network-composer-1')]: 3,
+  [fixtureStageId('network-composer-1')]: 5,
   [fixtureStageId('one-to-many-dyad-census-1')]: 0,
   [fixtureStageId('ordinal-bin-1')]: 1,
   [fixtureStageId('sociogram-1')]: 3,
@@ -489,7 +504,10 @@ const RULE_TYPES: readonly RuleTypeOption[] = [
     label: 'Node - match a node type or one of its attributes.',
     value: 'node',
   },
-  { label: 'Ego - match one of the ego attributes.', value: 'ego' },
+  {
+    label: 'Participant - match one of the participant’s attributes.',
+    value: 'ego',
+  },
 ];
 
 /** The rule builder, open on a new rule, inside a real stage editor. */
@@ -528,13 +546,13 @@ describe('the sites Architect refused creation at stay creation-free', () => {
 
     await user.click(
       screen.getByRole('radio', {
-        name: 'Ego - match one of the ego attributes.',
+        name: 'Participant - match one of the participant’s attributes.',
       }),
     );
 
     await expectCreationFree(
       user,
-      await waitFor(() => attributeField('Ego attribute')),
+      await waitFor(() => attributeField('Participant attribute')),
       'The rule builder’s ego attribute',
     );
   });

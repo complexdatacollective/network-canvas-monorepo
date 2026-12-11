@@ -71,6 +71,39 @@ export function stageFieldsOf(draft: StageFormDraft): StageFormDraft {
   return fields;
 }
 
+const isDictionaryValue = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * `fields` without the input control chosen for a form field that has no
+ * attribute yet (`component` on an entry of `form.fields`): the form editor
+ * keeps it in the draft until the field has an attribute, and it is never
+ * part of the stage. A form field that has an attribute takes its control
+ * from the attribute in the codebook.
+ */
+function withoutDraftControls(fields: StageFormDraft): StageFormDraft {
+  const { form } = fields;
+  if (!isDictionaryValue(form) || !Array.isArray(form.fields)) return fields;
+  if (
+    !form.fields.some(
+      (entry) => isDictionaryValue(entry) && Object.hasOwn(entry, 'component'),
+    )
+  ) {
+    return fields;
+  }
+  return {
+    ...fields,
+    form: {
+      ...form,
+      fields: form.fields.map((entry: unknown) => {
+        if (!isDictionaryValue(entry)) return entry;
+        const { component: _component, ...rest } = entry;
+        return rest;
+      }),
+    },
+  };
+}
+
 /**
  * A stage being CREATED rather than opened.
  *
@@ -125,7 +158,8 @@ export function stageDraftFromDocument(document: SectionDoc): Readonly<{
  *
  * The shared words and codebook changes the form holds beside the stage are
  * not the stage's (see `SHARED_WORDING_PATH`, `STAGED_CODEBOOK_PATH`), so they
- * are left out.
+ * are left out, and so is the input control chosen for a form field before
+ * its attribute (`withoutDraftControls`).
  */
 export function stageDocument(
   identity: StageIdentity,
@@ -135,7 +169,7 @@ export function stageDocument(
   return stageWithoutSuppliedText({
     id: identity.id,
     type: identity.type,
-    ...structuredClone(stageFieldsOf(fields)),
+    ...structuredClone(withoutDraftControls(stageFieldsOf(fields))),
   });
 }
 

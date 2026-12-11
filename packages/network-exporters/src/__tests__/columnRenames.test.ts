@@ -1,7 +1,8 @@
 import { DOMParser, type Document, MIME_TYPE } from '@xmldom/xmldom';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import type { Codebook, NodeDefinition } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -12,6 +13,7 @@ import type { InterviewExportInput } from '../input';
 import type { ExportOptions } from '../options';
 import type { ExportWarning } from '../output';
 import { runRecordedExport } from './exportHarness';
+import { currentProtocolWording } from './suppliedWordingFixture';
 import { testOptionId, testTypeId, testVariableId } from './testIds';
 
 const options: ExportOptions = {
@@ -36,35 +38,37 @@ const codebook: Codebook = {
     },
   },
   node: {
-    [testTypeId('person')]: {
-      name: 'Person',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: {
-        [testVariableId('p-id')]: { name: 'nodeID', type: 'text' },
-        [testVariableId('p-label')]: { name: 'label', type: 'text' },
-        [testVariableId('p-red')]: {
-          name: 'Colour_red',
-          type: 'text',
-        },
-        [testVariableId('p-colour')]: {
-          name: 'Colour',
-          type: 'categorical',
-          options: [
-            {
-              id: testOptionId('Colour/red'),
-              label: { en: 'Red' },
-              value: 'red',
-            },
-            {
-              id: testOptionId('Colour/blue'),
-              label: { en: 'Blue' },
-              value: 'blue',
-            },
-          ],
+    [testTypeId('person')]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>(
+      {
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: {
+          [testVariableId('p-id')]: { name: 'nodeID', type: 'text' },
+          [testVariableId('p-label')]: { name: 'label', type: 'text' },
+          [testVariableId('p-red')]: {
+            name: 'Colour_red',
+            type: 'text',
+          },
+          [testVariableId('p-colour')]: {
+            name: 'Colour',
+            type: 'categorical',
+            options: [
+              {
+                id: testOptionId('Colour/red'),
+                label: { en: 'Red' },
+                value: 'red',
+              },
+              {
+                id: testOptionId('Colour/blue'),
+                label: { en: 'Blue' },
+                value: 'blue',
+              },
+            ],
+          },
         },
       },
-    },
+    ),
   },
   edge: {
     [testTypeId('knows')]: {
@@ -171,7 +175,12 @@ describe('an export whose columns would share a name', () => {
     const run = await runRecordedExport(
       options,
       [interview('interview-a', 'a'), interview('interview-b', 'b')],
-      { hash: 'protocol-1', name: 'Renames', codebook },
+      {
+        hash: 'protocol-1',
+        name: 'Renames',
+        codebook,
+        ...currentProtocolWording,
+      },
     );
     files = run.files;
     warnings = run.result.warnings;

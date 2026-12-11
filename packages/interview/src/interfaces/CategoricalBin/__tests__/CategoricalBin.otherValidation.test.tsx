@@ -20,7 +20,9 @@ import {
   type Codebook,
   dynamicValueNameFor,
   type Validation,
+  type NodeDefinition,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -133,6 +135,8 @@ const STAGE_ID = testId('categorical-bin-stage');
 const PROMPT_ID = testId('prompt-1');
 const OTHER_PROMPT_TEXT = 'Please specify the other category';
 const RESERVED_NOTE_VALUE = 'reserved-value';
+// The node has no name, so it is labelled by its number among its type.
+const NODE_LABEL = 'Node 1';
 // Only one categorical option is configured, so the bins array is
 // [category option, other bin] — the other bin is always index 1 here.
 const OTHER_BIN_INDEX = 1;
@@ -160,7 +164,7 @@ function buildCodebook(
 ): Codebook {
   return {
     node: {
-      [NODE_TYPE]: {
+      [NODE_TYPE]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -204,7 +208,7 @@ function buildCodebook(
             component: 'Text',
           },
         },
-      },
+      }),
     },
     edge: {},
     ego: { variables: {} },
@@ -620,7 +624,7 @@ describe('CategoricalBin other-input honours codebook validation', () => {
 
     expect(getOtherAttribute(store)).toBeUndefined();
     expect(
-      screen.getByRole('button', { name: RESERVED_NOTE_VALUE }),
+      screen.getByRole('button', { name: NODE_LABEL }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Category Other, 0 items' }),
@@ -650,7 +654,7 @@ describe('CategoricalBin other-input honours codebook validation', () => {
 
     expect(getOtherAttribute(store)).toBeUndefined();
     expect(
-      screen.getByRole('button', { name: RESERVED_NOTE_VALUE }),
+      screen.getByRole('button', { name: NODE_LABEL }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Category Other, 0 items' }),
@@ -666,7 +670,7 @@ describe('CategoricalBin other-input honours codebook validation', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('button', { name: RESERVED_NOTE_VALUE }),
+        screen.getByRole('button', { name: NODE_LABEL }),
       ).toBeInTheDocument();
     });
     expect(
@@ -824,13 +828,12 @@ describe('CategoricalBin queued dialog localization', () => {
     );
     await dropNodeIntoOtherBin(getDndStore);
     const dialog = await screen.findByRole('dialog');
-    // The node has no name, so its label is its first text answer.
-    const values = await within(dialog).findAllByText(RESERVED_NOTE_VALUE, {
+    // The node has no name, so its label is its number among its type.
+    const label = await within(dialog).findByText(NODE_LABEL, {
       selector: 'bdi',
     });
-    expect(values).toHaveLength(2);
-    expect(values[0]!.closest('label')).toHaveTextContent(
-      /^Why is reserved-value/,
+    expect(label.closest('label')).toHaveTextContent(
+      /^Why is Node 1 \(reserved-value\) other\?/,
     );
   });
 
@@ -849,10 +852,11 @@ describe('CategoricalBin queued dialog localization', () => {
     );
     await dropNodeIntoBin(getDndStore, OTHER_BIN_INDEX, people);
 
-    // The first question names the first person.
+    // The first question names the first person. Neither has a name, so
+    // each is labelled by their number among their type.
     const first = await screen.findByRole('dialog');
     expect(
-      await within(first).findByText(RESERVED_NOTE_VALUE, { selector: 'bdi' }),
+      await within(first).findByText(NODE_LABEL, { selector: 'bdi' }),
     ).toBeInTheDocument();
     await act(async () => {
       fireEvent.click(screen.getByTestId('dialog-cancel'));
@@ -863,7 +867,7 @@ describe('CategoricalBin queued dialog localization', () => {
     // the second person.
     const second = await screen.findByRole('dialog');
     expect(
-      await within(second).findByText('Bea', { selector: 'bdi' }),
+      await within(second).findByText('Node 2', { selector: 'bdi' }),
     ).toBeInTheDocument();
     fireEvent.change(within(second).getByRole('textbox'), {
       target: { value: 'a neighbour' },
@@ -879,7 +883,7 @@ describe('CategoricalBin queued dialog localization', () => {
       screen.getByRole('button', { name: 'Category Other, 1 item' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: RESERVED_NOTE_VALUE }),
+      screen.getByRole('button', { name: NODE_LABEL }),
     ).toBeInTheDocument();
   });
 });

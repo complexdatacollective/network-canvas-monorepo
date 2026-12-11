@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { migrateProtocol } from '../migration/migrate-protocol.ts';
+import { ConditionRuleSchema } from '../schemas/9/conditions.ts';
 import { filterRuleSchema } from '../schemas/9/filters/filter.ts';
 import { CURRENT_SCHEMA_VERSION } from '../schemas/index.ts';
 import { extractProtocol } from '../utils/extractProtocol.ts';
@@ -70,15 +71,30 @@ const discoverProtocols = (): string[] =>
 
 const protocolFiles = discoverProtocols();
 
+/**
+ * Which schema a rule answers to: a rule of a condition (in an owner's
+ * `conditions`) may also count edges, use a function or ask whether a node
+ * is the participant; every other rule is a filter rule.
+ */
+type RuleKind = 'filter' | 'condition';
+
+const RULE_SCHEMAS = {
+  filter: filterRuleSchema,
+  condition: ConditionRuleSchema,
+} as const;
+
+type FoundRule = { where: string; rule: unknown; kind: RuleKind };
+
 /** Every rule inside any `rules` array, wherever the schema puts one. */
 const collectRules = (
   node: unknown,
   where: string,
-  out: { where: string; rule: unknown }[],
+  out: FoundRule[],
+  kind: RuleKind = 'filter',
 ): void => {
   if (Array.isArray(node)) {
     node.forEach((item, index) =>
-      collectRules(item, `${where}[${index}]`, out),
+      collectRules(item, `${where}[${index}]`, out, kind),
     );
     return;
   }
@@ -86,11 +102,16 @@ const collectRules = (
   const record = node as Record<string, unknown>;
   if (Array.isArray(record.rules)) {
     record.rules.forEach((rule, index) => {
-      out.push({ where: `${where}.rules[${index}]`, rule });
+      out.push({ where: `${where}.rules[${index}]`, rule, kind });
     });
   }
   for (const [key, value] of Object.entries(record)) {
-    collectRules(value, `${where}.${key}`, out);
+    collectRules(
+      value,
+      `${where}.${key}`,
+      out,
+      key === 'conditions' ? 'condition' : kind,
+    );
   }
 };
 
@@ -139,11 +160,11 @@ describe('filter rules in committed protocols', () => {
               name: path.basename(file, '.netcanvas'),
             });
 
-      const rules: { where: string; rule: unknown }[] = [];
+      const rules: FoundRule[] = [];
       collectRules(migrated, '$', rules);
 
-      const refused = rules.flatMap(({ where, rule }) => {
-        const result = filterRuleSchema.safeParse(rule);
+      const refused = rules.flatMap(({ where, rule, kind }) => {
+        const result = RULE_SCHEMAS[kind].safeParse(rule);
         return result.success
           ? []
           : [`${where}: ${JSON.stringify(rule)} — ${result.error.message}`];
@@ -158,7 +179,7 @@ describe('filter rules in committed protocols', () => {
    * one thing it cannot see is itself finding nothing to check.
    */
   it('found rules to check', async () => {
-    const rules: { where: string; rule: unknown }[] = [];
+    const rules: FoundRule[] = [];
     for (const file of protocolFiles) {
       let protocol;
       try {

@@ -1,7 +1,4 @@
-import {
-  SUBJECT_ARGUMENTS,
-  suppliedStageSettingApplies,
-} from '@codaco/protocol-validation';
+import { suppliedStageSettingApplies } from '@codaco/protocol-validation';
 
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
 import { useStageValue } from '../../form/stageFormHooks.ts';
@@ -18,7 +15,6 @@ const UNPLACED_NOTICE: WordingSetting = {
   path: 'unplacedNodesNotice',
   label: binBehavioursMessages.unplacedNoticeLabel,
   hint: binBehavioursMessages.unplacedNoticeHint,
-  arguments: SUBJECT_ARGUMENTS,
 };
 
 /**

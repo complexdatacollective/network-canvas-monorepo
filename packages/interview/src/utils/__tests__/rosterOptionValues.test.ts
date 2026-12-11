@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { type Codebook } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { entityAttributesProperty, type NcNode } from '@codaco/shared-consts';
 
 import { testTypeId, testVariableId } from '../../__tests__/testIds';
-import { getVariableTypeReplacements } from '../externalData';
+import { withCodebookTypes } from '../externalData';
 
 const PERSON = testTypeId('person');
 const LIKES = testVariableId('likes');
@@ -15,7 +16,7 @@ const RANK = testVariableId('rank');
 // written before the upgrade still has to land on the renamed options.
 const codebook = {
   node: {
-    [PERSON]: {
+    [PERSON]: withDefaultNodeLabel({
       name: 'Person',
       color: 'node-color-seq-1',
       variables: {
@@ -36,11 +37,9 @@ const codebook = {
           ],
         },
       },
-    },
+    }),
   },
 } as unknown as Codebook;
-
-const subject = { entity: 'node', type: PERSON } as const;
 
 const row = (attributes: Record<string, unknown>) =>
   ({
@@ -49,13 +48,17 @@ const row = (attributes: Record<string, unknown>) =>
     [entityAttributesProperty]: attributes,
   }) as unknown as NcNode;
 
+const read = (
+  file: string,
+  attributes: Record<string, unknown>,
+  variables = codebook.node![PERSON]!.variables,
+) =>
+  withCodebookTypes(file, [row(attributes)], variables)[0]![
+    entityAttributesProperty
+  ];
+
 const typed = (attributes: Record<string, unknown>) =>
-  getVariableTypeReplacements(
-    'roster.csv',
-    [row(attributes)],
-    codebook,
-    subject,
-  )[0]![entityAttributesProperty];
+  read('roster.csv', attributes);
 
 describe('roster option values renamed by the schema 9 upgrade', () => {
   it('reads a categorical cell spelled as the option was before', () => {
@@ -78,12 +81,11 @@ describe('roster option values renamed by the schema 9 upgrade', () => {
       },
     } as unknown as Codebook;
     expect(
-      getVariableTypeReplacements(
+      read(
         'roster.csv',
-        [row({ [LIKES]: '[1]' })],
-        textFirst,
-        subject,
-      )[0]![entityAttributesProperty],
+        { [LIKES]: '[1]' },
+        textFirst.node![PERSON]!.variables,
+      ),
     ).toEqual({ [LIKES]: ['1'] });
   });
 
@@ -110,18 +112,15 @@ describe('roster option values renamed by the schema 9 upgrade', () => {
         },
       },
     } as unknown as Codebook;
-    const read = (file: string, attributes: Record<string, unknown>) =>
-      getVariableTypeReplacements(
-        file,
-        [row(attributes)],
-        legacyBoolean,
-        subject,
-      )[0]![entityAttributesProperty];
+    const readLegacy = (file: string, attributes: Record<string, unknown>) =>
+      read(file, attributes, legacyBoolean.node![PERSON]!.variables);
 
     expect(
-      read('roster.csv', { [LIKES]: '[true,false]', [RANK]: 'true' }),
+      readLegacy('roster.csv', { [LIKES]: '[true,false]', [RANK]: 'true' }),
     ).toEqual({ [LIKES]: ['true', 'false'], [RANK]: 'true' });
-    expect(read('roster.json', { [LIKES]: [true], [RANK]: true })).toEqual({
+    expect(
+      readLegacy('roster.json', { [LIKES]: [true], [RANK]: true }),
+    ).toEqual({
       [LIKES]: ['true'],
       [RANK]: 'true',
     });
@@ -131,55 +130,24 @@ describe('roster option values renamed by the schema 9 upgrade', () => {
     expect(typed({ [RANK]: ' Low\t' })).toEqual({ [RANK]: 'Low' });
   });
 
-  it('reads a one-hot column named as the option was before', () => {
-    expect(
-      typed({ [`${LIKES}_Yes `]: 'true', [`${LIKES}_1`]: 'true' }),
-    ).toEqual({
-      [LIKES]: ['Yes', 1],
-    });
-  });
-
   it('reads a JSON roster answer spelled as the option was before', () => {
     expect(
-      getVariableTypeReplacements(
-        'roster.json',
-        [row({ [LIKES]: ['Yes ', '1'], [RANK]: ' Low', other: ' x ' })],
-        codebook,
-        subject,
-      )[0]![entityAttributesProperty],
-    ).toEqual({ [LIKES]: ['Yes', 1], [RANK]: 'Low', other: ' x ' });
+      read('roster.json', { [LIKES]: ['Yes ', '1'], [RANK]: ' Low' }),
+    ).toEqual({ [LIKES]: ['Yes', 1], [RANK]: 'Low' });
   });
 
   it('names an option once when a roster chose two options that merged', () => {
     expect(typed({ [LIKES]: '["1",1]' })).toEqual({ [LIKES]: [1] });
-    expect(typed({ [`${LIKES}_1`]: 'true', [`${LIKES}_ 1`]: 'true' })).toEqual({
-      [LIKES]: [1],
+    expect(read('roster.json', { [LIKES]: ['Yes', 'Yes '] })).toEqual({
+      [LIKES]: ['Yes'],
     });
-    expect(
-      getVariableTypeReplacements(
-        'roster.json',
-        [row({ [LIKES]: ['Yes', 'Yes '] })],
-        codebook,
-        subject,
-      )[0]![entityAttributesProperty],
-    ).toEqual({ [LIKES]: ['Yes'] });
   });
 
-  it('keeps a list for an attribute with no options as it is', () => {
-    expect(
-      getVariableTypeReplacements(
-        'roster.json',
-        [row({ scores: [1, 1, 2] })],
-        codebook,
-        subject,
-      )[0]![entityAttributesProperty],
-    ).toEqual({ scores: [1, 1, 2] });
-  });
-
-  it('keeps text that names no option as it is', () => {
-    expect(typed({ [LIKES]: '["Maybe"]', [RANK]: 'Middle' })).toEqual({
-      [LIKES]: ['Maybe'],
-      [RANK]: 'Middle',
+  it('leaves out text that names no option, and keeps the rest of the row', () => {
+    expect(typed({ [LIKES]: '["Maybe"]', [RANK]: 'Middle' })).toEqual({});
+    expect(typed({ [LIKES]: '["Maybe"]', [RANK]: 'Low' })).toEqual({
+      [RANK]: 'Low',
     });
+    expect(read('roster.json', { [LIKES]: ['Yes', 'Maybe'] })).toEqual({});
   });
 });

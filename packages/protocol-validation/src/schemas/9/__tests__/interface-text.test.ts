@@ -11,6 +11,7 @@ import {
   withInterfaceText,
 } from '../../../__tests__/suppliedWording.ts';
 import { collectLocalizedStrings } from '../../../utils/collectLocalizedStrings.ts';
+import { withDefaultNodeLabel } from '../default-node-label.ts';
 import {
   INTERFACE_TEXT_MESSAGES,
   InterfaceTextSchema,
@@ -54,11 +55,7 @@ describe('the interface text a protocol shows', () => {
       en: 'Exit interview',
       fr: expect.any(String),
     });
-    expect(Object.keys(text.messages ?? {})).toEqual([
-      'stageError',
-      'error',
-      'unnamed',
-    ]);
+    expect(Object.keys(text.messages ?? {})).toEqual(['stageError', 'error']);
     expect(text.interviewer?.exitReview).toEqual({
       en: 'Exit review',
       fr: 'Quitter la consultation',
@@ -409,6 +406,38 @@ describe('the interface text a protocol shows', () => {
     expect(holdsNotice({ type: 'Sociogram' })).toBe(false);
   });
 
+  it('contains the wording of the default Label while a node type uses it', () => {
+    const showsDefaultLabel = (codebook: unknown) =>
+      interfaceTextAsShown(protocolWith({ codebook })).messages
+        ?.defaultNodeLabel !== undefined;
+    const person = { name: 'Person' };
+    const own = { ...person, label: { en: 'A' } };
+
+    expect(
+      showsDefaultLabel({ node: { person: withDefaultNodeLabel(person) } }),
+    ).toBe(true);
+    // An absent Label is the default.
+    expect(showsDefaultLabel({ node: { person } })).toBe(true);
+    expect(
+      showsDefaultLabel({ node: { person: own, place: { name: 'Place' } } }),
+    ).toBe(true);
+    // Labels of the researcher's own only.
+    expect(showsDefaultLabel({ node: { person: own } })).toBe(false);
+    expect(showsDefaultLabel({ node: {} })).toBe(false);
+  });
+
+  it('no longer holds a name for someone left unnamed', () => {
+    expect(
+      parseIssues(
+        InterfaceTextSchema.safeParse({
+          messages: { unnamed: { en: 'Unnamed' } },
+        }),
+      ),
+    ).toEqual([
+      { path: 'messages', code: 'unrecognized_keys', keys: ['unnamed'] },
+    ]);
+  });
+
   it('holds what only some stages of a kind show while one is configured to', () => {
     const entries = (
       group: 'familyPedigree' | 'networkComposer',
@@ -708,7 +737,7 @@ describe('the interface text a protocol shows', () => {
       {
         path: 'navigation.back.en',
         code: 'custom',
-        message: 'Text cannot be blank.',
+        message: 'This wording cannot be blank.',
       },
     ]);
     // The old group names are gone, and so are the groups that held only
@@ -723,13 +752,13 @@ describe('the interface text a protocol shows', () => {
   });
 
   it('is worded, in every language Network Canvas supplies, as each text declares its lines', () => {
-    const everyLanguage = {
+    const allSupplied = {
       defaultLocale: 'en',
       locales: [...SUPPLIED_LANGUAGES],
     };
     const text: Record<string, Record<string, unknown>> = {};
     for (const { group, key } of INTERFACE_TEXT_MESSAGES) {
-      const value = suppliedInterfaceText(group, key, everyLanguage);
+      const value = suppliedInterfaceText(group, key, allSupplied);
       expect({ group, key, languages: Object.keys(value ?? {}) }).toEqual({
         group,
         key,

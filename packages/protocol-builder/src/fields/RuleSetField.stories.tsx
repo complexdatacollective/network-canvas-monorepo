@@ -209,6 +209,44 @@ export const TheRulesAStageHolds: Story = {
 };
 
 /**
+ * A rule's attribute pill on the list is drawn at the pill's own `sm` size,
+ * the same height as the value beside it. Nothing around the sentence shrinks
+ * it: an ancestor that scaled the pill down made the attribute the smallest
+ * thing in the sentence.
+ */
+export const RulePillsAtTheirOwnSize: Story = {
+  args: { seedEdit: holdingSkipLogic([OLDER_THAN_65]) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await canvas.findByRole('button', { name: /^Edit rule:/ });
+    const pill = canvasElement.querySelector<HTMLElement>(
+      '[data-rule-part="attribute"] .variable-pill',
+    );
+    if (pill === null) {
+      throw new Error('The rule has no attribute pill');
+    }
+    await expect(pill).toHaveAttribute('data-variable-pill-size', 'sm');
+
+    // `currentCSSZoom` is the zoom the pill is drawn at, its ancestors'
+    // included; the computed `zoom` is the pill's own.
+    await expect(getComputedStyle(pill).zoom).toBe('1');
+    await expect(pill.currentCSSZoom).toBe(1);
+
+    // `sm` is 1.625rem tall (`h-6.5`). The drawn height is read once the
+    // list has finished laying itself out: a row that has just arrived is
+    // still being scaled into place.
+    const rem = Number.parseFloat(
+      getComputedStyle(document.documentElement).fontSize,
+    );
+    await waitFor(() =>
+      expect(pill.getBoundingClientRect().height).toBeCloseTo(1.625 * rem, 1),
+    );
+  },
+};
+
+/**
  * Writing a rule: what it is about, which type, whether it asks about that
  * type's presence or one of its attributes, and the comparison. The dialog is
  * where a rule is assembled, and the list is where it is read back.
@@ -259,6 +297,59 @@ export const AddingARule: Story = {
     ).toBeInTheDocument();
     await expect(canvas.getByText('person')).toBeInTheDocument();
     await expect(canvas.getByText('exists')).toBeInTheDocument();
+  },
+};
+
+/**
+ * After a rule is deleted, focus goes to the Delete button of the rule that
+ * takes its place: the next rule, or the one before it when the last rule
+ * was deleted. When no rules are left, it goes to the button that adds one.
+ */
+export const FocusAfterDeletingARule: Story = {
+  args: {
+    seedEdit: holdingSkipLogic(
+      [OLDER_THAN_65, KNOWS_SOMEBODY, NAME_UNANSWERED],
+      'AND',
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+    const deleteButtons = () =>
+      canvas.queryAllByRole('button', { name: /^Delete rule:/ });
+    const deleteRule = async (index: number, left: number) => {
+      const button = deleteButtons()[index];
+      if (button === undefined) throw new Error(`No rule ${index + 1}`);
+      await userEvent.click(button);
+      const question = await screen.findByRole('dialog', {
+        name: 'Are you sure?',
+      });
+      await userEvent.click(
+        within(question).getByRole('button', { name: 'Delete' }),
+      );
+      await waitFor(() => expect(deleteButtons()).toHaveLength(left));
+    };
+    await expect(
+      await canvas.findAllByRole('button', { name: /^Delete rule:/ }),
+    ).toHaveLength(3);
+
+    // The second of three: on to the rule that was third.
+    const third = deleteButtons()[2];
+    await deleteRule(1, 2);
+    await waitFor(() => expect(document.activeElement).toBe(third));
+
+    // The last: back to the rule before it.
+    const first = deleteButtons()[0];
+    await deleteRule(1, 1);
+    await waitFor(() => expect(document.activeElement).toBe(first));
+
+    // The only one: to the button that adds a rule.
+    await deleteRule(0, 0);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        canvas.getByRole('button', { name: 'Add new skip logic rule' }),
+      ),
+    );
   },
 };
 
@@ -350,7 +441,7 @@ export const AFilterCannotAskAboutTheEgo: Story = {
     ).toBeInTheDocument();
     await expect(
       within(dialog).queryByRole('radio', {
-        name: 'Ego - match one of the ego attributes.',
+        name: 'Participant - match one of the participant’s attributes.',
       }),
     ).toBeNull();
   },

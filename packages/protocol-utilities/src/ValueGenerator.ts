@@ -10,6 +10,11 @@ import {
   todayYmd,
   truncateToResolution,
 } from './generateNetwork/constraints/dateWindow.ts';
+import {
+  distinctText,
+  TEXT_ALPHABET,
+  textFormatRuleBroken,
+} from './generateNetwork/constraints/textFormat.ts';
 import type {
   ConstrainedVariable,
   VariableConstraints,
@@ -21,16 +26,18 @@ import {
   decimalGridValueAt,
   distinctOptionValues,
   MAX_TEXT_DRAW_LENGTH,
+  numberDraw,
   numberDrawBounds,
+  numberDrawValueAt,
+  prefersWholeNumbers,
   SCALAR_DECIMAL_PLACES,
   SCALAR_DOMAIN,
   selectionSizeRange,
-  TEXT_ALPHABET_SIZE,
+  textAnswerLeftBlank,
   textDrawLength,
+  textFormatDrawFor,
 } from './generateNetwork/constraints/valueSpace.ts';
 import type { VariableEntry } from './types.ts';
-
-const DISTINCT_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
 /**
  * How far back an unbounded `unique` datetime may reach. A reach expressed in
@@ -39,36 +46,6 @@ const DISTINCT_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
  */
 const UNIQUE_DATE_REACH_YEARS = 1000;
 
-// valueSpaceSize's unique-text feasibility maths assumes distinctText draws
-// from exactly TEXT_ALPHABET_SIZE symbols. If this literal ever drifted from
-// that constant, a unique text variable could pass feasibility analysis and
-// then exhaust its values mid-generation with no failing test to catch it —
-// fail fast instead.
-if (DISTINCT_ALPHABET.length !== TEXT_ALPHABET_SIZE) {
-  throw new Error(
-    `DISTINCT_ALPHABET has ${DISTINCT_ALPHABET.length} characters but TEXT_ALPHABET_SIZE is ${TEXT_ALPHABET_SIZE}; keep them in sync.`,
-  );
-}
-
-/**
- * Encode `seq` in base `TEXT_ALPHABET_SIZE` and pad it to exactly `length`
- * characters, so distinct sequence numbers give distinct strings that still
- * fit a tight length budget. A suffix would break an exact-length rule such
- * as `minLength: 24, maxLength: 24`.
- */
-function distinctText(seq: number, length: number): string {
-  let remaining = seq;
-  let encoded = '';
-  do {
-    encoded =
-      DISTINCT_ALPHABET.charAt(remaining % TEXT_ALPHABET_SIZE) + encoded;
-    remaining = Math.floor(remaining / TEXT_ALPHABET_SIZE);
-  } while (remaining > 0);
-
-  if (encoded.length >= length) return encoded.slice(-length);
-  return DISTINCT_ALPHABET.charAt(0).repeat(length - encoded.length) + encoded;
-}
-
 function fitToLength(value: string, constraints: VariableConstraints): string {
   const { minLength, maxLength } = constraints;
   let result = value;
@@ -76,7 +53,7 @@ function fitToLength(value: string, constraints: VariableConstraints): string {
     result = result.slice(0, maxLength);
   }
   if (minLength !== undefined && result.length < minLength) {
-    result = result.padEnd(minLength, DISTINCT_ALPHABET.charAt(0));
+    result = result.padEnd(minLength, TEXT_ALPHABET.charAt(0));
   }
   return result;
 }
@@ -87,13 +64,6 @@ function fitsLength(value: string, constraints: VariableConstraints): boolean {
     (minLength === undefined || value.length >= minLength) &&
     (maxLength === undefined || value.length <= maxLength)
   );
-}
-
-function isNameVariable(entry: VariableEntry): boolean {
-  // Mirrors the interview runtime's label resolution (getNodeLabelAttribute):
-  // a variable named "name" — or containing it — is what a node displays, so
-  // it is exactly the set that should draw realistic names.
-  return /name/i.test(entry.name);
 }
 
 function clamp(value: number, min?: number, max?: number): number {
@@ -238,8 +208,16 @@ export class ValueGenerator {
     index: number,
     opts?: {
       distinctSeq?: number;
+      /**
+       * Whether the variable is one a node's Label may show (see
+       * `realisticNameVariables`), which draws names rather than words.
+       */
+      realisticName?: boolean;
+      /**
+       * Whether to try a realistic name from the name stream first: the
+       * first draw of such a variable. A redraw walks distinct values.
+       */
       preferRealisticName?: boolean;
-      forceRealisticName?: boolean;
     },
   ): VariableValue | undefined {
     const { entry, constraints } = variable;
@@ -247,24 +225,53 @@ export class ValueGenerator {
 
     switch (entry.type) {
       case 'text': {
-        // Belt to `analyseFeasibility`'s refusal, and the last point before a
-        // string of the declared length is allocated. `fitToLength` pads to
-        // `minLength` on both paths below, so a floor past the cap is where the
-        // hundreds of megabytes — or the `RangeError` — would come from.
-        // Reaching it means the value was generated without the feasibility
-        // pass that turns such a protocol away, so it throws rather than
-        // allocating, naming the variable the way a researcher-facing refusal
-        // does.
+        // The last point before a string of the declared length is
+        // allocated. `fitToLength` pads to `minLength` on both paths below, so
+        // a floor past the cap is where the hundreds of megabytes — or the
+        // `RangeError` — would come from. No value that this generator builds
+        // meets such a floor, so it finds none, and the answer is left blank;
+        // `analyseFeasibility` refuses such a protocol before anything is
+        // drawn.
         if (
           constraints.minLength !== undefined &&
           constraints.minLength > MAX_TEXT_DRAW_LENGTH
         ) {
-          throw new Error(
-            `"${entry.name}" declares minLength ${constraints.minLength}, beyond the ${MAX_TEXT_DRAW_LENGTH} characters a generated value can hold.`,
+          return undefined;
+        }
+
+        const nameVariable = opts?.realisticName === true;
+
+        // An email address or a pattern decides the shape of the whole value,
+        // so it is drawn from the strings that the rules accept rather than
+        // fitted to a length afterwards. A realistic name is still preferred
+        // where it happens to satisfy them.
+        //
+        // Where the length rules permit a length but the draw finds no such
+        // string, it finds no value (`textAnswerLeftBlank`). Where the length
+        // rules permit no length at all, the value is drawn as plain text
+        // below, as a value under contradictory length rules is, and the draw
+        // that asked for it finds that it breaks them and leaves the answer
+        // blank (`drawGroup`).
+        if (textAnswerLeftBlank(constraints)) return undefined;
+        const format = textFormatDrawFor(constraints);
+        if (format?.kind === 'drawable') {
+          if (nameVariable && opts?.preferRealisticName === true) {
+            const realisticName = this.generateConstrainedName(
+              constraints,
+              this.nameFaker,
+            );
+            if (
+              realisticName !== undefined &&
+              textFormatRuleBroken(realisticName, constraints) === undefined
+            ) {
+              return realisticName;
+            }
+          }
+          return format.valueAt(
+            seq ?? this.randomInt(0, Math.max(0, format.count - 1)),
           );
         }
 
-        const nameVariable = isNameVariable(entry) || opts?.forceRealisticName;
         let attemptedRealisticName = false;
         if (nameVariable && opts?.preferRealisticName === true) {
           attemptedRealisticName = true;
@@ -300,36 +307,35 @@ export class ValueGenerator {
       case 'number': {
         const { min: lowerBound, max: upperBound } =
           numberDrawBounds(constraints);
-        const min = Math.ceil(lowerBound);
-        const max = Math.floor(upperBound);
+        const draw = numberDraw(
+          lowerBound,
+          upperBound,
+          prefersWholeNumbers(entry),
+        );
 
-        // A range such as [10.5, 10.7] holds no integer. The schema does not
-        // require number values to be whole, so draw inside the declared range
-        // rather than emitting the nearest integer outside it.
-        if (max < min) {
-          // A redraw has to land somewhere the earlier draws did not, and a
-          // fresh random float promises nothing of the kind: a `unique` number
-          // in a fractional range used to spend its whole redraw budget
-          // recolliding, and threw on a protocol `valueSpaceSize` had just
-          // called wide enough. The sequence walks exactly the values that
-          // count describes, in the order a `unique` slot consumes them.
-          const grid = decimalGrid(lowerBound, upperBound);
-          if (seq !== undefined) return decimalGridValueAt(grid, seq);
+        // A redraw has to land somewhere the earlier draws did not, and a
+        // fresh random value promises nothing of the kind: a `unique` number
+        // used to spend its whole redraw budget recolliding, and threw on a
+        // protocol `valueSpaceSize` had just called wide enough. The sequence
+        // walks exactly the values that count describes, whole ones first, in
+        // the order a `unique` slot consumes them.
+        if (seq !== undefined) return numberDrawValueAt(draw, seq);
 
-          if (upperBound <= lowerBound) return lowerBound;
-          return clamp(
-            Number(
-              this.randomFloat(lowerBound, upperBound).toFixed(
-                SCALAR_DECIMAL_PLACES,
-              ),
-            ),
-            lowerBound,
-            upperBound,
-          );
+        // A whole value where the variable prefers one and its range has any.
+        if (draw.whole !== undefined) {
+          return this.randomInt(draw.whole.min, draw.whole.max);
         }
 
-        if (seq !== undefined) return min + (seq % (max - min + 1));
-        return this.randomInt(min, max);
+        // Otherwise any decimal inside the range, such as [0.1, 1.9], on the
+        // grid that the draw walks (`numberDraw`).
+        if (upperBound <= lowerBound) return lowerBound;
+        return clamp(
+          Number(
+            this.randomFloat(lowerBound, upperBound).toFixed(draw.grid.places),
+          ),
+          lowerBound,
+          upperBound,
+        );
       }
 
       case 'scalar': {

@@ -11,7 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   asEntityAttributeReference,
   getLocaleMetadata,
+  type NodeDefinition,
 } from '@codaco/protocol-validation';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -69,13 +74,13 @@ const egoForm = {
   id: testId('ego-form'),
   type: 'EgoForm',
   label: { en: 'About you' },
-  introductionPanel: { title: { en: 'About you' } },
-  form: {
-    fields: [
+  form: formOf(
+    [
       { id: 'f1', variable: NICKNAME, prompt: { en: 'Your nickname' } },
       { id: 'f2', variable: CLOSENESS, prompt: { en: 'How close' } },
     ],
-  },
+    { before: '# About you' },
+  ),
 };
 
 const oneToManyCensus = {
@@ -142,6 +147,8 @@ const nameGenerator = {
       id: testId('panel'),
       title: { en: 'People you might know' },
       dataSource: ROSTER_ASSET,
+      // The roster's name column, stored in the person's name.
+      columnMapping: [{ column: 'name', variable: NAME }],
     },
   ],
   prompts: [{ id: testId('ng-p1'), text: { en: 'Who do you know?' } }],
@@ -297,7 +304,7 @@ function payloadWith(
           },
         },
         node: {
-          [PERSON]: {
+          [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
             name: 'Person',
             color: 'node-color-seq-1',
             shape: { default: 'circle' },
@@ -341,7 +348,7 @@ function payloadWith(
               },
               [SECRET]: { name: 'secret', type: 'text', encrypted: true },
             },
-          },
+          }),
         },
         edge: { [KNOWS]: { name: 'Knows', color: 'edge-color-seq-1' } },
       },

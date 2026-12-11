@@ -40,6 +40,32 @@ const migratedProtocol = migrateProtocol(protocolJson, undefined, {
 });
 ```
 
+The third argument names the migration's dependencies. `getMigrationInfo(from, to)`
+lists them: a migration is refused without each of its `dependencies`, and does
+without each of its `optionalDependencies`.
+
+The migration from schema 8 to schema 9 has one optional dependency,
+`dataFileColumns`: the columns of each data file that a stage creates nodes
+from, by asset id. The migration cannot read files, so a host that has the
+protocol's files reads the columns first with `collectDataFileColumns`:
+
+```js
+const { protocol, assets } = await extractProtocol(netcanvasFile);
+const migratedProtocol = migrateProtocol(protocol, undefined, {
+  dataFileColumns: await collectDataFileColumns(protocol, assets),
+});
+```
+
+Each Name Generator Roster stage, and each side panel that adds nodes from a
+data file, then maps every column of its file to an attribute of the stage's
+node type, creating an attribute for each column that the codebook does not
+declare. The new attribute is a Number if every value in the column is a
+number, a Date if every value is a date written as YYYY-MM-DD or every value
+is a month written as YYYY-MM, and Text otherwise. Empty values are not
+counted. Without a file's columns, a roster maps only the columns that its
+card, sort and search settings name, and a side panel maps none. The migration
+notes ask the researcher to check the mapping.
+
 2. canUpgrade - checks if protocol can be upgraded from one schema version to another
 
 ```js
@@ -63,6 +89,16 @@ const variableNames = getVariableNamesFromNetwork(network);
 ```js
 const validationResult = validateNames(variableNamesArray);
 ```
+
+## Command line
+
+`protocol-validation <file>` checks a `.netcanvas` file or a `protocol.json`
+file, and exits with 1 when it is not valid. A protocol from an earlier schema
+version is valid when it can be upgraded to a valid current protocol. For a
+`protocol.json` file, the data files of the upgrade (see `dataFileColumns`
+above) are read from an `assets` folder next to it, or else from the folder
+that contains it. Build the package (`pnpm --filter @codaco/protocol-validation build`)
+before running the command from this repository.
 
 ## Stored protocols and interviews
 

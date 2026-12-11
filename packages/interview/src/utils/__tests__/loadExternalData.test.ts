@@ -1,10 +1,7 @@
 import { hash } from 'ohash';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  type Codebook,
-  isUsableExternalAttributeName,
-} from '@codaco/protocol-validation';
+import { isUsableExternalAttributeName } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -12,9 +9,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { testTypeId, testVariableId } from '../../__tests__/testIds';
-import loadExternalData, {
-  makeVariableUUIDReplacer,
-} from '../loadExternalData';
+import loadExternalData, { applyColumnMapping } from '../loadExternalData';
 
 const PERSON = testTypeId('person');
 const PLACE = testTypeId('place');
@@ -24,30 +19,18 @@ const DOTTED = testVariableId('dotted');
 const NAME = testVariableId('name');
 const PROTO = testVariableId('proto');
 
-const codebook: Codebook = {
-  node: {
-    [PERSON]: {
-      name: 'Person',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: {},
-    },
-    [PLACE]: {
-      name: 'Place',
-      color: 'node-color-seq-2',
-      shape: { default: 'square' },
-      variables: {},
-    },
-  },
-};
+const NAME_AND_AGE = [
+  { column: 'name', variable: NAME },
+  { column: 'age', variable: AGE },
+];
 
-describe('makeVariableUUIDReplacer primary-key salt', () => {
+describe('applyColumnMapping primary-key salt', () => {
   it('gives byte-identical rows distinct primary keys when salted by index', () => {
     const row: Partial<NcNode> = {
       [entityAttributesProperty]: { name: 'Alice', age: '30' },
     };
 
-    const replacer = makeVariableUUIDReplacer(codebook, PERSON);
+    const replacer = applyColumnMapping(NAME_AND_AGE, PERSON);
 
     // Two byte-identical rows at different data-file positions.
     const first = replacer(row, 0);
@@ -63,7 +46,7 @@ describe('makeVariableUUIDReplacer primary-key salt', () => {
       [entityAttributesProperty]: { name: 'Bob', age: '42' },
     };
 
-    const replacer = makeVariableUUIDReplacer(codebook, PERSON);
+    const replacer = applyColumnMapping(NAME_AND_AGE, PERSON);
 
     const a = replacer(row, 3);
     const b = replacer(row, 3);
@@ -76,7 +59,7 @@ describe('makeVariableUUIDReplacer primary-key salt', () => {
       [entityAttributesProperty]: { name: 'Carol', age: '50' },
     };
 
-    const replacer = makeVariableUUIDReplacer(codebook, PERSON);
+    const replacer = applyColumnMapping(NAME_AND_AGE, PERSON);
 
     const node = replacer(row, 0);
 
@@ -91,12 +74,31 @@ describe('makeVariableUUIDReplacer primary-key salt', () => {
     // Same asset row, same index, parsed for two different node types (e.g.
     // one roster shared by a person stage and a place stage) — this is the
     // invariant the subject-type prefix exists to guarantee.
-    const asPerson = makeVariableUUIDReplacer(codebook, PERSON)(row, 0);
-    const asPlace = makeVariableUUIDReplacer(codebook, PLACE)(row, 0);
+    const asPerson = applyColumnMapping(NAME_AND_AGE, PERSON)(row, 0);
+    const asPlace = applyColumnMapping(NAME_AND_AGE, PLACE)(row, 0);
 
     expect(asPerson[entityPrimaryKeyProperty]).not.toBe(
       asPlace[entityPrimaryKeyProperty],
     );
+  });
+
+  it('gives a row the same primary key whatever the mapping stores', () => {
+    const row: Partial<NcNode> = {
+      [entityAttributesProperty]: { name: 'Erin', age: '33' },
+    };
+
+    // Editing the mapping must not turn a row into a different node.
+    const both = applyColumnMapping(NAME_AND_AGE, PERSON)(row, 2);
+    const nameOnly = applyColumnMapping(
+      [{ column: 'name', variable: NAME }],
+      PERSON,
+    )(row, 2);
+    const none = applyColumnMapping([], PERSON)(row, 2);
+
+    expect(nameOnly[entityPrimaryKeyProperty]).toBe(
+      both[entityPrimaryKeyProperty],
+    );
+    expect(none[entityPrimaryKeyProperty]).toBe(both[entityPrimaryKeyProperty]);
   });
 });
 
@@ -122,7 +124,7 @@ describe('loadExternalData CSV-vs-JSON selection', () => {
     });
   });
 
-  it('preserves CSV attribute names until codebook remapping', async () => {
+  it('keeps CSV headings as written for the column mapping', async () => {
     const csvText = 'Full Name,profile.name\nAlice,friend\n';
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(csvText));
 
@@ -194,7 +196,7 @@ describe('loadExternalData CSV-vs-JSON selection', () => {
       },
     });
     expect(
-      makeVariableUUIDReplacer(codebook, PERSON)(node, 0)[
+      applyColumnMapping(NAME_AND_AGE, PERSON)(node, 0)[
         entityPrimaryKeyProperty
       ],
     ).toBe(`${PERSON}_${hash({ node, index: 0 })}`);
@@ -325,158 +327,125 @@ describe('loadExternalData column and attribute names', () => {
   });
 });
 
-describe('makeVariableUUIDReplacer column names', () => {
-  const namedCodebook: Codebook = {
-    node: {
-      [PERSON]: {
-        name: 'Person',
-        color: 'node-color-seq-1',
-        shape: { default: 'circle' },
-        variables: {
-          [NAME]: {
-            name: 'Full name',
-            type: 'text',
-          },
-          [AGE]: { name: '年龄', type: 'number' },
-          [CAFE]: { name: 'Café', type: 'text' },
-          [DOTTED]: { name: 'a.b', type: 'text' },
-          [PROTO]: {
-            name: '__proto__',
-            type: 'text',
-          },
-        },
-      },
-    },
-  };
-
-  const replace = (attributes: Record<string, string>) =>
-    makeVariableUUIDReplacer(namedCodebook, PERSON)(
+describe('applyColumnMapping columns', () => {
+  const map = (
+    mapping: { column: string; variable: string }[],
+    attributes: Record<string, string>,
+  ) =>
+    applyColumnMapping(mapping, PERSON)(
       { [entityAttributesProperty]: attributes },
       0,
     )[entityAttributesProperty];
 
-  it('maps a column to the variable whose name it matches, whatever the name contains', () => {
+  it('stores each mapped column under its attribute, whatever the heading contains', () => {
     expect(
-      replace({ 'Full name': 'Ada', '年龄': '36', 'a.b': 'dotted' }),
-    ).toEqual({
-      [NAME]: 'Ada',
-      [AGE]: '36',
-      [DOTTED]: 'dotted',
-    });
+      map(
+        [
+          { column: 'Full name', variable: NAME },
+          { column: '年龄', variable: AGE },
+          { column: 'a.b', variable: DOTTED },
+        ],
+        { 'Full name': 'Ada', '年龄': '36', 'a.b': 'dotted' },
+      ),
+    ).toEqual({ [NAME]: 'Ada', [AGE]: '36', [DOTTED]: 'dotted' });
   });
 
-  it('matches a decomposed header to the NFC variable name without rewriting the value', () => {
-    const decomposedValue = 'Café Central';
-
-    const attributes = replace({ Café: decomposedValue });
-
-    expect(Object.keys(attributes)).toEqual([CAFE]);
-    expect(attributes[CAFE]).toBe(decomposedValue);
+  it('stores no column that the mapping does not name', () => {
+    expect(
+      map([{ column: 'name', variable: NAME }], {
+        name: 'Ada',
+        nickname: 'Addie',
+        [AGE]: '36',
+      }),
+    ).toEqual({ [NAME]: 'Ada' });
   });
 
-  it('does not read a dotted header as a path into the variable id it starts with', () => {
-    const attributes = replace({ [`${NAME}.name`]: 'x' });
-
-    expect(attributes).toEqual({ [`${NAME}.name`]: 'x' });
+  it('stores no column at all without a mapping', () => {
+    expect(map([], { name: 'Ada', age: '36' })).toEqual({});
   });
 
-  it('maps a column named __proto__ to the variable of that name', () => {
-    const attributes = replace(Object.fromEntries([['__proto__', 'one']]));
-
-    expect(attributes).toEqual({ [PROTO]: 'one' });
-    expect(Object.getPrototypeOf(attributes)).toBe(Object.prototype);
+  it('stores nothing for a mapped column that a row does not have', () => {
+    expect(map(NAME_AND_AGE, { name: 'Ada' })).toEqual({ [NAME]: 'Ada' });
   });
 
-  it('keeps an unmatched column named __proto__ or constructor as an attribute', () => {
-    const { [entityAttributesProperty]: attributes } = makeVariableUUIDReplacer(
-      codebook,
-      PERSON,
-    )(
-      {
-        [entityAttributesProperty]: Object.fromEntries([
-          ['__proto__', 'one'],
-          ['constructor', 'two'],
-        ]),
-      },
-      0,
+  it('matches a column by its exact spelling only', () => {
+    const decomposed = 'Cafe\u0301';
+
+    expect(
+      map([{ column: 'Café', variable: CAFE }], { [decomposed]: 'espresso' }),
+    ).toEqual({});
+  });
+
+  it('reads a column named __proto__ or constructor as a column', () => {
+    const attributes = map(
+      [
+        { column: '__proto__', variable: PROTO },
+        { column: 'constructor', variable: NAME },
+      ],
+      Object.fromEntries([
+        ['__proto__', 'one'],
+        ['constructor', 'two'],
+      ]),
     );
 
+    expect(attributes).toEqual({ [PROTO]: 'one', [NAME]: 'two' });
     expect(Object.getPrototypeOf(attributes)).toBe(Object.prototype);
-    expect(
-      Object.getOwnPropertyDescriptor(attributes, '__proto__')?.value,
-    ).toBe('one');
-    expect(attributes.constructor).toBe('two');
+  });
+
+  it('does not read a column named constructor from the prototype of a row without it', () => {
+    expect(map([{ column: 'constructor', variable: NAME }], {})).toEqual({});
+  });
+
+  it('refuses two columns mapped to one attribute, naming both', () => {
+    expect(() =>
+      applyColumnMapping(
+        [
+          { column: 'Café', variable: CAFE },
+          { column: 'cafe', variable: CAFE },
+        ],
+        PERSON,
+      ),
+    ).toThrow(
+      `The data file columns ${JSON.stringify('Café')} and ${JSON.stringify('cafe')} are both mapped to the attribute ${JSON.stringify(CAFE)}.`,
+    );
   });
 });
 
 // Architect and the protocol builder import a roster only when every heading
 // passes isUsableExternalAttributeName. These follow a heading from that check
-// to the variable the interview fills from it.
-describe('a roster heading, from import to the variable it fills', () => {
+// to the attribute that the mapping stores it in.
+describe('a roster heading, from import to the attribute it fills', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
   const cafe = `Caf${String.fromCharCode(0xe9)}`;
-  const cafeDecomposed = `Cafe${String.fromCharCode(0x301)}`;
 
-  const cafeCodebook: Codebook = {
-    node: {
-      [PERSON]: {
-        name: 'Person',
-        color: 'node-color-seq-1',
-        shape: { default: 'circle' },
-        variables: {
-          [CAFE]: { name: cafe, type: 'text' },
-        },
-      },
-    },
-  };
-
-  const fill = async (csvText: string) => {
+  const fill = async (
+    csvText: string,
+    mapping: { column: string; variable: string }[],
+  ) => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(csvText));
     const { nodes } = await loadExternalData('roster.csv', 'stub://url');
     return nodes.map(
       (node, index) =>
-        makeVariableUUIDReplacer(cafeCodebook, PERSON)(node, index)[
+        applyColumnMapping(mapping, PERSON)(node, index)[
           entityAttributesProperty
         ],
     );
   };
 
-  it('fills the variable from a heading spelled decomposed, which import accepts', async () => {
-    expect(isUsableExternalAttributeName(cafeDecomposed)).toBe(true);
-
-    expect(await fill(`${cafeDecomposed}\nespresso\n`)).toEqual([
-      { [CAFE]: 'espresso' },
-    ]);
-  });
-
-  it('refuses headings that are one name written composed and decomposed, naming both', async () => {
-    await expect(
-      fill(`${cafe},${cafeDecomposed}\nespresso,latte\n`),
-    ).rejects.toThrow(
-      `The roster headings ${JSON.stringify(cafe)} and ${JSON.stringify(cafeDecomposed)} both resolve to the attribute "${CAFE}".`,
-    );
-  });
-
-  it('fills the variable from only the heading that matches its case', async () => {
-    expect(
-      await fill(`${cafe},${cafe.toLowerCase()}\nespresso,latte\n`),
-    ).toEqual([{ [CAFE]: 'espresso', [cafe.toLowerCase()]: 'latte' }]);
-  });
-
-  it('fills no variable from a quoted heading with a space at the end, which import refuses', async () => {
+  it('fills no attribute from a quoted heading with a space at the end, which import refuses', async () => {
     expect(isUsableExternalAttributeName(`${cafe} `)).toBe(false);
 
-    expect(await fill(`"${cafe} "\nespresso\n`)).toEqual([
-      { [`${cafe} `]: 'espresso' },
-    ]);
+    expect(
+      await fill(`"${cafe} "\nespresso\n`, [{ column: cafe, variable: CAFE }]),
+    ).toEqual([{}]);
   });
 
-  it('fills the variable from an unquoted heading with spaces round it, which every reader trims', async () => {
-    expect(await fill(` ${cafe} \nespresso\n`)).toEqual([
-      { [CAFE]: 'espresso' },
-    ]);
+  it('fills the attribute from an unquoted heading with spaces round it, which every reader trims', async () => {
+    expect(
+      await fill(` ${cafe} \nespresso\n`, [{ column: cafe, variable: CAFE }]),
+    ).toEqual([{ [CAFE]: 'espresso' }]);
   });
 });

@@ -3,46 +3,31 @@ import { describe, expect, it } from 'vitest';
 import {
   assetBlockAudioRowVariants,
   assetBlockMediaVariants,
+  assetBlockVideoStyle,
+  videoRatioOf,
 } from './assetBlockLayout';
 
 /**
- * The classes the interview drew each block with before they were read from
- * here, written out whole: a change to a band or to the right-to-left rule is
- * a change to what a participant sees, and has to be made on purpose.
+ * The classes the interview draws each block with, written out whole: a
+ * change to a band, or to where a block sits, is a change to what a
+ * participant sees, and has to be made on purpose.
  */
 describe('assetBlockMediaVariants', () => {
   it.each([
-    ['small', 'max-h-48'],
-    ['medium', 'max-h-96'],
-    ['large', 'max-h-[60vh]'],
+    ['small', 'w-full object-contain max-h-48'],
+    ['medium', 'w-full object-contain max-h-96'],
+    ['large', 'w-full object-contain max-h-[60vh]'],
   ] as const)('holds a %s file to %s', (size, expected) => {
     expect(assetBlockMediaVariants({ size })).toBe(expected);
   });
 
-  it.each([
-    ['start', 'max-h-48 object-left rtl:object-right'],
-    ['center', 'max-h-48'],
-    ['end', 'max-h-48 object-right rtl:object-left'],
-  ] as const)(
-    'places a file held to a height at the %s of its box',
-    (align, expected) => {
-      expect(assetBlockMediaVariants({ size: 'small', align })).toBe(expected);
-    },
-  );
+  it('leaves a file with no size as tall as it is at the page’s width', () => {
+    expect(assetBlockMediaVariants({})).toBe('w-full object-contain');
+  });
 
-  it.each(['start', 'center', 'end'] as const)(
-    'does not place a file with no size, which fills the page’s width (%s)',
-    (align) => {
-      expect(assetBlockMediaVariants({ align })).toBe('');
-    },
-  );
-
-  it('places a file at every size alike', () => {
-    expect(assetBlockMediaVariants({ size: 'large', align: 'end' })).toBe(
-      'max-h-[60vh] object-right rtl:object-left',
-    );
-    expect(assetBlockMediaVariants({ size: 'medium', align: 'start' })).toBe(
-      'max-h-96 object-left rtl:object-right',
+  it('holds a picture being resized to the height it is dragged to', () => {
+    expect(assetBlockMediaVariants({ dragged: true })).toBe(
+      'w-full object-contain max-h-(--asset-block-dragged-height)',
     );
   });
 
@@ -50,21 +35,75 @@ describe('assetBlockMediaVariants', () => {
     expect(
       assetBlockMediaVariants({
         size: 'medium',
-        align: 'start',
-        className: 'w-full rounded object-contain',
+        className: 'rounded',
       }),
-    ).toBe(
-      'max-h-96 object-left rtl:object-right w-full rounded object-contain',
+    ).toBe('w-full object-contain max-h-96 rounded');
+  });
+});
+
+describe('assetBlockMediaVariants for a video', () => {
+  const RATIO = 'var(--asset-block-ratio,16/9)';
+  it.each([
+    [
+      'small',
+      `object-contain max-w-full max-h-48 mx-auto block h-auto w-[min(100%,calc(var(--spacing)*48*${RATIO}))]`,
+    ],
+    [
+      'medium',
+      `object-contain max-w-full max-h-96 mx-auto block h-auto w-[min(100%,calc(var(--spacing)*96*${RATIO}))]`,
+    ],
+    [
+      'large',
+      `object-contain max-w-full max-h-[60vh] mx-auto block h-auto w-[min(100%,calc(60vh*${RATIO}))]`,
+    ],
+  ] as const)(
+    'draws a %s video as large as an image, its element no larger than its picture: %s',
+    (size, expected) => {
+      expect(assetBlockMediaVariants({ kind: 'video', size })).toBe(expected);
+    },
+  );
+
+  it('leaves a video with no size as wide as the page', () => {
+    expect(assetBlockMediaVariants({ kind: 'video' })).toBe(
+      'w-full object-contain max-w-full',
+    );
+  });
+
+  it('draws a video being resized to the height it is dragged to', () => {
+    expect(assetBlockMediaVariants({ kind: 'video', dragged: true })).toBe(
+      `object-contain max-w-full max-h-(--asset-block-dragged-height) mx-auto block h-auto w-[min(100%,calc(var(--asset-block-dragged-height)*${RATIO}))]`,
     );
   });
 });
 
+describe('videoRatioOf', () => {
+  const video = (width: number, height: number) =>
+    Object.defineProperties(document.createElement('video'), {
+      videoWidth: { value: width },
+      videoHeight: { value: height },
+    });
+
+  it('is the width over the height of a video that has said how large it is', () => {
+    expect(videoRatioOf(video(640, 360))).toBeCloseTo(16 / 9);
+  });
+
+  it('is unknown until then', () => {
+    expect(videoRatioOf(video(0, 0))).toBeUndefined();
+  });
+});
+
+describe('assetBlockVideoStyle', () => {
+  it('gives a known ratio to the video', () => {
+    expect(assetBlockVideoStyle(2)).toEqual({ '--asset-block-ratio': '2' });
+  });
+
+  it('gives nothing while the ratio is unknown', () => {
+    expect(assetBlockVideoStyle(undefined)).toBeUndefined();
+  });
+});
+
 describe('assetBlockAudioRowVariants', () => {
-  it.each([
-    ['start', 'flex justify-start'],
-    ['center', 'flex justify-center'],
-    ['end', 'flex justify-end'],
-  ] as const)('sits a player at the %s of its line', (align, expected) => {
-    expect(assetBlockAudioRowVariants({ align })).toBe(expected);
+  it('centres a player on its line', () => {
+    expect(assetBlockAudioRowVariants()).toBe('flex justify-center');
   });
 });

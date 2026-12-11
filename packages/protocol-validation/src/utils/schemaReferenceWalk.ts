@@ -6,10 +6,12 @@ import {
   getAssetReferenceDescriptor,
 } from '../schemas/9/asset-reference.ts';
 import type { StageSubject } from '../schemas/9/common/index.ts';
+import { isDynamicValueNameReference } from '../schemas/9/dynamic-value-names.ts';
 import {
   type DynamicValueRole,
   dynamicValueReferencesIn,
   optionIdFromCaseKey,
+  parseDynamicValueName,
 } from '../schemas/9/dynamic-values.ts';
 import {
   getEntityAttributeReferenceDescriptor,
@@ -49,8 +51,6 @@ export type EntityAttributeReferenceHit = {
   exclusive?: ExclusiveSlotDescriptor;
   ownedOptions?: InterfaceOwnedOptionSetKey;
   stageManagedOptions?: StageManagedOptionsDescriptor;
-  /** See `dataSourceColumn` on the reference descriptor. */
-  dataSourceColumn?: true;
   /**
    * Set when the attribute is named inside text that shows dynamic values
    * (see `dynamicValueNameFor`), rather than being the whole of the field at
@@ -59,6 +59,12 @@ export type EntityAttributeReferenceHit = {
    * can name several attributes, so two hits may share a path.
    */
   inMessage?: Readonly<{ name: string; optionIds: readonly string[] }>;
+  /**
+   * Set with `inMessage` when the field at `path` is the name itself, rather
+   * than text that contains it: what a function's parameter reads (see
+   * `dynamicValueNameReference`).
+   */
+  asName?: true;
 };
 
 export type EntityTypeReferenceHit = {
@@ -127,8 +133,9 @@ const isZodType = (value: unknown): value is z.ZodType =>
 // Peel optional / nullable / default wrappers to reach the meaningful node.
 // A pipe (loose-shape-with-refine piped into a narrowing union) is peeled to
 // its INPUT side: it carries the same reference tags at the same paths as the
-// union branches, and — being the permissive stage — still matches in-progress
-// edits that the narrowed union would reject.
+// union branches (each field is declared once and used on both sides, and
+// `narrowed-variant-tags.test.ts` checks it), and — being the permissive stage
+// — still matches in-progress edits that the narrowed union would reject.
 const unwrap = (schema: z.ZodType): z.ZodType => {
   let current = schema;
   for (;;) {
@@ -173,6 +180,7 @@ const hasReference = (schema: z.ZodType): boolean => {
     getAssetReferenceDescriptor(node) !== undefined ||
     holdsAssetBlocks(node) ||
     dynamicValueSiteOf(node) !== undefined ||
+    isDynamicValueNameReference(node) ||
     getStageReferenceSite(node) !== undefined ||
     getProtocolObjectKind(node) !== undefined;
   if (!result) {
@@ -335,6 +343,7 @@ type StringPlan = {
   type: EntityTypeReferenceDescriptor | undefined;
   asset: AssetReferenceDescriptor | undefined;
   stageSite: string | undefined;
+  dynamicValueName: boolean;
 };
 
 type ObjectPlan = {
@@ -429,6 +438,7 @@ const buildPlan = (schema: z.ZodType): WalkPlan => {
       type: getEntityTypeReferenceDescriptor(node),
       asset: getAssetReferenceDescriptor(node),
       stageSite: getStageReferenceSite(node),
+      dynamicValueName: isDynamicValueNameReference(node),
     };
   }
   const assetBlocks = holdsAssetBlocks(node);
@@ -506,7 +516,6 @@ const walkString = (
         exclusive: attributeDescriptor.exclusive,
         ownedOptions: attributeDescriptor.ownedOptions,
         stageManagedOptions: attributeDescriptor.stageManagedOptions,
-        dataSourceColumn: attributeDescriptor.dataSourceColumn,
       },
     ];
   }
@@ -531,6 +540,7 @@ const walkString = (
     if (assetDescriptor.ignoreValues?.includes(value)) return [];
     return [{ kind: 'asset', path, assetId: value }];
   }
+  if (plan.dynamicValueName) return dynamicNameHits(value, path, ctx);
   if (plan.stageSite !== undefined) {
     return [{ kind: 'stage', path, stageId: value, site: plan.stageSite }];
   }
@@ -540,21 +550,22 @@ const walkString = (
 /**
  * The attributes text that shows dynamic values names, each a use of that
  * attribute, so that deleting it is blocked like deleting any other
- * attribute in use. Every translation is read. A name of a node type's own
- * label is about a node of that type, which the codebook path names; any
- * other is a stage's. Existence is checked where the text is, with the rest
- * of what it shows (`findDynamicValueProblems`).
+ * attribute in use. Every translation is read. A name in the text of a
+ * codebook entity type's dynamic attribute or own Label is about that entity
+ * type, which the codebook path
+ * names; any other is a stage's. Existence is checked where the text is,
+ * with the rest of what it shows (`findDynamicValueProblems`).
  */
 const dynamicTextHits = (
   locale: string,
   message: string,
   path: (string | number)[],
   ctx: WalkContext,
-): ReferenceHit[] =>
-  dynamicValueReferencesIn(message).flatMap(
+): ReferenceHit[] => {
+  const hitPath = [...path, locale];
+  return dynamicValueReferencesIn(message).flatMap(
     ({ name, parsed, caseKeys }): ReferenceHit[] => {
       if (parsed?.kind !== 'attribute') return [];
-      const hitPath = [...path, locale];
       return [
         {
           kind: 'attribute',
@@ -575,6 +586,34 @@ const dynamicTextHits = (
       ];
     },
   );
+};
+
+/**
+ * The attribute that a function's parameter reads, named by the field at
+ * `path` (see `dynamicValueNameReference`). A use of the attribute, as a
+ * name in text is.
+ */
+const dynamicNameHits = (
+  name: string,
+  path: (string | number)[],
+  ctx: WalkContext,
+): ReferenceHit[] => {
+  const parsed = parseDynamicValueName(name);
+  if (parsed?.kind !== 'attribute') return [];
+  return [
+    {
+      kind: 'attribute',
+      path,
+      variableId: parsed.variableId,
+      subject:
+        resolveSubject('owningVariable', path, ctx) ??
+        dynamicValueSubject(parsed.role, ctx.stageSubject),
+      existence: 'unchecked',
+      inMessage: { name, optionIds: [] },
+      asName: true,
+    },
+  ];
+};
 
 const walkText = (
   plan: TextPlan,

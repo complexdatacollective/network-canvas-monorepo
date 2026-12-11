@@ -2,6 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { type Redacted } from 'effect';
 import { describe, expect, it } from 'vitest';
 
+import { fieldBlockMarkdown } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -27,6 +29,7 @@ const RELATIONSHIP_TO_EGO = fixtureVariableId(
 );
 const EGO_NAME = fixtureVariableId('ego', 'ego_name');
 const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
+const AGE = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'age');
 
 const en = (text: string) => ({ 'en-US': text });
 
@@ -72,6 +75,7 @@ const nameGeneratorWith = (configured: SectionDoc[]) => ({
     subject: { entity: 'node', type: PERSON },
     form: {
       title: en('Add a person'),
+      content: en(fieldBlockMarkdown(testId('field-1'))),
       fields: [
         {
           id: testId('field-1'),
@@ -413,6 +417,202 @@ describe('the side panels a name generator shows', () => {
       id: testId('panel-1'),
       title: en('People you named earlier'),
       dataSource: 'roster_data',
+      // The file's columns, each stored in the attribute of the same name,
+      // in the order of the file.
+      columnMapping: [
+        { column: 'name', variable: NAME },
+        { column: 'age', variable: AGE },
+      ],
+    });
+  });
+
+  /**
+   * A panel's column mapping follows its data file with no control of its
+   * own. A panel that lists the interview's own network has none, because the
+   * schema refuses one there.
+   */
+  it('drops the column mapping when the panel lists the interview’s own network instead of a data file', async () => {
+    const harness = renderStageEditor({
+      stage: nameGeneratorWith([
+        {
+          id: testId('panel-1'),
+          title: en('People on the roster'),
+          dataSource: 'roster_data',
+          columnMapping: [{ column: 'name', variable: NAME }],
+        },
+      ]),
+      sections: panels,
+    });
+
+    const dialog = await openPanel(harness, 'Edit panel');
+    await harness.user.click(
+      dialog.getByRole('radio', {
+        name: 'Use the network from the in-progress interview',
+      }),
+    );
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryAllByRole('dialog')).toHaveLength(0),
+    );
+
+    expect(panelsOf(await harness.submit())[0]).toEqual({
+      id: testId('panel-1'),
+      title: en('People on the roster'),
+      dataSource: 'existing',
+    });
+  });
+
+  /**
+   * The mapping is made from the file's columns as the panel is saved. A file
+   * that cannot be read has no columns to map, and a mapping made without
+   * them would store none of the file's columns for as long as the panel reads
+   * that file, so the save is refused instead.
+   */
+  it('refuses to save a panel whose data file cannot be read', async () => {
+    const harness = renderStageEditor({
+      stage: nameGeneratorWith([
+        {
+          id: testId('panel-1'),
+          title: en('People on the roster'),
+          dataSource: 'existing',
+        },
+      ]),
+      // Named in the manifest with no bytes behind it, so the host answers
+      // `inspect` about it with a failure.
+      assets: {
+        broken_roster: {
+          name: 'Broken Roster',
+          type: 'network',
+          source: 'broken.json',
+        },
+      },
+      sections: panels,
+    });
+
+    const dialog = await openPanel(harness, 'Edit panel');
+    await harness.user.click(
+      dialog.getByRole('radio', { name: 'Use a network data file' }),
+    );
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Broken Roster' }),
+    );
+    // Said as soon as the file is chosen, where its columns would be listed.
+    expect(
+      await dialog.findByText('This data file could not be read'),
+    ).toBeInTheDocument();
+
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(
+      await dialog.findByText(
+        'The data file could not be read, so its columns could not be mapped to attributes. Choose another data file, or try again later.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  /**
+   * A panel's mapping was made for the file it lists. Saved with another file
+   * that cannot be read, it would store the old file's columns for the new
+   * one, so the save is refused.
+   */
+  it('refuses to save a panel switched to a data file that cannot be read', async () => {
+    const harness = renderStageEditor({
+      stage: nameGeneratorWith([
+        {
+          id: testId('panel-1'),
+          title: en('People on the roster'),
+          dataSource: 'roster_data',
+          columnMapping: [{ column: 'name', variable: NAME }],
+        },
+      ]),
+      assets: {
+        broken_roster: {
+          name: 'Broken Roster',
+          type: 'network',
+          source: 'broken.json',
+        },
+      },
+      sections: panels,
+    });
+
+    const dialog = await openPanel(harness, 'Edit panel');
+    await harness.user.click(
+      await dialog.findByRole('button', { name: 'Change the data file' }),
+    );
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Broken Roster' }),
+    );
+    expect(
+      await dialog.findByText('This data file could not be read'),
+    ).toBeInTheDocument();
+
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(
+      await dialog.findByText(
+        'The data file could not be read, so its columns could not be mapped to attributes. Choose another data file, or try again later.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  /**
+   * The dialog of a panel that lists a data file has the same table as a
+   * roster stage: each column whose heading is the name of an attribute is
+   * mapped to it, and the researcher can leave a column out.
+   */
+  it('maps the columns of a panel’s data file in the panel’s dialog', async () => {
+    const harness = renderStageEditor({
+      stage: nameGeneratorWith([
+        {
+          id: testId('panel-1'),
+          title: en('People on the roster'),
+          dataSource: 'existing',
+        },
+      ]),
+      sections: panels,
+    });
+
+    const dialog = await openPanel(harness, 'Edit panel');
+    // Nothing to map while the panel lists the interview's own network.
+    expect(dialog.queryByRole('table')).toBeNull();
+    await chooseImportedNetwork(harness, dialog);
+
+    const rowFor = async (heading: string) => {
+      let found: HTMLElement | undefined;
+      await waitFor(() => {
+        found = dialog
+          .getAllByRole('row')
+          .find(
+            (row) =>
+              within(row).queryAllByRole('cell')[0]?.firstElementChild
+                ?.textContent === heading,
+          );
+        expect(found).toBeDefined();
+      });
+      if (found === undefined) throw new Error(`no row for ${heading}`);
+      return found;
+    };
+    const statusOf = (row: HTMLElement) =>
+      within(row).getAllByRole('cell').at(-1)?.textContent;
+
+    expect(statusOf(await rowFor('name'))).toBe('Matched by name');
+    await harness.user.click(within(await rowFor('age')).getByRole('combobox'));
+    await harness.user.click(
+      await screen.findByRole('option', { name: 'Leave this column unmapped' }),
+    );
+    await waitFor(async () =>
+      expect(statusOf(await rowFor('age'))).toBe('Not included'),
+    );
+
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryAllByRole('dialog')).toHaveLength(0),
+    );
+    expect(panelsOf(await harness.submit())[0]).toEqual({
+      id: testId('panel-1'),
+      title: en('People on the roster'),
+      dataSource: 'roster_data',
+      columnMapping: [{ column: 'name', variable: NAME }],
     });
   });
 
@@ -571,6 +771,7 @@ describe('the side panels a name generator shows', () => {
           label: en('Name Generator'),
           form: {
             title: en('Add a person'),
+            content: en(fieldBlockMarkdown(testId('field-1'))),
             fields: [
               {
                 id: testId('field-1'),
@@ -677,7 +878,7 @@ describe('the side panels a name generator shows', () => {
     const dialog = await openPanel(harness, 'Edit panel');
     expect(
       dialog.queryByText(
-        'This rule is about the ego, which these rules cannot ask about. Edit or delete the rule.',
+        'This rule is about the participant, which these rules cannot ask about. Edit or delete the rule.',
       ),
     ).not.toBeInTheDocument();
 
@@ -773,7 +974,7 @@ describe('the side panels a name generator shows', () => {
       harness.outline().find((section) => section.title === 'Side panels')
         ?.state,
     ).toContain(
-      'External-data panel filters cannot use edge rules; rules must target node attributes.',
+      'A panel that lists the rows of a data file cannot filter them by their edges. Use rules about node attributes.',
     );
   });
 
@@ -844,13 +1045,13 @@ describe('the side panels a name generator shows', () => {
 
     harness.receiveCodebookUpdate({
       node: {
-        [PLACE]: {
+        [PLACE]: nodeTypeFixture({
           name: 'place',
           color: 'node-color-seq-2',
           icon: 'add-a-place',
           shape: { default: 'square' },
           variables: {},
-        },
+        }),
       },
     });
 
@@ -944,25 +1145,27 @@ describe('a panel filter emptied down to nothing', () => {
 });
 
 /**
- * Rules that read the interview are checked without the participant's
- * passphrase, so the schema refuses one comparing an encrypted attribute
- * there; whether it was answered survives encryption, so a rule asking only
- * that is accepted. A panel over an imported file reads the file's own plain
- * values instead, and the schema accepts the same comparison — refusing it
- * would hold the panel's dialog shut over an edit nothing is wrong with.
+ * Rules are checked without the participant's passphrase, so the schema
+ * refuses one comparing an encrypted attribute; whether it was answered
+ * survives encryption, so a rule asking only that is accepted. A panel over
+ * an imported file is no exception: its rows carry only the attributes that a
+ * column is mapped to, and no column can be mapped to an encrypted attribute.
  */
 describe('a panel filter on an encrypted attribute', () => {
   const panelReading = (dataSource: string) => ({
     id: testId('panel-1'),
     title: en('People you named earlier'),
     dataSource,
+    ...(dataSource === 'existing'
+      ? {}
+      : { columnMapping: [{ column: 'name', variable: NAME }] }),
     filter: {
       join: 'AND',
       rules: [personRule(testId('rule-1'), RELATIONSHIP_TO_EGO)],
     },
   });
 
-  it('saves a panel over an imported file that holds one', async () => {
+  it('refuses a panel over an imported file that compares one', async () => {
     const harness = renderStageEditor({
       stage: nameGeneratorWith([panelReading('roster_data')]),
       sections: panels,
@@ -970,16 +1173,19 @@ describe('a panel filter on an encrypted attribute', () => {
     });
 
     const dialog = await openPanel(harness, 'Edit panel');
-    expect(dialog.queryByText(/encrypted/)).toBeNull();
-    const title = dialog.getByRole('textbox', { name: 'Panel title' });
-    await harness.user.clear(title);
-    await harness.user.type(title, 'People on the roster');
-    await saveTheRow(harness, dialog);
+    expect(
+      dialog.getByText(
+        'This rule compares the answers to an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether an encrypted attribute is answered. Edit or delete the rule.',
+      ),
+    ).toBeInTheDocument();
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
 
-    expect(panelsOf(await harness.submit())[0]).toEqual({
-      ...panelReading('roster_data'),
-      title: en('People on the roster'),
-    });
+    expect(
+      await dialog.findByText(
+        'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
   it('refuses the same panel over the interview’s own network', async () => {
@@ -1024,6 +1230,97 @@ describe('a panel filter on an encrypted attribute', () => {
     await saveTheRow(harness, dialog);
 
     expect(panelsOf(await harness.submit())[0]).toEqual(panel);
+  });
+});
+
+/**
+ * A panel over an imported file filters the file's rows, which carry only the
+ * attributes that a column of the file is mapped to (NODE-LABEL-DECISIONS §8).
+ * A rule about any other attribute never matches anyone, so the panel is not
+ * saved with one, and the rule's attribute list shows those attributes as not
+ * available.
+ */
+describe('a panel filter on an attribute that no column is mapped to', () => {
+  const ROW_PROBLEM =
+    'No column of the data file is mapped to the attribute in this rule, so the rule never matches. Map a column to this attribute, or choose another attribute.';
+  const panelFilteredBy = (attribute: string) => ({
+    id: testId('panel-1'),
+    title: en('People on the roster'),
+    dataSource: 'roster_data',
+    columnMapping: [{ column: 'name', variable: NAME }],
+    filter: {
+      join: 'AND',
+      rules: [personRule(testId('rule-1'), attribute)],
+    },
+  });
+
+  it('refuses the panel, marking the rule', async () => {
+    const harness = renderStageEditor({
+      stage: nameGeneratorWith([panelFilteredBy(RELATIONSHIP_TO_EGO)]),
+      sections: panels,
+    });
+
+    const dialog = await openPanel(harness, 'Edit panel');
+    expect(dialog.getByText(ROW_PROBLEM)).toBeInTheDocument();
+    await harness.user.click(dialog.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await dialog.findByText(
+        'Rule 1 cannot be used as it stands. Open it to fix it, or delete it.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  // A protocol can arrive holding one: the stage save is refused, and the
+  // schema's own sentence is shown on the section that holds the panel.
+  it('refuses the stage that arrives holding one', async () => {
+    const harness = renderStageEditor({
+      stage: nameGeneratorWith([panelFilteredBy(RELATIONSHIP_TO_EGO)]),
+      sections: panels,
+    });
+
+    expect(await screen.findByText('People on the roster')).toBeInTheDocument();
+    expect(await harness.submit()).toBeNull();
+    expect(
+      harness.outline().find((section) => section.title === 'Side panels')
+        ?.state,
+    ).toContain(
+      'The panel filter has a rule about the attribute "relationship_to_ego", but no column of the data file is mapped to it.',
+    );
+  });
+
+  it('saves a panel whose rule is about a mapped attribute', async () => {
+    const harness = renderStageEditor({
+      stage: nameGeneratorWith([panelFilteredBy(NAME)]),
+      sections: panels,
+    });
+
+    const dialog = await openPanel(harness, 'Edit panel');
+    expect(dialog.queryByText(ROW_PROBLEM)).toBeNull();
+    const title = dialog.getByRole('textbox', { name: 'Panel title' });
+    await harness.user.clear(title);
+    await harness.user.type(title, 'Roster');
+    await saveTheRow(harness, dialog);
+
+    expect(panelsOf(await harness.submit())[0]).toEqual({
+      ...panelFilteredBy(NAME),
+      title: en('Roster'),
+    });
+  });
+
+  it('does not judge a panel over the interview’s own network', async () => {
+    const { columnMapping: _mapping, ...overNetwork } = {
+      ...panelFilteredBy(RELATIONSHIP_TO_EGO),
+      dataSource: 'existing',
+    };
+    const harness = renderStageEditor({
+      stage: nameGeneratorWith([overNetwork]),
+      sections: panels,
+    });
+
+    const dialog = await openPanel(harness, 'Edit panel');
+    expect(dialog.queryByText(ROW_PROBLEM)).toBeNull();
   });
 });
 

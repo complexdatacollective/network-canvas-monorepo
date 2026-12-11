@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { expect, within } from 'storybook/test';
 
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import type {
   CodebookSubject,
@@ -23,7 +24,7 @@ const CONSENT = testVariableId('consent');
 const CONTEXT: ProtocolBuilderProtocolContext = {
   codebook: {
     node: {
-      [PERSON]: {
+      [PERSON]: nodeTypeFixture({
         name: 'Person',
         color: 'node-color-seq-1',
         icon: 'add-a-person',
@@ -40,13 +41,13 @@ const CONTEXT: ProtocolBuilderProtocolContext = {
             component: 'Number',
           },
         },
-      },
-      [PLACE]: {
+      }),
+      [PLACE]: nodeTypeFixture({
         name: 'Place',
         color: 'node-color-seq-2',
         icon: 'add-a-place',
         shape: { default: 'square' },
-      },
+      }),
     },
     edge: {
       [KNOWS]: {
@@ -90,8 +91,12 @@ function InteractiveCodebookSurface() {
       <CodebookSurface
         context={CONTEXT}
         onCreateEntity={(entity) => setLastAction(`Create ${entity} entity.`)}
-        onEditEntity={(subject) =>
-          setLastAction(`Edit ${subjectName(subject)}.`)
+        onEditEntity={(subject, focus) =>
+          setLastAction(
+            focus === undefined
+              ? `Edit ${subjectName(subject)}.`
+              : `Edit ${subjectName(subject)}, opened to ${focus}.`,
+          )
         }
         onCreateVariable={(subject) =>
           setLastAction(`Create an attribute for ${subjectName(subject)}.`)

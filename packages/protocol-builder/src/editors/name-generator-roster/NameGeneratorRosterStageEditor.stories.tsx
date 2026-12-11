@@ -4,7 +4,10 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 
 import StageEditor from '../../StageEditor.tsx';
-import { fixtureStageId } from '../../testing/protocolFixture.ts';
+import {
+  fixtureStageId,
+  fixtureVariableId,
+} from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
 import { nameGeneratorRosterStageEditor } from './NameGeneratorRosterStageEditor.ts';
 
@@ -28,7 +31,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The name generator a participant chooses people from an imported list with. The data file comes first, because what a card shows, what the list is ordered by and what a search matches are all chosen from its columns.',
+          'The name generator a participant chooses people from an imported list with. The data file comes first, because what a card shows, what the list is ordered by and what a search matches are all chosen from the attributes in which its columns are stored.',
       },
     },
   },
@@ -44,11 +47,9 @@ export const OrderingTheRoster: Story = {
     const canvas = within(canvasElement);
     await awaitPassiveEffects();
 
-    // The columns arrive from the gateway, so nothing on this stage can be
-    // configured until they have.
-    await canvas.findByText(
-      'The people in it carry these attributes: age and name.',
-    );
+    // The columns arrive from the gateway, and the attributes in which they
+    // are stored are offered once they have.
+    await canvas.findByText(/2 of 2 columns are mapped\./);
 
     const sortable = await canvas.findByRole('list', {
       name: /Sortable properties/,
@@ -73,7 +74,9 @@ export const OrderingTheRoster: Story = {
     // identical above.
     await expect(
       canvas.getByRole('region', { name: 'What the host was asked to commit' }),
-    ).toHaveTextContent('"variable": "name"');
+    ).toHaveTextContent(
+      `"variable": "${fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name')}"`,
+    );
   },
 };
 

@@ -4,6 +4,7 @@ import {
   testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import type { RootState } from '~/ducks/modules/root';
 import { buildMapboxToken } from '~/templates/__tests__/buildMapboxToken';
 import {
@@ -47,7 +48,6 @@ const protocol = {
       id: 's2',
       type: 'NameGeneratorRoster',
       allAddedNotice: { en: 'There is nothing left to add from this list.' },
-      unnamedLabel: { en: 'Unnamed {count}' },
       label: 'Roster',
       subject: { entity: 'node', type: PERSON },
       dataSource: 'asset1',
@@ -55,14 +55,14 @@ const protocol = {
   ],
   codebook: {
     node: {
-      [PERSON]: {
+      [PERSON]: withDefaultNodeLabel({
         name: 'Person',
         color: 'node-color-seq-1',
         variables: {
           [V1]: { name: 'Used variable', type: 'text' },
           [testVariableId('v2')]: { name: 'Unused variable', type: 'text' },
         },
-      },
+      }),
     },
   },
   assetManifest: {

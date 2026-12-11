@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { withFinishStage } from '../../../../__tests__/finishStage.ts';
 import { parseIssues } from '../../../../__tests__/schemaIssues.ts';
 import { familyPedigreeWordingIn } from '../../../../__tests__/suppliedWording.ts';
-import { testId, testVariableId } from '../../../../__tests__/testIds.ts';
+import { testId } from '../../../../__tests__/testIds.ts';
+import { formOf, withDefaultNodeLabel } from '../../../../testing/fixtures.ts';
 import { findExclusiveVariableConflicts } from '../../../../utils/findExclusiveVariableConflicts.ts';
 import { localized, localizedOptions } from '../../../../utils/test-utils.ts';
 import {
@@ -14,6 +15,9 @@ import {
   GENDER_IDENTITY_OPTIONS,
   GENDER_IDENTITY_TERMS,
 } from '../../__tests__/pedigreeGenderFixtures.ts';
+import { dynamicValueNameFor } from '../../dynamic-value-names.ts';
+import { findSiteMessageProblem } from '../../dynamic-value-validation.ts';
+import { interfaceTextValueContext } from '../../dynamic-values.ts';
 import {
   PEDIGREE_RELATIONSHIP_KIND_OPTIONS,
   PEDIGREE_RELATIONSHIPS_TO_PARTICIPANT,
@@ -23,6 +27,7 @@ import { ProtocolSchemaV9 } from '../../schema.ts';
 import {
   FAMILY_PEDIGREE_BUILD_PROMPT_ID,
   familyPedigreeStage,
+  PEDIGREE_PERSON_BINDING,
 } from '../family-pedigree.ts';
 
 const base = {
@@ -59,7 +64,7 @@ const protocolWith = (
   localization: { defaultLocale: 'en', locales: ['en'] },
   codebook: {
     node: {
-      person: {
+      person: withDefaultNodeLabel({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' as const },
@@ -109,7 +114,7 @@ const protocolWith = (
             ],
           },
         },
-      },
+      }),
     },
     edge: {
       family: {
@@ -158,15 +163,13 @@ describe('familyPedigreeStage', () => {
     expect(
       familyPedigreeStage.safeParse({
         ...base,
-        form: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: 'age',
-              prompt: localized('How old are they?'),
-            },
-          ],
-        },
+        form: formOf([
+          {
+            id: testId('field-1'),
+            variable: 'age',
+            prompt: localized('How old are they?'),
+          },
+        ]),
       }).success,
     ).toBe(true);
   });
@@ -298,23 +301,23 @@ describe('familyPedigreeStage', () => {
       ).toBe(true);
     });
 
+    // What the wording shows is checked where it is shown, against the
+    // contextual values that its binding gives it.
+    const problemOf = (message: string, locale = 'en') =>
+      findSiteMessageProblem(
+        message,
+        interfaceTextValueContext(PEDIGREE_PERSON_BINDING),
+        locale,
+      );
+
     it('is not told how many parents are missing', () => {
       expect(
-        parseIssues(
-          familyPedigreeStage.safeParse(
-            withParentsItem(
-              '{missing, plural, one {Add a parent for {name}} other {Add parents for {name}}}',
-            ),
-          ),
+        problemOf(
+          '{missing, plural, one {Add a parent for {name}} other {Add parents for {name}}}',
         ),
-      ).toEqual([
-        {
-          path: 'completeness.itemText.parents.listItem.en',
-          code: 'custom',
-          message:
-            '"missing" cannot choose between versions of this text by number. This text can only use "isYou", "name".',
-        },
-      ]);
+      ).toBe(
+        'This wording cannot use "missing": it is not one of the contextual attributes of this wording.',
+      );
     });
 
     it('may be one phrase for everyone, naming the person', () => {
@@ -323,87 +326,45 @@ describe('familyPedigreeStage', () => {
           withParentsItem('Add biological parents for {name}'),
         ).success,
       ).toBe(true);
+      expect(problemOf('Add biological parents for {name}')).toBeUndefined();
     });
 
     // The supplied wording names everyone but the participant, so a
     // translation must too.
     it('must name someone other than the participant', () => {
-      const result = familyPedigreeStage.safeParse(
-        withParentsItem(
+      expect(
+        problemOf(
           '{isYou, select, true {Add your biological parents} other {Add biological parents}}',
         ),
+      ).toBe(
+        'This wording must show the person’s name where the person is not the participant.',
       );
-      expect(result.success).toBe(false);
-      expect(result.error?.issues[0]?.message).toBe(
-        'This text must include the attribute "{name}" in the "isYou: other" scenario.',
-      );
+      expect(
+        problemOf(
+          '{isYou, select, true {Add your biological parents} other {Add biological parents for {name}}}',
+        ),
+      ).toBeUndefined();
     });
 
     it('must name them in every translation, not only the default language', () => {
-      const text = pedigreeCompletenessText();
-      const result = familyPedigreeStage.safeParse(
-        withCompleteness({
-          ...text,
-          itemText: {
-            ...text.itemText,
-            parents: {
-              listItem: {
-                en: '{isYou, select, true {Add your biological parents} other {Add biological parents for {name}}}',
-                es: '{isYou, select, true {Añade a tus padres biológicos} other {Añade a los padres biológicos}}',
-              },
-            },
-          },
-        }),
-      );
-      expect(result.success).toBe(false);
-      expect(result.error?.issues).toHaveLength(1);
-      expect(result.error?.issues[0]?.path.at(-1)).toBe('es');
-      expect(result.error?.issues[0]?.message).toBe(
-        'This text must include the attribute "{name}" in the "isYou: other" scenario.',
+      expect(
+        problemOf(
+          '{isYou, select, true {Añade a tus padres biológicos} other {Añade a los padres biológicos}}',
+          'es',
+        ),
+      ).toBe(
+        'This wording must show the person’s name where the person is not the participant.',
       );
     });
 
     it('may not use anything else', () => {
-      expect(
-        parseIssues(
-          familyPedigreeStage.safeParse(
-            withParentsItem('Add parents for {relative}'),
-          ),
-        ),
-      ).toEqual([
-        {
-          path: 'completeness.itemText.parents.listItem.en',
-          code: 'custom',
-          message:
-            '"{relative}" is not something this text can show. This text can only use "isYou", "name".',
-        },
-      ]);
+      expect(problemOf('Add parents for {relative}')).toBe(
+        'This wording cannot use "relative": it is not one of the contextual attributes of this wording.',
+      );
       // No entry is told how many are missing.
-      const text = pedigreeCompletenessText();
-      expect(
-        parseIssues(
-          familyPedigreeStage.safeParse(
-            withCompleteness({
-              ...text,
-              itemText: {
-                ...text.itemText,
-                details: {
-                  listItem: {
-                    en: '{missing, plural, other {# details missing}}',
-                  },
-                },
-              },
-            }),
-          ),
-        ),
-      ).toEqual([
-        {
-          path: 'completeness.itemText.details.listItem.en',
-          code: 'custom',
-          message:
-            '"missing" cannot choose between versions of this text by number. This text can only use "isYou", "name".',
-        },
-      ]);
+      expect(problemOf('{missing, plural, other {# details missing}}')).toBe(
+        'This wording cannot use "missing": it is not one of the contextual attributes of this wording.',
+      );
     });
   });
 
@@ -595,7 +556,8 @@ describe('FamilyPedigree in a whole protocol', () => {
       {
         path: 'stages.0.nominationPrompts.0.attribute',
         code: 'custom',
-        message: `The attribute "${testVariableId('relText')}" must be of type boolean`,
+        message:
+          'This setting needs a Boolean attribute, but "RelationshipText" is a text attribute.',
       },
     ]);
     // Nor can it be the attribute marking the participant.
@@ -612,7 +574,8 @@ describe('FamilyPedigree in a whole protocol', () => {
       {
         path: 'stages.0.nominationPrompts.0.attribute',
         code: 'custom',
-        message: 'The attribute "missing" does not exist in the codebook',
+        message:
+          'This setting uses an attribute that is not in the codebook. Choose another attribute.',
       },
     ]);
   });
@@ -623,15 +586,13 @@ describe('FamilyPedigree in a whole protocol', () => {
         withFinishStage(
           protocolWith({
             ...base,
-            form: {
-              fields: [
-                {
-                  id: testId('field-1'),
-                  variable,
-                  prompt: localized('Tell us'),
-                },
-              ],
-            },
+            form: formOf([
+              {
+                id: testId('field-1'),
+                variable,
+                prompt: localized('Tell us'),
+              },
+            ]),
           }),
         ),
       );
@@ -641,7 +602,8 @@ describe('FamilyPedigree in a whole protocol', () => {
       {
         path: 'stages.0.form.fields.0.variable',
         code: 'custom',
-        message: `Form field attribute "${testVariableId('hd')}" must define a component (input control) to be rendered as a form field.`,
+        message:
+          'The attribute "HeartDisease" has no input control, so a form cannot ask about it. Choose an input control for it.',
       },
     ]);
   });
@@ -669,11 +631,9 @@ describe('FamilyPedigree in a whole protocol', () => {
           nominationPrompts: [
             { id: testId('heart'), text: localized('Who?'), attribute: 'hd' },
           ],
-          form: {
-            fields: [
-              { id: testId('field-1'), variable, prompt: localized('Tell us') },
-            ],
-          },
+          form: formOf([
+            { id: testId('field-1'), variable, prompt: localized('Tell us') },
+          ]),
         }),
         ['stages', 0, 'form', 'fields', 0, 'variable'],
       );
@@ -776,22 +736,21 @@ describe('FamilyPedigree in a whole protocol', () => {
         {
           path: 'stages.0.nodeConfiguration.relationshipToParticipantAttribute',
           code: 'custom',
-          message: `The attribute "${testVariableId('relText')}" must be of type categorical`,
+          message:
+            'This setting needs a categorical attribute, but "RelationshipText" is a text attribute.',
         },
       ]);
     });
 
     it('refuses an additional person field, or another of the stage’s answers, on the same attribute', () => {
       const asField = withRelationship('rel', {
-        form: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: 'rel',
-              prompt: localized('Who?'),
-            },
-          ],
-        },
+        form: formOf([
+          {
+            id: testId('field-1'),
+            variable: 'rel',
+            prompt: localized('Who?'),
+          },
+        ]),
       });
       expect(
         issuesAt(asField, ['stages', 0, 'form', 'fields', 0, 'variable']),
@@ -861,15 +820,13 @@ describe('FamilyPedigree in a whole protocol', () => {
   it('detects the participant marker being reused as a form field', () => {
     const stage = {
       ...base,
-      form: {
-        fields: [
-          {
-            id: testId('field-1'),
-            variable: 'isEgo',
-            prompt: localized('Are you the participant?'),
-          },
-        ],
-      },
+      form: formOf([
+        {
+          id: testId('field-1'),
+          variable: 'isEgo',
+          prompt: localized('Are you the participant?'),
+        },
+      ]),
     };
     const protocol = protocolWith(stage);
     const conflicts = findExclusiveVariableConflicts(protocol);
@@ -887,4 +844,104 @@ describe('FamilyPedigree in a whole protocol', () => {
       },
     ]);
   });
+});
+
+// "Is the participant" is available only in the fields of a Family Pedigree
+// stage's person form, and a stage's condition only about a node or edge that
+// some text on the stage refers to (design §18).
+describe('the conditions of a Family Pedigree stage', () => {
+  const CONDITION = testId('is-you');
+  const conditionName = dynamicValueNameFor({
+    kind: 'condition',
+    conditionId: CONDITION,
+  });
+  const choosing = `{${conditionName}, select, true {you} other {them}}`;
+  const participantRule = {
+    type: 'participant',
+    id: testId('participant-rule'),
+    options: { is: true },
+  };
+  const nodeRule = {
+    type: 'node',
+    id: testId('node-rule'),
+    options: { type: 'person', attribute: 'hd', operator: 'EXISTS' },
+  };
+
+  /** The issues of a stage with `condition`, whose person form asks `prompt`. */
+  const issuesOf = (
+    condition: Readonly<Record<string, unknown>>,
+    { prompt = 'Draw your family', field = 'How old are they?' } = {},
+  ) => {
+    const protocol = protocolWith({
+      ...base,
+      prompt: localized(prompt),
+      form: formOf([
+        { id: testId('field-1'), variable: 'age', prompt: localized(field) },
+      ]),
+      conditions: { [CONDITION]: condition },
+    });
+    const person = protocol.codebook.node.person;
+    const result = ProtocolSchemaV9.safeParse(
+      withFinishStage({
+        ...protocol,
+        codebook: {
+          ...protocol.codebook,
+          node: {
+            person: {
+              ...person,
+              variables: {
+                ...person.variables,
+                age: { name: 'Age', type: 'text', component: 'Text' },
+              },
+            },
+          },
+        },
+      }),
+    );
+    return result.success
+      ? []
+      : result.error.issues.map((issue) => ({
+          path: issue.path.join('.'),
+          message: issue.message,
+        }));
+  };
+
+  it('may ask whether the node in the person form is the participant', () => {
+    expect(
+      issuesOf(
+        { about: 'node', rules: [participantRule] },
+        { field: `How old are ${choosing}?` },
+      ),
+    ).toEqual([]);
+  });
+
+  it('cannot be shown by the stage’s prompt, which no node is in', () => {
+    expect(
+      issuesOf(
+        { about: 'node', rules: [participantRule] },
+        { prompt: `Draw ${choosing} family` },
+      ),
+    ).toEqual([
+      {
+        path: 'stages.0.prompt.en',
+        message: expect.stringContaining('has logic whose rules are about'),
+      },
+    ]);
+  });
+
+  it.each(['dyadSource', 'dyadTarget', 'focal'])(
+    'cannot be about %s, which no text on the stage refers to',
+    (about) => {
+      for (const rule of [participantRule, nodeRule]) {
+        expect(issuesOf({ about, rules: [rule] })).toEqual([
+          {
+            path: `stages.0.conditions.${CONDITION}.about`,
+            message: expect.stringContaining(
+              'but no wording on this stage refers to that node',
+            ),
+          },
+        ]);
+      }
+    },
+  );
 });

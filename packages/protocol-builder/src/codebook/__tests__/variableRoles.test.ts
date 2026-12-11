@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { familyPedigreeWordingIn } from '@codaco/interview/supplied-wording';
-import { PEDIGREE_SEX_ASSIGNED_AT_BIRTH_OPTIONS } from '@codaco/protocol-validation';
+import {
+  PEDIGREE_SEX_ASSIGNED_AT_BIRTH_OPTIONS,
+  fieldBlockMarkdown,
+} from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -19,7 +23,6 @@ import {
   buildInterfaceOwnedOptionMap,
   buildStageManagedOptionMap,
   buildVariableRoleMap,
-  buildVariableUsageIndex,
   entityTypeUsageKey,
   hasConflictingUse,
   hasUnvalidatedUse,
@@ -65,7 +68,7 @@ const settings = {
 
 const sections = (): Record<string, SectionDoc> => ({
   ...settings,
-  [sectionId({ kind: 'codebookNode', typeId: PERSON })]: {
+  [sectionId({ kind: 'codebookNode', typeId: PERSON })]: nodeTypeFixture({
     name: 'Person',
     color: 'node-color-seq-1',
     shape: { default: 'circle' },
@@ -87,13 +90,14 @@ const sections = (): Record<string, SectionDoc> => ({
         ],
       },
     },
-  },
+  }),
   [sectionId({ kind: 'stage', stageId: FORM_STAGE_ID })]: {
     id: FORM_STAGE_ID,
     type: 'AlterForm',
     label: { en: 'Form' },
     subject: SUBJECT,
     form: {
+      content: { en: fieldBlockMarkdown(testId('field-1')) },
       fields: [
         {
           id: testId('field-1'),
@@ -379,17 +383,10 @@ describe('variable role helpers', () => {
     ).toBeUndefined();
   });
 
-  it('groups schema-derived variable and entity-type usage with structured hits', () => {
+  it('groups schema-derived entity-type usage with structured hits', () => {
     const context = protocolContextFromSections(sections());
-    const variableUsage = buildVariableUsageIndex(context);
     const entityUsage = buildEntityTypeUsageIndex(context);
 
-    expect(variableUsage[variableRoleKey(SUBJECT, CATEGORY)]).toHaveLength(2);
-    expect(
-      variableUsage[variableRoleKey(SUBJECT, CATEGORY)]?.map(
-        ({ path }) => path[2],
-      ),
-    ).toEqual(expect.arrayContaining(['prompts', 'form']));
     expect(entityUsage[entityTypeUsageKey('node', PERSON)]).toHaveLength(2);
   });
 

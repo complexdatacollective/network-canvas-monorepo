@@ -55,9 +55,15 @@ const protocol = synth.getProtocol(); // protocol.localization is the declaratio
 
 ## Refused protocols
 
-Generated values satisfy the validation rules a protocol declares on its variables, so a synthetic network holds only data a participant could have entered. Where a protocol's rules cannot all be satisfied at once, `generateNetwork` throws `SyntheticDataConstraintError` rather than emitting data the interview would reject.
+A synthetic network contains only data that a participant could have entered. The interview checks the validation rules of a variable only on a form that shows a field for it, so `generateNetwork` applies the rules of a variable only to the answers that such a form asks for:
 
-Most refusals are decided before anything is drawn, from the declared bounds alone, so they do not depend on the seed. The remainder are raised while drawing, when a variable runs out of values against the ones its rules tie it to.
+- A value that a stage gives without a form, such as a prompt's attribute, a roster row, a bin, a Sociogram highlight or a Tie Strength Census answer, is not checked against its own variable's rules. The rules of the answers that a form asks for are still compared with it.
+- A form compares an answer only with the values that the person, edge or ego already has when the form is submitted. A Name Generator gives a prompt's attributes after its form is submitted, so its form does not compare answers with them.
+- A comparison or a `unique` rule ignores an answer that is blank.
+
+`generateNetwork` throws `SyntheticDataConstraintError` only when no participant could complete the interview: for example, when two required answers that the same form always asks contradict each other, or when a required `unique` answer has fewer possible values than the number of people who must give it. It does not refuse a protocol only because some participants could not complete it.
+
+Every refusal is decided before anything is drawn, from the declared rules and the values that the protocol fixes, so it does not depend on the seed. While drawing, `generateNetwork` never refuses. Where it finds no value for an answer that meets every rule, given the other answers, it leaves that answer blank: the answer is not written, and it does not take a `unique` value.
 
 The error's `conflicts` array carries one `ConstraintConflict` per problem, each naming the entity (`entity`, plus `entityType` and `entityTypeName` for nodes and edges), the `variableIds` and `variableNames` involved, the `rules` at issue, and a `reason`. A consumer can render these directly; the error's `message` is the same information as text.
 

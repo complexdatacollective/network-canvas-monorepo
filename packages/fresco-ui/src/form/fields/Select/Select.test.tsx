@@ -1,4 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import NativeSelectField from './Native';
@@ -214,5 +221,190 @@ describe('styled select', () => {
     expect(
       screen.getByRole('combobox', { name: 'Variable type' }),
     ).toHaveTextContent('Select a variable type');
+  });
+});
+
+describe('styled select with groups and previews', () => {
+  const GROUPS = [
+    {
+      label: 'Text',
+      icon: <svg data-testid="text-mark" />,
+      options: [
+        { label: 'Text Input', value: 'Text' },
+        { label: 'Text Area', value: 'TextArea' },
+      ],
+    },
+    {
+      label: 'Number',
+      icon: <svg data-testid="number-mark" />,
+      options: [{ label: 'Number Input', value: 'Number' }],
+    },
+  ];
+
+  it('draws each group under its label, with the icon in the label', async () => {
+    const user = userEvent.setup();
+    render(
+      <StyledSelectField
+        name="component"
+        aria-label="Input control"
+        options={GROUPS}
+        value={undefined}
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox', { name: 'Input control' }));
+    const text = await screen.findByRole('group', { name: 'Text' });
+    expect(
+      within(text)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Text Input', 'Text Area']);
+    const number = screen.getByRole('group', { name: 'Number' });
+    expect(
+      within(number)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Number Input']);
+
+    // The mark is drawn in the label that names the group, not in an option.
+    const labelOfText = document.getElementById(
+      text.getAttribute('aria-labelledby') ?? '',
+    );
+    expect(labelOfText).not.toBeNull();
+    expect(within(labelOfText as HTMLElement).getByTestId('text-mark')).toBe(
+      within(text).getByTestId('text-mark'),
+    );
+  });
+
+  it('chooses an option inside a group', async () => {
+    const user = userEvent.setup();
+    const chosen: unknown[] = [];
+    render(
+      <StyledSelectField
+        name="component"
+        aria-label="Input control"
+        options={GROUPS}
+        value={undefined}
+        onChange={(value) => chosen.push(value)}
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox', { name: 'Input control' }));
+    await user.click(await screen.findByRole('option', { name: 'Text Area' }));
+
+    expect(chosen).toEqual(['TextArea']);
+  });
+
+  const PREVIEWED = [
+    {
+      label: 'Alpha',
+      value: 'alpha',
+      description: 'The first letter.',
+      // Text in a preview that would match what is typed, if typeahead read
+      // it: the option it belongs to must not be found by it.
+      preview: <button type="button">Zed</button>,
+    },
+    {
+      label: 'Zed',
+      value: 'zed',
+      description: 'The last letter.',
+      preview: <span>A</span>,
+    },
+  ];
+
+  it('names an option by its label alone, and describes it by its description', async () => {
+    const user = userEvent.setup();
+    render(
+      <StyledSelectField
+        name="letter"
+        aria-label="Letter"
+        options={PREVIEWED}
+        value={undefined}
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox', { name: 'Letter' }));
+    const alpha = await screen.findByRole('option', { name: 'Alpha' });
+    expect(alpha).toHaveAccessibleDescription('The first letter.');
+    expect(screen.getByRole('option', { name: 'Zed' })).toBe(
+      screen.getAllByRole('option')[1],
+    );
+  });
+
+  it('draws a preview only while the list is open, inert and hidden from assistive technology', async () => {
+    const user = userEvent.setup();
+    render(
+      <StyledSelectField
+        name="letter"
+        aria-label="Letter"
+        options={PREVIEWED}
+        value="alpha"
+      />,
+    );
+
+    expect(document.querySelector('[data-option-preview]')).toBeNull();
+    // The trigger shows the label alone.
+    expect(screen.getByRole('combobox', { name: 'Letter' })).toHaveTextContent(
+      /^Alpha$/,
+    );
+
+    await user.click(screen.getByRole('combobox', { name: 'Letter' }));
+    const alpha = await screen.findByRole('option', { name: 'Alpha' });
+    const preview = alpha.querySelector('[data-option-preview]');
+    expect(preview).not.toBeNull();
+    expect(preview).toHaveAttribute('inert');
+    expect(preview).toHaveAttribute('aria-hidden', 'true');
+    // The button in the preview is not a control of the list.
+    expect(
+      within(screen.getByRole('listbox')).queryByRole('button'),
+    ).toBeNull();
+  });
+
+  it('draws no preview in a list mounted while it is closed', async () => {
+    render(
+      <StyledSelectField
+        name="letter"
+        aria-label="Letter"
+        options={PREVIEWED}
+        value={undefined}
+      />,
+    );
+
+    // A browser autofilling the form: Base UI mounts the list, still closed,
+    // to match the value against the options' labels.
+    const hidden = document.querySelector('input[name="letter"]');
+    if (hidden === null) throw new Error('No hidden input to autofill.');
+    fireEvent.change(hidden, { target: { value: 'zed' } });
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('option', { hidden: true }).length,
+      ).toBeGreaterThan(0),
+    );
+    expect(screen.queryByRole('listbox')).toBeNull();
+
+    expect(document.querySelector('[data-option-preview]')).toBeNull();
+  });
+
+  it('finds an option by its label when typed, not by its preview', async () => {
+    const user = userEvent.setup();
+    render(
+      <StyledSelectField
+        name="letter"
+        aria-label="Letter"
+        options={PREVIEWED}
+        value={undefined}
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox', { name: 'Letter' }));
+    await screen.findByRole('listbox');
+    await user.keyboard('z');
+
+    expect(screen.getByRole('option', { name: 'Zed' })).toHaveAttribute(
+      'data-highlighted',
+    );
+    expect(screen.getByRole('option', { name: 'Alpha' })).not.toHaveAttribute(
+      'data-highlighted',
+    );
   });
 });

@@ -9,7 +9,11 @@ import {
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
 import { entityTypeReference } from '../entity-type-reference.ts';
 import { FilterSchema } from '../filters/index.ts';
-import { localizedString, nonBlankText } from '../localized-string.ts';
+import {
+  builtInStageWording,
+  localizedString,
+  nonBlankText,
+} from '../localized-string.ts';
 import { protocolObjectId } from '../protocol-object-id.ts';
 import { baseStageSchema } from './base.ts';
 
@@ -75,17 +79,8 @@ export const narrativeStage = withUniqueObjectIds(
     // headings while a preset has the content they head. The drawing tools'
     // tooltips, which every Narrative shows alike, are interface text
     // (`interface-text-wording.ts`).
-    attributesHeading: localizedString(nonBlankText(), {
-      format: 'plain',
-      lines: 'single',
-    }).optional(),
-    linksHeading: localizedString(nonBlankText(), {
-      format: 'plain',
-      lines: 'single',
-    }).optional(),
-    groupsHeading: localizedString(nonBlankText(), {
-      format: 'plain',
-      lines: 'single',
-    }).optional(),
+    attributesHeading: builtInStageWording(),
+    linksHeading: builtInStageWording(),
+    groupsHeading: builtInStageWording(),
   }),
 );

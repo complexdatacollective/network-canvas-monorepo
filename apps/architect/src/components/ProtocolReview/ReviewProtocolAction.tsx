@@ -168,6 +168,9 @@ const ReviewProtocolAction = defineToolbarChild(function ReviewProtocolAction({
   const running = run.status === 'running';
   let icon: ReactNode = <ReviewSparklesIcon aria-hidden />;
   let label: ReactNode = intl.formatMessage(messages.reviewProtocol);
+  // The count of problems still to decide: kept beside the icon while the
+  // toolbar draws this control as its icon alone (`collapsible`).
+  let badge: ReactNode;
   if (running && open) {
     icon = <Loader2 className="motion-safe:animate-spin" aria-hidden />;
     label = intl.formatMessage(messages.reviewing);
@@ -175,15 +178,14 @@ const ReviewProtocolAction = defineToolbarChild(function ReviewProtocolAction({
     icon = <ReviewProgressRing fraction={progress ?? 0} />;
     label = intl.formatMessage(messages.reviewing);
   } else if (summary && counts.undecided > 0) {
+    badge = (
+      <span className="bg-primary text-primary-contrast ms-1 inline-flex min-w-6 items-center justify-center rounded-full px-1.5 text-xs leading-6 font-bold">
+        {intl.formatNumber(counts.undecided)}
+      </span>
+    );
     label = (
       <>
         {intl.formatMessage(messages.reviewProtocol)}
-        <span
-          aria-hidden
-          className="bg-primary text-primary-contrast ms-1 inline-flex min-w-6 items-center justify-center rounded-full px-1.5 text-xs leading-6 font-bold"
-        >
-          {intl.formatNumber(counts.undecided)}
-        </span>
         {/* Screen-reader text: English, after the translated visible label. In
             parentheses because browsers put a space before a hidden span. */}{' '}
         <span className="sr-only" lang="en">
@@ -228,6 +230,8 @@ const ReviewProtocolAction = defineToolbarChild(function ReviewProtocolAction({
           <ToolbarButton
             ref={triggerRef}
             icon={icon}
+            collapsible
+            badge={badge}
             aria-busy={running || undefined}
           >
             {label}

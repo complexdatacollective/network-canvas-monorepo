@@ -1759,6 +1759,63 @@ describe('FormStore', () => {
     });
   });
 
+  describe('evaluateFields', () => {
+    beforeEach(() => {
+      store.getState().registerField({
+        name: 'field1',
+        initialValue: '',
+        validation: z.string().check(z.minLength(1, 'Field 1 is required')),
+      });
+      store.getState().registerField({
+        name: 'field2',
+        initialValue: 'value2',
+        validation: z.string(),
+      });
+    });
+
+    it('lists only the fields whose rules fail, and writes nothing', async () => {
+      mockValidateFieldValue.mockImplementation(async (value) =>
+        value === ''
+          ? {
+              success: false,
+              error: new z.core.$ZodError([
+                {
+                  code: 'custom',
+                  message: 'Field 1 is required',
+                  path: [],
+                  input: value,
+                },
+              ]),
+            }
+          : { success: true, data: value },
+      );
+      const before = store.getState();
+
+      const verdicts = await store.getState().evaluateFields();
+
+      expect(verdicts).toEqual({ field1: ['Field 1 is required'] });
+      // Nothing on screen may change: the same state object, so no listener
+      // was told anything, and no field is touched, invalid or validating.
+      expect(store.getState()).toBe(before);
+      expect(store.getState().errors).toEqual({
+        formErrors: [],
+        fieldErrors: {},
+      });
+      expect(store.getState().getFieldState('field1')?.meta).toMatchObject({
+        isTouched: false,
+        isValidating: false,
+      });
+    });
+
+    it('reports a rule that throws as failing', async () => {
+      mockValidateFieldValue.mockRejectedValue(new Error('broken rule'));
+
+      const verdicts = await store.getState().evaluateFields();
+
+      expect(Object.keys(verdicts).toSorted()).toEqual(['field1', 'field2']);
+    });
+  });
+
   describe('Form submission', () => {
     it('should set submitting state', () => {
       store.getState().setSubmitting(true);

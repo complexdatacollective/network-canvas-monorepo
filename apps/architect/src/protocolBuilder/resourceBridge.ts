@@ -18,7 +18,7 @@ import { getAssetManifest } from '~/selectors/protocol';
 import { getAssetBlobUrl } from '~/utils/assetUtils';
 import {
   getGeoJsonVariables,
-  getNetworkVariables,
+  getNetworkColumns,
 } from '~/utils/protocols/assetTools';
 
 import type { ArchitectStore } from './architectStore.ts';
@@ -282,17 +282,28 @@ export class ResourceBridge {
       return { status: 'ok', data: { descriptor } };
     }
     try {
-      const variableNames =
-        descriptor.kind === 'network'
-          ? await getNetworkVariables(resourceId)
-          : await getGeoJsonVariables(resourceId);
+      if (descriptor.kind === 'geojson') {
+        const variableNames = await getGeoJsonVariables(resourceId);
+        return {
+          status: 'ok',
+          data: { descriptor, variableNames: Redacted.make(variableNames) },
+        };
+      }
+      // A network's columns in the order of its file, for a stage that maps
+      // them to attributes, and their headings for a summary of the file.
+      const columns = await getNetworkColumns(resourceId);
       return {
         status: 'ok',
         data: {
           descriptor,
-          ...(variableNames === null
+          ...(columns === null
             ? {}
-            : { variableNames: Redacted.make(variableNames) }),
+            : {
+                variableNames: Redacted.make(
+                  columns.map(({ heading }) => heading),
+                ),
+                columns: Redacted.make(columns),
+              }),
         },
       };
     } catch {

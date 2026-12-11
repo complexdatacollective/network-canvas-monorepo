@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
+
 import { runExport } from '../exportSessions';
 import type { ExportWorkerMessage, ExportWorkerStart } from '../exportWorker';
 
@@ -16,6 +18,19 @@ vi.mock('../exportPipelineRunner', () => ({
   runPipelineWithData: (...args: unknown[]) => runPipelineWithData(...args),
 }));
 
+// A schema 9 protocol row, as far as the export reads it.
+const currentProtocolRow = (
+  protocol: Record<string, unknown> = {
+    localization: { defaultLocale: 'en', locales: ['en'] },
+  },
+) => ({
+  hash: 'hash-1',
+  name: 'Protocol',
+  schemaVersion: 9,
+  codebook: {},
+  protocol,
+});
+
 function seedDb() {
   getSessionsForExport.mockResolvedValue([
     {
@@ -29,9 +44,7 @@ function seedDb() {
       finishOutcome: 'ineligible',
     },
   ]);
-  getProtocolsByHashes.mockResolvedValue([
-    { hash: 'hash-1', name: 'Protocol', codebook: {} },
-  ]);
+  getProtocolsByHashes.mockResolvedValue([currentProtocolRow()]);
 }
 
 const exportOptions = {
@@ -178,14 +191,51 @@ describe('runExport via the export worker', () => {
     expect(start.data.sessions).toEqual([
       expect.objectContaining({ id: 's8', finishOutcome: null }),
     ]);
+    // Labelled from its codebook alone, as before schema 9.
     expect(start.data.protocols['hash-8']).toEqual({
       hash: 'hash-8',
       name: 'Schema 8 Protocol',
       codebook: schema8Codebook,
+      schemaVersion: 8,
     });
 
     worker.reply({ type: 'error', message: 'stop', stack: 'Error: stop' });
     await expect(exportPromise).rejects.toThrow('stop');
+  });
+
+  it("hands the worker a schema 9 protocol's languages and wording, which labels its nodes", async () => {
+    seedDb();
+    const localization = { defaultLocale: 'fr', locales: ['en', 'fr'] };
+    const interfaceText = {
+      messages: {
+        defaultNodeLabel: {
+          fr: '{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Personne {number}}}}}',
+        },
+      },
+    };
+    getProtocolsByHashes.mockResolvedValue([
+      currentProtocolRow({ localization, interfaceText }),
+    ]);
+    vi.stubGlobal('Worker', FakeWorker);
+
+    void runExport({ options: exportOptions, sessionIds: ['s1'] }).catch(
+      () => {},
+    );
+    await vi.waitFor(() => {
+      expect(FakeWorker.instances[0]?.posted).toHaveLength(1);
+    });
+
+    const start = FakeWorker.instances[0]?.posted[0];
+    expect(start?.data.protocols['hash-1']).toEqual({
+      hash: 'hash-1',
+      name: 'Protocol',
+      codebook: {},
+      localization,
+      interfaceText,
+      suppliedWording: SUPPLIED_WORDING,
+    });
+    // What is posted to a worker must survive structured cloning.
+    expect(structuredClone(start?.data)).toEqual(start?.data);
   });
 
   it("exports each session's finish outcome, and none it did not record", async () => {
@@ -219,9 +269,7 @@ describe('runExport via the export worker', () => {
         protocolHash: 'hash-1',
       },
     ]);
-    getProtocolsByHashes.mockResolvedValue([
-      { hash: 'hash-1', name: 'Protocol', codebook: {} },
-    ]);
+    getProtocolsByHashes.mockResolvedValue([currentProtocolRow()]);
     vi.stubGlobal('Worker', FakeWorker);
 
     void runExport({

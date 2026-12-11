@@ -274,11 +274,11 @@ Use the [Codebook](/en/design-protocols/key-concepts/codebook) in Architect:
 
 <AppOnly app="current">
 
-You can change the input control (if compatible with variable type), validation rules, options for categorical variables, and the attribute's name. You cannot change the variable type, which is set when first created with an input control.
+You can change the input control (if compatible with variable type), validation rules, options for categorical variables, and the attribute's name. You cannot change the variable type, which is set when the attribute is created.
 
 To rename an attribute, open the [Codebook](/en/design-protocols/key-concepts/codebook) and click the attribute's name in the list of attributes, or focus it and press Enter or Space. Attributes can't be renamed from a stage editor. A box opens containing the current name; type the new name and click **Save Changes**. The new name follows the same rules as any other name: see [What a name can contain](#what-a-name-can-contain) and [Names that would clash in exported data](#names-that-would-clash-in-exported-data). Cancelling, pressing Escape, or clicking away keeps the old name. Stages that use the attribute keep using it under its new name, but remember that the name becomes the column name in exported data.
 
-Changes you make to the codebook while a stage is open — creating an attribute or editing its options or validation rules — are written to the codebook straight away. They are kept even if you then cancel your edits to the stage, because an attribute belongs to every stage that uses it rather than to the stage you are editing.
+Changes that you make to the codebook while a stage is open, such as creating an attribute or editing its options or validation rules, are saved to the codebook with the stage, when you save it. If you cancel your changes to the stage, these changes are discarded too. Once they are saved, they apply to every stage that uses the attribute, because an attribute belongs to every stage that uses it rather than to the stage that you are editing.
 
 To change the variable type, create a new variable with the desired settings, replace the old variable with the new one on all stages, and delete the old variable from the codebook.
 

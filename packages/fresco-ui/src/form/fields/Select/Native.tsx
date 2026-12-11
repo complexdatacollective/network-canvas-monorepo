@@ -109,7 +109,9 @@ export default function SelectField(props: SelectProps) {
         className={cx(
           'w-full',
           nativeSelectVariants(),
-          !hasValue && 'text-current/50 italic',
+          // Text a participant reads, so held to WCAG AA's 4.5:1 for text,
+          // as the empty date input's format hint is (see InputField).
+          !hasValue && 'text-current/70 italic',
         )}
       >
         {showPlaceholderOption && <option value="">{placeholderLabel}</option>}

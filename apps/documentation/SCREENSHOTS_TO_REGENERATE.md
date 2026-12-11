@@ -24,7 +24,11 @@ and `finish.png` in the table above, were taken before 8.3 moved Exit into a
 settings popover, so they show the old rail with an exit icon at the top. `interviewer-ui.png`, which the navigation
 walkthrough depends on, has been recaptured; the stage shots need an interview
 driven through the sample protocol with representative data, which is a
-separate pass. Every other row is done.
+separate pass. Every other row of the 8.3.0 work is done.
+`architect-guide/information-interface.png` and `architect-guide/edit-item.png`,
+which were recaptured for 8.3.0, are outstanding again, because an Information
+stage is now written in a single rich text editor (see "Information page as
+one text" below).
 
 ## Protocol localization (schema 9)
 
@@ -79,18 +83,18 @@ An Information stage's page heading and list of items became one text, written
 in a single editor, with images, audio and video placed in it as blocks. These
 images predate that work:
 
-| Image                                                     | Page                                                                                                                   | What changed                                                                                                                                                                                                                                                                                                                                                                           |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `interface-documentation/information/architect-items.png` | `design-protocols/interface-documentation/information.en.mdx`                                                          | Shows the removed **Page heading** field and the list of items. Recapture the **Content** section: the **Rich Text** editor holding a heading, a paragraph and an image block, with the image selected so that its resize handle (on the bottom corner of its outline) and its settings (Description, Display size, Alignment, the **Image** file field and **Delete**) show under it. |
-| `architect/localization/editor-missing-translation.png`   | `design-protocols/tutorials/translating-your-protocol.en.mdx`, `design-protocols/tutorials/building-a-protocol.en.mdx` | Shows the removed **Page heading** field. The tutorial now has the reader choose Spanish from the menu beside **Rich Text** in the Welcome stage, so recapture that field with Spanish chosen and no translation, so that the note under it shows, and reword the image's description on both pages (and in their Spanish and French pages) to name that field.                        |
-| `architect-guide/information-interface.png`               | `design-protocols/tutorials/building-a-protocol.en.mdx`                                                                | Shows the removed **Page heading** field and list of items. Recapture the Information stage editor as it opens: the **Content** section with its empty **Rich Text** editor.                                                                                                                                                                                                           |
-| `architect-guide/edit-item.png`                           | `design-protocols/tutorials/building-a-protocol.en.mdx`                                                                | Shows the removed **Create item** dialog, so the tutorial now shows this capture only to Architect Classic readers. Recapture the **Content** section with "Welcome to the Sample Protocol" as a heading and an image block selected so that its settings show, then show it in the `current` block of "Adding images, video and audio".                                               |
+| Image                                                     | Page                                                                                                                   | What changed                                                                                                                                                                                                                                                                                                                             |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `interface-documentation/information/architect-items.png` | `design-protocols/interface-documentation/information.en.mdx`                                                          | ✅ Recaptured for forms as rich text on 2 December 2026, with the image block selected so that its resize handle and settings show.                                                                                                                                                                                                      |
+| `architect/localization/editor-missing-translation.png`   | `design-protocols/tutorials/translating-your-protocol.en.mdx`, `design-protocols/tutorials/building-a-protocol.en.mdx` | ✅ Recaptured for forms as rich text on 2 December 2026: the Welcome stage's **Rich Text** field with Spanish chosen, and a toolbar that includes **Logic** and **Logic block**. The image's description names that field on both pages, in English, Spanish and French.                                                                 |
+| `architect-guide/information-interface.png`               | `design-protocols/tutorials/building-a-protocol.en.mdx`                                                                | Shows the removed **Page heading** field and list of items. Recapture the Information stage editor as it opens: the **Content** section with its empty **Rich Text** editor.                                                                                                                                                             |
+| `architect-guide/edit-item.png`                           | `design-protocols/tutorials/building-a-protocol.en.mdx`                                                                | Shows the removed **Create item** dialog, so the tutorial now shows this capture only to Architect Classic readers. Recapture the **Content** section with "Welcome to the Sample Protocol" as a heading and an image block selected so that its settings show, then show it in the `current` block of "Adding images, video and audio". |
 
-Every Architect capture that shows a rich text editor's toolbar also predates
-its regrouping (undo and redo, a list of text styles in place of the heading
-buttons, formatting, lists, then the buttons that insert something, the
-buttons that insert a file, and the ones that insert a placeholder); check
-them when they are next retaken.
+The Architect captures that show a rich text editor's toolbar were retaken on
+2 December 2026, so they show its current grouping and its **Logic** button
+(see "Forms as rich text" below). `information-interface.png` and
+`edit-item.png`, listed above, are still outstanding, and are marked as
+outstanding in the Building a protocol table.
 
 ## Interface documentation (Architect and interview captures)
 
@@ -106,6 +110,11 @@ prompts, fields, the census-tract GeoJSON and the Mapbox key):
 `per-alter-form/architect-form.png`, `per-edge-form/architect-edge-type.png`,
 `per-edge-form/architect-form.png`, `geospatial/geojson.png`,
 `geospatial/selection-property.png` and `geospatial/upload-api-key.png`.
+`per-alter-form/architect-node-type.png`, `per-edge-form/architect-edge-type.png`
+and `name-generators/architect-search.png` were retaken on 2 December 2026,
+because the stage editor's section list now names the **Form** section (in
+place of **Form configuration**) and includes **Data file columns** for a
+roster.
 
 The Interviewer 6.x interview captures on the name generator pages were
 recaptured from the current interview runtime in the same pass, with the same
@@ -184,41 +193,41 @@ shot is shown in both views. To wire a new Web capture, drop it at
 `/assets/img/architect-guide/<name>.png` and add `web="true"` to that
 screenshot in the article.
 
-| Image (`/assets/img/architect-guide/…`) | Status                  |
-| --------------------------------------- | ----------------------- |
-| `add-a-stage.png`                       | ✅ Recaptured for 8.3.0 |
-| `information-interface.png`             | ✅ Recaptured for 8.3.0 |
-| `edit-item.png`                         | ✅ Recaptured for 8.3.0 |
-| `completed-stage.png`                   | ✅ Recaptured for 8.3.0 |
-| `node-type.png`                         | ✅ Recaptured for 8.3.0 |
-| `node-type-shape.png` (Web-only)        | ✅ Recaptured for 8.3.0 |
-| `edit-prompt.png`                       | ✅ Recaptured for 8.3.0 |
-| `side-panel.png`                        | ✅ Recaptured for 8.3.0 |
-| `form-fields.png`                       | ✅ Recaptured for 8.3.0 |
-| `input-control.png` (Web-only)          | ✅ Recaptured for 8.3.0 |
-| `validation.png`                        | ✅ Recaptured for 8.3.0 |
-| `fields-inputs-prompts.png`             | ✅ Recaptured for 8.3.0 |
-| `adding-roster.png`                     | ✅ Recaptured for 8.3.0 |
-| `roster-sort.png`                       | ✅ Recaptured for 8.3.0 |
-| `roster-search.png`                     | ✅ Recaptured for 8.3.0 |
-| `ego-form.png`                          | ✅ Recaptured for 8.3.0 |
-| `ego-form-fields.png`                   | ✅ Recaptured for 8.3.0 |
-| `per-alter-form.png`                    | ✅ Recaptured for 8.3.0 |
-| `sociogram-background.png`              | ✅ Recaptured for 8.3.0 |
-| `sociogram-layout.png`                  | ✅ Recaptured for 8.3.0 |
-| `edge-creation.png`                     | ✅ Recaptured for 8.3.0 |
-| `dyad-skip.png`                         | ✅ Recaptured for 8.3.0 |
-| `dyad-prompt.png`                       | ✅ Recaptured for 8.3.0 |
-| `variable-toggling.png`                 | ✅ Recaptured for 8.3.0 |
-| `catbin-variables.png`                  | ✅ Recaptured for 8.3.0 |
-| `filter-skip.png`                       | ✅ Recaptured for 8.3.0 |
-| `skip.png`                              | ✅ Recaptured for 8.3.0 |
-| `catbin-prompt.png`                     | ✅ Recaptured for 8.3.0 |
-| `followup.png`                          | ✅ Recaptured for 8.3.0 |
-| `narrative.png`                         | ✅ Recaptured for 8.3.0 |
-| `edit-preset.png`                       | ✅ Recaptured for 8.3.0 |
-| `edit-preset2.png`                      | ✅ Recaptured for 8.3.0 |
-| `narrative-behaviors.png`               | ✅ Recaptured for 8.3.0 |
+| Image (`/assets/img/architect-guide/…`) | Status                                                  |
+| --------------------------------------- | ------------------------------------------------------- |
+| `add-a-stage.png`                       | ✅ Recaptured for 8.3.0                                 |
+| `information-interface.png`             | 🔄 Recapture (see above)                                |
+| `edit-item.png`                         | 🔄 Recapture (see above)                                |
+| `completed-stage.png`                   | ✅ Recaptured for 8.3.0                                 |
+| `node-type.png`                         | ✅ Recaptured for 8.3.0                                 |
+| `node-type-shape.png` (Web-only)        | ✅ Recaptured for 8.3.0                                 |
+| `edit-prompt.png`                       | ✅ Recaptured for forms as rich text on 2 December 2026 |
+| `side-panel.png`                        | ✅ Recaptured for forms as rich text on 2 December 2026 |
+| `form-fields.png`                       | ✅ Recaptured for forms as rich text on 2 December 2026 |
+| `input-control.png` (Web-only)          | ✅ Recaptured for forms as rich text on 2 December 2026 |
+| `validation.png`                        | ✅ Recaptured for forms as rich text on 2 December 2026 |
+| `fields-inputs-prompts.png`             | ✅ Recaptured for forms as rich text on 2 December 2026 |
+| `adding-roster.png`                     | ✅ Recaptured for forms as rich text on 2 December 2026 |
+| `roster-sort.png`                       | ✅ Recaptured for forms as rich text on 2 December 2026 |
+| `roster-search.png`                     | ✅ Recaptured for forms as rich text on 2 December 2026 |
+| `ego-form.png`                          | ✅ Recaptured for forms as rich text on 2 December 2026 |
+| `ego-form-fields.png`                   | ✅ Recaptured for forms as rich text on 2 December 2026 |
+| `per-alter-form.png`                    | ✅ Recaptured for 8.3.0                                 |
+| `sociogram-background.png`              | ✅ Recaptured for 8.3.0                                 |
+| `sociogram-layout.png`                  | ✅ Recaptured for 8.3.0                                 |
+| `edge-creation.png`                     | ✅ Recaptured for 8.3.0                                 |
+| `dyad-skip.png`                         | ✅ Recaptured for forms as rich text on 2 December 2026 |
+| `dyad-prompt.png`                       | ✅ Recaptured for forms as rich text on 2 December 2026 |
+| `variable-toggling.png`                 | ✅ Recaptured for 8.3.0                                 |
+| `catbin-variables.png`                  | ✅ Recaptured for 8.3.0                                 |
+| `filter-skip.png`                       | ✅ Recaptured for 8.3.0                                 |
+| `skip.png`                              | ✅ Recaptured for 8.3.0                                 |
+| `catbin-prompt.png`                     | ✅ Recaptured for forms as rich text on 2 December 2026 |
+| `followup.png`                          | ✅ Recaptured for 8.3.0                                 |
+| `narrative.png`                         | ✅ Recaptured for 8.3.0                                 |
+| `edit-preset.png`                       | ✅ Recaptured for 8.3.0                                 |
+| `edit-preset2.png`                      | ✅ Recaptured for 8.3.0                                 |
+| `narrative-behaviors.png`               | ✅ Recaptured for 8.3.0                                 |
 
 ## About Fresco
 
@@ -351,18 +360,69 @@ images in `/assets/img/custom-node-shapes/` are new and current.
 | `/assets/img/architect-guide/node-type-shape.png` (Building a protocol) | ✅ Recaptured |
 | `/assets/img/custom-node-shapes/architect-custom-shapes.png`            | ✅ Recaptured |
 
-## Logic in piped text (schema 9)
+## Forms as rich text (schema 9)
 
-The piped text editor now has two toolbar buttons: the syringe inserts values
-only, and **Insert logic** inserts If blocks, different wording for each
-answer, wording that fits a number, and wording for the participant or someone
-else. Logic is drawn as a pill of its own colour and icon. These images on
-`design-protocols/key-concepts/piped-text.en.mdx` predate that change:
+Stage forms became rich text documents with field blocks, and the rich text
+toolbar gained **Attribute**, **Field**, **Logic** and **Logic block** buttons
+in place of the syringe and the inline versions. The captures that showed the
+old field list, the field dialog, the Ego Form introduction panel or the old
+toolbar were first retaken on 27 November 2026. Block frames (a field has no
+border of its own, and its attribute and its settings button appear only when
+it is hovered or selected), the **Logic** button, the "First node: Label" wording,
+the **Data file columns** section of a roster stage, the name of the
+**Form** section and the removal of the **Task introduction** section all
+arrived after that, so these captures were retaken again on 2 December 2026
+from Architect driving the Sample Protocol. Each capture keeps its size and
+its example content, with two exceptions. `adding-roster.png` now shows the
+**Data file columns** section with a row for each column of the data file, in
+place of the data file and the box that listed its attributes, because the
+tutorial asks the reader to map each column at that point.
+`piped-text/logic-block.png` is now 1496 by 882 pixels (it was 1504 by 758),
+because each version of the logic block is now drawn in a frame of its own,
+which makes the block taller. In `editor-missing-translation.png`, the
+guidance under **Rich Text** now names **Logic** as well as **Logic block**.
+The retaken captures are:
 
-| Image                                   | What changed                                                                                                                                                                                        | Status           |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
-| `piped-text/insert-menu.png`            | The syringe menu no longer lists a second **Different wording for each answer** entry for `overall_review`; that entry moved to the **Insert logic** menu. The toolbar also shows the logic button. | ✅ Recaptured    |
-| `piped-text/missing-value-versions.png` | The toolbar shows the **Insert logic** button beside the syringe.                                                                                                                                   | ✅ Recaptured    |
-| `piped-text/value-in-question.png`      | Same toolbar change: both toolbars in frame lack the **Insert logic** button.                                                                                                                       | ✅ Recaptured    |
-| `piped-text/pair-prompt.png`            | Same toolbar change: the toolbar lacks the **Insert logic** button.                                                                                                                                 | ✅ Recaptured    |
-| (new) `piped-text/if-block.png`         | Not yet captured: an open If block with an **If:** row, an **Otherwise** row, **Edit rules** and **Add else if**, for the new Logic section.                                                        | Not yet captured |
+- Building a protocol: the captures marked "2 December 2026" in the table
+  above, including the roster captures, `dyad-skip.png`, whose section list no
+  longer includes **Task introduction**, and `side-panel.png`, whose panel
+  title is now a rich text field.
+- Forms: `key-concepts/forms/form.png` (with a field hovered) and `field.png`
+  (with its settings opened from the field's settings button).
+- Interface documentation, from a protocol named "Interface Documentation"
+  with the same stage names as before:
+  `interface-documentation/ego-form/architect-ego-form.png`,
+  `per-alter-form/architect-form.png`, `per-edge-form/architect-form.png`,
+  `name-generators/side-panel.png` and `information/architect-items.png`.
+- Piped Text: `piped-text/logic-block.png`.
+- Translating your protocol: `architect/localization/editor-missing-translation.png`.
+
+`piped-text/dynamic-attribute.png` is new, on the Piped Text page, with
+descriptions in English, Spanish and French. `piped-text/missing-value-versions.png`,
+which no page used, was removed.
+
+The English descriptions of these images still describe them. Still
+outstanding: `architect-guide/information-interface.png` and
+`architect-guide/edit-item.png` (see "Information page as one text" above),
+and the Spanish and French descriptions listed at the end of the next
+section.
+
+## Node labels and dynamic attributes (schema 9)
+
+Every node type now has a Label, and dynamic attributes belong to node types,
+edge types and the participant. The Attribute list groups what it offers by
+entity. The four Piped Text captures that show the Attribute list, a prompt or
+a dynamic attribute were recaptured in December 2026 from Architect driving the
+Sample Protocol, and their English descriptions were rewritten.
+
+| Image                                          | Status        |
+| ---------------------------------------------- | ------------- |
+| `/assets/img/piped-text/insert-menu.png`       | ✅ Recaptured |
+| `/assets/img/piped-text/value-in-question.png` | ✅ Recaptured |
+| `/assets/img/piped-text/pair-prompt.png`       | ✅ Recaptured |
+| `/assets/img/piped-text/dynamic-attribute.png` | ✅ Recaptured |
+
+Outstanding: the Spanish and French descriptions of these images still
+describe the earlier captures. They are updated with the other translations of
+these pages: `piped-text.es.mdx` and `piped-text.fr.mdx`, and
+`building-a-protocol.es.mdx` and `building-a-protocol.fr.mdx`.

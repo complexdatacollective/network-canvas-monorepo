@@ -141,3 +141,27 @@ describe('whether a rule is complete', () => {
     expect(isCompleteRule(undefined)).toBe(false);
   });
 });
+
+describe('the part of a rule about a function that has not been answered', () => {
+  const functionRule = (options: Record<string, unknown>): RuleDraft => ({
+    type: 'function',
+    options,
+  });
+
+  it('names the function first, then the comparison, then the value', () => {
+    expect(incompleteRulePart(functionRule({ operator: 'EXISTS' }))).toBe(
+      'function',
+    );
+    expect(incompleteRulePart(functionRule({ function: 'number' }))).toBe(
+      'operator',
+    );
+    expect(
+      incompleteRulePart(
+        functionRule({ function: 'number', operator: 'GREATER_THAN' }),
+      ),
+    ).toBe('value');
+    expect(
+      isCompleteRule(functionRule({ function: 'number', operator: 'EXISTS' })),
+    ).toBe(true);
+  });
+});

@@ -73,6 +73,11 @@ export type ExportResult =
  * column in the same file, and was given a numbered name instead so that
  * neither column's values are lost.
  *
+ * `node-label-unworded` reports a node type of the current schema that uses
+ * the default Label, exported without Network Canvas's wording of it
+ * (`suppliedWording`) and without the protocol's own: its nodes have no
+ * label in the GraphML files.
+ *
  * Only the first two kinds belong to an interview. The rest describe the
  * protocol, so every interview of it reports the same warning, and
  * `uniqueExportWarnings` keeps one.
@@ -117,6 +122,12 @@ export type ExportWarning =
       readonly column: string;
       /** The name it was written under. */
       readonly renamedTo: string;
+    }
+  | {
+      readonly kind: 'node-label-unworded';
+      readonly protocolName: string;
+      /** The name of the node type whose nodes have no label. */
+      readonly nodeTypeName: string;
     };
 
 /** One string per distinct warning: equal warnings have equal keys. */
@@ -148,6 +159,12 @@ export const exportWarningKey = (warning: ExportWarning): string => {
         warning.variable,
         warning.column,
         warning.renamedTo,
+      ]);
+    case 'node-label-unworded':
+      return JSON.stringify([
+        warning.kind,
+        warning.protocolName,
+        warning.nodeTypeName,
       ]);
     default: {
       const unhandled: never = warning;

@@ -41,9 +41,9 @@ form fields, prompt and layout variables, and Narrative Pedigree attributes.
 Text in a schema 8 protocol cannot show values, so braces that it contains
 become ordinary characters, and there is no reference in it to update. Names
 do not change, so exported data keeps the same column
-names. During the interview, a roster column is matched to the variable whose
-id or name is the same as its heading, so a heading that is an id that the
-upgrade replaced no longer matches, unless it is also the variable's name.
+names. The upgrade maps each column of a roster's data file to a variable
+before it replaces the ids, so a column whose heading is a variable's
+original id is still stored in that variable.
 Interviews already collected are not changed.
 
 For developers:

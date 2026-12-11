@@ -9,17 +9,21 @@ import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { dynamicValueNameFor } from '@codaco/protocol-validation';
+import {
+  DEFAULT_NODE_LABEL,
+  dynamicValueNameFor,
+  LABEL_DEFINITION_KEY,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
-import NodeLabelField from '../../../fields/NodeLabelField.tsx';
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalization.tsx';
 import type { CodebookSubject } from '../../../protocol-context.ts';
 import { testId, testTypeId, testVariableId } from '../../../testing/testId.ts';
 import { CodebookEditorHost } from '../../__tests__/codebookEditorHost.tsx';
 import { codebookRefusalMessage } from '../../compoundFailureCopy.ts';
-import { NodeLabelFieldProvider } from '../../nodeLabelFieldSlot.ts';
 import type { CodebookWriteOutcome } from '../../writes.ts';
 import CodebookEntityEditor from '../CodebookEntityEditor.tsx';
 
@@ -55,7 +59,7 @@ const PERSON_SECTION = sectionId({
 /** What a host says when it fails: the schema's own sentence about a path. */
 const HOST_WORDS = 'Invalid input: expected object, received undefined';
 
-const NODE_DOCUMENT: SectionDoc = {
+const NODE_DOCUMENT: SectionDoc = withDefaultNodeLabel({
   name: 'Person',
   color: 'node-color-seq-1',
   icon: 'add-a-person',
@@ -67,7 +71,7 @@ const NODE_DOCUMENT: SectionDoc = {
       component: 'Number',
     },
   },
-};
+});
 
 const applied = (): CodebookWriteOutcome => ({
   status: 'applied',
@@ -483,19 +487,20 @@ describe('CodebookEntityEditor', () => {
     {
       label: 'node',
       subject: { entity: 'node', type: NEW_PERSON },
-      draft: {
+      draft: nodeTypeFixture({
         name: 'NewPerson',
         color: 'node-color-seq-2',
         icon: 'add-a-person',
         shape: { default: 'square' },
-      },
-      expected: {
+      }),
+      // A new node type is given the default Label.
+      expected: withDefaultNodeLabel({
         name: 'NewPerson',
         color: 'node-color-seq-2',
         icon: 'add-a-person',
         shape: { default: 'square' },
         variables: {},
-      },
+      }),
     },
     {
       label: 'edge',
@@ -543,6 +548,83 @@ describe('CodebookEntityEditor', () => {
       expect(onApplied).toHaveBeenCalledWith(applied());
     },
   );
+
+  /**
+   * A save of another property must carry the node type's Label and dynamic
+   * attributes, and the conditions and functions that their text reads,
+   * exactly as they are.
+   */
+  it('saves a node type’s Label, dynamic attributes, conditions and functions unchanged when another property changes', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
+    const INITIALS = testId('function/initials');
+    const KNOWN = testId('condition/known');
+    const NICKNAME = testId('dynamic/nickname');
+    const initials = dynamicValueNameFor({ kind: 'function', id: INITIALS });
+    const known = dynamicValueNameFor({
+      kind: 'condition',
+      conditionId: KNOWN,
+    });
+    const document: SectionDoc = {
+      ...NODE_DOCUMENT,
+      label: {
+        en: `{${known}, select, true {**{${initials}}**} other {Someone}}`,
+      },
+      dynamicAttributes: {
+        [NICKNAME]: { name: 'Nickname', text: { en: `Pal {${initials}}` } },
+      },
+      conditions: {
+        [KNOWN]: {
+          about: 'node',
+          rules: [
+            {
+              id: testId('rule/known'),
+              type: 'node',
+              options: {
+                type: PERSON_ADULT,
+                attribute: AGE,
+                operator: 'EXISTS',
+              },
+            },
+          ],
+        },
+      },
+      functions: {
+        [INITIALS]: {
+          function: 'initials',
+          from: {
+            value: dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'node',
+              variableId: AGE,
+            }),
+          },
+        },
+      },
+    };
+    render(
+      <CodebookEntityEditor
+        mode="update"
+        sessionKey="label-kept"
+        subject={NODE_SUBJECT}
+        initialDraft={document}
+        authoritativeDocument={document}
+        existingEntityNames={[]}
+        onSubmit={onSubmit}
+      />,
+    );
+
+    const name = screen.getByRole('textbox', { name: 'Node type name' });
+    await user.clear(name);
+    await user.type(name, 'Contact');
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(onSubmit.mock.calls[0]?.[0]).toEqual({
+      ...document,
+      name: 'Contact',
+    });
+  });
 
   /**
    * A save that threw carries whatever the thing that threw had to say, and it
@@ -656,155 +738,627 @@ describe('CodebookEntityEditor', () => {
   });
 });
 
-describe('a node type’s Dynamic label', () => {
-  const CODEBOOK = {
-    node: {
-      [PERSON_ADULT]: {
-        name: 'Person',
-        color: 'node-color-seq-1',
-        icon: 'add-a-person',
-        shape: { default: 'circle' },
-        variables: {
-          [AGE]: { name: 'Age', type: 'number', component: 'Number' },
-        },
-      },
-    },
-  } as const;
+describe('a node type’s Label', () => {
+  const NICKNAME = testVariableId('nickname');
+  const MOOD = testId('dynamic attribute/mood');
+  const UNUSED_CONDITION = testId('condition/unused');
+  const UNUSED_FUNCTION = testId('function/unused');
+  const nickname = dynamicValueNameFor({
+    kind: 'attribute',
+    role: 'node',
+    variableId: NICKNAME,
+  });
 
+  // A Label of the researcher's own, a dynamic attribute, and a condition
+  // and a function that nothing reads.
   const LABELLED: SectionDoc = {
     ...NODE_DOCUMENT,
-    dynamicLabel: { text: { en: 'Friend' } },
+    variables: {
+      ...(NODE_DOCUMENT.variables as Record<string, unknown>),
+      [NICKNAME]: { name: 'Nickname', type: 'text', component: 'Text' },
+    },
+    label: { en: `{${nickname}} 🙂` },
+    dynamicAttributes: {
+      [MOOD]: { name: 'Mood', text: { en: 'Happy' } },
+    },
+    conditions: {
+      [UNUSED_CONDITION]: {
+        about: 'node',
+        rules: [
+          {
+            type: 'node',
+            id: testId('rule/exists'),
+            options: { type: NODE_SUBJECT.type, operator: 'EXISTS' },
+          },
+        ],
+      },
+    },
+    functions: {
+      [UNUSED_FUNCTION]: { function: 'nodeNumber', about: 'node' },
+    },
   };
 
-  const renderWithCodebook = (document: SectionDoc, onSubmit: SubmitEntity) =>
+  const renderEditor = (document: SectionDoc, onSubmit: SubmitEntity) =>
     render(
-      <NodeLabelFieldProvider value={NodeLabelField}>
-        <CodebookEntityEditor
-          mode="update"
-          sessionKey="label"
-          subject={NODE_SUBJECT}
-          initialDraft={document}
-          authoritativeDocument={document}
-          existingEntityNames={[]}
-          codebook={CODEBOOK}
-          onSubmit={onSubmit}
-        />
-      </NodeLabelFieldProvider>,
+      <CodebookEntityEditor
+        mode="update"
+        sessionKey="label"
+        subject={NODE_SUBJECT}
+        initialDraft={document}
+        authoritativeDocument={document}
+        existingEntityNames={[]}
+        onSubmit={onSubmit}
+      />,
     );
 
+  const labelSection = () =>
+    screen.getByRole('region', { name: 'Custom label' });
   const labelSwitch = () =>
-    screen.getByRole('switch', { name: 'Dynamic label' });
+    within(labelSection()).getByRole('switch', { name: 'Custom label' });
 
-  it('is offered only where there is a codebook to write it against', () => {
-    render(
-      <NodeLabelFieldProvider value={NodeLabelField}>
-        <CodebookEntityEditor
-          mode="update"
-          sessionKey="no-codebook"
-          subject={NODE_SUBJECT}
-          initialDraft={NODE_DOCUMENT}
-          authoritativeDocument={NODE_DOCUMENT}
-          existingEntityNames={[]}
-          onSubmit={async () => applied()}
-        />
-      </NodeLabelFieldProvider>,
-    );
-    expect(
-      screen.queryByRole('switch', { name: 'Dynamic label' }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('opens switched off on a type that holds no label, and on with one', () => {
-    const { unmount } = renderWithCodebook(NODE_DOCUMENT, async () =>
-      applied(),
-    );
-    expect(labelSwitch()).not.toBeChecked();
-    unmount();
-    renderWithCodebook(LABELLED, async () => applied());
-    expect(labelSwitch()).toBeChecked();
-  });
-
-  it('refuses a save while it is switched on with nothing written', async () => {
+  it('leaves out the conditions and functions that nothing reads when it saves', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<SubmitEntity>(async () => applied());
-    renderWithCodebook(NODE_DOCUMENT, onSubmit);
+    renderEditor(LABELLED, onSubmit);
+
+    const name = screen.getByRole('textbox', { name: 'Node type name' });
+    await user.clear(name);
+    await user.type(name, 'Adult');
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    const {
+      conditions: _conditions,
+      functions: _functions,
+      ...kept
+    } = LABELLED;
+    expect(onSubmit.mock.calls[0]?.[0]).toEqual({ ...kept, name: 'Adult' });
+  });
+
+  it('opened to the Label, starts switched on with focus in the Label’s editor, even for the default Label', async () => {
+    render(
+      <CodebookEntityEditor
+        mode="update"
+        sessionKey="opened-to-label"
+        dialog={{ title: 'Edit this node type', open: true }}
+        subject={NODE_SUBJECT}
+        focus={LABEL_DEFINITION_KEY}
+        initialDraft={NODE_DOCUMENT}
+        authoritativeDocument={NODE_DOCUMENT}
+        existingEntityNames={[]}
+        onSubmit={vi.fn<SubmitEntity>(async () => applied())}
+      />,
+    );
+
+    await screen.findByRole('dialog', { name: 'Edit this node type' });
+    const section = labelSection();
+    // The default Label, which starts switched off unless the editor was
+    // opened to it.
+    expect(labelSwitch()).toBeChecked();
+    expect(
+      within(section).getByText(/^This is the default label\./),
+    ).toBeInTheDocument();
+    const editor = await within(section).findByRole('textbox', {
+      name: 'Label',
+    });
+    await waitFor(() => expect(editor).toHaveFocus());
+  });
+
+  it('opened to something else, leaves the section switched off while the default Label is used', async () => {
+    render(
+      <CodebookEntityEditor
+        mode="update"
+        sessionKey="opened-elsewhere"
+        dialog={{ title: 'Edit this node type', open: true }}
+        subject={NODE_SUBJECT}
+        initialDraft={NODE_DOCUMENT}
+        authoritativeDocument={NODE_DOCUMENT}
+        existingEntityNames={[]}
+        onSubmit={vi.fn<SubmitEntity>(async () => applied())}
+      />,
+    );
+
+    await screen.findByRole('dialog', { name: 'Edit this node type' });
+    expect(labelSwitch()).not.toBeChecked();
+    expect(
+      within(labelSection()).queryByRole('textbox', { name: 'Label' }),
+    ).toBeNull();
+  });
+
+  it('starts switched on, with the Label’s editor, when the Label is the type’s own', async () => {
+    renderEditor(
+      LABELLED,
+      vi.fn<SubmitEntity>(async () => applied()),
+    );
+
+    const section = labelSection();
+    expect(labelSwitch()).toBeChecked();
+    expect(
+      within(section).queryByText(/^This is the default label\./),
+    ).toBeNull();
+    const editor = await within(section).findByRole('textbox', {
+      name: 'Label',
+    });
+    expect(editor).toHaveTextContent('Nickname');
+  });
+
+  it('starts switched off while the default Label is used, says what the default shows, and switched on shows the default without storing anything', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
+    renderEditor(NODE_DOCUMENT, onSubmit);
+
+    const section = labelSection();
+    expect(labelSwitch()).not.toBeChecked();
+    expect(section).toHaveAccessibleDescription(
+      /nodes of this type show the default label, which is the answer to a text attribute whose name contains “name” or “label”/,
+    );
+    expect(within(section).queryByRole('textbox')).toBeNull();
+    expect(
+      within(section).queryByRole('button', { name: 'Use the default label' }),
+    ).toBeNull();
 
     await user.click(labelSwitch());
+    const editor = await within(section).findByRole('textbox', {
+      name: 'Label',
+    });
+    expect(editor).toHaveTextContent('Node');
+
+    // Switched on and not edited, the type still uses the default Label.
+    const name = screen.getByRole('textbox', { name: 'Node type name' });
+    await user.type(name, 's');
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(onSubmit.mock.calls[0]?.[0]?.label).toBe('default');
+  });
+
+  it('switches off the default Label without asking', async () => {
+    const user = userEvent.setup();
+    renderEditor(
+      NODE_DOCUMENT,
+      vi.fn<SubmitEntity>(async () => applied()),
+    );
+
+    await user.click(labelSwitch());
+    await within(labelSection()).findByRole('textbox', { name: 'Label' });
+    await user.click(labelSwitch());
+    await waitFor(() => expect(labelSwitch()).not.toBeChecked());
+    expect(
+      screen.queryByRole('dialog', { name: 'Use the default label?' }),
+    ).toBeNull();
+  });
+
+  it('makes the default the type’s own Label at the first change, with the definitions that it reads', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
+    renderEditor(NODE_DOCUMENT, onSubmit);
+
+    const section = labelSection();
+    await user.click(labelSwitch());
+    const editor = await within(section).findByRole('textbox', {
+      name: 'Label',
+    });
+    await user.click(editor);
+    await user.keyboard('!');
+    await waitFor(() =>
+      expect(
+        within(section).queryByText(/^This is the default label\./),
+      ).toBeNull(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    const saved = onSubmit.mock.calls[0]?.[0];
+    expect(saved?.label).toEqual({ en: expect.stringContaining('!') });
+    expect(
+      Object.keys(saved?.conditions ?? {}).toSorted((a, b) =>
+        a.localeCompare(b),
+      ),
+    ).toEqual(
+      Object.keys(DEFAULT_NODE_LABEL.conditions).toSorted((a, b) =>
+        a.localeCompare(b),
+      ),
+    );
+    expect(
+      Object.keys(saved?.functions ?? {}).toSorted((a, b) =>
+        a.localeCompare(b),
+      ),
+    ).toEqual(
+      Object.keys(DEFAULT_NODE_LABEL.functions).toSorted((a, b) =>
+        a.localeCompare(b),
+      ),
+    );
+  });
+
+  it('switched off, uses the default label again after the question, and leaves out what only the type’s own Label read', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
+    renderEditor(LABELLED, onSubmit);
+
+    const section = labelSection();
+    await within(section).findByRole('textbox', { name: 'Label' });
+    await user.click(labelSwitch());
+    const question = await screen.findByRole('dialog', {
+      name: 'Use the default label?',
+    });
+    await user.click(
+      within(question).getByRole('button', { name: 'Use the default label' }),
+    );
+    await waitFor(() => expect(labelSwitch()).not.toBeChecked());
+    expect(within(section).queryByRole('textbox')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    const saved = onSubmit.mock.calls[0]?.[0];
+    expect(saved?.label).toBe('default');
+    expect(saved).not.toHaveProperty('conditions');
+    expect(saved).not.toHaveProperty('functions');
+    expect(saved?.dynamicAttributes).toEqual(LABELLED.dynamicAttributes);
+  });
+
+  it('refuses to save a Label of the type’s own that has been emptied, and says what to do instead', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
+    renderEditor({ ...LABELLED, label: { en: 'Pal' } }, onSubmit);
+
+    const editor = await within(labelSection()).findByRole('textbox', {
+      name: 'Label',
+    });
+    await user.click(editor);
+    await user.keyboard(
+      '{Backspace}{Backspace}{Backspace}{Delete}{Delete}{Delete}',
+    );
     await user.click(screen.getByRole('button', { name: 'Save entity' }));
 
     expect(
-      await screen.findByText('Write the label, or turn off Dynamic label.'),
+      await screen.findByText(
+        /^Label of .+ nodes: Enter the label, or use the default label\.$/,
+      ),
     ).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it('removes the stored label when it is switched off', async () => {
+  it('refuses to save a Label with an “If” that has no rules, and names the Label', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<SubmitEntity>(async () => applied());
-    renderWithCodebook(LABELLED, onSubmit);
-
-    await user.click(labelSwitch());
-    await user.click(screen.getByRole('button', { name: 'Save entity' }));
-
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit.mock.calls[0]?.[0]).not.toHaveProperty('dynamicLabel');
-  });
-
-  it('drops a condition that no translation of the label names when it is saved', async () => {
-    const CLOSE = testId('condition/close');
-    const CLOSE_NAME = dynamicValueNameFor({
+    const RULELESS = testId('condition/ruleless');
+    const condition = dynamicValueNameFor({
       kind: 'condition',
-      conditionId: CLOSE,
+      conditionId: RULELESS,
     });
-    const user = userEvent.setup();
-    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
-    renderWithCodebook(
+    renderEditor(
       {
-        ...NODE_DOCUMENT,
-        dynamicLabel: {
-          text: { en: `{${CLOSE_NAME}, select, true {Close} other {Friend}}` },
-          conditions: {
-            [CLOSE]: {
-              about: 'node',
-              rules: [
-                {
-                  id: testId('rule/close'),
-                  type: 'node',
-                  options: {
-                    type: PERSON_ADULT,
-                    attribute: AGE,
-                    operator: 'EXISTS',
-                  },
-                },
-              ],
-            },
-          },
-        },
+        ...LABELLED,
+        label: { en: `{${condition}, select, true {A} other {B}}` },
+        conditions: { [RULELESS]: { about: 'node', rules: [] } },
       },
       onSubmit,
     );
 
-    // The "If" is replaced in the label's only translation.
-    const label = await screen.findByRole('textbox', { name: /^Label/ });
-    await user.click(label);
-    await user.keyboard('{Control>}a{/Control}');
-    await user.keyboard('Friend');
+    const name = screen.getByRole('textbox', { name: 'Node type name' });
+    await user.type(name, 's');
     await user.click(screen.getByRole('button', { name: 'Save entity' }));
 
-    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit.mock.calls[0]?.[0].dynamicLabel).toEqual({
-      text: { en: 'Friend' },
+    expect(
+      await screen.findByText(
+        /^Label of .+ nodes: Each “If” needs at least one rule\. Select the logic to add a rule, or delete the logic\.$/,
+      ),
+    ).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('keeps the Label of the type’s own, and the section on, when the question is cancelled', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
+    renderEditor(LABELLED, onSubmit);
+
+    const section = labelSection();
+    await within(section).findByRole('textbox', { name: 'Label' });
+    await user.click(labelSwitch());
+    const question = await screen.findByRole('dialog', {
+      name: 'Use the default label?',
+    });
+    await user.click(within(question).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Use the default label?' }),
+      ).toBeNull(),
+    );
+    expect(labelSwitch()).toBeChecked();
+    expect(
+      within(section).getByRole('textbox', { name: 'Label' }),
+    ).toHaveTextContent('Nickname');
+    const name = screen.getByRole('textbox', { name: 'Node type name' });
+    await user.type(name, 's');
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(onSubmit.mock.calls[0]?.[0]?.label).toEqual(LABELLED.label);
+  });
+});
+
+describe('the dynamic attributes of an entity type', () => {
+  const MOOD = testId('dynamic attribute/mood');
+  const SHOWN_BY_LABEL = testId('dynamic attribute/shown');
+  const mood = dynamicValueNameFor({
+    kind: 'dynamicAttribute',
+    role: 'node',
+    id: MOOD,
+  });
+  const WITH_DYNAMIC_ATTRIBUTES: SectionDoc = {
+    ...NODE_DOCUMENT,
+    label: { en: `{${mood}}` },
+    dynamicAttributes: {
+      [MOOD]: { name: 'Mood', text: { en: 'Happy' } },
+      [SHOWN_BY_LABEL]: { name: 'Unused', text: { en: 'Alone' } },
+    },
+  };
+
+  const renderEditor = (onSubmit: SubmitEntity) =>
+    render(
+      <CodebookEntityEditor
+        mode="update"
+        sessionKey="dynamic"
+        subject={NODE_SUBJECT}
+        initialDraft={WITH_DYNAMIC_ATTRIBUTES}
+        authoritativeDocument={WITH_DYNAMIC_ATTRIBUTES}
+        existingEntityNames={[]}
+        onSubmit={onSubmit}
+      />,
+    );
+
+  it('opened to one of them, opens its dialog at once', async () => {
+    render(
+      <CodebookEntityEditor
+        mode="update"
+        sessionKey="opened-to-mood"
+        subject={NODE_SUBJECT}
+        focus={MOOD}
+        initialDraft={WITH_DYNAMIC_ATTRIBUTES}
+        authoritativeDocument={WITH_DYNAMIC_ATTRIBUTES}
+        existingEntityNames={[]}
+        onSubmit={vi.fn<SubmitEntity>(async () => applied())}
+      />,
+    );
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Edit this dynamic attribute',
+    });
+    expect(within(dialog).getByRole('textbox', { name: /^Name/ })).toHaveValue(
+      'Mood',
+    );
+  });
+
+  it('opened to the Label, opens no dynamic attribute’s dialog', () => {
+    render(
+      <CodebookEntityEditor
+        mode="update"
+        sessionKey="opened-to-label"
+        subject={NODE_SUBJECT}
+        focus={LABEL_DEFINITION_KEY}
+        initialDraft={WITH_DYNAMIC_ATTRIBUTES}
+        authoritativeDocument={WITH_DYNAMIC_ATTRIBUTES}
+        existingEntityNames={[]}
+        onSubmit={vi.fn<SubmitEntity>(async () => applied())}
+      />,
+    );
+
+    expect(
+      screen.queryByRole('dialog', { name: 'Edit this dynamic attribute' }),
+    ).toBeNull();
+  });
+
+  it('lists them by name', () => {
+    renderEditor(vi.fn<SubmitEntity>(async () => applied()));
+
+    const list = screen.getByRole('list', { name: 'Dynamic attributes' });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.querySelector('span')?.textContent),
+    ).toEqual(['Mood', 'Unused']);
+  });
+
+  it('refuses to delete one that text shows, and deletes one that no text shows', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
+    renderEditor(onSubmit);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Delete dynamic attribute Mood' }),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '“Mood” cannot be deleted, because it is shown by the Label.',
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Delete dynamic attribute Unused' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(onSubmit.mock.calls[0]?.[0]?.dynamicAttributes).toEqual({
+      [MOOD]: { name: 'Mood', text: { en: 'Happy' } },
     });
   });
 
-  it('keeps the label through switching it off and on again in one edit', async () => {
+  it('creates one in the dialog, refusing a name that is taken', async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn<SubmitEntity>(async () => applied());
-    renderWithCodebook(LABELLED, onSubmit);
+    renderEditor(onSubmit);
 
-    await user.click(labelSwitch());
-    await user.click(labelSwitch());
-    // Back where it started, so there is nothing to save.
-    expect(screen.getByRole('button', { name: 'Save entity' })).toBeDisabled();
+    await user.click(
+      screen.getByRole('button', { name: 'Create dynamic attribute' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Create a dynamic attribute',
+    });
+    const name = within(dialog).getByRole('textbox', { name: /^Name/ });
+    await user.type(name, 'mood');
+    const value = await within(dialog).findByRole('textbox', {
+      name: 'Value',
+    });
+    await user.click(value);
+    await user.keyboard('Calm');
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+    expect(
+      await within(dialog).findByText(
+        'An attribute or a dynamic attribute named “mood” already exists.',
+      ),
+    ).toBeInTheDocument();
+
+    await user.clear(name);
+    await user.type(name, 'Feeling');
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Create a dynamic attribute' }),
+      ).toBeNull(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    const created = Object.entries(
+      (onSubmit.mock.calls[0]?.[0]?.dynamicAttributes ?? {}) as Record<
+        string,
+        unknown
+      >,
+    ).filter(([id]) => id !== MOOD && id !== SHOWN_BY_LABEL);
+    expect(created).toEqual([
+      [expect.any(String), { name: 'Feeling', text: { en: 'Calm' } }],
+    ]);
+  });
+
+  // Logic is only kept once it has a rule: settings that close before then
+  // take it out again, so a value is never created with logic that has no
+  // rules (a stored one is refused under the value; see the Label above).
+  it('takes out logic whose settings close before it has a rule, and creates the value without it', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn<SubmitEntity>(async () => applied());
+    renderEditor(onSubmit);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Create dynamic attribute' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Create a dynamic attribute',
+    });
+    await user.type(
+      within(dialog).getByRole('textbox', { name: /^Name/ }),
+      'Feeling',
+    );
+    const value = await within(dialog).findByRole('textbox', {
+      name: 'Value',
+    });
+    await user.click(value);
+    await user.keyboard('Calm');
+    await user.click(within(dialog).getByRole('button', { name: 'Logic' }));
+    await screen.findByRole('dialog', { name: 'Logic' });
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Logic' })).toBeNull(),
+    );
+    expect(
+      within(dialog).queryByText(
+        'Each “If” needs at least one rule. Select the logic to add a rule, or delete the logic.',
+      ),
+    ).toBeNull();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Create a dynamic attribute' }),
+      ).toBeNull(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save entity' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    const created = Object.entries(
+      (onSubmit.mock.calls[0]?.[0]?.dynamicAttributes ?? {}) as Record<
+        string,
+        unknown
+      >,
+    ).filter(([id]) => id !== MOOD && id !== SHOWN_BY_LABEL);
+    expect(created).toEqual([
+      [expect.any(String), { name: 'Feeling', text: { en: 'Calm' } }],
+    ]);
+  });
+
+  it('asks before Cancel discards the changes made in the dialog, and closes at once without them', async () => {
+    const user = userEvent.setup();
+    renderEditor(vi.fn<SubmitEntity>(async () => applied()));
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit dynamic attribute Mood' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Edit this dynamic attribute',
+    });
+    // Nothing changed: it closes without a question.
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Edit this dynamic attribute' }),
+      ).toBeNull(),
+    );
+    expect(
+      screen.queryByRole('dialog', { name: 'Discard your changes?' }),
+    ).toBeNull();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Edit dynamic attribute Mood' }),
+    );
+    const reopened = await screen.findByRole('dialog', {
+      name: 'Edit this dynamic attribute',
+    });
+    const name = within(reopened).getByRole('textbox', { name: /^Name/ });
+    await user.type(name, 'y');
+    await user.click(within(reopened).getByRole('button', { name: 'Cancel' }));
+    const question = await screen.findByRole('dialog', {
+      name: 'Discard your changes?',
+    });
+    await user.click(
+      within(question).getByRole('button', { name: 'Keep editing' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Discard your changes?' }),
+      ).toBeNull(),
+    );
+    expect(name).toHaveValue('Moody');
+
+    // A save closes without a question.
+    await user.click(within(reopened).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Edit this dynamic attribute' }),
+      ).toBeNull(),
+    );
+    expect(
+      screen.queryByRole('dialog', { name: 'Discard your changes?' }),
+    ).toBeNull();
+    const list = screen.getByRole('list', { name: 'Dynamic attributes' });
+    expect(within(list).getByText('Moody')).toBeInTheDocument();
+  });
+
+  it('refuses “Label” as the name of a node type’s dynamic attribute', async () => {
+    const user = userEvent.setup();
+    renderEditor(vi.fn<SubmitEntity>(async () => applied()));
+
+    await user.click(
+      screen.getByRole('button', { name: 'Create dynamic attribute' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Create a dynamic attribute',
+    });
+    await user.type(
+      within(dialog).getByRole('textbox', { name: /^Name/ }),
+      'label',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Create' }));
+    expect(
+      await within(dialog).findByText(
+        'Every node type has a dynamic attribute named “Label”. Choose another name.',
+      ),
+    ).toBeInTheDocument();
   });
 });

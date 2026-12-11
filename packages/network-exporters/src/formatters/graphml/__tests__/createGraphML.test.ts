@@ -7,15 +7,20 @@ import {
 } from '@xmldom/xmldom';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import type { Codebook, NodeDefinition } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   ncSourceUUID,
   ncTargetUUID,
   ncTypeProperty,
   ncUUIDProperty,
+  sessionExportTimeProperty,
+  sessionFinishTimeProperty,
+  sessionStartTimeProperty,
 } from '@codaco/shared-consts';
 
+import { suppliedWording } from '../../../__tests__/suppliedWordingFixture';
 import {
   testOptionId,
   testTypeId,
@@ -44,12 +49,12 @@ const getChildElements = (parentEl: Element, elements: LiveNodeList<Element>) =>
 
 const buildXML = async (
   network: Parameters<typeof graphMLGenerator>[0],
-  codebook: Parameters<typeof graphMLGenerator>[1],
+  codebook: Codebook,
   options: Parameters<typeof graphMLGenerator>[2],
 ) => {
   const xmlString = await graphMLGenerator(
     network,
-    codebook,
+    { codebook, suppliedWording },
     options,
     () => undefined,
   );
@@ -201,7 +206,7 @@ describe('buildGraphML', () => {
     expect(falseValue?.textContent).toEqual('false');
   });
 
-  it('adds a data element for the node label, based on the codebook name attribute', () => {
+  it("adds a data element for the node label, from the node type's Label", () => {
     const nodes = Array.from(xml.getElementsByTagName('node'));
     // Expect that each node has a data element with the key 'name'
     for (const node of nodes) {
@@ -218,6 +223,69 @@ describe('buildGraphML', () => {
 
       // Assert that the label element exists
       expect(labelElement).not.toBeNull();
+    }
+  });
+
+  // A Label's Today's date shows the date of the interview (in UTC), which
+  // an export made later must not change.
+  it("writes a Label's Today's date as the date of the interview, not of the export", async () => {
+    const processedNetworks = processMockNetworks([mockNetwork]);
+    const protocolNetwork = processedNetworks['protocol-uid-1']?.[0];
+    if (!protocolNetwork) throw new Error('Missing protocol network');
+    const datedType = codebook.node?.[testTypeId('mock-node-type')];
+    if (!datedType) throw new Error('Missing node type');
+    const datedCodebook: Codebook = {
+      ...codebook,
+      node: {
+        ...codebook.node,
+        [testTypeId('mock-node-type')]: {
+          ...datedType,
+          label: { en: 'Added {now}' },
+        },
+      },
+    };
+    const labelsWhen = async (sessionTimes: Record<string, string>) => {
+      const dated = await buildXML(
+        {
+          ...protocolNetwork,
+          sessionVariables: {
+            ...protocolNetwork.sessionVariables,
+            [sessionStartTimeProperty]: undefined,
+            [sessionFinishTimeProperty]: undefined,
+            [sessionExportTimeProperty]: '2026-12-01T12:00:00.000Z',
+            ...sessionTimes,
+          },
+        },
+        datedCodebook,
+        exportOptions,
+      );
+      return Array.from(dated.getElementsByTagName('node')).map(
+        (node) =>
+          getDataElementByKey(
+            Array.from(node.getElementsByTagName('data')),
+            'label',
+          )?.textContent,
+      );
+    };
+
+    const finished = await labelsWhen({
+      [sessionStartTimeProperty]: '2020-03-14T12:00:00.000Z',
+      [sessionFinishTimeProperty]: '2020-03-15T12:00:00.000Z',
+    });
+    expect(finished).not.toHaveLength(0);
+    for (const label of finished) {
+      expect(label).toMatch(/2020/);
+      expect(label).toMatch(/15/);
+      expect(label).not.toMatch(/2026/);
+    }
+
+    // An interview that was not finished is dated by its start.
+    const unfinished = await labelsWhen({
+      [sessionStartTimeProperty]: '2020-03-14T12:00:00.000Z',
+    });
+    for (const label of unfinished) {
+      expect(label).toMatch(/14/);
+      expect(label).not.toMatch(/2026/);
     }
   });
 
@@ -359,7 +427,9 @@ describe('buildGraphML', () => {
       ...codebook,
       node: {
         ...codebook.node,
-        [testTypeId('mock-node-type')]: {
+        [testTypeId('mock-node-type')]: withDefaultNodeLabel<
+          Omit<NodeDefinition, 'label'>
+        >({
           ...representedNodeType,
           variables: {
             ...representedNodeType.variables,
@@ -384,8 +454,10 @@ describe('buildGraphML', () => {
               ],
             },
           },
-        },
-        [testTypeId('unanswered')]: {
+        }),
+        [testTypeId('unanswered')]: withDefaultNodeLabel<
+          Omit<NodeDefinition, 'label'>
+        >({
           name: 'unanswered',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -453,7 +525,7 @@ describe('buildGraphML', () => {
               ],
             },
           },
-        },
+        }),
       },
     };
 
@@ -568,7 +640,9 @@ describe('buildGraphML', () => {
       ...codebook,
       node: {
         ...codebook.node,
-        [testTypeId('declared-shared-node')]: {
+        [testTypeId('declared-shared-node')]: withDefaultNodeLabel<
+          Omit<NodeDefinition, 'label'>
+        >({
           name: 'declared shared node',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -578,7 +652,7 @@ describe('buildGraphML', () => {
               type: 'text',
             },
           },
-        },
+        }),
       },
     };
     const collisionXml = await buildXML(

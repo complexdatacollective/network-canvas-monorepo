@@ -1,12 +1,17 @@
 import { DOMParser, type Element, MIME_TYPE } from '@xmldom/xmldom';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import type { Codebook, NodeDefinition } from '@codaco/protocol-validation';
+import {
+  nodeTypeFixture,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
 } from '@codaco/shared-consts';
 
+import { suppliedWording } from '../../../__tests__/suppliedWordingFixture';
 import {
   testOptionId,
   testTypeId,
@@ -50,12 +55,7 @@ const personCodebook = (
 ) =>
   ({
     node: {
-      [testTypeId('person')]: {
-        name: 'Person',
-        color: 'node-color-seq-1',
-        shape: { default: 'circle' },
-        variables,
-      },
+      [testTypeId('person')]: nodeTypeFixture({ variables }),
     },
   }) satisfies Codebook;
 
@@ -81,7 +81,7 @@ const render = (
 ) =>
   graphMLGenerator(
     prepareSession(session),
-    codebook,
+    { codebook, suppliedWording },
     exportOptions(useScreenLayoutCoordinates),
     () => undefined,
   );
@@ -234,7 +234,8 @@ describe('GraphML keys for names that derive the same attr.name', () => {
       new Map([
         ['networkCanvasUUID', 'node-a'],
         ['networkCanvasType', 'Person'],
-        ['label', 'one'],
+        // No attribute's name contains "name" or "label".
+        ['label', 'Node 1'],
         [testVariableId('v-space'), 'one'],
         [testVariableId('v-question'), 'two'],
         [testVariableId('v-valid'), 'three'],
@@ -368,7 +369,7 @@ describe('GraphML key ids that would be the same', () => {
     };
     return graphMLGenerator(
       prepareSession(session),
-      codebook,
+      { codebook },
       exportOptions(false),
       () => undefined,
     );
@@ -417,7 +418,7 @@ describe('GraphML columns the export renames', () => {
     const warnings: ExportWarning[] = [];
     const xml = await graphMLGenerator(
       prepareSession(session),
-      codebook,
+      { codebook, suppliedWording },
       exportOptions(false),
       (warning) => warnings.push(warning),
     );
@@ -471,7 +472,9 @@ describe('GraphML columns the export renames', () => {
   it('does not report a name made into a valid attr.name, or one shared by two types', async () => {
     const codebook = {
       node: {
-        [testTypeId('person')]: {
+        [testTypeId('person')]: withDefaultNodeLabel<
+          Omit<NodeDefinition, 'label'>
+        >({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -481,8 +484,10 @@ describe('GraphML columns the export renames', () => {
               type: 'text',
             },
           },
-        },
-        [testTypeId('place')]: {
+        }),
+        [testTypeId('place')]: withDefaultNodeLabel<
+          Omit<NodeDefinition, 'label'>
+        >({
           name: 'Place',
           color: 'node-color-seq-2',
           shape: { default: 'circle' },
@@ -492,7 +497,7 @@ describe('GraphML columns the export renames', () => {
               type: 'text',
             },
           },
-        },
+        }),
       },
     } satisfies Codebook;
     const { xml, warnings } = await renderReporting(

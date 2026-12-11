@@ -13,7 +13,12 @@ import {
   type Variable,
   type VariableOptions,
   type Variables,
+  type NodeDefinition,
 } from '@codaco/protocol-validation';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -26,6 +31,12 @@ import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import { buildDatePickerBoundProps } from '../buildDatePickerBoundProps';
 import { buildFieldValidationProps } from '../buildFieldValidationProps';
 
+/** The protocols here are written in English alone: forms are read in it. */
+const ENGLISH_FORMS = {
+  formLanguage: 'en',
+  localization: { defaultLocale: 'en', locales: ['en'] },
+};
+
 const PERSON = testTypeId('person');
 const TOKEN = testTypeId('token');
 const FRIEND = testTypeId('friend');
@@ -33,8 +44,8 @@ const BINNED = testTypeId('binned');
 const ROSTER_PERSON = testTypeId('rosterPerson');
 const ROSTER_PINNED = testTypeId('rosterPinned');
 const NARROW = testTypeId('narrow');
+const FORMATTED = testTypeId('formatted');
 const ROSTER_YEAR = testVariableId('rosterYear');
-const ROSTER_DAY = testVariableId('rosterDay');
 const PINNED_AGE = testVariableId('pinnedAge');
 
 /**
@@ -105,11 +116,15 @@ async function validateAttribute(options: {
   };
 
   const props: Record<string, unknown> = {
-    ...buildFieldValidationProps({
-      type: variable.type,
-      variable: variableId,
-      ...(validation !== undefined ? { validation } : {}),
-    }),
+    ...buildFieldValidationProps(
+      {
+        type: variable.type,
+        variable: variableId,
+        ...(validation !== undefined ? { validation } : {}),
+      },
+      // The protocols here are written in English alone.
+      (text) => text.en ?? '',
+    ),
     // useProtocolForm turns a datetime variable's picker parameters into
     // min/max validators — absolute for DatePicker, anchor-relative for
     // RelativeDatePicker. Those are the only validators that bound a date, so
@@ -308,13 +323,16 @@ async function collectFailures(
  * Form fields for every variable a form can render. Layout and location
  * variables have no participant-facing control, so no form lists them.
  */
-function formFields(variables: Variables): { variable: string }[] {
+function formFields(variables: Variables): { id: string; variable: string }[] {
   return Object.entries(variables)
     .filter(
       ([, variable]) =>
         variable.type !== 'layout' && variable.type !== 'location',
     )
-    .map(([variableId]) => ({ variable: variableId }));
+    .map(([variableId]) => ({
+      id: testId(`field ${variableId}`),
+      variable: variableId,
+    }));
 }
 
 const FOUR_OPTIONS: VariableOptions = [
@@ -949,18 +967,18 @@ const friendVariables: Variables = keyedVariables({
 const codebook: Codebook = {
   ego: { variables: egoVariables },
   node: {
-    [PERSON]: {
+    [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: personVariables,
-    },
-    [TOKEN]: {
+    }),
+    [TOKEN]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Token',
       color: 'node-color-seq-2',
       shape: { default: 'square' },
       variables: tokenVariables,
-    },
+    }),
   },
   edge: {
     [FRIEND]: {
@@ -984,7 +1002,7 @@ const stages = [
     id: 'stage-ego',
     type: 'EgoForm',
     label: { en: 'About you' },
-    form: { fields: formFields(egoVariables) },
+    form: formOf(formFields(egoVariables)),
   },
   {
     id: 'stage-people',
@@ -1000,7 +1018,7 @@ const stages = [
     prompts: [{ id: 'p1', text: { en: 'Name people' } }],
     form: {
       title: { en: 'About this person' },
-      fields: formFields(personVariables),
+      ...formOf(formFields(personVariables)),
     },
     behaviours: { minNodes: 6, maxNodes: 6 },
   },
@@ -1018,7 +1036,7 @@ const stages = [
     prompts: [{ id: 'p2', text: { en: 'Name tokens' } }],
     form: {
       title: { en: 'About this token' },
-      fields: formFields(tokenVariables),
+      ...formOf(formFields(tokenVariables)),
     },
     behaviours: { minNodes: 2, maxNodes: 2 },
   },
@@ -1053,7 +1071,7 @@ const stages = [
     type: 'AlterEdgeForm',
     label: { en: 'About connections' },
     subject: { entity: 'edge', type: FRIEND },
-    form: { fields: formFields(friendVariables) },
+    form: formOf(formFields(friendVariables)),
   },
 ] as unknown as Stage[];
 
@@ -1094,6 +1112,7 @@ describe('synthetic data conformance', () => {
     // Seed chosen so the draw produces multiple edges (see the >= 2 guard
     // below); re-scan candidate seeds if generator draw order changes again.
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed: 13,
       codebook,
       stages,
@@ -1105,6 +1124,7 @@ describe('synthetic data conformance', () => {
 
   it('generates values that pass the real form validators for every legal rule', async () => {
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed: 13,
       codebook,
       stages,
@@ -1129,6 +1149,7 @@ describe('synthetic data conformance', () => {
 
     for (let seed = 1; seed <= 10; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook,
         stages,
@@ -1191,12 +1212,12 @@ const hazardVariables: Variables = keyedVariables({
 
 const hazardCodebook: Codebook = {
   node: {
-    [BINNED]: {
+    [BINNED]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Binned',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: hazardVariables,
-    },
+    }),
   },
 };
 
@@ -1214,7 +1235,7 @@ const hazardFormStage = {
   prompts: [{ id: 'p1', text: { en: 'Name people' } }],
   form: {
     title: { en: 'About this person' },
-    fields: formFields(hazardVariables),
+    ...formOf(formFields(hazardVariables)),
   },
   behaviours: { minNodes: 8, maxNodes: 8 },
 };
@@ -1259,6 +1280,7 @@ async function measureHazard(stageList: Stage[]): Promise<HazardMeasurement> {
 
   for (let seed = 1; seed <= 10; seed++) {
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed,
       codebook: hazardCodebook,
       stages: stageList,
@@ -1313,6 +1335,7 @@ describe('a variable used by both a form and a binning stage', () => {
   // for. Every subject node still holds a value of each prompt's variable.
   it('sorts every subject node into a bin', () => {
     const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
       seed: 1,
       codebook: hazardCodebook,
       stages: hazardFormAndBinStages,
@@ -1480,7 +1503,7 @@ const crossResolutionStages = [
     id: 'stage-cross-resolution',
     type: 'EgoForm',
     label: { en: 'Dates' },
-    form: { fields: formFields(crossResolutionVariables) },
+    form: formOf(formFields(crossResolutionVariables)),
   },
 ] as unknown as Stage[];
 
@@ -1495,6 +1518,7 @@ function shown(value: VariableValue | undefined): string {
  */
 async function crossResolutionFailures(seed: number): Promise<string[]> {
   const { network } = generateNetwork({
+    ...ENGLISH_FORMS,
     seed,
     codebook: crossResolutionCodebook,
     stages: crossResolutionStages,
@@ -1567,6 +1591,7 @@ describe('date comparators across picker resolutions', () => {
     const wrong: string[] = [];
     for (let seed = 1; seed <= 25; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: crossResolutionCodebook,
         stages: crossResolutionStages,
@@ -1635,7 +1660,7 @@ const coarseBoundStages = [
     id: 'stage-coarse-bound',
     type: 'EgoForm',
     label: { en: 'Coarse dates' },
-    form: { fields: formFields(coarseBoundVariables) },
+    form: formOf(formFields(coarseBoundVariables)),
   },
 ] as unknown as Stage[];
 
@@ -1645,6 +1670,7 @@ describe('a DatePicker bound coarser than its own picker resolution', () => {
 
     for (let seed = 1; seed <= 25; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: coarseBoundCodebook,
         stages: coarseBoundStages,
@@ -1671,6 +1697,7 @@ describe('a DatePicker bound coarser than its own picker resolution', () => {
 
     for (let seed = 1; seed <= 25; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: coarseBoundCodebook,
         stages: coarseBoundStages,
@@ -1704,18 +1731,79 @@ describe('a DatePicker bound coarser than its own picker resolution', () => {
 });
 
 /**
- * A roster whose rows fix both ends of a cross-resolution comparator.
+ * The stages that a roster's people meet: the roster, which adds each person
+ * with the values of a row, and an Alter Form that shows `asked` about each of
+ * them.
  *
- * A value a row carries is never drawn — the draw is asked only for what the
- * fixed values leave over — so the comparator between two of them is settled by
- * accepting or passing over the row. Ordering those two as strings disagrees
- * with the runtime in both directions: `2020-01-01` sorts after `2020` while
- * naming the same instant, so a strict `greaterThanVariable` looks satisfied
- * and the row is copied into a network the interview's own validators reject.
+ * A roster has no form. Its stage schema has no `form` key, and the interview
+ * adds a dropped row straight into the network (`addRosterNode` in
+ * NameGeneratorRoster), so no rule checks a value that a row gives. The rules
+ * of a variable are checked where a form that shows the variable is
+ * submitted, and that is the Alter Form here. Its fields start with the
+ * values that the node has, and the participant may change them before the
+ * form's rules are checked. A value of the row that the form does not show is
+ * never checked, but the rules of the fields that it shows compare with it.
+ */
+function rosterThenAlterForm(
+  stageId: string,
+  nodeType: string,
+  nodeCount: number,
+  asked: Variables,
+): Stage[] {
+  return [
+    {
+      id: stageId,
+      type: 'NameGeneratorRoster',
+      allAddedNotice: { en: 'There is nothing left to add from this list.' },
+      minNodesNotice: {
+        en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+      },
+      maxNodesNotice: {
+        en: 'You have completed this task. Click the next arrow to continue.',
+      },
+      panelTitle: { en: 'Available to add' },
+      label: { en: 'People' },
+      subject: { entity: 'node', type: nodeType },
+      prompts: [{ id: 'p1', text: { en: 'Pick people' } }],
+      behaviours: { minNodes: nodeCount, maxNodes: nodeCount },
+    },
+    {
+      id: `${stageId}-form`,
+      type: 'AlterForm',
+      label: { en: 'About each person' },
+      subject: { entity: 'node', type: nodeType },
+      form: {
+        title: { en: 'About this person' },
+        ...formOf(formFields(asked)),
+      },
+    },
+  ] as unknown as Stage[];
+}
+
+/** The variables of `variables` named by `labels`, keyed by their test ids. */
+function pick(variables: Variables, ...labels: string[]): Variables {
+  return Object.fromEntries(
+    labels.map((label) => [
+      testVariableId(label),
+      variables[testVariableId(label)]!,
+    ]),
+  );
+}
+
+/**
+ * A roster whose rows give the coarser end of a cross-resolution comparator,
+ * and a later form that asks the finer end.
  *
- * Three of the six rows below land exactly on the first instant of their
- * counterpart's period and three clear it, so a run can fill the stage only by
- * passing the first three over.
+ * The year comes from the row, and the form asks for a full date that must be
+ * later than it. The runtime compares the two as instants, and a year names
+ * its first instant, so `2022-01-01` is not later than `2022`, although it
+ * sorts after it as a string. The latest date that the form accepts is
+ * 1 January 2022, so no date fits a row that gives 2022.
+ *
+ * Four of the six rows below leave the draw a date to give, and two do not.
+ * The participant chooses whom to add, so a run fills the stage with the four
+ * that it can complete. A draw that ordered the dates as strings would take a
+ * row from 2022 and give it a date that the form's own validator rejects.
  */
 const rosterDateVariables: Variables = keyedVariables({
   rosterYear: {
@@ -1728,76 +1816,53 @@ const rosterDateVariables: Variables = keyedVariables({
     name: 'Finished',
     type: 'datetime',
     component: 'DatePicker',
-    parameters: { type: 'full', min: '2000-01-01', max: '2030-12-31' },
-    validation: { greaterThanVariable: ref('rosterYear') },
+    parameters: { type: 'full', min: '2000-01-01', max: '2022-01-01' },
+    validation: { required: true, greaterThanVariable: ref('rosterYear') },
   },
 });
 
 const rosterDateCodebook: Codebook = {
   node: {
-    [ROSTER_PERSON]: {
+    [ROSTER_PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: rosterDateVariables,
-    },
+    }),
   },
 };
 
-const rosterDateStages = [
-  {
-    id: 'stage-roster-dates',
-    type: 'NameGeneratorRoster',
-    allAddedNotice: { en: 'There is nothing left to add from this list.' },
-    unnamedLabel: { en: 'Unnamed {count}' },
-    minNodesNotice: {
-      en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
-    },
-    maxNodesNotice: {
-      en: 'You have completed this task. Click the next arrow to continue.',
-    },
-    panelTitle: { en: 'Available to add' },
-    label: { en: 'People' },
-    subject: { entity: 'node', type: ROSTER_PERSON },
-    prompts: [{ id: 'p1', text: { en: 'Pick people' } }],
-    form: {
-      title: { en: 'About this person' },
-      fields: formFields(rosterDateVariables),
-    },
-    behaviours: { minNodes: 3, maxNodes: 3 },
-  },
-] as unknown as Stage[];
+const rosterDateStages = rosterThenAlterForm(
+  'stage-roster-dates',
+  ROSTER_PERSON,
+  4,
+  pick(rosterDateVariables, 'rosterDay'),
+);
 
 /** The rows the stage draws from, rebuilt per seed so no run mutates another's. */
 function rosterDateRows(): NcNode[] {
-  return [
-    { [ROSTER_YEAR]: '2020', [ROSTER_DAY]: '2020-01-01' },
-    { [ROSTER_YEAR]: '2020', [ROSTER_DAY]: '2020-01-02' },
-    { [ROSTER_YEAR]: '2021', [ROSTER_DAY]: '2021-01-01' },
-    { [ROSTER_YEAR]: '2021', [ROSTER_DAY]: '2021-06-30' },
-    { [ROSTER_YEAR]: '2022', [ROSTER_DAY]: '2022-01-01' },
-    { [ROSTER_YEAR]: '2022', [ROSTER_DAY]: '2022-12-31' },
-  ].map((attributes, index) => ({
-    [entityPrimaryKeyProperty]: `roster-${index}`,
-    type: ROSTER_PERSON,
-    [entityAttributesProperty]: { ...attributes },
-  }));
+  return ['2020', '2022', '2021', '2020', '2022', '2021'].map(
+    (year, index) => ({
+      [entityPrimaryKeyProperty]: `roster-${index}`,
+      type: ROSTER_PERSON,
+      [entityAttributesProperty]: { [ROSTER_YEAR]: year },
+    }),
+  );
 }
 
 /**
- * A roster whose rows fix one end of a comparator and leave the other to the
- * draw.
+ * A roster whose rows give one end of a comparator, and a later form that
+ * asks the other end.
  *
- * The fixtures above pin both ends, which settles the comparison at the row:
- * two values, one rule, decided before anything is drawn. Pinning one end
- * settles nothing on its own — the row's value is inside its own bounds, and
- * the rule names a variable the row leaves out — while still deciding what the
- * draw can produce. `pinnedAge` at the top of the range asks `drawnRetired` for
- * a value above 1 out of a range that stops at 1, and the draw is bound to its
- * own range first, so the row can only build a node the interview rejects.
+ * The row's value is inside its own bounds, and no form checks it, but it
+ * decides what the form can accept. `pinnedAge` at the top of the range asks
+ * `drawnRetired` for a value above 1 out of a range that stops at 1, so no
+ * answer fits a row that gives 1.
  *
- * Two of the four rows below leave the draw somewhere to go and two do not, so
- * a run can fill the stage only by passing the second pair over.
+ * Two of the four rows below leave the draw an answer to give and two do not,
+ * so a run fills the stage with the first pair. When the form shows the row's
+ * value as well, the participant can change it, so every row can be
+ * completed.
  */
 const rosterPinVariables: Variables = keyedVariables({
   pinnedAge: {
@@ -1821,38 +1886,30 @@ const rosterPinVariables: Variables = keyedVariables({
 
 const rosterPinCodebook: Codebook = {
   node: {
-    [ROSTER_PINNED]: {
+    [ROSTER_PINNED]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: rosterPinVariables,
-    },
+    }),
   },
 };
 
-const rosterPinStages = [
-  {
-    id: 'stage-roster-pins',
-    type: 'NameGeneratorRoster',
-    allAddedNotice: { en: 'There is nothing left to add from this list.' },
-    unnamedLabel: { en: 'Unnamed {count}' },
-    minNodesNotice: {
-      en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
-    },
-    maxNodesNotice: {
-      en: 'You have completed this task. Click the next arrow to continue.',
-    },
-    panelTitle: { en: 'Available to add' },
-    label: { en: 'People' },
-    subject: { entity: 'node', type: ROSTER_PINNED },
-    prompts: [{ id: 'p1', text: { en: 'Pick people' } }],
-    form: {
-      title: { en: 'About this person' },
-      fields: formFields(rosterPinVariables),
-    },
-    behaviours: { minNodes: 2, maxNodes: 2 },
-  },
-] as unknown as Stage[];
+/** The form asks only `drawnRetired`; `pinnedAge` keeps the row's value. */
+const rosterPinStages = rosterThenAlterForm(
+  'stage-roster-pins',
+  ROSTER_PINNED,
+  2,
+  pick(rosterPinVariables, 'drawnRetired'),
+);
+
+/** The form shows the row's `pinnedAge` too, so the participant can change it. */
+const rosterPinShownStages = rosterThenAlterForm(
+  'stage-roster-pins',
+  ROSTER_PINNED,
+  2,
+  rosterPinVariables,
+);
 
 /** The rows the stage draws from, rebuilt per seed so no run mutates another's. */
 function rosterPinRows(): NcNode[] {
@@ -1874,6 +1931,7 @@ describe('a roster pinning one end of a comparator', () => {
 
     for (let seed = 1; seed <= 25; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: rosterPinCodebook,
         stages: rosterPinStages,
@@ -1902,6 +1960,7 @@ describe('a roster pinning one end of a comparator', () => {
 
     for (let seed = 1; seed <= 25; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: rosterPinCodebook,
         stages: rosterPinStages,
@@ -1920,6 +1979,44 @@ describe('a roster pinning one end of a comparator', () => {
     }
 
     expect(wrong).toEqual([]);
+  });
+
+  // Only the rows that give 1, which the form could not complete if it did
+  // not show `pinnedAge`. It does, so the participant can change the row's
+  // value, and the draw adds both rows and changes it to fit.
+  it('passes the real form validators when the form also shows the row value', async () => {
+    const failures: string[] = [];
+    const rowsGivingOne = () =>
+      rosterPinRows().filter(
+        (row) => row[entityAttributesProperty][PINNED_AGE] === 1,
+      );
+
+    for (let seed = 1; seed <= 25; seed++) {
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        seed,
+        codebook: rosterPinCodebook,
+        stages: rosterPinShownStages,
+        externalData: { 'stage-roster-pins': rowsGivingOne() },
+        config: { today },
+      });
+
+      if (network.nodes.length !== 2) {
+        failures.push(`seed ${seed}: ${network.nodes.length} nodes, not 2`);
+      }
+
+      failures.push(
+        ...(
+          await collectFailures(
+            rosterPinCodebook,
+            network,
+            rosterPinShownStages,
+          )
+        ).map((failure) => `seed ${seed}: ${failure}`),
+      );
+    }
+
+    expect(failures).toEqual([]);
   });
 });
 
@@ -1969,12 +2066,12 @@ const narrowVariables: Variables = keyedVariables({
 
 const narrowCodebook: Codebook = {
   node: {
-    [NARROW]: {
+    [NARROW]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
       name: 'Narrow',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: narrowVariables,
-    },
+    }),
   },
 };
 
@@ -1993,7 +2090,7 @@ const narrowStages = [
     prompts: [{ id: 'p1', text: { en: 'Name people' } }],
     form: {
       title: { en: 'About this person' },
-      fields: formFields(narrowVariables),
+      ...formOf(formFields(narrowVariables)),
     },
     behaviours: { minNodes: 2, maxNodes: 2 },
   },
@@ -2005,6 +2102,7 @@ describe('a number range too narrow to hold a whole value', () => {
 
     for (let seed = 1; seed <= 50; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: narrowCodebook,
         stages: narrowStages,
@@ -2033,12 +2131,153 @@ describe('a number range too narrow to hold a whole value', () => {
   });
 });
 
-describe('a roster fixing both ends of a cross-resolution comparator', () => {
+/**
+ * Text that must be an email address or match a pattern, and numbers bounded
+ * by decimals. Each rule is drawn on its own, against a length budget, held
+ * equal to or apart from another attribute, and `unique` across the nodes, so a
+ * generator that drew plain words here would fail on every node.
+ */
+const pattern = (regex: string) => ({
+  regex,
+  hint: { en: 'Use the format shown.' },
+  errorMessage: { en: 'Your answer does not match the format.' },
+});
+
+const formattedVariables: Variables = keyedVariables({
+  contactEmail: {
+    name: 'Contact email',
+    type: 'text',
+    component: 'Text',
+    validation: { required: true, email: true },
+  },
+  contactEmailConfirm: {
+    name: 'Confirm contact email',
+    type: 'text',
+    component: 'Text',
+    validation: { required: true, sameAs: ref('contactEmail') },
+  },
+  // Eight characters leaves room for a three-letter address at a four-letter
+  // domain, and no more.
+  workEmail: {
+    name: 'Work email',
+    type: 'text',
+    component: 'Text',
+    validation: { required: true, unique: true, email: true, maxLength: 8 },
+  },
+  studyCode: {
+    name: 'Study code',
+    type: 'text',
+    component: 'Text',
+    validation: {
+      required: true,
+      unique: true,
+      pattern: pattern('^[A-Z]{2}-\\d{3}$'),
+    },
+  },
+  answerWord: {
+    name: 'Answer word',
+    type: 'text',
+    component: 'Text',
+    validation: { required: true, pattern: pattern('^(yes|no|maybe)$') },
+  },
+  otherAnswerWord: {
+    name: 'Other answer word',
+    type: 'text',
+    component: 'Text',
+    validation: {
+      required: true,
+      pattern: pattern('^(yes|no|maybe)$'),
+      differentFrom: ref('answerWord'),
+    },
+  },
+  // Unanchored: a vowel anywhere in four to six characters.
+  vowelWord: {
+    name: 'Vowel word',
+    type: 'text',
+    component: 'Text',
+    validation: { pattern: pattern('[aeiou]'), minLength: 4, maxLength: 6 },
+  },
+  dose: {
+    name: 'Dose',
+    type: 'number',
+    component: 'Number',
+    validation: { required: true, minValue: 0.25, maxValue: 2.75 },
+  },
+  fraction: {
+    name: 'Fraction',
+    type: 'number',
+    component: 'Number',
+    validation: { required: true, minValue: 0.151, maxValue: 0.159 },
+  },
+});
+
+const formattedCodebook: Codebook = {
+  node: {
+    [FORMATTED]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
+      name: 'Formatted',
+      color: 'node-color-seq-1',
+      shape: { default: 'circle' },
+      variables: formattedVariables,
+    }),
+  },
+};
+
+const formattedStages = [
+  {
+    id: 'stage-formatted',
+    type: 'NameGenerator',
+    minNodesNotice: {
+      en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
+    },
+    maxNodesNotice: {
+      en: 'You have completed this task. Click the next arrow to continue.',
+    },
+    label: { en: 'Formatted people' },
+    subject: { entity: 'node', type: FORMATTED },
+    prompts: [{ id: 'p1', text: { en: 'Name people' } }],
+    form: {
+      title: { en: 'About this person' },
+      ...formOf(formFields(formattedVariables)),
+    },
+    behaviours: { minNodes: 6, maxNodes: 6 },
+  },
+] as unknown as Stage[];
+
+describe('email addresses, text patterns and decimal bounds', () => {
+  it('generates values that pass the real form validators, over 25 seeds', async () => {
+    const failures: string[] = [];
+
+    for (let seed = 1; seed <= 25; seed++) {
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        seed,
+        codebook: formattedCodebook,
+        stages: formattedStages,
+        config: { today },
+      });
+
+      if (network.nodes.length !== 6) {
+        failures.push(`seed ${seed}: ${network.nodes.length} nodes, not 6`);
+      }
+
+      failures.push(
+        ...(
+          await collectFailures(formattedCodebook, network, formattedStages)
+        ).map((failure) => `seed ${seed}: ${failure}`),
+      );
+    }
+
+    expect(failures).toEqual([]);
+  });
+});
+
+describe('a roster giving the coarser end of a cross-resolution comparator', () => {
   it('draws rows whose values pass the real form validators', async () => {
     const failures: string[] = [];
 
     for (let seed = 1; seed <= 25; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: rosterDateCodebook,
         stages: rosterDateStages,
@@ -2046,8 +2285,8 @@ describe('a roster fixing both ends of a cross-resolution comparator', () => {
         config: { today },
       });
 
-      if (network.nodes.length !== 3) {
-        failures.push(`seed ${seed}: ${network.nodes.length} nodes, not 3`);
+      if (network.nodes.length !== 4) {
+        failures.push(`seed ${seed}: ${network.nodes.length} nodes, not 4`);
       }
 
       failures.push(
@@ -2061,13 +2300,14 @@ describe('a roster fixing both ends of a cross-resolution comparator', () => {
   });
 
   // Conformance alone would also be satisfied by a run that drew nothing, and a
-  // roster holding three usable rows is not that. The three rows a strict
-  // comparator accepts are the three the stage draws.
-  it('draws exactly the rows the comparator accepts', () => {
+  // roster with four usable rows is not that. The four rows that the form can
+  // complete are the four that the stage draws.
+  it('draws exactly the rows the form can complete', () => {
     const wrong: string[] = [];
 
     for (let seed = 1; seed <= 25; seed++) {
       const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
         seed,
         codebook: rosterDateCodebook,
         stages: rosterDateStages,
@@ -2077,13 +2317,57 @@ describe('a roster fixing both ends of a cross-resolution comparator', () => {
 
       const drawn = network.nodes
         .map((node) =>
-          shown(node[entityAttributesProperty][testVariableId('rosterDay')]),
+          shown(node[entityAttributesProperty][testVariableId('rosterYear')]),
         )
         .toSorted()
         .join(', ');
-      const expected = ['"2020-01-02"', '"2021-06-30"', '"2022-12-31"'].join(
-        ', ',
-      );
+      const expected = ['"2020"', '"2020"', '"2021"', '"2021"'].join(', ');
+
+      if (drawn !== expected) wrong.push(`seed ${seed}: ${drawn}`);
+    }
+
+    expect(wrong).toEqual([]);
+  });
+
+  // The interview does not let the participant add fewer people than the
+  // stage's minimum. A stage of five takes the four rows that the form can
+  // complete and then one from 2022, for which no date fits, so the draw
+  // leaves that answer blank.
+  it('adds a row that the form cannot complete when no other row is left', () => {
+    const fiveStages = rosterThenAlterForm(
+      'stage-roster-dates',
+      ROSTER_PERSON,
+      5,
+      pick(rosterDateVariables, 'rosterDay'),
+    );
+    const wrong: string[] = [];
+
+    for (let seed = 1; seed <= 25; seed++) {
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        seed,
+        codebook: rosterDateCodebook,
+        stages: fiveStages,
+        externalData: { 'stage-roster-dates': rosterDateRows() },
+        config: { today },
+      });
+
+      const drawn = network.nodes
+        .map((node) => {
+          const attributes = node[entityAttributesProperty];
+          const year = shown(attributes[ROSTER_YEAR]);
+          const day = attributes[testVariableId('rosterDay')];
+          return `${year}:${day === undefined || day === null ? 'blank' : 'date'}`;
+        })
+        .toSorted()
+        .join(', ');
+      const expected = [
+        '"2020":date',
+        '"2020":date',
+        '"2021":date',
+        '"2021":date',
+        '"2022":blank',
+      ].join(', ');
 
       if (drawn !== expected) wrong.push(`seed ${seed}: ${drawn}`);
     }

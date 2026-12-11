@@ -14,6 +14,7 @@ import { Effect, Redacted } from 'effect';
 import type { SqlError } from 'effect/sql';
 
 import type { SectionDoc } from '@codaco/studio-sync/apply';
+import { withPlaceholderAssetKeyEntries } from '@codaco/studio-sync/protocol-document';
 
 import { sqlErrorsOnly } from '../db/errors.ts';
 import { Transaction } from '../db/tenant.ts';
@@ -21,17 +22,6 @@ import type { SecretsCipherApi } from '../secrets/cipher.ts';
 import { PROTOCOL_TABLES } from './schema.ts';
 
 const protocolAssetKeys = PROTOCOL_TABLES.protocolAssetKeys;
-
-/**
- * What a document carries in place of a key while it is validated.
- *
- * Schema 8 requires an `apikey` asset's `value` to be a non-empty string, so a
- * stored — and therefore redacted — document does not validate as it stands.
- * What validation is checking is the protocol's shape, not the key's content,
- * so it runs against a copy carrying this instead, and publishing a protocol
- * decrypts nothing.
- */
-export const ASSET_KEY_PLACEHOLDER = 'studio-asset-key';
 
 /** Keyed by the asset's manifest id, which is its id in `protocol_asset_keys`. */
 export type AssetKeyValues = Map<string, Redacted.Redacted>;
@@ -92,32 +82,6 @@ export function stripAssetKeyValues(assetsDoc: SectionDoc): {
  */
 export function assetsSectionHoldsNoKeys(doc: SectionDoc): boolean {
   return !Object.values(doc).some(holdsKeyValue);
-}
-
-/**
- * A bare `assets` section document with every redacted API key's value filled
- * in with the placeholder, for validation. Shallow copies only what it
- * rewrites, and returns the document unchanged when it has no redacted key
- * assets — so a document that never held one still hashes to what it did.
- *
- * Every Studio path that validates a STORED assets section goes through here,
- * because the shared `AssetsSectionSchema` is Architect's too and cannot be
- * relaxed: it requires an `apikey` entry's `value`, and a stored entry has
- * none. Without the fill, a researcher adding a geojson beside a promoted key
- * was refused at [<assetId>, value] with an issue no client could satisfy.
- * The filled copy is never written anywhere.
- */
-export function withPlaceholderAssetKeyEntries(
-  assetsDoc: SectionDoc,
-): SectionDoc {
-  let filled: SectionDoc | undefined;
-  for (const [assetId, entry] of Object.entries(assetsDoc)) {
-    if (!isRecord(entry) || entry.type !== 'apikey') continue;
-    if (typeof entry.value === 'string' && entry.value.length > 0) continue;
-    filled ??= { ...assetsDoc };
-    filled[assetId] = { ...entry, value: ASSET_KEY_PLACEHOLDER };
-  }
-  return filled ?? assetsDoc;
 }
 
 /**

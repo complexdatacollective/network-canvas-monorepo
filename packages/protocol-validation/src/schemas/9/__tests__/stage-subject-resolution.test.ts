@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import { familyPedigreeWordingIn } from '../../../__tests__/suppliedWording.ts';
-import { testId } from '../../../__tests__/testIds.ts';
+import { formOf, withDefaultNodeLabel } from '../../../testing/fixtures.ts';
 import { collectEntityAttributeReferences } from '../../../utils/collectEntityAttributeReferences.ts';
 import { localized, localizedOptions } from '../../../utils/test-utils.ts';
 import { getEntityAttributeReferenceDescriptor } from '../entity-attribute-reference.ts';
@@ -72,7 +72,7 @@ const protocolWith = (stages: Stage[]) => ({
   localization: { defaultLocale: 'en', locales: ['en'] },
   codebook: {
     node: {
-      family_member: {
+      family_member: withDefaultNodeLabel({
         name: 'Family member',
         color: 'node-color-seq-1',
         shape: { default: 'circle' as const },
@@ -99,7 +99,7 @@ const protocolWith = (stages: Stage[]) => ({
             component: 'Toggle',
           },
         },
-      },
+      }),
     },
     edge: {
       family_edge: {
@@ -138,20 +138,20 @@ describe('stage subjects resolve during collection', () => {
   it('existence-checks a FamilyPedigree form field variable', () => {
     const protocol = protocolWith([
       familyPedigree({
-        form: {
-          fields: [
-            {
-              id: 'field-1',
-              variable: 'notInCodebook',
-              prompt: localized('Tell us more'),
-            },
-          ],
-        },
+        form: formOf([
+          {
+            id: 'field-1',
+            variable: 'notInCodebook',
+            prompt: localized('Tell us more'),
+          },
+        ]),
       }),
     ]);
     expect(
       issueMessagesAt(protocol, ['stages', 0, 'form', 'fields', 0, 'variable']),
-    ).toContain('The attribute "notInCodebook" does not exist in the codebook');
+    ).toContain(
+      'This setting uses an attribute that is not in the codebook. Choose another attribute.',
+    );
   });
 
   it('existence-checks a NarrativePedigree disease attribute through sourceStageId', () => {
@@ -161,7 +161,9 @@ describe('stage subjects resolve during collection', () => {
     ]);
     expect(
       issueMessagesAt(protocol, ['stages', 1, 'diseases', 0, 'attribute']),
-    ).toContain('The attribute "notInCodebook" does not exist in the codebook');
+    ).toContain(
+      'This setting uses an attribute that is not in the codebook. Choose another attribute.',
+    );
   });
 
   it('resolves a NarrativePedigree disease against its source pedigree subject', () => {
@@ -193,7 +195,7 @@ describe('stage subjects resolve during collection', () => {
     );
     expect(hit?.subject).toBeUndefined();
     expect(issueMessagesAt(protocol, ['stages', 1, 'sourceStageId'])).toEqual([
-      `NarrativePedigree sourceStageId "${testId('nope')}" does not reference an existing stage.`,
+      `This stage shows the family tree of a Family Pedigree stage that is not in the protocol. Choose another Family Pedigree stage.`,
     ]);
   });
 
@@ -219,21 +221,21 @@ describe('stage subjects resolve during collection', () => {
         'nodeConfiguration',
         'nameAttribute',
       ]),
-    ).toContain('The attribute "notInCodebook" does not exist in the codebook');
+    ).toContain(
+      'This setting uses an attribute that is not in the codebook. Choose another attribute.',
+    );
   });
 
   it('accepts a pedigree whose references all exist', () => {
     const protocol = protocolWith([
       familyPedigree({
-        form: {
-          fields: [
-            {
-              id: 'field-1',
-              variable: 'hasConditionX',
-              prompt: localized('Affected?'),
-            },
-          ],
-        },
+        form: formOf([
+          {
+            id: 'field-1',
+            variable: 'hasConditionX',
+            prompt: localized('Affected?'),
+          },
+        ]),
       }),
     ]);
     const result = ProtocolSchemaV9.safeParse(withFinishStage(protocol));
@@ -245,15 +247,13 @@ describe('stage subjects resolve during collection', () => {
   it('resolves the subject on the hit itself, so no consumer re-derives one', () => {
     const protocol = protocolWith([
       familyPedigree({
-        form: {
-          fields: [
-            {
-              id: 'field-1',
-              variable: 'hasConditionX',
-              prompt: localized('Affected?'),
-            },
-          ],
-        },
+        form: formOf([
+          {
+            id: 'field-1',
+            variable: 'hasConditionX',
+            prompt: localized('Affected?'),
+          },
+        ]),
       }),
     ]);
     const subjectAt = (path: (string | number)[]) =>

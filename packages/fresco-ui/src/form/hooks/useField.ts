@@ -212,6 +212,15 @@ type UseFieldConfig = {
 const NO_FIELD_ELEMENTS: FieldElements = {};
 
 /**
+ * The rules the validators implement, typed as props a field takes. The
+ * assignment does not compile while a rule is missing from
+ * `ValidationPropsCatalogue`, which would leave a typed caller no way to set
+ * it except through a type of its own.
+ */
+const catalogedRuleKeys: readonly (keyof ValidationPropsCatalogue)[] =
+  validationPropKeys;
+
+/**
  * Returns the previous `value` while the new one is equal to it by content.
  * Callers build array and object initial values inline (`initialValue={[]}`,
  * `initialValue={ids.map(...)}`), so identity changes on every render while
@@ -281,7 +290,7 @@ export function useField(config: UseFieldConfig): UseFieldResult {
   // to create a stable dependency and avoid circular reference errors from React elements
   const validationOnlyProps: Record<string, unknown> = {};
   const validationPropsByName: Record<string, unknown> = validationProps;
-  for (const key of validationPropKeys) {
+  for (const key of catalogedRuleKeys) {
     if (key in validationPropsByName) {
       validationOnlyProps[key] = validationPropsByName[key];
     }
@@ -494,9 +503,16 @@ export function useField(config: UseFieldConfig): UseFieldResult {
     registerField,
   ]);
 
+  // An email address has no spaces at either end. The ones that a paste or a
+  // keyboard suggestion adds around an address are left out of the answer of
+  // every field with the rule, as an email input (`type="email"`) leaves them
+  // out, so that the rule judges the answer that is stored.
+  const storesAnAddress = validationProps.email === true;
   const handleChange = useCallback(
     (value: FieldValue) => {
-      setResolvedFieldValue(value);
+      setResolvedFieldValue(
+        storesAnAddress && typeof value === 'string' ? value.trim() : value,
+      );
 
       // If validateOnChange is enabled, use debounced validation
       // Otherwise, only validate after the field has been blurred once
@@ -510,6 +526,7 @@ export function useField(config: UseFieldConfig): UseFieldResult {
     [
       config.validateOnChange,
       setResolvedFieldValue,
+      storesAnAddress,
       fieldState?.meta.isBlurred,
       validateResolvedField,
       debouncedValidate,

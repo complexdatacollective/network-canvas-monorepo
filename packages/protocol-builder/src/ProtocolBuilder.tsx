@@ -3,8 +3,7 @@ import { useMemo, type ReactNode } from 'react';
 
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
-import { NodeLabelFieldProvider } from './codebook/nodeLabelFieldSlot.ts';
-import NodeLabelField from './fields/NodeLabelField.tsx';
+import { CodebookDefinitionEditors } from './codebook/CodebookDefinitionEditors.tsx';
 import {
   DialogDraftRegistrarContext,
   type DialogDraftRegistrar,
@@ -52,12 +51,11 @@ export function ProtocolBuilder({
     <QueryClientProvider client={queryClient}>
       <ProtocolBuilderProvider value={value}>
         <ProtocolChannel protocolId={protocolId} />
-        {/* Supplied here, above every editor: see `nodeLabelFieldSlot`. */}
-        <NodeLabelFieldProvider value={NodeLabelField}>
-          <DialogDraftRegistrarContext value={dialogDraftRegistrar}>
-            <ProtocolLanguages>{children}</ProtocolLanguages>
-          </DialogDraftRegistrarContext>
-        </NodeLabelFieldProvider>
+        <DialogDraftRegistrarContext value={dialogDraftRegistrar}>
+          <ProtocolLanguages>
+            <CodebookDefinitionEditors>{children}</CodebookDefinitionEditors>
+          </ProtocolLanguages>
+        </DialogDraftRegistrarContext>
       </ProtocolBuilderProvider>
     </QueryClientProvider>
   );

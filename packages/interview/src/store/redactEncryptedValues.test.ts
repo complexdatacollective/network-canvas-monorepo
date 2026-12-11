@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Variable } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -26,12 +27,12 @@ const variables: Record<string, Variable> = {
 
 const redaction = createEncryptedValueRedaction({
   node: {
-    [PERSON]: {
+    [PERSON]: nodeTypeFixture({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables,
-    },
+    }),
   },
 });
 

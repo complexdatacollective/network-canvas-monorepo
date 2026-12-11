@@ -31,13 +31,6 @@ const ITS_OWN: ComposerParameters = {
   max: '2024-12-31',
 };
 
-/** A window with no date in it, which is the one thing these settings refuse. */
-const BACKWARDS: ComposerParameters = {
-  type: 'full',
-  min: '2024-12-31',
-  max: '2015-01-01',
-};
-
 /**
  * The two ends of a scale as the attribute words them. They are participant
  * copy, so each is held per protocol language — the shared protocol declares
@@ -92,7 +85,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'What one field of a network composer’s form accepts: the window a date must fall in, the words at the ends of a scale. The same controls the codebook’s own attribute editor renders, because the question is identical — what differs is where the answer is written. Everywhere else these settings belong to the attribute; here they belong to the FIELD, so one attribute can be a date picker bounded by two dates on this form and a relative window on the next. A field that has written none of its own runs on the attribute’s, which is what the interview reads too, so those are shown and edited as though they were this field’s — and writing anything different is what gives the field a set of its own.',
+          'What one field of a network composer’s form accepts: how precise a date is, the words at the ends of a scale. The same controls the codebook’s own attribute editor renders, because the question is identical — what differs is where the answer is written. Everywhere else these settings belong to the attribute; here they belong to the FIELD, so one attribute can be a date picker bounded by two dates on this form and a relative window on the next. A field that has written none of its own runs on the attribute’s, which is what the interview reads too, so those are shown and edited as though they were this field’s — and writing anything different is what gives the field a set of its own.',
       },
     },
   },
@@ -125,7 +118,8 @@ export const NothingSet: Story = {
 /**
  * Settings of this field's own, which is what stops it following the
  * attribute. The attribute still accepts the wider window; this form asks for
- * the narrower one.
+ * the narrower one. The two dates are edited as validation rules (in the
+ * field's Validation section), so only the resolution is drawn here.
  */
 export const SettingsOfItsOwn: Story = {
   args: {
@@ -140,9 +134,10 @@ export const SettingsOfItsOwn: Story = {
     // in this file awaits its FIRST query for that reason.
     await awaitPassiveEffects();
 
-    await expect(await canvas.findByLabelText('Earliest date')).toHaveValue(
-      '2015-01-01',
-    );
+    await expect(
+      await canvas.findByRole('combobox', { name: 'Date resolution' }),
+    ).toHaveValue('full');
+    await expect(canvas.queryByText('Earliest date')).toBeNull();
     await expect(canvas.queryByText(INHERITED_SENTENCE)).toBeNull();
   },
 };
@@ -176,7 +171,7 @@ export const InheritedFromTheAttribute: Story = {
     // before it does, and says has happened once it has.
     await expect(
       await canvas.findByText(
-        'The earliest and latest dates were cleared, because they were set at the previous resolution. Set them again if you still need them.',
+        'The earliest and latest dates under Validation were cleared, because they were set at the previous resolution. Set them again if you still need them.',
       ),
     ).toBeVisible();
     await expect(canvas.queryByText(INHERITED_SENTENCE)).toBeNull();
@@ -226,29 +221,5 @@ export const ASpectator: Story = {
     await expect(
       await canvas.findByRole('combobox', { name: 'Date resolution' }),
     ).toBeDisabled();
-  },
-};
-
-/**
- * A window that ends before it starts, which leaves the participant no date to
- * choose.
- *
- * Said under the date that ends it, while the researcher is still looking at
- * it, rather than waiting for the save: the pair is on screen, so the one that
- * is wrong can be named. The protocol's own parameter schema is asked last and
- * only when nothing above it has a complaint, so what is shown here is this
- * editor's sentence rather than the schema's.
- */
-export const AWindowThatEndsBeforeItStarts: Story = {
-  args: { children: <TheSettings initialValue={BACKWARDS} /> },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await awaitPassiveEffects();
-
-    await expect(
-      await canvas.findByText(
-        'The latest date cannot be earlier than the earliest date.',
-      ),
-    ).toBeVisible();
   },
 };

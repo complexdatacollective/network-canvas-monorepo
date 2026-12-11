@@ -14,6 +14,7 @@ import {
   dynamicValueNameFor,
   getLocaleMetadata,
 } from '@codaco/protocol-validation';
+import { formOf } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -307,7 +308,7 @@ describe('NodeList typeahead text', () => {
     expect(shownAndTypedAhead('bob')).toEqual(both('Bob'));
   });
 
-  it('is "Unnamed" for a node with no name', async () => {
+  it('is the node’s number among its type for a node with no name', async () => {
     const unnamed: NcNode = {
       [entityPrimaryKeyProperty]: 'unnamed',
       type: NODE_TYPE,
@@ -317,7 +318,7 @@ describe('NodeList typeahead text', () => {
     renderList(await lockedStore(nodes), nodes);
     await settle();
 
-    expect(shownAndTypedAhead('unnamed')).toEqual(both('Unnamed'));
+    expect(shownAndTypedAhead('unnamed')).toEqual(both('Node 2'));
   });
 });
 
@@ -366,7 +367,7 @@ function arabicLabelStore(nodes: NcNode[]) {
             color: 'node-color-seq-1',
             shape: { default: 'circle' },
             variables: { [PLAIN_NAME]: { name: 'name', type: 'text' } },
-            dynamicLabel: { text: { ar: `{${nameValue}}` } },
+            label: { ar: `{${nameValue}}` },
           },
         },
       },
@@ -378,13 +379,16 @@ function arabicLabelStore(nodes: NcNode[]) {
           subject: { entity: 'node', type: NODE_TYPE },
           form: {
             title: { ar: 'أضف شخصا' },
-            fields: [
-              {
-                id: testId('field-1'),
-                variable: asEntityAttributeReference(PLAIN_NAME),
-                prompt: { ar: 'الاسم' },
-              },
-            ],
+            ...formOf(
+              [
+                {
+                  id: testId('field-1'),
+                  variable: asEntityAttributeReference(PLAIN_NAME),
+                  prompt: { ar: 'الاسم' },
+                },
+              ],
+              { locale: 'ar' },
+            ),
           },
           prompts: [{ id: testId('prompt-1'), text: { ar: 'اذكر الناس' } }],
         },

@@ -41,6 +41,25 @@ const nameGenerator = {
 } as unknown as Stage;
 
 const reference = asEntityAttributeReference;
+
+/**
+ * `variables` with every answer required. The interview skips a blank answer
+ * in a comparison, so generation refuses a contradiction only where every
+ * answer that it involves must be given; protocol-validation reports it either
+ * way.
+ */
+function requiringEvery(variables: Variables): Variables {
+  return Object.fromEntries(
+    Object.entries(variables).map(([id, variable]) => {
+      const validation =
+        'validation' in variable ? variable.validation : undefined;
+      return [
+        id,
+        { ...variable, validation: { ...validation, required: true } },
+      ];
+    }),
+  ) as Variables;
+}
 const option = (value: string | number) => ({
   id: testId(`option-${String(value)}`),
   label: { 'en-US': `Option ${String(value)}` },
@@ -69,6 +88,33 @@ const fixtures: Fixture[] = [
         name: 'Counterpart',
         type: 'number',
         validation: { minValue: 0, maxValue: 3 },
+      },
+    },
+  },
+  {
+    expectedClass: 'maxLengthBelowEmail',
+    variables: {
+      a: {
+        name: 'Short address',
+        type: 'text',
+        validation: { email: true, maxLength: 5 },
+      },
+    },
+  },
+  {
+    // The email rule's shortest address against the maximum length of the
+    // attribute that it is held the same as.
+    expectedClass: 'disjointBounds',
+    variables: {
+      a: {
+        name: 'Address',
+        type: 'text',
+        validation: { email: true, sameAs: reference('b') },
+      },
+      b: {
+        name: 'Short text',
+        type: 'text',
+        validation: { maxLength: 5 },
       },
     },
   },
@@ -245,9 +291,10 @@ function witnessStatus(
   contradiction: ValidationContradiction,
 ): WitnessStatus {
   // These classes are decided before the finite solver: sameAs contraction
-  // erases self-conflicting edges, while categorical domain construction
-  // clamps an impossible selection floor to the option count.
+  // erases self-conflicting edges, categorical domain construction clamps an
+  // impossible selection floor to the option count, and no text is solved.
   if (
+    contradiction.class === 'maxLengthBelowEmail' ||
     contradiction.class === 'conflictingReferencePair' ||
     contradiction.class === 'minSelectedExceedsOptions' ||
     contradiction.class === 'sameAsGroupConflict'
@@ -301,7 +348,7 @@ describe('validation contradiction delegation conformance', () => {
         node: {
           person: {
             color: 'node-color-seq-1',
-            variables: fixture.variables,
+            variables: requiringEvery(fixture.variables),
           },
         },
       };
@@ -322,6 +369,7 @@ describe('validation contradiction delegation conformance', () => {
         'conflictingReferencePair',
         'disjointBounds',
         'invertedBounds',
+        'maxLengthBelowEmail',
         'minSelectedExceedsOptions',
         'oddDifferentFromCycle',
         'pinnedDifferentFromParity',
@@ -356,6 +404,10 @@ describe('validation contradiction delegation conformance', () => {
     });
     expect(statuses).toContainEqual({
       class: 'sameAsGroupConflict',
+      status: 'declined',
+    });
+    expect(statuses).toContainEqual({
+      class: 'maxLengthBelowEmail',
       status: 'declined',
     });
   });
@@ -471,7 +523,7 @@ describe('validation contradiction delegation conformance', () => {
       node: {
         person: {
           color: 'node-color-seq-1',
-          variables,
+          variables: requiringEvery(variables),
         },
       },
     };

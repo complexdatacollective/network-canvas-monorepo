@@ -1,10 +1,10 @@
 import { Check, Eye, Loader2, Settings, X } from 'lucide-react';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useId, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useLocation } from 'wouter';
 
 import { commonMessages } from '@codaco/app-i18n/common';
-import { defineMessages } from '@codaco/app-i18n/messages';
+import { defineMessages, formatMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import {
@@ -16,10 +16,20 @@ import {
   ToolbarSeparator,
   type ToolbarButtonProps,
 } from '@codaco/fresco-ui/SegmentedToolbar';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@codaco/fresco-ui/Tooltip';
 import { useStageEditorForm } from '@codaco/protocol-builder/form/stageEditorContext';
-import type { StageProblemsStore } from '@codaco/protocol-builder/stage-editor-contract';
+import type {
+  StageElsewhereStore,
+  StageProblemsStore,
+  StageSectionsStore,
+} from '@codaco/protocol-builder/stage-editor-contract';
 import { useIssuesToolbarControl } from '~/components/Issues';
 import { useReviewProtocolToolbarAction } from '~/components/ProtocolReview/ReviewProtocolAction';
+import type { PreviewBlock } from '~/components/StageEditor/previewBlock';
 import { useStageDraft } from '~/components/StageEditor/stageDraftBeacon';
 import { useProtocolAccessMode } from '~/hooks/useProtocolAccessMode';
 import { getProtocolName } from '~/selectors/protocol';
@@ -47,6 +57,32 @@ const messages = defineMessages({
     defaultMessage: 'Preview',
     description:
       'Label of the stage editor toolbar button that opens a preview of the interview at the stage being edited. Preview is the action here.',
+  },
+  previewNeedsFixes: {
+    id: 'architect.projectNav.stageEditorNav.previewNeedsFixes',
+    defaultMessage:
+      'Fix the problems listed under Issues before you preview this stage.',
+    description:
+      'Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while it is unavailable because the stage has problems. Issues is the label of the toolbar button that lists those problems.',
+  },
+  previewNeedsFinishing: {
+    id: 'architect.projectNav.stageEditorNav.previewNeedsFinishing',
+    defaultMessage: 'Finish this stage before you preview it.',
+    description:
+      'Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while it is unavailable because the stage is not finished yet, for example because a required setting is empty. A stage is one step of an interview.',
+  },
+  previewChecking: {
+    id: 'architect.projectNav.stageEditorNav.previewChecking',
+    defaultMessage: 'Checking this stage for problems…',
+    description:
+      'Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while the editor checks the stage for the first time after it opens, which takes a moment. The button is unavailable until the check finishes. A stage is one step of an interview.',
+  },
+  previewProtocolProblems: {
+    id: 'architect.projectNav.stageEditorNav.previewProtocolProblems',
+    defaultMessage:
+      'This protocol has problems outside this stage, so it cannot be previewed.',
+    description:
+      'Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while it is unavailable because parts of the protocol other than this stage have problems that were there before the stage was opened. Architect refuses changes that leave a protocol with problems, so this appears only for a protocol that was stored with problems. A stage is one step of an interview.',
   },
   previewSettings: {
     id: 'architect.projectNav.stageEditorNav.previewSettings',
@@ -130,6 +166,60 @@ const FinishedEditingControl = defineToolbarChild(
   },
 );
 
+type PreviewControlProps = {
+  label: string;
+  isOpening: boolean;
+  /**
+   * Why the stage cannot be previewed now, or undefined while it can. Shown
+   * as the button's tooltip, and read as its description, so that a keyboard
+   * or screen-reader user who reaches the unavailable button hears it too.
+   */
+  unavailableReason: string | undefined;
+  onPreview: () => void;
+  ref?: ToolbarButtonProps['ref'];
+};
+
+/**
+ * The Preview button. While the stage cannot be previewed it stays in the
+ * toolbar's focus order (`aria-disabled`), and says why.
+ */
+const PreviewControl = defineToolbarChild(function PreviewControl({
+  label,
+  isOpening,
+  unavailableReason,
+  onPreview,
+  ref,
+}: PreviewControlProps) {
+  const reasonId = useId();
+  const button = (
+    <ToolbarButton
+      ref={ref}
+      className={`${previewButtonClassName} relative rounded-e-none! focus-visible:z-10`}
+      // The walkthrough's Preview step points at this button.
+      data-walkthrough-control="preview"
+      disabled={isOpening || unavailableReason !== undefined}
+      aria-describedby={unavailableReason === undefined ? undefined : reasonId}
+      icon={isOpening ? <Loader2 className="animate-spin" /> : <Eye />}
+      onClick={onPreview}
+    >
+      {label}
+      {/* The description only: a hidden element is left out of the name. */}
+      {unavailableReason !== undefined && (
+        <span hidden id={reasonId}>
+          {unavailableReason}
+        </span>
+      )}
+    </ToolbarButton>
+  );
+  if (unavailableReason === undefined) return button;
+  return (
+    <Tooltip>
+      <TooltipTrigger render={button} />
+      <TooltipContent>{unavailableReason}</TooltipContent>
+    </Tooltip>
+  );
+});
+
 export type StageEditorToolbarProps = Readonly<{
   /** The DOM id of the stage form this toolbar's save control submits. */
   formId: string;
@@ -137,11 +227,16 @@ export type StageEditorToolbarProps = Readonly<{
   readOnly: boolean;
   /** The refusals no section answers for, for the issues panel. */
   problems: StageProblemsStore;
+  /** The stage's sections, whose problems the issues panel lists too. */
+  sections: StageSectionsStore;
+  /** The problems the draft causes elsewhere, which the issues panel lists. */
+  elsewhere?: StageElsewhereStore;
   onCancel: () => void;
   onPreview: () => void;
   previewLabel: string;
   previewOptionsContent?: ReactNode;
-  isStageInvalid: boolean;
+  /** Why the stage cannot be previewed now, or undefined while it can. */
+  previewBlock: PreviewBlock | undefined;
   isOpeningPreview: boolean;
   /**
    * The walkthrough's control, if the stage has one: its own group, between
@@ -162,17 +257,46 @@ export const StageEditorToolbar = ({
   formId,
   readOnly,
   problems,
+  sections,
+  elsewhere,
   onCancel,
   onPreview,
   previewLabel,
   previewOptionsContent,
-  isStageInvalid,
+  previewBlock,
   isOpeningPreview,
   walkthrough,
 }: StageEditorToolbarProps) => {
   const intl = useAppIntl();
-  const { control: issuesControl, openIssues } =
-    useIssuesToolbarControl(problems);
+  const {
+    control: issuesControl,
+    openIssues,
+    listed,
+  } = useIssuesToolbarControl(problems, sections, elsewhere);
+  // Why the stage cannot be previewed, from the editor's own check. A refused
+  // draft is sent to the Issues list only while that list is on screen with
+  // its problems. Every problem the researcher caused is listed at once; a
+  // value not given yet refuses the draft and is listed only once a save or a
+  // preview has been refused, and until then the stage is simply not
+  // finished.
+  const previewUnavailable = ((): string | undefined => {
+    if (previewBlock === undefined) return undefined;
+    switch (previewBlock.reason) {
+      case 'checking':
+        return intl.formatMessage(messages.previewChecking);
+      case 'unchecked':
+        return (
+          formatMessageError(previewBlock.message, intl) ?? previewBlock.message
+        );
+      case 'standing':
+        return intl.formatMessage(messages.previewProtocolProblems);
+      case 'refused':
+        return intl.formatMessage(
+          listed ? messages.previewNeedsFixes : messages.previewNeedsFinishing,
+        );
+    }
+    return undefined;
+  })();
   const [location] = useLocation();
   const [previewOptionsOpen, setPreviewOptionsOpen] = useState(false);
   const isSubmitting = useFormStore((state) => state.isSubmitting);
@@ -204,7 +328,7 @@ export const StageEditorToolbar = ({
         issuesControl,
         issuesControl ? <ToolbarSeparator key="issues-separator" /> : null,
         <ToolbarGroup key="stage-editing" aria-label={'Editing actions'}>
-          <ToolbarButton icon={<X />} onClick={onCancel}>
+          <ToolbarButton icon={<X />} collapsible onClick={onCancel}>
             {intl.formatMessage(commonMessages.cancel)}
           </ToolbarButton>
           {hasUnsavedChanges || isNewStage ? (
@@ -229,20 +353,21 @@ export const StageEditorToolbar = ({
           aria-label={'Preview actions'}
           className="gap-[0.16em]"
         >
-          <ToolbarButton
-            className={`${previewButtonClassName} relative rounded-e-none! focus-visible:z-10`}
-            // The walkthrough's Preview step points at this button.
-            data-walkthrough-control="preview"
-            disabled={isOpeningPreview || isStageInvalid}
-            icon={
-              isOpeningPreview ? <Loader2 className="animate-spin" /> : <Eye />
+          <PreviewControl
+            key="preview"
+            isOpening={isOpeningPreview}
+            label={
+              isOpeningPreview
+                ? previewLabel
+                : intl.formatMessage(messages.preview)
             }
-            onClick={onPreview}
-          >
-            {isOpeningPreview
-              ? previewLabel
-              : intl.formatMessage(messages.preview)}
-          </ToolbarButton>
+            // Why the stage cannot be previewed, which the researcher has to
+            // be told: the button gives no other sign of it.
+            unavailableReason={
+              isOpeningPreview ? undefined : previewUnavailable
+            }
+            onPreview={onPreview}
+          />
           <ToolbarPopover
             open={previewOptionsOpen}
             onOpenChange={setPreviewOptionsOpen}
@@ -267,7 +392,6 @@ export const StageEditorToolbar = ({
       hasUnsavedChanges,
       isNewStage,
       isOpeningPreview,
-      isStageInvalid,
       isSubmitting,
       issuesControl,
       onCancel,
@@ -277,6 +401,7 @@ export const StageEditorToolbar = ({
       reviewControl,
       previewOptionsContent,
       previewOptionsOpen,
+      previewUnavailable,
       walkthrough,
       intl,
     ],

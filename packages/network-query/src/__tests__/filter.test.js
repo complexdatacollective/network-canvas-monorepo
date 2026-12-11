@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { entityAttributesProperty } from '@codaco/shared-consts';
+import {
+  entityAttributesProperty,
+  entityPrimaryKeyProperty,
+} from '@codaco/shared-consts';
 
 import getFilter from '../filter';
 import { operators } from '../predicate';
@@ -93,6 +96,53 @@ const network2 = {
 };
 
 describe('filter', () => {
+  // A side panel's filter can test the participant, who is there while the
+  // panel is shown. A rule about the participant keeps or drops the whole
+  // network.
+  describe('rules about the participant', () => {
+    const withEgo = (age) => ({
+      ...network,
+      ego: {
+        [entityPrimaryKeyProperty]: 'ego',
+        [entityAttributesProperty]: { age },
+      },
+    });
+    const egoOlderThan = (value) =>
+      generateRuleConfig('ego', {
+        operator: operators.GREATER_THAN,
+        attribute: 'age',
+        value,
+      });
+    const young = generateRuleConfig('node', {
+      type: 'person',
+      operator: operators.LESS_THAN,
+      attribute: 'age',
+      value: 20,
+    });
+    const run = (rules, join, age) =>
+      getFilter({ rules, join })(withEgo(age)).nodes.length;
+
+    it('keeps the whole network under OR when the participant matches, and nothing when no rule matches', () => {
+      expect(run([egoOlderThan(10)], 'OR', 50)).toEqual(4);
+      expect(run([egoOlderThan(100)], 'OR', 50)).toEqual(0);
+    });
+
+    it('keeps what the other rules keep under OR when the participant does not match', () => {
+      expect(run([egoOlderThan(10), young], 'OR', 50)).toEqual(4);
+      expect(run([egoOlderThan(100), young], 'OR', 50)).toEqual(2);
+    });
+
+    it('keeps the whole network under AND only when the participant matches', () => {
+      expect(run([egoOlderThan(10)], 'AND', 50)).toEqual(4);
+      expect(run([egoOlderThan(100)], 'AND', 50)).toEqual(0);
+    });
+
+    it('applies the other rules under AND only when the participant matches', () => {
+      expect(run([egoOlderThan(10), young], 'AND', 50)).toEqual(2);
+      expect(run([egoOlderThan(100), young], 'AND', 50)).toEqual(0);
+    });
+  });
+
   describe('single rule', () => {
     it('nodes match the rule', () => {
       const filterConfig = {
@@ -284,6 +334,42 @@ describe('filter', () => {
       const result = filter(network);
       expect(result.edges.length).toEqual(2);
     });
+  });
+});
+
+/**
+ * A filter rule that an attribute exists keeps the nodes on which it has been
+ * answered. A text answer that was typed and then deleted was stored as '' by
+ * interviews saved before a form unset it, and it is no answer.
+ */
+describe('a filter on whether an attribute has been answered', () => {
+  const nicknames = {
+    nodes: [
+      generateEntity({ name: 'Ann', nickname: 'Annie' }),
+      generateEntity({ name: 'Bea', nickname: '' }),
+      generateEntity({ name: 'Cal', nickname: '  ' }),
+      generateEntity({ name: 'Dee', nickname: null }),
+    ],
+    edges: [],
+  };
+  const names = (operator) =>
+    getFilter({
+      rules: [
+        generateRuleConfig('node', {
+          type: 'person',
+          operator,
+          attribute: 'nickname',
+        }),
+      ],
+      join: 'AND',
+    })(nicknames).nodes.map((node) => node[entityAttributesProperty].name);
+
+  it('keeps only the nodes with an answer', () => {
+    expect(names(operators.EXISTS)).toEqual(['Ann']);
+  });
+
+  it('keeps the nodes without one, including a blank answer', () => {
+    expect(names(operators.NOT_EXISTS)).toEqual(['Bea', 'Cal', 'Dee']);
   });
 });
 

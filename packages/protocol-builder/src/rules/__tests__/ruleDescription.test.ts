@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import {
+  type Codebook,
+  dynamicValueNameFor,
+} from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
+import type { FunctionRuleSource } from '../../fields/dynamicText/editorEnvironment.ts';
 import { testTypeId, testVariableId, testId } from '../../testing/testId.ts';
-import { describeRule } from '../ruleDescription.ts';
+import { functionRuleReadingOf } from '../ruleCodebookSource.ts';
+import { describeRule, type FunctionRuleReading } from '../ruleDescription.ts';
 import { testCodebook } from './fixtures.ts';
 
 const PERSON = testTypeId('person');
@@ -160,12 +166,12 @@ describe('describeRule', () => {
 
     expect(description.entity).toEqual({
       kind: 'ego',
-      label: 'Ego',
+      label: 'Participant',
       missing: false,
     });
     expect(description.operator.text).toBe('that is exactly equal to');
     expect(description.text).toBe(
-      'Ego has EgoName that is exactly equal to Alex',
+      'Participant has EgoName that is exactly equal to Alex',
     );
   });
 
@@ -195,16 +201,15 @@ describe('describeRule', () => {
   });
 
   /**
-   * The editor no longer offers `EXISTS`/`NOT_EXISTS` against an attribute —
-   * an unanswered attribute is already covered by the presence rule above it —
-   * but protocols authored before it stopped still hold them, and Architect
-   * reads them as "Person where Age" / "Person without Age". The operator IS
-   * the word that introduces the attribute here, so writing the connector as
-   * well and then repeating the operator after the name produced "Person where
-   * Age where".
+   * `EXISTS`/`NOT_EXISTS` against an attribute asks whether it has an answer,
+   * in skip logic and filters as in conditions. The editor offers both for
+   * every attribute, so the sentence names the comparison after the same
+   * subject as every other attribute rule: "Person where Age has an answer".
+   * Ending at the attribute ("Person where Age") read as a rule that had not
+   * been finished.
    */
   describe('a rule about whether an attribute was answered', () => {
-    it('reads an alter rule the way Architect does', () => {
+    it('names the comparison after the attribute', () => {
       const description = describeRule({
         rule: {
           id: 'rule-13',
@@ -214,13 +219,12 @@ describe('describeRule', () => {
         codebook,
       });
 
-      expect(description.text).toBe('Person where Age');
-      expect(description.attributePresence).toBe(true);
-      expect(description.columns).toBe(false);
+      expect(description.text).toBe('Person where Age has an answer');
+      expect(description.columns).toBe(true);
       expect(description.problems).toEqual([]);
     });
 
-    it('reads its negative the way Architect does', () => {
+    it('names its negative after the attribute', () => {
       const description = describeRule({
         rule: {
           id: 'rule-14',
@@ -230,8 +234,7 @@ describe('describeRule', () => {
         codebook,
       });
 
-      expect(description.text).toBe('Person without Age');
-      expect(description.attributePresence).toBe(true);
+      expect(description.text).toBe('Person where Age has no answer');
     });
 
     it('addresses the same rule about the ego in the ego voice', () => {
@@ -244,8 +247,9 @@ describe('describeRule', () => {
         codebook,
       });
 
-      expect(description.text).toBe('Ego has EgoName');
-      expect(description.attributePresence).toBe(true);
+      expect(description.text).toBe(
+        'Participant has EgoName that has an answer',
+      );
     });
 
     it('leaves a legacy operand out of the sentence', () => {
@@ -266,7 +270,7 @@ describe('describeRule', () => {
       });
 
       expect(description.operand).toBeUndefined();
-      expect(description.text).toBe('Person where Age');
+      expect(description.text).toBe('Person where Age has an answer');
     });
 
     it('does not report the operator the schema still accepts as invalid', () => {
@@ -809,11 +813,11 @@ describe('describeRule', () => {
      */
     const sparseCodebook: Readonly<Codebook> = Object.freeze({
       node: {
-        [PERSON]: {
+        [PERSON]: nodeTypeFixture({
           name: '',
           color: 'node-color-seq-2',
           shape: { default: 'square' },
-        },
+        }),
       },
       edge: { [FRIEND]: { name: '' } },
     });
@@ -913,7 +917,7 @@ describe('describeRule', () => {
         },
         codebook: {
           node: {
-            [PERSON]: {
+            [PERSON]: nodeTypeFixture({
               name: 'Person',
               color: 'node-color-seq-2',
               shape: { default: 'square' },
@@ -935,7 +939,7 @@ describe('describeRule', () => {
                   ],
                 },
               },
-            },
+            }),
           },
         },
       });
@@ -966,7 +970,7 @@ describe('describeRule', () => {
 describe('a problem beside an operator that negates its comparison', () => {
   const yearCodebook: Readonly<Codebook> = {
     node: {
-      [PERSON]: {
+      [PERSON]: nodeTypeFixture({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -978,7 +982,7 @@ describe('a problem beside an operator that negates its comparison', () => {
             parameters: { type: 'year' },
           },
         },
-      },
+      }),
     },
   } as unknown as Codebook;
 
@@ -1027,7 +1031,7 @@ describe('a problem beside an operator that negates its comparison', () => {
   it('makes no never-match claim in any date message', () => {
     const boundedCodebook: Readonly<Codebook> = {
       node: {
-        [PERSON]: {
+        [PERSON]: nodeTypeFixture({
           name: 'Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -1043,7 +1047,7 @@ describe('a problem beside an operator that negates its comparison', () => {
               },
             },
           },
-        },
+        }),
       },
     } as unknown as Codebook;
 
@@ -1133,5 +1137,195 @@ describe('a rule that counts edges', () => {
     expect(description.problems.map((problem) => problem.code)).toEqual([
       'missingEntityType',
     ]);
+  });
+});
+
+describe('a rule that asks whether the node is the participant', () => {
+  it('says which answer it matches', () => {
+    const is = describeRule({
+      rule: { id: testId('is'), type: 'participant', options: { is: true } },
+      codebook,
+    });
+    const isNot = describeRule({
+      rule: {
+        id: testId('is-not'),
+        type: 'participant',
+        options: { is: false },
+      },
+      codebook,
+    });
+
+    expect(is.text).toBe('The node is the participant');
+    expect(is.target).toBe('node');
+    expect(is.problems).toEqual([]);
+    expect(isNot.text).toBe('The node is not the participant');
+  });
+
+  it('is refused where the rule set asks nothing about nodes', () => {
+    const description = describeRule({
+      rule: {
+        id: testId('ego-only'),
+        type: 'participant',
+        options: { is: true },
+      },
+      codebook,
+      targets: ['ego'],
+    });
+
+    expect(description.problems.map(({ code }) => code)).toEqual([
+      'targetNotOffered',
+    ]);
+  });
+
+  it('is unfinished until it says which answer it matches', () => {
+    const description = describeRule({
+      rule: { id: testId('unfinished'), type: 'participant', options: {} },
+      codebook,
+    });
+
+    expect(description.problems.map(({ code }) => code)).toEqual([
+      'incomplete',
+    ]);
+  });
+});
+
+describe('a rule that compares the result of a function', () => {
+  const NUMBER = testId('function/number');
+  const functions: FunctionRuleReading = {
+    label: (id) => (id === NUMBER ? 'Node number' : undefined),
+    resultType: (id) => (id === NUMBER ? 'number' : undefined),
+  };
+  const rule = (options: Record<string, unknown>) => ({
+    id: testId('rule/function'),
+    type: 'function',
+    options,
+  });
+
+  it('reads as the function, the comparison and the value', () => {
+    const description = describeRule({
+      rule: rule({ function: NUMBER, operator: 'GREATER_THAN', value: 2 }),
+      codebook,
+      functions,
+    });
+    expect(description.text).toBe('Node number is greater than 2');
+    expect(description.problems).toEqual([]);
+  });
+
+  it('says that a function has an answer, or has none', () => {
+    expect(
+      describeRule({
+        rule: rule({ function: NUMBER, operator: 'EXISTS' }),
+        codebook,
+        functions,
+      }).text,
+    ).toBe('Node number has an answer');
+    expect(
+      describeRule({
+        rule: rule({ function: NUMBER, operator: 'NOT_EXISTS' }),
+        codebook,
+        functions,
+      }).text,
+    ).toBe('Node number has no answer');
+  });
+
+  it('refuses a comparison that the type of the result does not allow', () => {
+    expect(
+      describeRule({
+        rule: rule({ function: NUMBER, operator: 'CONTAINS', value: 'a' }),
+        codebook,
+        functions,
+      }).problems.map((problem) => problem.code),
+    ).toEqual(['invalidOperator']);
+  });
+
+  it('only checks for an answer from a function that reads an encrypted attribute', () => {
+    const KEPT_SECRET = testTypeId('person/encrypted');
+    const CODE_NAME = testVariableId('code name');
+    const INITIALS = testId('function/initials');
+    const reading = functionRuleReadingOf({
+      functions: {
+        [INITIALS]: {
+          function: 'initials',
+          from: {
+            value: dynamicValueNameFor({
+              kind: 'attribute',
+              role: 'node',
+              variableId: CODE_NAME,
+            }),
+          },
+        },
+        [NUMBER]: { function: 'nodeNumber', about: 'node' },
+      },
+      // Not read: the rules below are described by `label`.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stub that the readings asked of here never call
+      naming: {} as FunctionRuleSource['naming'],
+      codebook: {
+        node: {
+          [KEPT_SECRET]: nodeTypeFixture({
+            name: 'person',
+            variables: {
+              [CODE_NAME]: { name: 'secret', type: 'text', encrypted: true },
+            },
+          }),
+        },
+      },
+      entities: [{ role: 'node', entity: 'node', type: KEPT_SECRET }],
+    });
+    expect(reading.readsEncrypted?.(INITIALS)).toBe(true);
+    expect(reading.readsEncrypted?.(NUMBER)).toBe(false);
+
+    const encrypted: FunctionRuleReading = {
+      ...reading,
+      label: () => 'Initials',
+    };
+    const codesOf = (options: Record<string, unknown>) =>
+      describeRule({
+        rule: rule({ function: INITIALS, ...options }),
+        codebook,
+        functions: encrypted,
+      }).problems.map((problem) => problem.code);
+    expect(codesOf({ operator: 'EXACTLY', value: 'AL' })).toEqual([
+      'encryptedAttribute',
+    ]);
+    expect(codesOf({ operator: 'EXISTS' })).toEqual([]);
+    expect(codesOf({ operator: 'NOT_EXISTS' })).toEqual([]);
+  });
+
+  it('reports a function whose parameters were deleted', () => {
+    expect(
+      describeRule({
+        rule: rule({ function: testId('function/gone'), operator: 'EXISTS' }),
+        codebook,
+        functions,
+      }).problems.map((problem) => problem.code),
+    ).toEqual(['missingFunction']);
+  });
+
+  it('still says that it compares a function where the function cannot be named', () => {
+    // Read without the owner's functions, as a summary of the text may be.
+    expect(
+      describeRule({
+        rule: rule({ function: NUMBER, operator: 'GREATER_THAN', value: 3 }),
+        codebook,
+      }).text,
+    ).toBe('a function is greater than 3');
+    expect(
+      describeRule({
+        rule: rule({ function: testId('function/gone'), operator: 'EXISTS' }),
+        codebook,
+        functions,
+      }).text,
+    ).toBe('a function has an answer');
+  });
+
+  it('is refused where the rules cannot compare a function', () => {
+    const [problem] = describeRule({
+      rule: rule({ function: NUMBER, operator: 'EXISTS' }),
+      codebook,
+    }).problems;
+    expect(problem).toMatchObject({
+      code: 'targetNotOffered',
+      message: expect.stringContaining('which these rules cannot do'),
+    });
   });
 });

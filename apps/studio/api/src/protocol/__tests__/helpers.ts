@@ -12,6 +12,7 @@ import {
   deterministicEntityTypeId,
   deterministicVariableId,
 } from '@codaco/protocol-validation';
+import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import {
   forceExpire,
   makeSyncServer,
@@ -214,10 +215,7 @@ export function baseProtocol(): CurrentProtocol {
       localization: { defaultLocale: 'en', locales: ['en'] },
       codebook: {
         node: {
-          [BASE_CODEBOOK_IDS.person]: {
-            name: 'Person',
-            color: 'node-color-seq-1',
-            shape: { default: 'circle' },
+          [BASE_CODEBOOK_IDS.person]: nodeTypeFixture({
             variables: {
               [BASE_CODEBOOK_IDS.personName]: {
                 name: 'Name',
@@ -229,7 +227,7 @@ export function baseProtocol(): CurrentProtocol {
                 type: 'layout',
               },
             },
-          },
+          }),
         },
         edge: {
           [BASE_CODEBOOK_IDS.knows]: {
@@ -246,13 +244,13 @@ export function baseProtocol(): CurrentProtocol {
           subject: { entity: 'node', type: BASE_CODEBOOK_IDS.person },
           form: {
             title: { en: 'Add person' },
-            fields: [
+            ...formOf([
               {
                 id: BASE_PROTOCOL_IDS.nameField,
                 variable: BASE_CODEBOOK_IDS.personName,
                 prompt: { en: 'Enter name' },
               },
-            ],
+            ]),
           },
           prompts: [
             {

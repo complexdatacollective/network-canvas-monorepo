@@ -84,10 +84,12 @@ export type DiseaseVariableInput = Readonly<{
  * What the second asking is FOR differs by where it is asked. In the dialog it
  * refuses the pick, which is the researcher's own decision being judged as
  * they make it. On a row already in the list — {@link diseaseRowIssue} — it
- * reports, and the stage still saves: what an attribute is, and whether it is
- * there at all, is the codebook's fact rather than this stage's, and a draft
- * is allowed to be invalid across sections while a researcher works out which
- * side to repair. Publication is where that is enforced.
+ * reports: what an attribute is, and whether it is there at all, is the
+ * codebook's fact rather than this stage's, so the row says which disease is
+ * affected and the researcher decides which side to repair. The save is
+ * refused meanwhile, because the protocol refuses a disease whose attribute
+ * is gone or is not a boolean, and the editor's check of the draft is the
+ * protocol's.
  *
  * - The attribute has to be a boolean the source pedigree's node type has. A
  *   disease is drawn from an affected-or-not answer, and nothing else can

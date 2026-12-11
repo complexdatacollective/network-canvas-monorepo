@@ -1,15 +1,15 @@
 import { z } from 'zod';
 
-import {
-  EVERY_VERSION,
-  type MessageArguments,
-  type RequiredPlacements,
-} from '../../../localization/messageArguments.ts';
 import { withUniqueObjectIds } from '../../../utils/protocolObjectIds.ts';
+import { PanelFormSchema, NodeStageSubjectSchema } from '../common/index.ts';
 import {
-  TitlelessFormSchema,
-  NodeStageSubjectSchema,
-} from '../common/index.ts';
+  type BoundWording,
+  type ContextualBinding,
+  contextualBinding,
+  type ContextualValueId,
+  EVERY_VERSION,
+  type RequiredPlacements,
+} from '../contextual-values.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
 import { entityTypeReference } from '../entity-type-reference.ts';
 import {
@@ -18,7 +18,7 @@ import {
   PEDIGREE_GENDER_WORDS,
 } from '../family-pedigree-values.ts';
 import {
-  localizedMessage,
+  builtInStageWording,
   type LocalizedString,
   localizedString,
   nonBlankText,
@@ -116,14 +116,16 @@ export const NodeConfigurationSchema = z.strictObject({
   // changed the wording, or writes in a language Network Canvas has none in.
   nameField: z
     .strictObject({
-      prompt: localizedString(nonBlankText(), {
-        format: 'plain',
-        lines: 'single',
-      }).optional(),
-      hint: localizedString(nonBlankText(), {
-        format: 'markdown',
-        lines: 'single',
-      }).optional(),
+      prompt: localizedString(
+        nonBlankText(),
+        { format: 'plain', lines: 'single' },
+        { dynamicValues: 'stageText' },
+      ).optional(),
+      hint: localizedString(
+        nonBlankText(),
+        { format: 'markdown', lines: 'single' },
+        { dynamicValues: 'stageText' },
+      ).optional(),
     })
     .optional(),
   // Optional: the gender identity question and the words it decides. See
@@ -214,20 +216,17 @@ export const EdgeConfigurationSchema = z.strictObject({
 });
 
 /**
- * What wording about one person may use: whether that person is the
- * participant (`isYou` is `true`), so the text can say "you", and their name
- * as the participant has it, which every version about someone else must
- * show. The tracker's texts and several of the stage's words share it.
+ * What wording about one person may show: whether that person is the
+ * participant (`isYou`), so the text can say "you", and their name as the
+ * participant has it, which every version about someone else must show. The
+ * tracker's texts and several of the stage's words share it.
  */
-export const PEDIGREE_PERSON_ARGUMENTS = {
-  isYou: { kind: 'select', cases: ['true'] },
-  name: { kind: 'text', required: [{ isYou: 'other' }] },
-} as const satisfies MessageArguments;
+export const PEDIGREE_PERSON_BINDING = contextualBinding({
+  isYou: { value: 'personIsParticipant' },
+  name: { value: 'personName', required: [{ isYou: 'false' }] },
+});
 
-const personMessage = () =>
-  localizedMessage(nonBlankText(), {
-    arguments: PEDIGREE_PERSON_ARGUMENTS,
-  }).optional();
+const personMessage = () => builtInStageWording(PEDIGREE_PERSON_BINDING);
 
 /**
  * The tracker's wording, by the kind of thing it says is missing
@@ -288,10 +287,7 @@ export const CompletenessSchema = z.strictObject({
   itemText: CompletenessTextSchema.optional(),
   // Shown under the tracker when the family is only recommended. Kept under
   // either enforcement, so switching between them loses no wording.
-  recommendedNote: localizedString(nonBlankText(), {
-    format: 'plain',
-    lines: 'single',
-  }).optional(),
+  recommendedNote: builtInStageWording(),
 });
 
 /**
@@ -416,256 +412,298 @@ export const PEDIGREE_RELATIVE_TERMS = [
   'childInLaw',
 ] as const;
 
-const SELECT_TRUE = { kind: 'select', cases: ['true'] } as const;
-const PLURAL = { kind: 'plural' } as const;
+/** A value that is not required in any version. */
+const bound = <V extends ContextualValueId>(value: V) => ({ value }) as const;
 
-/** A value every version of the message must show. */
-const SHOWN = { kind: 'text', required: EVERY_VERSION } as const;
+/** A value that every version of the message must show. */
+const shown = <V extends ContextualValueId>(value: V) =>
+  ({ value, required: EVERY_VERSION }) as const;
 
 /**
- * A value the message must show in the versions named: those whose select
+ * A value that the message must show in the versions named: those whose
  * cases include every case one of `versions` lists.
  */
-const shownWhen = (...versions: RequiredPlacements) =>
-  ({ kind: 'text', required: versions }) as const;
+const shownWhen = <V extends ContextualValueId>(
+  value: V,
+  ...versions: RequiredPlacements
+) => ({ value, required: versions }) as const;
+
+/** Who the participant is, among the cases a message distinguishes. */
+const whoIs = <const C extends readonly string[]>(...cases: C) =>
+  ({ value: 'whoIsParticipant', cases }) as const;
 
 /**
- * What a message about two people may use: whether the first is the
+ * What a message about two people may show: whether the first is the
  * participant. It names the second always, and the first unless they are the
  * participant.
  */
-const TWO_PEOPLE_ARGUMENTS = {
-  firstIsYou: SELECT_TRUE,
-  first: shownWhen({ firstIsYou: 'other' }),
-  second: SHOWN,
-} as const satisfies MessageArguments;
+const TWO_PEOPLE_BINDING = {
+  firstIsYou: bound('firstIsParticipant'),
+  first: shownWhen('firstPersonName', { firstIsYou: 'false' }),
+  second: shown('secondPersonName'),
+} as const satisfies ContextualBinding;
 
-/** What a message about a family member and one of their twins may use:
+/** What a message about a family member and one of their twins may show:
  * whether either is the participant. It names whoever is not. */
-const TWIN_PAIR_ARGUMENTS = {
-  who: { kind: 'select', cases: ['personIsYou', 'twinIsYou'] },
-  name: shownWhen({ who: 'twinIsYou' }, { who: 'other' }),
-  twin: shownWhen({ who: 'personIsYou' }, { who: 'other' }),
-} as const satisfies MessageArguments;
+const TWIN_PAIR_BINDING = {
+  who: whoIs('personIsYou', 'twinIsYou'),
+  name: shownWhen('personName', { who: 'twinIsYou' }, { who: 'other' }),
+  twin: shownWhen('twinName', { who: 'personIsYou' }, { who: 'other' }),
+} as const satisfies ContextualBinding;
 
-/** What a message naming the answers it makes unavailable may use: the
+/** What a message naming the answers it makes unavailable may show: the
  * answers, already joined into a list, which it must show, and how many
  * there are. */
-const UNAVAILABLE_ANSWERS_ARGUMENTS = {
-  answers: SHOWN,
-  count: PLURAL,
-} as const satisfies MessageArguments;
+const UNAVAILABLE_ANSWERS_BINDING = {
+  answers: shown('unavailableAnswers'),
+  count: bound('numberOfAnswers'),
+} as const satisfies ContextualBinding;
 
 /**
- * What each of the Family Pedigree's wording settings with arguments may use,
- * by setting. A `select` argument lists the cases the message chooses between
- * (`other` is always allowed), a `plural` argument is a count, and a `text`
- * argument is shown as it is. Each says which versions of the message must
- * show it: a person is named wherever the message is not addressed to them
- * as "you", and a value the message is about (an answer, a kinship term) is
- * always shown. The same holds for Network Canvas's wording and for any
- * rewording or translation of it.
+ * What each of the Family Pedigree's wording settings with contextual values
+ * may show, by setting: each argument name its catalogs use, with the
+ * contextual value it is (see `contextual-values.ts`), and which versions of
+ * the message must show it. A person is named wherever the message is not
+ * addressed to them as "you", and a value the message is about (an answer, a
+ * kinship term) is always shown. The same holds for Network Canvas's wording
+ * and for any rewording or translation of it.
  */
-export const PEDIGREE_WORDING_ARGUMENTS = {
-  biologicalParentBoth: TWO_PEOPLE_ARGUMENTS,
-  carriedSiblingsPregnancyLabel: {
-    single: SELECT_TRUE,
-    count: shownWhen({ single: 'other' }),
-    isYou: SELECT_TRUE,
-    name: shownWhen({ single: 'true', isYou: 'other' }),
-  },
-  changeWouldCutOff: { count: PLURAL, names: SHOWN },
-  childKindDonor: { isYou: SELECT_TRUE },
-  childKindSocial: { isYou: SELECT_TRUE },
-  childKindSurrogate: { isYou: SELECT_TRUE },
-  disconnectStandIn: {
-    childIsYou: SELECT_TRUE,
-    child: shownWhen({ childIsYou: 'other' }),
-    standIn: SHOWN,
-  },
-  carrierReplaced: {
-    answer: SHOWN,
-    who: { kind: 'select', cases: ['carrierIsYou', 'childIsYou'] },
-    carrier: shownWhen({ who: 'childIsYou' }, { who: 'other' }),
-    child: shownWhen({ who: 'carrierIsYou' }, { who: 'other' }),
-  },
-  connectParent: {
-    parentIsYou: SELECT_TRUE,
-    parent: shownWhen({ parentIsYou: 'other' }),
-    childIsYou: SELECT_TRUE,
-    child: shownWhen({ childIsYou: 'other' }, { parentIsYou: 'true' }),
-  },
-  connectPartners: { current: SELECT_TRUE, ...TWO_PEOPLE_ARGUMENTS },
-  connectQuestion: TWO_PEOPLE_ARGUMENTS,
-  disconnectConfirmTitle: TWO_PEOPLE_ARGUMENTS,
-  disconnectWouldCutOff: { count: PLURAL, names: SHOWN },
-  geneticParentReplaced: {
-    answer: SHOWN,
-    who: { kind: 'select', cases: ['parentIsYou', 'childIsYou'] },
-    parent: shownWhen({ who: 'childIsYou' }, { who: 'other' }),
-    child: shownWhen({ who: 'parentIsYou' }, { who: 'other' }),
-  },
-  generatedLabelOf: {
+export const PEDIGREE_WORDING_BINDINGS = {
+  biologicalParentBoth: contextualBinding(TWO_PEOPLE_BINDING),
+  carriedSiblingsPregnancyLabel: contextualBinding({
+    single: bound('aboutOnePerson'),
+    count: shownWhen('numberOfPeople', { single: 'false' }),
+    isYou: bound('personIsParticipant'),
+    name: shownWhen('personName', { single: 'true', isYou: 'false' }),
+  }),
+  changeWouldCutOff: contextualBinding({
+    count: bound('numberOfPeople'),
+    names: shown('peopleNames'),
+  }),
+  childKindDonor: contextualBinding({ isYou: bound('personIsParticipant') }),
+  childKindSocial: contextualBinding({ isYou: bound('personIsParticipant') }),
+  childKindSurrogate: contextualBinding({
+    isYou: bound('personIsParticipant'),
+  }),
+  disconnectStandIn: contextualBinding({
+    childIsYou: bound('childIsParticipant'),
+    child: shownWhen('childName', { childIsYou: 'false' }),
+    standIn: shown('standInLabel'),
+  }),
+  carrierReplaced: contextualBinding({
+    answer: shown('unavailableAnswer'),
+    who: whoIs('carrierIsYou', 'childIsYou'),
+    carrier: shownWhen('carrierName', { who: 'childIsYou' }, { who: 'other' }),
+    child: shownWhen('childName', { who: 'carrierIsYou' }, { who: 'other' }),
+  }),
+  connectParent: contextualBinding({
+    parentIsYou: bound('parentIsParticipant'),
+    parent: shownWhen('parentName', { parentIsYou: 'false' }),
+    childIsYou: bound('childIsParticipant'),
+    child: shownWhen(
+      'childName',
+      { childIsYou: 'false' },
+      { parentIsYou: 'true' },
+    ),
+  }),
+  connectPartners: contextualBinding({
+    current: bound('partnershipIsCurrent'),
+    ...TWO_PEOPLE_BINDING,
+  }),
+  connectQuestion: contextualBinding(TWO_PEOPLE_BINDING),
+  disconnectConfirmTitle: contextualBinding(TWO_PEOPLE_BINDING),
+  disconnectWouldCutOff: contextualBinding({
+    count: bound('numberOfPeople'),
+    names: shown('peopleNames'),
+  }),
+  geneticParentReplaced: contextualBinding({
+    answer: shown('unavailableAnswer'),
+    who: whoIs('parentIsYou', 'childIsYou'),
+    parent: shownWhen('parentName', { who: 'childIsYou' }, { who: 'other' }),
+    child: shownWhen('childName', { who: 'parentIsYou' }, { who: 'other' }),
+  }),
+  generatedLabelOf: contextualBinding({
     relation: {
-      kind: 'select',
+      value: 'relation',
       cases: ['partner', 'formerPartner', 'parent', 'sibling', 'owner'],
     },
-    isYou: SELECT_TRUE,
-    term: SHOWN,
+    isYou: bound('personIsParticipant'),
+    term: shown('relationshipWord'),
     // Someone else's relative is named after them, except where the label
     // names its owner instead.
     name: shownWhen(
-      { relation: 'partner', isYou: 'other' },
-      { relation: 'formerPartner', isYou: 'other' },
-      { relation: 'parent', isYou: 'other' },
-      { relation: 'sibling', isYou: 'other' },
-      { relation: 'other', isYou: 'other' },
+      'personName',
+      { relation: 'partner', isYou: 'false' },
+      { relation: 'formerPartner', isYou: 'false' },
+      { relation: 'parent', isYou: 'false' },
+      { relation: 'sibling', isYou: 'false' },
+      { relation: 'other', isYou: 'false' },
     ),
-    owner: shownWhen({ relation: 'owner' }),
-  },
-  identicalTwinSharesParents: { ...TWIN_PAIR_ARGUMENTS, answer: SHOWN },
-  otherParentBiologicalLabel: {
-    otherIsYou: SELECT_TRUE,
-    other: shownWhen({ otherIsYou: 'other' }),
-  },
-  panelTitle: {
+    owner: shownWhen('ownerName', { relation: 'owner' }),
+  }),
+  identicalTwinSharesParents: contextualBinding({
+    ...TWIN_PAIR_BINDING,
+    answer: shown('unavailableAnswer'),
+  }),
+  otherParentBiologicalLabel: contextualBinding({
+    otherIsYou: bound('otherParentIsParticipant'),
+    other: shownWhen('coParentName', { otherIsYou: 'false' }),
+  }),
+  panelTitle: contextualBinding({
     relation: {
-      kind: 'select',
+      value: 'relation',
       cases: ['edit', 'parent', 'sibling', 'partner'],
     },
-    ...PEDIGREE_PERSON_ARGUMENTS,
-  },
-  parentCarriedLabel: {
-    named: SELECT_TRUE,
-    parentIsYou: SELECT_TRUE,
-    parent: shownWhen({ named: 'true', parentIsYou: 'other' }),
-  },
-  parentKindCarrier: { parentKind: SHOWN },
-  parentLinkKindLabel: {
-    parentIsYou: SELECT_TRUE,
-    personIsYou: SELECT_TRUE,
-    parent: shownWhen({ parentIsYou: 'other' }),
-    child: shownWhen({ personIsYou: 'other' }, { parentIsYou: 'true' }),
-  },
-  placeholderParentsNote: {
-    shared: { kind: 'select', cases: ['eggParent', 'spermParent'] },
-    framing: { kind: 'select', cases: ['gamete'] },
-  },
-  relativeTerm: {
-    term: { kind: 'select', cases: PEDIGREE_RELATIVE_TERMS },
-  },
-  removeConfirmDescription: {
-    hasOthers: SELECT_TRUE,
-    count: PLURAL,
-    names: shownWhen({ hasOthers: 'true' }),
-  },
-  removeConfirmTitle: { name: SHOWN },
-  sexChangeClearsCoParentSex: {
-    who: {
-      kind: 'select',
-      cases: ['personIsYou', 'childIsYou', 'coParentIsYou'],
-    },
+    ...PEDIGREE_PERSON_BINDING,
+  }),
+  parentCarriedLabel: contextualBinding({
+    named: bound('personHasName'),
+    parentIsYou: bound('parentIsParticipant'),
+    parent: shownWhen('parentName', { named: 'true', parentIsYou: 'false' }),
+  }),
+  parentKindCarrier: contextualBinding({ parentKind: shown('parentKind') }),
+  parentLinkKindLabel: contextualBinding({
+    parentIsYou: bound('parentIsParticipant'),
+    personIsYou: bound('personIsParticipant'),
+    parent: shownWhen('parentName', { parentIsYou: 'false' }),
+    child: shownWhen(
+      'childName',
+      { personIsYou: 'false' },
+      { parentIsYou: 'true' },
+    ),
+  }),
+  placeholderParentsNote: contextualBinding({
+    shared: { value: 'sharedParents', cases: ['eggParent', 'spermParent'] },
+    framing: { value: 'parentWording', cases: ['gamete'] },
+  }),
+  relativeTerm: contextualBinding({
+    term: { value: 'relativeKind', cases: PEDIGREE_RELATIVE_TERMS },
+  }),
+  removeConfirmDescription: contextualBinding({
+    hasOthers: bound('othersWouldBeRemoved'),
+    count: bound('numberOfPeople'),
+    names: shownWhen('peopleNames', { hasOthers: 'true' }),
+  }),
+  removeConfirmTitle: contextualBinding({ name: shown('personName') }),
+  sexChangeClearsCoParentSex: contextualBinding({
+    who: whoIs('personIsYou', 'childIsYou', 'coParentIsYou'),
     coParent: shownWhen(
+      'coParentName',
       { who: 'personIsYou' },
       { who: 'childIsYou' },
       { who: 'other' },
     ),
     children: shownWhen(
+      'childrenNames',
       { who: 'personIsYou' },
       { who: 'coParentIsYou' },
       { who: 'other' },
     ),
-    sex: SHOWN,
-  },
-  sexChangeEndsCarrying: {
-    who: { kind: 'select', cases: ['personIsYou', 'childIsYou'] },
-    children: shownWhen({ who: 'personIsYou' }, { who: 'other' }),
-    sex: SHOWN,
-  },
-  sharedDonorsLabel: {
-    ...PEDIGREE_PERSON_ARGUMENTS,
-    hasSurrogate: SELECT_TRUE,
-  },
-  sharedParentCountLabel: PEDIGREE_PERSON_ARGUMENTS,
-  sharedParentEggOnly: {
-    parent: { kind: 'select', cases: ['egg'] },
-    framing: { kind: 'select', cases: ['gamete'] },
-  },
-  sharedParentsNotSibling: { ...PEDIGREE_PERSON_ARGUMENTS, chosen: SHOWN },
-  sharedSurrogateLabel: PEDIGREE_PERSON_ARGUMENTS,
-  siblingTwinLabel: PEDIGREE_PERSON_ARGUMENTS,
-  standInPlaceTaken: {
-    anchorIsYou: SELECT_TRUE,
-    anchor: shownWhen({ anchorIsYou: 'other' }),
-    count: PLURAL,
-    names: SHOWN,
-  },
-  stillTogetherLabel: {
-    named: SELECT_TRUE,
-    personIsYou: SELECT_TRUE,
+    sex: shown('sexAtBirth'),
+  }),
+  sexChangeEndsCarrying: contextualBinding({
+    who: whoIs('personIsYou', 'childIsYou'),
+    children: shownWhen(
+      'childrenNames',
+      { who: 'personIsYou' },
+      { who: 'other' },
+    ),
+    sex: shown('sexAtBirth'),
+  }),
+  sharedDonorsLabel: contextualBinding({
+    ...PEDIGREE_PERSON_BINDING,
+    hasSurrogate: bound('surrogateRecorded'),
+  }),
+  sharedParentCountLabel: contextualBinding(PEDIGREE_PERSON_BINDING),
+  sharedParentEggOnly: contextualBinding({
+    parent: { value: 'eggOrSpermParent', cases: ['egg'] },
+    framing: { value: 'parentWording', cases: ['gamete'] },
+  }),
+  sharedParentsNotSibling: contextualBinding({
+    ...PEDIGREE_PERSON_BINDING,
+    chosen: shown('parentsChosen'),
+  }),
+  sharedSurrogateLabel: contextualBinding(PEDIGREE_PERSON_BINDING),
+  siblingTwinLabel: contextualBinding(PEDIGREE_PERSON_BINDING),
+  standInPlaceTaken: contextualBinding({
+    anchorIsYou: bound('anchorIsParticipant'),
+    anchor: shownWhen('anchorName', { anchorIsYou: 'false' }),
+    count: bound('numberOfPeople'),
+    names: shown('peopleNames'),
+  }),
+  stillTogetherLabel: contextualBinding({
+    named: bound('personHasName'),
+    personIsYou: bound('personIsParticipant'),
     partner: shownWhen(
-      { named: 'true', partnerIsYou: 'other' },
+      'partnerName',
+      { named: 'true', partnerIsYou: 'false' },
       { named: 'true', personIsYou: 'true' },
     ),
-    partnerIsYou: SELECT_TRUE,
-  },
-  twinsLabel: PEDIGREE_PERSON_ARGUMENTS,
-  twinZygosityLabel: TWIN_PAIR_ARGUMENTS,
-  unavailableAncestor: {
-    who: { kind: 'select', cases: ['parentIsYou', 'childIsYou'] },
-    parent: shownWhen({ who: 'childIsYou' }, { who: 'other' }),
-    child: shownWhen({ who: 'parentIsYou' }, { who: 'other' }),
-  },
-  unavailableBothSameSex: {
-    ...UNAVAILABLE_ANSWERS_ARGUMENTS,
-    ...TWO_PEOPLE_ARGUMENTS,
-    sex: SHOWN,
-  },
-  unavailableCannotCarry: {
-    ...UNAVAILABLE_ANSWERS_ARGUMENTS,
-    who: { kind: 'select', cases: ['you', 'this'] },
-    name: shownWhen({ who: 'other' }),
-    sex: SHOWN,
-  },
-  unavailableCarried: {
-    who: { kind: 'select', cases: ['personIsYou', 'childIsYou'] },
-    children: shownWhen({ who: 'personIsYou' }, { who: 'other' }),
-    sex: SHOWN,
-  },
-  unavailableCarrierRecorded: {
-    ...UNAVAILABLE_ANSWERS_ARGUMENTS,
-    who: { kind: 'select', cases: ['carrierIsYou', 'childIsYou'] },
-    carrier: shownWhen({ who: 'childIsYou' }, { who: 'other' }),
-    child: shownWhen({ who: 'carrierIsYou' }, { who: 'other' }),
-  },
-  unavailableGeneticParentsFull: {
-    ...UNAVAILABLE_ANSWERS_ARGUMENTS,
-    who: { kind: 'select', cases: ['childIsYou', 'includesYou'] },
-    child: shownWhen({ who: 'includesYou' }, { who: 'other' }),
-    first: shownWhen({ who: 'childIsYou' }, { who: 'other' }),
-    second: SHOWN,
-  },
-  unavailableSameSexGeneticParent: {
-    ...UNAVAILABLE_ANSWERS_ARGUMENTS,
-    who: { kind: 'select', cases: ['coParentIsYou', 'childIsYou'] },
-    coParent: shownWhen({ who: 'childIsYou' }, { who: 'other' }),
-    child: shownWhen({ who: 'coParentIsYou' }, { who: 'other' }),
-    sex: SHOWN,
-  },
-} as const satisfies Readonly<Record<string, MessageArguments>>;
+    partnerIsYou: bound('partnerIsParticipant'),
+  }),
+  twinsLabel: contextualBinding(PEDIGREE_PERSON_BINDING),
+  twinZygosityLabel: contextualBinding(TWIN_PAIR_BINDING),
+  unavailableAncestor: contextualBinding({
+    who: whoIs('parentIsYou', 'childIsYou'),
+    parent: shownWhen('parentName', { who: 'childIsYou' }, { who: 'other' }),
+    child: shownWhen('childName', { who: 'parentIsYou' }, { who: 'other' }),
+  }),
+  unavailableBothSameSex: contextualBinding({
+    ...UNAVAILABLE_ANSWERS_BINDING,
+    ...TWO_PEOPLE_BINDING,
+    sex: shown('sexAtBirth'),
+  }),
+  unavailableCannotCarry: contextualBinding({
+    ...UNAVAILABLE_ANSWERS_BINDING,
+    who: whoIs('you', 'this'),
+    name: shownWhen('personName', { who: 'other' }),
+    sex: shown('sexAtBirth'),
+  }),
+  unavailableCarried: contextualBinding({
+    who: whoIs('personIsYou', 'childIsYou'),
+    children: shownWhen(
+      'childrenNames',
+      { who: 'personIsYou' },
+      { who: 'other' },
+    ),
+    sex: shown('sexAtBirth'),
+  }),
+  unavailableCarrierRecorded: contextualBinding({
+    ...UNAVAILABLE_ANSWERS_BINDING,
+    who: whoIs('carrierIsYou', 'childIsYou'),
+    carrier: shownWhen('carrierName', { who: 'childIsYou' }, { who: 'other' }),
+    child: shownWhen('childName', { who: 'carrierIsYou' }, { who: 'other' }),
+  }),
+  unavailableGeneticParentsFull: contextualBinding({
+    ...UNAVAILABLE_ANSWERS_BINDING,
+    who: whoIs('childIsYou', 'includesYou'),
+    child: shownWhen('childName', { who: 'includesYou' }, { who: 'other' }),
+    first: shownWhen(
+      'firstPersonName',
+      { who: 'childIsYou' },
+      { who: 'other' },
+    ),
+    second: shown('secondPersonName'),
+  }),
+  unavailableSameSexGeneticParent: contextualBinding({
+    ...UNAVAILABLE_ANSWERS_BINDING,
+    who: whoIs('coParentIsYou', 'childIsYou'),
+    coParent: shownWhen(
+      'coParentName',
+      { who: 'childIsYou' },
+      { who: 'other' },
+    ),
+    child: shownWhen('childName', { who: 'coParentIsYou' }, { who: 'other' }),
+    sex: shown('sexAtBirth'),
+  }),
+} as const satisfies Readonly<Record<string, ContextualBinding>>;
 
-type WordingWithArguments = keyof typeof PEDIGREE_WORDING_ARGUMENTS;
+type BoundWordingKey = keyof typeof PEDIGREE_WORDING_BINDINGS;
 
-const plainWording = () =>
-  localizedString(nonBlankText(), {
-    format: 'plain',
-    lines: 'single',
-  }).optional();
+const plainWording = () => builtInStageWording();
 
-const argumentWording = (key: WordingWithArguments) =>
-  localizedMessage(nonBlankText(), {
-    arguments: PEDIGREE_WORDING_ARGUMENTS[key],
-  }).optional();
+const boundWording = (key: BoundWordingKey) =>
+  builtInStageWording(PEDIGREE_WORDING_BINDINGS[key]);
 
 /**
  * The words the interface shows a participant on this stage, which Network
@@ -681,90 +719,82 @@ const argumentWording = (key: WordingWithArguments) =>
  */
 export const FamilyPedigreeWordingSchema = z.strictObject({
   alsoParentOfLabel: plainWording(),
-  biologicalParentBoth: argumentWording('biologicalParentBoth'),
+  biologicalParentBoth: boundWording('biologicalParentBoth'),
   biologicalParentHint: plainWording(),
   biologicalParentLabel: plainWording(),
-  carriedSiblingsPregnancyLabel: argumentWording(
-    'carriedSiblingsPregnancyLabel',
-  ),
+  carriedSiblingsPregnancyLabel: boundWording('carriedSiblingsPregnancyLabel'),
   carrierLabel: plainWording(),
-  carrierReplaced: argumentWording('carrierReplaced'),
+  carrierReplaced: boundWording('carrierReplaced'),
   carrierUnknown: plainWording(),
-  changeWouldCutOff: argumentWording('changeWouldCutOff'),
+  changeWouldCutOff: boundWording('changeWouldCutOff'),
   childKindAdoptive: plainWording(),
   childKindBiological: plainWording(),
-  childKindDonor: argumentWording('childKindDonor'),
+  childKindDonor: boundWording('childKindDonor'),
   childKindLabel: plainWording(),
-  childKindSocial: argumentWording('childKindSocial'),
-  childKindSurrogate: argumentWording('childKindSurrogate'),
-  connectParent: argumentWording('connectParent'),
-  connectPartners: argumentWording('connectPartners'),
-  connectQuestion: argumentWording('connectQuestion'),
+  childKindSocial: boundWording('childKindSocial'),
+  childKindSurrogate: boundWording('childKindSurrogate'),
+  connectParent: boundWording('connectParent'),
+  connectPartners: boundWording('connectPartners'),
+  connectQuestion: boundWording('connectQuestion'),
   disconnectConfirmDescription: plainWording(),
-  disconnectConfirmTitle: argumentWording('disconnectConfirmTitle'),
-  disconnectStandIn: argumentWording('disconnectStandIn'),
-  disconnectWouldCutOff: argumentWording('disconnectWouldCutOff'),
+  disconnectConfirmTitle: boundWording('disconnectConfirmTitle'),
+  disconnectStandIn: boundWording('disconnectStandIn'),
+  disconnectWouldCutOff: boundWording('disconnectWouldCutOff'),
   genderIdentityLabel: plainWording(),
-  generatedLabelOf: argumentWording('generatedLabelOf'),
-  geneticParentReplaced: argumentWording('geneticParentReplaced'),
-  identicalTwinSharesParents: argumentWording('identicalTwinSharesParents'),
-  otherParentBiologicalLabel: argumentWording('otherParentBiologicalLabel'),
+  generatedLabelOf: boundWording('generatedLabelOf'),
+  geneticParentReplaced: boundWording('geneticParentReplaced'),
+  identicalTwinSharesParents: boundWording('identicalTwinSharesParents'),
+  otherParentBiologicalLabel: boundWording('otherParentBiologicalLabel'),
   otherParentLabel: plainWording(),
   otherParentNone: plainWording(),
   otherParentUnknown: plainWording(),
-  panelTitle: argumentWording('panelTitle'),
-  parentCarriedLabel: argumentWording('parentCarriedLabel'),
-  parentKindCarrier: argumentWording('parentKindCarrier'),
+  panelTitle: boundWording('panelTitle'),
+  parentCarriedLabel: boundWording('parentCarriedLabel'),
+  parentKindCarrier: boundWording('parentKindCarrier'),
   parentKindLabel: plainWording(),
-  parentLinkKindLabel: argumentWording('parentLinkKindLabel'),
+  parentLinkKindLabel: boundWording('parentLinkKindLabel'),
   parentPartnerLabel: plainWording(),
-  placeholderParentsNote: argumentWording('placeholderParentsNote'),
-  relativeTerm: argumentWording('relativeTerm'),
-  removeConfirmDescription: argumentWording('removeConfirmDescription'),
-  removeConfirmTitle: argumentWording('removeConfirmTitle'),
+  placeholderParentsNote: boundWording('placeholderParentsNote'),
+  relativeTerm: boundWording('relativeTerm'),
+  removeConfirmDescription: boundWording('removeConfirmDescription'),
+  removeConfirmTitle: boundWording('removeConfirmTitle'),
   sexAssignedAtBirthLabel: plainWording(),
-  sexChangeClearsCoParentSex: argumentWording('sexChangeClearsCoParentSex'),
-  sexChangeEndsCarrying: argumentWording('sexChangeEndsCarrying'),
-  sharedDonorsLabel: argumentWording('sharedDonorsLabel'),
+  sexChangeClearsCoParentSex: boundWording('sexChangeClearsCoParentSex'),
+  sexChangeEndsCarrying: boundWording('sexChangeEndsCarrying'),
+  sharedDonorsLabel: boundWording('sharedDonorsLabel'),
   sharedParentCountBoth: plainWording(),
-  sharedParentCountLabel: argumentWording('sharedParentCountLabel'),
-  sharedParentEggOnly: argumentWording('sharedParentEggOnly'),
-  sharedParentsNotSibling: argumentWording('sharedParentsNotSibling'),
-  sharedSurrogateLabel: argumentWording('sharedSurrogateLabel'),
+  sharedParentCountLabel: boundWording('sharedParentCountLabel'),
+  sharedParentEggOnly: boundWording('sharedParentEggOnly'),
+  sharedParentsNotSibling: boundWording('sharedParentsNotSibling'),
+  sharedSurrogateLabel: boundWording('sharedSurrogateLabel'),
   siblingBiologicalParentLabel: plainWording(),
   siblingKindLabel: plainWording(),
   siblingOtherBiologicalParentLabel: plainWording(),
   siblingTwinFraternal: plainWording(),
   siblingTwinHint: plainWording(),
   siblingTwinIdentical: plainWording(),
-  siblingTwinLabel: argumentWording('siblingTwinLabel'),
+  siblingTwinLabel: boundWording('siblingTwinLabel'),
   siblingTwinNo: plainWording(),
   siblingTwinUnknown: plainWording(),
-  standInPlaceTaken: argumentWording('standInPlaceTaken'),
-  stillTogetherLabel: argumentWording('stillTogetherLabel'),
+  standInPlaceTaken: boundWording('standInPlaceTaken'),
+  stillTogetherLabel: boundWording('stillTogetherLabel'),
   twinsHint: plainWording(),
-  twinsLabel: argumentWording('twinsLabel'),
-  twinZygosityLabel: argumentWording('twinZygosityLabel'),
-  unavailableAncestor: argumentWording('unavailableAncestor'),
-  unavailableBothSameSex: argumentWording('unavailableBothSameSex'),
-  unavailableCannotCarry: argumentWording('unavailableCannotCarry'),
-  unavailableCarried: argumentWording('unavailableCarried'),
-  unavailableCarrierRecorded: argumentWording('unavailableCarrierRecorded'),
-  unavailableGeneticParentsFull: argumentWording(
-    'unavailableGeneticParentsFull',
-  ),
-  unavailableSameSexGeneticParent: argumentWording(
+  twinsLabel: boundWording('twinsLabel'),
+  twinZygosityLabel: boundWording('twinZygosityLabel'),
+  unavailableAncestor: boundWording('unavailableAncestor'),
+  unavailableBothSameSex: boundWording('unavailableBothSameSex'),
+  unavailableCannotCarry: boundWording('unavailableCannotCarry'),
+  unavailableCarried: boundWording('unavailableCarried'),
+  unavailableCarrierRecorded: boundWording('unavailableCarrierRecorded'),
+  unavailableGeneticParentsFull: boundWording('unavailableGeneticParentsFull'),
+  unavailableSameSexGeneticParent: boundWording(
     'unavailableSameSexGeneticParent',
   ),
   zygosityFraternal: plainWording(),
   zygosityIdentical: plainWording(),
   // The participant's own label, which may show their answers from earlier
   // in the interview, such as the name an Ego Form asked for.
-  you: localizedString(
-    nonBlankText(),
-    { format: 'plain', lines: 'single' },
-    { dynamicValues: 'stageText' },
-  ).optional(),
+  you: builtInStageWording(),
 });
 
 export type FamilyPedigreeWording = z.infer<typeof FamilyPedigreeWordingSchema>;
@@ -774,7 +804,9 @@ export type FamilyPedigreeWording = z.infer<typeof FamilyPedigreeWordingSchema>;
  * interview shows, which is the stage's wording over Network Canvas's own.
  */
 export type CompleteFamilyPedigreeWording = Readonly<{
-  [Key in keyof FamilyPedigreeWording]-?: LocalizedString;
+  [Key in keyof FamilyPedigreeWording]-?: Key extends BoundWordingKey
+    ? BoundWording<(typeof PEDIGREE_WORDING_BINDINGS)[Key]>
+    : LocalizedString;
 }>;
 
 /** Whether `wording` has a text for every key of the stage's wording. */
@@ -815,7 +847,7 @@ export const familyPedigreeStage = withUniqueObjectIds(
     // Absent: the participant may continue with any family they have drawn.
     completeness: CompletenessSchema.optional(),
     // Researcher-defined person fields, asked after the interface's own.
-    form: TitlelessFormSchema.optional(),
+    form: PanelFormSchema.optional(),
     // Asked in turn once the family is drawn, each its own prompt.
     nominationPrompts: z.array(NominationPromptSchema).min(1).optional(),
     // The words the interface shows, which Network Canvas supplies.

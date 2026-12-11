@@ -5,9 +5,10 @@ import { useAppIntl } from '@codaco/app-i18n/react';
 import type { FieldValueProps } from '@codaco/fresco-ui/form/Field/types';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import {
+  type ContextualBinding,
   type DynamicValueSite,
-  dynamicValueNamesIn,
   type LocalizedString,
+  messageShowsValues,
 } from '@codaco/protocol-validation';
 import { lineBreaksAsSpaces } from '@codaco/shared-consts';
 
@@ -23,7 +24,6 @@ import { StageAssetBlocks } from './assetBlocks/StageAssetBlocks.tsx';
 import DynamicTextField from './DynamicTextField.tsx';
 import OptionLabelField from './OptionLabelField.tsx';
 import RichTextField from './RichTextField.tsx';
-import WrappingTextField from './WrappingTextField.tsx';
 
 const messages = defineMessages({
   showsValuesNotEditable: {
@@ -45,17 +45,14 @@ type DynamicValuesOption = Readonly<{
    * (see `DynamicTextField`). Absent for text that is always literal.
    */
   dynamicValues?: DynamicValueSite;
+  /**
+   * For built-in wording: the contextual values that its field declares
+   * (see `DynamicTextField`). Only with `dynamicValues`.
+   */
+  contextualValues?: ContextualBinding;
   /** Where the text sits in a dialog's row, for a form field's caption. */
   fieldPath?: readonly string[];
 }>;
-
-/**
- * Whether a translation shows values, which a plain text control would write
- * back as literal braces. Such text is shown, not edited, where values are not
- * offered.
- */
-const showsValues = (message: string): boolean =>
-  message.includes('{') && dynamicValueNamesIn(message).length > 0;
 
 function ValuesNotEditableHere({ message }: { message: string }) {
   const intl = useAppIntl();
@@ -69,27 +66,17 @@ function ValuesNotEditableHere({ message }: { message: string }) {
   );
 }
 
-type WrapsOption = Readonly<{
-  /**
-   * For text that runs to a sentence or more, such as a notice or a message:
-   * the control wraps and grows to show all of it, rather than scrolling it
-   * past the edge of a one-line box. The text stays one paragraph.
-   */
-  wraps?: boolean;
-}>;
-
 /** Plain participant-facing text, one paragraph per language. */
 export function LocalizedInputField({
   value,
   onChange,
   hideUntranslatedNote,
   dynamicValues,
+  contextualValues,
   fieldPath,
-  wraps = false,
   ...props
 }: LocalizedControlProps<ComponentProps<typeof InputField>> &
-  DynamicValuesOption &
-  WrapsOption) {
+  DynamicValuesOption) {
   if (dynamicValues !== undefined) {
     return (
       <DynamicTextField
@@ -106,6 +93,7 @@ export function LocalizedInputField({
         onChange={onChange}
         hideUntranslatedNote={hideUntranslatedNote}
         dynamicValues={dynamicValues}
+        {...(contextualValues !== undefined && { contextualValues })}
         fieldPath={fieldPath}
       />
     );
@@ -117,22 +105,8 @@ export function LocalizedInputField({
       hideUntranslatedNote={hideUntranslatedNote}
     >
       {(translation) =>
-        showsValues(translation.message) ? (
+        messageShowsValues(translation.message) ? (
           <ValuesNotEditableHere message={translation.message} />
-        ) : wraps ? (
-          <WrappingTextField
-            id={props.id}
-            name={props.name}
-            aria-describedby={props['aria-describedby']}
-            aria-labelledby={props['aria-labelledby']}
-            aria-invalid={props['aria-invalid']}
-            aria-required={props['aria-required']}
-            disabled={props.disabled}
-            readOnly={props.readOnly === true || translation.readOnly}
-            placeholder={props.placeholder}
-            value={translation.value}
-            onChange={(text) => translation.onChange(text)}
-          />
         ) : (
           <InputField
             {...props}
@@ -176,8 +150,11 @@ export function LocalizedRichTextField({
 > &
   DynamicValuesOption &
   ShapeOption) {
-  const { singleLine, assetBlocks: holdsAssetBlocks } =
-    textFieldPropsFor(shape);
+  const {
+    singleLine,
+    assetBlocks: holdsAssetBlocks,
+    topHeadingLevel,
+  } = textFieldPropsFor(shape);
   // Text that shows values gets its blocks from `DynamicTextField`.
   if (dynamicValues !== undefined) {
     return (
@@ -210,12 +187,13 @@ export function LocalizedRichTextField({
           hideUntranslatedNote={hideUntranslatedNote}
         >
           {(translation) =>
-            showsValues(translation.message) ? (
+            messageShowsValues(translation.message) ? (
               <ValuesNotEditableHere message={translation.message} />
             ) : (
               <RichTextField
                 {...props}
                 singleLine={singleLine}
+                {...(topHeadingLevel !== undefined && { topHeadingLevel })}
                 {...(assetBlocks !== undefined && { assetBlocks })}
                 readOnly={props.readOnly === true || translation.readOnly}
                 value={translation.value}

@@ -11,7 +11,14 @@ import {
   asEntityAttributeReference,
   ProtocolObjectIdSchema,
 } from '@codaco/protocol-validation';
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import type {
+  CurrentProtocol,
+  NodeDefinition,
+} from '@codaco/protocol-validation';
+import {
+  formOf,
+  withDefaultNodeLabel,
+} from '@codaco/protocol-validation/testing';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { rootReducer } from '~/ducks/modules/root';
 
@@ -51,7 +58,7 @@ const protocolIn = (
   assetManifest: {},
   codebook: {
     node: {
-      [PERSON]: {
+      [PERSON]: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -69,7 +76,7 @@ const protocolIn = (
             ],
           },
         },
-      },
+      }),
     },
     edge: {},
     ego: {},
@@ -93,13 +100,14 @@ describe('getLocalizationCoverage()', () => {
 
     // The attribute's one answer option, the stage's label and its title,
     // and the twenty-five words the interview itself shows (its navigation,
-    // buttons and interviewer controls among them), which Network Canvas
+    // buttons and interviewer controls, and the default label of a node,
+    // among them), which Network Canvas
     // supplies in all three languages.
     expect(coverage.total).toBe(28);
     expect(coverage.locales).toEqual([
-      { locale: 'en', isDefault: true, translated: 28, missing: 0 },
-      { locale: 'fr', isDefault: false, translated: 27, missing: 1 },
-      { locale: 'de', isDefault: false, translated: 26, missing: 2 },
+      { locale: 'en', isDefault: true, total: 28, translated: 28, missing: 0 },
+      { locale: 'fr', isDefault: false, total: 28, translated: 27, missing: 1 },
+      { locale: 'de', isDefault: false, total: 28, translated: 26, missing: 2 },
     ]);
   });
 
@@ -135,7 +143,9 @@ describe('getTranslationGroups()', () => {
         rows: [
           {
             path: ['stages', 0, 'label'],
+            expectedLocales: ['en', 'fr', 'de'],
             field: ['label'],
+            place: { kind: 'text', owner: ['stages', 0] },
             format: 'plain',
             lines: 'single',
             value: { en: 'Welcome', fr: 'Bienvenue', de: 'Willkommen' },
@@ -144,7 +154,9 @@ describe('getTranslationGroups()', () => {
           },
           {
             path: ['stages', 0, 'content'],
+            expectedLocales: ['en', 'fr', 'de'],
             field: ['content'],
+            place: { kind: 'text', owner: ['stages', 0] },
             format: 'markdown',
             lines: 'multiple',
             assetBlocks: true,
@@ -171,7 +183,10 @@ describe('getTranslationGroups()', () => {
               0,
               'label',
             ],
+            expectedLocales: ['en', 'fr', 'de'],
             field: ['variables', CLOSENESS, 'options', 0, 'label'],
+            // An option's label has no owner whose logic it can use.
+            place: { kind: 'text', owner: undefined },
             format: 'markdown',
             lines: 'single',
             value: { en: 'Close' },
@@ -208,7 +223,9 @@ describe('getTranslationGroups()', () => {
 
     expect(content).toEqual({
       path: ['stages', 1, 'content'],
+      expectedLocales: ['en', 'fr', 'de'],
       field: ['content'],
+      place: { kind: 'text', owner: ['stages', 1] },
       format: 'markdown',
       lines: 'multiple',
       // The one text of an Information stage can show files as blocks.
@@ -243,12 +260,8 @@ describe('getTranslationGroups()', () => {
             id: INTRO_STAGE_ID,
             type: 'EgoForm',
             label: { en: 'About you' },
-            introductionPanel: {
-              title: { en: 'About you' },
-              text: { en: 'A few questions.' },
-            },
-            form: {
-              fields: [
+            form: formOf(
+              [
                 {
                   id: testId('field/age'),
                   variable: asEntityAttributeReference(AGE),
@@ -256,7 +269,8 @@ describe('getTranslationGroups()', () => {
                   hint: { en: 'In whole years.' },
                 },
               ],
-            },
+              { before: '# About you\n\nA few questions.' },
+            ),
           },
         ],
       };

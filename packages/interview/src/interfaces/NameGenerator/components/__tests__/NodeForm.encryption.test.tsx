@@ -7,6 +7,7 @@ import {
   asEntityAttributeReference,
   type Variable,
 } from '@codaco/protocol-validation';
+import { formOf } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -22,6 +23,7 @@ import { addNode as addSessionNode } from '../../../../store/modules/session';
 import { TestProtocolLocalization } from '../../../__tests__/TestProtocolLocalization';
 import {
   createEncryptionStore,
+  encryptedOnlyInSpanishNameGeneratorStages,
   encryptedVariables,
   encryptionFor,
   AGE_VARIABLE,
@@ -317,13 +319,13 @@ const nicknameStages: Parameters<typeof createEncryptionStore>[1] = [
     subject: { entity: 'node', type: NODE_TYPE },
     form: {
       title: { en: 'Add a person' },
-      fields: [
+      ...formOf([
         {
           id: testId('field-1'),
           variable: asEntityAttributeReference(NICKNAME_VARIABLE),
           prompt: { en: 'Nickname' },
         },
-      ],
+      ]),
     },
     prompts: [{ id: testId('prompt-1'), text: { en: 'Name people' } }],
   },
@@ -399,5 +401,36 @@ describe('NodeForm whose answer is checked against a protected one', () => {
           (node) => node[entityAttributesProperty][NICKNAME_VARIABLE],
         ),
     ).toEqual([undefined, 'Alice']);
+  });
+});
+
+describe('NodeForm whose encrypted question is only in another language', () => {
+  it('opens without the passphrase, and leaves the encrypted answer as stored', async () => {
+    const person = await makeEncryptedPerson('n1', 'Alice', 'pw');
+    const { store, onClose, prompts } = await renderNodeForm({
+      selected: person,
+      stages: encryptedOnlyInSpanishNameGeneratorStages,
+    });
+    const user = userEvent.setup();
+
+    const age = await screen.findByRole('spinbutton', { name: 'Age' });
+    expect(age).toHaveValue(40);
+    expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+
+    await user.clear(age);
+    await user.type(age, '41');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    const [saved] = store.getState().session.network.nodes;
+    expect(saved?.[entityAttributesProperty]).toEqual({
+      ...person[entityAttributesProperty],
+      [AGE_VARIABLE]: 41,
+    });
+    expect(saved?.[entitySecureAttributesMeta]).toEqual(
+      person[entitySecureAttributesMeta],
+    );
+    expect(prompts()).toBe(0);
   });
 });

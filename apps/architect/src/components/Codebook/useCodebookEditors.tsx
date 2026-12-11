@@ -31,8 +31,12 @@ type EntitySession = CodebookEntityEditorSession &
   Readonly<{ fromLink: boolean }>;
 
 type CodebookEditors = Readonly<{
-  /** Opens the editor for a node or edge type, or for a new one. */
-  editEntity(entity: Entity, type?: string): void;
+  /**
+   * Opens the editor for a node or edge type, or for a new one, or for the
+   * participant; `focus` names the definition to open it to (a node type's
+   * Label, `LABEL_DEFINITION_KEY`, or a dynamic attribute's id).
+   */
+  editEntity(entity: Entity, type?: string, focus?: string): void;
   /** Opens the editor for a new attribute of a type, or of the ego. */
   addVariable(entity: Entity, type?: string): void;
   /** The open dialogs, rendered once by whoever owns the triggers. */
@@ -82,14 +86,26 @@ export function useCodebookEditors(
   }, [linkedEntity, linkedType, openEntity]);
 
   const editEntity = useCallback(
-    (entity: Entity, type?: string) => {
-      if (entity === 'ego') return;
+    (entity: Entity, type?: string, focus?: string) => {
+      const focused = focus === undefined ? {} : { focus };
+      if (entity === 'ego') {
+        // The participant is only ever edited: its dynamic attributes.
+        openEntity({
+          key: uuid(),
+          entity,
+          mode: 'edit',
+          fromLink: false,
+          ...focused,
+        });
+        return;
+      }
       openEntity({
         key: uuid(),
         entity,
         typeId: type ?? createEntityTypeId(),
         mode: type === undefined ? 'create' : 'edit',
         fromLink: false,
+        ...(type === undefined ? {} : focused),
       });
     },
     [openEntity],

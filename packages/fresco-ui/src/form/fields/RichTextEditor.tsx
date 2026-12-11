@@ -3,27 +3,38 @@
 import { ToggleGroup } from '@base-ui/react/toggle-group';
 import {
   type AnyExtension,
-  createNodeFromContent,
+  type Command,
   type Editor,
   Extension,
+  findParentNode,
   getSchema,
-  isProseMirrorFragment,
-  mergeAttributes,
+  InputRule,
+  isList,
   Node as TiptapNode,
 } from '@tiptap/core';
 import { BulletList } from '@tiptap/extension-bullet-list';
 import { Heading } from '@tiptap/extension-heading';
+import { HorizontalRule } from '@tiptap/extension-horizontal-rule';
 import { OrderedList } from '@tiptap/extension-ordered-list';
 import { Paragraph } from '@tiptap/extension-paragraph';
 import { Placeholder } from '@tiptap/extension-placeholder';
+import { GapCursor } from '@tiptap/pm/gapcursor';
+import { redoDepth, undoDepth } from '@tiptap/pm/history';
 import {
   type DOMOutputSpec,
   Fragment,
   type Node as ProseMirrorNode,
-  type Schema,
-  Slice,
 } from '@tiptap/pm/model';
-import { Plugin, PluginKey, Selection } from '@tiptap/pm/state';
+import {
+  AllSelection,
+  type EditorState,
+  NodeSelection,
+  Plugin,
+  PluginKey,
+  Selection,
+  type SelectionBookmark,
+  type Transaction,
+} from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import {
   EditorContent,
@@ -32,30 +43,26 @@ import {
   useEditorState,
 } from '@tiptap/react';
 import { StarterKit } from '@tiptap/starter-kit';
-import { isEqual } from 'es-toolkit';
 import {
-  Bold,
   Check,
   Image,
-  Italic,
   Link,
   List,
   ListOrdered,
   Minus,
-  Plus,
   Redo,
-  Smile,
-  Split,
-  Syringe,
   Trash2,
   Undo,
   Video,
   Volume2,
 } from 'lucide-react';
 import {
+  Fragment as ReactFragment,
+  type MouseEvent as ReactMouseEvent,
+  type Ref,
   useCallback,
   useEffect,
-  useId,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -63,14 +70,13 @@ import {
 } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
-import { useAppDirection, useAppIntl } from '@codaco/app-i18n/react';
-import { linesOf } from '@codaco/shared-consts';
+import { useAppIntl } from '@codaco/app-i18n/react';
 
-import { buttonVariants, Button } from '../../Button';
+import { Button } from '../../Button';
+import { useFocusWithin } from '../../hooks/useFocusWithin';
 import Surface from '../../layout/Surface';
 import { LINK_ADDRESS_PATTERN, linkAddress } from '../../linkAddress';
 import { Popover, PopoverContent, PopoverTrigger } from '../../Popover';
-import { presentationalTextValue } from '../../PresentationalText';
 import {
   controlVariants,
   inputControlVariants,
@@ -78,26 +84,33 @@ import {
   multilineContentVariants,
   stateVariants,
 } from '../../styles/controlVariants';
-import {
-  type TokenPillLabel,
-  tokenPillClasses,
-  tokenPillContentSpec,
-  tokenPillLanguage,
-} from '../../TokenPill';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../Tooltip';
 import { useEnclosingHeadingLevel } from '../../typography/EnclosingHeadingLevel';
 import { headingVariants } from '../../typography/Heading';
 import { paragraphVariants } from '../../typography/Paragraph';
+import { listVariants } from '../../typography/UnorderedList';
 import { cva, cx } from '../../utils/cva';
-import { isRecord } from '../../utils/isRecord';
 import type { CreateFormFieldProps } from '../Field/types';
 import { textEntryDirection } from '../textEntryDirection';
 import { getInputState } from '../utils/getInputState';
 import InputField from './InputField';
 import {
+  ContentAtCaret,
+  insertAtCaret,
+  insertBlockCommand,
+  lineAtGap,
+  MarksOnLine,
+  onScratch,
+  placeBlocks,
+  placeInline,
+  selectedBlockAt,
+  setLines,
+  toggleLinesHeading,
+  toggleListWhereItFits,
+} from './richText/allowedHere';
+import {
   AssetBlockFieldContext,
+  assetBlockInsertion,
   AssetBlockNode,
-  insertAssetBlock,
   type RichTextAssetBlockAttributes,
   type RichTextAssetBlockContent,
   type RichTextAssetBlockKind,
@@ -105,45 +118,101 @@ import {
   type RichTextAssetBlockViewProps,
 } from './richText/assetBlockNode';
 import {
+  BlockFrameLayer,
+  BlockFramesContext,
+  createBlockFrameStore,
+} from './richText/blockFrames';
+import {
   EditorToolbar,
+  EmojiMenuButton,
+  formattingToolbarGroup,
   ToolbarButton,
-  toolbarButtonStyles,
   type ToolbarGroup,
   ToolbarToggleButton,
 } from './richText/EditorToolbar';
 import {
-  EMOJI_MENU_LIMIT,
   type EmojiSuggestion,
   emojiMenuItems,
   loadEmoji,
   suggestEmoji,
   typedEmojiName,
 } from './richText/emojiMenu';
-import { setEmojiSuggestionsShowing } from './richText/emojiSuggestionState';
-import { documentInSchema, marksInSchema } from './richText/fitToSchema';
 import {
-  InsertMenuList,
-  type RichTextInsertMenu,
-  type RichTextInsertMenuItem,
-} from './richText/InsertMenu';
+  type RichTextEmojiMenu,
+  type RichTextEmojiMenuItem,
+} from './richText/EmojiMenuList';
+import {
+  createFieldBlockNodes,
+  fieldBlockInsertion,
+  type FieldBlocksSource,
+  FieldBlocksContext,
+  insertFieldBlock as insertFieldBlockInto,
+  setFieldBlocksWriting,
+  type RichTextFieldBlocks,
+  type RichTextFieldBlockText,
+} from './richText/fieldBlockNode';
+import { documentInSchema } from './richText/fitToSchema';
+import {
+  placeListAtCaret,
+  placeOverCaret,
+  useFollowCaret,
+} from './richText/followCaret';
+import { GapCaret } from './richText/gapCaret';
+import {
+  createInlineValueNode,
+  INLINE_VALUE_NODE,
+  type InlineValuesSource,
+  placedInlineValue,
+  redrawInlineValues,
+  refreshInlineValueDataIn,
+  type RichTextInlineValues,
+} from './richText/inlineValueNode';
+import {
+  elementRemovedSince,
+  recordInsertion,
+  removalMark,
+} from './richText/insertionTakeBack';
+import {
+  INSERT_TRIGGER,
+  type RichTextCommands,
+  type RichTextInsertState,
+  type RichTextInsertTools,
+  type RichTextVersionsInsert,
+} from './richText/insertTools';
+import { createLogicBlockNodes } from './richText/logicBlockExtension';
+import {
+  insertLogicBlock,
+  logicBlockInsertion,
+  type LogicBlocksSource,
+  type RichTextLogicBlocks,
+} from './richText/logicBlockNode';
+import { LogicBlocksContext } from './richText/logicBlocksContext';
+import {
+  asOneLine,
+  oneLineContentOf,
+  oneLineDocumentOf,
+} from './richText/oneLine';
+import { documentFor, replaceDocument } from './richText/replaceDifference';
+import { revealInserted } from './richText/revealInserted';
+import {
+  blockKeyDescription,
+  DocumentBlocks,
+  SECTION_GROUP,
+} from './richText/sectionBlocks';
 import { type HeadingLevel, TextStyleMenu } from './richText/TextStyleMenu';
+import { useCaretHandBack } from './richText/useCaretHandBack';
 import {
-  hasVersionRowBeside,
+  activateOnceDrawn,
   NestedEditingContext,
-  type RichTextVersionsActionEvent,
-  VERSIONS_NODE,
+  type RichTextVersionsActivate,
+  type RichTextVersionsOptions,
+  type VersionFieldSupport,
   VersionsNode,
-  versionsIn,
   versionPlaceOf,
 } from './richText/versionsNode';
+import { VERSIONS_NODE } from './richText/versionsNodeName';
 
 const messages = defineMessages({
-  insertMenuRequiredMissing: {
-    id: 'frescoUi.richTextEditor.insertMenuRequiredMissing',
-    defaultMessage: 'Something this text requires is not in it yet',
-    description:
-      'Second line of the tooltip, and part of the accessible name, of the toolbar button that opens the rich text editor’s insert menu, while the menu offers something, such as a person’s name, that the text being written must include and does not include yet.',
-  },
   emojiMenu: {
     id: 'frescoUi.richTextEditor.emojiMenu',
     defaultMessage: 'Insert emoji',
@@ -204,413 +273,58 @@ const SingleLineDocument = TiptapNode.create({
 });
 
 /**
- * A placeholder the field can hold among its text, such as a person's name
- * filled in later. `id` is what the value records; `label` is what the field
- * shows, on the pill in the text and on the button that inserts it. A
- * `required` placeholder is one the text must include: while it does not,
- * the button that inserts it says so.
+ * A document whose blocks can include sections: a form's fields and logic
+ * blocks, which stand among the document's own blocks but never inside a
+ * list item, a heading or a paragraph.
  */
-export type RichTextEditorToken = Readonly<{
-  id: string;
-  /**
-   * The interface's words for it, or `{ text, dir: 'auto' }` for a name
-   * someone wrote (an attribute's), which reads in its own direction.
-   */
-  label: TokenPillLabel;
-  required?: boolean;
-  /**
-   * How the placeholder is written as text, such as `{name}`. Pasted text
-   * that holds it arrives as the placeholder rather than as those characters.
-   */
-  text?: string;
-  /**
-   * Whether the toolbar offers a button for it. A placeholder offered only
-   * through the insert menu, or only inside a piece of text the field
-   * builds, is held and shown without one. Defaults to true.
-   */
-  inToolbar?: boolean;
-}>;
+const SectionDocument = TiptapNode.create({
+  name: 'doc',
+  topNode: true,
+  content: `(block | ${SECTION_GROUP})+`,
+});
 
-/** The node type a token is held as: `{ type: 'token', attrs: { id } }`. */
-const TOKEN_NODE = 'token';
-
-/** The ids of the tokens `doc` holds, one per line, for the toolbar to compare. */
-const placedTokenIds = (doc: ProseMirrorNode): string => {
-  const ids = new Set<string>();
-  // A version's text is held in its element's attributes, as JSON.
-  const collect = (content: unknown) => {
-    if (!Array.isArray(content)) return;
-    for (const node of content) {
-      if (!isRecord(node)) continue;
-      const attrs = isRecord(node.attrs) ? node.attrs : undefined;
-      if (node.type === TOKEN_NODE && typeof attrs?.id === 'string') {
-        ids.add(attrs.id);
-      }
-      collect(node.content);
-      collectVersions(attrs?.versions);
-    }
-  };
-  const collectVersions = (versions: unknown) => {
-    for (const version of versionsIn(versions)) collect(version.content);
-  };
-  doc.descendants((node) => {
-    const tokenId: unknown = node.attrs.id;
-    if (node.type.name === TOKEN_NODE && typeof tokenId === 'string') {
-      ids.add(tokenId);
-    }
-    if (node.type.name === VERSIONS_NODE) collectVersions(node.attrs.versions);
-  });
-  return [...ids].toSorted().join('\n');
-};
-
-/**
- * A token, held as one character of the line: the caret steps over it,
- * Backspace removes it whole, and it is copied and pasted between fields that
- * offer it. A pasted token a field does not offer arrives as its label, as
- * text: the field cannot hold it, and the words are what was meant.
- */
-type InterfaceLanguage = Readonly<{ lang: string; dir: 'ltr' | 'rtl' }>;
-
-const createTokenNode = (
-  tokens: readonly RichTextEditorToken[],
-  interfaceLanguage: InterfaceLanguage,
-) => {
-  const labels = new Map(tokens.map(({ id, label }) => [id, label]));
-  // A token the field does not offer shows the name the text records for it,
-  // as it was written.
-  const labelOf = (id: unknown): TokenPillLabel =>
-    typeof id === 'string' ? (labels.get(id) ?? { text: id, dir: 'auto' }) : '';
-
-  return TiptapNode.create({
-    name: TOKEN_NODE,
-    group: 'inline',
-    inline: true,
-    atom: true,
-    selectable: true,
-    draggable: true,
-
-    addAttributes() {
-      return {
-        id: {
-          default: null,
-          parseHTML: (element) => element.getAttribute('data-token'),
-          renderHTML: (attributes) => ({ 'data-token': attributes.id }),
-        },
-      };
-    },
-
-    parseHTML() {
-      return [
-        {
-          tag: 'span[data-token]',
-          getAttrs: (element) =>
-            labels.has(element.getAttribute('data-token') ?? '') ? null : false,
-        },
-      ];
-    },
-
-    // Drawn with the classes `TokenPill` draws a placeholder with in text
-    // that is only read, so the two look alike. Plain DOM, not a React node
-    // view, which draws a render late.
-    renderHTML({ node, HTMLAttributes }): DOMOutputSpec {
-      return [
-        'span',
-        mergeAttributes(HTMLAttributes, {
-          // A pointer, not the text cursor: the pill is one object.
-          class: tokenPillClasses('cursor-pointer'),
-          contenteditable: 'false',
-          // The interface's words in the interface's language, whatever
-          // language the text around it is in; a name in its own direction.
-          ...tokenPillLanguage(labelOf(node.attrs.id), interfaceLanguage),
-        }),
-        ...tokenPillContentSpec(labelOf(node.attrs.id)),
-      ];
-    },
-
-    renderText({ node }) {
-      return presentationalTextValue(labelOf(node.attrs.id));
-    },
-
-    addProseMirrorPlugins() {
-      const written = tokens.flatMap(({ id, text }) =>
-        text === undefined || text === '' ? [] : [{ id, text }],
-      );
-      if (written.length === 0) return [];
-      const { schema } = this.editor;
-      return [
-        new Plugin({
-          key: new PluginKey('tokenPaste'),
-          props: {
-            transformPasted: (slice: Slice) =>
-              new Slice(
-                withWrittenTokens(slice.content, written, schema),
-                slice.openStart,
-                slice.openEnd,
-              ),
-          },
-        }),
-      ];
-    },
-  });
-};
-
-/**
- * Pasted text with each placeholder written in it, such as `{name}`, turned
- * into the placeholder. Text keeps its marks on both sides of one.
- */
-const withWrittenTokens = (
-  fragment: Fragment,
-  written: readonly Readonly<{ id: string; text: string }>[],
-  schema: Schema,
-): Fragment => {
-  const tokenType = schema.nodes[TOKEN_NODE];
-  if (tokenType === undefined) return fragment;
-  const nodes: ProseMirrorNode[] = [];
-  fragment.forEach((node) => {
-    if (!node.isText) {
-      nodes.push(
-        node.isLeaf
-          ? node
-          : node.copy(withWrittenTokens(node.content, written, schema)),
-      );
-      return;
-    }
-    let rest = node.text ?? '';
-    while (rest !== '') {
-      let first: { at: number; id: string; text: string } | undefined;
-      for (const token of written) {
-        const at = rest.indexOf(token.text);
-        if (at !== -1 && (first === undefined || at < first.at)) {
-          first = { at, ...token };
-        }
-      }
-      if (first === undefined) {
-        nodes.push(schema.text(rest, node.marks));
-        break;
-      }
-      if (first.at > 0) {
-        nodes.push(schema.text(rest.slice(0, first.at), node.marks));
-      }
-      nodes.push(tokenType.create({ id: first.id }, null, node.marks));
-      rest = rest.slice(first.at + first.text.length);
-    }
-  });
-  return Fragment.fromArray(nodes);
-};
-
-/** The line being collected, and whether a break is owed before its next text. */
-type OneLineRun = {
-  collected: JSONContent[];
-  breakPending: boolean;
-};
-
-const SPACE = ' ';
-
-/**
- * Adds text to the line, joining it to the run before it when they carry the
- * same marks. That is what ProseMirror itself holds, so a flattened value
- * compares equal to the document the editor makes of it.
- */
-const pushRun = (
-  run: OneLineRun,
-  text: string,
-  marks: JSONContent['marks'],
-) => {
-  const carried = marks && marks.length > 0 ? marks : undefined;
-  const previous = run.collected.at(-1);
-
-  if (previous?.type === 'text' && isEqual(previous.marks, carried)) {
-    previous.text = `${previous.text ?? ''}${text}`;
-    return;
-  }
-
-  run.collected.push(
-    carried === undefined
-      ? { type: 'text', text }
-      : { type: 'text', marks: carried, text },
-  );
-};
-
-/**
- * Adds a text node to the line, spelling any break owed before it as one
- * space. The space carries no marks of its own: a bold space would serialise
- * as part of the bold run, and markdown will not open emphasis on a space.
- */
-const addText = (
-  run: OneLineRun,
-  text: string,
-  marks: JSONContent['marks'],
-) => {
-  if (run.breakPending && run.collected.length > 0) {
-    pushRun(run, SPACE, undefined);
-  }
-
-  run.breakPending = false;
-  pushRun(run, text, marks);
-};
-
-/**
- * Adds a token to the line, after the space any break before it is owed. A
- * token says something, as text does, so it is never a break itself.
- */
-/** Adds an inline atom: a token, or a set of versions, kept whole. */
-const addAtom = (run: OneLineRun, atom: JSONContent) => {
-  if (run.breakPending && run.collected.length > 0) {
-    pushRun(run, SPACE, undefined);
-  }
-
-  run.breakPending = false;
-  run.collected.push(atom);
-};
-
-/**
- * Adds a text node, treating the line breaks INSIDE it as breaks like any
- * other: newlines however a platform spells them, and Unicode's line and
- * paragraph separators, which the schema refuses in one-line text just the
- * same (`linesOf`, the one definition of a line break).
- *
- * A line break can live inside the text itself, where no schema was ever going
- * to refuse it: markdown's own soft break parses to one text node with the
- * newline still in it, and the editor renders with `white-space: pre-wrap`, so
- * the field showed two lines while reporting `aria-multiline="false"` — and
- * saved the break back into the label a participant reads.
- */
-const addTextLines = (
-  run: OneLineRun,
-  text: string,
-  marks: JSONContent['marks'],
-) => {
-  for (const [index, line] of linesOf(text).entries()) {
-    if (index > 0) {
-      run.breakPending = true;
-    }
-
-    if (line !== '') {
-      addText(run, line, marks);
-    }
-  }
-};
-
-/**
- * Every line of a document, run together as the inline content of one.
- *
- * This works on the JSON rather than on a parsed document, because on the way
- * IN there is nothing parsed yet — and for a single-line field there cannot
- * be. Its schema has no heading, list or rule in it, `Node.fromJSON` throws on
- * a node type it does not know, and TipTap answers that by handing back an
- * EMPTY document. So a stored heading did not arrive flattened; it arrived as
- * nothing at all, and the next edit saved that emptiness over the researcher's
- * words. Reading the value first is the very thing that fails, so the shape is
- * changed before anything reads it.
- *
- * Text keeps its marks, so a formatted phrase keeps its bold and italic runs:
- * the line loses its line breaks, not its formatting.
- *
- * Every other node is a BREAK in the line — a block boundary, a hard break, an
- * atom this field has no room for, a newline inside the text itself — and
- * however many of them fall together
- * they spell ONE space, and only between text that says something on both
- * sides. Spelling each break separately put one in twice wherever blocks nest
- * (a pasted list arrived as "One  Two"), put one beside an empty paragraph
- * that has nothing on the other side of it, and left the saved line ending in
- * one. Architect's markdown adapter reduces its own blocks by this same rule.
- */
-const collectOneLine = (
-  content: JSONContent[] | null | undefined,
-  run: OneLineRun,
-  schema: Schema,
-) => {
-  for (const node of content ?? []) {
-    if (node.type === 'text') {
-      if (node.text) {
-        addTextLines(run, node.text, marksInSchema(node.marks, schema));
-      }
-      continue;
-    }
-
-    if (node.type === TOKEN_NODE && Object.hasOwn(schema.nodes, TOKEN_NODE)) {
-      const marks = marksInSchema(node.marks, schema);
-      addAtom(run, {
-        type: TOKEN_NODE,
-        attrs: { id: node.attrs?.id },
-        ...(marks !== undefined && marks.length > 0 && { marks }),
-      });
-      continue;
-    }
-
-    // Its versions live in its attributes, not its content, so it is kept
-    // whole rather than read through.
-    if (
-      node.type === VERSIONS_NODE &&
-      Object.hasOwn(schema.nodes, VERSIONS_NODE)
-    ) {
-      addAtom(run, documentInSchema(node, schema));
-      continue;
-    }
-
-    // Owed on both sides of whatever this node holds: the text after a block
-    // is on a new line, and so is the text after the block ends.
-    run.breakPending = true;
-    collectOneLine(node.content, run, schema);
-    run.breakPending = true;
-  }
-};
-
-/** The inline content a document's lines make when run together as one. */
-const oneLineContentOf = (
-  content: JSONContent[] | null | undefined,
-  schema: Schema,
-): JSONContent[] => {
-  const run: OneLineRun = { collected: [], breakPending: false };
-  collectOneLine(content, run, schema);
-  return run.collected;
-};
-
-/**
- * The one-paragraph document a value makes.
- *
- * An empty paragraph carries no `content` at all, which is how ProseMirror
- * writes one: the flattened value has to be comparable to the document the
- * editor holds, key for key.
- */
-const oneLineDocumentOf = (value: JSONContent, schema: Schema): JSONContent => {
-  const content = oneLineContentOf(value.content, schema);
-
-  return {
-    type: 'doc',
-    content: [
-      content.length > 0
-        ? { type: 'paragraph', content }
-        : { type: 'paragraph' },
-    ],
-  };
-};
-
-/**
- * The flattened value as the editor will hold it.
- *
- * Only the comparison in the sync effect needs this: reading the flattened
- * document through the schema fills in the mark attributes a stored value can
- * leave out, so a host echoing its own value back settles instead of having
- * the document replaced on every pass. The document is a paragraph of text by
- * then, and the marks are the ones this schema has, so the read cannot fail
- * on a type it does not know. `createNodeFromContent` is the reader TipTap's
- * own `content` option uses, so both ways in agree.
- */
-const asOneLine = (value: JSONContent, schema: Schema): JSONContent => {
-  const flattened = oneLineDocumentOf(value, schema);
-  const parsed = createNodeFromContent(flattened, schema, { slice: false });
-
-  // A fragment only comes back from that reader's own empty-content fallback.
-  if (isProseMirrorFragment(parsed)) return flattened;
-
-  // ProseMirror types `toJSON()` as `any`; a node's JSON is the JSONContent
-  // shape by construction.
-  const json: JSONContent = parsed.toJSON();
-  return json;
-};
-
-export type { RichTextInsertMenu, RichTextInsertMenuItem };
+export type { RichTextInlineValues, RichTextFieldBlocks, RichTextLogicBlocks };
+export type {
+  InlineValueLeaving,
+  InlineValueMenuRequest,
+  InlineValuePart,
+  InlineValueSlot,
+  InlineValueSlotEntry,
+  RichTextInlineValueContent,
+  RichTextInlineValueHandle,
+  RichTextInlineValueSlots,
+} from './richText/inlineValueNode';
+export { INLINE_VALUE_NODE };
+export type {
+  RichTextFieldBlockAttributes,
+  RichTextFieldBlockContent,
+  RichTextFieldBlockInsertEvent,
+  RichTextFieldBlockText,
+  RichTextFieldBlockViewProps,
+} from './richText/fieldBlockNode';
+export {
+  FIELD_BLOCK_NODE,
+  FIELD_HINT_NODE,
+  FIELD_LABEL_NODE,
+} from './richText/fieldBlockNode';
+export type {
+  RichTextLogicBlockContent,
+  RichTextLogicBlockFieldScope,
+  RichTextLogicBlockViewProps,
+  RichTextLogicBranch,
+  RichTextLogicBranchContent,
+  RichTextLogicBranchLabelProps,
+} from './richText/logicBlockNode';
+export { LOGIC_BLOCK_NODE, LOGIC_BRANCH_NODE } from './richText/logicBlockNode';
+export type {
+  RichTextCommands,
+  RichTextInsertState,
+  RichTextInsertTools,
+  RichTextInsertTrigger,
+} from './richText/insertTools';
+export { ToolbarButton } from './richText/EditorToolbar';
+export type { ToolbarLook } from './richText/EditorToolbar';
+export { insertFieldKeyShortcut } from './richText/sectionBlocks';
 export type {
   RichTextAssetBlockAttributes,
   RichTextAssetBlockContent,
@@ -619,12 +333,23 @@ export type {
   RichTextAssetBlockViewProps,
 };
 export {
-  ASSET_BLOCK_OUTLINE_OFFSET,
-  ASSET_BLOCK_OUTLINE_WIDTH,
-  assetBlockControlsAt,
   assetBlockControlsProps,
-  assetBlockFrameVariants,
+  assetBlockFileProps,
+  AssetBlockResizeHandle,
+  firstSettingsControlIn,
 } from './richText/assetBlockNode';
+export {
+  BLOCK_FRAME_OFFSET,
+  BLOCK_FRAME_WIDTH,
+  blockActionProps,
+  blockActionsProps,
+  blockBoxProps,
+  BlockTab,
+} from './richText/blockFrames';
+export {
+  BlockDeleteButton,
+  BlockSettingsButton,
+} from './richText/blockButtons';
 
 // The toolbar's buttons for putting in a file, one for each kind of file.
 const ASSET_BLOCK_BUTTONS = [
@@ -634,34 +359,47 @@ const ASSET_BLOCK_BUTTONS = [
 ] as const;
 export type {
   RichTextVersion,
-  RichTextVersionsAction,
-  RichTextVersionsActionEvent,
+  RichTextVersionFieldProps,
+  RichTextVersionPlace,
+  RichTextVersionsActivate,
   RichTextVersionsAttributes,
+  RichTextVersionsChange,
+  RichTextVersionsHandle,
+  RichTextVersionsOptions,
 } from './richText/versionsNode';
-export { versionsPreview } from './richText/versionsNode';
-export { hasVersionRowBeside, VERSIONS_NODE };
+export type {
+  RichTextInlineValueInsert,
+  RichTextVersionsInsert,
+} from './richText/insertTools';
+export { RichTextVersionField } from './richText/versionsNode';
+export { VERSIONS_NODE };
+export {
+  InlineLogicPillMark,
+  inlineLogicPillLookClasses,
+  InlineLogicPillSeparator,
+  LogicIcon,
+} from './richText/versionsPill';
 
 const swallowKeystroke = () => true;
 
-// `Array.isArray` does not narrow a `readonly` array out of a union.
-const isContentList = (
-  content: JSONContent | readonly JSONContent[],
-): content is readonly JSONContent[] => Array.isArray(content);
+/** The element a node at `position` is drawn as, for anchoring to. */
+const elementAt = (into: Editor, position: number | null) => {
+  if (position === null) return null;
+  const element = into.view.nodeDOM(position);
+  return element instanceof HTMLElement ? element : null;
+};
 
 /**
- * The two ways a second line reaches a document the schema alone cannot
- * refuse.
+ * Enter in a one-line document is swallowed rather than left to fail:
+ * `splitBlock` cannot make a second paragraph in `SingleLineDocument`, but
+ * ProseMirror then falls through to inserting a hard break instead, which
+ * puts the line break back inside the one paragraph. A keystroke that does
+ * nothing at all is what "one line" means.
  *
- * Enter is swallowed rather than left to fail: `splitBlock` cannot make a
- * second paragraph in `SingleLineDocument`, but ProseMirror then falls through
- * to inserting a hard break instead, which puts the line break back inside the
- * one paragraph. A keystroke that does nothing at all is what "one line"
- * means.
- *
- * Pasted content is flattened rather than clipped. ProseMirror fits what it
- * can of a slice the schema will not hold, which silently drops everything
- * after the first block; a researcher pasting two lines of a question meant
- * both, so the lines are joined with spaces.
+ * Pasted and dropped content is flattened rather than clipped, as it is
+ * wherever a line can hold nothing beside it (see `ContentAtCaret`): a
+ * researcher pasting two lines of a question meant both, so the lines are
+ * joined with spaces.
  */
 const SingleLineInput = Extension.create({
   name: 'singleLineInput',
@@ -673,39 +411,38 @@ const SingleLineInput = Extension.create({
       'Mod-Enter': swallowKeystroke,
     };
   },
-
-  addProseMirrorPlugins() {
-    const { schema } = this.editor;
-
-    return [
-      new Plugin({
-        key: new PluginKey('singleLineInput'),
-        props: {
-          // The last step of every paste, whichever flavour the clipboard
-          // offered: plain text is parsed into paragraphs first, so
-          // transforming the text as well would only do this twice.
-          //
-          // Through the same flattening a value goes through, so however a
-          // line reaches this field a break is spelled the same way. The
-          // round trip is safe in this direction: a pasted slice was parsed
-          // with this schema, so everything in it can be read back.
-          transformPasted: (slice: Slice) => {
-            // ProseMirror types `toJSON()` as `any`; a fragment's JSON is a
-            // list of JSONContent nodes, or null when it is empty.
-            const pasted: JSONContent[] | null = slice.content.toJSON();
-            const nodes = oneLineContentOf(pasted, schema).map((node) =>
-              schema.nodeFromJSON(node),
-            );
-
-            return nodes.length === 0
-              ? Slice.empty
-              : new Slice(Fragment.fromArray(nodes), 0, 0);
-          },
-        },
-      }),
-    ];
-  },
 });
+
+// Markdown's `- ` and `1. ` make a list where the list buttons can: a
+// heading becomes a paragraph to be wrapped, as `toggleListWhereItFits`
+// makes it. The rule then wraps the line where it stands, or does nothing.
+const listInputRules = (rules: readonly InputRule[]): InputRule[] =>
+  rules.map(
+    (rule) =>
+      new InputRule({
+        find: rule.find,
+        handler: (props) => {
+          const { state, range } = props;
+          const $start = state.doc.resolve(range.from);
+          const paragraph = state.schema.nodes.paragraph;
+          if (
+            paragraph !== undefined &&
+            $start.parent.type.name === 'heading' &&
+            $start
+              .node(-1)
+              .canReplaceWith(
+                $start.index(-1),
+                $start.indexAfter(-1),
+                paragraph,
+              )
+          ) {
+            state.tr.setNodeMarkup($start.before(), paragraph);
+          }
+          return rule.handler(props);
+        },
+        undoable: rule.undoable,
+      }),
+  );
 
 type ExtensionOptions = {
   headingLevels: HeadingLevel[];
@@ -718,22 +455,37 @@ type ExtensionOptions = {
    * looks, and states its place below the enclosing heading as `aria-level`.
    */
   enclosingHeadingDepth: number;
+  /**
+   * Whether the text can be bold, and italic: the schema has the mark, so its
+   * keyboard shortcut and typing shortcut work, only where the toolbar
+   * offers its button (`ToolbarOptions.bold`, `ToolbarOptions.italic`).
+   */
+  enableBold: boolean;
+  enableItalic: boolean;
   enableBulletList: boolean;
   enableOrderedList: boolean;
   enableLinks: boolean;
   enableThematicBreak: boolean;
   singleLine: boolean;
-  placeholder?: string;
-  tokens: readonly RichTextEditorToken[];
+  /**
+   * The placeholder of `editor`, read each time it is drawn, so that new
+   * words for it need no new editor. Absent when the field has none.
+   */
+  placeholder?: (editor: Editor) => string;
+  /** Where the field's inline values come from, when it holds any. */
+  inlineValues?: InlineValuesSource;
+  /** Where the field's form fields come from, when it holds any. */
+  fieldBlocks?: FieldBlocksSource;
+  /** Whether those fields' blocks contain their text (`RichTextFieldBlocks.text`). */
+  fieldBlockText?: RichTextFieldBlockText;
+  /** Where the field's logic blocks come from, when it holds any. */
+  logicBlocks?: LogicBlocksSource;
   /** Whether the text can hold files as blocks (see `AssetBlockNode`). */
   assetBlocks?: boolean;
-  /**
-   * The interface's language: a placeholder's pill names it in the
-   * interface's words, inside text that may be in another language.
-   */
-  interfaceLanguage: InterfaceLanguage;
+  /** The interface's language, which a placeholder is written in. */
+  interfaceLang: string;
   versions: boolean;
-  /** Typing this character opens the insert menu. */
+  /** Typing this character asks the insert tools for a value. */
   trigger?: string;
   /** Told when the trigger is typed, and where it now sits. */
   onTrigger: (editor: Editor, position: number) => void;
@@ -803,26 +555,26 @@ const createSharedHistoryKeys = (history: SharedHistory) =>
   });
 
 /**
- * Opens the insert menu when its trigger character is typed. The character
- * is typed as usual, so dismissing the menu keeps it; choosing an item
- * replaces it.
+ * Tells the insert tools when their trigger character is typed. The
+ * character is typed as usual, so dismissing the tools keeps it; inserting
+ * something replaces it.
  */
 const createInsertTrigger = (
   trigger: string,
   onTrigger: (editor: Editor, position: number) => void,
 ) =>
   Extension.create({
-    name: 'insertMenuTrigger',
+    name: 'insertTrigger',
     addProseMirrorPlugins() {
       const { editor } = this;
       return [
         new Plugin({
-          key: new PluginKey('insertMenuTrigger'),
+          key: new PluginKey('insertTrigger'),
           props: {
             handleTextInput: (_view, from, _to, text) => {
               if (text !== trigger) return false;
-              // After the character is in: the menu replaces it if an item
-              // is chosen.
+              // After the character is in: what is inserted next replaces
+              // it.
               queueMicrotask(() => onTrigger(editor, from));
               return false;
             },
@@ -875,7 +627,6 @@ const createEmojiSuggestions = (hooks: EmojiSuggestionHooks) =>
       let dismissedAt: number | undefined;
       const report = (found: TypedEmoji | null) => {
         open = found !== null;
-        setEmojiSuggestionsShowing(editor.view, open);
         hooks.onTyped(editor, found);
       };
       return [
@@ -921,6 +672,18 @@ const createEmojiSuggestions = (hooks: EmojiSuggestionHooks) =>
     },
   });
 
+/**
+ * The placeholder that `editor`'s field gives it now (`data-placeholder`
+ * among its attributes), which the editor's options take on as the field
+ * draws again, or nothing.
+ */
+const placeholderOf = (editor: Editor): string => {
+  const { attributes } = editor.options.editorProps;
+  const text =
+    typeof attributes === 'object' ? attributes['data-placeholder'] : undefined;
+  return text ?? '';
+};
+
 // Factory function to create custom extensions with typography classes
 const PLACEHOLDER_LANGUAGE = new PluginKey('placeholderLanguage');
 
@@ -933,10 +696,14 @@ const PLACEHOLDER_LANGUAGE = new PluginKey('placeholderLanguage');
  * typed is in the region's. Its direction is its own (`unicode-bidi:
  * plaintext` on the placeholder), so the caret stays where the text starts.
  */
-const createPlaceholderLanguage = (lang: string) =>
+const createPlaceholderLanguage = (
+  lang: string,
+  placeholder: (editor: Editor) => string,
+) =>
   Extension.create({
     name: 'placeholderLanguage',
     addProseMirrorPlugins() {
+      const { editor } = this;
       return [
         new Plugin({
           key: PLACEHOLDER_LANGUAGE,
@@ -947,7 +714,8 @@ const createPlaceholderLanguage = (lang: string) =>
                 doc.childCount !== 1 ||
                 only === null ||
                 only.type.name !== 'paragraph' ||
-                only.content.size !== 0
+                only.content.size !== 0 ||
+                placeholder(editor) === ''
               ) {
                 return DecorationSet.empty;
               }
@@ -961,18 +729,163 @@ const createPlaceholderLanguage = (lang: string) =>
     },
   });
 
+/**
+ * A key acts on the selection the page shows, even when the page selected
+ * the text a moment before the key was pressed.
+ *
+ * ProseMirror hears of a selection that the page made (rather than one it
+ * made itself) from the browser's `selectionchange` event, which the browser
+ * queues as an ordinary task. Chrome can handle a key that arrives while it
+ * draws a frame before that task runs, and ProseMirror then applies the key
+ * to the selection it had before. A test driver, a screen reader or a script
+ * that selects the whole text and presses Delete deleted nothing: the key
+ * acted on the caret. Before ProseMirror handles a key, this sends the
+ * document a `selectionchange` event of its own, so ProseMirror reads the
+ * page's selection now, by its own rules: it takes the selection only if the
+ * page's selection has changed since ProseMirror last read or set it. When
+ * the browser's queued event runs, ProseMirror finds nothing new. Other
+ * listeners on the page hear the event too; the ones in use here (other
+ * editors and React's `onSelect`) compare the selection with the one they
+ * last saw, so they act only on a real change, and only earlier. Keys of a
+ * composition are left alone, as ProseMirror leaves them.
+ *
+ * ProseMirror offers no public way to read a pending selection change
+ * (`domObserver` is internal), so this uses the event that ProseMirror
+ * already listens for. The story `DeleteStraightAfterSelectingEverything`
+ * fails if ProseMirror stops reading the selection on that event.
+ */
+const ReadSelectionBeforeKeys = Extension.create({
+  name: 'readSelectionBeforeKeys',
+  // Before every other handler of a key, so that none of them reads the old
+  // selection.
+  priority: 10_000,
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey('readSelectionBeforeKeys'),
+        props: {
+          handleDOMEvents: {
+            keydown: (view, event) => {
+              if (
+                view.composing ||
+                event.isComposing ||
+                event.keyCode === 229
+              ) {
+                return false;
+              }
+              view.dom.ownerDocument.dispatchEvent(
+                new Event('selectionchange'),
+              );
+              // ProseMirror goes on to handle the key itself.
+              return false;
+            },
+          },
+        },
+      }),
+    ];
+  },
+});
+
+/**
+ * The keyboard's Undo and Redo change the text only while the keyboard is in
+ * it.
+ *
+ * Chrome keeps one Undo history for the whole page. Undo pressed in a
+ * control that has nothing of its own to undo (the search box of a list over
+ * the text, a button in a block's settings) is sent to the element that was
+ * edited last, as a `beforeinput` event whose `inputType` is
+ * `historyUndo` or `historyRedo`, and the editor's history then takes a step
+ * behind the list or settings. That step can take out the very element they
+ * act on, and they stay open for an element that is no longer there. Such an
+ * event is refused here, before the history's own handler reads it, so that
+ * the keyboard's Undo and Redo act on the text only from the text. The
+ * toolbar's buttons act on it from anywhere. A list or
+ * settings that is to answer the keys itself does so before the event
+ * reaches the editor (see the attribute list of a new field).
+ */
+const HistoryKeysFromTheText = Extension.create({
+  name: 'historyKeysFromTheText',
+  // Before the history's handler of the same event.
+  priority: 10_000,
+
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey('historyKeysFromTheText'),
+        props: {
+          handleDOMEvents: {
+            beforeinput: (view, event) => {
+              if (
+                event.inputType !== 'historyUndo' &&
+                event.inputType !== 'historyRedo'
+              ) {
+                return false;
+              }
+              const active = view.dom.ownerDocument.activeElement;
+              if (active !== null && view.dom.contains(active)) return false;
+              event.preventDefault();
+              return true;
+            },
+          },
+        },
+      }),
+    ];
+  },
+});
+
+/**
+ * The command that puts a rule in at the caret, where a block can stand
+ * there (see `placeBlocks`), with the caret on the line after it: the
+ * toolbar's button and `setHorizontalRule` alike. `placed` is told where the
+ * rule went, which the toolbar scrolls to the middle of the page.
+ */
+const ruleInsertion = (placed?: (position: number) => void): Command =>
+  insertBlockCommand(
+    (schema) => schema.nodes[HorizontalRule.name]?.create() ?? null,
+    'after',
+    placed === undefined ? undefined : (_tr, position) => placed(position),
+  );
+
+/**
+ * Where the list that a list button has just made, from the lines that were
+ * selected, starts: the list itself, where each of its items is one of
+ * those lines, or else (where they joined a list next to them) the first
+ * item they made.
+ */
+const madeListAt = (editor: Editor): number | undefined => {
+  const { selection } = editor.state;
+  const list = findParentNode((node) =>
+    isList(node.type.name, editor.extensionManager.extensions),
+  )(selection);
+  if (list === undefined) return undefined;
+  const { $from, $to } = selection;
+  if ($from.depth <= list.depth) return list.pos;
+  const whole =
+    $to.depth > list.depth &&
+    $to.start(list.depth) === list.start &&
+    $from.index(list.depth) === 0 &&
+    $to.index(list.depth) === list.node.childCount - 1;
+  return whole ? list.pos : $from.before(list.depth + 1);
+};
+
 function createCustomExtensions({
   headingLevels,
   enclosingHeadingDepth,
+  enableBold,
+  enableItalic,
   enableBulletList,
   enableOrderedList,
   enableLinks,
   enableThematicBreak,
   singleLine,
   placeholder,
-  tokens,
+  inlineValues,
+  fieldBlocks,
+  fieldBlockText = 'editable',
+  logicBlocks,
   assetBlocks = false,
-  interfaceLanguage,
+  interfaceLang,
   versions,
   trigger,
   onTrigger,
@@ -980,13 +893,58 @@ function createCustomExtensions({
   history,
   placeholderWhenReadOnly = false,
 }: ExtensionOptions): AnyExtension[] {
+  // A section needs other blocks to sit among, which one line does not have.
+  const holdsSections =
+    !singleLine && (fieldBlocks !== undefined || logicBlocks !== undefined);
   const CustomParagraph = Paragraph.extend({
+    addCommands() {
+      return {
+        ...this.parent?.(),
+        setParagraph: () => setLines(this.name),
+      };
+    },
     renderHTML({ HTMLAttributes }): DOMOutputSpec {
       return ['p', { ...HTMLAttributes, class: paragraphClasses }, 0];
     },
   });
 
+  // A command that changes the line into a heading or a list changes it
+  // where it stands, lifting it out of a list or making a heading a
+  // paragraph where that is needed, and never out of anything else (see
+  // `setLines` and `toggleListWhereItFits`), whether its toolbar button, its
+  // keys or its Markdown typing rule asks for it.
   const CustomHeading = Heading.extend({
+    addCommands() {
+      const { levels } = this.options;
+      return {
+        ...this.parent?.(),
+        setHeading: (attributes) => (props) =>
+          levels.includes(attributes.level) &&
+          setLines(this.name, attributes)(props),
+        toggleHeading: (attributes) => (props) =>
+          levels.includes(attributes.level) &&
+          toggleLinesHeading(attributes)(props),
+      };
+    },
+    // `# ` to `#### ` make the line a heading through `setHeading`, as the
+    // Text style menu does.
+    addInputRules() {
+      const { levels } = this.options;
+      return (this.parent?.() ?? []).flatMap((rule, index) => {
+        const level = levels[index];
+        if (level === undefined) return [];
+        return [
+          new InputRule({
+            find: rule.find,
+            handler: ({ state, range, commands }) => {
+              state.tr.delete(range.from, range.to);
+              return commands.setHeading({ level }) ? undefined : null;
+            },
+            undoable: rule.undoable,
+          }),
+        ];
+      });
+    },
     renderHTML({ node, HTMLAttributes }): DOMOutputSpec {
       const level = typeof node.attrs.level === 'number' ? node.attrs.level : 1;
       const classMap: Record<number, string> = {
@@ -1009,21 +967,55 @@ function createCustomExtensions({
     },
   });
 
+  // Spaced as the interview spaces a list (`listVariants`), with the room
+  // for the markers inside the list, so that its frame takes them in.
   const CustomBulletList = BulletList.extend({
+    addInputRules() {
+      return listInputRules(this.parent?.() ?? []);
+    },
+    addCommands() {
+      const { toggleBulletList, ...rest } = this.parent?.() ?? {};
+      return {
+        ...rest,
+        ...(toggleBulletList && {
+          toggleBulletList: () =>
+            toggleListWhereItFits(toggleBulletList(), this.name),
+        }),
+      };
+    },
     renderHTML({ HTMLAttributes }): DOMOutputSpec {
       return [
         'ul',
-        { ...HTMLAttributes, class: 'ms-8 list-disc [&>li]:not-last:mb-2' },
+        {
+          ...HTMLAttributes,
+          class: listVariants({ kind: 'bullet', indent: 'padding' }),
+        },
         0,
       ];
     },
   });
 
   const CustomOrderedList = OrderedList.extend({
+    addInputRules() {
+      return listInputRules(this.parent?.() ?? []);
+    },
+    addCommands() {
+      const { toggleOrderedList, ...rest } = this.parent?.() ?? {};
+      return {
+        ...rest,
+        ...(toggleOrderedList && {
+          toggleOrderedList: () =>
+            toggleListWhereItFits(toggleOrderedList(), this.name),
+        }),
+      };
+    },
     renderHTML({ HTMLAttributes }): DOMOutputSpec {
       return [
         'ol',
-        { ...HTMLAttributes, class: 'ms-8 list-decimal [&>li]:not-last:mb-2' },
+        {
+          ...HTMLAttributes,
+          class: listVariants({ kind: 'ordered', indent: 'padding' }),
+        },
         0,
       ];
     },
@@ -1032,6 +1024,13 @@ function createCustomExtensions({
   const extensions: AnyExtension[] = [
     StarterKit.configure({
       blockquote: false,
+      // Drawn as an empty line with a text caret instead (see `GapCaret`).
+      gapcursor: false,
+      // A mark the toolbar does not offer is not in the schema at all, so no
+      // keyboard shortcut (Mod-B, Mod-I) or typing shortcut (`**`, `*`) can
+      // make one, and a value or a paste that holds one loses it.
+      ...(!enableBold && { bold: false as const }),
+      ...(!enableItalic && { italic: false as const }),
       // Replaced below, so the schema's top node holds one paragraph rather
       // than any run of blocks.
       ...(singleLine ? { document: false as const } : {}),
@@ -1041,9 +1040,8 @@ function createCustomExtensions({
       orderedList: false,
       code: false,
       codeBlock: false,
-      horizontalRule: enableThematicBreak
-        ? { HTMLAttributes: { class: 'my-4 border-current/30' } }
-        : false,
+      // Added below, as a rule only where blocks can be.
+      horizontalRule: false,
       link: enableLinks
         ? {
             openOnClick: false,
@@ -1068,9 +1066,38 @@ function createCustomExtensions({
       // brings one with it.
       trailingNode: false,
       ...(history !== undefined && { undoRedo: false as const }),
+      // Replaced below by one whose blocks can include sections.
+      ...(holdsSections && { document: false as const }),
     }),
     CustomParagraph,
+    ReadSelectionBeforeKeys,
+    HistoryKeysFromTheText,
+    GapCaret,
+    MarksOnLine,
+    ContentAtCaret,
   ];
+
+  // Blocks have frames and handles (see `BlockFrameLayer`) in a document
+  // that holds sections or files: the text of a form or a page.
+  if (holdsSections || (assetBlocks && !singleLine)) {
+    extensions.push(DocumentBlocks);
+  }
+
+  if (holdsSections) {
+    extensions.push(SectionDocument);
+    if (fieldBlocks !== undefined) {
+      extensions.push(
+        ...createFieldBlockNodes(fieldBlocks, {
+          inlineValues: inlineValues !== undefined,
+          versions,
+          text: fieldBlockText,
+        }),
+      );
+    }
+    if (logicBlocks !== undefined) {
+      extensions.push(...createLogicBlockNodes(logicBlocks));
+    }
+  }
 
   if (history !== undefined) {
     extensions.push(createSharedHistoryKeys(history));
@@ -1080,8 +1107,8 @@ function createCustomExtensions({
     extensions.push(SingleLineDocument, SingleLineInput);
   }
 
-  if (tokens.length > 0) {
-    extensions.push(createTokenNode(tokens, interfaceLanguage));
+  if (inlineValues !== undefined) {
+    extensions.push(createInlineValueNode(inlineValues));
   }
 
   if (versions) {
@@ -1117,13 +1144,51 @@ function createCustomExtensions({
     extensions.push(CustomOrderedList);
   }
 
-  if (placeholder) {
+  // Drawn by the theme's own rule for `hr`, as the interview draws it. A
+  // rule goes in at the caret, where a block can stand there (see
+  // `placeBlocks`), from its toolbar button and from typing `---` alike:
+  // not in a field's question or hint, and never splitting a field.
+  if (enableThematicBreak) {
+    extensions.push(
+      HorizontalRule.extend({
+        addCommands() {
+          return {
+            ...this.parent?.(),
+            setHorizontalRule: () => ruleInsertion(),
+          };
+        },
+        // The line holding only `---` becomes the rule, where the rule can
+        // stand in its place.
+        addInputRules() {
+          const { type } = this;
+          return (this.parent?.() ?? []).map(
+            (rule) =>
+              new InputRule({
+                find: rule.find,
+                handler: ({ state, range }) => {
+                  state.tr.delete(range.from, range.to);
+                  const placed = placeBlocks(
+                    state.tr,
+                    Fragment.from(type.create()),
+                    'after',
+                  );
+                  return placed === null ? null : undefined;
+                },
+                undoable: rule.undoable,
+              }),
+          );
+        },
+      }),
+    );
+  }
+
+  if (placeholder !== undefined) {
     extensions.push(
       Placeholder.configure({
-        placeholder,
+        placeholder: ({ editor }) => placeholder(editor),
         showOnlyWhenEditable: !placeholderWhenReadOnly,
       }),
-      createPlaceholderLanguage(interfaceLanguage.lang),
+      createPlaceholderLanguage(interfaceLang, placeholder),
     );
   }
 
@@ -1148,46 +1213,329 @@ const editorContainerVariants = cva({
   ],
 });
 
-const toolbarTokenButtonStyles = buttonVariants({
-  size: 'sm',
-  color: 'default',
-  variant: 'text',
-  textStyle: 'default',
-  className: 'h-10 gap-1 px-3 text-sm [&>.lucide]:size-4',
-});
+/** What is read of a text to find where something can go in it. */
+type TextState = Pick<EditorState, 'schema' | 'doc' | 'selection'>;
 
 /**
- * Selects the versions element an insertion just placed, if it placed one, so
- * it opens at once for its versions to be written. `from` is where the
- * insertion began, and `replaced` how much of the line it replaced.
+ * Where the first line of the text starts: the first line of its own, outside
+ * its sections (a form's fields, logic blocks), that a set of versions can go
+ * in. Undefined where it has none.
  */
-const selectInsertedVersions = (
-  editor: Editor,
-  from: number,
-  sizeBefore: number,
-  replaced: number,
-) => {
-  if (editor.isDestroyed) return;
-  const { doc } = editor.state;
-  const to = Math.min(
-    from + doc.content.size - sizeBefore + replaced,
-    doc.content.size,
-  );
+const firstVersionsLineOf = (state: TextState): number | undefined => {
+  const type = state.schema.nodes[VERSIONS_NODE];
+  if (type === undefined) return undefined;
   let found: number | undefined;
-  doc.nodesBetween(from, to, (node, position) => {
-    if (found !== undefined) return false;
-    if (node.type.name !== VERSIONS_NODE) return true;
-    found = position;
+  state.doc.descendants((node, position) => {
+    if (found !== undefined || node.type.isInGroup(SECTION_GROUP)) {
+      return false;
+    }
+    if (!node.isTextblock) return true;
+    if (node.canReplaceWith(0, 0, type)) found = position + 1;
     return false;
   });
-  if (found !== undefined) editor.chain().focus().setNodeSelection(found).run();
+  return found;
+};
+
+/**
+ * What a set of versions replaces (`RichTextCommands.insertVersions`): what is
+ * selected on its first line, since a version is one line, or, with `wrap`
+ * and nothing selected, the caret's whole line. With everything selected
+ * (Mod-a) that first line is the first line of the text, whole. Null where a
+ * set of versions cannot go in a line: a block is selected (the set goes on
+ * a new line below it instead; see `versionsInsertion`), or the line cannot
+ * hold one. Whether it is null does not depend on `wrap`.
+ */
+const versionsInsertRange = (
+  state: TextState,
+  wrap: boolean,
+): { from: number; to: number } | null => {
+  const type = state.schema.nodes[VERSIONS_NODE];
+  if (type === undefined) return null;
+  const { selection, doc } = state;
+  if (selection instanceof AllSelection) {
+    const start = firstVersionsLineOf(state);
+    return start === undefined
+      ? null
+      : { from: start, to: doc.resolve(start).end() };
+  }
+  const { $from, $to } = selection;
+  const line = $from.parent;
+  if (
+    !line.inlineContent ||
+    !line.canReplaceWith($from.index(), $from.index(), type)
+  ) {
+    return null;
+  }
+  if (wrap && selection.empty) return { from: $from.start(), to: $from.end() };
+  return {
+    from: selection.from,
+    to: $from.sameParent($to) ? selection.to : $from.end(),
+  };
+};
+
+/**
+ * Puts a set of versions in at the caret, in place of what is selected on
+ * its first line, or wraps that (or, with nothing selected, the caret's
+ * line) into the first version (`RichTextCommands.insertVersions`; see
+ * `versionsInsertRange`), and selects it. At a gap, on the line that typing
+ * there makes (see `lineAtGap`). Its settings open as soon as it is drawn.
+ * Refused where none can go.
+ */
+const versionsInsertion =
+  (insert: RichTextVersionsInsert): Command =>
+  ({ tr, dispatch }) =>
+    onScratch(tr, dispatch !== undefined, (scratch) => {
+      const { schema } = scratch.doc.type;
+      const type = schema.nodes[VERSIONS_NODE];
+      if (type === undefined || insert.versions.length === 0) return false;
+      const make = (wrappedLine: JSONContent[] | null) =>
+        type.create({
+          label: insert.label ?? '',
+          summary: insert.summary ?? null,
+          meta: insert.meta ?? null,
+          versions: insert.versions.map((version, index) => ({
+            key: version.key,
+            label: version.label,
+            content:
+              index === 0 && wrappedLine !== null
+                ? wrappedLine
+                : [...(version.content ?? [])],
+          })),
+        });
+      // Over a selected block, on a new line below it, as all inline
+      // content goes (see `placeInline`): there is no line to wrap.
+      if (selectedBlockAt(scratch.selection) !== null) {
+        const node = make(null);
+        if (!placeInline(scratch, Fragment.from(node))) return false;
+        if (dispatch !== undefined) activateOnceDrawn(node);
+        return true;
+      }
+      const wrap = insert.wrapSelection === true;
+      lineAtGap(scratch);
+      const range = versionsInsertRange(
+        { schema, doc: scratch.doc, selection: scratch.selection },
+        wrap,
+      );
+      if (range === null) return false;
+      const { from, to } = range;
+      // ProseMirror types `toJSON()` as `any`; a fragment's JSON is a list of
+      // JSONContent nodes, or null when it is empty.
+      const wrapped: JSONContent[] | null = wrap
+        ? scratch.doc.slice(from, to).content.toJSON()
+        : null;
+      const node = make(
+        wrapped === null ? null : oneLineContentOf(wrapped, schema),
+      );
+      scratch.replaceWith(from, to, node);
+      scratch.setSelection(NodeSelection.create(scratch.doc, from));
+      scratch.scrollIntoView();
+      if (dispatch !== undefined) activateOnceDrawn(node);
+      return true;
+    });
+
+/** The `insertVersions` command, where the text can hold versions. */
+/**
+ * Whether the command `name` can run in `editor` now, as `editor.can()`
+ * says; false in an editor without that command (a version's line has no
+ * headings, lists, rules, files, fields or logic blocks).
+ */
+const canRun = (
+  editor: Editor,
+  name: string,
+  run: (can: ReturnType<Editor['can']>) => boolean,
+): boolean => hasCommand(editor, name) && run(editor.can());
+
+/** Whether `editor` was made with the command `name` at all. */
+const hasCommand = (editor: Editor, name: string): boolean =>
+  name in editor.extensionManager.commands;
+
+/** Where nothing can be done: an editor that is not there. */
+const NOTHING_AVAILABLE = {
+  textStyle: false,
+  bulletList: false,
+  orderedList: false,
+  rule: false,
+  bold: false,
+  italic: false,
+  link: false,
+  text: false,
+  assetBlock: false,
+  fieldBlock: false,
+  logicBlock: false,
+  versions: false,
+};
+
+/**
+ * What can be done at the selection of `editor`, control by control: each
+ * is `editor.can()` of the command the control runs. A probe stands in for
+ * what is not known until it is picked (the field, the file, the emoji),
+ * since where something goes depends only on what kind of thing it is.
+ */
+const availableAt = (
+  editor: Editor | null,
+  headingLevels: readonly HeadingLevel[],
+  fieldBlockText: RichTextFieldBlockText,
+): Record<keyof typeof NOTHING_AVAILABLE, boolean> => {
+  if (editor === null || editor.isDestroyed) return NOTHING_AVAILABLE;
+  const { schema } = editor;
+  return {
+    textStyle:
+      canRun(editor, 'setParagraph', (can) => can.setParagraph()) ||
+      headingLevels.some((level) =>
+        canRun(editor, 'setHeading', (can) => can.setHeading({ level })),
+      ),
+    bulletList: canRun(editor, 'toggleBulletList', (can) =>
+      can.toggleBulletList(),
+    ),
+    orderedList: canRun(editor, 'toggleOrderedList', (can) =>
+      can.toggleOrderedList(),
+    ),
+    rule: canRun(editor, 'setHorizontalRule', (can) => can.setHorizontalRule()),
+    bold: canRun(editor, 'toggleBold', (can) => can.toggleBold()),
+    italic: canRun(editor, 'toggleItalic', (can) => can.toggleItalic()),
+    // The link popover's Apply runs `setLink`, which checks the address
+    // and then puts the mark on as `setMark` does.
+    link:
+      schema.marks.link !== undefined &&
+      canRun(editor, 'setMark', (can) => can.setMark('link')),
+    // The rest are run through Tiptap's `command`: each is refused in an
+    // editor whose schema has no such thing (a version's line has no files,
+    // fields or logic blocks).
+    text: editor.can().command(insertAtCaret({ type: 'text', text: ' ' })),
+    assetBlock: editor.can().command(assetBlockInsertion('')),
+    fieldBlock: editor
+      .can()
+      .command(
+        fieldBlockInsertion({ fieldId: '', variable: '' }, fieldBlockText),
+      ),
+    logicBlock: editor
+      .can()
+      .command(logicBlockInsertion(null, [{ key: '', meta: null }])),
+    versions: editor
+      .can()
+      .command(
+        versionsInsertion({ meta: null, versions: [{ key: '', label: '' }] }),
+      ),
+  };
+};
+
+/**
+ * Whether the document ends in a block that holds no line of its own (a
+ * field, a logic block, a file, a rule), after which a line can be typed:
+ * where ProseMirror's gap cursor can stand at its end.
+ */
+const endsInBlock = (doc: ProseMirrorNode): boolean => {
+  if (doc.contentMatchAt(doc.childCount).defaultType?.isTextblock !== true) {
+    return false;
+  }
+  for (let node = doc.lastChild; node !== null; node = node.lastChild) {
+    if (
+      (node.childCount === 0 && !node.inlineContent) ||
+      node.isAtom ||
+      node.type.spec.isolating === true
+    ) {
+      return true;
+    }
+    if (node.inlineContent) return false;
+  }
+  return false;
+};
+
+/**
+ * The end of the document, as a caret: at the end of its last line, or,
+ * after a last block that holds no line of its own, between that block and
+ * the end, where typing makes a line (see `GapCaret`).
+ */
+const endOf = (doc: ProseMirrorNode): Selection =>
+  endsInBlock(doc)
+    ? new GapCursor(doc.resolve(doc.content.size))
+    : Selection.atEnd(doc);
+
+/**
+ * The editors whose caret has been placed: each that has had focus, or whose
+ * selection was set (a field selected for the researcher, say) other than
+ * by the editor itself (`NOT_PLACED`). Until then its caret is wherever the
+ * editor put it.
+ */
+const caretPlaced = new WeakSet<Editor>();
+
+/** Marks a transaction whose selection nobody placed (see `caretPlaced`). */
+const NOT_PLACED = 'caretNotPlaced';
+
+const notePlacedCaret = (editor: Editor, tr: Transaction) => {
+  if (tr.selectionSet && tr.getMeta(NOT_PLACED) !== true) {
+    caretPlaced.add(editor);
+  }
+};
+
+/**
+ * Puts the caret that nobody placed (see `caretPlaced`) at the end of the
+ * document (`endOf`), as the editor opens and whenever the host replaces its
+ * document. The toolbar shows what can be done there, and a button pressed
+ * before the text is first clicked acts there: in every text the same
+ * controls are available, and what goes in goes in at the end. A caret the
+ * researcher placed stays where they left it.
+ */
+const placeUnplacedCaret = (editor: Editor) => {
+  if (editor.isDestroyed || editor.view.hasFocus() || caretPlaced.has(editor)) {
+    return;
+  }
+  const { state } = editor;
+  const end = endOf(state.doc);
+  if (state.selection.eq(end)) return;
+  editor.view.dispatch(
+    state.tr
+      .setSelection(end)
+      .setMeta('addToHistory', false)
+      .setMeta(NOT_PLACED, true),
+  );
+};
+
+/**
+ * Shows the document the host holds (or, given null, an empty one) in place
+ * of the editor's, without reporting it back as a change. It is not an edit
+ * made in the editor, so it is kept out of the editor's history: undone, it
+ * would put back the document the host replaced and report that as the
+ * person's edit. When the host's value first arrives, that is the whole text
+ * gone at the first Undo after opening. The edits made before it were to a
+ * document no longer shown, so the history starts again from it, and Undo is
+ * unavailable until the next edit.
+ */
+const showHostDocument = (editor: Editor, content: JSONContent | null) => {
+  const replace = editor
+    .chain()
+    .setMeta('addToHistory', false)
+    .setMeta(NOT_PLACED, true);
+  if (content === null) replace.clearContent(false).run();
+  else {
+    // Only what differs is replaced (`replaceDocument`), so the selection
+    // stays where the host's change does not reach: a field selected while
+    // its settings are open stays selected.
+    replace
+      .command(({ tr }) => {
+        replaceDocument(tr, documentFor(editor, content));
+        tr.setMeta('preventUpdate', true);
+        return true;
+      })
+      .run();
+  }
+  placeUnplacedCaret(editor);
+  if (undoDepth(editor.state) === 0 && redoDepth(editor.state) === 0) return;
+  const { plugins } = editor.state;
+  // Taken out and put back, the history starts again empty; every other
+  // plugin keeps its state.
+  if (editor.unregisterPlugin('history') === undefined) return;
+  editor.view.updateState(editor.state.reconfigure({ plugins }));
+  // Tells what reads the editor's state from its transactions (the toolbar's
+  // Undo and Redo) that it changed.
+  editor.view.dispatch(editor.state.tr.setMeta('addToHistory', false));
 };
 
 const editorContentVariants = cva({
   base: cx(
     // Named for the rows of versions inside it, which stack when it is narrow.
     // Not the field itself: a container is a containing block for fixed
-    // elements, and the field holds the insert menu's caret anchor.
+    // elements, and the field holds the insert tools' caret anchor.
     '@container/rich-text order-2 flex-1',
     'outline-none',
     '[&_.tiptap]:outline-none',
@@ -1219,9 +1567,22 @@ const editorContentVariants = cva({
       ),
       false: cx(multilineContentVariants(), '[&>.tiptap]:min-h-[120px]'),
     },
+    // Text whose blocks have frames leaves a gutter at its start for their
+    // drag handles (see `BlockFrameLayer`).
+    blockFrames: {
+      true: 'ps-13',
+      false: '',
+    },
   },
+  defaultVariants: { blockFrames: false },
 });
 
+/**
+ * What the text can hold and the toolbar offers. Each option is one setting
+ * for both: `bold: false` takes away the Bold button AND bold itself, so
+ * Mod-B, typing `**`, and a pasted or given bold word make nothing bold.
+ * The same goes for italic, links, headings, lists and rules.
+ */
 type ToolbarOptions = {
   bold?: boolean;
   italic?: boolean;
@@ -1246,18 +1607,15 @@ const defaultToolbarOptions: Required<ToolbarOptions> = {
 
 type ChangeMode = 'blur' | 'input';
 
-type EditorSelectionRange = {
-  from: number;
-  to: number;
-};
-
 /**
- * The editor's blocks, each laid out by its own first letter. The utility
- * goes on every block, not on the editor: `unicode-bidi` is not inherited,
- * so a paragraph inside an element that has it still takes the interface's
+ * The editor's lines of text, each laid out by its own first letter: its
+ * paragraphs and headings, and a field's question and hint. The utility goes
+ * on every line, not on the editor: `unicode-bidi` is not inherited, so a
+ * paragraph inside an element that has it still takes the interface's
  * direction.
  */
-const OWN_DIRECTION_BLOCKS = '[&_:is(p,h1,h2,h3,h4,h5,h6)]:text-own-direction';
+const OWN_DIRECTION_BLOCKS =
+  '[&_:is(p,h1,h2,h3,h4,h5,h6,[data-field-label],[data-field-hint])]:text-own-direction';
 
 type RichTextEditorFieldProps = CreateFormFieldProps<
   JSONContent,
@@ -1266,6 +1624,12 @@ type RichTextEditorFieldProps = CreateFormFieldProps<
     'toolbarOptions'?: ToolbarOptions;
     'changeMode'?: ChangeMode;
     'autoFocus'?: boolean;
+    /**
+     * Shown while the field is empty. Changing it redraws it in the same
+     * editor; giving or taking away a placeholder builds a new one, so a
+     * field whose placeholder comes and goes while it is written passes an
+     * empty string, which shows nothing, while it has none.
+     */
     'placeholder'?: string;
     /**
      * Holds the value to one line: the document is a single paragraph, Enter
@@ -1280,35 +1644,55 @@ type RichTextEditorFieldProps = CreateFormFieldProps<
      */
     'singleLine'?: boolean;
     /**
-     * Placeholders the text can hold, such as a person's name filled in
-     * later. Each shows as a chip in the text, and the toolbar offers a
-     * button to insert each at the caret. The value holds one as
-     * `{ type: 'token', attrs: { id } }` among the paragraph's text.
+     * Values the text can hold among its words, such as an attribute the
+     * interview fills in: drawn by the consumer, and moved, copied and pasted
+     * as one character of the line. The value holds one as
+     * `{ type: 'inlineValue', attrs: { id } }` (see `RichTextInlineValues`).
+     * The consumer offers them, usually through `insertTools`.
      */
-    'tokens'?: readonly RichTextEditorToken[];
+    'inlineValues'?: RichTextInlineValues;
     /**
-     * Whether the text can hold versions: a piece of text that reads
-     * differently in different cases, each case edited in place (see
-     * `RichTextVersionsAttributes`). The consumer builds them, usually through
-     * the insert menu.
+     * Lets the text hold a form's fields as blocks, each with its label and
+     * hint typed in the block, drawn by the consumer (see
+     * `RichTextFieldBlocks`). The value holds one as
+     * `{ type: 'fieldBlock', attrs, content: [fieldLabel, fieldHint] }`, or
+     * without `content` where the blocks contain no text
+     * (`RichTextFieldBlocks.text`). Mod-Shift-F puts in a new one at the
+     * caret. Not for a single-line field.
      */
-    'versions'?: boolean;
+    'fieldBlocks'?: RichTextFieldBlocks;
     /**
-     * Shows the versions permanently open, one labelled row each, when the
-     * whole text is one set of versions and nothing else: a message that is
-     * a plural or a choice and no more. A pill that opens would hide every
-     * word of such a field at rest. Versions inside a sentence, or inside
-     * another version, still fold to a pill. Needs `versions`.
+     * Lets the text hold logic blocks: content shown only in some cases, one
+     * branch for each, drawn by the consumer (see `RichTextLogicBlocks`). The
+     * value holds one as `{ type: 'logicBlock', attrs: { meta }, content:
+     * [logicBranch…] }`. Not for a single-line field.
      */
-    'openWholeMessageVersions'?: boolean;
-    /** A searchable menu of things to insert at the caret. */
-    'insertMenu'?: RichTextInsertMenu;
+    'logicBlocks'?: RichTextLogicBlocks;
     /**
-     * A second menu, of logic to insert at the caret (versions chosen by a
-     * test), behind a toolbar button of its own beside the first. It has no
-     * trigger character.
+     * The consumer's tools for putting things in the text (values, fields,
+     * logic blocks), drawn as a group of the toolbar after the formatting
+     * groups and before the buttons for files (see `RichTextInsertTools`).
+     * Typing `{` asks them for a value at the caret.
      */
-    'logicMenu'?: RichTextInsertMenu;
+    'insertTools'?: RichTextInsertTools;
+    /**
+     * Given the field's commands (see `RichTextCommands`), for a consumer
+     * that changes the text from outside the toolbar, such as from a value's
+     * own settings. The same object for as long as the field is mounted; the
+     * insert tools are given it too (`RichTextInsertState.commands`).
+     */
+    'commandsRef'?: Ref<RichTextCommands>;
+    /**
+     * Whether the text can contain versions: inline logic, a piece of text
+     * that reads differently in different cases (see
+     * `RichTextVersionsAttributes`). Each set of versions is a pill that
+     * shows its versions; clicking it, or Enter or Space while it is
+     * selected, calls `onActivate` for the consumer to open its settings,
+     * where each version is written in a `RichTextVersionField`. Put one in
+     * with `RichTextCommands.insertVersions`. Without it, the text contains
+     * no versions.
+     */
+    'versions'?: RichTextVersionsOptions;
     /**
      * Whether the editor offers emoji: suggested beside the caret as a colon
      * and the start of an emoji's name are typed (`:sm`), and from a menu in
@@ -1325,12 +1709,6 @@ type RichTextEditorFieldProps = CreateFormFieldProps<
      * has no blocks.
      */
     'assetBlocks'?: RichTextAssetBlocks;
-    /**
-     * Carries out what a set of versions asks of its consumer: editing or
-     * removing one of its versions, or one of its own actions (see
-     * `RichTextVersionsActionEvent`).
-     */
-    'onVersionsAction'?: (event: RichTextVersionsActionEvent) => void;
     'id': string;
     'name': string;
     'aria-describedby'?: string;
@@ -1384,36 +1762,33 @@ export default function RichTextEditorField({
   autoFocus = false,
   placeholder,
   singleLine = false,
-  tokens: tokensProp,
-  versions = false,
-  openWholeMessageVersions = false,
-  insertMenu,
-  logicMenu,
+  inlineValues: inlineValuesProp,
+  fieldBlocks: fieldBlocksProp,
+  logicBlocks: logicBlocksProp,
+  insertTools,
+  commandsRef,
+  versions: versionsOption,
   emojiMenu: offersEmoji = true,
   assetBlocks,
-  onVersionsAction,
   className,
   onFocus,
   onBlur,
   ...props
 }: RichTextEditorFieldProps) {
   const intl = useAppIntl();
-  const menuDescriptionId = useId();
+  const offersVersions = versionsOption !== undefined;
+  const onActivateVersions = versionsOption?.onActivate;
   const onChangeRef = useRef(onChange);
-  // Where the insert menu was opened by typing its trigger: the editor, and
-  // where the character sits. Null while it is closed or opened from the
-  // toolbar.
+  // Where the insert trigger was typed: the editor, and where the character
+  // sits. Null until it is typed, and again once the insert tools are done.
   const [triggered, setTriggered] = useState<{
     editor: Editor;
     position: number;
-    /** What was typed to open the menu, which a pick replaces. */
+    /** What was typed, which an insertion replaces. */
     typed: string;
-    anchor: { left: number; top: number; height: number };
   } | null>(null);
-  // Which of the menus is open: the one of values, of logic, or of emoji.
-  const [openMenu, setOpenMenu] = useState<'values' | 'logic' | 'emoji' | null>(
-    null,
-  );
+  // Whether the emoji menu is open.
+  const [openMenu, setOpenMenu] = useState<'emoji' | null>(null);
   // The emoji, once they have been asked for: the list is loaded then.
   const [emojiList, setEmojiList] = useState<readonly EmojiSuggestion[] | null>(
     null,
@@ -1427,7 +1802,6 @@ export default function RichTextEditorField({
     editor: Editor;
     from: number;
     typed: string;
-    anchor: { left: number; top: number; height: number };
     index: number;
   } | null>(null);
   const suggestions = useMemo(
@@ -1453,9 +1827,11 @@ export default function RichTextEditorField({
     into
       .chain()
       .focus()
-      .insertContentAt(
-        { from, to: from + typed.length },
-        { type: 'text', text: suggestion.emoji },
+      .command(
+        insertAtCaret(
+          { type: 'text', text: suggestion.emoji },
+          { from, to: from + typed.length },
+        ),
       )
       .run();
     setTypedEmoji(null);
@@ -1490,60 +1866,46 @@ export default function RichTextEditorField({
         return;
       }
       askForEmoji();
-      const coords = typedIn.view.coordsAtPos(found.from);
       setTypedEmoji((current) => ({
         editor: typedIn,
         from: found.from,
         typed: found.typed,
-        anchor: {
-          left: coords.left,
-          top: coords.top,
-          height: coords.bottom - coords.top,
-        },
         // What is typed next narrows the list, so its first is the best.
         index: current?.typed === found.typed ? current.index : 0,
       }));
     },
     onKey: (event) => emojiKeys.current(event),
   }));
-  const setIsInsertMenuOpen = useCallback(
-    (open: boolean) => setOpenMenu(open ? 'values' : null),
-    [setOpenMenu],
-  );
-  // The editor closing the insert menu hands the caret back to: the one an
-  // item from it was just put into, so the next key, Undo included, acts on
-  // the text the item went into rather than on the button that opened the
-  // menu, or else the one it was opened by typing in. Null when it was
+  // The editor closing the emoji menu hands the caret back to: the one an
+  // item was just put into, so the next key, Undo included, acts on the text
+  // the item went into rather than on the button that opened the menu, or
+  // else the one the insert trigger was typed in. Null when the menu was
   // opened from the toolbar and nothing has been picked. Set afresh whenever
-  // the menu is asked to open, however it was opened — including an open
-  // that lands in the same render as a pick's close, and so never shows the
-  // menu as closed.
-  const [caretReturnsTo, setCaretReturnsTo] = useState<Editor | null>(null);
-  const triggerCharacter = insertMenu?.trigger ?? '';
+  // the menu is asked to open — including an open that lands in the same
+  // render as a pick's close, and so never shows the menu as closed.
+  const { setCaretReturnsTo, handCaretBack } = useCaretHandBack();
+  // Typed, the trigger asks the insert tools for a value at the caret.
+  // Read apart, so that drawing them does not read as a change to the props.
+  const renderInsertTools = insertTools?.render;
+  const insertToolsGroupLabel = insertTools?.label ?? '';
+  const triggerCharacter = insertTools === undefined ? '' : INSERT_TRIGGER;
   const onTrigger = useCallback(
     (typedIn: Editor, position: number) => {
-      const coords = typedIn.view.coordsAtPos(position);
       setTriggered({
         editor: typedIn,
         position,
         typed: triggerCharacter,
-        anchor: {
-          left: coords.left,
-          top: coords.top,
-          height: coords.bottom - coords.top,
-        },
       });
       setCaretReturnsTo(typedIn);
-      setIsInsertMenuOpen(true);
     },
-    [setTriggered, setIsInsertMenuOpen, setCaretReturnsTo, triggerCharacter],
+    [setTriggered, setCaretReturnsTo, triggerCharacter],
   );
   const emojiSuggestions = offersEmoji ? emojiHooks : undefined;
   // The version being written, when the caret is in one: the toolbar acts on
   // it rather than on the line around it.
   const [versionEditor, setVersionEditor] = useState<Editor | null>(null);
   const changeModeRef = useRef(changeMode);
-  const linkSelectionRef = useRef<EditorSelectionRange | null>(null);
+  const linkSelectionRef = useRef<SelectionBookmark | null>(null);
   const linkInputRef = useRef<HTMLInputElement>(null);
   const [linkHref, setLinkHref] = useState('');
   const [linkValidationMessage, setLinkValidationMessage] = useState('');
@@ -1551,21 +1913,15 @@ export default function RichTextEditorField({
   const [isLinkPopoverOpen, setIsLinkPopoverOpen] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   // Whether the researcher is working in the field: its text, a version's
-  // own editor, its toolbar, or a menu the toolbar opened. Followed through
-  // React's focus events, which reach the field from a menu drawn elsewhere
-  // in the page, and settled a task later, since focus moving between two of
-  // these blurs one before it focuses the other. Expanded versions fold back
-  // to their pill once it is false.
-  const [isActive, setIsActive] = useState(false);
-  const inactiveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (inactiveTimerRef.current !== null) {
-        clearTimeout(inactiveTimerRef.current);
-      }
-    },
-    [],
-  );
+  // own editor, its toolbar, or a menu the toolbar opened. Expanded versions
+  // fold back to their pill once it is false. Leaving, the version folds but
+  // stays mounted, so the toolbar would go on acting on its hidden text the
+  // next time it is used directly: it acts on the field's line again.
+  const {
+    focusWithin: isActive,
+    onFocus: activeOnFocus,
+    onBlur: activeOnBlur,
+  } = useFocusWithin(() => setVersionEditor(null));
   const options = normalizeToolbarOptions(toolbarOptions, singleLine);
   const holdsAssetBlocks = assetBlocks !== undefined && !singleLine;
   // What a block's view is told of the field around it.
@@ -1577,31 +1933,57 @@ export default function RichTextEditorField({
     }),
     [assetBlocks, disabled, readOnly, isActive],
   );
-  // By what they say rather than by identity or order: a host passing a
-  // fresh array on every render, or the same placeholders in another order,
-  // would otherwise rebuild the editor, and a rebuilt editor starts its undo
-  // history again. Inserting a value from the menu reorders the host's list
-  // as the value is bound, so Undo found nothing to undo. The editor holds
-  // only what a pill shows; which are required is the toolbar's.
-  const tokensKey = JSON.stringify(
-    (tokensProp ?? [])
-      .map(({ id: tokenId, label, text }) => ({
-        id: tokenId,
-        label,
-        ...(text !== undefined && { text }),
-      }))
-      .toSorted((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+  // What the consumer gives for values, fields and logic blocks, read by the
+  // editor's extensions whenever they need it. The extensions are made once
+  // for the editor's life: the consumer passing a new object must not rebuild
+  // the editor, which would start its history again. Only whether the field
+  // offers each at all changes the schema.
+  const inlineValuesRef = useRef(inlineValuesProp);
+  const fieldBlocksRef = useRef(fieldBlocksProp);
+  const logicBlocksRef = useRef(logicBlocksProp);
+  useLayoutEffect(() => {
+    inlineValuesRef.current = inlineValuesProp;
+    fieldBlocksRef.current = fieldBlocksProp;
+    logicBlocksRef.current = logicBlocksProp;
+  });
+  // What a value with slots says to a screen reader as it is left (a value
+  // taken back, or put back to its last parameters).
+  const [inlineValueAnnouncement, setInlineValueAnnouncement] = useState('');
+  const [sources] = useState(() => ({
+    inlineValues: {
+      current: () => inlineValuesRef.current,
+      announce: setInlineValueAnnouncement,
+    },
+    fieldBlocks: { current: () => fieldBlocksRef.current },
+    logicBlocks: { current: () => logicBlocksRef.current },
+  }));
+  const offersInlineValues = inlineValuesProp !== undefined;
+  const offersFieldBlocks = fieldBlocksProp !== undefined && !singleLine;
+  // Part of the schema, so changing it makes the editor again.
+  const fieldBlockText = fieldBlocksProp?.text ?? 'editable';
+  const offersLogicBlocks = logicBlocksProp !== undefined && !singleLine;
+  // Blocks have frames, a handle and (for those with settings) a tab in a
+  // document that holds sections or files (see `BlockFrameLayer`).
+  const showsBlockFrames =
+    offersFieldBlocks || offersLogicBlocks || holdsAssetBlocks;
+  // What the pointer is over, read by the frames and by the blocks' views.
+  const [blockFrames] = useState(createBlockFrameStore);
+  // What a field or logic block's view is told of the field around it.
+  const fieldBlocksField = useMemo(
+    () => ({
+      blocks: fieldBlocksProp ?? null,
+      editable: !disabled && !readOnly,
+      active: isActive,
+    }),
+    [fieldBlocksProp, disabled, readOnly, isActive],
   );
-  const tokens = useMemo(
-    (): readonly RichTextEditorToken[] =>
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- tokensKey is the JSON.stringify of the normalised tokens built just above, so it parses back to that same shape
-      JSON.parse(tokensKey) as RichTextEditorToken[],
-    [tokensKey],
-  );
-  const requiredTokens = new Set(
-    (tokensProp ?? []).flatMap((token) =>
-      token.required === true ? [token.id] : [],
-    ),
+  const logicBlocksField = useMemo(
+    () => ({
+      blocks: logicBlocksProp ?? null,
+      editable: !disabled && !readOnly,
+      active: isActive,
+    }),
+    [logicBlocksProp, disabled, readOnly, isActive],
   );
   const editorId = id ?? name ?? 'rich-text-editor';
   const editorName = name ?? editorId;
@@ -1624,6 +2006,15 @@ export default function RichTextEditorField({
   // submits. Read by a hook below, so it is worked out before the early
   // return rather than beside the toolbar that shows it.
   const isDisabled = Boolean(disabled) || Boolean(readOnly);
+  // The handle and the frames are hidden from assistive technology, so the
+  // editor describes the keys that do what they do (`blockKeyDescription`),
+  // after what the caller's own description says.
+  const describesBlockKeys = showsBlockFrames && !isDisabled;
+  const blockKeysId = `${editorId}-block-keys`;
+  const describedBy =
+    [ariaDescribedBy, describesBlockKeys ? blockKeysId : undefined]
+      .filter((given) => given !== undefined && given !== '')
+      .join(' ') || undefined;
 
   const inputState = getInputState({
     disabled,
@@ -1646,8 +2037,8 @@ export default function RichTextEditorField({
       attributes['aria-label'] = ariaLabel ?? editorName;
     }
 
-    if (ariaDescribedBy) {
-      attributes['aria-describedby'] = ariaDescribedBy;
+    if (describedBy) {
+      attributes['aria-describedby'] = describedBy;
     }
 
     if (ariaInvalid || inputState === 'invalid') {
@@ -1684,7 +2075,7 @@ export default function RichTextEditorField({
     return attributes;
   }, [
     knownDirection,
-    ariaDescribedBy,
+    describedBy,
     ariaInvalid,
     ariaLabel,
     ariaLabelledBy,
@@ -1719,44 +2110,55 @@ export default function RichTextEditorField({
   const enclosingHeadingLevel = useEnclosingHeadingLevel();
   const enclosingHeadingDepth =
     enclosingHeadingLevel === null ? 0 : Number(enclosingHeadingLevel.slice(1));
-  const interfaceDirection = useAppDirection();
-  const interfaceLanguage = useMemo(
-    () => ({ lang: intl.locale, dir: interfaceDirection }),
-    [intl.locale, interfaceDirection],
-  );
+  // New words for the placeholder are drawn by the editor there is, which is
+  // rebuilt only when the field gains or loses a placeholder: rebuilding it
+  // as the researcher types (a version that says it shows nothing until a
+  // word is written in it) took the caret out of the text after one letter.
+  const hasPlaceholder = placeholder !== undefined;
   const editorExtensions = useMemo(
     () =>
       createCustomExtensions({
         headingLevels,
         enclosingHeadingDepth,
+        enableBold: options.bold,
+        enableItalic: options.italic,
         enableBulletList: options.lists.bullet,
         enableOrderedList: options.lists.ordered,
         enableLinks: options.links,
         enableThematicBreak: options.thematicBreak,
         singleLine,
-        placeholder,
-        tokens,
+        placeholder: hasPlaceholder ? placeholderOf : undefined,
+        inlineValues: offersInlineValues ? sources.inlineValues : undefined,
+        fieldBlocks: offersFieldBlocks ? sources.fieldBlocks : undefined,
+        fieldBlockText,
+        logicBlocks: offersLogicBlocks ? sources.logicBlocks : undefined,
         assetBlocks: holdsAssetBlocks,
-        interfaceLanguage,
-        versions,
-        trigger: insertMenu?.trigger,
+        interfaceLang: intl.locale,
+        versions: offersVersions,
+        trigger: triggerCharacter,
         onTrigger,
         emojiSuggestions,
       }),
     [
       holdsAssetBlocks,
-      interfaceLanguage,
+      intl.locale,
+      offersInlineValues,
+      offersFieldBlocks,
+      fieldBlockText,
+      offersLogicBlocks,
+      sources,
       headingLevels,
       enclosingHeadingDepth,
+      options.bold,
+      options.italic,
       options.lists.bullet,
       options.lists.ordered,
       options.links,
       options.thematicBreak,
       singleLine,
-      placeholder,
-      tokens,
-      versions,
-      insertMenu?.trigger,
+      hasPlaceholder,
+      offersVersions,
+      triggerCharacter,
       onTrigger,
       emojiSuggestions,
     ],
@@ -1772,75 +2174,65 @@ export default function RichTextEditorField({
   // can make, such as leaving out a greeting's name when it is not known.
   const versionExtensions = useMemo(
     () =>
-      versions
+      offersVersions
         ? createCustomExtensions({
             headingLevels: [],
             // A version holds no headings, so none needs re-levelling.
             enclosingHeadingDepth: 0,
+            // The field's toolbar acts on the version being written, with
+            // the same buttons.
+            enableBold: options.bold,
+            enableItalic: options.italic,
             enableBulletList: false,
             enableOrderedList: false,
             enableLinks: options.links,
             enableThematicBreak: false,
             singleLine: true,
-            placeholder: emptyVersionText,
+            placeholder: () => emptyVersionText,
             placeholderWhenReadOnly: true,
-            tokens,
-            interfaceLanguage,
-            versions,
-            trigger: insertMenu?.trigger,
+            inlineValues: offersInlineValues ? sources.inlineValues : undefined,
+            interfaceLang: intl.locale,
+            versions: offersVersions,
+            trigger: triggerCharacter,
             onTrigger,
             emojiSuggestions,
             history: sharedHistory,
           })
         : [],
     [
-      interfaceLanguage,
+      intl.locale,
+      options.bold,
+      options.italic,
       options.links,
-      tokens,
-      versions,
-      insertMenu?.trigger,
+      offersInlineValues,
+      sources,
+      offersVersions,
+      triggerCharacter,
       onTrigger,
       emojiSuggestions,
       sharedHistory,
       emptyVersionText,
     ],
   );
+  // Where the trigger was typed, for the insert tools to open beside, and
+  // the emoji suggested for a name being typed, under it: each kept beside
+  // its place in the text as the text scrolls.
   const caretAnchorRef = useRef<HTMLSpanElement>(null);
-  // What each placeholder is called, for the preview a folded set of
-  // versions shows of what it holds.
-  const tokenLabel = useMemo(() => {
-    const labels = new Map(
-      (tokens ?? []).map((token) => [
-        token.id,
-        presentationalTextValue(token.label),
-      ]),
-    );
-    return (tokenId: string) => labels.get(tokenId);
-  }, [tokens]);
-  const onVersionsActionRef = useRef(onVersionsAction);
-  useLayoutEffect(() => {
-    onVersionsActionRef.current = onVersionsAction;
-  });
-  const nestedEditing = useMemo(
-    () => ({
-      extensions: versionExtensions,
-      editable: !disabled && !readOnly,
-      onFocusEditor: setVersionEditor,
-      active: isActive,
-      openWholeMessage: openWholeMessageVersions,
-      tokenLabel,
-      onVersionsAction: (event: RichTextVersionsActionEvent) =>
-        onVersionsActionRef.current?.(event),
-    }),
-    [
-      versionExtensions,
-      disabled,
-      readOnly,
-      setVersionEditor,
-      isActive,
-      openWholeMessageVersions,
-      tokenLabel,
-    ],
+  useFollowCaret(caretAnchorRef, triggered, placeOverCaret);
+  const emojiSuggestionsRef = useRef<HTMLElement>(null);
+  useFollowCaret(
+    emojiSuggestionsRef,
+    typedEmoji === null
+      ? null
+      : { editor: typedEmoji.editor, position: typedEmoji.from },
+    placeListAtCaret,
+  );
+  // What each value is called, for the preview a folded set of versions
+  // shows of what it holds.
+  const inlineValueText = inlineValuesProp?.text;
+  const tokenLabel = useMemo(
+    () => (valueId: string) => inlineValueText?.(valueId),
+    [inlineValueText],
   );
   // The schema these extensions make, worked out before there is an editor to
   // ask. A value has to be flattened against the marks the field will actually
@@ -1861,6 +2253,103 @@ export default function RichTextEditorField({
   // the researcher clicked, say — is theirs, not the editor's to take back.
   const [focusAtMount] = useState(() =>
     typeof document === 'undefined' ? null : document.activeElement,
+  );
+  // The field as a whole, which focus has left when it leaves this.
+  const fieldRef = useRef<HTMLDivElement>(null);
+  // The consumer's `onActivate`, read when a pill is activated.
+  const onActivateRef = useRef(onActivateVersions);
+  useLayoutEffect(() => {
+    onActivateRef.current = onActivateVersions;
+  });
+  const [activateVersions] = useState(
+    (): RichTextVersionsActivate =>
+      (...activation) =>
+        onActivateRef.current?.(...activation),
+  );
+  // How a value is drawn, for the pill of inline logic.
+  const [valueSpec] = useState(
+    () => (valueId: string) => sources.inlineValues.current()?.spec(valueId),
+  );
+  // What a version's Show field (`RichTextVersionField`) is made with: one
+  // line, the marks and values of the field, emoji, and the field's history.
+  const showFieldState = getInputState({ disabled, readOnly });
+  const versionField = useMemo(
+    (): VersionFieldSupport => ({
+      createExtensions: ({
+        onTrigger: showTrigger,
+        placeholder: showPlaceholder,
+      }) =>
+        createCustomExtensions({
+          headingLevels: [],
+          enclosingHeadingDepth: 0,
+          enableBold: options.bold,
+          enableItalic: options.italic,
+          enableBulletList: false,
+          enableOrderedList: false,
+          // The Show field's toolbar has no link button.
+          enableLinks: false,
+          enableThematicBreak: false,
+          singleLine: true,
+          placeholder: () => showPlaceholder(),
+          placeholderWhenReadOnly: true,
+          inlineValues: offersInlineValues ? sources.inlineValues : undefined,
+          interfaceLang: intl.locale,
+          versions: offersVersions,
+          ...(showTrigger !== undefined && { trigger: INSERT_TRIGGER }),
+          onTrigger: showTrigger ?? (() => undefined),
+          emojiSuggestions,
+          history: sharedHistory,
+        }),
+      bold: options.bold,
+      italic: options.italic,
+      ...(offersEmoji && {
+        emojiLabel: intl.formatMessage(messages.emojiMenu),
+      }),
+      placeholder: emptyVersionText,
+      containerClassName: editorContainerVariants({ state: showFieldState }),
+      contentClassName: editorContentVariants({ singleLine: true }),
+      flush: (next) => {
+        if (next instanceof Node && fieldRef.current?.contains(next)) return;
+        const pending = unemittedDocumentRef.current;
+        if (changeModeRef.current !== 'blur' || pending === null) return;
+        unemittedDocumentRef.current = null;
+        onChangeRef.current?.(pending);
+      },
+    }),
+    [
+      options.bold,
+      options.italic,
+      offersInlineValues,
+      sources,
+      intl,
+      offersVersions,
+      emojiSuggestions,
+      sharedHistory,
+      offersEmoji,
+      emptyVersionText,
+      showFieldState,
+    ],
+  );
+  const nestedEditing = useMemo(
+    () => ({
+      extensions: versionExtensions,
+      editable: !disabled && !readOnly,
+      onFocusEditor: setVersionEditor,
+      tokenLabel,
+      onActivate: activateVersions,
+      valueSpec,
+      versionField,
+    }),
+    [
+      versionExtensions,
+      disabled,
+      readOnly,
+      setVersionEditor,
+      tokenLabel,
+      activateVersions,
+      valueSpec,
+      versionField,
+    ],
   );
 
   const editor = useEditor(
@@ -1899,7 +2388,10 @@ export default function RichTextEditorField({
         });
       },
       onCreate: ({ editor: created }) => {
-        if (!autoFocus) return;
+        if (!autoFocus) {
+          placeUnplacedCaret(created);
+          return;
+        }
         const active = document.activeElement;
         const focusMovedOn =
           active !== null &&
@@ -1932,7 +2424,11 @@ export default function RichTextEditorField({
 
         unemittedDocumentRef.current = updated;
       },
-      onFocus: () => {
+      onTransaction: ({ editor: changed, transaction }) => {
+        notePlacedCaret(changed, transaction);
+      },
+      onFocus: ({ editor: focused }) => {
+        caretPlaced.add(focused);
         setVersionEditor(null);
       },
       onBlur: ({ editor: blurEditor }) => {
@@ -1944,30 +2440,55 @@ export default function RichTextEditorField({
     },
     [autoFocus, editorExtensions],
   );
+  // Every value is drawn again when what the consumer draws them as changes.
+  const inlineValuesVersion = inlineValuesProp?.version;
+  const drawnVersionRef = useRef(inlineValuesVersion);
+  useLayoutEffect(() => {
+    if (drawnVersionRef.current === inlineValuesVersion) return;
+    drawnVersionRef.current = inlineValuesVersion;
+    redrawInlineValues(sources.inlineValues);
+  });
   useLayoutEffect(() => {
     sharedHistory.attach(editor);
   }, [sharedHistory, editor]);
+  // The fields show which of them is being written only while the
+  // researcher is working in the field.
+  useLayoutEffect(() => {
+    if (editor !== null && offersFieldBlocks) {
+      setFieldBlocksWriting(editor, isActive);
+    }
+  }, [editor, offersFieldBlocks, isActive]);
 
   const target =
     versionEditor !== null && !versionEditor.isDestroyed
       ? versionEditor
       : editor;
 
-  // Track editor state changes to update toolbar button states
+  // Track editor state changes to update toolbar button states. Read from
+  // the editor being written in now, not the one the hook was last told of:
+  // told of a version's editor as the caret moves into it, the hook keeps
+  // the field's own editor until the version's next transaction.
   const editorState = useEditorState({
     editor: target,
-    selector: ({ editor: e }) => ({
-      isBold: e?.isActive('bold') ?? false,
-      isItalic: e?.isActive('italic') ?? false,
-      isH1: e?.isActive('heading', { level: 1 }) ?? false,
-      isH2: e?.isActive('heading', { level: 2 }) ?? false,
-      isH3: e?.isActive('heading', { level: 3 }) ?? false,
-      isH4: e?.isActive('heading', { level: 4 }) ?? false,
-      isLink: e?.isActive('link') ?? false,
-      isBulletList: e?.isActive('bulletList') ?? false,
-      isOrderedList: e?.isActive('orderedList') ?? false,
-      placedTokens: editor === null ? '' : placedTokenIds(editor.state.doc),
-    }),
+    selector: () => {
+      const e = target;
+      return {
+        isBold: e?.isActive('bold') ?? false,
+        isItalic: e?.isActive('italic') ?? false,
+        isH1: e?.isActive('heading', { level: 1 }) ?? false,
+        isH2: e?.isActive('heading', { level: 2 }) ?? false,
+        isH3: e?.isActive('heading', { level: 3 }) ?? false,
+        isH4: e?.isActive('heading', { level: 4 }) ?? false,
+        isLink: e?.isActive('link') ?? false,
+        isBulletList: e?.isActive('bulletList') ?? false,
+        isOrderedList: e?.isActive('orderedList') ?? false,
+        // Whether each control's command can run at the selection, as
+        // `editor.can()` says: the same command the control, its keys and
+        // its Markdown typing rule run, so each is available exactly where
+        // what it does can happen (see `allowedHere`).
+        can: availableAt(e, headingLevels, fieldBlockText),
+      };
+    },
   });
   // The field's editor keeps the history, of edits in its versions too.
   const historyState = useEditorState({
@@ -1977,7 +2498,6 @@ export default function RichTextEditorField({
       canRedo: e?.can().redo() ?? false,
     }),
   });
-  const placedTokens = new Set(editorState.placedTokens.split('\n'));
 
   useEffect(() => {
     // A destroyed editor keeps its last document but nothing to change it
@@ -2002,9 +2522,7 @@ export default function RichTextEditorField({
     }
 
     if (value === undefined) {
-      if (!editor.isEmpty) {
-        editor.commands.clearContent(false);
-      }
+      if (!editor.isEmpty) showHostDocument(editor, null);
       return;
     }
 
@@ -2028,10 +2546,16 @@ export default function RichTextEditorField({
     const incoming = singleLine
       ? asOneLine(value, editor.schema)
       : documentInSchema(value, editor.schema);
-    const currentContent = JSON.stringify(editor.getJSON());
-    const newContent = JSON.stringify(incoming);
-    if (currentContent !== newContent) {
-      editor.commands.setContent(incoming, { emitUpdate: false });
+    // Compared as documents, not as JSON: the host's JSON can leave out an
+    // attribute that has its default value (a field with no input control),
+    // which the editor's JSON writes out, and the two are then the same
+    // document. Showing an equal document changes nothing on screen
+    // (`showHostDocument` replaces only what differs, so the caret and a
+    // selected field stay where they are), but it starts the history again:
+    // each time the host sent back the editor's own document, the
+    // researcher's edits would be taken out of Undo.
+    if (!documentFor(editor, incoming).eq(editor.state.doc)) {
+      showHostDocument(editor, incoming);
     }
   }, [editor, value, isFocused, singleLine]);
 
@@ -2082,21 +2606,222 @@ export default function RichTextEditorField({
     latestEditor.current = editor;
   });
 
+  // Through the same command as everything else put in at the caret
+  // (`insertAtCaret`), which puts it only where it can stand.
+  // Gives back the editor it went into, that editor's state before it, and
+  // whether it replaced a typed trigger (`{` or `:`) rather than coming from
+  // the toolbar; or null where it went into none.
+  const insertItem = (
+    item: RichTextEmojiMenuItem,
+  ): Readonly<{ into: Editor; before: EditorState; typed: boolean }> | null => {
+    // Where the caret is now: the editor picked in may have been replaced
+    // by one holding the same document while the menu was open.
+    const opened = triggered;
+    const picked = target;
+    if (picked === null) return null;
+    const pickedRange = {
+      from: picked.state.selection.from,
+      to: picked.state.selection.to,
+    };
+    const pickedInField = picked === editor;
+    setTriggered(null);
+    setOpenMenu(null);
+    if (opened !== null && !opened.editor.isDestroyed) {
+      const { editor: into, position } = opened;
+      // The trigger that was typed is replaced, if it is still there.
+      const typed =
+        opened.typed.length > 0 &&
+        into.state.doc.textBetween(
+          position,
+          Math.min(position + opened.typed.length, into.state.doc.content.size),
+        ) === opened.typed;
+      const before = into.state;
+      into
+        .chain()
+        .focus()
+        .command(
+          insertAtCaret(item.content, {
+            from: position,
+            to: typed ? position + opened.typed.length : position,
+          }),
+        )
+        .run();
+      setCaretReturnsTo(into);
+      return { into, before, typed: true };
+    }
+    // The field's editor as it is now: the one picked in may have been
+    // replaced since, without yet knowing it.
+    const into =
+      pickedInField || picked.isDestroyed ? latestEditor.current : picked;
+    if (into === null || into.isDestroyed) return null;
+    // The same place in the editor that took the picked one's place, when
+    // that was the field's own; otherwise wherever its caret is.
+    if (into !== picked && pickedInField) {
+      const size = into.state.doc.content.size;
+      into.commands.setTextSelection({
+        from: Math.min(pickedRange.from, size),
+        to: Math.min(pickedRange.to, size),
+      });
+    }
+    const before = into.state;
+    into.chain().focus().command(insertAtCaret(item.content)).run();
+    setCaretReturnsTo(into);
+    return { into, before, typed: false };
+  };
+  // What the toolbar put in is scrolled to the middle of the page; what
+  // replaced a typed trigger keeps ProseMirror's own scroll.
+  const insertItemFromMenu = (item: RichTextEmojiMenuItem) => {
+    const inserted = insertItem(item);
+    if (inserted !== null && !inserted.typed) revealInserted(inserted.into);
+    return inserted;
+  };
+  // The commands the consumer is given (`commandsRef`, and the insert tools'
+  // `commands`): one object for the field's life, whose commands act through
+  // what was last drawn, on the field's own editor as it is when they run
+  // (it may have been rebuilt since).
+  const drawnCommands = useRef<RichTextCommands | null>(null);
+  const currentEditor = () => {
+    const into = latestEditor.current;
+    return into === null || into.isDestroyed || !into.isEditable ? null : into;
+  };
+  // The text being written: a version's, or else the field's.
+  const writingIn = () =>
+    target !== null && !target.isDestroyed && target.isEditable
+      ? target
+      : currentEditor();
+  useLayoutEffect(() => {
+    drawnCommands.current = {
+      insertInlineValue: (valueId, inserting = {}) => {
+        if (!offersInlineValues || isDisabled) return;
+        const inserted = insertItemFromMenu({
+          id: valueId,
+          label: valueId,
+          content: {
+            type: INLINE_VALUE_NODE,
+            attrs: {
+              id: valueId,
+              ...(inserting.data !== undefined && { data: inserting.data }),
+            },
+          },
+        });
+        if (inserted !== null) {
+          placedInlineValue(inserted.into, inserted.before, valueId, inserting);
+        }
+      },
+      insertContent: (content) => {
+        if (isDisabled) return;
+        insertItem({ id: 'content', label: '', content });
+      },
+      // Each in the text being written, a version's or else the field's,
+      // at its caret, and only where it can go there: a version's line
+      // takes no field or logic block.
+      insertFieldBlock: (attrs) => {
+        const into = writingIn();
+        if (into === null || !offersFieldBlocks) return null;
+        return elementAt(
+          into,
+          insertFieldBlockInto(into, attrs, fieldBlockText),
+        );
+      },
+      insertLogicBlock: (meta, branches) => {
+        const into = writingIn();
+        if (into === null || !offersLogicBlocks) return null;
+        return elementAt(into, insertLogicBlock(into, meta, branches));
+      },
+      insertVersions: (insert) => {
+        const into = writingIn();
+        if (into === null || !offersVersions || isDisabled) return null;
+        const before = into.state;
+        if (!into.commands.command(versionsInsertion(insert))) {
+          return null;
+        }
+        const position = into.state.selection.from;
+        recordInsertion(into, before, position);
+        // Here and now: the settings that open take focus from it.
+        into.view.focus();
+        revealInserted(into, position);
+        return elementAt(into, position);
+      },
+      removeInlineValues: (valueId) => {
+        const into = currentEditor();
+        if (into === null) return;
+        const ranges: { from: number; to: number }[] = [];
+        into.state.doc.descendants((node, position) => {
+          if (
+            node.type.name === INLINE_VALUE_NODE &&
+            node.attrs.id === valueId
+          ) {
+            ranges.push({ from: position, to: position + node.nodeSize });
+          }
+          return true;
+        });
+        if (ranges.length === 0) return;
+        into
+          .chain()
+          .focus()
+          .command(({ tr }) => {
+            // From the end, so each range is still where it was found.
+            for (const range of ranges.toReversed()) {
+              tr.delete(range.from, range.to);
+            }
+            return true;
+          })
+          .run();
+      },
+      refreshInlineValueData: (refresh) => {
+        const into = currentEditor();
+        if (into !== null) refreshInlineValueDataIn(into, refresh);
+      },
+      focus: () => {
+        if (target === null || target.isDestroyed) return;
+        // Here and now, not through the focus command, which waits for the
+        // next frame: a menu or list that has just closed took focus with
+        // it, and keys typed before that frame reached no element at all.
+        target.view.focus();
+        if (target.view.hasFocus()) {
+          target.commands.scrollIntoView();
+          return;
+        }
+        // Behind a modal dialog that is still closing, the page is inert and
+        // the text cannot take focus yet: the focus command tries again on
+        // the next frame.
+        target.commands.focus();
+      },
+      returnFocus: () => handCaretBack(editor),
+    };
+  });
+  const [commands] = useState((): RichTextCommands => ({
+    insertInlineValue: (valueId, inserting) =>
+      drawnCommands.current?.insertInlineValue(valueId, inserting),
+    insertContent: (content) => drawnCommands.current?.insertContent(content),
+    insertFieldBlock: (attrs) =>
+      drawnCommands.current?.insertFieldBlock(attrs) ?? null,
+    insertLogicBlock: (meta, branches) =>
+      drawnCommands.current?.insertLogicBlock(meta, branches) ?? null,
+    insertVersions: (insert) =>
+      drawnCommands.current?.insertVersions(insert) ?? null,
+    removeInlineValues: (valueId) =>
+      drawnCommands.current?.removeInlineValues(valueId),
+    refreshInlineValueData: (refresh) =>
+      drawnCommands.current?.refreshInlineValueData(refresh),
+    focus: () => drawnCommands.current?.focus(),
+    returnFocus: () => drawnCommands.current?.returnFocus() ?? true,
+  }));
+  useImperativeHandle(commandsRef, () => commands, [commands]);
+  // What the removal of an element from the text (`removalMark`) was as a
+  // press on Undo or Redo began; null between presses.
+  const historyPress = useRef<Readonly<{ mark: object | undefined }> | null>(
+    null,
+  );
+
   if (!editor) {
     return null;
   }
 
   const actOn = target ?? editor;
-  // A version's line is a single line of inline text, so headings, lists and
-  // rules only apply to the text around it.
-  const blocksEditable = actOn === editor;
-
-  const getActiveFormattingValues = () => {
-    const values: string[] = [];
-    if (editorState.isBold) values.push('bold');
-    if (editorState.isItalic) values.push('italic');
-    return values;
-  };
+  // Each control is available where its command can run at the caret (see
+  // `availableAt`), in a field that can be edited.
+  const available = editorState.can;
 
   const activeHeadingLevel = (): HeadingLevel | undefined => {
     if (editorState.isH1) return 1;
@@ -2114,9 +2839,9 @@ export default function RichTextEditorField({
 
   const prepareLinkPopoverState = () => {
     const previousHref = actOn.getAttributes('link').href;
-    const { from, to } = actOn.state.selection;
-
-    linkSelectionRef.current = { from, to };
+    // As a bookmark, so that a caret between blocks (a gap) comes back as
+    // that, not as a text caret where there is no line.
+    linkSelectionRef.current = actOn.state.selection.getBookmark();
     setLinkHref(typeof previousHref === 'string' ? previousHref : '');
     setIsEditingExistingLink(typeof previousHref === 'string');
     setLinkValidationMessage('');
@@ -2141,7 +2866,10 @@ export default function RichTextEditorField({
     const chain = actOn.chain().focus();
 
     if (selection) {
-      chain.setTextSelection(selection);
+      chain.command(({ tr }) => {
+        tr.setSelection(selection.resolve(tr.doc));
+        return true;
+      });
     }
 
     if (extendLinkRange) {
@@ -2185,9 +2913,6 @@ export default function RichTextEditorField({
 
   const showHeadings = headingLevels.length > 0;
   const showThematicBreak = options.thematicBreak;
-  const toolbarTokens = (tokensProp ?? []).filter(
-    ({ inToolbar }) => inToolbar !== false,
-  );
   // How a file is chosen, where the text can hold files as blocks.
   const pickAsset = holdsAssetBlocks ? assetBlocks?.pick : undefined;
   // A file is chosen in the consumer's picker, which takes focus and time,
@@ -2195,209 +2920,85 @@ export default function RichTextEditorField({
   // editor as it is by then.
   const pickAssetBlock = async (kind: RichTextAssetBlockKind) => {
     if (pickAsset === undefined) return;
-    const { from, to } = editor.state.selection;
+    const askedAt = editor.state.selection.toJSON();
     const assetId = await pickAsset(kind);
     const into = latestEditor.current;
     if (assetId === undefined || into === null || into.isDestroyed) return;
     if (!into.isEditable) return;
-    const size = into.state.doc.content.size;
-    into.commands.setTextSelection({
-      from: Math.min(from, size),
-      to: Math.min(to, size),
-    });
-    insertAssetBlock(into, assetId);
+    // Where the selection was when the file was asked for, whatever it was
+    // (a caret, a selected block, a gap), or the end of the text where the
+    // document has changed under it since.
+    let asked: Selection;
+    try {
+      asked = Selection.fromJSON(into.state.doc, askedAt);
+    } catch {
+      asked = Selection.atEnd(into.state.doc);
+    }
+    const inserted = into
+      .chain()
+      .focus()
+      .command(({ tr }) => {
+        tr.setSelection(asked);
+        return true;
+      })
+      .command(assetBlockInsertion(assetId))
+      .run();
+    if (inserted) revealInserted(into);
   };
-  const emojiMenuContents: RichTextInsertMenu = {
+  const emojiMenuContents: RichTextEmojiMenu = {
     label: intl.formatMessage(messages.emojiMenu),
     items: emojiMenuList,
   };
   const highlighted =
     typedEmoji === null ? undefined : suggestions[typedEmoji.index];
 
-  const insertItem = (item: RichTextInsertMenuItem) => {
-    if (item.disabled === true) return;
-    // Where the caret is now, for content that arrives later: by then the
-    // editor may have been replaced by one holding the same document.
-    const opened = triggered;
-    const picked = actOn;
-    const pickedRange = {
-      from: picked.state.selection.from,
-      to: picked.state.selection.to,
-    };
-    const pickedInField = picked === editor;
-    const insert = (given: JSONContent | readonly JSONContent[]) => {
-      const content = isContentList(given) ? [...given] : given;
-      if (opened !== null && !opened.editor.isDestroyed) {
-        const { editor: into, position } = opened;
-        // What the menu was opened by typing is replaced, if it is still
-        // there.
-        const typed =
-          opened.typed.length > 0 &&
-          into.state.doc.textBetween(
-            position,
-            Math.min(
-              position + opened.typed.length,
-              into.state.doc.content.size,
-            ),
-          ) === opened.typed;
-        const length = opened.typed.length;
-        const sizeBefore = into.state.doc.content.size;
-        into
-          .chain()
-          .focus()
-          .insertContentAt(
-            typed ? { from: position, to: position + length } : position,
-            content,
-          )
-          .run();
-        selectInsertedVersions(into, position, sizeBefore, typed ? length : 0);
-        setCaretReturnsTo(into);
-        return;
-      }
-      // The field's editor as it is now: the one picked in may have been
-      // replaced since, without yet knowing it.
-      const into =
-        pickedInField || picked.isDestroyed ? latestEditor.current : picked;
-      if (into === null || into.isDestroyed) return;
-      // The same place in the editor that took the picked one's place, when
-      // that was the field's own; otherwise wherever its caret is.
-      const size = into.state.doc.content.size;
-      const range =
-        into === picked || pickedInField
-          ? {
-              from: Math.min(pickedRange.from, size),
-              to: Math.min(pickedRange.to, size),
-            }
-          : { from: into.state.selection.from, to: into.state.selection.to };
-      into.chain().focus().insertContentAt(range, content).run();
-      selectInsertedVersions(into, range.from, size, range.to - range.from);
-      setCaretReturnsTo(into);
-    };
-    setTriggered(null);
-    setOpenMenu(null);
-    if (item.request === undefined) insert(item.content);
-    else item.request(insert);
-  };
-  // One of the two menus, behind its toolbar button: the values to insert
-  // (also opened by typing the trigger), or the logic.
-  const renderMenu = (
-    menu: RichTextInsertMenu,
-    kind: 'values' | 'logic' | 'emoji',
-    Icon: typeof Syringe,
-  ) => {
-    // Judged where the text goes: the version the menu was opened in by
-    // typing, or the one the toolbar acts on.
-    const place = versionPlaceOf(triggered?.editor ?? actOn);
-    const required = new Set(
-      menu.items.flatMap((item) =>
-        item.required?.(place) === true ? [item.id] : [],
-      ),
-    );
-    const missing = required.size > 0;
-    const missingText = intl.formatMessage(messages.insertMenuRequiredMissing);
-    // The button keeps its name; what is missing is its description.
-    const missingId = `${menuDescriptionId}-${kind}`;
-    return (
-      <Popover
-        key={kind}
-        open={openMenu === kind && !isDisabled}
-        onOpenChange={(open) => {
-          if (open && kind === 'emoji') askForEmoji();
-          setOpenMenu(open ? kind : null);
-          if (open) setCaretReturnsTo(null);
-          if (!open) setTriggered(null);
-        }}
-      >
-        <Tooltip>
-          <PopoverTrigger asChild nativeButton disabled={isDisabled}>
-            <TooltipTrigger
-              render={
-                <ToolbarButton
-                  className={cx(toolbarButtonStyles, missing && 'relative')}
-                  disabled={isDisabled}
-                  aria-label={menu.label}
-                  aria-describedby={missing ? missingId : undefined}
-                  data-missing={missing || undefined}
-                  onMouseDown={() => setTriggered(null)}
-                >
-                  <Icon aria-hidden />
-                  {missing && (
-                    <>
-                      <span
-                        aria-hidden
-                        className="bg-warning absolute inset-e-1 top-1 size-2 rounded-full"
-                      />
-                      <span id={missingId} hidden>
-                        {missingText}
-                      </span>
-                    </>
-                  )}
-                </ToolbarButton>
-              }
-            />
-          </PopoverTrigger>
-          <TooltipContent>
-            {menu.label}
-            {missing && (
-              <span className="block font-normal">{missingText}</span>
-            )}
-          </TooltipContent>
-        </Tooltip>
-        <PopoverContent
-          align="start"
-          side="bottom"
-          aria-label={menu.label}
-          // A list of options, padded as menus and comboboxes are.
-          spacing="xs"
-          anchor={triggered === null ? undefined : caretAnchorRef}
-          // Closed by a pick, the menu hands the caret to the text
-          // the item went into; opened by typing, back to the
-          // text it was typed in.
-          finalFocus={() => {
-            // Focus already back in this text stays where it is:
-            // a click into the line that closed the menu, or into
-            // a version of the value just inserted, put the caret
-            // there, and moving it would send what is typed next
-            // somewhere else.
-            const root = editor?.isDestroyed ? null : editor;
-            const active = root?.view.dom.ownerDocument.activeElement;
-            if (
-              root != null &&
-              active instanceof Node &&
-              root.view.dom.contains(active)
-            ) {
-              return false;
-            }
-            const into = caretReturnsTo;
-            if (into === null || into.isDestroyed) return true;
-            // Through the editor, rather than by naming its
-            // element for Base UI to focus: focused that way, the
-            // browser puts the caret at the start of the text, and
-            // ProseMirror moves it back only if it notices within
-            // 200 ms and the text was not clicked just before, so
-            // what was typed next could go in at the start. The
-            // editor puts its own caret back as it takes focus. A
-            // microtask later, as Base UI would have moved focus.
-            queueMicrotask(() => {
-              if (!into.isDestroyed) into.view.focus();
-            });
-            return false;
-          }}
-        >
-          <InsertMenuList
-            menu={menu}
-            onPick={insertItem}
-            required={required}
-            {...(kind === 'emoji' && { limit: EMOJI_MENU_LIMIT })}
-          />
-        </PopoverContent>
-      </Popover>
-    );
-  };
+  // The emoji menu, behind its toolbar button.
+  const renderEmojiMenu = (menu: RichTextEmojiMenu) => (
+    <EmojiMenuButton
+      key="emoji"
+      label={menu.label}
+      items={menu.items}
+      open={openMenu === 'emoji'}
+      disabled={isDisabled || !available.text}
+      onOpenChange={(open) => {
+        if (open) askForEmoji();
+        setOpenMenu(open ? 'emoji' : null);
+        if (open) setCaretReturnsTo(null);
+        if (!open) setTriggered(null);
+      }}
+      onTriggerMouseDown={() => setTriggered(null)}
+      anchor={triggered === null ? undefined : caretAnchorRef}
+      // Closed by a pick, the menu hands the caret to the text the item went
+      // into.
+      finalFocus={() => handCaretBack(editor)}
+      onPick={insertItemFromMenu}
+    />
+  );
   const showHistory = options.history;
   // Undone or redone in the field's history, with the caret handed back to
   // the editor it was in: a version's, while that version is still there.
-  const actInHistory = (step: 'undo' | 'redo') => {
+  // A press that closes the list or settings of an element that is removed
+  // when they close (such as a field that still has no attribute) removes
+  // that element before the press reaches the button: it is taken back out
+  // as if it had never been put in (`takeBackInsertion`), or, where the text
+  // has changed since it went in, removed as an ordinary change. Either way
+  // the press has already made one change, so it does nothing more: one
+  // press, one step. Otherwise the undo would bring back the element that
+  // the same press removed.
+  const noteHistoryPress = () => {
+    historyPress.current = { mark: removalMark(editor) };
+  };
+  const actInHistory = (step: 'undo' | 'redo', event: ReactMouseEvent) => {
+    const press = historyPress.current;
+    historyPress.current = null;
+    // A click from the keyboard (detail 0) has no press to compare with.
+    if (
+      event.detail > 0 &&
+      press !== null &&
+      elementRemovedSince(editor, press.mark)
+    ) {
+      return;
+    }
     if (actOn === editor) {
       editor.chain().focus()[step]().run();
       return;
@@ -2408,28 +3009,29 @@ export default function RichTextEditorField({
 
   // The toolbar's groups, in the order they are shown: what was done and can
   // be undone; what kind of block the line is; how its words are marked;
-  // lists; what can be put in at the caret; the files a text can hold; and
-  // last what is particular to this field, the values and logic its text can
-  // show. Each lists what it has to offer, and one with nothing is not drawn.
+  // lists; what any text can have put in at the caret (a link, a break, an
+  // emoji); what is particular to this field, the consumer's insert tools
+  // (values, fields, logic blocks); and last the files a text can hold. Each
+  // lists what it has to offer, and one with nothing is not drawn.
   const historyItems = showHistory
     ? [
         <ToolbarButton
           key="undo"
-          className={toolbarButtonStyles}
           disabled={isDisabled || !historyState?.canUndo}
           lang="en"
           aria-label="Undo"
-          onClick={() => actInHistory('undo')}
+          onPointerDownCapture={noteHistoryPress}
+          onClick={(event) => actInHistory('undo', event)}
         >
           <Undo />
         </ToolbarButton>,
         <ToolbarButton
           key="redo"
-          className={toolbarButtonStyles}
           disabled={isDisabled || !historyState?.canRedo}
           lang="en"
           aria-label="Redo"
-          onClick={() => actInHistory('redo')}
+          onPointerDownCapture={noteHistoryPress}
+          onClick={(event) => actInHistory('redo', event)}
         >
           <Redo />
         </ToolbarButton>,
@@ -2437,15 +3039,20 @@ export default function RichTextEditorField({
     : [];
 
   // Nothing in a field that cannot be edited changes its text, and neither
-  // does the style of a line inside a version, which is a line of words.
-  const textStyleUnavailable = isDisabled || !blocksEditable;
+  // does the style of a line that cannot be a block of its own, such as a
+  // version's or a field's question.
+  const textStyleUnavailable = isDisabled || !available.textStyle;
   const pickTextStyle = (level: HeadingLevel | undefined) => {
     // The editor is asked as well as this render: a list that is closing is
     // still drawn for a moment as it was when it was open, and a choice made
     // in that moment would arrive with what was true then.
     if (textStyleUnavailable || !editor.isEditable) return false;
     if (level === undefined) actOn.chain().focus().setParagraph().run();
-    else actOn.chain().focus().setHeading({ level }).run();
+    // A heading made from the toolbar is scrolled to the middle of the page,
+    // as everything the toolbar puts in is (`revealInserted`).
+    else if (actOn.chain().focus().setHeading({ level }).run()) {
+      revealInserted(actOn);
+    }
     return true;
   };
   const textStyleItems = showHeadings
@@ -2460,39 +3067,11 @@ export default function RichTextEditorField({
       ]
     : [];
 
-  const formattingItems = [
-    options.bold && (
-      <ToolbarToggleButton
-        key="bold"
-        className={toolbarButtonStyles}
-        disabled={isDisabled}
-        value="bold"
-        lang="en"
-        aria-label="Bold"
-      >
-        <Bold />
-      </ToolbarToggleButton>
-    ),
-    options.italic && (
-      <ToolbarToggleButton
-        key="italic"
-        className={toolbarButtonStyles}
-        disabled={isDisabled}
-        value="italic"
-        lang="en"
-        aria-label="Italic"
-      >
-        <Italic />
-      </ToolbarToggleButton>
-    ),
-  ];
-
   const listItems = [
     options.lists.bullet && (
       <ToolbarToggleButton
         key="bullet"
-        className={toolbarButtonStyles}
-        disabled={isDisabled || !blocksEditable}
+        disabled={isDisabled || !available.bulletList}
         value="bullet"
         lang="en"
         aria-label="Bullet list"
@@ -2503,8 +3082,7 @@ export default function RichTextEditorField({
     options.lists.ordered && (
       <ToolbarToggleButton
         key="ordered"
-        className={toolbarButtonStyles}
-        disabled={isDisabled || !blocksEditable}
+        disabled={isDisabled || !available.orderedList}
         value="ordered"
         lang="en"
         aria-label="Numbered list"
@@ -2514,6 +3092,9 @@ export default function RichTextEditorField({
     ),
   ];
 
+  // A link, only on words that can carry one: not in a field's question or
+  // hint.
+  const linkUnavailable = isDisabled || !available.link;
   // What goes in at the caret: a link on the words selected, a rule between
   // two blocks, an emoji.
   const insertItems = [
@@ -2523,7 +3104,7 @@ export default function RichTextEditorField({
         // Closed by the render that makes the field unavailable, not
         // by the effect that follows it: an effect leaves one commit
         // in which the panel is on screen with its controls live.
-        open={isLinkPopoverOpen && !isDisabled}
+        open={isLinkPopoverOpen && !linkUnavailable}
         onOpenChange={setLinkPopoverOpen}
       >
         {/*
@@ -2532,18 +3113,17 @@ export default function RichTextEditorField({
           as available while every one of its siblings is not:
           `aria-disabled="false"`, undimmed, and ready to open on a press.
         */}
-        <PopoverTrigger asChild disabled={isDisabled}>
+        <PopoverTrigger asChild disabled={linkUnavailable}>
           <ToolbarButton
-            className={toolbarButtonStyles}
-            disabled={isDisabled}
+            disabled={linkUnavailable}
             lang="en"
             aria-label={editorState.isLink ? 'Edit link' : 'Add link'}
             // No `aria-pressed`: PopoverTrigger makes this a
             // disclosure, and a disclosure must not also claim to be
             // a toggle. Whether a link is present is already carried
-            // by the accessible name above; `data-pressed` drives the
-            // selected styling without asserting an ARIA state.
-            data-pressed={editorState.isLink ? true : undefined}
+            // by the accessible name above; `selected` gives the
+            // selected look without an ARIA state.
+            selected={editorState.isLink}
             onMouseDown={(event) => {
               event.preventDefault();
               selectLinkForEditing();
@@ -2637,16 +3217,29 @@ export default function RichTextEditorField({
     showThematicBreak && (
       <ToolbarButton
         key="thematicBreak"
-        className={toolbarButtonStyles}
-        disabled={isDisabled || !blocksEditable}
+        disabled={isDisabled || !available.rule}
         lang="en"
         aria-label="Thematic break"
-        onClick={() => actOn.chain().focus().setHorizontalRule().run()}
+        // The rule itself is scrolled to the middle of the page, not the
+        // line after it that the caret moves to.
+        onClick={() => {
+          let placed: number | undefined;
+          const inserted = actOn
+            .chain()
+            .focus()
+            .command(
+              ruleInsertion((position) => {
+                placed = position;
+              }),
+            )
+            .run();
+          if (inserted) revealInserted(actOn, placed);
+        }}
       >
         <Minus />
       </ToolbarButton>
     ),
-    offersEmoji && renderMenu(emojiMenuContents, 'emoji', Smile),
+    offersEmoji && renderEmojiMenu(emojiMenuContents),
   ];
 
   // The files the text can hold as blocks.
@@ -2656,8 +3249,7 @@ export default function RichTextEditorField({
       : ASSET_BLOCK_BUTTONS.map(({ kind, label, Icon }) => (
           <ToolbarButton
             key={kind}
-            className={toolbarButtonStyles}
-            disabled={isDisabled || !blocksEditable}
+            disabled={isDisabled || !available.assetBlock}
             lang="en"
             aria-label={label}
             onClick={() => void pickAssetBlock(kind)}
@@ -2666,79 +3258,46 @@ export default function RichTextEditorField({
           </ToolbarButton>
         ));
 
-  const dynamicContentItems = [
-    insertMenu !== undefined && renderMenu(insertMenu, 'values', Syringe),
-    logicMenu !== undefined && renderMenu(logicMenu, 'logic', Split),
-    ...toolbarTokens.map((token) => {
-      const missing =
-        requiredTokens.has(token.id) && !placedTokens.has(token.id);
-      return (
-        <ToolbarButton
-          key={token.id}
-          className={toolbarTokenButtonStyles}
-          disabled={isDisabled}
-          data-missing={missing || undefined}
-          aria-label={
-            missing
-              ? `Insert “${presentationalTextValue(token.label)}” (required in this text)`
-              : `Insert “${presentationalTextValue(token.label)}”`
-          }
-          onClick={() =>
-            actOn
-              .chain()
-              .focus()
-              .insertContent({
-                type: TOKEN_NODE,
-                attrs: { id: token.id },
-              })
-              .run()
-          }
-        >
-          <Plus aria-hidden />
-          {/* Named as its pill is, in the interface's language: the toolbar
-              sits in the region of the text's own. */}
-          <span {...tokenPillLanguage(token.label, interfaceLanguage)}>
-            {presentationalTextValue(token.label)}
-          </span>
-          {missing && (
-            <span
-              aria-hidden
-              className="bg-warning size-2 shrink-0 rounded-full"
-            />
-          )}
-        </ToolbarButton>
-      );
-    }),
+  // What the consumer's insert tools are drawn with.
+  const insertState: RichTextInsertState = {
+    commands,
+    canInsertFieldBlocks:
+      !isDisabled && offersFieldBlocks && available.fieldBlock,
+    canInsertLogicBlocks:
+      !isDisabled && offersLogicBlocks && available.logicBlock,
+    canInsertVersions: !isDisabled && offersVersions && available.versions,
+    canInsertInline: !isDisabled && available.text,
+    trigger:
+      triggered === null
+        ? null
+        : { anchor: caretAnchorRef, dismiss: () => setTriggered(null) },
+    versionPlace: versionPlaceOf(triggered?.editor ?? actOn),
+  };
+
+  // The consumer's tools for putting things in the text.
+  const insertToolItems = [
+    renderInsertTools !== undefined && (
+      <ReactFragment key="insertTools">
+        {renderInsertTools(insertState)}
+      </ReactFragment>
+    ),
   ];
 
   const toolbarGroups: readonly ToolbarGroup[] = [
     { key: 'history', label: 'History', items: historyItems },
     { key: 'textStyle', label: 'Text style', items: textStyleItems },
-    {
-      key: 'formatting',
-      label: 'Formatting',
-      items: formattingItems,
-      // One element carrying both the toolbar-group and toggle-group
-      // behaviours: a ToggleGroup nested inside a Toolbar.Group wrapper
-      // renders two nested `group` roles announcing nothing new.
-      toggles: (
-        <ToggleGroup
-          value={getActiveFormattingValues()}
-          onValueChange={(values: string[]) => {
-            const shouldBeBold = values.includes('bold');
-            const shouldBeItalic = values.includes('italic');
-
-            if (shouldBeBold !== editorState.isBold) {
-              actOn.chain().focus().toggleBold().run();
-            }
-            if (shouldBeItalic !== editorState.isItalic) {
-              actOn.chain().focus().toggleItalic().run();
-            }
-          }}
-          multiple
-        />
-      ),
-    },
+    formattingToolbarGroup({
+      offered: { bold: options.bold, italic: options.italic },
+      active: { bold: editorState.isBold, italic: editorState.isItalic },
+      disabled: {
+        bold: isDisabled || !available.bold,
+        italic: isDisabled || !available.italic,
+      },
+      toggle: (mark) => {
+        if (mark === 'bold') actOn.chain().focus().toggleBold().run();
+        else actOn.chain().focus().toggleItalic().run();
+      },
+    }),
     {
       key: 'lists',
       label: 'Lists',
@@ -2748,13 +3307,21 @@ export default function RichTextEditorField({
           value={getActiveListValue()}
           onValueChange={(values: string[]) => {
             const newValue = values[0];
+            // A list made from the toolbar is scrolled to the middle of
+            // the page (`madeListAt`); one taken away is not.
             if (newValue === 'bullet') {
-              if (!editorState.isBulletList) {
-                actOn.chain().focus().toggleBulletList().run();
+              if (
+                !editorState.isBulletList &&
+                actOn.chain().focus().toggleBulletList().run()
+              ) {
+                revealInserted(actOn, madeListAt(actOn));
               }
             } else if (newValue === 'ordered') {
-              if (!editorState.isOrderedList) {
-                actOn.chain().focus().toggleOrderedList().run();
+              if (
+                !editorState.isOrderedList &&
+                actOn.chain().focus().toggleOrderedList().run()
+              ) {
+                revealInserted(actOn, madeListAt(actOn));
               }
             } else {
               if (editorState.isBulletList) {
@@ -2767,41 +3334,37 @@ export default function RichTextEditorField({
         />
       ),
     },
-    { key: 'insert', label: 'Insert', items: insertItems },
-    { key: 'media', label: 'Insert a file', items: mediaItems },
     {
-      key: 'dynamicContent',
-      label: 'Insert a placeholder',
-      items: dynamicContentItems,
+      key: 'insert',
+      label: 'Insert a link, break or emoji',
+      items: insertItems,
     },
+    {
+      key: 'insertTools',
+      label: insertToolsGroupLabel,
+      items: insertToolItems,
+      // The consumer's tools are one entry, however many controls they draw.
+      named: true,
+    },
+    { key: 'media', label: 'Insert a file', items: mediaItems },
   ];
 
   return (
     <div
+      ref={fieldRef}
       className={editorContainerVariants({
         state: inputState,
-        className,
+        // The frames are placed over the editor, from its corner.
+        className: cx(showsBlockFrames && 'relative', className),
       })}
+      data-block-frames-host={showsBlockFrames || undefined}
       onFocus={(event) => {
-        if (inactiveTimerRef.current !== null) {
-          clearTimeout(inactiveTimerRef.current);
-          inactiveTimerRef.current = null;
-        }
-        setIsActive(true);
+        activeOnFocus();
         setIsFocused(true);
         onFocus?.(event);
       }}
       onBlur={(event) => {
-        if (inactiveTimerRef.current !== null) {
-          clearTimeout(inactiveTimerRef.current);
-        }
-        inactiveTimerRef.current = setTimeout(() => {
-          inactiveTimerRef.current = null;
-          setIsActive(false);
-          // The version folds but stays mounted, so the toolbar would go on
-          // acting on its hidden text the next time it is used directly.
-          setVersionEditor(null);
-        }, 0);
+        activeOnBlur(event);
         if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
           return;
         }
@@ -2819,31 +3382,46 @@ export default function RichTextEditorField({
       }}
     >
       <NestedEditingContext.Provider value={nestedEditing}>
-        <AssetBlockFieldContext.Provider value={assetBlockField}>
-          <EditorContent
-            editor={editor}
-            className={editorContentVariants({ singleLine })}
-          />
-        </AssetBlockFieldContext.Provider>
+        <BlockFramesContext.Provider
+          value={showsBlockFrames ? blockFrames : null}
+        >
+          <AssetBlockFieldContext.Provider value={assetBlockField}>
+            <FieldBlocksContext.Provider value={fieldBlocksField}>
+              <LogicBlocksContext.Provider value={logicBlocksField}>
+                <EditorContent
+                  editor={editor}
+                  className={editorContentVariants({
+                    singleLine,
+                    blockFrames: showsBlockFrames,
+                  })}
+                />
+              </LogicBlocksContext.Provider>
+            </FieldBlocksContext.Provider>
+          </AssetBlockFieldContext.Provider>
+        </BlockFramesContext.Provider>
       </NestedEditingContext.Provider>
+      {showsBlockFrames && editor !== null && !isDisabled && (
+        <BlockFrameLayer
+          editor={editor}
+          store={blockFrames}
+          active={isActive}
+        />
+      )}
       {triggered !== null && (
-        // Where the trigger was typed, for the insert menu to open beside.
+        // Where the trigger was typed, for the insert tools to open beside.
         <span
           ref={caretAnchorRef}
           aria-hidden
           className="pointer-events-none fixed w-0"
-          style={{
-            left: triggered.anchor.left,
-            top: triggered.anchor.top,
-            height: triggered.anchor.height,
-          }}
         />
       )}
       {typedEmoji !== null && suggestions.length > 0 && !isDisabled && (
-        // Beside the caret, under the name being typed, while the keyboard
-        // stays in the text: the arrow keys move through the list, Enter or
-        // Tab takes the one highlighted, and Escape puts it away.
+        // Beside the caret, under the name being typed (or above it, where
+        // the window has no room below), while the keyboard stays in the
+        // text: the arrow keys move through the list, Enter or Tab takes the
+        // one highlighted, and Escape puts it away.
         <Surface
+          ref={emojiSuggestionsRef}
           floating
           noContainer
           spacing="xs"
@@ -2855,10 +3433,6 @@ export default function RichTextEditorField({
           aria-label="Emoji suggestions"
           data-emoji-suggestions=""
           className="fixed z-3000 flex w-max max-w-72 flex-col"
-          style={{
-            left: typedEmoji.anchor.left,
-            top: typedEmoji.anchor.top + typedEmoji.anchor.height + 4,
-          }}
         >
           {suggestions.map((suggestion, index) => (
             <div
@@ -2876,7 +3450,16 @@ export default function RichTextEditorField({
                 event.preventDefault();
                 pickEmoji(suggestion);
               }}
-              onMouseEnter={() => setTypedEmoji({ ...typedEmoji, index })}
+              // Highlighted where the pointer is moved, not where the list
+              // passes under a pointer that stays still: the list follows
+              // the caret as the text scrolls, and the browser tells the
+              // emoji it passes under that the pointer entered them.
+              onMouseMove={(event) => {
+                if (event.movementX === 0 && event.movementY === 0) return;
+                if (index !== typedEmoji.index) {
+                  setTypedEmoji({ ...typedEmoji, index });
+                }
+              }}
             >
               <span aria-hidden>{suggestion.emoji}</span>
               <span dir="ltr" className="text-match-parent">
@@ -2901,6 +3484,24 @@ export default function RichTextEditorField({
             ? ''
             : `${highlighted.emoji} ${highlighted.names[0] ?? ''}`}
         </span>
+      )}
+      {offersInlineValues && (
+        // Said as a value with parameters is left: what happened to it.
+        <span
+          aria-live="polite"
+          aria-atomic="true"
+          lang="en"
+          className="sr-only"
+        >
+          {inlineValueAnnouncement}
+        </span>
+      )}
+      {describesBlockKeys && (
+        // What the editor's description says of its blocks' keys. Read only
+        // by a screen reader, so in English.
+        <p id={blockKeysId} lang="en" className="sr-only">
+          {blockKeyDescription(offersFieldBlocks && available.fieldBlock)}
+        </p>
       )}
       <EditorToolbar groups={toolbarGroups} unavailable={isDisabled} />
     </div>

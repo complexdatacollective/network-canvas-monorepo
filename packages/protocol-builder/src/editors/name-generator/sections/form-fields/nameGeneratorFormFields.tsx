@@ -1,12 +1,18 @@
 import { useCallback, useMemo } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { nameGeneratorStage } from '@codaco/protocol-validation';
 
 import { attributeAvailabilityMessages } from '../../../../codebook/attributeAvailability.ts';
 import { draftAdditionalAttributePromptNumbers } from '../../../../codebook/variableValidation.ts';
 import { useStageValue } from '../../../../form/stageFormHooks.ts';
-import FormFieldsSection from '../../../../sections/form-fields/FormFieldsSection.tsx';
+import { markdownTextShapeAt } from '../../../../localization/textShape.ts';
+import FormDocumentSection from '../../../../sections/form-document/FormDocumentSection.tsx';
 import type { StageSection } from '../../../defineStageEditor.tsx';
+
+// Shown in a dialog under the form's title, so its headings are limited by
+// the schema.
+const FORM_SHAPE = markdownTextShapeAt(nameGeneratorStage, ['form', 'content']);
 
 function NameGeneratorFormFields() {
   const intl = useAppIntl();
@@ -16,7 +22,7 @@ function NameGeneratorFormFields() {
     [prompts],
   );
   // Stable across renders that did not change the prompts: a fresh array
-  // re-registers the field list's validator.
+  // re-registers the form's validator.
   const draftUnvalidatedVariables = useMemo(
     () => [...promptNumbers.keys()],
     [promptNumbers],
@@ -30,9 +36,10 @@ function NameGeneratorFormFields() {
   );
 
   return (
-    <FormFieldsSection
+    <FormDocumentSection
       subject="node"
       hasTitle
+      contentShape={FORM_SHAPE}
       draftUnvalidatedVariables={draftUnvalidatedVariables}
       draftUnvalidatedReason={draftUnvalidatedReason}
     />

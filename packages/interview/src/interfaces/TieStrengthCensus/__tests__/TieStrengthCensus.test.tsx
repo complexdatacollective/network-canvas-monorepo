@@ -18,6 +18,7 @@ import {
   type LocalizationDeclaration,
   type LocalizedString,
 } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -83,12 +84,12 @@ const makeCodebook = (
   ],
 ) => ({
   node: {
-    [NODE_TYPE]: {
+    [NODE_TYPE]: withDefaultNodeLabel({
       name: 'Person',
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
       variables: { [NAME_VAR]: { name: 'name', type: 'text' } },
-    },
+    }),
   },
   edge: {
     [EDGE_TYPE]: {
@@ -432,7 +433,7 @@ describe('TieStrengthCensus dynamic values', () => {
           },
         })),
       } as StageProps<'TieStrengthCensus'>['stage'],
-      // The second has no name, so it is unnamed.
+      // The second has no name, so it shows its number among its type.
       nodes: [
         { ...first!, [entityAttributesProperty]: { [NAME_VAR]: 'Ada' } },
         second!,
@@ -441,7 +442,7 @@ describe('TieStrengthCensus dynamic values', () => {
 
     expect(
       await screen.findByRole('option', {
-        name: 'Ada and Unnamed are not close',
+        name: 'Ada and Node 2 are not close',
       }),
     ).toBeInTheDocument();
   });

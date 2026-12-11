@@ -16,6 +16,7 @@ import {
   type Codebook,
   type Validation,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -94,7 +95,7 @@ function buildCodebook(
 ): Codebook {
   return {
     node: {
-      [NODE_TYPE]: {
+      [NODE_TYPE]: nodeTypeFixture({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -113,7 +114,7 @@ function buildCodebook(
             component: 'Toggle',
           },
         },
-      },
+      }),
     },
     edge: {},
     ego: { variables: {} },
@@ -276,7 +277,9 @@ describe('QuickNodeForm honours codebook validation', () => {
     fireEvent.submit(input.closest('form')!);
 
     await waitFor(() => expect(addNode).toHaveBeenCalledTimes(1));
-    expect(addNode).toHaveBeenCalledWith({ [TARGET_VARIABLE]: '' });
+    // An empty entry is no answer, so the node is added without one rather
+    // than with empty text.
+    expect(addNode).toHaveBeenCalledWith({});
   });
 
   it('accepts an empty entry when the codebook has no validation rules', async () => {
@@ -288,7 +291,7 @@ describe('QuickNodeForm honours codebook validation', () => {
     fireEvent.submit(input.closest('form')!);
 
     await waitFor(() => expect(addNode).toHaveBeenCalledTimes(1));
-    expect(addNode).toHaveBeenCalledWith({ [TARGET_VARIABLE]: '' });
+    expect(addNode).toHaveBeenCalledWith({});
   });
 
   it('clears a successful value when adding the node updates the live validation context before submission finishes', async () => {

@@ -12,7 +12,10 @@ import MultiSelect from '../../form/arrayFields/MultiSelect.tsx';
 import { SectionHeaderActionContext } from '../../form/sectionHeaderAction.ts';
 import { useStageValue } from '../../form/stageFormHooks.ts';
 import { fixtureMessage } from '../../testing/i18n.ts';
-import { fixtureStageId } from '../../testing/protocolFixture.ts';
+import {
+  fixtureStageId,
+  fixtureVariableId,
+} from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
 import { testId } from '../../testing/testId.ts';
 import BuilderSection, { type SectionCapability } from '../BuilderSection.tsx';
@@ -134,14 +137,17 @@ const CARD_COLUMNS = [
   { fieldName: 'label', control: 'localizedInput' as const, label: 'Label' },
 ];
 
-/** What each file turned out to hold. The two share only `name`. */
+const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
+const AGE = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'age');
+
+/** The attributes each file's columns are stored in. The two share only `name`. */
 const FILE_COLUMNS: Record<string, { value: string; label: string }[]> = {
   roster_data: [
-    { value: 'name', label: 'name' },
-    { value: 'age', label: 'age' },
+    { value: NAME, label: 'name' },
+    { value: AGE, label: 'age' },
   ],
   another_roster: [
-    { value: 'name', label: 'name' },
+    { value: NAME, label: 'name' },
     { value: 'city', label: 'city' },
   ],
 };
@@ -200,7 +206,7 @@ function CardDetails() {
  * actually asking about.
  */
 const ANOTHER_ROSTER = {
-  another_roster: {
+  [testId('another_roster')]: {
     type: 'network',
     id: testId('another_roster'),
     name: 'Another roster',
@@ -434,7 +440,7 @@ describe('a capability the researcher switches off', () => {
       additionalProperties: [
         {
           id: expect.stringMatching(/^[0-9a-f-]{36}$/u),
-          variable: 'name',
+          variable: NAME,
           label: { 'en-US': 'Name' },
         },
       ],

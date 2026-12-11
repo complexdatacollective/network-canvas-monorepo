@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 import type { InterviewExportInput } from '@codaco/network-exporters/input';
 import type { ExportOptions } from '@codaco/network-exporters/options';
 import type { Codebook } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -36,11 +38,11 @@ const codebook: Codebook = {
   node: Object.fromEntries(
     Object.entries(nodeTypeNames).map(([id, name]) => [
       id,
-      {
+      withDefaultNodeLabel({
         name,
         color: 'node-color-seq-1' as const,
         shape: { default: 'circle' as const },
-      },
+      }),
     ]),
   ),
   edge: {},
@@ -73,7 +75,13 @@ describe('runPipelineWithData with entity types whose names collide as file name
       data: {
         sessions: [session],
         protocols: {
-          'hash-1': { hash: 'hash-1', name: 'Protocol', codebook },
+          'hash-1': {
+            hash: 'hash-1',
+            name: 'Protocol',
+            codebook,
+            localization: { defaultLocale: 'en', locales: ['en'] },
+            suppliedWording: SUPPLIED_WORDING,
+          },
         },
       },
       options: exportOptions,

@@ -4,9 +4,9 @@ import { stageWordingMessages } from '@codaco/protocol-builder/sections/supplied
 import type { LocalizedString } from '@codaco/protocol-validation';
 
 import MiniTable from '../MiniTable';
-import { SummaryMessage, SummaryText } from '../SummaryText';
+import { SummaryWording } from '../SummaryText';
 import SectionFrame from './SectionFrame';
-import { stageMessageArguments } from './stageMessageArguments';
+import { stageWordingSites } from './stageWordingSites';
 
 /** A stage as the summary reads it: its type and its settings. */
 export type SummaryStage = Readonly<{ type: string }> &
@@ -44,25 +44,16 @@ type StageWordingProps = {
  */
 const StageWording = ({ stage, omits }: StageWordingProps) => {
   const intl = useAppIntl();
-  const declarations = stageMessageArguments(stage);
+  const sites = stageWordingSites(stage);
   const rows = stageWordingSettings(stage.type).flatMap(({ path, label }) => {
     const key = path.join('.');
     if (omits?.(key)) return [];
     const value = textAt(stage, path);
     if (value === undefined) return [];
-    const declaration = declarations.get(key);
     return [
       [
         intl.formatMessage(label),
-        declaration === undefined ? (
-          <SummaryText key={key} value={value} />
-        ) : (
-          <SummaryMessage
-            key={key}
-            value={value}
-            messageArguments={declaration}
-          />
-        ),
+        <SummaryWording key={key} value={value} wording={sites.get(key)} />,
       ],
     ];
   });

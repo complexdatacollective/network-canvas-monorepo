@@ -415,6 +415,7 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
         dyadSource: fromNode?.[entityPrimaryKeyProperty],
         dyadTarget: toNode?.[entityPrimaryKeyProperty],
       }}
+      types={{ dyadSource: fromNode?.type, dyadTarget: toNode?.type }}
     >
       <div className="interface pt-(--interview-top-row) pb-0">
         {hasPairs && (

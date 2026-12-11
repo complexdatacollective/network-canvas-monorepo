@@ -7,7 +7,8 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
-import { generateAttributesForEntity } from './attributes.ts';
+import { constraintsFor, generateAttributesForEntity } from './attributes.ts';
+import type { EntityScopeRef } from './constraints/generateEntityAttributes.ts';
 import type { GenerationContext } from './context.ts';
 
 export function getNodesOfType(nodes: NcNode[], nodeType: string): NcNode[] {
@@ -75,6 +76,20 @@ export function createEdgesForPairs(
   const reused: PairEdge[] = [];
   const negativeIndices: [number, number][] = [];
 
+  // A field that an Alter Edge Form asks only inside a logic block is
+  // answered by that form when the block shows it (`answerForm`), so a new
+  // edge is not given it. Every other variable of the type is drawn here.
+  const scope: EntityScopeRef = { entity: 'edge', type: edgeType };
+  const askedWhenShown = ctx.edgeVariablesAskedWhenShown.get(edgeType);
+  const only =
+    askedWhenShown === undefined || askedWhenShown.size === 0
+      ? undefined
+      : new Set(
+          [...constraintsFor(ctx, scope).keys()].filter(
+            (variable) => !askedWhenShown.has(variable),
+          ),
+        );
+
   for (let i = 0; i < nodes.length; i++) {
     for (let j = i + 1; j < nodes.length; j++) {
       const from = nodes[i]![entityPrimaryKeyProperty];
@@ -99,16 +114,19 @@ export function createEdgesForPairs(
       }
 
       if (ctx.valueGen.randomFloat(0, 1) < probability) {
+        const id = uuid();
         const attrs = generateAttributesForEntity(
           ctx,
-          { entity: 'edge', type: edgeType },
+          scope,
           created.length,
+          id,
+          only === undefined ? undefined : { only },
         );
 
         created.push({
           indices: [i, j],
           edge: {
-            [entityPrimaryKeyProperty]: uuid(),
+            [entityPrimaryKeyProperty]: id,
             type: edgeType,
             from,
             to,

@@ -1,0 +1,16 @@
+- main:
+  - text: Alex and Node 2
+  - button "Alex"
+  - button "Node 2"
+  - status:
+    - heading "Do Alex and Node 2 know each other? Person 1 and person 2 of 3." [level=2]
+  - radiogroup "Alex and Node 2 Do Alex and Node 2 know each other? Person 1 and person 2 of 3.":
+    - radio "Yes"
+    - radio "No"
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

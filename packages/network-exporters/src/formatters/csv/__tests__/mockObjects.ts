@@ -1,6 +1,7 @@
 import { groupBy } from 'es-toolkit';
 
 import type { Codebook } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   caseProperty,
   codebookHashProperty,
@@ -33,7 +34,7 @@ export const mockCodebook = {
     },
   },
   node: {
-    [testTypeId('mock-node-type')]: {
+    [testTypeId('mock-node-type')]: withDefaultNodeLabel({
       name: 'person',
       color: 'color',
       variables: {
@@ -50,8 +51,8 @@ export const mockCodebook = {
           type: 'boolean',
         },
       },
-    },
-    [testTypeId('mock-node-type-2')]: {
+    }),
+    [testTypeId('mock-node-type-2')]: withDefaultNodeLabel({
       name: 'organization',
       color: 'color',
       variables: {
@@ -60,7 +61,7 @@ export const mockCodebook = {
           type: 'text',
         },
       },
-    },
+    }),
   },
   edge: {
     [testTypeId('mock-edge-type')]: {

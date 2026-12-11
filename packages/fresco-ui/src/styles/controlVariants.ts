@@ -450,9 +450,66 @@ export const dropdownItemVariants = cva({
     // Selected / checked: solid background, won't be overridden by hover
     'data-selected:bg-surface-2 data-selected:text-surface-2-contrast data-selected:[&_.lucide]:text-sea-green',
     'data-checked:bg-surface-2 data-checked:text-surface-2-contrast data-checked:[&_.lucide]:text-sea-green',
-    'data-disabled:cursor-not-allowed data-disabled:opacity-50',
+    'data-disabled:cursor-not-allowed',
     'data-disabled:hover:bg-transparent',
   ),
+  variants: {
+    /** What a disabled item draws at half strength. */
+    disabledDims: {
+      // The whole item.
+      item: 'data-disabled:opacity-50',
+      // Only the parts marked `data-option-name`: the reason beside them,
+      // which says why the option cannot be chosen, stays readable.
+      name: 'data-disabled:[&_[data-option-name]]:opacity-50',
+    },
+  },
+  defaultVariants: {
+    disabledDims: 'item',
+  },
+});
+
+// The width of a list that opens from a trigger (a select's or a combobox's),
+// lined up with the trigger's start (`align="start"` on the positioner). It
+// is never wider than the space beside the trigger: a minimum width wins over
+// a maximum width, so each floor is itself capped at `--available-width`.
+export const popupWidthVariants = cva({
+  base: 'max-w-(--available-width)',
+  variants: {
+    width: {
+      // Labels alone: as wide as the longest label, so each stays on one
+      // line, and at least as wide as the trigger.
+      content: 'w-max min-w-[min(var(--anchor-width),var(--available-width))]',
+      // Options with a sentence beside or under them: as wide as the trigger,
+      // and at least 20rem, so that the sentences wrap instead of setting the
+      // list's width.
+      trigger: 'w-(--anchor-width) min-w-[min(20rem,var(--available-width))]',
+      // The same list drawn in place: as wide as the popover around it, with
+      // the same floor. Outside a popover, where there is no
+      // `--available-width`, the floor is 20rem.
+      fill: 'w-full min-w-[min(20rem,var(--available-width,20rem))]',
+    },
+  },
+  defaultVariants: {
+    width: 'content',
+  },
+});
+
+// The list of a select.
+export const selectPopupVariants = cva({
+  base: cx(
+    'elevation-high rounded-sm border-2 border-transparent',
+    'bg-surface-popover text-surface-popover-contrast',
+    'max-h-96 overflow-auto',
+  ),
+  variants: {
+    width: {
+      content: popupWidthVariants({ width: 'content' }),
+      trigger: popupWidthVariants({ width: 'trigger' }),
+    },
+  },
+  defaultVariants: {
+    width: 'content',
+  },
 });
 
 // Variants for native select element styling

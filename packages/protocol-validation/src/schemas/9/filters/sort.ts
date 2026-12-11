@@ -45,16 +45,15 @@ export const SortOrderSchema = z.array(SortRuleSchema);
 export type SortOrder = z.infer<typeof SortOrderSchema>;
 
 /**
- * A sort order over the items of an external data source (a Name Generator
- * Roster's), whose sort keys are the source's columns: see
- * `dataSourceColumn`.
+ * The sort order of a Name Generator Roster's items. Each sort key is an
+ * attribute of the stage's node type that a column of the data file is
+ * mapped to (`findColumnMappingProblems` checks that it is mapped), or the
+ * nomination order.
  */
-export const DataSourceSortOrderSchema = z.array(
+export const RosterSortOrderSchema = z.array(
   sortRuleWith(
     entityAttributeReference({
       subject: 'stageSubject',
-      existence: 'unchecked',
-      dataSourceColumn: true,
       ignoreValues: [NOMINATION_ORDER_SORT_KEY],
     }),
   ),

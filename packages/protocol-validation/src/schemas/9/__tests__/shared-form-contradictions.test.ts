@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import { familyPedigreeWordingIn } from '../../../__tests__/suppliedWording.ts';
+import { formOf, withDefaultNodeLabel } from '../../../testing/fixtures.ts';
 import {
   createBaseProtocol,
   localized,
@@ -101,7 +102,7 @@ const familyPedigreeProtocol = () => ({
   localization: { defaultLocale: 'en', locales: ['en'] },
   codebook: {
     node: {
-      person: {
+      person: withDefaultNodeLabel({
         name: 'Person',
         color: 'node-color-seq-1',
         shape: { default: 'circle' },
@@ -124,7 +125,7 @@ const familyPedigreeProtocol = () => ({
           },
           ...booleanPair,
         },
-      },
+      }),
     },
     edge: {
       family: {
@@ -172,7 +173,7 @@ const familyPedigreeProtocol = () => ({
         gestationalCarrierAttribute: 'isGestationalCarrier',
         currentPartnerAttribute: 'isCurrentPartner',
       },
-      form: { fields: formFields },
+      form: formOf(formFields),
     },
   ],
 });
@@ -189,7 +190,7 @@ describe('shared form stage-effective validation contradictions', () => {
             type: 'EgoForm',
             label: localized('Ego'),
             introductionPanel: { title: localized('About you') },
-            form: { fields: formFields },
+            form: formOf(formFields),
           },
         ],
       }),
@@ -205,7 +206,7 @@ describe('shared form stage-effective validation contradictions', () => {
             type: 'AlterForm',
             label: localized('Alter'),
             subject: { entity: 'node', type: 'person' },
-            form: { fields: formFields },
+            form: formOf(formFields),
           },
         ],
       }),
@@ -221,7 +222,7 @@ describe('shared form stage-effective validation contradictions', () => {
             type: 'AlterEdgeForm',
             label: localized('Edge'),
             subject: { entity: 'edge', type: 'knows' },
-            form: { fields: formFields },
+            form: formOf(formFields),
           },
         ],
       }),
@@ -237,7 +238,10 @@ describe('shared form stage-effective validation contradictions', () => {
             type: 'NameGenerator',
             label: localized('Names'),
             subject: { entity: 'node', type: 'person' },
-            form: { title: localized('Add person'), fields: formFields },
+            form: {
+              title: localized('Add person'),
+              ...formOf(formFields),
+            },
             prompts: [{ id: 'prompt', text: localized('Who do you know?') }],
           },
         ],
@@ -259,7 +263,9 @@ describe('shared form stage-effective validation contradictions', () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         const issue = result.error.issues.find((candidate) =>
-          candidate.message.includes('must differ but their rules pin both'),
+          candidate.message.includes(
+            'their allowed ranges force the same value',
+          ),
         );
         expect(issue?.path).toEqual(expectedPath);
       }
@@ -276,11 +282,9 @@ describe('shared form stage-effective validation contradictions', () => {
           type: 'AlterForm',
           label: localized('Alter'),
           subject: { entity: 'node', type: 'person' },
-          form: {
-            fields: [
-              { id: 'field-1', variable: 'name', prompt: localized('Name?') },
-            ],
-          },
+          form: formOf([
+            { id: 'field-1', variable: 'name', prompt: localized('Name?') },
+          ]),
         },
       ],
     };
@@ -300,11 +304,9 @@ describe('shared form stage-effective validation contradictions', () => {
           type: 'AlterForm',
           label: localized('Alter'),
           subject: { entity: 'node', type: 'person' },
-          form: {
-            fields: [
-              { id: 'field-1', variable: 'boolA', prompt: localized('First?') },
-            ],
-          },
+          form: formOf([
+            { id: 'field-1', variable: 'boolA', prompt: localized('First?') },
+          ]),
         },
         {
           id: 'composer',
@@ -343,7 +345,7 @@ describe('shared form stage-effective validation contradictions', () => {
           type: 'AlterForm',
           label: localized('Alter'),
           subject: { entity: 'node', type: 'person' },
-          form: { fields: formFields },
+          form: formOf(formFields),
         },
         {
           id: 'composer',
@@ -372,7 +374,7 @@ describe('shared form stage-effective validation contradictions', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const issue = result.error.issues.find((candidate) =>
-        candidate.message.includes('must differ but their rules pin both'),
+        candidate.message.includes('their allowed ranges force the same value'),
       );
       expect(issue?.path).toEqual([
         'stages',
@@ -419,7 +421,7 @@ describe('shared form stage-effective validation contradictions', () => {
           type: 'AlterForm',
           label: localized('Alter'),
           subject: { entity: 'node', type: 'person' },
-          form: { fields: formFields },
+          form: formOf(formFields),
         },
       ],
     };
@@ -456,11 +458,9 @@ describe('shared form stage-effective validation contradictions', () => {
           type: 'AlterForm',
           label: localized('Alter'),
           subject: { entity: 'node', type: 'person' },
-          form: {
-            fields: [
-              { id: 'field-1', variable: 'age', prompt: localized('Age?') },
-            ],
-          },
+          form: formOf([
+            { id: 'field-1', variable: 'age', prompt: localized('Age?') },
+          ]),
         },
       ],
     };
@@ -499,10 +499,10 @@ describe('shared form stage-effective validation contradictions', () => {
         allAddedNotice: localized(
           'There is nothing left to add from this list.',
         ),
-        unnamedLabel: localized('Unnamed {count}'),
         label: localized('Roster'),
         subject: { entity: 'node', type: 'person' },
         dataSource: 'roster',
+        columnMapping: [],
         panelTitle: localized('Available to add'),
         prompts: [{ id: 'prompt', text: localized('Who do you know?') }],
       },

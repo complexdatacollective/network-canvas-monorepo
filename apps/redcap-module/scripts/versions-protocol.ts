@@ -17,9 +17,8 @@ import { SyntheticInterview } from '@codaco/protocol-utilities';
 const out = path.resolve(process.argv[2] ?? 'versions.netcanvas');
 const withoutFamily = process.argv.includes('--without-family');
 const synth = new SyntheticInterview(4245);
-const ego = synth.addStage('EgoForm', {
-  introductionPanel: { title: 'About you' },
-});
+const ego = // An Ego Form's document is the heading "About you" above its fields.
+  synth.addStage('EgoForm');
 const places = synth.addEgoVariable({
   type: 'categorical',
   component: 'CheckboxGroup',

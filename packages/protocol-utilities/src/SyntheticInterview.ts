@@ -16,16 +16,18 @@ import {
   PEDIGREE_SEX_ASSIGNED_AT_BIRTH_OPTIONS,
   escapeMarkdownText,
   escapeMessageText,
+  fieldBlockMarkdown,
   informationPageContent,
   type FinishMode,
   type FinishOutcome,
   type Experiments,
   type LocalizedString,
   collectLocalizedStrings,
+  CONTEXTUAL_VALUES,
+  type ContextualBinding,
   findBuiltInWordingProblems,
   hasSuppliedWording,
   isVariableId,
-  type MessageArguments,
   messageText,
   type ProtocolObjectId,
   stageWithoutUnshownWording,
@@ -34,6 +36,7 @@ import {
   type StageType,
   type StructuralCodebook,
   type VariableType,
+  withDefaultNodeLabel,
   withoutUnshownInterfaceText,
 } from '@codaco/protocol-validation';
 import {
@@ -58,6 +61,7 @@ import {
   generateAttributesForEntity,
 } from './generateNetwork/attributes.ts';
 import { resolveGenerationConfig } from './generateNetwork/config.ts';
+import { crossRuleBrokenByFixedValues } from './generateNetwork/constraints/brokenRules.ts';
 import { buildVariableConstraints } from './generateNetwork/constraints/buildConstraints.ts';
 import {
   COMPOSER_RENDERING_CONFLICT,
@@ -72,24 +76,18 @@ import {
   type ConstraintReasonCode,
   SyntheticDataConstraintError,
 } from './generateNetwork/constraints/error.ts';
+import { declaredRuleConflicts } from './generateNetwork/constraints/feasibility.ts';
 import {
   type EntityScopeRef,
   scopeKey,
-  uniqueSlotMembers,
+  uniqueSlotsHeldEqual,
 } from './generateNetwork/constraints/generateEntityAttributes.ts';
-import {
-  COMPARISON_RULES,
-  type EntityConstraints,
-} from './generateNetwork/constraints/types.ts';
+import type { EntityConstraints } from './generateNetwork/constraints/types.ts';
 import {
   UniqueRegistry,
   valueKey,
 } from './generateNetwork/constraints/uniqueRegistry.ts';
 import type { GenerationContext } from './generateNetwork/context.ts';
-import {
-  crossRuleBrokenByFixedValues,
-  ownRuleBrokenByFixedValues,
-} from './generateNetwork/nodes.ts';
 import type {
   AddCategoricalBinPromptInput,
   AddDyadCensusPromptInput,
@@ -106,6 +104,7 @@ import type {
   AddVariableInput,
   AssetBlockInput,
   CategoricalBinPromptEntry,
+  ColumnMappingInput,
   DyadCensusPromptEntry,
   EdgeEntry,
   EdgeTypeEntry,
@@ -119,9 +118,11 @@ import type {
   NetworkComposerFormFieldEntry,
   NetworkComposerFormFieldInput,
   NodeEntry,
+  NodeLabelInput,
   NodeTypeEntry,
   OneToManyDyadCensusPromptEntry,
   OrdinalBinPromptEntry,
+  PanelEntry,
   PresetEntry,
   PromptEntry,
   SkipLogicInput,
@@ -129,6 +130,7 @@ import type {
   StageEntry,
   TextInput,
   TieStrengthCensusPromptEntry,
+  FormDocumentBlocks,
   VariableEntry,
   VariableOptionInput,
 } from './types.ts';
@@ -140,61 +142,16 @@ type VariableRef = {
   id: string;
 };
 
-// Every constraint whose value is another variable's id, so a value written
-// onto one variable can reach the other's draw.
-const REFERENCE_RULES = [
-  'sameAs',
-  'differentFrom',
-  ...COMPARISON_RULES,
-] as const;
-
-/**
- * The variables a set of written values can have decided, as the ids reachable
- * from them through the rules that relate one variable to another.
- *
- * Followed transitively and in both directions: `sameAs` hands a value straight
- * on, and a comparator bounds the draw by whatever the variable it names holds,
- * whichever end declared it. Anything a chain of those reaches is a value the
- * caller's own settled rather than one the rules alone chose.
- */
-function reachedByFixedValues(
-  entity: EntityConstraints,
-  fixed: Record<string, VariableValue>,
-): Set<string> {
-  const neighbours = new Map<string, Set<string>>();
-  const link = (from: string, to: string): void => {
-    const linked = neighbours.get(from) ?? new Set<string>();
-    linked.add(to);
-    neighbours.set(from, linked);
-  };
-
-  for (const [id, { constraints }] of entity) {
-    for (const rule of REFERENCE_RULES) {
-      const target = constraints[rule];
-      if (target === undefined || !entity.has(target)) continue;
-      link(id, target);
-      link(target, id);
-    }
-  }
-
-  const reached = new Set(Object.keys(fixed).filter((id) => entity.has(id)));
-  const pending = [...reached];
-  while (pending.length > 0) {
-    const id = pending.pop();
-    if (id === undefined) break;
-    for (const next of neighbours.get(id) ?? []) {
-      if (reached.has(next)) continue;
-      reached.add(next);
-      pending.push(next);
-    }
-  }
-
-  return reached;
-}
-
 type NodeTypeHandle = {
   id: string;
   addVariable: (opts?: AddVariableInput) => VariableRef;
+  /**
+   * Gives the type its own Label, with the conditions and functions that
+   * the Label's text reads (`NodeLabelInput`).
+   */
+  setLabel: (label: NodeLabelInput) => void;
+  /** Gives the type the default Label again, which every type starts with. */
+  setDefaultLabel: () => void;
   setShape: (shape: NodeTypeEntry['shape']) => void;
   /** The custom shapes a shape may name as `custom:<shape id>`. */
   setCustomShapes: (customShapes: NodeTypeEntry['customShapes']) => void;
@@ -226,6 +183,12 @@ type AddPanelOpts = {
   title?: TextInput;
   dataSource?: string;
   filter?: FilterInput;
+  /**
+   * Which columns of the panel's data file are stored, and in which
+   * attribute (see `ColumnMapping`). Without one, each column whose heading
+   * is the name of an attribute of the stage's node type is stored in it.
+   */
+  columnMapping?: ColumnMappingInput;
 };
 
 type NameGeneratorHandle = StageHandleBase & {
@@ -426,20 +389,22 @@ function setDeep(
 /**
  * A stand-in for a text Network Canvas words, as a fixture's author writes it
  * in a language Network Canvas has no wording in: the text's name, and each
- * value its message must show.
+ * contextual value its wording must show. A Boolean or categorical value only
+ * chooses a version, so it is never shown.
  */
 const standInText = (
   name: string,
-  declared: MessageArguments | undefined,
+  binding: ContextualBinding | undefined,
 ): string =>
   [
     name,
-    ...Object.entries(declared ?? {}).flatMap(
-      ([argument, { kind, ...rest }]) =>
-        kind !== 'select' && 'required' in rest && rest.required !== undefined
-          ? [`{${argument}}`]
-          : [],
-    ),
+    ...Object.entries(binding ?? {}).flatMap(([argument, entry]) => {
+      const { type } = CONTEXTUAL_VALUES[entry.value];
+      return entry.required !== undefined &&
+        (type === 'text' || type === 'number')
+        ? [`{${argument}}`]
+        : [];
+    }),
   ].join(' ');
 
 /** Set `value` at `path` inside `config`, copying each group on the way so a
@@ -524,6 +489,22 @@ const withFilterRuleIds = <F extends { rules: readonly object[] }>(
   scope: string,
 ) => ({ ...filter, rules: withRowIds(filter.rules, `${scope}/rules`) });
 
+/**
+ * The variables whose values an entity that the builder creates answers. A
+ * procedural entity is drawn whole, so it answers every variable: a value
+ * written onto one variable is its answer to each variable that `sameAs`
+ * holds equal to it. A manual entity answers only the variables that it was
+ * built with, and keeps the rest neutral.
+ */
+function answersOf(
+  entry: Readonly<{ manual?: boolean }>,
+  explicit: Readonly<Record<string, VariableValue>>,
+): (variableId: string) => boolean {
+  if (entry.manual !== true) return () => true;
+  return (variableId) =>
+    explicit[variableId] !== undefined && explicit[variableId] !== null;
+}
+
 export class SyntheticInterview {
   private seed: number;
   private idCounter = 0;
@@ -584,9 +565,9 @@ export class SyntheticInterview {
       variables: new Map(),
     };
 
-    // Seed a "name" text variable so generated initial nodes receive a
-    // realistic full name via ValueGenerator. Without this, nodes render with
-    // the type's display name (e.g. "Person") as their fallback label.
+    // Seed a "name" text variable, which the default Label shows, so
+    // generated initial nodes receive a realistic full name via
+    // ValueGenerator. Without it, each node is labelled "Node" and its number.
     const nameVarId = this.variableIdFor(id, undefined);
     entry.variables.set(nameVarId, {
       id: nameVarId,
@@ -605,6 +586,12 @@ export class SyntheticInterview {
       },
       setCustomShapes: (customShapes: NodeTypeEntry['customShapes']) => {
         entry.customShapes = customShapes;
+      },
+      setLabel: (label: NodeLabelInput) => {
+        entry.label = label;
+      },
+      setDefaultLabel: () => {
+        delete entry.label;
       },
     };
 
@@ -800,6 +787,8 @@ export class SyntheticInterview {
       interviewScript: opts?.interviewScript,
       skipLogic: opts?.skipLogic,
       filter: opts?.filter,
+      ...(opts?.conditions && { conditions: opts.conditions }),
+      ...(opts?.functions && { functions: opts.functions }),
       subject,
       prompts: [],
       presets: [],
@@ -813,15 +802,8 @@ export class SyntheticInterview {
       behaviours,
       initialEdges: opts?.initialEdges ?? [],
       ...(opts?.wording && { wording: opts.wording }),
-      ...(type === 'EgoForm' && {
-        introductionPanel: {
-          title: opts?.introductionPanel?.title ?? EGO_FORM_DEFAULT_TITLE,
-          ...(opts?.introductionPanel?.text !== undefined && {
-            text: opts.introductionPanel.text,
-          }),
-        },
-      }),
     };
+    const formContent = opts?.form?.content;
 
     // Handle form fields for NameGenerator (node-based)
     if (
@@ -837,15 +819,16 @@ export class SyntheticInterview {
       entry.form = {
         title: opts.form.title ?? 'Add a person',
         fields,
+        ...(formContent && { content: formContent }),
       };
     }
 
-    // EgoForm's introduction panel is the heading shown above its questions,
-    // so its form has no title of its own.
+    // An Ego Form has no title: its heading is at the top of its document.
     if (opts?.form && type === 'EgoForm') {
       entry.form = {
         title: EGO_FORM_DEFAULT_TITLE,
         fields: opts.form.fields.map((f) => this.resolveEgoFormField(f)),
+        ...(formContent && { content: formContent }),
       };
     }
 
@@ -857,6 +840,7 @@ export class SyntheticInterview {
       entry.form = {
         title: opts.form.title ?? 'Describe this relationship',
         fields,
+        ...(formContent && { content: formContent }),
       };
     }
 
@@ -878,16 +862,24 @@ export class SyntheticInterview {
     // NameGeneratorRoster
     if (type === 'NameGeneratorRoster') {
       entry.dataSource = opts?.dataSource ?? 'externalData';
+      if (opts?.columnMapping) entry.columnMapping = opts.columnMapping;
       entry.panelTitle = opts?.panelTitle ?? 'Available to add';
       if (opts?.cardOptions) {
         entry.cardOptions = {
           additionalProperties: opts.cardOptions.additionalProperties,
         };
       }
+      // Sort and search name attributes by id. Without any, they use the
+      // "name" text attribute that addNodeType seeds.
+      const nameAttribute = () =>
+        this.addVariableToNodeType(subject!.type, {
+          type: 'text',
+          name: 'name',
+        }).id;
       if (opts?.sortOptions) {
         entry.sortOptions = {
           sortOrder: opts.sortOptions.sortOrder ?? [
-            { property: 'name', direction: 'asc' },
+            { property: nameAttribute(), direction: 'asc' },
           ],
           sortableProperties: opts.sortOptions.sortableProperties ?? [],
         };
@@ -895,7 +887,9 @@ export class SyntheticInterview {
       if (opts?.searchOptions) {
         entry.searchOptions = {
           fuzziness: opts.searchOptions.fuzziness ?? 0.6,
-          matchProperties: opts.searchOptions.matchProperties ?? ['name'],
+          matchProperties: opts.searchOptions.matchProperties ?? [
+            nameAttribute(),
+          ],
         };
       }
     }
@@ -1249,12 +1243,7 @@ export class SyntheticInterview {
           entry.prompts.push(this.resolvePrompt(opts, entry));
         },
         addPanel: (opts?: AddPanelOpts) => {
-          entry.panels.push({
-            id: this.nextObjectId('panel'),
-            title: opts?.title ?? 'Panel',
-            dataSource: opts?.dataSource ?? 'existing',
-            ...(opts?.filter ? { filter: opts.filter } : {}),
-          });
+          entry.panels.push(this.resolvePanel(opts));
         },
       }),
 
@@ -1264,12 +1253,7 @@ export class SyntheticInterview {
           entry.prompts.push(this.resolvePrompt(opts, entry));
         },
         addPanel: (opts?: AddPanelOpts) => {
-          entry.panels.push({
-            id: this.nextObjectId('panel'),
-            title: opts?.title ?? 'Panel',
-            dataSource: opts?.dataSource ?? 'existing',
-            ...(opts?.filter ? { filter: opts.filter } : {}),
-          });
+          entry.panels.push(this.resolvePanel(opts));
         },
       }),
 
@@ -2060,6 +2044,10 @@ export class SyntheticInterview {
       this.stages.map((stage) => [stage.id, stage]),
     );
 
+    // The contradictions in each entity type's declared rules, worked out the
+    // first time an answer of that type is left blank.
+    const declaredConflicts = new Map<string, ConstraintConflict[]>();
+
     const explicitOf = (nodeEntry: NodeEntry): Record<string, VariableValue> =>
       this.explicitValuesOf(
         this.nodeTypes.get(nodeEntry.type)?.variables,
@@ -2090,12 +2078,21 @@ export class SyntheticInterview {
         { entity: 'node', type: nodeEntry.type },
         explicit,
       );
+      const answers = answersOf(nodeEntry, explicit);
       this.refuseDuplicateFixedValues(
         ctx,
         { entity: 'node', type: nodeEntry.type },
         explicit,
+        nodeEntry.uid,
+        answers,
       );
-      claimFixedValues(ctx, { entity: 'node', type: nodeEntry.type }, explicit);
+      claimFixedValues(
+        ctx,
+        { entity: 'node', type: nodeEntry.type },
+        explicit,
+        nodeEntry.uid,
+        answers,
+      );
     }
 
     // Edges take the same pass, against their own registry scope: `unique` is
@@ -2108,12 +2105,21 @@ export class SyntheticInterview {
         { entity: 'edge', type: edgeEntry.type },
         explicit,
       );
+      const answers = answersOf(edgeEntry, explicit);
       this.refuseDuplicateFixedValues(
         ctx,
         { entity: 'edge', type: edgeEntry.type },
         explicit,
+        edgeEntry.uid,
+        answers,
       );
-      claimFixedValues(ctx, { entity: 'edge', type: edgeEntry.type }, explicit);
+      claimFixedValues(
+        ctx,
+        { entity: 'edge', type: edgeEntry.type },
+        explicit,
+        edgeEntry.uid,
+        answers,
+      );
     }
 
     const ncNodes = this.nodes.map((nodeEntry, index) => {
@@ -2127,28 +2133,34 @@ export class SyntheticInterview {
         // the values the node actually holds — the caller's own among them.
         // Manually-seeded nodes keep unset attributes neutral so the caller's
         // scenario isn't corrupted by random data.
+        const only = new Set(
+          [...nodeType.variables.keys()].filter(
+            (varId) => !(varId in nodeEntry.explicitAttributes),
+          ),
+        );
         const drawn = nodeEntry.manual
           ? undefined
           : generateAttributesForEntity(
               ctx,
               { entity: 'node', type: nodeEntry.type },
               index,
+              nodeEntry.uid,
               {
                 existing: explicit,
-                only: new Set(
-                  [...nodeType.variables.keys()].filter(
-                    (varId) => !(varId in nodeEntry.explicitAttributes),
-                  ),
-                ),
+                only,
+                // The builder answers every variable as one participant
+                // would, so the caller's own values are answers whose rules
+                // apply with the drawn ones.
+                checked: new Set(Object.keys(explicit)),
               },
             );
 
         if (drawn) {
-          this.refuseUndrawableValues(
+          this.refuseContradictoryRules(
             ctx,
             { entity: 'node', type: nodeEntry.type },
-            drawn,
-            explicit,
+            [...only].filter((varId) => !(varId in drawn)),
+            declaredConflicts,
           );
         }
 
@@ -2195,28 +2207,34 @@ export class SyntheticInterview {
         // the interview would have collected answers for. Copying its empty
         // attribute store left every rule unsatisfied — a required variable
         // absent rather than answered.
+        const only = new Set(
+          [...edgeType.variables.keys()].filter(
+            (varId) => !(varId in edgeEntry.attributes),
+          ),
+        );
         const drawn = edgeEntry.manual
           ? undefined
           : generateAttributesForEntity(
               ctx,
               { entity: 'edge', type: edgeEntry.type },
               index,
+              edgeEntry.uid,
               {
                 existing: explicit,
-                only: new Set(
-                  [...edgeType.variables.keys()].filter(
-                    (varId) => !(varId in edgeEntry.attributes),
-                  ),
-                ),
+                only,
+                // The builder answers every variable as one participant
+                // would, so the caller's own values are answers whose rules
+                // apply with the drawn ones.
+                checked: new Set(Object.keys(explicit)),
               },
             );
 
         if (drawn) {
-          this.refuseUndrawableValues(
+          this.refuseContradictoryRules(
             ctx,
             { entity: 'edge', type: edgeEntry.type },
-            drawn,
-            explicit,
+            [...only].filter((varId) => !(varId in drawn)),
+            declaredConflicts,
           );
         }
 
@@ -2256,10 +2274,20 @@ export class SyntheticInterview {
     this.refuseContradictoryFixedValues(ctx, { entity: 'ego' }, egoExplicit);
     this.refuseUnsupportedEgoConstraints(ctx);
 
-    const drawnEgo = generateAttributesForEntity(ctx, { entity: 'ego' }, 0, {
-      existing: egoExplicit,
-    });
-    this.refuseUndrawableValues(ctx, { entity: 'ego' }, drawnEgo, egoExplicit);
+    const egoUid = `ego-${this.seed}`;
+    const drawnEgo = generateAttributesForEntity(
+      ctx,
+      { entity: 'ego' },
+      0,
+      egoUid,
+      { existing: egoExplicit },
+    );
+    this.refuseContradictoryRules(
+      ctx,
+      { entity: 'ego' },
+      [...this.egoVariables.keys()].filter((varId) => !(varId in drawnEgo)),
+      declaredConflicts,
+    );
 
     const egoAttributes: Record<string, VariableValue> = {};
     for (const varId of this.egoVariables.keys()) {
@@ -2269,7 +2297,7 @@ export class SyntheticInterview {
 
     const network: NcNetwork = {
       ego: {
-        [entityPrimaryKeyProperty]: `ego-${this.seed}`,
+        [entityPrimaryKeyProperty]: egoUid,
         [entityAttributesProperty]: egoAttributes,
       },
       nodes: ncNodes,
@@ -2323,9 +2351,9 @@ export class SyntheticInterview {
    * not have: nodes here are the ones the caller asked for, not ones a stage
    * fabricated.
    *
-   * A rule the interview would not actually apply — a binning stage's prompt
-   * variable, which `generateNetwork` drops via `collectBinOnlyVariables` — is
-   * kept rather than dropped. Reading it needs the stage list typed as `Stage`,
+   * A rule the interview would not actually apply — the rule of a variable
+   * that no form asks, which `generateNetwork` drops via
+   * `variablesNoFormAsks` — is kept rather than dropped. Reading it needs the stage list typed as `Stage`,
    * which this builder's stage configs only satisfy at runtime, and honouring
    * a rule nothing enforces yields a value that is valid either way.
    */
@@ -2372,6 +2400,12 @@ export class SyntheticInterview {
       usedRosterUids: new Set(),
       externalData: undefined,
       respectSkipLogicAndFiltering: false,
+      // The interview built here is read in its default language.
+      formLanguage: this.localization.defaultLocale,
+      formLocalization: {
+        defaultLocale: this.localization.defaultLocale,
+        locales: [...this.localization.locales],
+      },
       uniqueRegistry: new UniqueRegistry(),
       entityConstraints: {
         // Ego takes no rendering: a NetworkComposer's subject is always a node
@@ -2391,6 +2425,9 @@ export class SyntheticInterview {
           ]),
         ),
       },
+      // This context draws the values that the builder is asked for, and
+      // creates no edges of its own.
+      edgeVariablesAskedWhenShown: new Map(),
     };
   }
 
@@ -2512,18 +2549,20 @@ export class SyntheticInterview {
   /**
    * Refuses a `unique` value the caller wrote onto two entities of one type.
    *
-   * `UniqueRegistry.claim` keys a set, so claiming one value twice reports
-   * nothing, and a variable the caller set outright is excluded from the draw
+   * `UniqueRegistry.claim` records a second entity holding a value without
+   * objecting, and a variable the caller set outright is excluded from the draw
    * that would otherwise have objected — both duplicates would be copied into
    * the network unchanged. Which is the point, as it is for a prompt fixing a
    * `unique` value on a stage that creates two people: the values and the
    * entities holding them are both the caller's, so whether two of them hold
    * one value is settled before any drawing, on every seed.
    *
-   * Read against what earlier entities claimed rather than per variable,
-   * because variables held equal by `sameAs` are issued from one slot: a single
-   * entity setting every member of such a group to one value spends one claim
-   * between them and is no duplicate.
+   * Read against what earlier entities claimed in the slot of each `unique`
+   * variable that `sameAs` holds equal to the one set (`uniqueSlotsHeldEqual`)
+   * and that the entity answers (`answers`): a single entity setting every
+   * member of such a group to one value claims it once in each slot and is no
+   * duplicate. A slot that the entity does not answer holds no value of its
+   * own, so it is no duplicate either.
    *
    * Nodes and edges share this because they share the rule: `unique` is
    * declared per variable and scoped per type, and which of the two carries the
@@ -2533,31 +2572,39 @@ export class SyntheticInterview {
     ctx: GenerationContext,
     ref: { entity: 'node' | 'edge'; type: string },
     fixed: Record<string, VariableValue>,
+    owner: string,
+    answers: (variableId: string) => boolean,
   ): void {
     const constraints = ctx.entityConstraints[ref.entity].get(ref.type);
     if (!constraints) return;
 
     const registry = scopeKey(ref);
 
-    for (const [slot, memberIds] of uniqueSlotMembers(constraints)) {
-      for (const id of memberIds) {
-        const value = fixed[id];
-        if (value === undefined) continue;
-        if (!ctx.uniqueRegistry.isTaken(registry, slot, value)) continue;
+    for (const [id, { slots, group }] of uniqueSlotsHeldEqual(constraints)) {
+      const value = fixed[id];
+      if (value === undefined) continue;
+      if (
+        !slots.some(
+          (slot) =>
+            answers(slot) &&
+            ctx.uniqueRegistry.isTaken(registry, slot, value, owner),
+        )
+      )
+        continue;
+      const memberIds = [...group];
 
-        throw new SyntheticDataConstraintError(
-          [
-            this.conflict(ref, [...memberIds], ['unique'], {
-              reasonCode: 'duplicateFixedValues',
-              // Reported as the key the collision was judged on rather than
-              // the value as written: it is what the registry compared, and a
-              // layout or categorical value has no useful `String()` form.
-              reason: `the caller sets ${memberIds.length > 1 ? 'these variables, which are held equal,' : 'this'} to ${valueKey(value)} on two ${ref.entity}s, but unique allows one ${ref.entity} to hold a value`,
-            }),
-          ],
-          "this interview fixes values that its protocol's rules do not allow",
-        );
-      }
+      throw new SyntheticDataConstraintError(
+        [
+          this.conflict(ref, memberIds, ['unique'], {
+            reasonCode: 'duplicateFixedValues',
+            // Reported as the key the collision was judged on rather than
+            // the value as written: it is what the registry compared, and a
+            // layout or categorical value has no useful `String()` form.
+            reason: `the caller sets ${memberIds.length > 1 ? 'these variables, which are held equal,' : 'this'} to ${valueKey(value)} on two ${ref.entity}s, but unique allows one ${ref.entity} to hold a value`,
+          }),
+        ],
+        "this interview fixes values that its protocol's rules do not allow",
+      );
     }
   }
 
@@ -2579,8 +2626,9 @@ export class SyntheticInterview {
    * relationship their option list does not carry, and Narrative's set a bare
    * string on a categorical. There is one value and the caller named it, so
    * there is nothing to resolve and nobody else's intent to honour. What the
-   * draw produces is held to the rules instead — see
-   * {@link refuseUndrawableValues}.
+   * draw produces is held to the rules instead: a value that the draw gives
+   * another variable never breaks one, and where none can meet them, that
+   * answer is left blank (`drawGroup`).
    */
   private refuseContradictoryFixedValues(
     ctx: GenerationContext,
@@ -2639,54 +2687,62 @@ export class SyntheticInterview {
   }
 
   /**
-   * Refuses a value the draw produced that the rules it was drawn against
-   * reject.
+   * Refuses the rules of the answers that the draw left blank, where those
+   * rules contradict one another whatever the other answers are.
    *
-   * `generateNetwork` refuses a codebook no value can satisfy before it draws
-   * anything, judged against how many entities its stages would fabricate. This
-   * builder's entities are the ones the caller asked for rather than a worst
-   * case of them, so that pass would refuse counts nothing here generates — but
-   * a rule set no value satisfies needs no counting to find. The drawer fits its
-   * answer to whichever bound it can reach and emits it regardless, so
-   * `minLength: 10` under `maxLength: 5` arrives as a ten-character string and a
-   * `sameAs` pair whose ranges do not overlap arrives outside one of them.
-   * Reading each drawn value back against its own rules catches both, exactly
-   * for the entities that exist.
-   *
-   * Variables the caller's own values reach are left out. A written value is
-   * kept whatever its bounds say (see
-   * {@link refuseContradictoryFixedValues}), and `sameAs` copies it into every
-   * variable held equal to it, so judging what the draw did with it would refuse
-   * that value by another route.
+   * `generateNetwork` refuses a codebook whose declared rules no value can
+   * meet before it draws anything (`analyseFeasibility`), judged against how
+   * many entities its stages would fabricate. This builder's entities are the
+   * ones the caller asked for rather than a worst case of them, so that pass
+   * would refuse counts nothing here generates. The draw leaves blank any
+   * answer for which it finds no value that meets every rule (`drawGroup`).
+   * An answer can be blank because of the values that other answers hold
+   * (the caller's among them), or because the entities drawn before it took
+   * every `unique` value, and those answers stay blank. A contradiction in
+   * the declared rules (`declaredRuleConflicts`), such as `minLength: 10`
+   * under `maxLength: 5` or a `sameAs` pair whose ranges do not overlap, is
+   * refused where the draw left blank every variable that it names: no other
+   * answer took part, so the draw leaves those answers blank on every entity.
    */
-  private refuseUndrawableValues(
+  private refuseContradictoryRules(
     ctx: GenerationContext,
     ref: EntityScopeRef,
-    drawn: Record<string, VariableValue>,
-    fixed: Record<string, VariableValue>,
+    blank: readonly string[],
+    known: Map<string, ConstraintConflict[]>,
   ): void {
-    const constraints = constraintsFor(ctx, ref);
-    const reached = reachedByFixedValues(constraints, fixed);
-    const judged = Object.fromEntries(
-      Object.entries(drawn).filter(([id]) => !reached.has(id)),
-    );
+    if (blank.length === 0) return;
 
-    const broken = ownRuleBrokenByFixedValues(constraints, judged);
-    if (broken === undefined) return;
-
-    const closestValue = broken.values[0];
-    if (closestValue === undefined) {
-      throw new Error('A broken fixed-value rule must include a value');
+    const key = scopeKey(ref);
+    let conflicts = known.get(key);
+    if (conflicts === undefined) {
+      const entity = constraintsFor(ctx, ref);
+      const definition =
+        ref.entity === 'ego'
+          ? undefined
+          : (ref.entity === 'node' ? this.nodeTypes : this.edgeTypes).get(
+              ref.type,
+            );
+      conflicts = declaredRuleConflicts(
+        {
+          entity: ref.entity,
+          ...(ref.entity === 'ego' ? {} : { entityType: ref.type }),
+          ...(definition?.name !== undefined
+            ? { entityTypeName: definition.name }
+            : {}),
+        },
+        Object.fromEntries(
+          [...entity].map(([varId, { entry }]) => [varId, entry]),
+        ),
+        entity,
+      );
+      known.set(key, conflicts);
     }
-    const displayedValue =
-      closestValue === null ? 'null' : valueKey(closestValue);
 
-    throw new SyntheticDataConstraintError([
-      this.conflict(ref, broken.variableIds, [broken.rule], {
-        reasonCode: 'noSolution',
-        reason: `the closest value these rules leave drawable is ${displayedValue}, which ${broken.rule} rejects`,
-      }),
-    ]);
+    const left = new Set(blank);
+    const refused = conflicts.filter((conflict) =>
+      conflict.variableIds.every((varId) => left.has(varId)),
+    );
+    if (refused.length > 0) throw new SyntheticDataConstraintError(refused);
   }
 
   /**
@@ -2736,9 +2792,9 @@ export class SyntheticInterview {
       : text;
   }
 
-  /** A message with arguments (see `localizedMessage`): a string is the
-   * default locale's ICU message as written, so its arguments stay
-   * arguments. */
+  /** Built-in wording, which can show contextual values: a string is the
+   * default locale's ICU message as written, so the names of the values it
+   * shows stay names. */
   private message(text: TextInput): LocalizedString {
     return typeof text === 'string'
       ? { [this.localization.defaultLocale]: text }
@@ -2782,6 +2838,39 @@ export class SyntheticInterview {
     return variable;
   }
 
+  /** A panel, as `addPanel` adds it. */
+  private resolvePanel(opts: AddPanelOpts | undefined): PanelEntry {
+    return {
+      id: this.nextObjectId('panel'),
+      title: opts?.title ?? 'Panel',
+      dataSource: opts?.dataSource ?? 'existing',
+      ...(opts?.filter ? { filter: opts.filter } : {}),
+      ...(opts?.columnMapping ? { columnMapping: opts.columnMapping } : {}),
+    };
+  }
+
+  /**
+   * The mapping a stage's data file gets when none is given: each column
+   * whose heading is the name of an attribute of the stage's node type is
+   * stored in that attribute, as Architect maps a file when it is chosen.
+   * Read when the protocol is built, so it covers the attributes added after
+   * the stage. Encrypted attributes are left out: the data file is stored in
+   * the protocol without encryption, so validation refuses a column mapped to
+   * one.
+   */
+  private columnMappingByName(stage: StageEntry): ColumnMappingInput {
+    const type =
+      stage.subject?.entity === 'node'
+        ? this.nodeTypes.get(stage.subject.type)
+        : undefined;
+    return [...(type?.variables.values() ?? [])]
+      .filter((variable) => variable.encrypted !== true)
+      .map((variable) => ({
+        column: variable.name,
+        variable: variable.id,
+      }));
+  }
+
   private buildCodebook() {
     const node: Record<string, unknown> = {};
     for (const [id, entry] of this.nodeTypes) {
@@ -2791,7 +2880,7 @@ export class SyntheticInterview {
         if (varEntry.encrypted) variable.encrypted = varEntry.encrypted;
         variables[varId] = variable;
       }
-      node[id] = {
+      const definition = {
         name: entry.name,
         color: entry.color,
         icon: entry.icon,
@@ -2799,6 +2888,25 @@ export class SyntheticInterview {
         ...(entry.customShapes ? { customShapes: entry.customShapes } : {}),
         variables,
       };
+      // A node type is labelled by the default Label unless it was given
+      // its own.
+      const { label } = entry;
+      node[id] =
+        label === undefined
+          ? withDefaultNodeLabel(definition)
+          : {
+              ...definition,
+              label: this.localized(label.text),
+              ...(label.conditions && {
+                conditions: Object.fromEntries(
+                  Object.entries(label.conditions).map(([key, condition]) => [
+                    key,
+                    withFilterRuleIds(condition, `${id}/conditions/${key}`),
+                  ]),
+                ),
+              }),
+              ...(label.functions && { functions: label.functions }),
+            };
     }
 
     const edge: Record<string, unknown> = {};
@@ -2819,9 +2927,9 @@ export class SyntheticInterview {
     }
 
     // Build ego codebook if ego variables exist
-    let ego: Record<string, unknown> | undefined;
+    let ego: { variables: Record<string, Record<string, unknown>> } | undefined;
     if (this.egoVariables.size > 0) {
-      const variables: Record<string, unknown> = {};
+      const variables: Record<string, Record<string, unknown>> = {};
       for (const [varId, varEntry] of this.egoVariables) {
         variables[varId] = this.buildVariable(varEntry);
       }
@@ -2901,6 +3009,46 @@ export class SyntheticInterview {
     return content === undefined ? undefined : this.localized(content);
   }
 
+  /**
+   * A form's document: the one its author wrote from the blocks that place
+   * its fields, or by default its fields in the order they were added, below
+   * the heading "About you" on an Ego Form.
+   *
+   * Not built with `formOf` from `@codaco/protocol-validation/testing`: that
+   * subpath is for the workspace's tests only and is not published, while
+   * this package is. A fixture's author writes a document by its fields'
+   * variables (`FormDocumentBlocks`), as the fields' ids are made here.
+   */
+  private formContent(
+    type: StageType,
+    form: NonNullable<StageEntry['form']>,
+    fields: readonly Readonly<{ id: string; variable: string }>[],
+  ): LocalizedString {
+    const blockOf = new Map(
+      fields.map(({ id, variable }) => [variable, fieldBlockMarkdown(id)]),
+    );
+    const blocks: FormDocumentBlocks = {
+      field: (variable) => {
+        const block = blockOf.get(variable);
+        invariant(
+          block !== undefined,
+          `The form has no field for the variable ${variable}`,
+        );
+        return block;
+      },
+      fields: [...blockOf.values()],
+      heading: (text) => `# ${escapeMessageText(escapeMarkdownText(text))}`,
+    };
+    const content =
+      form.content ??
+      (({ fields: placed, heading }: FormDocumentBlocks) =>
+        [
+          ...(type === 'EgoForm' ? [heading(EGO_FORM_DEFAULT_TITLE)] : []),
+          ...placed,
+        ].join('\n\n'));
+    return this.message(content(blocks));
+  }
+
   private buildComposerField(
     field: NetworkComposerFormFieldEntry & { id: ProtocolObjectId },
   ): Record<string, unknown> {
@@ -2939,8 +3087,8 @@ export class SyntheticInterview {
       .map(({ path }) => path)
       .filter((path) => path[0] === 'stages' || path[0] === 'interfaceText');
     if (missing.length === 0) return document;
-    // Written once so that each text can be found with the arguments its
-    // field declares, then again showing those it must show.
+    // Written once so that each text can be found with the contextual
+    // values its field binds, then again showing those it must show.
     const write = (path: readonly (string | number)[], text: string) => {
       const held: unknown = getAtPath(next, path);
       setDeep(next, path, {
@@ -2952,7 +3100,7 @@ export class SyntheticInterview {
     const declared = new Map(
       collectLocalizedStrings(next).map((hit) => [
         JSON.stringify(hit.path),
-        hit.arguments,
+        hit.contextualValues,
       ]),
     );
     for (const path of missing) {
@@ -3049,6 +3197,10 @@ export class SyntheticInterview {
       );
     }
 
+    if (stage.functions) {
+      config.functions = stage.functions;
+    }
+
     if (stage.subject) {
       config.subject = stage.subject;
     }
@@ -3064,24 +3216,16 @@ export class SyntheticInterview {
           ? { hint: this.localized(field.hint) }
           : {}),
       }));
-      // TitlelessFormSchema: AlterForm/AlterEdgeForm/EgoForm/FamilyPedigree
-      // forms must not carry a title; every other form stage keeps it.
+      const content = this.formContent(stage.type, stage.form, fields);
+      // AlterForm/AlterEdgeForm/EgoForm/FamilyPedigree forms must not carry
+      // a title; every other form stage keeps it.
       config.form =
         stage.type === 'AlterForm' ||
         stage.type === 'AlterEdgeForm' ||
         stage.type === 'EgoForm' ||
         stage.type === 'FamilyPedigree'
-          ? { fields }
-          : { title: this.localized(stage.form.title), fields };
-    }
-
-    if (stage.introductionPanel) {
-      config.introductionPanel = {
-        title: this.localized(stage.introductionPanel.title),
-        ...(stage.introductionPanel.text !== undefined && {
-          text: this.localized(stage.introductionPanel.text),
-        }),
-      };
+          ? { content, fields }
+          : { title: this.localized(stage.form.title), content, fields };
     }
 
     if (stage.prompts.length > 0) {
@@ -3118,11 +3262,16 @@ export class SyntheticInterview {
     }
 
     if (stage.panels.length > 0) {
-      config.panels = stage.panels.map((panel) => ({
+      config.panels = stage.panels.map(({ columnMapping, ...panel }) => ({
         ...panel,
         title: this.localized(panel.title),
         ...(panel.filter && {
           filter: withFilterRuleIds(panel.filter, `${panel.id}/filter`),
+        }),
+        // A panel that lists nodes from a data file stores only the columns
+        // its mapping names.
+        ...(panel.dataSource !== 'existing' && {
+          columnMapping: columnMapping ?? this.columnMappingByName(stage),
         }),
       }));
     }
@@ -3164,6 +3313,10 @@ export class SyntheticInterview {
     // NameGeneratorRoster
     if (stage.dataSource) {
       config.dataSource = stage.dataSource;
+    }
+    if (stage.type === 'NameGeneratorRoster') {
+      config.columnMapping =
+        stage.columnMapping ?? this.columnMappingByName(stage);
     }
     if (stage.panelTitle !== undefined) {
       config.panelTitle = this.localized(stage.panelTitle);

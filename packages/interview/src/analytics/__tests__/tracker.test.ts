@@ -78,7 +78,7 @@ describe('createTracker', () => {
       distinctId: 'session-1',
       ownsInstance: false,
     });
-    // The shape `makeVariableUUIDReplacer` mints for an external-data row:
+    // The shape `applyColumnMapping` mints for an external-data row:
     // recomputable by anyone holding the roster.
     const rosterUid = 'person_pKqRz1sWm3';
     tracker.track('node_added', { node_id: rosterUid, node_type_index: 0 });

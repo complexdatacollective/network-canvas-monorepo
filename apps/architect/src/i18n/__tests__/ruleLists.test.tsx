@@ -9,6 +9,7 @@ import {
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
 import type { Codebook } from '@codaco/protocol-validation';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import { architectCatalogSource } from '~/locales/catalogs';
 
 import { ArchitectI18nProvider } from '../ArchitectI18nProvider';
@@ -92,7 +93,7 @@ it.each(['default', 'summary'] as const)(
     };
     const codebook = asCodebook({
       node: {
-        [PERSON]: {
+        [PERSON]: withDefaultNodeLabel({
           name: 'Authored_Person',
           color: 'node-color-seq-1',
           shape: { default: 'circle' },
@@ -110,7 +111,7 @@ it.each(['default', 'summary'] as const)(
               ],
             },
           },
-        },
+        }),
       },
     });
     const original = structuredClone(rule);

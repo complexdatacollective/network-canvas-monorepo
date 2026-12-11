@@ -13,7 +13,12 @@ import {
   useState,
 } from 'react';
 
-import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
+import {
+  createMessageError,
+  defineMessages,
+  formatMessageError,
+  messageErrorValues,
+} from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert } from '@codaco/fresco-ui/Alert';
 import { FieldsDisabled } from '@codaco/fresco-ui/form/FieldsDisabled';
@@ -28,41 +33,42 @@ import type {
   FieldValue,
   FormSubmitHandler,
 } from '@codaco/fresco-ui/form/store/types';
-import { focusFirstError } from '@codaco/fresco-ui/form/utils/focusFirstError';
-import { getValue } from '@codaco/fresco-ui/form/utils/objectPath';
+import {
+  firstErrorFieldName,
+  focusFirstError,
+} from '@codaco/fresco-ui/form/utils/focusFirstError';
 import isUnanswered from '@codaco/fresco-ui/form/validation/utils/isUnanswered';
+import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import { UnorderedList } from '@codaco/fresco-ui/typography/UnorderedList';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
-  collectLocalizedStringsFromSchema,
   collectProtocolObjectIdsFromSchema,
-  dynamicValueReferencesIn,
-  enclosingProtocolObjects,
-  findDynamicValueProblems,
   type InterfaceTextUpdate,
-  type LocalizationDeclaration,
-  optionIdFromCaseKey,
-  removedOptionIds,
   stageSchema,
-  withoutRemovedOptionVersions,
 } from '@codaco/protocol-validation';
 import {
   applyCommands,
   type Command,
   contentHash,
-  type SectionDoc,
 } from '@codaco/studio-sync/apply';
 
-import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
+import { EditorOwnerContext } from '../fields/dynamicText/editorEnvironment.ts';
+import { useLanguageNaming } from '../localization/LanguageNaming.tsx';
+import {
+  useEditingLanguage,
+  useGoToProblem,
+} from '../localization/ProtocolLocalization.tsx';
 import {
   useConditionsRegistration,
-  withoutUnusedConditions,
+  useFunctionsRegistration,
+  useStageTextOwner,
 } from '../localization/useDynamicValueSite.ts';
+import { useStagedResourceList } from '../resources/client.tsx';
 import type {
   StageEditorActions,
   StageSection,
 } from '../stage-editor-contract.ts';
 import {
-  savedStageFields,
   SHARED_WORDING_PATH,
   stageDocument,
   stageFieldsOf,
@@ -70,7 +76,10 @@ import {
   type StageIdentity,
 } from '../stageDocument.ts';
 import { NOT_READY_MESSAGE, useStageEdit } from '../stageEdit.tsx';
-import { useProtocolContext } from '../state/protocolContext.ts';
+import {
+  useProtocolContext,
+  useStoredProtocolReading,
+} from '../state/protocolContext.ts';
 import {
   NOTHING_STAGED,
   type StagedCodebook,
@@ -83,8 +92,8 @@ import {
   documentFromSubmission,
 } from './documentFromSubmission.ts';
 import {
-  SectionOutlineStore,
   type SectionValidationIssue,
+  SectionOutlineStore,
 } from './outlineStore.ts';
 import {
   findProtocolObjectRow,
@@ -99,8 +108,19 @@ import {
   sharedWordingFieldName,
   sharedWordingInForm,
   sharedWordingInUse,
-  sharedWordingIssues,
 } from './sharedWordingDraft.ts';
+import { stageAsSaved } from './stageAsSaved.ts';
+import {
+  checkStageDraft,
+  type StageCheckResult,
+  UNCHECKED_MESSAGE,
+} from './stageCheck/checkStageDraft.ts';
+import {
+  ElsewhereStore,
+  type StageCheckSource,
+  StageCheckStore,
+} from './stageCheck/stageCheckStore.ts';
+import { standingProblems } from './stageCheck/standingProblems.ts';
 import { StagedCodebookProvider } from './StagedCodebookProvider.tsx';
 import {
   type OwnCommandsResult,
@@ -259,6 +279,7 @@ function StageDocument({
  */
 class WorkingDocument {
   #draft: StageFormDraft;
+  readonly #listeners = new Set<() => void>();
 
   constructor(initial: StageFormDraft) {
     this.#draft = initial;
@@ -269,7 +290,17 @@ class WorkingDocument {
   }
 
   write(next: StageFormDraft): void {
+    if (next === this.#draft) return;
     this.#draft = next;
+    for (const listener of this.#listeners) listener();
+  }
+
+  /** Calls `listener` after every write that changes the document. */
+  subscribe(listener: () => void): () => void {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
   }
 }
 
@@ -309,9 +340,14 @@ function StageEditorFormBody({
   const writeRefusal =
     access === 'readOnly' ? READ_ONLY_MESSAGE : NOT_READY_MESSAGE;
   const intl = useAppIntl();
-  const localization = useProtocolLocalization();
+  const { localization, locale } = useEditingLanguage();
+  const { name: languageName } = useLanguageNaming();
+  const goToProblem = useGoToProblem();
   const protocol = useProtocolContext();
-  const { codebook } = protocol;
+  // What the editor's check of the draft starts from: the protocol as the
+  // host stores it, without the codebook changes the check lays over it.
+  const storedReading = useStoredProtocolReading();
+  const stagedResources = useStagedResourceList();
   // Read by the shared words a save writes, which a host also reads from a
   // store subscription: the protocol as it stands then, not as it was when
   // the callback was made.
@@ -435,7 +471,11 @@ function StageEditorFormBody({
    * researcher had asked for then: see `handleSubmit`. Any answer clears them.
    */
   const unresolvedWording = useRef<
-    | Readonly<{ ask: string; wording: readonly InterfaceTextUpdate[] }>
+    | Readonly<{
+        ask: string;
+        wording: readonly InterfaceTextUpdate[];
+        codebook: StagedCodebook;
+      }>
     | undefined
   >(undefined);
 
@@ -444,6 +484,177 @@ function StageEditorFormBody({
    * reach once its message is on screen: see `onSubmitInvalid`.
    */
   const refusedObjectId = useRef<string | undefined>(undefined);
+
+  /**
+   * What the check reads that changes without the draft changing, read when a
+   * check is prepared rather than when this body rendered.
+   */
+  const latestStored = useLatest(storedReading);
+  const latestLocalization = useLatest(localization);
+  const latestLocale = useLatest(locale);
+  const latestLanguageName = useLatest(languageName);
+  const latestResources = useLatest(stagedResources);
+
+  /** The problems the draft causes outside the open stage, for a host to list. */
+  const [elsewhere] = useState(() => new ElsewhereStore());
+
+  /**
+   * The editor's one check of the draft (`checkStageDraft`), which the list of
+   * problems, Save and a host's Preview all read: see `StageCheckStore`.
+   *
+   * What it says about the stage itself is put in the outline, which files each
+   * problem under the section that answers for it and the rest into the
+   * stage-level list `problems` publishes, and a field rule that fails on a
+   * value is shown at its field. A value not given yet is listed only while
+   * the stage's omissions are being listed (`reporting`); every other problem
+   * is listed at once, as the problems the draft causes elsewhere are (they go
+   * to `elsewhere`).
+   */
+  const [check] = useState(() => {
+    const source: StageCheckSource = {
+      reading: () => latestStored().status,
+      prepare: (exactly) => {
+        const reading = latestStored();
+        const stored = reading.status === 'read' ? reading.sections : {};
+        const staged =
+          exactly?.staged ?? stagedCodebook?.read() ?? NOTHING_STAGED;
+        const fields =
+          exactly?.fields ??
+          stageAsSaved(identity, liveDraft(), {
+            localization: latestLocalization(),
+            staged,
+          });
+        const wording = exactly?.wording ?? sharedWordingToSave(fields);
+        const resources = latestResources().flatMap((resource) =>
+          resource.status === 'staged'
+            ? [
+                {
+                  id: resource.id,
+                  kind: resource.kind,
+                  name: Redacted.value(resource.name),
+                },
+              ]
+            : [],
+        );
+        const parts = {
+          stored,
+          identity,
+          fields,
+          wording,
+          staged,
+          creation,
+          resources,
+        };
+        return {
+          key: contentHash({
+            stage: stageDocument(identity, fields),
+            wording,
+            staged,
+            stored: readingId(stored),
+            creation: creation ?? null,
+            resources,
+          }),
+          run: async (validate) => {
+            const [standing, fieldVerdicts] = await Promise.all([
+              standingProblems(stored),
+              storeApi?.getState().evaluateFields() ?? {},
+            ]);
+            return checkStageDraft(
+              {
+                ...parts,
+                standing,
+                fieldVerdicts,
+                localization: latestLocalization(),
+                locale: latestLocale(),
+                languageName: latestLanguageName(),
+              },
+              validate,
+            );
+          },
+        };
+      },
+      apply: (result, reporting) => {
+        const issues = stageIssuesOf(result);
+        outline.setValidationIssues(
+          reporting ? issues : issues.filter(({ absent }) => !absent),
+        );
+        elsewhere.set(result.elsewhere);
+        if (storeApi === undefined) return;
+        // A field left empty is not shown as an error: its section reads as
+        // not finished, which is what an empty required value is (see
+        // `SectionOutlineStore.attributeIssues`). Any other failing rule is
+        // shown at its field, so the list of problems names it.
+        const state = storeApi.getState();
+        for (const name of Object.keys(result.fields)) {
+          if ((state.getFieldErrors(name)?.length ?? 0) > 0) continue;
+          if (isUnanswered(state.getFieldState(name)?.value)) continue;
+          void state.validateField(name, { showErrors: true });
+        }
+      },
+      // As a refused save does: every field whose rule fails shows its error,
+      // a field left empty too, so everything that refuses is listed; then
+      // the list of problems opens, and focus goes to the first of them
+      // (`onSubmitInvalid`).
+      reveal: async (result) => {
+        if (storeApi === undefined) return;
+        const state = storeApi.getState();
+        await Promise.all(
+          Object.keys(result.fields).map((name) =>
+            state.validateField(name, { showErrors: true }),
+          ),
+        );
+        state.requestErrorFocus();
+      },
+    };
+    return new StageCheckStore({ source, reporting: creation === undefined });
+  });
+
+  // Attached before anything below asks it to check, so that a remount
+  // (React runs every effect twice in StrictMode) finds it working.
+  useEffect(() => check.attach(), [check]);
+  // The draft is checked again whenever something that a check reads changes
+  // (see `prepare` above): the form, the document that structural writes go to,
+  // the codebook changes made with it, the files imported with it, the
+  // protocol it is checked against (a collaborator's change, a language added),
+  // and the language that its problems are described in. The first check is
+  // made as soon as the protocol has been read.
+  useEffect(() => {
+    if (storeApi === undefined) return undefined;
+    return storeApi.subscribe(() => check.changed());
+  }, [check, storeApi]);
+  useEffect(() => working.subscribe(() => check.changed()), [check, working]);
+  useEffect(
+    () => stagedCodebook?.subscribe(() => check.changed()),
+    [check, stagedCodebook],
+  );
+  useEffect(() => {
+    // Each new reading is a change to what the draft is checked against.
+    if (storedReading.status !== 'reading') check.readingChanged();
+  }, [check, storedReading]);
+  const checkedInputs = useRef({
+    stagedResources,
+    localization,
+    locale,
+    languageName,
+  });
+  useEffect(() => {
+    const previous = checkedInputs.current;
+    checkedInputs.current = {
+      stagedResources,
+      localization,
+      locale,
+      languageName,
+    };
+    if (
+      previous.stagedResources !== stagedResources ||
+      previous.localization !== localization ||
+      previous.locale !== locale ||
+      previous.languageName !== languageName
+    ) {
+      check.changed();
+    }
+  }, [check, stagedResources, localization, locale, languageName]);
+  const recheck = useCallback(() => check.recheck(), [check]);
 
   /**
    * How this form writes structurally, as a list editor commits one row
@@ -508,47 +719,21 @@ function StageEditorFormBody({
         return { success: false, formErrors: [writeRefusal] };
       }
 
-      // As the stage will be saved: holding exactly the wording settings that
-      // apply to it (see `stageDocument`), so the schema judges what is
-      // saved, and the draft the form goes on editing is what was stored.
-      // Without the conditions no text names any more (see
-      // `withoutUnusedConditions`), however their last use went, and without
-      // the wording written for options that the stage's codebook changes
-      // leave out (see `withoutVersionsForStagedRemovals`).
-      const fields = withoutVersionsForStagedRemovals(
+      // As the stage will be saved (see `stageAsSaved`), so the schema
+      // judges what is saved, and the draft the form goes on editing is what
+      // was stored.
+      const fields = stageAsSaved(
         identity,
-        withoutUnusedConditions(
-          savedStageFields(
-            identity,
-            documentFromSubmission({
-              currentFields: working.read(),
-              submittedValues: values as Record<string, FieldValue>,
-              mountedPaths: mountedPathsOf(storeApi),
-              dormantFields: dormantFieldsOf(storeApi),
-            }),
-            localization,
-          ),
-          saved,
-        ),
-        stagedCodebook?.read() ?? NOTHING_STAGED,
+        documentFromSubmission({
+          currentFields: working.read(),
+          submittedValues: values as Record<string, FieldValue>,
+          mountedPaths: mountedPathsOf(storeApi),
+          dormantFields: dormantFieldsOf(storeApi),
+        }),
+        { localization, staged: stagedCodebook?.read() ?? NOTHING_STAGED },
       );
       working.write(fields);
 
-      // The schema's reading of the stage. Anchored problems go to the
-      // outline, which files each under the section that answers for it and
-      // the rest into the stage-level list `problems` publishes — both the
-      // host's to render.
-      //
-      // What this form says for itself is the account of the REFUSAL: each
-      // section's problems named by that section, then the rules about the
-      // stage as a whole. The unattributed ones are deliberately not here;
-      // they are what a host's own issue surfacing is for.
-      const { sections: stageIssues, whole } = stageProblems(
-        identity,
-        fields,
-        localization,
-        codebook,
-      );
       // The shared words changed in the stage editor, and those the stage is
       // the first to use, are saved with it, so a word that cannot be saved
       // refuses the stage, as a setting of its own would, and is answered for
@@ -570,40 +755,40 @@ function StageEditorFormBody({
       const kept = unresolvedWording.current;
       const wording =
         kept?.ask === ask ? kept.wording : sharedWordingToSave(fields);
-      const wordingIssues =
-        localization === undefined
-          ? []
-          : sharedWordingIssues(wording, localization.defaultLocale, intl);
-      const anchored = [...stageIssues, ...wordingIssues];
-      outline.setValidationIssues(anchored);
-      if (anchored.length > 0 || whole.length > 0) {
-        const said = [...sectionProblems(sections.getSnapshot()), ...whole];
-        // The generic refusal only where the editor has nothing more precise
-        // to say — every anchored problem claimed by a field that is already
-        // stating it beside itself, which is two accounts of one fault.
-        return {
-          success: false,
-          formErrors: said.length > 0 ? said : [INVALID_STAGE_MESSAGE],
-          // A shared word answers for itself beside its field, which takes
-          // focus as a refused field does, once its part has opened over it.
-          fieldErrors: Object.fromEntries(
-            wordingIssues.map(({ path: [, group, key], message }) => [
-              sharedWordingFieldName(String(group), String(key)),
-              [message],
-            ]),
-          ),
-        };
+      // The codebook changes made while the stage was open are saved with it,
+      // in the same revision (see `StagedCodebookStore`).
+      const codebookChanges = stagedCodebook?.read() ?? NOTHING_STAGED;
+      // The editor's one check, of exactly what this save would send: the
+      // same check the list of problems and a host's Preview read. A refused
+      // check is put on screen by the check itself: every problem goes to the
+      // outline, which files each under the section that answers for it and
+      // the rest into the stage-level list `problems` publishes, and the
+      // problems it causes elsewhere to `elsewhere`, both the host's to render.
+      //
+      // Not asked again of a save nobody answered that is asked for again
+      // unchanged (the same stage, words and codebook changes): that is no
+      // new write but the question of what the first one did, which the host
+      // answers from its record of it, and the first was checked when it was
+      // sent. Checked again, it would be judged against a protocol that may
+      // already hold what it wrote, and refused for clashing with itself.
+      const resending = kept?.ask === ask && kept.codebook === codebookChanges;
+      if (!resending) {
+        const result = await check.checkExactly({
+          fields,
+          wording,
+          staged: codebookChanges,
+        });
+        if (!result.accepted) {
+          return refusedSave(result, sections.getSnapshot());
+        }
       }
 
       // Forgotten before the save, so that one which throws — a refusal there
       // is no outcome for — is an answer like any other.
       unresolvedWording.current = undefined;
-      // The codebook changes made while the stage was open are saved with it,
-      // in the same revision (see `StagedCodebookStore`).
-      const codebookChanges = stagedCodebook?.read() ?? NOTHING_STAGED;
       const outcome = await save(fields, wording, codebookChanges);
       if (outcome.status === 'unanswered') {
-        unresolvedWording.current = { ask, wording };
+        unresolvedWording.current = { ask, wording, codebook: codebookChanges };
       }
       if (outcome.status === 'saved') {
         // A save is the only thing that may move the baselines the form's
@@ -655,17 +840,14 @@ function StageEditorFormBody({
       return { success: false, formErrors: [outcome.message] };
     },
     [
+      check,
       clearRefusedWrite,
-      codebook,
       discardDraft,
       identity,
-      intl,
       latestProtocol,
       localization,
-      outline,
       readOnly,
       save,
-      saved,
       sections,
       setDocument,
       setSaved,
@@ -691,43 +873,58 @@ function StageEditorFormBody({
   const { formProps, formErrors } = useForm({
     onSubmit: handleSubmit,
     onSubmitInvalid: (errors) => {
+      // The problems inside the stage are listed from now on, whichever
+      // refused the save: a field's own rule refuses it before the check is
+      // asked.
+      check.saveRefused();
       // Both halves: the element, because an item dialog over the editor
       // renders the same field names; the store's identity, because the
       // stage's NAME is drawn outside this element and is still ours.
       //
       // A refusal the schema anchored at a path has no field error of its
-      // own, so the first field that answers for one takes focus instead.
-      const fieldName = outline
+      // own, so the first field that answers for one takes focus instead,
+      // with the sentence that states it.
+      const claimed = outline
         .getSnapshot()
-        .flatMap((section) => section.issues)[0]?.fieldName;
+        .flatMap((section) => section.issues)[0];
       const answering =
-        Object.keys(errors.fieldErrors).length === 0 && fieldName !== undefined
-          ? { formErrors: [], fieldErrors: { [fieldName]: [] } }
+        Object.keys(errors.fieldErrors).length === 0 && claimed !== undefined
+          ? {
+              formErrors: [],
+              fieldErrors: { [claimed.fieldName]: [claimed.sentence] },
+            }
           : errors;
-      focusFirstError(answering, formRef.current, fieldScope);
-      // A refusal about one row of a list goes to that row. Where the row is
-      // not on screen, focus stays where the refusal left it.
       const objectId = refusedObjectId.current;
       refusedObjectId.current = undefined;
-      const row =
-        objectId === undefined
-          ? undefined
-          : findProtocolObjectRow(formRef.current, objectId);
-      if (row !== undefined) focusProtocolObjectRow(row);
+      // The refusal of the field that takes focus. One about the wording in
+      // another language is shown in that language first, as a row of the
+      // list of problems is (`useGoToProblem`).
+      const first = firstErrorFieldName(answering, formRef.current, fieldScope);
+      const refusal =
+        first === undefined ? undefined : answering.fieldErrors[first]?.[0];
+      goToProblem(refusal, () => {
+        focusFirstError(answering, formRef.current, fieldScope);
+        // A refusal about one row of a list goes to that row. Where the row
+        // is not on screen, focus stays where the refusal left it.
+        const row =
+          objectId === undefined
+            ? undefined
+            : findProtocolObjectRow(formRef.current, objectId);
+        if (row !== undefined) focusProtocolObjectRow(row);
+      });
     },
   });
 
   // A refused structural write, and the draft a refused save discarded, are
   // reported beside whatever the last submit had to say: they are the same
-  // kind of news about the same form. `undefined` rather than an empty list —
-  // the region is not rendered at all when there is nothing to report.
-  const reportedErrors = useMemo(() => {
-    const extra = [refusedWrite, lostMessage].filter(
-      (message): message is string => message !== undefined,
-    );
-    if (extra.length === 0) return formErrors;
-    return [...(formErrors ?? []), ...extra];
-  }, [formErrors, lostMessage, refusedWrite]);
+  // kind of news about the same form.
+  const reportedExtra = useMemo(
+    () =>
+      [refusedWrite, lostMessage].filter(
+        (message): message is string => message !== undefined,
+      ),
+    [lostMessage, refusedWrite],
+  );
 
   // The outline reads the sections and their fields off the page, and nothing
   // tells it when either changes: a component reordering its sections, or
@@ -770,6 +967,7 @@ function StageEditorFormBody({
             creation,
             readOnly,
             outline,
+            recheck,
           },
     [
       applyOwnCommands,
@@ -782,6 +980,7 @@ function StageEditorFormBody({
       outline,
       pendingWording,
       readOnly,
+      recheck,
       reportRefusedWrite,
       saved,
       storeApi,
@@ -817,6 +1016,8 @@ function StageEditorFormBody({
               access: slotAccess,
               sections,
               problems,
+              check,
+              elsewhere,
             })}
             <form
               id={formId}
@@ -846,16 +1047,22 @@ function StageEditorFormBody({
                         })}
                   </Alert>
                 )}
-                {reportedErrors && (
-                  <FormErrorsList key="form-errors" errors={reportedErrors} />
-                )}
+                <SaveRefusal
+                  key="form-errors"
+                  errors={formErrors}
+                  extra={reportedExtra}
+                />
+                <TextDefinitionsRegistration />
                 {/*
                   Said once by the form rather than by every control: being
                   unable to write is a property of the edit, not of any one
                   field, so no section has to remember to pass it down.
                 */}
-                <ConditionsRegistration />
-                <FieldsDisabled disabled={readOnly}>{children}</FieldsDisabled>
+                <StageTextOwner>
+                  <FieldsDisabled disabled={readOnly}>
+                    {children}
+                  </FieldsDisabled>
+                </StageTextOwner>
               </LayoutGroup>
             </form>
             {actions?.({
@@ -864,11 +1071,97 @@ function StageEditorFormBody({
               access: slotAccess,
               sections,
               problems,
+              check,
+              elsewhere,
             })}
           </div>
         </div>
       </div>
     </StageEditorFormContext>
+  );
+}
+
+/**
+ * Whether an error is the sentence that introduces the problems a save would
+ * cause elsewhere (`refusedSave`), rather than a problem itself.
+ */
+function isElsewhereLead(error: string): boolean {
+  const count = messageErrorValues(error)?.count;
+  return (
+    typeof count === 'number' &&
+    error === createMessageError(messages.elsewhereLead, { count })
+  );
+}
+
+/**
+ * What the last submit had to say, above the fields: the form's own errors,
+ * then a refused structural write and a discarded draft.
+ *
+ * Each item in a list is a problem. The sentence that introduces the problems
+ * elsewhere is not one, so it is drawn as a sentence above the list of those
+ * problems rather than as an item of it. The problems inside the stage, which
+ * come before it, keep a list of their own.
+ */
+function SaveRefusal({
+  errors,
+  extra,
+}: Readonly<{
+  errors: readonly string[] | null | undefined;
+  extra: readonly string[];
+}>) {
+  const intl = useAppIntl();
+  const said = errors ?? [];
+  const leadAt = said.findIndex(isElsewhereLead);
+  if (leadAt === -1) {
+    const all = [...said, ...extra];
+    return all.length === 0 ? null : <FormErrorsList errors={all} />;
+  }
+  const read = (error: string) => formatMessageError(error, intl) ?? error;
+  const inside = [...said.slice(0, leadAt), ...extra].map(read);
+  const lead = said[leadAt];
+  const elsewhere = said.slice(leadAt + 1).map(read);
+  return (
+    <Alert variant="destructive">
+      {inside.length === 1 && <Paragraph>{inside[0]}</Paragraph>}
+      {inside.length > 1 && (
+        <UnorderedList>
+          {inside.map((error, index) => (
+            <li key={index}>{error}</li>
+          ))}
+        </UnorderedList>
+      )}
+      {lead !== undefined && <Paragraph>{read(lead)}</Paragraph>}
+      <UnorderedList>
+        {elsewhere.map((error, index) => (
+          <li key={index}>{error}</li>
+        ))}
+      </UnorderedList>
+    </Alert>
+  );
+}
+
+/**
+ * Makes the stage the owner of every text editor in it: the conditions and
+ * the uses of functions that a text declares are kept on the stage.
+ */
+function StageTextOwner({ children }: Readonly<{ children: ReactNode }>) {
+  const owner = useStageTextOwner();
+  return <EditorOwnerContext value={owner}>{children}</EditorOwnerContext>;
+}
+
+/**
+ * Puts the conditions that the stage's text tests, and the uses of functions
+ * that it shows or that its conditions compare, among what a save writes,
+ * whichever sections the stage has: a text field anywhere in it may add one.
+ */
+function TextDefinitionsRegistration() {
+  const conditions = useConditionsRegistration();
+  const functions = useFunctionsRegistration();
+  return (
+    <>
+      <div hidden {...conditions} />
+      <div hidden {...functions} />
+    </>
   );
 }
 
@@ -882,21 +1175,12 @@ function StageEditorFormBody({
  * control is already stating beside itself is left to that control in both.
  *
  * Encoded rather than formatted, like every other refusal the form carries:
- * these are handed to `useForm` as `formErrors` and rendered by `FormErrors`,
+ * these are handed to `useForm` as `formErrors` and rendered by `SaveRefusal`,
  * which decodes them where they are read, so a refusal already on screen
  * follows a change of language. The sentence inside is encoded too — or is a
  * plain one the protocol schema wrote about a named thing, which the same
  * route passes through untouched.
  */
-/**
- * Puts the conditions the stage's text tests among what a save writes,
- * whichever sections the stage has: a text field anywhere in it may add one.
- */
-function ConditionsRegistration() {
-  const conditions = useConditionsRegistration();
-  return <div hidden {...conditions} />;
-}
-
 function sectionProblems(sections: readonly StageSection[]): string[] {
   return sections.flatMap((section) =>
     section.problems.map((problem) =>
@@ -909,198 +1193,12 @@ function sectionProblems(sections: readonly StageSection[]): string[] {
 }
 
 /**
- * `fields` without the versions that the stage's text writes for options that
- * a variable in the stage's changed codebook sections does not have (see
- * `withoutRemovedOptionVersions`). An option can be deleted from inside a
- * stage editor (the Family Pedigree manages its gender identity options
- * there), and the stage's own text may have a version for it. That version
- * names an option that no longer exists, so the stage's check would refuse
- * the save until the researcher found and removed it.
- *
- * The text is compared with the options each changed variable has as the
- * edit leaves it (`edited`), not with what the protocol held before (`base`):
- * an option created and removed in the same edit, or on a variable or section
- * the edit created, was never in the protocol, and its version must go too.
- * Text about a variable that no changed section has is left as it is.
- */
-function withoutVersionsForStagedRemovals(
-  identity: StageIdentity,
-  fields: StageFormDraft,
-  staged: StagedCodebook,
-): StageFormDraft {
-  const sections = Object.values(staged).map(({ edited }) => edited);
-  if (sections.length === 0) return fields;
-  const removed = removedOptionIds(
-    [optionsTheTextChooses(identity, fields)],
-    sections,
-  );
-  if (removed.size === 0) return fields;
-  let protocol: Readonly<{ stages: readonly SectionDoc[] }> = {
-    stages: [{ ...fields, id: identity.id, type: identity.type }],
-  };
-  for (const [variableId, optionIds] of removed) {
-    protocol = withoutRemovedOptionVersions(protocol, variableId, optionIds);
-  }
-  const [stage] = protocol.stages;
-  if (stage === undefined) return fields;
-  const { id: _id, type: _type, ...pruned } = stage;
-  return pruned;
-}
-
-/**
- * The options that the stage's text gives a version for, in any translation,
- * by the variable whose select chooses them. They are returned in the shape
- * of a codebook record that holds variables, so that `removedOptionIds` can
- * compare them with the options the changed sections have.
- */
-function optionsTheTextChooses(
-  identity: StageIdentity,
-  fields: StageFormDraft,
-): Readonly<{
-  variables: Record<string, { options: { id: string }[] }>;
-}> {
-  const byVariable = new Map<string, Set<string>>();
-  const document = stageDocument(identity, fields);
-  for (const { value } of collectLocalizedStringsFromSchema(
-    stageSchema,
-    document,
-  )) {
-    for (const message of Object.values(value)) {
-      for (const { parsed, caseKeys } of dynamicValueReferencesIn(message)) {
-        if (parsed?.kind !== 'attribute') continue;
-        const options = byVariable.get(parsed.variableId) ?? new Set();
-        for (const key of caseKeys) {
-          const optionId = optionIdFromCaseKey(key);
-          if (optionId !== undefined) options.add(optionId);
-        }
-        byVariable.set(parsed.variableId, options);
-      }
-    }
-  }
-  return {
-    variables: Object.fromEntries(
-      [...byVariable].map(([variableId, options]) => [
-        variableId,
-        { options: [...options].map((id) => ({ id })) },
-      ]),
-    ),
-  };
-}
-
-/**
- * What the schema says is wrong with the stage, split by whether a section can
- * answer for it.
- *
- * A problem anchored at a path belongs to whichever section owns that path, so
- * it can be named by that section — above the form, and in a host's own list
- * of the sections. A problem anchored at NOTHING is about the stage as a whole
- * — a rule relating two of its keys — and no section can be pointed at for it,
- * so it is read out in the schema's own words. Dropping either was the same as
- * accepting it: the save would have gone ahead with nothing on screen to say
- * why it should not have.
- *
- * Each anchored issue is also asked the question the validator's own answer
- * cannot settle: is this a value that is wrong, or a value that is not there?
- * Zod finalises an issue without keeping what it was given, and the code is the
- * same either way — a missing key and a number where a string belongs are both
- * `invalid_type` — so the document it judged is what says which. Read with the
- * same predicate a required field is judged by, so "empty" means one thing in
- * this editor.
- */
-function stageProblems(
-  identity: StageIdentity,
-  fields: StageFormDraft,
-  localization: LocalizationDeclaration | undefined,
-  codebook: unknown,
-): Readonly<{ sections: SectionValidationIssue[]; whole: string[] }> {
-  const document = stageDocument(identity, fields);
-  const result = stageSchema.safeParse(document);
-  const sections: SectionValidationIssue[] = [];
-  const whole: string[] = [];
-
-  // What the protocol's own check asks of the values a stage's text shows,
-  // and which the stage's schema cannot: that each is bound and can be shown
-  // there. A stage saved without asking would leave the protocol invalid
-  // until it is next checked whole.
-  const seen = new Set<string>();
-  for (const problem of findDynamicValueProblems(
-    { codebook, stages: [document] },
-    collectLocalizedStringsFromSchema(stageSchema, document).map((hit) => ({
-      ...hit,
-      path: ['stages', 0, ...hit.path],
-    })),
-  )) {
-    const path = problem.path.slice(2);
-    const key = JSON.stringify([path, problem.message]);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    if (path.length === 0) {
-      whole.push(problem.message);
-      continue;
-    }
-    sections.push({
-      path,
-      code: 'custom',
-      message: problem.message,
-      absent: false,
-    });
-  }
-
-  if (result.success) {
-    return { sections: withEnclosingObjects(document, sections), whole };
-  }
-  for (const issue of result.error.issues) {
-    const path = issue.path.map((part) =>
-      typeof part === 'symbol' ? String(part) : part,
-    );
-    if (path.length === 0) {
-      // A key the schema does not name is the HOST's to refuse — it answers
-      // `INVALID_SHAPE` for a document that is not shaped like its section, and
-      // an editor with a second, stricter opinion would refuse a save the
-      // protocol would have taken. Everything else anchored at nothing is a
-      // rule about the stage's own keys, which the researcher can act on.
-      if (issue.code !== 'unrecognized_keys') whole.push(issue.message);
-      continue;
-    }
-    sections.push({
-      path,
-      code: issue.code,
-      message: issue.message,
-      absent: isUnanswered(getValue(fields, path)),
-    });
-  }
-  return { sections: withEnclosingObjects(document, sections), whole };
-}
-
-/**
- * Each issue with the innermost protocol object inside the stage that holds
- * it. The stage itself is left out: every problem is inside it, so it says
- * nothing about where one belongs.
- */
-function withEnclosingObjects(
-  document: SectionDoc,
-  issues: readonly SectionValidationIssue[],
-): SectionValidationIssue[] {
-  const objects = enclosingProtocolObjects(
-    stageSchema,
-    document,
-    issues.map((issue) => issue.path),
-  );
-  return issues.map((issue, index) => {
-    const object = objects[index];
-    return object === undefined || object.path.length === 0
-      ? issue
-      : { ...issue, object };
-  });
-}
-
-/**
  * What a save that reached nothing is called on screen, and what a read-only
  * editor says about who has the stage.
  *
  * The refusals are encoded rather than formatted, because neither is rendered
  * where it is decided: they are handed to the form as `formErrors`, held there
- * until something replaces them, and rendered by `FormErrors`, which decodes
+ * until something replaces them, and rendered by `SaveRefusal`, which decodes
  * them — so a refusal already on screen follows a change of language.
  *
  * The read-only sentence a WRITE is refused with is not among them: a control
@@ -1126,7 +1224,20 @@ const messages = defineMessages({
     id: 'protocolBuilder.shell.sectionProblem',
     defaultMessage: '{sectionTitle}: {problem}',
     description:
-      'Shown above a stage editor’s fields, once for each thing the protocol refused about the stage, when the save was not attempted. sectionTitle is the name of the section of the editor that holds the value; problem is a whole sentence saying what is wrong with it, already in the reader’s language. Both are given, so this is only the punctuation that joins them.',
+      'Shown above a stage editor’s fields, once for each thing the protocol refused about the stage, when the save was not attempted. sectionTitle is the name of the section of the stage editor that contains the setting with the problem; problem is a whole sentence saying what is wrong with it, already in the reader’s language. Both are given, so this is only the punctuation that joins them.',
+  },
+  elsewhereLead: {
+    id: 'protocolBuilder.shell.elsewhereLead',
+    defaultMessage:
+      '{count, plural, one {Your changes to this stage cause the following problem in another part of the protocol, so the stage was not saved.} other {Your changes to this stage cause the following problems in other parts of the protocol, so the stage was not saved.}}',
+    description:
+      'Shown above a stage editor’s fields when the save was not attempted because the unsaved changes to the stage would cause problems outside it. It comes just before those problems, which are listed one per item, each after the name of the part of the protocol that it is in. count is how many there are. A stage is one step of an interview.',
+  },
+  elsewhereProblem: {
+    id: 'protocolBuilder.shell.elsewhereProblem',
+    defaultMessage: '{place} — {problem}',
+    description:
+      'Shown above a stage editor’s fields, once for each problem that the unsaved changes to the stage would cause outside it, after the sentence that introduces them. place names where the problem is, already in the reader’s language, and is written to start a line: for example “Stage 12: Categorical Bin”, “Family member in the codebook” or “The order of the stages”. problem is a whole sentence saying what is wrong there, already in the reader’s language. Both are given, so this is only the punctuation that joins them. A dash is used rather than a colon because place can contain a colon.',
   },
   heldBy: {
     id: 'protocolBuilder.shell.heldBy',
@@ -1153,3 +1264,101 @@ const messages = defineMessages({
 
 const UNAVAILABLE_MESSAGE = createMessageError(messages.formUnavailable);
 const INVALID_STAGE_MESSAGE = createMessageError(messages.invalidStage);
+
+/**
+ * What the outline is given of a result: every problem inside the stage, each
+ * anchored where the check found it. A problem about the stage as a whole is
+ * anchored at nothing, so no section claims it and it is listed beside the
+ * sections (`getUnattributedSnapshot`).
+ */
+function stageIssuesOf(result: StageCheckResult): SectionValidationIssue[] {
+  return [
+    ...result.stage,
+    ...result.whole.map((message) => ({
+      path: [],
+      code: 'custom',
+      message,
+      absent: false,
+    })),
+  ];
+}
+
+/**
+ * The form's own account of a save the check refused: each section's problems
+ * named by that section, the rules about the stage as a whole, and the
+ * problems the save would cause elsewhere, named by where they are. The
+ * unattributed ones are deliberately not here; they are what a host's own
+ * issue surfacing is for. The generic refusal only where the editor has
+ * nothing more precise to say — every anchored problem claimed by a field
+ * that is already stating it beside itself, which is two accounts of one
+ * fault.
+ *
+ * A shared word, and a field whose own rule failed, answer for themselves
+ * beside their field, which takes focus as a refused field does.
+ */
+function refusedSave(
+  result: StageCheckResult,
+  sections: readonly StageSection[],
+): Readonly<{
+  success: false;
+  formErrors: string[];
+  fieldErrors: Record<string, string[]>;
+}> {
+  if (result.status === 'unchecked') {
+    return {
+      success: false,
+      formErrors: [result.uncheckedReason ?? UNCHECKED_MESSAGE],
+      fieldErrors: {},
+    };
+  }
+  const said = [
+    ...sectionProblems(sections),
+    ...result.whole,
+    // The place names are written to start a line, so they are not put in
+    // the middle of the sentence that says the changes cause these problems.
+    ...(result.elsewhere.length === 0
+      ? []
+      : [
+          createMessageError(messages.elsewhereLead, {
+            count: result.elsewhere.length,
+          }),
+        ]),
+    ...result.elsewhere.map(({ placeName, problem }) =>
+      createMessageError(messages.elsewhereProblem, {
+        place: { messageError: placeName },
+        problem: { messageError: problem },
+      }),
+    ),
+  ];
+  const fieldErrors: Record<string, string[]> = Object.fromEntries(
+    Object.entries(result.fields).map(([name, problems]) => [
+      name,
+      [...problems],
+    ]),
+  );
+  for (const { path, message } of result.stage) {
+    const [root, group, key] = path;
+    if (root !== SHARED_WORDING_PATH || path.length !== 3) continue;
+    const name = sharedWordingFieldName(String(group), String(key));
+    fieldErrors[name] = [...(fieldErrors[name] ?? []), message];
+  }
+  return {
+    success: false,
+    formErrors: said.length > 0 ? said : [INVALID_STAGE_MESSAGE],
+    fieldErrors,
+  };
+}
+
+/**
+ * Tells one stored reading of the protocol from another, for the key of a
+ * check: every reading is a new object, kept for as long as it is current.
+ */
+const READING_IDS = new WeakMap<object, number>();
+let nextReadingId = 0;
+function readingId(sections: object): number {
+  const known = READING_IDS.get(sections);
+  if (known !== undefined) return known;
+  nextReadingId += 1;
+  READING_IDS.set(sections, nextReadingId);
+  return nextReadingId;
+}

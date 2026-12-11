@@ -66,12 +66,12 @@ Barb, 25, False, "You can include strings!"
 The comma-separated values format is more of a loose set of conventions than a strict standard. This means you could accidentally create a CSV that will not open correctly in Network Canvas. Below are some key considerations for your CSV files:
 
 - The CSV file should have a header row for variable names.
-- The first column should have the column header as `name`. This is what the participant will see when the roster item becomes a node.
-- The remaining columns represent additional variables. For example, there could be a column for "club_member", "age", "profile page", etc... These variables can be useful when initially displaying a roster in an interview. They are also 'passed through' so that any data export from Network Canvas that includes these roster items as nodes will also include these columns as variables.
+- The first column should have the column header as `name`. By default, this is what the participant will see when the roster item becomes a node.
+- The remaining columns represent additional variables. For example, there could be a column for "club_member", "age", "profile page", etc... These variables can be useful when initially displaying a roster in an interview. They are also 'passed through' so that any data export from Network Canvas that includes these roster items as nodes will also include these columns as variables. In Architect, only the columns that you [map to attributes](#mapping-the-columns-of-a-data-file) are passed through.
 - Since CSVs use commas to separate columns, this means that if you want to have a column with a comma, such as an additional column for city and country (e.g., "Toronto, Canada") then the CSV needs to wrap `Toronto, Canada` inside of quotations so that it knows that it is a literal comma and not a column separator.
 - Fortunately, if you edit a table of data in a spreadsheet program such as Microsoft Office or OpenOffice Calc, when you export that spreadsheet as a CSV it takes care of the issues with quotes and commas for you. We therefore do not recommend creating CSVs in programs like TextEdit or Notepad since they do not manage these small formatting issues.
 - Blank lines are ignored, so an empty line between rows or at the end of the file does no harm.
-- Even if the CSV is valid, some characters can't be used in it. The column headings become variable names, so they follow nearly the same rules as any other variable name. See [Column headings](#column-headings) and [Values](#values) below.
+- Even if the CSV is valid, some characters can't be used in it. The column headings can become variable names, so they follow nearly the same rules as any other variable name. See [Column headings](#column-headings) and [Values](#values) below.
 
 Note: We expect the first column to be the name of the roster item with a column called `name`. However, these items do not need to be people. Recall that ontological flexibility is one of the design principles of Network Canvas. Thus, you could augment a study with a roster of words representing emotions, concepts, books, places, etc...
 
@@ -173,6 +173,28 @@ With the `simpsons-roster` you can observe that there is an empty cell for occup
 
 </AppOnly>
 
+<AppOnly app="current">
+
+### Mapping the columns of a data file
+
+After you select the roster, the **Data file columns** section of the stage lists each column of the file. Choose the attribute of the stage's node type that stores each column. Columns that you do not map are not included in the nodes that the stage creates, and they are not in your exported data.
+
+When you select a file, each column whose heading is the name of an attribute of the node type is mapped to that attribute at once, and is marked **Matched by name**. For each remaining column, open the list in its row and choose one of these:
+
+- an attribute that the node type already has. An attribute that another column is already mapped to cannot be chosen, and neither can an encrypted attribute, because the data file is stored without encryption.
+- **Create a new attribute named** followed by the column's heading. The new attribute's type is taken from the column's values. Empty values are ignored. If every value that is not empty is a number, the type is Number. If every such value is a date (YYYY-MM-DD), or every such value is a month (YYYY-MM), the type is Date. Otherwise, including when every value is empty, the type is Text. A **Type** control then appears beside the new attribute, where you can choose a different type.
+- **Leave this column unmapped**.
+
+In the `simpsons-roster` example, the `name`, `occupation` and `gender` columns are mapped to attributes with the same names. If the node type does not have them yet, create them from each row.
+
+The **Card display**, **Roster sorting** and **Roster search** sections offer only the attributes that columns are mapped to. If you change the stage's node type, the columns are mapped again for the new type.
+
+Each card, and each node created from it, is labeled with the node type's [Label](/en/design-protocols/key-concepts/node-labelling). By default, the Label shows the answer to an attribute whose name contains "name", so map the column that contains each item's name to an attribute such as `name`.
+
+The settings of a side panel that adds nodes from a data file have **Data file columns** too, where you map the columns of the panel's file in the same way.
+
+</AppOnly>
+
 ### Formatting the display of the roster
 
 Once you have selected a roster the next three items allow you to customize the look of the roster item in Interviewer. Roster items are displayed as cards rather than nodes. To nominate a roster member, the participant drags its card into the node panel, which turns it into a node and removes the card from the list. For a full description of how participants nominate roster members, see the [Name Generator for Roster Data documentation](/en/design-protocols/interface-documentation/name-generator-roster).
@@ -183,7 +205,7 @@ Once you have selected a roster the next three items allow you to customize the 
 
 </AppOnly>
 
-By default, the cards will display the name of the roster item. However, you can add additional details on the card by turning on 'card display options'. This will then allow you to select from the additional columns of the CSV to be shown below the name. The left hand drop down allows you to choose the column from the CSV and the right hand item allows you to give that variable a different label. So in the `simpsons-roster` example, while the CSV had a column called `gender` (in lower case) on the card we will write `Gender` to be displayed.
+By default, the cards will display the name of the roster item. However, you can add additional details on the card by turning on 'card display options'. This will then allow you to select from the additional columns of the CSV to be shown below the name. In Architect, each card's title is the node type's Label, and you choose from the attributes that the columns are mapped to. The left hand drop down allows you to choose the column from the CSV and the right hand item allows you to give that variable a different label. So in the `simpsons-roster` example, while the CSV had a column called `gender` (in lower case) on the card we will write `Gender` to be displayed.
 
 <AppOnly app="classic">
 
@@ -238,7 +260,7 @@ The Name Generator for Roster Data is a single interface that adapts how roster 
 
 ## Potential pitfall: Rosters and Name Collisions
 
-Concerning rosters, there are a handful of situations in Network Canvas that can lead to improper data if not considered fully. These issues mainly concern the fact that a node in Network Canvas is [labeled](/en/design-protocols/key-concepts/node-labelling) by the `name` variable. So when the participant is linking nodes or assigning additional data if there are two people with the same value for `name` it can be difficult to distinguish them. Below are two examples and some proposed workarounds:
+Concerning rosters, there are a handful of situations in Network Canvas that can lead to improper data if not considered fully. These issues mainly concern the fact that a node in Network Canvas is usually [labeled](/en/design-protocols/key-concepts/node-labelling) by the `name` variable. So when the participant is linking nodes or assigning additional data if there are two people with the same value for `name` it can be difficult to distinguish them. Below are two examples and some proposed workarounds:
 
 ### Collision type 1. Collisions within the roster list itself.
 

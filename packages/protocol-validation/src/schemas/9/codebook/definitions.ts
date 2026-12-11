@@ -9,8 +9,13 @@ import {
   type EdgeColorReference,
   type NodeColorReference,
 } from '../color-reference.ts';
+import { ConditionsSchema } from '../conditions.ts';
+import {
+  CodebookDynamicAttributesSchema,
+  LabelSchema,
+} from '../dynamic-attributes.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
-import { NodeLabelSchema } from '../node-label.ts';
+import { FunctionsSchema } from '../functions.ts';
 import {
   EdgeVariablesSchema,
   EgoVariablesSchema,
@@ -111,7 +116,7 @@ const DiscreteShapeMappingSchema = z.strictObject({
         const values = items.map((item) => JSON.stringify(item.value));
         return new Set(values).size === values.length;
       },
-      { message: 'Discrete shape mapping values must be unique' },
+      { message: 'Each value can have only one shape.' },
     ),
 });
 
@@ -136,7 +141,7 @@ const BreakpointShapeMappingSchema = z.strictObject({
         ),
       {
         message:
-          'Breakpoint thresholds must be sorted ascending with no duplicates',
+          'The ranges of values for shapes must start at different values, in order from the smallest.',
       },
     ),
 });
@@ -151,6 +156,23 @@ const ShapeSchema = z.strictObject({
   dynamic: ShapeMappingSchema.optional(),
 });
 
+/**
+ * An entity type's dynamic attributes, and what their text (and a node
+ * type's own Label) reads besides its attributes, by id: the conditions that
+ * its inline logic chooses a version by (see `conditions.ts`) and the uses
+ * of functions that it shows or compares (see `functions.ts`). Each is about
+ * the entity itself, named by its role (`node`, `edge`, `ego`).
+ */
+const entityDefinitions = {
+  /**
+   * The entity type's dynamic attributes other than a Label, by id: each a
+   * name and one line of text (see `dynamic-attributes.ts`).
+   */
+  dynamicAttributes: CodebookDynamicAttributesSchema.optional(),
+  conditions: ConditionsSchema.optional(),
+  functions: FunctionsSchema.optional(),
+};
+
 const NodeDefinitionSchema = z.strictObject({
   name: CodebookNameSchema,
   icon: z.string().optional(),
@@ -159,10 +181,14 @@ const NodeDefinitionSchema = z.strictObject({
   customShapes: CustomShapesSchema.optional(),
   shape: ShapeSchema,
   /**
-   * How nodes of this type are labelled, when the type says so itself;
-   * absent, the interview chooses each node's label by its own rules.
+   * The Label: the dynamic attribute that labels each node of this type,
+   * wherever the interview shows it. `'default'` for Network Canvas's
+   * default Label, which the type does not store (see
+   * `default-node-label.ts`), or the researcher's own text. Written when the
+   * type is created (`withDefaultNodeLabel`), and never removed.
    */
-  dynamicLabel: NodeLabelSchema.optional(),
+  label: LabelSchema,
+  ...entityDefinitions,
 });
 
 export { NodeDefinitionSchema };
@@ -174,6 +200,7 @@ const EdgeDefinitionSchema = z.strictObject({
   name: CodebookNameSchema,
   color: EdgeColorReferenceSchema.optional(),
   variables: EdgeVariablesSchema.optional(),
+  ...entityDefinitions,
 });
 
 export { EdgeDefinitionSchema };
@@ -181,6 +208,7 @@ export type EdgeDefinition = z.infer<typeof EdgeDefinitionSchema>;
 
 const EgoDefinitionSchema = z.strictObject({
   variables: EgoVariablesSchema.optional(),
+  ...entityDefinitions,
 });
 
 export { EgoDefinitionSchema };

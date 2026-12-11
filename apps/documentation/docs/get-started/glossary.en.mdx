@@ -42,6 +42,28 @@ variable defined in your protocol. Architect builds the codebook automatically
 as you work, and it helps you keep your protocol consistent and plan your data
 analysis. See [Codebook](/en/design-protocols/key-concepts/codebook).
 
+## Contextual Attribute
+
+A value that the interview knows at the place where it shows the wording
+supplied by Network Canvas, such as the minimum number of nodes that a stage
+requires, the name of the stage's node type, or whether a person in a Family
+Pedigree is the participant. Only that wording can show its contextual
+attributes, and some of it must show them. A Boolean or categorical contextual
+attribute chooses between versions of the wording. It is never shown itself.
+See [Contextual
+attributes](/en/design-protocols/key-concepts/piped-text#contextual-attributes).
+
+## Dynamic Attribute
+
+A value of a node type, an edge type or the [ego](#ego) that the
+[codebook](#codebook) defines, such as a nickname or a short phrase. It is
+worked out for each node, edge or participant during the interview, from
+attributes, [functions](#function) and [logic](#logic), and it can be shown in
+the text of any stage. Every node type has a dynamic attribute called
+[Label](#label). Dynamic attributes are not stored with the data, and rules
+cannot test them. See [Dynamic
+attributes](/en/design-protocols/key-concepts/piped-text#dynamic-attributes).
+
 ## Edge
 
 A connection, or tie, between two [nodes](#node) — for example, a friendship a
@@ -65,6 +87,22 @@ nodes, and edges. The [codebook](#codebook) organizes your protocol's
 variables by entity type. See
 [Codebook](/en/design-protocols/key-concepts/codebook#entity-types).
 
+## Function
+
+A calculation that Network Canvas provides, which text can show and rules can
+test, such as **Find attribute**, **Node number**, **First letters** or
+**Today's date**. Some functions have parameters, such as the text that **Find
+attribute** looks for. See
+[Functions](/en/design-protocols/key-concepts/piped-text#functions).
+
+## Inline Logic
+
+[Logic](#logic) placed in a line of text, or within a paragraph. Each of its
+versions is wording, usually a whole sentence, such as "Are you living or
+deceased?" for the participant and "Is this person living or deceased?" for
+anyone else. See [Inline
+logic](/en/design-protocols/key-concepts/piped-text#inline-logic).
+
 ## Interface
 
 A data collection instrument designed for a specific task — such as naming
@@ -72,6 +110,38 @@ alters, drawing ties, or completing a form. You configure interfaces in
 Architect and add them to your protocol, where they become [stages](#stage).
 See [Interfaces](/en/design-protocols/key-concepts/interfaces) for the full
 list of available interfaces.
+
+## Interview Attribute
+
+A fact about the interview itself that text can show: the interview ID, the
+protocol name or the language of the interview. It does not change while the
+interview runs. See [What can be
+piped](/en/design-protocols/key-concepts/piped-text#what-can-be-piped).
+
+## Label
+
+The [dynamic attribute](#dynamic-attribute) of a node type that decides the
+label shown on each of its [nodes](#node): on the node, in lists, and in any
+text that names the node. Every node type has one, and it cannot be deleted or
+renamed. Unless you change it, it shows the node's name if it has one, or else
+the answer to an attribute whose name contains "label", or otherwise "Node"
+followed by the node's number, such as "Node 3". See [Node
+Labeling](/en/design-protocols/key-concepts/node-labelling).
+
+## Logic
+
+Content in a translatable string that shows a different version in different
+cases, chosen by rules or by an earlier answer. The participant sees only the
+version that applies. Logic is either [inline logic](#inline-logic) or a
+[logic block](#logic-block). See
+[Logic](/en/design-protocols/key-concepts/piped-text#logic).
+
+## Logic Block
+
+[Logic](#logic) in a translatable string of several lines, such as the text of
+an Information stage or a form, whose versions can contain paragraphs,
+headings, lists, images and, in a form, fields. See [Logic
+blocks](/en/design-protocols/key-concepts/piped-text#logic-blocks).
 
 ## Name Generator
 
@@ -100,8 +170,8 @@ defined.
 
 Text that changes value dynamically based on interview data or context. You
 include a placeholder when designing your interview, and it is replaced by the
-real value when the participant sees the text: an earlier answer, the label of
-the [node](#node) a question asks about, or today's date. Piped text lets a
+real value when the participant sees the text: an earlier answer, the
+[Label](#label) of the [node](#node) a question asks about, or today's date. Piped text lets a
 [prompt](#prompt) or form question name the alter it concerns. See [Piped
 Text](/en/design-protocols/key-concepts/piped-text).
 

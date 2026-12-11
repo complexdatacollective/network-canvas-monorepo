@@ -5,71 +5,57 @@ import {
   testVariableId,
   withTestIds,
 } from '../../../__tests__/testIds.ts';
-import { collectLocalizedStringsFromSchema } from '../../../utils/collectLocalizedStrings.ts';
+import { CONTENT_DOCUMENT_PROBLEMS } from '../../../localization/contentDocumentProblems.ts';
 import { ConditionSchema } from '../conditions.ts';
 import {
   dynamicValueNameFor,
   optionCaseKey,
   parseDynamicValueName,
 } from '../dynamic-values.ts';
-import { findNodeLabelProblems, NodeLabelSchema } from '../node-label.ts';
-import { ProtocolStructureSchema } from '../protocol-structure.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
+import {
+  PERSON,
+  problemsOf,
+  protocolWithDefinitions,
+} from './codebookFixtures.ts';
 import { completeProtocol } from './complete-localized-protocol.ts';
 
-const HOSPITAL_ID = testId('hospital');
-const HOSPITAL = optionCaseKey(HOSPITAL_ID);
 const BIG_ID = testId('big');
 const BIG = dynamicValueNameFor({ kind: 'condition', conditionId: BIG_ID });
-const NAME_VAR = testVariableId('nameVar');
-const KIND_VAR = testVariableId('kind');
-const SECRET_VAR = testVariableId('secret');
-const KIND = dynamicValueNameFor({
+const CATEGORY = dynamicValueNameFor({
   kind: 'attribute',
   role: 'node',
-  variableId: KIND_VAR,
+  variableId: testVariableId('category'),
 });
 const NAME = dynamicValueNameFor({
   kind: 'attribute',
   role: 'node',
-  variableId: NAME_VAR,
+  variableId: testVariableId('name'),
 });
+const FRIEND = optionCaseKey(
+  testId(`option/${testVariableId('category')}/friend`),
+);
+const LABEL_PATH = `codebook.node.${PERSON}.label`;
 
-const codebook = (label: unknown) => ({
-  node: {
-    place: {
-      name: 'Place',
-      color: 'node-color-seq-1',
-      shape: { default: 'circle' },
-      variables: {
-        [NAME_VAR]: { name: 'name', type: 'text' },
-        [KIND_VAR]: {
-          name: 'kind',
-          type: 'ordinal',
-          options: [
-            { id: HOSPITAL_ID, label: { en: 'Hospital' }, value: 'hospital' },
-            { id: testId('school'), label: { en: 'School' }, value: 'school' },
-          ],
-        },
-        [SECRET_VAR]: { name: 'secret', type: 'text', encrypted: true },
+/** The problems of the base protocol whose person type has `person`. */
+const personProblems = (person: Readonly<Record<string, unknown>>) =>
+  problemsOf(protocolWithDefinitions({ person }));
+
+/** A condition of the person type: whether its node has a name. */
+const named = {
+  about: 'node',
+  rules: [
+    {
+      type: 'node',
+      id: testId('r1'),
+      options: {
+        type: PERSON,
+        attribute: testVariableId('name'),
+        operator: 'EXISTS',
       },
-      dynamicLabel: label,
     },
-  },
-  edge: {
-    near: { name: 'Near', color: 'edge-color-seq-1' },
-  },
-});
-
-const problemsOf = (label: unknown) => {
-  const protocol = { codebook: codebook(label), stages: [] };
-  return findNodeLabelProblems(
-    protocol,
-    collectLocalizedStringsFromSchema(ProtocolStructureSchema, protocol),
-  );
+  ],
 };
-
-const LABEL_PATH = ['codebook', 'node', 'place', 'dynamicLabel'];
 
 describe('condition names', () => {
   it('round-trips a condition name', () => {
@@ -134,181 +120,76 @@ describe('ConditionSchema', () => {
   });
 });
 
-describe('NodeLabelSchema', () => {
-  it('accepts a label with nested versions', () => {
-    const result = NodeLabelSchema.safeParse({
-      text: {
-        en: `{${KIND}, select, missing {} ${HOSPITAL} {🏥 {${BIG}, select, true {🔗} other {}}} other {}}{node_label}`,
-      },
-      conditions: {
-        [BIG_ID]: {
-          about: 'node',
-          rules: [
-            {
-              type: 'edge',
-              id: testId('r1'),
-              options: { count: 'GREATER_THAN', value: 0 },
-            },
-          ],
-        },
-      },
-    });
-    expect(result.success).toBe(true);
+describe('a node type’s Label', () => {
+  it('is required on every node type', () => {
+    const protocol = protocolWithDefinitions();
+    const nodeTypes: Record<string, Record<string, unknown>> = protocol.codebook
+      .node;
+    delete nodeTypes[PERSON]?.label;
+    expect(problemsOf(protocol)).toEqual([
+      expect.objectContaining({ path: LABEL_PATH }),
+    ]);
   });
 
-  it('refuses a condition id that is not a UUID', () => {
-    const result = NodeLabelSchema.safeParse({
-      text: { en: 'x' },
-      conditions: {
-        big: {
-          about: 'node',
-          rules: [
-            {
-              type: 'node',
-              id: testId('r1'),
-              options: { type: 'place', operator: 'EXISTS' },
-            },
-          ],
+  it('may be the default Label', () => {
+    expect(personProblems({ label: 'default' })).toEqual([]);
+  });
+
+  it('may choose its words with inline logic, by an attribute and by a condition of the type', () => {
+    expect(
+      personProblems({
+        conditions: { [BIG_ID]: named },
+        label: {
+          en: `{${CATEGORY}, select, missing {} ${FRIEND} {🤝 } other {}}{${BIG}, select, true {{${NAME}}} other {Someone}}`,
         },
-      },
-    });
-    expect(result.error?.issues).toEqual([
+      }),
+    ).toEqual([]);
+  });
+
+  it('refuses a choice inside its text that is not inline logic', () => {
+    expect(
+      personProblems({
+        label: {
+          en: `{${CATEGORY}, select, ${FRIEND} {🤝 } other {}}{${NAME}}`,
+        },
+      }),
+    ).toEqual([
       expect.objectContaining({
-        path: ['conditions', 'big'],
+        path: `${LABEL_PATH}.en`,
+        message: CONTENT_DOCUMENT_PROBLEMS.inlineChoice,
+      }),
+    ]);
+  });
+
+  it('refuses a condition of its type whose id is not a UUID', () => {
+    expect(
+      personProblems({ label: { en: 'x' }, conditions: { big: named } }),
+    ).toEqual([
+      expect.objectContaining({
+        path: `codebook.node.${PERSON}.conditions.big`,
         message:
           'The condition id "big" is not a UUID. Every condition id must be a UUID.',
       }),
     ]);
   });
-});
-
-describe('findNodeLabelProblems', () => {
-  const big = {
-    about: 'node',
-    rules: [
-      {
-        type: 'node',
-        id: testId('r1'),
-        options: { type: 'place', attribute: NAME_VAR, operator: 'EXISTS' },
-      },
-    ],
-  };
-
-  it('accepts attributes, the default label and conditions, met or not', () => {
-    expect(
-      problemsOf({
-        text: {
-          en: `{${KIND}, select, missing {} ${HOSPITAL} {🏥 } other {}}{${BIG}, select, true {⭐ } other {}}{${BIG}, select, false {· } other {}}{node_label}`,
-        },
-        conditions: { [BIG_ID]: big },
-      }),
-    ).toEqual([]);
-  });
-
-  it('requires a version for when an attribute is missing', () => {
-    const problems = problemsOf({
-      text: { en: `{${NAME}}` },
-    });
-    expect(problems.map((problem) => problem.path)).toEqual([
-      [...LABEL_PATH, 'text', 'en'],
-    ]);
-  });
-
-  it.each([
-    [
-      'today’s date',
-      'now',
-      'This label cannot use today’s date: a node’s label can show only what is known about that node.',
-    ],
-    [
-      'an ego attribute',
-      dynamicValueNameFor({
-        kind: 'attribute',
-        role: 'ego',
-        variableId: testVariableId('anything'),
-      }),
-      'This label cannot use an attribute of the participant, because the text does not refer to the participant.',
-    ],
-    [
-      'an encrypted attribute',
-      dynamicValueNameFor({
-        kind: 'attribute',
-        role: 'node',
-        variableId: SECRET_VAR,
-      }),
-      'This label cannot use the "secret" attribute of the node that the label is on, because the attribute is encrypted.',
-    ],
-    [
-      'an attribute that does not exist',
-      dynamicValueNameFor({
-        kind: 'attribute',
-        role: 'node',
-        variableId: testVariableId('gone'),
-      }),
-      'This label refers to an attribute that no longer exists.',
-    ],
-    [
-      'a condition that does not exist',
-      dynamicValueNameFor({ kind: 'condition', conditionId: testId('gone') }),
-      'This label has an If block whose rules no longer exist.',
-    ],
-    [
-      'a name that refers to nothing',
-      'node_kind',
-      'This label cannot use "node_kind": it does not refer to an attribute, a node’s label, a condition or today’s date.',
-    ],
-  ])(
-    'refuses %s, and names it as a researcher knows it',
-    (_, name, message) => {
-      expect(
-        problemsOf({ text: { en: `{${name}, select, missing {} other {x}}` } }),
-      ).toEqual([{ path: [...LABEL_PATH, 'text', 'en'], message }]);
-    },
-  );
 
   it('refuses showing a condition as words', () => {
-    const problems = problemsOf({
-      text: { en: `{${BIG}}` },
-      conditions: { [BIG_ID]: big },
-    });
-    expect(problems[0]?.message).toBe(
-      'An If block cannot be shown as words. It chooses which version of the text is shown. Give the text a version for when its rules are met and a version for when they are not.',
-    );
-  });
-
-  it('refuses a case that is neither true nor false', () => {
     expect(
-      problemsOf({
-        text: { en: `{${BIG}, select, yes {a} other {b}}` },
-        conditions: { [BIG_ID]: big },
+      personProblems({
+        conditions: { [BIG_ID]: named },
+        label: { en: `{${BIG}}` },
       }),
     ).toEqual([
-      {
-        path: [...LABEL_PATH, 'text', 'en'],
+      expect.objectContaining({
+        path: `${LABEL_PATH}.en`,
         message:
-          'This label chooses its wording by an If block, but one of its versions is neither for when its rules are met nor for when they are not.',
-      },
-    ]);
-  });
-
-  it('refuses a case that is not one of the attribute’s options', () => {
-    expect(
-      problemsOf({
-        text: {
-          en: `{${KIND}, select, hospital {a} ${optionCaseKey(testId('deleted'))} {c} other {b}}`,
-        },
+          'Logic cannot be shown as words. It chooses which version of the wording is shown. Give the wording a version for when its rules are met and a version for when they are not.',
       }),
-    ).toEqual([
-      {
-        path: [...LABEL_PATH, 'text', 'en'],
-        message:
-          'This label chooses its wording by the "kind" attribute of the node that the label is on, but one of its versions is for an option that no longer exists.',
-      },
     ]);
   });
 });
 
-describe('a protocol whose text chooses its wording by conditions', () => {
+describe('a protocol whose text chooses between versions by conditions', () => {
   type Draft = ReturnType<typeof completeProtocol>;
   const isPlainText = (variable: unknown) =>
     typeof variable === 'object' &&
@@ -336,8 +217,10 @@ describe('a protocol whose text chooses its wording by conditions', () => {
     ) {
       throw new Error('The fixture lacks an attribute or an edge type');
     }
-    const setLabel = (label: unknown) =>
-      Reflect.set(nodeTypes[nodeType] ?? {}, 'dynamicLabel', label);
+    const setLabel = ({ label, conditions }: ReturnType<typeof labelWith>) => {
+      Reflect.set(nodeTypes[nodeType] ?? {}, 'label', label);
+      Reflect.set(nodeTypes[nodeType] ?? {}, 'conditions', conditions);
+    };
     return {
       protocol,
       nodeType,
@@ -356,10 +239,13 @@ describe('a protocol whose text chooses its wording by conditions', () => {
   };
 
   const NAMED_ID = testId('named');
+  const NAMED = dynamicValueNameFor({
+    kind: 'condition',
+    conditionId: NAMED_ID,
+  });
+  /** A Label that shows a star when a condition with `rules` is met. */
   const labelWith = (rules: unknown[], join?: string) => ({
-    text: {
-      en: `{${dynamicValueNameFor({ kind: 'condition', conditionId: NAMED_ID })}, select, true {⭐ } other {}}{node_label}`,
-    },
+    label: { en: `{${NAMED}, select, true {⭐} other {·}}` },
     conditions: {
       [NAMED_ID]: { about: 'node', ...(join && { join }), rules },
     },
@@ -401,7 +287,7 @@ describe('a protocol whose text chooses its wording by conditions', () => {
     expect(issuePathsOf(protocol)).toEqual([]);
   });
 
-  it('refuses a label rule about another node type, the participant, or an edge type that does not exist', () => {
+  it('refuses a rule about another node type, the participant, or an edge type that does not exist', () => {
     const { protocol, nodeType, egoVariable, setLabel } = fixture();
     setLabel(
       labelWith(
@@ -425,7 +311,7 @@ describe('a protocol whose text chooses its wording by conditions', () => {
         'OR',
       ),
     );
-    const base = `codebook.node.${nodeType}.dynamicLabel.conditions.${NAMED_ID}.rules`;
+    const base = `codebook.node.${nodeType}.conditions.${NAMED_ID}.rules`;
     const paths = issuePathsOf(protocol);
     expect(paths).toContain(`${base}.0.options.type`);
     expect(paths).toContain(`${base}.1.type`);

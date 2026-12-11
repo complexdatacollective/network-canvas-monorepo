@@ -3,9 +3,13 @@ import { render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
-import type { CurrentProtocol } from '@codaco/protocol-validation';
+import {
+  type CurrentProtocol,
+  stageDynamicValueContext,
+} from '@codaco/protocol-validation';
 
 import SummaryContext from '../../SummaryContext';
+import { SummaryDynamicValuesContext } from '../../SummaryText';
 import Stage from '../Stage';
 import StageWording from '../StageWording';
 
@@ -29,12 +33,26 @@ const inSummary = (ui: ReactNode) =>
     </QueryClientProvider>,
   );
 
+/** The stage's wording, with what its text can show, as `Stage` gives it. */
 const renderWording = (
   type: string,
   configuration: Record<string, unknown>,
   omits?: (path: string) => boolean,
-) =>
-  inSummary(<StageWording stage={{ ...configuration, type }} omits={omits} />);
+) => {
+  const stage = { ...configuration, type };
+  return inSummary(
+    <SummaryDynamicValuesContext
+      value={{
+        context: stageDynamicValueContext({
+          codebook: protocol.codebook,
+          stage,
+        }),
+      }}
+    >
+      <StageWording stage={stage} omits={omits} />
+    </SummaryDynamicValuesContext>,
+  );
+};
 
 /** The whole stage, so the summary decides where and which words it prints. */
 const renderStage = (type: string, configuration: Record<string, unknown>) =>
@@ -61,24 +79,23 @@ const MINIMUM_NOTICE = {
 
 describe('Protocol Summary name generator wording', () => {
   it.each(['NameGenerator', 'NameGeneratorRoster'])(
-    'prints a %s minimum notice as a line for each version, each with the number as a pill',
+    'prints a %s minimum notice as the versions its logic chooses between, each with the number as a pill',
     (type) => {
       renderWording(type, { minNodesNotice: MINIMUM_NOTICE });
 
       const row = rowFor('Minimum not reached');
       expect(row).not.toHaveTextContent('{count, plural');
-      // The notice is nothing but a number's versions, so each is written out
-      // under the numbers it is for, with the number itself as a pill.
-      const versions = [...row.querySelectorAll('[data-version-summary]')];
+      // Each version is written out, with the number itself as a pill named
+      // as the Attribute menu names it.
+      const versions = [...row.querySelectorAll('[data-inline-logic-version]')];
       expect(versions.map((version) => version.textContent)).toEqual([
-        'When it is 1Add Number more person',
-        'When it is 0, 2, 3, …Add Number more people',
+        'Add Minimum number of nodes more person',
+        'Add Minimum number of nodes more people',
       ]);
       for (const version of versions) {
-        expect(version.querySelector('[data-token]')).toHaveAttribute(
-          'data-token',
-          'count',
-        );
+        expect(
+          version.querySelector('data[data-attribute-type="number"]'),
+        ).toHaveTextContent('Minimum number of nodes');
       }
     },
   );
@@ -95,14 +112,13 @@ describe('Protocol Summary name generator wording', () => {
 
   it('prints the settings in the order the stage editor shows them', () => {
     renderWording('NameGeneratorRoster', {
-      unnamedLabel: { en: 'Unnamed {number}' },
       allAddedNotice: { en: 'Everyone is added.' },
       maxNodesNotice: { en: 'That is everyone.' },
     });
 
     expect(
       screen.getAllByRole('row').map((row) => row.firstChild?.textContent),
-    ).toEqual(['Maximum reached', 'Everything added', 'Unnamed label']);
+    ).toEqual(['Maximum reached', 'Everything added']);
   });
 
   it('leaves out a setting the caller omits', () => {
@@ -195,7 +211,7 @@ describe('Protocol Summary canvas wording', () => {
 
   // A snapshot title shows a name and a condition: the summary names its
   // placeholders, as the stage editor does, rather than printing its syntax.
-  it('prints a snapshot title with its placeholders named', () => {
+  it('prints a snapshot title with its contextual attributes named', () => {
     renderStage('NarrativePedigree', {
       conditionText: { snapshotCondition: { en: '{title}: {condition}' } },
     });
@@ -203,12 +219,13 @@ describe('Protocol Summary canvas wording', () => {
     const row = rowFor('Snapshot title for a condition');
     expect(row).not.toHaveTextContent('{title}');
     expect(row).not.toHaveTextContent('{condition}');
-    // Each placeholder is drawn as a pill, named by its label.
+    // Each contextual attribute is drawn as a pill, named as the Attribute
+    // menu names it.
     expect(
-      [...row.querySelectorAll('[data-token]')].map((pill) =>
-        pill.getAttribute('data-token'),
+      [...row.querySelectorAll('data[data-attribute-type="text"]')].map(
+        (pill) => pill.textContent,
       ),
-    ).toEqual(['title', 'condition']);
+    ).toEqual(['Stage name', 'Condition name']);
     expect(row).toHaveTextContent(/.+: .+/);
   });
 

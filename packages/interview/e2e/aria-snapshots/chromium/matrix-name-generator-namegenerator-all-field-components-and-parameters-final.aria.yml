@@ -2,7 +2,7 @@
   - status:
     - heading "Tell us about this person." [level=2]
   - listbox "Added Nodes":
-    - option "Hello there"
+    - option "Node 1"
   - progressbar "Progress indicator": x
   - button "Display options"
   - navigation "Interview navigation":

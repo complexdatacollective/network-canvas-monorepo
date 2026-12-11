@@ -2,7 +2,7 @@
   - status:
     - heading "Who do you know?" [level=2]
   - listbox "Added Nodes":
-    - option "Unnamed"
+    - option "Node 1"
   - progressbar "Progress indicator": x
   - button "Display options"
   - navigation "Interview navigation":

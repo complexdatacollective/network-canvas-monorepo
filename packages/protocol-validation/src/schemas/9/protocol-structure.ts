@@ -55,7 +55,8 @@ const protocolStructureShape = z.strictObject({
         case 'unreachable':
           ctx.addIssue({
             code: 'custom' as const,
-            message: `This stage comes after the finish stage at position ${problem.finishStageIndex + 1}, so no participant can reach it.`,
+            message:
+              'This stage comes after a finish stage, so no participant can reach it.',
             path: [problem.stageIndex],
           });
           break;

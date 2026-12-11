@@ -1,6 +1,10 @@
-import { defineMessages } from '@codaco/app-i18n/messages';
+import { defineMessage, defineMessages } from '@codaco/app-i18n/messages';
 import type { MessageDescriptor, IntlShape } from '@codaco/app-i18n/messages';
 
+import type {
+  FUNCTION_DEFINITIONS,
+  FunctionKind,
+} from './schemas/9/functions.ts';
 import { MalformedNetcanvasError } from './utils/malformedNetcanvasError.ts';
 import {
   getProtocolFileErrorKind,
@@ -130,72 +134,8 @@ export {
   migrationNoteMessages,
 } from './migration/noteMessages.ts';
 
-/** Localized, actionable summaries; the original message remains a technical diagnostic. */
-export const validationContradictionMessages = defineMessages({
-  invertedBounds: {
-    id: 'protocolValidation.contradiction.invertedBounds',
-    defaultMessage:
-      'The minimum and maximum rules for {variables} leave no permitted answer. Adjust the bounds or the required-answer rule.',
-    description:
-      'Repair guidance for a validation contradiction. variables is a locale-formatted list of unchanged researcher-authored attribute names.',
-  },
-  minSelectedExceedsOptions: {
-    id: 'protocolValidation.contradiction.minSelectedExceedsOptions',
-    defaultMessage:
-      'The minimum selection for {variables} exceeds the available options. Add options or reduce the minimum.',
-    description:
-      'Repair guidance for a validation contradiction. variables is a locale-formatted list of unchanged researcher-authored attribute names.',
-  },
-  conflictingReferencePair: {
-    id: 'protocolValidation.contradiction.conflictingReferencePair',
-    defaultMessage:
-      'The rules require {variables} to be both equal and different. Remove one of these conflicting rules.',
-    description:
-      'Repair guidance for a validation contradiction. variables is a locale-formatted list of unchanged researcher-authored attribute names.',
-  },
-  strictComparatorCycle: {
-    id: 'protocolValidation.contradiction.strictComparatorCycle',
-    defaultMessage:
-      'The comparisons for {variables} form a cycle that no values can satisfy. Change a comparison to break the cycle.',
-    description:
-      'Repair guidance for a validation contradiction. variables is a locale-formatted list of unchanged researcher-authored attribute names.',
-  },
-  sameAsGroupConflict: {
-    id: 'protocolValidation.contradiction.sameAsGroupConflict',
-    defaultMessage:
-      'The rules require {variables} to share a value, but their allowed values or date resolutions are incompatible. Align their rules and input controls.',
-    description:
-      'Repair guidance for a validation contradiction. variables is a locale-formatted list of unchanged researcher-authored attribute names.',
-  },
-  disjointBounds: {
-    id: 'protocolValidation.contradiction.disjointBounds',
-    defaultMessage:
-      'The comparisons for {variables} cannot be satisfied within their allowed ranges. Adjust the ranges, comparisons, or input controls.',
-    description:
-      'Repair guidance for a validation contradiction. variables is a locale-formatted list of unchanged researcher-authored attribute names.',
-  },
-  oddDifferentFromCycle: {
-    id: 'protocolValidation.contradiction.oddDifferentFromCycle',
-    defaultMessage:
-      'The rules require different values for {variables}, but too few values are available. Add allowed values or remove a conflicting rule.',
-    description:
-      'Repair guidance for a validation contradiction. variables is a locale-formatted list of unchanged researcher-authored attribute names.',
-  },
-  pinnedEqualDifferentFrom: {
-    id: 'protocolValidation.contradiction.pinnedEqualDifferentFrom',
-    defaultMessage:
-      'The rules require different answers for {variables}, but their allowed ranges force the same value. Widen a range or change the comparison.',
-    description:
-      'Repair guidance for a validation contradiction. variables is a locale-formatted list of unchanged researcher-authored attribute names.',
-  },
-  pinnedDifferentFromParity: {
-    id: 'protocolValidation.contradiction.pinnedDifferentFromParity',
-    defaultMessage:
-      'The fixed values and rules requiring different answers for {variables} cannot all be satisfied. Change a fixed value or a comparison.',
-    description:
-      'Repair guidance for a validation contradiction. variables is a locale-formatted list of unchanged researcher-authored attribute names.',
-  },
-}) satisfies Record<ValidationContradiction['class'], MessageDescriptor>;
+export { validationContradictionMessages } from './schemas/9/variables/contradiction-messages.ts';
+import { validationContradictionMessages } from './schemas/9/variables/contradiction-messages.ts';
 
 export function formatValidationContradiction(
   contradiction: ValidationContradiction,
@@ -217,12 +157,6 @@ export const validationRuleMessages = defineMessages({
     description:
       'Researcher-facing label for a protocol validation rule or generation constraint. The protocol identifier remains unchanged.',
   },
-  requiredAcceptsNull: {
-    id: 'protocolValidation.rule.requiredAcceptsNull',
-    defaultMessage: 'Allow explicit missing answers',
-    description:
-      'Researcher-facing label for a protocol validation rule or generation constraint. The protocol identifier remains unchanged.',
-  },
   minLength: {
     id: 'protocolValidation.rule.minLength',
     defaultMessage: 'Minimum text length',
@@ -234,6 +168,18 @@ export const validationRuleMessages = defineMessages({
     defaultMessage: 'Maximum text length',
     description:
       'Researcher-facing label for a protocol validation rule or generation constraint. The protocol identifier remains unchanged.',
+  },
+  email: {
+    id: 'protocolValidation.rule.email',
+    defaultMessage: 'Email address',
+    description:
+      'Researcher-facing label for a protocol validation rule: the answer to a text question must be an email address. The protocol identifier remains unchanged.',
+  },
+  pattern: {
+    id: 'protocolValidation.rule.pattern',
+    defaultMessage: 'Text pattern',
+    description:
+      'Researcher-facing label for a protocol validation rule: the answer to a text question must match a pattern, written as a regular expression. The protocol identifier remains unchanged.',
   },
   minValue: {
     id: 'protocolValidation.rule.minValue',
@@ -338,3 +284,160 @@ export function formatValidationRule(rule: string, intl: IntlShape): string {
     ? intl.formatMessage(validationRuleMessages[rule])
     : rule;
 }
+
+/** A parameter's localized label, and its placeholder in an empty slot. */
+type FunctionParameterMessages = Readonly<{
+  label: MessageDescriptor;
+  placeholder: MessageDescriptor;
+}>;
+
+/** A function's localized name, and those of its parameters, by key. */
+type FunctionMessages<K extends FunctionKind> = Readonly<{
+  name: MessageDescriptor;
+  parameters: Readonly<
+    Record<
+      (typeof FUNCTION_DEFINITIONS)[K]['parameters'][number]['key'],
+      FunctionParameterMessages
+    >
+  >;
+}>;
+
+/**
+ * The names of the functions and of their parameters, as Architect shows
+ * them, keyed by the keys of `FUNCTION_DEFINITIONS`. Each English name and
+ * label is the table's own (a guard test compares them), so the English that
+ * problems use is the English of the interface.
+ */
+export const functionMessages = {
+  findAttribute: {
+    name: defineMessage({
+      id: 'protocolValidation.functions.findAttribute.name',
+      defaultMessage: 'Find attribute',
+      description:
+        'Name of a function that researchers insert into wording in Architect. It shows the answer to the first text attribute of a node whose name contains the text that it looks for.',
+    }),
+    parameters: {
+      search: {
+        label: defineMessage({
+          id: 'protocolValidation.functions.findAttribute.search.label',
+          defaultMessage: 'Text to look for',
+          description:
+            'Label of a parameter of the Find attribute function: the text, the regular expression or the value that it looks for among the names of the attributes of a node.',
+        }),
+        placeholder: defineMessage({
+          id: 'protocolValidation.functions.findAttribute.search.placeholder',
+          defaultMessage: 'text to look for',
+          description:
+            'Placeholder shown in lower case in the empty parameter of the Find attribute function, and between the brackets of its name in the list of functions.',
+        }),
+      },
+    },
+  },
+  nodeNumber: {
+    name: defineMessage({
+      id: 'protocolValidation.functions.nodeNumber.name',
+      defaultMessage: 'Node number',
+      description:
+        'Name of a function that researchers insert into wording in Architect. It shows the position of a node among the nodes of its type, in the order in which they were added.',
+    }),
+    parameters: {},
+  },
+  numberOfNodes: {
+    name: defineMessage({
+      id: 'protocolValidation.functions.numberOfNodes.name',
+      defaultMessage: 'Number of nodes',
+      description:
+        'Name of a function that researchers insert into wording in Architect. It shows how many nodes of one type the network contains.',
+    }),
+    parameters: {
+      nodeType: {
+        label: defineMessage({
+          id: 'protocolValidation.functions.numberOfNodes.nodeType.label',
+          defaultMessage: 'Node type',
+          description:
+            'Label of the parameter of the Number of nodes function: the type of the nodes that it counts.',
+        }),
+        placeholder: defineMessage({
+          id: 'protocolValidation.functions.numberOfNodes.nodeType.placeholder',
+          defaultMessage: 'node type',
+          description:
+            'Placeholder shown in lower case in the empty parameter of the Number of nodes function, and between the brackets of its name in the list of functions.',
+        }),
+      },
+    },
+  },
+  firstLetters: {
+    name: defineMessage({
+      id: 'protocolValidation.functions.firstLetters.name',
+      defaultMessage: 'First letters',
+      description:
+        'Name of a function that researchers insert into wording in Architect. It shows the first letters of an answer.',
+    }),
+    parameters: {
+      from: {
+        label: defineMessage({
+          id: 'protocolValidation.functions.firstLetters.from.label',
+          defaultMessage: 'Attribute',
+          description:
+            'Label of a parameter of the First letters function: the attribute, or other value, whose answer it takes the first letters of.',
+        }),
+        placeholder: defineMessage({
+          id: 'protocolValidation.functions.firstLetters.from.placeholder',
+          defaultMessage: 'attribute',
+          description:
+            'Placeholder shown in lower case in the empty attribute parameter of the First letters function, and between the brackets of its name in the list of functions.',
+        }),
+      },
+      count: {
+        label: defineMessage({
+          id: 'protocolValidation.functions.firstLetters.count.label',
+          defaultMessage: 'How many letters',
+          description:
+            'Label of a parameter of the First letters function: how many letters of the answer it keeps.',
+        }),
+        placeholder: defineMessage({
+          id: 'protocolValidation.functions.firstLetters.count.placeholder',
+          defaultMessage: 'how many',
+          description:
+            'Placeholder shown in lower case in the empty number parameter of the First letters function, and between the brackets of its name in the list of functions.',
+        }),
+      },
+    },
+  },
+  initials: {
+    name: defineMessage({
+      id: 'protocolValidation.functions.initials.name',
+      defaultMessage: 'Initials',
+      description:
+        'Name of a function that researchers insert into wording in Architect. It shows the first letter of each word of an answer.',
+    }),
+    parameters: {
+      from: {
+        label: defineMessage({
+          id: 'protocolValidation.functions.initials.from.label',
+          defaultMessage: 'Attribute',
+          description:
+            'Label of the parameter of the Initials function: the attribute, or other value, whose answer it takes the initials of.',
+        }),
+        placeholder: defineMessage({
+          id: 'protocolValidation.functions.initials.from.placeholder',
+          defaultMessage: 'attribute',
+          description:
+            'Placeholder shown in lower case in the empty parameter of the Initials function, and between the brackets of its name in the list of functions.',
+        }),
+      },
+    },
+  },
+} satisfies { [K in FunctionKind]: FunctionMessages<K> };
+
+/**
+ * A function with its parameters, for the list of functions and for a
+ * function that cannot be edited: "First letters (attribute, how many)" or
+ * "First letters (nickname, 1)".
+ */
+export const functionWithParametersMessage = defineMessage({
+  id: 'protocolValidation.functions.withParameters',
+  defaultMessage: '{function} ({parameters})',
+  description:
+    'A function followed by its parameters in brackets, as in "First letters (nickname, 1)". function is the name of the function. parameters is the list of its parameters, or of their placeholders, already joined in the language of the interface.',
+});

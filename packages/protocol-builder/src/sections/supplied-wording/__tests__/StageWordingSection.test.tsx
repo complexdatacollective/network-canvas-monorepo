@@ -11,6 +11,9 @@ import { fixtureStageId } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { sharedWording } from '../sharedWording.tsx';
 
+/** The words of a rich text field, exactly. */
+const wordsOf = (field: HTMLElement | null) => field?.textContent ?? '';
+
 const FIXTURE_LANGUAGE = 'en-US';
 const SETTINGS = sectionId({ kind: 'settings' });
 const COMPOSER_STAGE = sectionId({
@@ -108,8 +111,10 @@ describe('a stage whose only built-in wording is shared', () => {
     );
 
     expect(
-      await screen.findByRole('textbox', { name: 'Name box placeholder' }),
-    ).toHaveValue(SUPPLIED_HINT);
+      wordsOf(
+        await screen.findByRole('textbox', { name: 'Name box placeholder' }),
+      ),
+    ).toBe(SUPPLIED_HINT);
     expect(
       screen.queryByRole('button', { name: 'Specific to this stage' }),
     ).not.toBeInTheDocument();
@@ -330,10 +335,12 @@ describe('a protocol whose default language has no built-in wording', () => {
   });
 
   it('saves the stage without the shared wording it has not touched', async () => {
+    // The fixture's text is in American English, so the protocol still has
+    // that language for the stage's own text to be in.
     const harness = renderStageEditor({
       stageId: fixtureStageId('network-composer-1'),
       sections: <ComposerWording />,
-      localization: { defaultLocale: 'en-GB', locales: ['en-GB'] },
+      localization: { defaultLocale: 'en-GB', locales: ['en-GB', 'en-US'] },
     });
     await screen.findByRole('textbox', { name: 'Name box placeholder' });
 

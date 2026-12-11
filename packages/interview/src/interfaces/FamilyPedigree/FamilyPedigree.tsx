@@ -33,6 +33,7 @@ import {
   ToolbarSeparator,
   ToolbarToggleGroup,
 } from '@codaco/fresco-ui/SegmentedToolbar';
+import { formShownFields } from '@codaco/network-query';
 import type {
   FramingId,
   PedigreeRelationshipKind,
@@ -45,15 +46,23 @@ import {
   type NcNode,
   type VariableValue,
   VariableValueSchema,
+  readOwnProperty,
+  writeOwnProperty,
 } from '@codaco/shared-consts';
 
 import PassphraseOverlay from '../../components/PassphraseOverlay';
 import PromptCard from '../../components/PromptCard';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { StageChrome, useStageToolbarZone } from '../../components/StageChrome';
+import { NO_SOURCES } from '../../content/shownBlocks';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
+import {
+  useDynamicValueSources,
+  withDynamicValueEntities,
+} from '../../dynamicValues/DynamicValueScope';
 import type { LabelNode } from '../../dynamicValues/FormDynamicValues';
 import type { DynamicText } from '../../dynamicValues/resolveDynamicText';
+import { useFormDocument } from '../../forms/useFormDocument';
 import {
   writeFailureMessage,
   writeSubmissionResult,
@@ -91,7 +100,6 @@ import {
 import { type RootState, useAppDispatch } from '../../store/store';
 import { useInterviewToast } from '../../toast/useInterviewToast';
 import type { Direction, StageProps } from '../../types';
-import { readOwnProperty, writeOwnProperty } from '../../utils/ownProperty';
 import { getDecryptionScope } from '../Anonymisation/decryptionScope';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
 import { useReportUnreadable } from '../Anonymisation/useReportUnreadable';
@@ -154,6 +162,7 @@ import {
 import {
   distinctNames,
   generateLabels,
+  participantLabel,
   labelEveryone,
   labelOfNoKind,
   labelWrites,
@@ -313,7 +322,13 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   const formId = useId();
 
   const config = useMemo(() => pedigreeConfigFromStage(stage), [stage]);
-  const formFields = useMemo(() => stage.form?.fields ?? [], [stage.form]);
+  // The researcher's fields that the person form asks in the language shown,
+  // and its document there. A field that only another language's document
+  // places is not asked: its stored answer is neither shown nor changed, so
+  // it is no reason to ask for the passphrase.
+  const { reading: formDocument, fields: formFields } = useFormDocument(
+    stage.form,
+  );
 
   // The stage's first prompt builds the family. Each prompt after it asks who
   // in the family something applies to: selecting a person marks them, and
@@ -718,19 +733,48 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     [codebook, config, resolve],
   );
 
-  const requiredFormVariables = useMemo(() => {
-    const variables = codebook.node?.[config.personType]?.variables ?? {};
-    return formFields
-      .map((field) => field.variable)
-      .filter((variable) => {
-        const definition = variables[variable];
-        return (
-          definition !== undefined &&
-          'validation' in definition &&
-          definition.validation?.required === true
-        );
-      });
-  }, [codebook, config.personType, formFields]);
+  // The researcher's fields a person must answer: those whose attribute the
+  // codebook marks required, among the fields that the person's form shows
+  // in the participant's language. A field that logic hides for this person
+  // (by their answers, or by whether they are the participant) is not
+  // missing, and is shown as the person form shows it: an answer to a
+  // hidden field never shows another (`formShownFields`).
+  const dynamicValueSources = useDynamicValueSources();
+  const requiredFormVariables = useCallback(
+    (person: Person): readonly string[] => {
+      if (formDocument === undefined) return [];
+      const variables = codebook.node?.[config.personType]?.variables ?? {};
+      const shownIds = new Set(
+        formShownFields(
+          formDocument,
+          withDynamicValueEntities(dynamicValueSources ?? NO_SOURCES, {
+            attributes: { node: person.attributes },
+            ids: { node: person.id },
+            participants: { node: person.isEgo },
+          }),
+          'node',
+        ).shown,
+      );
+      return formFields
+        .filter((field) => shownIds.has(field.id))
+        .map((field) => field.variable)
+        .filter((variable) => {
+          const definition = variables[variable];
+          return (
+            definition !== undefined &&
+            'validation' in definition &&
+            definition.validation?.required === true
+          );
+        });
+    },
+    [
+      formDocument,
+      formFields,
+      codebook,
+      config.personType,
+      dynamicValueSources,
+    ],
+  );
 
   // The participant is always on the canvas: create them on first visit.
   const creatingEgo = useRef(false);
@@ -1415,7 +1459,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
             (person) =>
               missingDetailsFor(
                 person,
-                requiredFormVariables,
+                requiredFormVariables(person),
                 config.genderIdentity !== undefined,
               ).length > 0,
           )
@@ -1508,7 +1552,8 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
 
   // Everyone the participant left unnamed is given a label as their name, in
   // the participant's language and choice of words, so they can be recognised
-  // in the rest of the interview. The labels are saved whenever the
+  // in the rest of the interview. The participant's own node is given "You",
+  // unless it already holds a name. The labels are saved whenever the
   // participant moves on — to another prompt or out of the stage, forwards,
   // back, or to another stage — before the next stage reads the family.
   //
@@ -1542,7 +1587,12 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
           ),
         )
       : family;
-    const saved = generateLabels(current, framing, contentFormat, words);
+    // The participant's node is saved as "You", as the canvas shows them,
+    // unless it already holds a name.
+    const saved = new Map([
+      ...participantLabel(current, words),
+      ...generateLabels(current, framing, contentFormat, words),
+    ]);
     const { held, toWrite } = labelWrites(
       current,
       saved,
@@ -2535,7 +2585,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   const pairArgs = (a: string, b: string) => {
     const [first, second] = isYou(b) ? [b, a] : [a, b];
     return {
-      firstIsYou: isYou(first) ? 'true' : 'false',
+      firstIsYou: isYou(first),
       first: displayName(first),
       second: displayName(second),
     };
@@ -2622,7 +2672,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
                 names: listOfNames(cutOff),
               })
             : piped(wording.disconnectStandIn, {
-                childIsYou: family.byId.get(childId)?.isEgo ? 'true' : 'false',
+                childIsYou: family.byId.get(childId)?.isEgo === true,
                 child: displayName(childId),
                 standIn: displayName(standInId),
               }),
@@ -2756,7 +2806,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
         reportRefusedStandIn(await keepStandInRule());
       });
       setAnnouncement(
-        args.firstIsYou === 'true'
+        args.firstIsYou
           ? `The connection between you and ${args.second} was removed.`
           : `The connection between ${args.first} and ${args.second} was removed.`,
       );
@@ -2791,7 +2841,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
       title: showPiped(piped(wording.removeConfirmTitle, { name })),
       description: showPiped(
         piped(wording.removeConfirmDescription, {
-          hasOthers: cutOffIds.length === 0 ? 'false' : 'true',
+          hasOthers: cutOffIds.length !== 0,
           count: cutOffIds.length,
           names: listOfNames(cutOffIds),
         }),
@@ -2854,7 +2904,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     return showPiped(
       piped(wording.panelTitle, {
         relation: mode.kind === 'edit' ? 'edit' : mode.relation,
-        isYou: subject.isEgo ? 'true' : 'false',
+        isYou: subject.isEgo,
         name: displayName(subject.id),
       }),
     );
@@ -3013,7 +3063,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
                       family.byId.has(personId) &&
                       missingDetailsFor(
                         person,
-                        requiredFormVariables,
+                        requiredFormVariables(person),
                         config.genderIdentity !== undefined,
                       ).length > 0
                     }
@@ -3319,7 +3369,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
               framing={framing}
               genderIdentityOptions={genderIdentityOptions}
               optionLabels={optionLabels}
-              formFields={formFields}
+              form={stage.form}
               generatedLabels={generatedLabels}
               decryptedNames={decryptedNames}
               displayName={displayName}

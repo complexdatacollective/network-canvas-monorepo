@@ -639,6 +639,44 @@ export const ResourceScopedInputSchema = Schema.Struct({
   resourceId: NonEmptyString,
 });
 
+/**
+ * The type that an attribute created for a column of a data file starts as,
+ * inferred from the column's values by protocol-validation's
+ * `inferColumnType`. A date has the resolution of the column's values: a
+ * whole date (YYYY-MM-DD), or a month (YYYY-MM).
+ */
+export const InferredColumnTypeSchema = Schema.Union([
+  Schema.Struct({ type: Schema.Literals(['text', 'number']) }),
+  Schema.Struct({
+    type: Schema.Literal('datetime'),
+    resolution: Schema.Literals(['full', 'month']),
+  }),
+]);
+
+/**
+ * One column of a network data file: its heading, spelled exactly as the
+ * interview reads it, the type inferred from its values, its first few
+ * values that are not empty, which help a researcher recognise it, and what
+ * its values can be stored in (protocol-validation's `dataFileColumnValues`):
+ * the types that can store every value (`storableTypes`), and the different
+ * option values that the values name (`optionValues`, missing when there are
+ * too many or a value cannot name an option). A column is mapped only to an
+ * attribute that can store its values (`columnCanBeStoredIn`). The values may
+ * identify participants; an inspection redacts its `columns` as a whole, so
+ * they never reach a log.
+ */
+export const DataFileColumnSchema = Schema.Struct({
+  heading: Schema.String,
+  inferredType: InferredColumnTypeSchema,
+  sampleValues: Schema.Array(Schema.String),
+  storableTypes: Schema.Array(
+    Schema.Literals(['number', 'scalar', 'boolean', 'datetime', 'layout']),
+  ),
+  optionValues: Schema.optionalKey(
+    Schema.Array(Schema.Union([Schema.String, Schema.Number, Schema.Boolean])),
+  ),
+});
+
 export const ResourceInspectionSchema = Schema.Struct({
   descriptor: ResourceDescriptorSchema,
   /**
@@ -659,6 +697,19 @@ export const ResourceInspectionSchema = Schema.Struct({
   value: Schema.optionalKey(Schema.RedactedFromValue(Schema.String)),
   variableNames: Schema.optionalKey(
     Schema.RedactedFromValue(Schema.Array(Schema.String)),
+  ),
+  /**
+   * A network data file's columns, in the order of the file
+   * (protocol-validation's `readDataFileColumns`): the headings of a CSV
+   * file, or the attribute names of a JSON network's nodes in the order in
+   * which they first appear. A stage maps these columns to attributes.
+   *
+   * `variableNames` lists the same headings, in no order that a reader may
+   * rely on, for a summary of the file; for a map layer it lists the property
+   * names of its features.
+   */
+  columns: Schema.optionalKey(
+    Schema.RedactedFromValue(Schema.Array(DataFileColumnSchema)),
   ),
   counts: Schema.optionalKey(
     Schema.Struct({ nodes: Schema.Finite, edges: Schema.Finite }),

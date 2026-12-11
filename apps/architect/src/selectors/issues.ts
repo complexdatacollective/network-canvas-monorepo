@@ -4,6 +4,8 @@ import { suppliedWordingIn } from '@codaco/interview/supplied-wording';
 import {
   analyzeProtocolLocalization,
   collectLocalizedStringFields,
+  type ContextualBinding,
+  expectedLocalesOf,
   type CurrentProtocol,
   type DynamicValueSite,
   findLabelCollisions,
@@ -13,8 +15,9 @@ import {
   type LocalizedStringField,
   type LocalizedStringFormat,
   type LocalizedTextLines,
-  type MessageArguments,
   type ProtocolLocalizationWarning,
+  type TextHeadingLevel,
+  type TextPlace,
 } from '@codaco/protocol-validation';
 import {
   getMapboxTokenId,
@@ -211,6 +214,12 @@ export const getLacksLanguageChooser = createSelector(
 export type LocaleCoverage = {
   locale: LocaleTag;
   isDefault: boolean;
+  /**
+   * The participant-facing strings used in this language: the question
+   * and hint of a form field that the form in this language does not
+   * include are not counted.
+   */
+  total: number;
   translated: number;
   missing: number;
 };
@@ -250,9 +259,16 @@ export const getLocalizationCoverage = createSelector(
   (protocol, strings): LocalizationCoverage => {
     if (!protocol) return EMPTY_COVERAGE;
     const { locales, defaultLocale } = protocol.localization;
-    const total = strings.filter((hit) =>
+    const counted = strings.filter((hit) =>
       locales.some((locale) => Object.hasOwn(hit.value, locale)),
-    ).length;
+    );
+    const total = counted.length;
+    const totalByLocale = new Map<LocaleTag, number>();
+    for (const hit of counted) {
+      for (const locale of expectedLocalesOf(hit.path, protocol)) {
+        totalByLocale.set(locale, (totalByLocale.get(locale) ?? 0) + 1);
+      }
+    }
     const warnings = analyzeProtocolLocalization(protocol);
     const missingByLocale = new Map<LocaleTag, number>();
     for (const warning of warnings) {
@@ -265,10 +281,12 @@ export const getLocalizationCoverage = createSelector(
       total,
       locales: locales.map((locale) => {
         const missing = missingByLocale.get(locale) ?? 0;
+        const used = totalByLocale.get(locale) ?? 0;
         return {
           locale,
           isDefault: locale === defaultLocale,
-          translated: total - missing,
+          total: used,
+          translated: used - missing,
           missing,
         };
       }),
@@ -340,12 +358,22 @@ export type TranslationRow = {
   path: readonly (string | number)[];
   /** The string's path below its place, e.g. `['prompts', 0, 'text']`. */
   field: readonly (string | number)[];
+  /**
+   * What the string is, by where it sits (see `textPlaceOf`): a form's text,
+   * a form field's question or hint, or any other text.
+   */
+  place: TextPlace;
   /** Whether participants see the string rendered as markdown. */
   format: LocalizedStringFormat;
   /** Whether the string is one line or several, as its field declares. */
   lines: LocalizedTextLines;
   /** Set when the string can hold files as blocks, as its field declares. */
   assetBlocks?: true;
+  /**
+   * The largest heading the string may contain, when its field limits its
+   * headings (see `LocalizedTextShape`).
+   */
+  topHeadingLevel?: TextHeadingLevel;
   /** Every translation the string has. */
   value: LocalizedString;
   /**
@@ -354,19 +382,28 @@ export type TranslationRow = {
    * once the researcher's wording in it is cleared.
    */
   supplied?: LocalizedString;
-  /** What a localized message may use (see `localizedMessage`), when it is one. */
-  arguments?: MessageArguments;
   /**
    * Where text that can show values the interview fills in sits, when it can
-   * and either its stage's text or the text itself names one: with nothing
-   * named, it is plain or formatted text like any other.
+   * show them.
    */
   dynamicValues?: DynamicValueSite;
+  /**
+   * The contextual attributes of built-in wording, when it has some: the
+   * values that Network Canvas supplies where the wording is shown, and
+   * those that it must show (see `contextual-values.ts`).
+   */
+  contextualValues?: ContextualBinding;
   /**
    * The declaration of the field the string is in: a candidate value parsed
    * with it is held to every rule the field declares.
    */
   schema: LocalizedStringField['schema'];
+  /**
+   * The languages that the string is used in (see `expectedLocalesOf`): a
+   * form field's question or hint in the languages whose form includes the
+   * field, and every other string in all of the protocol's languages.
+   */
+  expectedLocales: readonly LocaleTag[];
 };
 
 export type TranslationGroup = {
@@ -405,18 +442,26 @@ export const getTranslationGroups = createSelector(
       group.rows.push({
         path: hit.path,
         field,
+        place: hit.place,
         format: hit.format,
         lines: hit.lines,
         ...(hit.assetBlocks === true && { assetBlocks: true as const }),
+        ...(hit.topHeadingLevel === undefined
+          ? {}
+          : { topHeadingLevel: hit.topHeadingLevel }),
         value: hit.value,
         ...(supplied === undefined ? {} : { supplied }),
         schema: hit.schema,
-        ...(hit.arguments === undefined ? {} : { arguments: hit.arguments }),
+        expectedLocales: expectedLocalesOf(hit.path, protocol),
         // Every text that can show values offers them in the table, as its
-        // editor on the stage does, whether or not it shows any yet.
+        // editor on the stage does, whether or not it shows any yet: built-in
+        // wording too, with its contextual attributes.
         ...(hit.dynamicValues === undefined
           ? {}
           : { dynamicValues: hit.dynamicValues }),
+        ...(hit.contextualValues === undefined
+          ? {}
+          : { contextualValues: hit.contextualValues }),
       });
     }
     return [...groups]

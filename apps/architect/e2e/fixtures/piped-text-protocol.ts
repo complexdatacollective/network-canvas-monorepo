@@ -8,12 +8,16 @@ import {
   CurrentProtocolSchema,
   deterministicProtocolObjectId,
   dynamicValueNameFor,
+  fieldBlockMarkdown,
+  optionCaseKey,
+  printContentDocument,
 } from '@codaco/protocol-validation';
+import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import { emptyProtocol } from './seed.js';
 
 export const EGO_FIRST_NAME_ID = testVariableId('firstName');
-export const EGO_AGE_ID = testVariableId('age');
+const EGO_AGE_ID = testVariableId('age');
 export const EGO_MOOD_ID = testVariableId('mood');
 const NODE_NICKNAME_ID = testVariableId('nickname');
 const PERSON_TYPE_ID = testTypeId('person');
@@ -22,9 +26,9 @@ const PERSON_TYPE_ID = testTypeId('person');
 const objectId = deterministicProtocolObjectId(
   '6f1d2c3b-4a5e-4f60-8a71-9b2c3d4e5f60',
 );
-const EGO_FORM_STAGE_ID = objectId('ego-form');
+export const EGO_FORM_STAGE_ID = objectId('ego-form');
 export const INFO_STAGE_ID = objectId('info');
-export const ANSWERS_STAGE_ID = objectId('answers');
+const ANSWERS_STAGE_ID = objectId('answers');
 
 /** The mood attribute's options, by the id text chooses each by. */
 export const MOOD_OPTION_IDS = {
@@ -80,10 +84,7 @@ export function pipedTextProtocol(
           },
         },
         node: {
-          [PERSON_TYPE_ID]: {
-            name: 'Person',
-            color: 'node-color-seq-1',
-            shape: { default: 'circle' },
+          [PERSON_TYPE_ID]: nodeTypeFixture({
             variables: {
               [NODE_NICKNAME_ID]: {
                 name: 'nickname',
@@ -91,7 +92,7 @@ export function pipedTextProtocol(
                 component: 'Text',
               },
             },
-          },
+          }),
         },
       },
       stages: [
@@ -99,9 +100,8 @@ export function pipedTextProtocol(
           id: EGO_FORM_STAGE_ID,
           type: 'EgoForm',
           label: en('About you'),
-          introductionPanel: { title: en('About you'), text: en('Tell us.') },
-          form: {
-            fields: [
+          form: formOf(
+            [
               {
                 id: objectId('f1'),
                 variable: EGO_FIRST_NAME_ID,
@@ -118,7 +118,8 @@ export function pipedTextProtocol(
                 prompt: en('Your mood?'),
               },
             ],
-          },
+            { before: '# About you\n\nTell us.' },
+          ),
         },
         {
           id: INFO_STAGE_ID,
@@ -145,8 +146,8 @@ const EGO_NICKNAME_NAME = dynamicValueNameFor({
   variableId: EGO_NICKNAME_ID,
 });
 
-/** The ICU message a stage holds for text that shows the nickname when it is known. */
-const NICKNAME_TITLE = `Hello{${EGO_NICKNAME_NAME}, select, missing {} other {, {${EGO_NICKNAME_NAME}}}}`;
+/** The ICU message a stage holds for text that shows the nickname. */
+const NICKNAME_TITLE = `Hello, {${EGO_NICKNAME_NAME}}`;
 
 /**
  * The protocol above with an ego attribute that no form collects. With
@@ -202,4 +203,254 @@ export function protocolNamingUnknownValue(): CurrentProtocol {
         : stage,
     ),
   };
+}
+
+/**
+ * The participant's dynamic attribute "Mood wording", which
+ * `protocolWithDynamicAttribute` gives the codebook.
+ */
+const MOOD_WORDING_ID = objectId('mood-wording');
+
+/** The participant's mood, as text names it. */
+const MOOD_NAME = dynamicValueNameFor({
+  kind: 'attribute',
+  role: 'ego',
+  variableId: EGO_MOOD_ID,
+});
+
+/**
+ * The protocol above in English and Spanish, with a dynamic attribute of the
+ * participant, "Mood wording", that words the participant's mood, and an
+ * Information stage whose English text shows it. The Spanish text says
+ * nothing yet.
+ */
+function protocolWithDynamicAttribute(): CurrentProtocol {
+  const protocol = pipedTextProtocol({
+    defaultLocale: 'en',
+    locales: ['en', 'es'],
+  });
+  const wording = dynamicValueNameFor({
+    kind: 'dynamicAttribute',
+    id: MOOD_WORDING_ID,
+    role: 'ego',
+  });
+  const { happy, sad, calm } = MOOD_OPTION_IDS;
+  return CurrentProtocolSchema.parse({
+    ...protocol,
+    codebook: {
+      ...protocol.codebook,
+      ego: {
+        ...protocol.codebook.ego,
+        dynamicAttributes: {
+          [MOOD_WORDING_ID]: {
+            name: 'Mood wording',
+            text: {
+              en: `{${MOOD_NAME}, select, missing {well} ${optionCaseKey(happy)} {happy} ${optionCaseKey(sad)} {sad} ${optionCaseKey(calm)} {calm} other {well}}`,
+            },
+          },
+        },
+      },
+    },
+    stages: protocol.stages.map((stage) =>
+      stage.id === INFO_STAGE_ID && stage.type === 'Information'
+        ? {
+            ...stage,
+            label: { en: 'Welcome', es: 'Bienvenida' },
+            content: { en: `You seem {${wording}} today.`, es: 'Hola.' },
+          }
+        : stage,
+    ),
+  });
+}
+
+/**
+ * The protocol of `protocolWithDynamicAttribute`, whose Ego Form also has a
+ * Spanish document: it asks for the name and the mood, and leaves out the
+ * age, so the age question is not used in Spanish.
+ */
+export function protocolWithSpanishForm(): CurrentProtocol {
+  const protocol = protocolWithDynamicAttribute();
+  return CurrentProtocolSchema.parse({
+    ...protocol,
+    stages: protocol.stages.map((stage) =>
+      stage.id === EGO_FORM_STAGE_ID && stage.type === 'EgoForm'
+        ? {
+            ...stage,
+            label: { en: 'About you', es: 'Sobre ti' },
+            form: {
+              content: {
+                ...stage.form.content,
+                es: [
+                  '# Sobre ti',
+                  fieldBlockMarkdown(objectId('f1')),
+                  fieldBlockMarkdown(objectId('f3')),
+                ].join('\n\n'),
+              },
+              fields: stage.form.fields.map((field) => ({
+                ...field,
+                prompt: {
+                  ...field.prompt,
+                  ...(field.id === objectId('f1') && { es: '¿Tu nombre?' }),
+                  ...(field.id === objectId('f3') && { es: '¿Tu ánimo?' }),
+                },
+              })),
+            },
+          }
+        : stage,
+    ),
+  });
+}
+
+/** The ids of the Ego Form's fields, by the attribute each collects. */
+export const FORM_FIELD_IDS = {
+  firstName: objectId('f1'),
+  age: objectId('f2'),
+  mood: objectId('f3'),
+} as const;
+
+/**
+ * The protocol of `protocolWithSpanishForm`, whose English form text also
+ * has inline logic in its heading ("About you, happy friend" for a happy
+ * participant, "About you, friend" otherwise) and asks the age only of a
+ * happy participant, in a logic block on the mood.
+ */
+export function protocolWithFormLogic(): CurrentProtocol {
+  const protocol = protocolWithSpanishForm();
+  const happy = optionCaseKey(MOOD_OPTION_IDS.happy);
+  return CurrentProtocolSchema.parse({
+    ...protocol,
+    stages: protocol.stages.map((stage) =>
+      stage.id === EGO_FORM_STAGE_ID && stage.type === 'EgoForm'
+        ? {
+            ...stage,
+            form: {
+              ...stage.form,
+              content: {
+                ...stage.form.content,
+                en: printContentDocument([
+                  {
+                    kind: 'markdown',
+                    nodes: [
+                      { kind: 'text', text: '# About you, ' },
+                      {
+                        kind: 'switch',
+                        argument: MOOD_NAME,
+                        type: 'select',
+                        versions: [
+                          {
+                            key: 'missing',
+                            nodes: [{ kind: 'text', text: 'friend' }],
+                          },
+                          {
+                            key: happy,
+                            nodes: [{ kind: 'text', text: 'happy friend' }],
+                          },
+                          {
+                            key: 'other',
+                            nodes: [{ kind: 'text', text: 'friend' }],
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                  { kind: 'field', fieldId: objectId('f1') },
+                  {
+                    kind: 'logic',
+                    logic: {
+                      kind: 'answers',
+                      value: MOOD_NAME,
+                      missing: [],
+                      versions: [
+                        {
+                          caseKey: happy,
+                          content: [{ kind: 'field', fieldId: objectId('f2') }],
+                        },
+                      ],
+                      other: [],
+                    },
+                  },
+                  { kind: 'field', fieldId: objectId('f3') },
+                ]),
+              },
+            },
+          }
+        : stage,
+    ),
+  });
+}
+
+/** The id of the Dyad Census stage that `protocolWithCensus` adds. */
+export const CENSUS_STAGE_ID = objectId('census');
+
+/** The person node type, whose Label the census names each node by. */
+export const PERSON_TYPE = PERSON_TYPE_ID;
+
+/** The edge type that the census creates. */
+const KNOWS_TYPE_ID = testTypeId('knows');
+
+/**
+ * The protocol of `pipedTextProtocol`, with a friendship edge type and a
+ * Dyad Census stage over the person type, before the Information stage,
+ * whose prompt names the pair on screen by their Labels:
+ * "Do {First node: Label} and {Second node: Label} know each other?".
+ */
+export function protocolWithCensus(): CurrentProtocol {
+  const protocol = pipedTextProtocol();
+  const label = (role: 'dyadSource' | 'dyadTarget') =>
+    dynamicValueNameFor({ kind: 'label', role });
+  const [egoForm, ...rest] = protocol.stages;
+  if (egoForm === undefined) throw new Error('the protocol has stages');
+  return CurrentProtocolSchema.parse({
+    ...protocol,
+    codebook: {
+      ...protocol.codebook,
+      edge: { [KNOWS_TYPE_ID]: { name: 'knows', color: 'edge-color-seq-1' } },
+    },
+    stages: [
+      egoForm,
+      {
+        id: CENSUS_STAGE_ID,
+        type: 'DyadCensus',
+        label: { en: 'Who knows whom' },
+        subject: { entity: 'node', type: PERSON_TYPE_ID },
+        prompts: [
+          {
+            id: objectId('census-prompt'),
+            text: {
+              en: `Do {${label('dyadSource')}} and {${label('dyadTarget')}} know each other?`,
+            },
+            createEdge: KNOWS_TYPE_ID,
+          },
+        ],
+      },
+      ...rest,
+    ],
+  });
+}
+
+/**
+ * The protocol of `protocolWithCensus`, in English and Spanish, whose person
+ * type has a Label of its own: a star and the node's nickname, in English
+ * only.
+ */
+export function protocolWithCustomLabel(): CurrentProtocol {
+  const protocol = protocolWithCensus();
+  const person = protocol.codebook.node?.[PERSON_TYPE_ID];
+  if (person === undefined) throw new Error('the protocol has a person type');
+  const nickname = dynamicValueNameFor({
+    kind: 'attribute',
+    role: 'node',
+    variableId: NODE_NICKNAME_ID,
+  });
+  return CurrentProtocolSchema.parse({
+    ...protocol,
+    localization: { defaultLocale: 'en', locales: ['en', 'es'] },
+    codebook: {
+      ...protocol.codebook,
+      node: {
+        ...protocol.codebook.node,
+        [PERSON_TYPE_ID]: { ...person, label: { en: `⭐ {${nickname}}` } },
+      },
+    },
+  });
 }

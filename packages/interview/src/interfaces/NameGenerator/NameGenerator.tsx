@@ -19,6 +19,7 @@ import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { StageChrome } from '../../components/StageChrome';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
+import { useFormDocument } from '../../forms/useFormDocument';
 import {
   writeFailureMessage,
   writeSubmissionResult,
@@ -93,6 +94,8 @@ const NameGenerator = (props: NameGeneratorProps) => {
   const dispatch = useAppDispatch();
   const { currentStep } = useCurrentStep();
 
+  const { fields: formFields } = useFormDocument(form ?? undefined);
+
   const useEncryption = useMemo(() => {
     if (
       Object.keys(newNodeAttributes).some(
@@ -107,16 +110,12 @@ const NameGenerator = (props: NameGeneratorProps) => {
       return !!codebookForNodeType[stage.quickAdd]?.encrypted;
     }
 
-    // Check if the form has any variables that are encrypted
-    if (stage.type === 'NameGenerator') {
-      const formVariables = stage.form.fields.map((field) => field.variable);
-      return formVariables.some(
-        (variable) => codebookForNodeType[variable]?.encrypted,
-      );
-    }
-
-    return false;
-  }, [stage, codebookForNodeType, newNodeAttributes]);
+    // Check if the form asks, in the language shown, for an answer that is
+    // encrypted. A question only another language's text asks is not asked.
+    return formFields.some(
+      ({ variable }) => codebookForNodeType[variable]?.encrypted,
+    );
+  }, [stage, codebookForNodeType, newNodeAttributes, formFields]);
 
   useEffect(() => {
     if (useEncryption) {
@@ -154,7 +153,6 @@ const NameGenerator = (props: NameGeneratorProps) => {
     (
       attributes: NcNode[EntityAttributesProperty],
       options?: {
-        allowUnknownAttributes?: boolean;
         modelData?: { [entityPrimaryKeyProperty]: NcNode[EntityPrimaryKey] };
       },
     ) =>
@@ -165,7 +163,6 @@ const NameGenerator = (props: NameGeneratorProps) => {
           // Decided per node rather than by the stage's own fields: a node
           // from a panel's external data can carry encrypted values too.
           useEncryption: writesEncryptedValue(attributes, codebookForNodeType),
-          allowUnknownAttributes: options?.allowUnknownAttributes,
           modelData: options?.modelData,
           currentStep,
         }),
@@ -188,8 +185,8 @@ const NameGenerator = (props: NameGeneratorProps) => {
     isLastPrompt,
   });
 
-  // The attributes of a person dropped from a panel, whose external data may
-  // have attributes that are not in the codebook.
+  // The attributes of a person dropped from a panel: one from a panel's data
+  // file carries the attributes that the panel's column mapping stores.
   const attributesOf = (node: NcNode) => ({
     ...node[entityAttributesProperty],
     ...newNodeAttributes,
@@ -232,7 +229,6 @@ const NameGenerator = (props: NameGeneratorProps) => {
       }
 
       const result = await dispatchAddNode(attributesOf(node), {
-        allowUnknownAttributes: true,
         modelData: {
           [entityPrimaryKeyProperty]: node[entityPrimaryKeyProperty],
         },

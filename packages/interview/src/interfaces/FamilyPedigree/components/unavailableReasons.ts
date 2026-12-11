@@ -344,7 +344,7 @@ function formatReason(
         : [reason.firstId, reason.secondId];
       return words.piped(words.wording.unavailableBothSameSex, {
         ...answersArgs(reason),
-        firstIsYou: isYou(context, first) ? 'true' : 'false',
+        firstIsYou: isYou(context, first),
         first: displayName(first),
         second: displayName(second),
         sex: sexLabel(context, reason.sex),

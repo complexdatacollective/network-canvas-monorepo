@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { ecosystemLocales, loadCatalog } from '@codaco/app-i18n/locales';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -71,12 +72,12 @@ const informationStage = (id: string, label: string): SectionDoc => ({
   items: [],
 });
 
-const personDefinition: SectionDoc = {
+const personDefinition: SectionDoc = nodeTypeFixture({
   name: 'Person',
   color: 'node-color-seq-2',
   shape: { default: 'square' },
   variables: {},
-};
+});
 
 /**
  * Three stages, so the destination control offers two later ones to name and

@@ -29,6 +29,7 @@ export default function BinPrompts({
     attributes: { node: focalNode?.[entityAttributesProperty] },
     labels: { node: focalNode ? focalLabel : undefined },
     ids: { node: focalNode?.[entityPrimaryKeyProperty] },
+    types: { node: focalNode?.type },
   });
 
   return (

@@ -9,6 +9,7 @@ import {
   dynamicValueNameFor,
   getLocaleMetadata,
 } from '@codaco/protocol-validation';
+import { formOf, nodeTypeFixture } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -16,7 +17,7 @@ import {
 
 import type { InterviewPayload } from '../contract/types';
 import Shell from '../Shell';
-import { testId, testVariableId } from './testIds';
+import { testId, testTypeId, testVariableId } from './testIds';
 
 const NAME = testVariableId('name');
 const NICKNAME = testVariableId('nickname');
@@ -299,16 +300,16 @@ describe('dynamic values in a stage’s text', () => {
         id: 'about-you',
         type: 'EgoForm',
         label: { en: 'About you' },
-        introductionPanel: { title: { en: 'About you' } },
-        form: {
-          fields: [
+        form: formOf(
+          [
             {
               id: 'field-1',
               variable: NAME,
               prompt: { en: 'What is your name?' },
             },
           ],
-        },
+          { before: '# About you' },
+        ),
       },
       information,
       finishStage,
@@ -442,9 +443,8 @@ describe('dynamic values in a stage’s text', () => {
         id: testId('about-you'),
         type: 'EgoForm',
         label: { en: 'About you' },
-        introductionPanel: { title: { en: 'About you' } },
-        form: {
-          fields: [
+        form: formOf(
+          [
             {
               id: testId('field-1'),
               variable: NAME,
@@ -458,7 +458,8 @@ describe('dynamic values in a stage’s text', () => {
               },
             },
           ],
-        },
+          { before: '# About you' },
+        ),
       },
       finishStage,
     ] as InterviewPayload['protocol']['stages'];
@@ -498,9 +499,8 @@ describe('dynamic values in a stage’s text', () => {
         id: testId('about-you'),
         type: 'EgoForm',
         label: { en: 'About you' },
-        introductionPanel: { title: { en: 'About you' } },
-        form: {
-          fields: [
+        form: formOf(
+          [
             {
               id: testId('field-1'),
               variable: AGE,
@@ -509,7 +509,8 @@ describe('dynamic values in a stage’s text', () => {
               },
             },
           ],
-        },
+          { before: '# About you' },
+        ),
       },
       finishStage,
     ] as InterviewPayload['protocol']['stages'];
@@ -536,9 +537,8 @@ describe('dynamic values in a stage’s text', () => {
         id: testId('about-you'),
         type: 'EgoForm',
         label: { en: 'About you' },
-        introductionPanel: { title: { en: 'About you' } },
-        form: {
-          fields: [
+        form: formOf(
+          [
             {
               id: testId('field-1'),
               variable: NAME,
@@ -557,7 +557,8 @@ describe('dynamic values in a stage’s text', () => {
               prompt: { en: 'Guess an age' },
             },
           ],
-        },
+          { before: '# About you' },
+        ),
       },
       finishStage,
     ] as InterviewPayload['protocol']['stages'];
@@ -655,5 +656,89 @@ describe('dynamic values in a stage’s text', () => {
 
     const heading = await screen.findByRole('heading', { level: 1 });
     expect(heading).toHaveTextContent('Favourite: Deep red');
+  });
+
+  it('shows the interview attributes: the protocol’s name, the interview language and the interview’s id', async () => {
+    const payload = makePayload({});
+    payload.protocol.stages = [
+      {
+        ...information,
+        content: {
+          en: '# {protocolName}\n\nIn {interviewLanguage}, as {interviewId}.',
+        },
+      },
+      finishStage,
+    ] as InterviewPayload['protocol']['stages'];
+    renderShell(payload);
+
+    const heading = await screen.findByRole('heading', { level: 1 });
+    expect(heading).toHaveTextContent('Dynamic values protocol');
+    expect(screen.getByText(/^In/, { selector: 'p' })).toHaveTextContent(
+      /^In English, as dynamic-values-session\.$/,
+    );
+  });
+
+  it('chooses inline logic by a rule on a function’s result, and shows the result', async () => {
+    const people = testTypeId('person');
+    const count = testId('function count');
+    const several = testId('condition several');
+    const countName = dynamicValueNameFor({ kind: 'function', id: count });
+    const severalName = dynamicValueNameFor({
+      kind: 'condition',
+      conditionId: several,
+    });
+    const payloadWith = (named: number) => {
+      const payload = makePayload({});
+      payload.protocol.codebook.node = {
+        [people]: nodeTypeFixture({ name: 'Person' }),
+      };
+      payload.session.network.nodes = Array.from(
+        { length: named },
+        (_, index) => ({
+          [entityPrimaryKeyProperty]: `person-${index}`,
+          type: people,
+          [entityAttributesProperty]: {},
+        }),
+      );
+      payload.protocol.stages = [
+        {
+          ...information,
+          functions: {
+            [count]: { function: 'numberOfNodes', nodeType: people },
+          },
+          conditions: {
+            [several]: {
+              rules: [
+                {
+                  type: 'function',
+                  id: testId('rule several'),
+                  options: {
+                    function: count,
+                    operator: 'GREATER_THAN',
+                    value: 1,
+                  },
+                },
+              ],
+            },
+          },
+          content: {
+            en: `# {${severalName}, select, true {You named {${countName}} people} other {You named one person or none}}`,
+          },
+        },
+        finishStage,
+      ] as InterviewPayload['protocol']['stages'];
+      return payload;
+    };
+
+    const { unmount } = renderShell(payloadWith(3));
+    expect(
+      await screen.findByRole('heading', { level: 1 }),
+    ).toHaveAccessibleName('You named 3 people');
+    unmount();
+
+    renderShell(payloadWith(1));
+    expect(
+      await screen.findByRole('heading', { level: 1 }),
+    ).toHaveAccessibleName('You named one person or none');
   });
 });
