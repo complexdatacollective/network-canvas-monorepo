@@ -405,19 +405,47 @@
   },
   "architect.codebook.codebook.searchTheCodebookByName": {
     "defaultMessage": "Search the codebook by name",
-    "description": "Label of the search field at the top of the Codebook page, which filters the node types, edge types and variables listed below it by name."
+    "description": "Label of the search field at the top of the Codebook page of Architect, read by the researcher. The field filters the node types, edge types, variables and layouts listed below it by name."
   },
   "architect.codebook.codebook.searchTypesAndAttributesByName": {
-    "defaultMessage": "Search types and attributes by name...",
-    "description": "Placeholder inside the search field at the top of the Codebook page. Types means node types and edge types; attributes means the codebook variables recorded about them."
+    "defaultMessage": "Search types, attributes and layouts by name...",
+    "description": "Placeholder inside the search field at the top of the Codebook page of Architect, read by the researcher. Types means node types and edge types; attributes means the codebook variables recorded about them; layouts means the named sets of node positions in the codebook."
   },
   "architect.codebook.codebook.showUnusedOnly": {
     "defaultMessage": "Show unused only",
-    "description": "Label of the checkbox at the top of the Codebook page that, when ticked, lists only variables that no stage uses."
+    "description": "Label of the checkbox at the top of the Codebook page of Architect, read by the researcher. When it is ticked, the page lists only the node types, edge types, variables and layouts that are not in use."
   },
   "architect.codebook.codebook.thereAreCurrentlyNoTypesOr": {
     "defaultMessage": "There are currently no types or attributes defined in this protocol. Use the buttons below to create your first node or edge type, or add ego attributes.",
     "description": "Message on the Codebook page when the protocol has no node types, edge types, ego attributes or network resources yet. The buttons below it create a node type, an edge type or an ego attribute."
+  },
+  "architect.codebook.edgeType.allowedConnections": {
+    "defaultMessage": "Allowed connections",
+    "description": "Label before the list of pairs of node types that edges of an edge type may connect, on the Codebook page and in the printable codebook of Architect. Read by the researcher."
+  },
+  "architect.codebook.edgeType.anyConnection": {
+    "defaultMessage": "Any two node types",
+    "description": "Shown in Architect under \"Allowed connections\" for an edge type that has no allowed connections listed, so edges of that type may connect nodes of any types. Read by the researcher."
+  },
+  "architect.codebook.edgeType.directedRule": {
+    "defaultMessage": "{source} to {target}",
+    "description": "One allowed connection of a directed edge type, on the Codebook page and in the printable codebook of Architect. The page shows the two node type names joined by an arrow; screen readers read this sentence instead. source and target are node type names typed by the researcher, for example \"Person to Organisation\": edges of this type go from a node of the first type to a node of the second. Read by the researcher."
+  },
+  "architect.codebook.edgeType.directedType": {
+    "defaultMessage": "Directed",
+    "description": "Shown in Architect for an edge type whose edges go from one node to another, on the Codebook page and in the printable codebook, after an arrow. Read by the researcher."
+  },
+  "architect.codebook.edgeType.direction": {
+    "defaultMessage": "Direction",
+    "description": "Label before \"Directed\" or \"Undirected\" for an edge type on the Codebook page and in the printable codebook of Architect. Read by the researcher."
+  },
+  "architect.codebook.edgeType.undirectedRule": {
+    "defaultMessage": "between {first} and {second}",
+    "description": "One allowed connection of an undirected edge type, on the Codebook page and in the printable codebook of Architect. The page shows the two node type names joined by a plain line; screen readers read this sentence instead. first and second are node type names typed by the researcher, for example \"between Person and Organisation\". Read by the researcher."
+  },
+  "architect.codebook.edgeType.undirectedType": {
+    "defaultMessage": "Undirected",
+    "description": "Shown in Architect for an edge type whose edges have no direction, on the Codebook page and in the printable codebook, after a plain line. Read by the researcher."
   },
   "architect.codebook.egoType.addAttribute": {
     "defaultMessage": "Add attribute",
@@ -463,9 +491,13 @@
     "defaultMessage": "{value1, plural, one {In use in # stage — remove usages first} other {In use in # stages — remove usages first}}",
     "description": "Tooltip on the disabled Delete button of a node type or edge type that stages use. value1 is the number of stages using the type; the researcher must remove those uses before deleting."
   },
+  "architect.codebook.entityType.layouts": {
+    "defaultMessage": "Layouts",
+    "description": "Label before the list of layouts on a node type section of the Codebook page of Architect, shown beside the list with no colon. A layout is a named set of node positions; a stage gives nodes of this type positions in each listed layout. Each layout links to its entry further down the page. Read by the researcher who designs the protocol."
+  },
   "architect.codebook.entityType.notInUse": {
     "defaultMessage": "not in use",
-    "description": "Warning badge on a node type or edge type section of the Codebook page, shown when no stage uses the type."
+    "description": "Warning badge after the \"Used in\" label on a node type or edge type section of the Codebook page, shown instead of the list of stages when no stage uses the type."
   },
   "architect.codebook.entityType.oK": {
     "defaultMessage": "OK",
@@ -480,8 +512,8 @@
     "description": "Heading of one node type or edge type section on the Codebook page. name is the type name, for example Person; entity is node, edge or ego, selecting the word before type."
   },
   "architect.codebook.entityType.usedIn": {
-    "defaultMessage": "used in:",
-    "description": "Label before the list of stage links on a node type or edge type section of the Codebook page, introducing the stages that use the type."
+    "defaultMessage": "Used in",
+    "description": "Label before the list of stage links on a node type or edge type section of the Codebook page, introducing the stages that use the type. Shown beside the list, with no colon."
   },
   "architect.codebook.error.attributeInUse": {
     "defaultMessage": "This attribute is in use and cannot be deleted. Remove it from the stages listed under \"Used In\" first.",
@@ -494,6 +526,10 @@
   "architect.codebook.error.invalidName": {
     "defaultMessage": "An attribute name can’t contain tabs, line breaks or other control characters.",
     "description": "Actionable codebook write refusal for an attribute name that contains an invisible control character. Any script, spaces and punctuation are allowed in an attribute name."
+  },
+  "architect.codebook.error.layoutInUse": {
+    "defaultMessage": "This layout is in use and cannot be deleted. Remove it from the stages and rules listed with it first.",
+    "description": "Error shown in the confirmation dialog on the Codebook page of Architect, read by the researcher, when they try to delete a layout (a set of node positions on a Sociogram) that a stage or a rule (a filter, skip logic or a condition) still uses. The stages and rules are listed with the layout on the same page."
   },
   "architect.codebook.error.missingAttribute": {
     "defaultMessage": "Attribute \"{id}\" does not exist",
@@ -511,6 +547,10 @@
     "defaultMessage": "This type is in use and cannot be deleted. Remove it from the stages listed under \"used in\" first.",
     "description": "Actionable codebook write or deletion refusal. Any name or id is preserved authored data."
   },
+  "architect.codebook.error.typeNamedByEndpointRule": {
+    "defaultMessage": "This node type is used in the allowed connections of the edge type \"{edgeType}\" and cannot be deleted. Remove it from those connections first.",
+    "description": "Error shown in the confirmation dialog on the Codebook page of Architect, read by the researcher, when they try to delete a node type that an edge type lists in its allowed connections (the pairs of node types that edges of that type may connect). edgeType is the name of that edge type, as the researcher typed it."
+  },
   "architect.codebook.externalEntity.attributes": {
     "defaultMessage": "Attributes:",
     "description": "Heading above the list of attributes (variable names found as columns in the file) of a network resource on the Codebook page."
@@ -527,6 +567,46 @@
     "defaultMessage": "Preview",
     "description": "Button on a network resource section of the Codebook page that opens a preview of the resource file. Preview is a verb."
   },
+  "architect.codebook.layouts.confirmDelete": {
+    "defaultMessage": "Are you sure you want to delete the layout “{name}”? You can restore it with Undo while this protocol remains open.",
+    "description": "Text of the dialog that asks the researcher in Architect to confirm deleting a layout from the codebook. name is the name of the layout, shown in quotation marks."
+  },
+  "architect.codebook.layouts.deleteLayout": {
+    "defaultMessage": "Delete layout",
+    "description": "Button on the entry for an unused layout on the Codebook page of Architect, and the title and confirm button of the dialog that it opens. Delete is a verb. A layout is a named set of node positions. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.layouts.inUse": {
+    "defaultMessage": "To delete this layout, first remove it from the stages listed here.",
+    "description": "Note on the entry for a layout on the Codebook page of Architect, shown instead of a delete button when stages or rules use the layout. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.layouts.layouts": {
+    "defaultMessage": "Layouts ({count, number})",
+    "description": "Heading of the section of the Codebook page in Architect that lists the layouts of the protocol. A layout is a named set of node positions that participants create on a Sociogram or a Network Composer. count is the number of layouts. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.layouts.namedByRules": {
+    "defaultMessage": "Stages with rules that name it",
+    "description": "Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. A rule on these stages (a filter, skip logic or a condition) checks whether a node has a position in the layout. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.layouts.noLayoutsYet": {
+    "defaultMessage": "No layouts yet. A layout is created when you choose a new layout on a Sociogram or a Network Composer.",
+    "description": "Message under the Layouts heading on the Codebook page of Architect when the protocol has no layouts. A layout is a named set of node positions. Sociogram and Network Composer are stage types. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.layouts.nodeTypes": {
+    "defaultMessage": "Applied to",
+    "description": "Label beside the list of node types, with no colon, on the entry for a layout on the Codebook page of Architect. The layout is applied to nodes of these types: a stage gives them positions in the layout. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.layouts.notInUse": {
+    "defaultMessage": "not in use",
+    "description": "Warning badge on the entry for a layout on the Codebook page of Architect, shown when no stage and no rule uses the layout. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.layouts.readBy": {
+    "defaultMessage": "Shown on",
+    "description": "Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. The layout is shown on these stages (a Narrative, for example): they show the node positions stored in the layout but do not change them. Read by the researcher who designs the protocol."
+  },
+  "architect.codebook.layouts.setBy": {
+    "defaultMessage": "Created on",
+    "description": "Label beside the list of stages, with no colon, on the entry for a layout on the Codebook page of Architect. On these stages (a Sociogram or a Network Composer), participants or the automatic layout give nodes positions in the layout, so the layout is created there. Read by the researcher who designs the protocol."
+  },
   "architect.codebook.unusedVariablesAlert.notReferencedAnywhereInYour": {
     "defaultMessage": "{count, plural, one {This attribute is not referenced anywhere in your protocol and is tagged <strong>not in use</strong> below. Use the <strong2>Show unused only</strong2> filter to find it, then reference it in a stage or delete it.} other {These attributes are not referenced anywhere in your protocol and are tagged <strong>not in use</strong> below. Use the <strong2>Show unused only</strong2> filter to find them, then reference them in a stage or delete them.}}",
     "description": "Body of the warning at the top of the Codebook page about unused variables (attributes). count is the number of unused variables; strong marks the badge text not in use and strong2 marks the name of the Show unused only checkbox, so both must match those labels."
@@ -538,6 +618,10 @@
   "architect.codebook.usage.elsewhere": {
     "defaultMessage": "Used elsewhere in this protocol",
     "description": "Entry in the Used In cell of the codebook when the item is referenced from a place that has no more specific description."
+  },
+  "architect.codebook.usage.endpointRule": {
+    "defaultMessage": "Used in the allowed connections of \"{name}\"",
+    "description": "Entry in the Used In cell of a codebook node type: an edge type lists this node type in its allowed connections (the pairs of node types that edges of that type may connect). name is that edge type's name. Read by the researcher."
   },
   "architect.codebook.usage.shape": {
     "defaultMessage": "Used in shape settings for \"{name}\"",
@@ -642,10 +726,6 @@
   "architect.config.variables.config.date": {
     "defaultMessage": "Date",
     "description": "Name of the date attribute (codebook variable) type, shown in the attribute type picker and read aloud in icon alt text."
-  },
-  "architect.config.variables.config.layout": {
-    "defaultMessage": "Layout",
-    "description": "Name of the layout attribute (codebook variable) type, shown in the attribute type picker and read aloud in icon alt text."
   },
   "architect.config.variables.config.location": {
     "defaultMessage": "Location",
@@ -1861,11 +1941,11 @@
   },
   "architect.pages.codebookPage.codebook": {
     "defaultMessage": "Codebook",
-    "description": "Heading of the Codebook page, which lists the ego, node types and edge types of the protocol and their attributes."
+    "description": "Heading of the Codebook page of Architect, read by the researcher. The page lists the ego, the node types and edge types of the protocol with their attributes, and the layouts (named sets of node positions) of the protocol."
   },
   "architect.pages.codebookPage.overviewOfTheEgoNodeAnd": {
-    "defaultMessage": "Overview of the ego, node and edge types, their attributes, and network assets defined in your protocol. Create, edit, and delete types and attributes here. Unused entities can be deleted.",
-    "description": "Introductory text under the heading of the Codebook page. Describes what the page shows and that unused types and attributes (codebook variables) can be deleted."
+    "defaultMessage": "Overview of the ego, the node and edge types, their attributes, the layouts and the network assets defined in your protocol. Create, edit and delete types and attributes here. Unused types, attributes and layouts can be deleted.",
+    "description": "Introductory text under the heading of the Codebook page of Architect, read by the researcher. Describes what the page shows, including the layouts (named sets of node positions), and that unused types, attributes (codebook variables) and layouts can be deleted."
   },
   "architect.pages.experimentsPage.description": {
     "defaultMessage": "These are features that we are still evaluating and that we don’t think are ready for everyday use yet. They may change or be removed at short notice. If you use one of these experimental features, please give us feedback on the <forum>community forum</forum>.",
@@ -3015,6 +3095,10 @@
     "defaultMessage": "Interview text",
     "description": "Entry in the printable protocol summary’s contents that links to the section listing the words the interview itself shows, such as its buttons and messages, rather than text written for a stage or codebook entry."
   },
+  "architect.protocolSummary.contents.layouts": {
+    "defaultMessage": "Layouts",
+    "description": "Sub-heading in the table of contents of the printable protocol summary in Architect, above the list of the layouts of the codebook. A layout is a named set of node positions. Shown only when the protocol has layouts. Read by the researcher and by anyone they share the printed summary with."
+  },
   "architect.protocolSummary.contents.nodeTypes": {
     "defaultMessage": "Node types",
     "description": "Sub-heading in the table of contents of the printable protocol summary, above the list of the codebook's node types."
@@ -3043,9 +3127,37 @@
     "defaultMessage": "Ego",
     "description": "Heading of the section of the printable protocol summary for the ego, the codebook entry for the interviewee, above the table of its variables."
   },
+  "architect.protocolSummary.entity.layouts": {
+    "defaultMessage": "Layouts",
+    "description": "Row label on the page for one node type in the printable protocol summary of Architect, read by the researcher and by anyone they share the printed summary with. The row lists the layouts (named sets of node positions) in which a stage places nodes of this type; each links to the page of the summary that describes the layout."
+  },
   "architect.protocolSummary.interfaceText.title": {
     "defaultMessage": "Interview text",
     "description": "Heading of the printable protocol summary section that lists the words the interview itself shows, such as its buttons and messages, rather than text written for a stage or codebook entry."
+  },
+  "architect.protocolSummary.layouts.layouts": {
+    "defaultMessage": "Layouts",
+    "description": "Heading of the page of the printable protocol summary in Architect that lists the layouts of the codebook. A layout is a named set of node positions that participants create on a Sociogram or a Network Composer. Read by the researcher and by anyone they share the printed summary with."
+  },
+  "architect.protocolSummary.layouts.namedByRules": {
+    "defaultMessage": "Named in rules on",
+    "description": "Row label in the table for one layout in the printable protocol summary of Architect. The row lists the stages with a rule (a filter, skip logic or a condition) that checks whether a node has a position in the layout. Read by the researcher and by anyone they share the printed summary with."
+  },
+  "architect.protocolSummary.layouts.nodeTypes": {
+    "defaultMessage": "Applied to",
+    "description": "Row label in the table for one layout in the printable protocol summary of Architect. The row lists the node types that the layout is applied to: nodes of these types have positions in the layout. Read by the researcher and by anyone they share the printed summary with."
+  },
+  "architect.protocolSummary.layouts.notInUse": {
+    "defaultMessage": "Not in use",
+    "description": "Text in the table for one layout in the printable protocol summary of Architect, shown when no stage and no rule uses the layout. Read by the researcher and by anyone they share the printed summary with."
+  },
+  "architect.protocolSummary.layouts.readBy": {
+    "defaultMessage": "Shown on",
+    "description": "Row label in the table for one layout in the printable protocol summary of Architect. The row lists the stages that show the node positions stored in the layout, such as a Narrative. Read by the researcher and by anyone they share the printed summary with."
+  },
+  "architect.protocolSummary.layouts.setBy": {
+    "defaultMessage": "Created on",
+    "description": "Row label in the table for one layout in the printable protocol summary of Architect. The row lists the stages on which participants or the automatic layout place nodes in the layout, so the layout is created there. Read by the researcher and by anyone they share the printed summary with."
   },
   "architect.protocolSummary.protocolCard.lastModified": {
     "defaultMessage": "Last Modified: {value1}",
@@ -3070,6 +3182,14 @@
   "architect.protocolSummary.stage.behaviours.behaviours": {
     "defaultMessage": "Behaviours",
     "description": "Section heading in the printable protocol summary, above the table of a sociogram or similar stage's behaviour settings."
+  },
+  "architect.protocolSummary.stage.composerNodes.editableAttributes": {
+    "defaultMessage": "Editable attributes",
+    "description": "Column heading in the table of node types of a Network Composer stage, in the printable protocol summary. Each value lists the attributes that the interviewer can set on a selected node of that type."
+  },
+  "architect.protocolSummary.stage.composerNodes.quickAdd": {
+    "defaultMessage": "Quick-add attribute",
+    "description": "Column heading in the table of node types of a Network Composer stage, in the printable protocol summary. Each value is the attribute that the name typed into the quick-add field is saved to."
   },
   "architect.protocolSummary.stage.dataSource.dataSource": {
     "defaultMessage": "DataSource",
@@ -3487,6 +3607,22 @@
     "defaultMessage": "Two column headers in this file are the same name written in two different ways, such as an accented letter typed as one character in one and as two in the other. Rename or remove one of them, then import the file again.",
     "description": "Error shown when a network file (CSV or JSON) is added as a resource and two of its column headers look identical but are stored differently: the same accented letter is typed as a single character in one header and as a plain letter followed by a separate accent mark in the other. Network Canvas would treat them as one attribute and lose one column’s values. Headers that differ only in capital letters are not affected."
   },
+  "architect.resourceImport.edgeRules.duplicate": {
+    "defaultMessage": "Edge {edge} in this network file repeats edge {original}: both connect the same nodes with the same edge type, and an edge can be listed only once.{others, plural, =0 {} one { One other edge in the file is not allowed either.} other { # other edges in the file are not allowed either.}}",
+    "description": "Error shown to the researcher in Architect when they add a JSON network file as a resource and its edges break the edge type rules in the codebook. It describes the first such edge. edge is the position of that edge in the file, counting from 1. others is how many more edges break the rules. Here the first such edge repeats an earlier one. original is the position of the earlier edge, counting from 1."
+  },
+  "architect.resourceImport.edgeRules.endpointTypes": {
+    "defaultMessage": "Edge {edge} in this network file connects a node of type {source} to a node of type {target}, which its edge type does not allow.{others, plural, =0 {} one { One other edge in the file is not allowed either.} other { # other edges in the file are not allowed either.}}",
+    "description": "Error shown to the researcher in Architect when they add a JSON network file as a resource and its edges break the edge type rules in the codebook. It describes the first such edge. edge is the position of that edge in the file, counting from 1. others is how many more edges break the rules. Here the first such edge joins node types that the allowed connections of its edge type do not list. source and target are node type names from the codebook, typed by the researcher."
+  },
+  "architect.resourceImport.edgeRules.missingEndpoint": {
+    "defaultMessage": "Edge {edge} in this network file connects a node that is not in the file.{others, plural, =0 {} one { One other edge in the file is not allowed either.} other { # other edges in the file are not allowed either.}}",
+    "description": "Error shown to the researcher in Architect when they add a JSON network file as a resource and its edges break the edge type rules in the codebook. It describes the first such edge. edge is the position of that edge in the file, counting from 1. others is how many more edges break the rules. Here the first such edge names a node that the file does not contain."
+  },
+  "architect.resourceImport.edgeRules.selfLoop": {
+    "defaultMessage": "Edge {edge} in this network file connects a node to itself, which the codebook does not allow.{others, plural, =0 {} one { One other edge in the file is not allowed either.} other { # other edges in the file are not allowed either.}}",
+    "description": "Error shown to the researcher in Architect when they add a JSON network file as a resource and its edges break the edge type rules in the codebook. It describes the first such edge. edge is the position of that edge in the file, counting from 1. others is how many more edges break the rules. Here the first such edge connects a node to itself."
+  },
   "architect.resourceImport.empty": {
     "defaultMessage": "This network file doesn't contain any nodes or edges.",
     "description": "Error shown when a network file (CSV or JSON) added as a resource contains no nodes or edges."
@@ -3855,9 +3991,9 @@
     "defaultMessage": "Label",
     "description": "Label in the printable protocol summary. Researcher-authored content and identifiers are displayed separately."
   },
-  "architect.summary.label.layoutAttribute": {
-    "defaultMessage": "Layout attribute",
-    "description": "Label in the printable protocol summary. Researcher-authored content and identifiers are displayed separately."
+  "architect.summary.label.layout": {
+    "defaultMessage": "Layout",
+    "description": "Label in the printable protocol summary. Its value is the name of the layout, a named set of node positions on a canvas, that the stage or preset stores or shows."
   },
   "architect.summary.label.mapStyle": {
     "defaultMessage": "Map Style",
@@ -3947,9 +4083,13 @@
     "defaultMessage": "{name} Protocol Summary (Created {date})",
     "description": "File name suggested when the protocol summary is saved as a PDF. name is the protocol name; date is the current date and time with punctuation replaced by hyphens. The extension is added separately."
   },
-  "architect.summary.prompt.allowhighlighting": {
-    "defaultMessage": "Allow highlighting",
-    "description": "Row label in a prompt's table in the printable protocol summary; its value says whether participants may highlight nodes."
+  "architect.summary.prompt.allowPositioning": {
+    "defaultMessage": "Allow positioning",
+    "description": "Row label in the table of a Sociogram prompt that highlights or connects nodes, in the printable protocol summary; its value is Yes or No, saying whether participants can also drag nodes onto the canvas and move them while the prompt is shown. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
+  },
+  "architect.summary.prompt.allowPositioningValue": {
+    "defaultMessage": "{allowed, select, true {Yes} other {No}}",
+    "description": "Value of the Allow positioning row in a Sociogram prompt's table in the printable protocol summary. allowed is true when participants can drag nodes onto the canvas and move them while the prompt is shown, and false otherwise."
   },
   "architect.summary.prompt.ascending": {
     "defaultMessage": "ascending",
@@ -3967,6 +4107,10 @@
     "defaultMessage": "Bucket sort order",
     "description": "Row label in a prompt's table in the printable protocol summary; its value lists how nodes are sorted in the bucket of nodes not yet placed."
   },
+  "architect.summary.prompt.censusNodeTypes": {
+    "defaultMessage": "Node types",
+    "description": "Row label in the table of a Dyad Census or Tie-Strength Census prompt in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol. Its value is the prompt's node types: the participant is asked about pairs of nodes of these types."
+  },
   "architect.summary.prompt.createsedge": {
     "defaultMessage": "Creates edge",
     "description": "Row label in a prompt's table in the printable protocol summary; its value is the edge type the prompt creates when participants connect two nodes."
@@ -3975,21 +4119,65 @@
     "defaultMessage": "descending",
     "description": "Value in the sort order list of a prompt in the printable protocol summary, shown in brackets after a property: items are sorted from highest to lowest."
   },
+  "architect.summary.prompt.dyadCensusPairs": {
+    "defaultMessage": "Pairs that the participant is asked about",
+    "description": "Row label in the table of a Dyad Census or Tie-Strength Census prompt in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol. Its value lists each pair of node types whose nodes the participant is asked about, and how many questions each pair of nodes gets."
+  },
+  "architect.summary.prompt.dyadPairBothDirections": {
+    "defaultMessage": "Two questions about each pair, one for each direction",
+    "description": "Shown after a pair of node types in the list of pairs of a Dyad Census or Tie-Strength Census prompt in the printable protocol summary. The edge type is directed, so the participant is asked about an edge from the first node to the second, and then about an edge from the second node to the first."
+  },
+  "architect.summary.prompt.dyadPairOnce": {
+    "defaultMessage": "One question about each pair",
+    "description": "Shown after a pair of node types in the list of pairs of a Dyad Census or Tie-Strength Census prompt in the printable protocol summary. The edge type is undirected, so the participant is asked once about each pair of nodes of these types."
+  },
+  "architect.summary.prompt.dyadPairOneDirection": {
+    "defaultMessage": "One question about each pair, about an edge from the node of type {source} to the node of type {target}",
+    "description": "Shown after a pair of node types in the list of pairs of a Dyad Census or Tie-Strength Census prompt in the printable protocol summary. The edge type is directed, and its allowed connections permit an edge in only one direction between these types. source and target are node type names."
+  },
+  "architect.summary.prompt.edgeDirection": {
+    "defaultMessage": "Edge direction",
+    "description": "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol, shown when the prompt's edge type is directed. Its value says which way the edges point, for example “From the focal node to the listed nodes”."
+  },
   "architect.summary.prompt.edgeStrengthAttribute": {
     "defaultMessage": "Edge Strength Attribute",
     "description": "Row label in a prompt's table in the printable protocol summary; its value is the edge variable that records the strength of a connection."
   },
-  "architect.summary.prompt.highlightattribute": {
-    "defaultMessage": "Highlight attribute",
-    "description": "Row label in a prompt's table in the printable protocol summary; its value is the variable set when a participant highlights a node."
+  "architect.summary.prompt.edgesFromFocal": {
+    "defaultMessage": "From the focal node to the listed nodes",
+    "description": "Value of the Edge direction row in a One to Many Dyad Census prompt's table in the printable protocol summary. It says which way the edges point: each edge that the participant creates starts at the focal node (the node that the participant is asked about) and ends at a node that they select from the list."
   },
-  "architect.summary.prompt.layoutattribute": {
-    "defaultMessage": "Layout attribute",
-    "description": "Row label in a prompt's table in the printable protocol summary; its value is the variable that stores the position of each node on the sociogram."
+  "architect.summary.prompt.edgesToFocal": {
+    "defaultMessage": "From the listed nodes to the focal node",
+    "description": "Value of the Edge direction row in a One to Many Dyad Census prompt's table in the printable protocol summary. It says which way the edges point: each edge that the participant creates starts at a node that they select from the list and ends at the focal node (the node that the participant is asked about)."
+  },
+  "architect.summary.prompt.focalTypes": {
+    "defaultMessage": "Focal node types",
+    "description": "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol; its value is the prompt's focal node types. Nodes of these types take turns as the focal node, which is the node that the participant is asked about."
+  },
+  "architect.summary.prompt.highlightattribute": {
+    "defaultMessage": "Nomination attribute",
+    "description": "Row label in a Sociogram prompt's table in the printable protocol summary; its value is a node type and the Boolean variable set when a participant nominates a node of that type. The table has one such row for each node type that the prompt nominates. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
+  },
+  "architect.summary.prompt.inThisOrder": {
+    "defaultMessage": "in this order",
+    "description": "Value in the sort order list of a prompt in the printable protocol summary, shown in brackets after an attribute or after \"Node type\". A numbered list follows it: the options of the attribute, or the node types, in the order that the researcher chose for the nodes."
+  },
+  "architect.summary.prompt.listedTypes": {
+    "defaultMessage": "Listed node types",
+    "description": "Row label in a One to Many Dyad Census prompt's table in the printable protocol summary, read by the researcher or anyone reviewing the printed protocol; its value is the prompt's listed node types. On each turn, the participant selects nodes of these types from a list."
   },
   "architect.summary.prompt.negativeOptionLabel": {
     "defaultMessage": "Negative Option Label",
     "description": "Row label in a prompt's table in the printable protocol summary; its value is the text of the answer button that means none of the options apply."
+  },
+  "architect.summary.prompt.nodeTypeSortProperty": {
+    "defaultMessage": "Node type",
+    "description": "Item in the sort order list of a prompt in the printable protocol summary, on a stage that shows several node types, followed by \"in this order\" in brackets and a numbered list of node types: the nodes are sorted by their node type, in the order of that list."
+  },
+  "architect.summary.prompt.nominationOrder": {
+    "defaultMessage": "Order of nomination",
+    "description": "Item in the sort order list of a prompt in the printable protocol summary, followed by \"ascending\" or \"descending\" in brackets: the nodes are sorted by the order in which they were added to the network during the interview."
   },
   "architect.summary.prompt.otherattribute": {
     "defaultMessage": "Other attribute",
@@ -4006,6 +4194,22 @@
   "architect.summary.prompt.sortbyproperty": {
     "defaultMessage": "Sort by property",
     "description": "Row label in a prompt's table in the printable protocol summary; its value lists the properties used to sort the nodes shown to participants."
+  },
+  "architect.summary.prompt.task": {
+    "defaultMessage": "Task",
+    "description": "Row label in a Sociogram prompt's table in the printable protocol summary; its value is the task the prompt sets participants: positioning, highlighting or connecting nodes. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
+  },
+  "architect.summary.prompt.taskConnect": {
+    "defaultMessage": "Connect nodes",
+    "description": "Value of the Task row in a Sociogram prompt's table in the printable protocol summary: participants tap two nodes to create an edge between them. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
+  },
+  "architect.summary.prompt.taskHighlight": {
+    "defaultMessage": "Nominate nodes",
+    "description": "Value of the Task row in a Sociogram prompt's table in the printable protocol summary: participants tap nodes to nominate them, which sets a Boolean attribute. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
+  },
+  "architect.summary.prompt.taskLayout": {
+    "defaultMessage": "Position nodes",
+    "description": "Value of the Task row in a Sociogram prompt's table in the printable protocol summary: participants drag nodes to place them on the canvas. The researcher reads it in Architect, and so does anyone the researcher gives the printed summary to."
   },
   "architect.summary.scaffolding.enabled": {
     "defaultMessage": "{enabled, select, true {Yes} other {No}}",
@@ -4078,6 +4282,18 @@
   "architect.timeline.timelineStageRow.hasSkipLogic": {
     "defaultMessage": "Has skip logic",
     "description": "Alternative text and tooltip of a small icon on a timeline stage, shown when the stage has skip logic set."
+  },
+  "architect.unreachableLayoutsAlert.description": {
+    "defaultMessage": "These stages show positions from a layout, but no stage places nodes of some of their types in that layout. Those nodes are shown only if a roster gives them positions in the layout. Add a Sociogram or a Network Composer that places them in the layout, or choose another layout on the stage.",
+    "description": "Text of the warning on the timeline of Architect, read by the researcher, about stages that show positions from a layout in which no stage places some of their nodes. A Sociogram and a Network Composer are stage types in which participants place nodes. A roster is a data file of nodes that can give them positions. A list of the stages follows."
+  },
+  "architect.unreachableLayoutsAlert.entry": {
+    "defaultMessage": "{stage} shows the layout “{layout}”, in which no stage places {count, plural, one {{nodeTypes} nodes} other {nodes of the types {nodeTypes}}}.",
+    "description": "One item in the list of the timeline warning in Architect, read by the researcher, about layouts with no positions for some nodes. stage is the name of the stage; layout is the name of the layout; nodeTypes is the list of node type names, already joined; count is how many node types there are."
+  },
+  "architect.unreachableLayoutsAlert.title": {
+    "defaultMessage": "No stage places some nodes in a layout",
+    "description": "Title of the warning on the timeline of Architect, read by the researcher, shown when a stage shows positions from a layout (a named set of node positions) in which no stage places nodes of some of its node types."
   },
   "architect.utility.dialogForm.confirmDiscardNestedDraft.closeWithoutSaving": {
     "defaultMessage": "Close Without Saving",

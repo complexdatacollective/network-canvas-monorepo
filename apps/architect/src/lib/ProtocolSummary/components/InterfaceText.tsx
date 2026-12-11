@@ -15,6 +15,7 @@ import {
 } from '@codaco/protocol-validation';
 
 import MiniTable from './MiniTable';
+import PrintedPage from './PrintedPage';
 import SectionFrame from './Stage/SectionFrame';
 import SummaryContext from './SummaryContext';
 import { SummaryMarkdown, SummaryMessage, SummaryText } from './SummaryText';
@@ -101,11 +102,7 @@ const InterfaceText = () => {
   };
 
   return (
-    <div
-      id={INTERFACE_TEXT_ANCHOR}
-      // oxlint-disable-next-line tailwindcss/no-unknown-classes -- print stylesheet + e2e selector hook
-      className="page-break-marker flex break-before-page flex-col gap-6"
-    >
+    <PrintedPage id={INTERFACE_TEXT_ANCHOR}>
       <Heading level="h1">{intl.formatMessage(messages.title)}</Heading>
       {[...groups].map(([group, groupEntries]) => (
         <SectionFrame
@@ -141,7 +138,7 @@ const InterfaceText = () => {
           />
         </SectionFrame>
       ))}
-    </div>
+    </PrintedPage>
   );
 };
 

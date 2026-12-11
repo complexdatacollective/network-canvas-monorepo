@@ -4,25 +4,26 @@ import type { SectionDoc } from '@codaco/studio-sync/apply';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { background } from '../../../../../sections/background/background.tsx';
-import { nodeLayout } from '../../../../../sections/canvas-behaviours/nodeLayout.tsx';
 import { attributeField } from '../../../../../testing/attributePicker.ts';
 import {
+  fixtureLayoutId,
   fixtureStageId,
   fixtureTypeId,
 } from '../../../../../testing/protocolFixture.ts';
 import type { StageEditorHarness } from '../../../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../../../testing/testId.ts';
+import { sociogramLayout } from '../../SociogramLayoutSection.tsx';
 import { sociogramPrompts } from '../sociogramPrompts.tsx';
 
+const Layout = sociogramLayout();
 const Prompts = sociogramPrompts();
-const NodeLayout = nodeLayout();
 const Background = background();
 
 /** Every section a sociogram composes that is not one of the shared five. */
 export const sociogramSections = (
   <>
+    <Layout />
     <Prompts />
-    <NodeLayout />
     <Background />
   </>
 );
@@ -39,16 +40,21 @@ export const promptsOf = (
     : [];
 
 /** A sociogram holding exactly one prompt, so a save can be read whole. */
-export const sociogramHolding = (prompt: Record<string, unknown>) => ({
+export const sociogramHolding = (
+  prompt: Record<string, unknown>,
+  fields: Record<string, unknown> = {},
+) => ({
   stage: {
     id: testId('sociogram-stage'),
     type: 'Sociogram' as const,
     fields: {
       label: { 'en-US': 'Sociogram' },
-      subject: { entity: 'node', type: fixtureTypeId('node', 'person') },
+      subject: { entity: 'node', types: [fixtureTypeId('node', 'person')] },
       background: { concentricCircles: 4, skewedTowardCenter: true },
       behaviours: { automaticLayout: true },
+      layout: fixtureLayoutId('layout'),
       prompts: [prompt],
+      ...fields,
     },
   },
   sections: sociogramSections,
@@ -79,9 +85,9 @@ export const openPrompt = async (
  * One of the open prompt dialog's attribute pickers, waited for.
  *
  * `attributeField` is synchronous, and the picker a prompt marks nodes with is
- * drawn only once tapping has been told to mark them — so it is not on screen
- * at the moment that answer is given. Waiting here keeps that wait covering ONE
- * thing: the picker arriving.
+ * drawn only once the prompt is a nomination task and its node type is switched
+ * on — so it is not on screen at the moment that answer is given. Waiting here
+ * keeps that wait covering ONE thing: the picker arriving.
  */
 export const promptAttributeField = async (
   label: string,
@@ -92,11 +98,13 @@ export const promptAttributeField = async (
  *
  * Written as a collaborator's edit, which is what it is: the write reaches the
  * protocol without this editor's lock, and the revision travels the channel
- * every other change does.
+ * every other change does. With `nodeType`, the form's stage is moved to that
+ * node type too, so the form collects an attribute of that type.
  */
 export const collectInAForm = (
   harness: StageEditorHarness,
   variableId: string,
+  nodeType?: string,
 ): void => {
   const id = sectionId({
     kind: 'stage',
@@ -112,6 +120,9 @@ export const collectInAForm = (
   const fields: unknown[] = Array.isArray(held) ? held : [];
   const updated: SectionDoc = {
     ...stage,
+    ...(nodeType === undefined
+      ? {}
+      : { subject: { entity: 'node', types: [nodeType] } }),
     form: {
       fields: [
         ...fields,

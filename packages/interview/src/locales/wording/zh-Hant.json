@@ -49,7 +49,6 @@
   "interview.interfaceText.validation.unique": "必須是唯一值。",
   "interview.interfaces.addNamePlaceholder": "輸入名字後按 Enter",
   "interview.interfaces.binSelectPlaceHere": "放在這裡",
-  "interview.interfaces.composerAddNode": "新增節點",
   "interview.interfaces.composerAutomaticLayout": "自動版面配置",
   "interview.interfaces.composerDrawEdge": "繪製關係",
   "interview.interfaces.composerGroups": "群組",

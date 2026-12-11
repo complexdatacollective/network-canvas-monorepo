@@ -49,6 +49,12 @@ Constructing rules is the most fundamental part of creating skip logic. There ar
 
 The operators available for an attribute rule depend on the variable's type, just as they do for [network filtering](/en/design-protocols/key-concepts/network-filtering). Text variables can be matched with _is exactly_, _is not_, and — from schema 8 onwards — _contains_ and _does not contain_. For ordinal and categorical variables, the _includes_ and _excludes_ operators accept **multiple** selected values, so one rule can match against any of several options.
 
+<AppOnly app="current">
+
+In a schema 9 protocol, an edge rule ignores the direction of a [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types) edge type: it tests whether an edge of the type exists or what its attributes are, but cannot test which node is its source. Changes to this are tracked in [issue #2725](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2725).
+
+</AppOnly>
+
 ## The join operator
 
 Rules are chained together (or 'joined') using either `AND` or `OR` logic, which is set in the skip logic configuration section using the **Rule Matching** options **All rules must match** and **Any rule can match** respectively. The joining operators govern how multiple rules are evaluated together to determine the overall boolean value that the query returns.

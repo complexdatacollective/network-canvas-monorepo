@@ -10,7 +10,9 @@ import {
   createProtocolObjectId,
   EdgeDefinitionSchema,
   EgoDefinitionSchema,
+  createVariableId,
   isFinishSessionStage,
+  LayoutDefinitionSchema,
   NodeDefinitionSchema,
   stageSchema,
   type CurrentProtocol,
@@ -19,10 +21,12 @@ import {
 } from '@codaco/protocol-validation';
 import { canonicalize, type SectionDoc } from '@codaco/studio-sync/apply';
 import {
+  layoutReferences,
   stageReferences,
   type SectionReference,
 } from '@codaco/studio-sync/section-references';
 import {
+  sectionShapeIssues,
   SettingsSectionSchema,
   StageOrderSectionSchema,
   toSectionIssues,
@@ -39,6 +43,8 @@ import { deleteAsset } from '~/ducks/modules/protocol/assetManifest';
 import {
   createEdgeAsync,
   createTypeAsync,
+  deleteLayout,
+  setLayout,
   updateTypeAsync,
 } from '~/ducks/modules/protocol/codebook';
 import {
@@ -76,7 +82,8 @@ export type CreatableSectionKind =
   | 'stage'
   | 'codebookNode'
   | 'codebookEdge'
-  | 'codebookEgo';
+  | 'codebookEgo'
+  | 'codebookLayout';
 
 function refuseParse(
   schema: z.ZodType,
@@ -225,11 +232,30 @@ export function stageCodebook(sections: readonly StageCodebookSection[]):
         };
       }
       codebook.push({ entity: 'ego', definition: parsed.data });
+    } else if (ref.kind === 'codebookLayout') {
+      const parsed = LayoutDefinitionSchema.safeParse(document);
+      if (!parsed.success) {
+        return {
+          ...refuseParse(LayoutDefinitionSchema, document, parsed.error),
+          sectionId: id,
+        };
+      }
+      codebook.push({
+        entity: 'layout',
+        layoutId: ref.layoutId,
+        definition: parsed.data,
+      });
     } else {
       return {
         ...refuse('not a codebook section'),
         sectionId: id,
       };
+    }
+    // The document parsed, so what is left to refuse is the section's own
+    // identity: a type or layout id the client chose that is not a UUID.
+    const issues = sectionShapeIssues(id, document);
+    if (issues.length > 0) {
+      return { status: 'refused', sectionId: id, issues };
     }
   }
   return { status: 'written', codebook };
@@ -418,6 +444,15 @@ export function submitSection(
         return refuseParse(EgoDefinitionSchema, document, parsed.error);
       return writeEntityDefinition(store, 'ego', EGO_TYPE, parsed.data);
     }
+    case 'codebookLayout': {
+      const parsed = LayoutDefinitionSchema.safeParse(document);
+      if (!parsed.success)
+        return refuseParse(LayoutDefinitionSchema, document, parsed.error);
+      store.dispatch(
+        setLayout({ layoutId: ref.layoutId, definition: parsed.data }),
+      );
+      return { status: 'written' };
+    }
     case 'settings':
       return submitSettings(store, document);
     case 'stageOrder':
@@ -482,6 +517,32 @@ export async function deleteStageSection(
 }
 
 /**
+ * Removes a layout from the codebook, refusing while anything names it.
+ *
+ * A Sociogram, a Network Composer or a Narrative preset that stores or shows
+ * positions in the layout refuses it, and so does a filter rule naming it.
+ * Studio and the in-memory host remove such a rule with the layout, but
+ * Architect's `deleteLayout` action writes the codebook alone, so the rule is
+ * named in the refusal for the researcher to remove.
+ */
+export function deleteLayoutSection(
+  store: ArchitectStore,
+  layoutId: string,
+): SectionDeletion {
+  const protocol = getProtocol(store.getState());
+  if (protocol !== null) {
+    const { stages, rules } = layoutReferences(
+      { protocol, stageIds: protocol.stages.map((stage) => stage.id) },
+      layoutId,
+    );
+    const remaining = [...stages, ...rules];
+    if (remaining.length > 0) return { status: 'referenced', remaining };
+  }
+  store.dispatch(deleteLayout({ layoutId }));
+  return { status: 'deleted' };
+}
+
+/**
  * Creates a section and registers its pointer in the same dispatch.
  *
  * A created stage rides `commitStage` with a null `stageId`, which
@@ -533,6 +594,21 @@ export async function createSection(
         sectionId: target,
       };
     await writeEntityDefinition(store, 'ego', EGO_TYPE, parsed.data);
+    return { status: 'created', sectionId: target };
+  }
+
+  // A layout's id is a variable id: layouts and attributes share one
+  // namespace, since a node keeps its position in a layout under that id.
+  if (kind === 'codebookLayout') {
+    const layoutId = createVariableId();
+    const target = sectionId({ kind, layoutId });
+    const parsed = LayoutDefinitionSchema.safeParse(document);
+    if (!parsed.success)
+      return {
+        ...refuseParse(LayoutDefinitionSchema, document, parsed.error),
+        sectionId: target,
+      };
+    store.dispatch(setLayout({ layoutId, definition: parsed.data }));
     return { status: 'created', sectionId: target };
   }
 

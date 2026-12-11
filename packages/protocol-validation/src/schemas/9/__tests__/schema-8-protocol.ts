@@ -28,15 +28,22 @@ export const codebookVariables = (
 };
 
 // A schema 8 Narrative preset named each highlighted attribute, and each edge
-// type its legend showed, by its id.
+// type its legend showed, by its id. A schema 8 Narrative showed one node
+// type, so each highlight entry named the attribute of its one row.
 const legendIds = (stage: unknown) => {
   if (!isRecord(stage) || !Array.isArray(stage.presets)) return;
   for (const preset of stage.presets) {
     if (!isRecord(preset)) continue;
     if (Array.isArray(preset.highlight)) {
-      preset.highlight = preset.highlight.map((highlight: unknown) =>
-        isRecord(highlight) ? highlight.variable : highlight,
-      );
+      preset.highlight = preset.highlight.map((highlight: unknown) => {
+        if (!isRecord(highlight)) return highlight;
+        const { attributes } = highlight;
+        if (!Array.isArray(attributes) || attributes.length !== 1) {
+          throw new Error('A schema 8 highlight names one attribute');
+        }
+        const [attribute] = attributes;
+        return isRecord(attribute) ? attribute.variable : attribute;
+      });
     }
     if (isRecord(preset.edges) && Array.isArray(preset.edges.display)) {
       preset.edges.display = preset.edges.display.map((edge: unknown) =>
@@ -53,6 +60,174 @@ const composerEdgeLabels = (stage: unknown) => {
   if (!Array.isArray(stage.edges)) return;
   for (const edge of stage.edges) {
     if (isRecord(edge)) delete edge.label;
+  }
+};
+
+// A schema 8 Sociogram or One-to-Many Dyad Census sorted its one node type,
+// so its rules named none, and every rule sorted by an attribute or by
+// nomination order in a direction.
+const schema8SortRules = (rules: unknown[]) =>
+  rules.flatMap((rule) => {
+    if (!isRecord(rule)) return [rule];
+    if (!('direction' in rule)) return [];
+    const untyped = { ...rule };
+    delete untyped.type;
+    return [untyped];
+  });
+
+// A schema 8 Sociogram prompt let participants highlight one attribute,
+// named by the highlight setting instead of by a list of entries.
+const sociogramPromptHighlights = (stage: unknown) => {
+  if (!isRecord(stage) || stage.type !== 'Sociogram') return;
+  if (!Array.isArray(stage.prompts)) return;
+  for (const prompt of stage.prompts) {
+    if (!isRecord(prompt)) continue;
+    const { highlight } = prompt;
+    if (Array.isArray(prompt.sortOrder)) {
+      prompt.sortOrder = schema8SortRules(prompt.sortOrder);
+    }
+    if (!Array.isArray(highlight)) continue;
+    const [entry] = highlight;
+    prompt.highlight = {
+      allowHighlighting: true,
+      variable: isRecord(entry) ? entry.variable : undefined,
+    };
+  }
+};
+
+// A schema 8 census stage named its one node type as its subject, and its
+// prompts named no node types.
+const censusSubject = (stage: unknown) => {
+  if (
+    !isRecord(stage) ||
+    (stage.type !== 'DyadCensus' &&
+      stage.type !== 'TieStrengthCensus' &&
+      stage.type !== 'OneToManyDyadCensus') ||
+    !Array.isArray(stage.prompts)
+  ) {
+    return;
+  }
+  const types = new Set(
+    stage.prompts.flatMap((prompt: unknown) =>
+      isRecord(prompt)
+        ? [prompt.nodeTypes, prompt.focalTypes, prompt.listedTypes].flatMap(
+            (list) => (Array.isArray(list) ? list : []),
+          )
+        : [],
+    ),
+  );
+  if (types.size !== 1) {
+    throw new Error('A schema 8 census stage has exactly one node type');
+  }
+  const [type] = types;
+  stage.subject = { entity: 'node', type };
+  for (const prompt of stage.prompts) {
+    if (isRecord(prompt)) delete prompt.nodeTypes;
+  }
+};
+
+// A schema 8 One-to-Many Dyad Census named no focal or listed node types,
+// sorted its one node type, and decided for the whole stage whether a node
+// that took its turn left the list.
+const oneToManySortRules = (stage: unknown) => {
+  if (!isRecord(stage) || stage.type !== 'OneToManyDyadCensus') return;
+  if (!Array.isArray(stage.prompts)) return;
+  stage.behaviours = {
+    removeAfterConsideration: stage.prompts.some(
+      (prompt) => isRecord(prompt) && prompt.removeAfterConsideration === true,
+    ),
+  };
+  for (const prompt of stage.prompts) {
+    if (!isRecord(prompt)) continue;
+    delete prompt.focalTypes;
+    delete prompt.listedTypes;
+    delete prompt.focalRole;
+    delete prompt.removeAfterConsideration;
+    for (const key of ['bucketSortOrder', 'binSortOrder'] as const) {
+      const rules = prompt[key];
+      if (Array.isArray(rules)) prompt[key] = schema8SortRules(rules);
+    }
+  }
+};
+
+// A schema 8 Network Composer had one node type, named as its stage subject,
+// with the quick-add attribute and node form at stage level, and a toolbar
+// that named nothing.
+const composerNodeEntry = (stage: unknown) => {
+  if (!isRecord(stage) || stage.type !== 'NetworkComposer') return;
+  if (!Array.isArray(stage.nodes) || stage.nodes.length !== 1) {
+    throw new Error('A schema 8 Network Composer has exactly one node type');
+  }
+  const [entry] = stage.nodes;
+  if (!isRecord(entry) || !isRecord(entry.subject)) return;
+  stage.subject = { entity: 'node', type: entry.subject.type };
+  stage.quickAdd = entry.quickAdd;
+  if (entry.form !== undefined) stage.nodeForm = entry.form;
+  delete stage.nodes;
+};
+
+// A schema 8 node stage named its one node type as `subject.type`.
+const singularNodeSubject = (stage: unknown) => {
+  if (!isRecord(stage) || !isRecord(stage.subject)) return;
+  const { entity, types } = stage.subject;
+  if (entity !== 'node' || !Array.isArray(types)) return;
+  if (types.length !== 1) {
+    throw new Error('A schema 8 stage has exactly one node type');
+  }
+  stage.subject = { entity: 'node', type: types[0] };
+};
+
+// Schema 8 held a layout as a node attribute of type `layout`, on each node
+// type that a stage placed in it, and each stage named it as a layout
+// variable: a Sociogram on each of its prompts.
+const layoutVariables = (stage: unknown, codebook: unknown) => {
+  if (!isRecord(stage) || !isRecord(codebook)) return;
+  const layouts = isRecord(codebook.layouts) ? codebook.layouts : {};
+  // A Network Composer is back to its schema 8 subject by now.
+  const nodeTypes = !isRecord(stage.subject)
+    ? []
+    : Array.isArray(stage.subject.types)
+      ? stage.subject.types.filter((type) => typeof type === 'string')
+      : typeof stage.subject.type === 'string'
+        ? [stage.subject.type]
+        : [];
+  const declare = (layoutId: unknown) => {
+    if (typeof layoutId !== 'string') return;
+    const layout = layouts[layoutId];
+    const name = isRecord(layout) ? layout.name : layoutId;
+    for (const type of nodeTypes) {
+      const definition = isRecord(codebook.node)
+        ? codebook.node[type]
+        : undefined;
+      if (!isRecord(definition)) continue;
+      const variables = isRecord(definition.variables)
+        ? definition.variables
+        : {};
+      variables[layoutId] = { name, type: 'layout' };
+      definition.variables = variables;
+    }
+  };
+  if (stage.type === 'Sociogram' && Object.hasOwn(stage, 'layout')) {
+    declare(stage.layout);
+    if (Array.isArray(stage.prompts)) {
+      for (const prompt of stage.prompts) {
+        if (isRecord(prompt)) prompt.layout = { layoutVariable: stage.layout };
+      }
+    }
+    delete stage.layout;
+  }
+  if (stage.type === 'NetworkComposer' && Object.hasOwn(stage, 'layout')) {
+    declare(stage.layout);
+    stage.layoutVariable = stage.layout;
+    delete stage.layout;
+  }
+  if (stage.type === 'Narrative' && Array.isArray(stage.presets)) {
+    for (const preset of stage.presets) {
+      if (!isRecord(preset) || !Object.hasOwn(preset, 'layout')) continue;
+      declare(preset.layout);
+      preset.layoutVariable = preset.layout;
+      delete preset.layout;
+    }
   }
 };
 
@@ -104,9 +279,16 @@ const informationItems = (
 /**
  * A schema 9 protocol written in English, as schema 8 held it: each localized
  * string is its English text, put through `rewrite` (text with placeholders,
- * which schema 8 never held, stays localized), Narrative highlights and
- * legend edges are ids, Network Composer edges have no label, an Anonymisation
- * explanation's heading is a title of its own, an Information page is a title
+ * which schema 8 never held, stays localized), Narrative highlights (each
+ * the attribute of its entry's one row) and legend edges are ids, Network
+ * Composer edges have no label and its one node entry is its stage subject,
+ * quick-add attribute and node form, a node stage (a census stage among
+ * them) names its one node type as `subject.type`, each layout is a node attribute
+of type `layout` named by the stages that use it (a Sociogram that used
+several layouts stays split), an Anonymisation
+ * explanation's heading is a title of its own, a Sociogram prompt's
+ * highlight setting names one attribute instead of a list of entries and
+ * its sort rules name no node type, an Information page is a title
  * and a list of items, and the language
  * chooser and language settings, which schema 8 did not have, are gone.
  */
@@ -160,8 +342,14 @@ export const asSchema8Protocol = (
     Reflect.set(parent, key, rewrite(text));
   }
   for (const stage of document.stages) {
+    composerNodeEntry(stage);
+    sociogramPromptHighlights(stage);
+    censusSubject(stage);
+    oneToManySortRules(stage);
+    layoutVariables(stage, document.codebook);
     legendIds(stage);
     composerEdgeLabels(stage);
+    singularNodeSubject(stage);
     explanationTitle(stage);
     informationItems(stage, rewrite);
   }
@@ -173,6 +361,7 @@ export const asSchema8Protocol = (
       stage.type !== 'LanguageChooser' &&
       stage.type !== 'FinishSession',
   );
+  if (isRecord(document.codebook)) delete document.codebook.layouts;
   delete document.localization;
   // Schema 8 has no interface text: the interview showed its own words.
   delete document.interfaceText;

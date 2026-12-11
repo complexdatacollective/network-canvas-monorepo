@@ -19,7 +19,7 @@ export function buildEncryptedNameInterview(): SyntheticInterview {
   });
   const stage = si.addStage('NameGenerator', {
     label: 'People you know',
-    subject: { entity: 'node', type: person.id },
+    subject: { entity: 'node', types: [person.id] },
   });
   stage.addFormField({
     variable: nameVar.id,

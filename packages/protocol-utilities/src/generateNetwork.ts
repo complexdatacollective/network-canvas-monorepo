@@ -220,6 +220,7 @@ export function generateNetwork(
     nodes: [],
     edges: [],
     stageMetadata: {},
+    sociogramWrites: new Map(),
   };
 
   const totalStages = stages.length;
@@ -361,7 +362,12 @@ export function generateNetwork(
       ? stages[inProgressStageIndex]
       : undefined;
   if (inProgressStage) {
-    markStageInProgress(ctx, draft, inProgressStage);
+    markStageInProgress(
+      ctx,
+      draft,
+      inProgressStage,
+      stages.slice(0, inProgressStageIndex),
+    );
   }
 
   // A completed interview rests on the finish stage it ended at (set above),

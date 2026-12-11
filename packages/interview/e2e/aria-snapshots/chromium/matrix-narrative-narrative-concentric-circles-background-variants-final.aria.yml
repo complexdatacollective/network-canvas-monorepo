@@ -3,16 +3,17 @@
     - button "Node0"
     - button "Node1"
     - button "Node2"
-  - button "Previous preset" [disabled]
-  - heading "why meh" [level=4]
-  - button "Next preset" [disabled]
-  - button "Hide presets"
-  - progressbar "Progress indicator": x
-  - button "Display options"
-  - navigation "Interview navigation":
-    - toolbar "Interview controls":
-      - group "Move through the interview":
-        - button "Previous Step"
-        - button "Next Step"
+  - button "Drag to reposition"
+  - toolbar "Presets":
+    - group "Preset navigation":
+      - button "Previous preset" [disabled]
+      - button "why meh" [disabled]
+      - button "Next preset" [disabled]
+  - status
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step"
+    - button "Next Step"
     - status
   - region "Interview notifications"

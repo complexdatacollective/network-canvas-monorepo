@@ -1,0 +1,18 @@
+- main:
+  - application "Placement area":
+    - img
+    - button "Ash"
+    - button "Bea"
+    - button "Cafe"
+  - button "0 unplaced Expand drawer"
+  - text: Drop here to remove
+  - button "Hide instructions" [expanded]
+  - status:
+    - heading "Tap someone, then who or where they go to." [level=4]
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

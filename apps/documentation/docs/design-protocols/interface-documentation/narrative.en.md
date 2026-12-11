@@ -19,14 +19,20 @@ Because it collects nothing, the Narrative is built for qualitative work. It map
 
 Everything you configure on the Narrative lives in one or more **presets**. A preset is a saved view of the network that combines up to four ingredients:
 
-| Ingredient                | What it does                                                                                                                                                                                                     |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Layout** (required)     | A layout variable that positions the nodes. Only alters that already have a value for this variable appear, so choose one an earlier stage populated — for example the layout variable a Sociogram prompt wrote. |
-| **Groups** (optional)     | A categorical variable drawn as semi-transparent, colored convex hulls behind the nodes that share each value. A node with several values appears inside several overlapping hulls.                              |
-| **Links** (optional)      | One or more edge types to draw between the nodes.                                                                                                                                                                |
-| **Attributes** (optional) | One or more boolean variables. Nodes whose value is true are highlighted while the preset is active.                                                                                                             |
+| Ingredient                | What it does                                                                                                                                                                                                                           |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Layout** (required)     | The layout whose positions place the nodes. Only alters that already have a position in this layout appear, so choose one that an earlier stage filled in, such as the layout of a Sociogram.                                          |
+| **Groups** (optional)     | A categorical variable drawn as semi-transparent, colored convex hulls behind the nodes that share each value. A node with several values appears inside several overlapping hulls.                                                    |
+| **Links** (optional)      | One or more edge types to draw between the nodes.                                                                                                                                                                                      |
+| **Highlights** (optional) | One or more highlights. Each highlight uses a boolean variable, or in a schema 9 protocol one boolean variable for each node type that it applies to. While a highlight is switched on, the nodes whose value is true are highlighted. |
 
-Each preset has a label that identifies it in the interface. During the interview, a floating preset switcher lets the researcher or participant step between presets and toggle the groups, links, and highlighted attributes on and off. Where a preset lists several highlight attributes, they choose which one to show at a time, from a list that shows the label you gave each attribute. The edge types a preset draws are listed by the labels you gave them too. Nothing done here is written back to the data — the Narrative only ever reads.
+<AppOnly app="current">
+
+In a schema 9 protocol, a preset's layout is a [layout](/en/design-protocols/key-concepts/codebook#layouts) from the codebook rather than a layout variable, and its highlights are entries that you label yourself. The [configuration below](#configuring-presets-in-architect) describes both.
+
+</AppOnly>
+
+Each preset has a label that identifies it in the interface. During the interview, a floating preset switcher lets the researcher or participant step between presets and toggle the groups, links, and highlights on and off. Where a preset has several highlights, the researcher or participant chooses which one to show at a time, from a list that shows the label you gave each highlight. The edge types a preset draws are listed by the labels you gave them too. Nothing done here is written back to the data — the Narrative only ever reads.
 
 <AppOnly app="current">
 
@@ -38,6 +44,24 @@ A preset can also have a **filter**: rules that choose which part of the network
 
 ## Configuring presets in Architect
 
+<AppOnly app="current">
+
+In a schema 9 protocol, a Narrative stage can show nodes of more than one type, such as people and the places where they meet. A node appears in a preset only if it has a position in the preset's layout.
+
+A Narrative needs at least one preset. For each preset you set:
+
+- **Preset label**: a short, participant-visible name shown in the preset switcher.
+- **Layout**: the codebook layout used to position the nodes for this preset. Choose a layout that an earlier Sociogram or Network Composer stage placed nodes in.
+- **Grouping attribute** (optional): a categorical variable used to draw convex hulls around the nodes that share each value. This option is offered only when the stage has one node type.
+- **Displayed edges** (optional): one or more edge types to draw. Each edge type you choose also needs a label, which participants see in the preset switcher. It starts as the edge type's name, and you can translate it like any other localized string. A directed edge is drawn with an arrowhead at its target, and when edges run in both directions between two nodes, one line is drawn with an arrowhead at each end.
+- **Highlights** (optional): one or more highlights, added with **Add a highlight**. Each highlight has a **Highlight label**, which participants see in the preset switcher, and one boolean attribute for each node type that it applies to. Switching the highlight on highlights the nodes of every one of those types whose attribute is true. You can translate the label like any other localized string (see [Translating Your Protocol](/en/design-protocols/tutorials/translating-your-protocol#labels-in-a-narrative-stages-legend)).
+
+Repositioning a node during the interview does not change its position in the layout.
+
+</AppOnly>
+
+<AppOnly app="classic">
+
 A Narrative needs at least one preset. For each preset you set:
 
 - **Preset label** — a short, participant-visible name shown in the preset switcher.
@@ -45,6 +69,8 @@ A Narrative needs at least one preset. For each preset you set:
 - **Grouping attribute** (optional) — a categorical variable used to draw convex hulls around the nodes that share each value.
 - **Displayed edges** (optional) — one or more edge types to draw. Each edge type you choose also needs a label, which participants see in the preset switcher. It starts as the edge type's name, and you can translate it like any other text.
 - **Node highlighting** (optional) — one or more boolean variables; nodes whose value is true are highlighted while the preset is active. Each variable you choose also needs a label, which participants see in the preset switcher. The label starts as the variable's name, and you can translate it like any other text (see [Translating Your Protocol](/en/design-protocols/tutorials/translating-your-protocol#labels-in-a-narrative-stages-legend)).
+
+</AppOnly>
 
 The group, edge, and highlight options each pick from the variables already in your codebook, so define the variables a preset needs before you build it.
 
@@ -54,7 +80,7 @@ The group, edge, and highlight options each pick from the variables already in y
 
 Turn on **Preset filter** in a preset to limit that preset to part of the network. You build the filter from rules, in the same way as a [network filter](/en/design-protocols/key-concepts/network-filtering) on any other stage: each rule tests an attribute of a node, or whether a node has an edge of a given type, and you choose whether a node must match every rule or any one of them. A filtered preset draws only the nodes that match, and only the edges between them.
 
-A preset with no filter shows everyone who has a position in its layout attribute. The Narrative stage has no filter of its own, so to show the same part of the network throughout, give each preset the same filter.
+A preset with no filter shows everyone who has a position in its layout. The Narrative stage has no filter of its own, so to show the same part of the network throughout, give each preset the same filter.
 
 Switching presets during the interview switches filters too. Nodes that the new preset filters out leave the canvas, and nodes it lets in appear.
 
@@ -76,7 +102,7 @@ Like the Sociogram, a Narrative stage can sit on either a series of concentric c
 
 Three stage-level behaviors change how participants can interact with the canvas:
 
-- **Automatic layout** applies a force-directed layout that gently refines the stored node positions and draws grouped nodes together into their hulls. With it off, the positions from the layout variable are shown as they were laid out.
+- **Automatic layout** applies a force-directed layout that gently refines the stored node positions and draws grouped nodes together into their hulls. With it off, the positions from the preset's layout are shown as they were laid out.
 - **Allow repositioning** lets the participant drag nodes around the canvas.
 - **Free-draw** turns on annotation tools, so the participant or researcher can draw freehand over the network with a mouse, finger, or stylus.
 
@@ -102,11 +128,25 @@ Give each preset a single focus that maps to one question, and label it accordin
 
 </GoodPractice>
 
+<AppOnly app="classic">
+
 <GoodPractice>
 
-Because the Narrative only shows alters that have a value for the preset's layout variable, reuse the layout variable your participants populated on an earlier [Sociogram](/en/design-protocols/interface-documentation/sociogram). This replays their own arrangement of the network rather than starting from an empty canvas.
+Because the Narrative only shows alters that have a position in the preset's layout, reuse the layout that your participants filled in on an earlier [Sociogram](/en/design-protocols/interface-documentation/sociogram). This replays their own arrangement of the network rather than starting from an empty canvas.
 
 </GoodPractice>
+
+</AppOnly>
+
+<AppOnly app="current">
+
+<GoodPractice>
+
+Because the Narrative only shows nodes that have a position in the preset's layout, choose the layout that your participants placed nodes in on an earlier [Sociogram](/en/design-protocols/interface-documentation/sociogram). This replays their own arrangement of the network rather than starting from an empty canvas.
+
+</GoodPractice>
+
+</AppOnly>
 
 <AppOnly app="current">
 

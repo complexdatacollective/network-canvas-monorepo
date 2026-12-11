@@ -18,6 +18,8 @@ export type ConnectivityIndex = Readonly<{
   edgesOf: (nodeId: string) => readonly NcEdge[];
   /** How many of those edges there are: all of them, or those of one type. */
   degree: (nodeId: string, edgeType?: string) => number;
+  /** The type of the node with this id, when the network has it. */
+  typeOf: (nodeId: string) => string | undefined;
   /**
    * The fewest and the most such edges any node of `nodeType` has; both are
    * 0 when there is no node of that type.
@@ -66,6 +68,10 @@ export const buildConnectivityIndex = (
       ? (edgesByNode.get(nodeId)?.length ?? 0)
       : (degreesOf(edgeType).get(nodeId) ?? 0);
 
+  const typesById = new Map<string, string>();
+  for (const node of nodes)
+    typesById.set(node[entityPrimaryKeyProperty], node.type);
+
   const extremesByKey = new Map<string, { min: number; max: number }>();
   const extremes = (nodeType: string, edgeType?: string) => {
     // No type id holds a space, so the key is unambiguous.
@@ -89,6 +95,7 @@ export const buildConnectivityIndex = (
   return {
     edgesOf: (nodeId) => edgesByNode.get(nodeId) ?? NO_EDGES,
     degree,
+    typeOf: (nodeId) => typesById.get(nodeId),
     extremes,
   };
 };

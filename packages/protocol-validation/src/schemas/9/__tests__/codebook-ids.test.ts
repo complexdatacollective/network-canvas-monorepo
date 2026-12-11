@@ -10,6 +10,7 @@ import {
 import { valueAt } from '../../../utils/protocolObjectIdRewrite.ts';
 import {
   isAttributeHit,
+  isLayoutHit,
   isTypeHit,
   walkSchemaReferences,
 } from '../../../utils/schemaReferenceWalk.ts';
@@ -27,7 +28,11 @@ import {
   dynamicValueReferencesIn,
   parseDynamicValueName,
 } from '../dynamic-values.ts';
-import { renameCodebookIds } from '../migration-codebook-ids.ts';
+import { NODE_TYPE_SORT_KEY } from '../filters/sort.ts';
+import {
+  assignCodebookIds,
+  renameCodebookIds,
+} from '../migration-codebook-ids.ts';
 import migrationV8toV9 from '../migration.ts';
 import { ProtocolStructureSchema } from '../protocol-structure.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
@@ -280,9 +285,20 @@ const withEveryReference = () => {
   const sociogram = stageNamed(protocol, 'sociogram');
   const [sociogramPrompt] = arrayAt(sociogram, ['prompts']);
   if (isRecord(sociogramPrompt)) {
-    sociogramPrompt.sortOrder = [{ property: 'name', direction: 'asc' }];
-    sociogramPrompt.highlight = { allowHighlighting: true, variable: 'flag' };
-    sociogramPrompt.edges = { display: ['knows'], create: 'knows' };
+    sociogramPrompt.sortOrder = [
+      {
+        id: testId('sociogram sort'),
+        type: 'person',
+        property: 'name',
+        direction: 'asc',
+      },
+      {
+        id: testId('sociogram node type sort'),
+        property: NODE_TYPE_SORT_KEY,
+        order: ['person'],
+      },
+    ];
+    sociogramPrompt.edges = { display: ['knows'] };
   }
 
   const roster = stageNamed(protocol, 'roster');
@@ -345,17 +361,14 @@ const EVERY_REFERENCE_KIND = [
   'A NameGenerator stages.#.skipLogic.filter.rules.#.options.attribute',
   'A NameGeneratorQuickAdd stages.#.quickAdd',
   'A Narrative stages.#.presets.#.groupVariable',
-  'A Narrative stages.#.presets.#.highlight.#.variable',
-  'A Narrative stages.#.presets.#.layoutVariable',
+  'A Narrative stages.#.presets.#.highlight.#.attributes.#.variable',
   'A NarrativePedigree stages.#.diseases.#.attribute',
   'A NetworkComposer stages.#.convexHullVariable',
   'A NetworkComposer stages.#.edges.#.form.fields.#.variable',
-  'A NetworkComposer stages.#.layoutVariable',
-  'A NetworkComposer stages.#.nodeForm.fields.#.variable',
-  'A NetworkComposer stages.#.quickAdd',
+  'A NetworkComposer stages.#.nodes.#.form.fields.#.variable',
+  'A NetworkComposer stages.#.nodes.#.quickAdd',
   'A OrdinalBin stages.#.prompts.#.variable',
-  'A Sociogram stages.#.prompts.#.highlight.variable',
-  'A Sociogram stages.#.prompts.#.layout.layoutVariable',
+  'A Sociogram stages.#.prompts.#.highlight.#.variable',
   'A Sociogram stages.#.prompts.#.sortOrder.#.property',
   'A TieStrengthCensus stages.#.prompts.#.edgeVariable',
   'A $ codebook.node.*.dynamicLabel.text.en',
@@ -371,31 +384,36 @@ const EVERY_REFERENCE_KIND = [
   'D NameGeneratorRoster stages.#.sortOptions.sortableProperties.#.variable',
   'D NameGeneratorRoster stages.#.sortOptions.sortOrder.#.property',
   'T AlterEdgeForm stages.#.subject.type',
-  'T AlterForm stages.#.subject.type',
-  'T CategoricalBin stages.#.subject.type',
+  'T AlterForm stages.#.subject.types.#',
+  'T CategoricalBin stages.#.subject.types.#',
   'T DyadCensus stages.#.prompts.#.createEdge',
-  'T DyadCensus stages.#.subject.type',
+  'T DyadCensus stages.#.prompts.#.nodeTypes.#',
   'T FamilyPedigree stages.#.edgeConfiguration.type',
-  'T FamilyPedigree stages.#.subject.type',
-  'T Geospatial stages.#.subject.type',
+  'T FamilyPedigree stages.#.subject.types.#',
+  'T Geospatial stages.#.subject.types.#',
   'T NameGenerator stages.#.conditions.*.rules.#.options.type',
   'T NameGenerator stages.#.panels.#.filter.rules.#.options.type',
   'T NameGenerator stages.#.skipLogic.filter.rules.#.options.type',
-  'T NameGenerator stages.#.subject.type',
-  'T NameGeneratorQuickAdd stages.#.subject.type',
-  'T NameGeneratorRoster stages.#.subject.type',
+  'T NameGenerator stages.#.subject.types.#',
+  'T NameGeneratorQuickAdd stages.#.subject.types.#',
+  'T NameGeneratorRoster stages.#.subject.types.#',
   'T Narrative stages.#.presets.#.edges.display.#.type',
-  'T Narrative stages.#.subject.type',
+  'T Narrative stages.#.presets.#.highlight.#.attributes.#.type',
+  'T Narrative stages.#.subject.types.#',
   'T NetworkComposer stages.#.edges.#.subject.type',
-  'T NetworkComposer stages.#.subject.type',
+  'T NetworkComposer stages.#.nodes.#.subject.type',
   'T OneToManyDyadCensus stages.#.prompts.#.createEdge',
-  'T OneToManyDyadCensus stages.#.subject.type',
-  'T OrdinalBin stages.#.subject.type',
+  'T OneToManyDyadCensus stages.#.prompts.#.focalTypes.#',
+  'T OneToManyDyadCensus stages.#.prompts.#.listedTypes.#',
+  'T OrdinalBin stages.#.subject.types.#',
   'T Sociogram stages.#.prompts.#.edges.create',
   'T Sociogram stages.#.prompts.#.edges.display.#',
-  'T Sociogram stages.#.subject.type',
+  'T Sociogram stages.#.prompts.#.highlight.#.type',
+  'T Sociogram stages.#.prompts.#.sortOrder.#.order.#',
+  'T Sociogram stages.#.prompts.#.sortOrder.#.type',
+  'T Sociogram stages.#.subject.types.#',
   'T TieStrengthCensus stages.#.prompts.#.createEdge',
-  'T TieStrengthCensus stages.#.subject.type',
+  'T TieStrengthCensus stages.#.prompts.#.nodeTypes.#',
 ];
 
 type Reference = {
@@ -614,7 +632,7 @@ describe('renaming codebook ids', () => {
         {
           id: 'people',
           type: 'AlterForm',
-          subject: { entity: 'node', type: 'person' },
+          subject: { entity: 'node', types: ['person'] },
           form: { fields: [{ id: 'f1', variable: 'name' }] },
           skipLogic: {
             action: 'SHOW',
@@ -639,7 +657,7 @@ describe('renaming codebook ids', () => {
         {
           id: 'places',
           type: 'AlterForm',
-          subject: { entity: 'node', type: 'place' },
+          subject: { entity: 'node', types: ['place'] },
           form: { fields: [{ id: 'f2', variable: 'name' }] },
         },
       ],
@@ -679,7 +697,7 @@ describe('renaming codebook ids', () => {
         {
           id: 'form',
           type: 'AlterForm',
-          subject: { entity: 'node', type: 'person' },
+          subject: { entity: 'node', types: ['person'] },
           form: { fields: [{ id: 'f1', variable: 'age' }] },
         },
       ],
@@ -699,12 +717,163 @@ describe('renaming codebook ids', () => {
     expect(
       Object.keys(recordAt(types, [testTypeId('person'), 'variables'])),
     ).toEqual([testVariableId('age')]);
-    expect(valueAt(protocol, ['stages', 0, 'subject', 'type'])).toBe(
+    expect(valueAt(protocol, ['stages', 0, 'subject', 'types', 0])).toBe(
       testTypeId('person'),
     );
     expect(
       valueAt(protocol, ['stages', 0, 'form', 'fields', 0, 'variable']),
     ).toBe(testVariableId('age'));
+  });
+
+  it('rewrites readable layout keys through layoutId', () => {
+    const protocol = {
+      codebook: {
+        node: { person: { name: 'Person', variables: { age: { name: 'A' } } } },
+        layouts: { sociogram: { name: 'sociogram' }, map: { name: 'map' } },
+      },
+      stages: [],
+    };
+    const calls: string[] = [];
+    renameCodebookIds(protocol, {
+      layoutId: (key) => {
+        calls.push(`layout ${key}`);
+        return testVariableId(`layout ${key}`);
+      },
+      variableId: (key) => {
+        calls.push(`variable ${key}`);
+        return testVariableId(key);
+      },
+    });
+
+    expect(calls).toEqual(['layout sociogram', 'layout map', 'variable age']);
+    expect(recordAt(protocol, ['codebook', 'layouts'])).toEqual({
+      [testVariableId('layout sociogram')]: { name: 'sociogram' },
+      [testVariableId('layout map')]: { name: 'map' },
+    });
+  });
+
+  it('withTestCodebookIds gives a readable layout key the id testVariableId gives it, and one id for a key a variable shares', () => {
+    const protocol = withTestCodebookIds({
+      codebook: {
+        node: { person: { name: 'Person', variables: { age: { name: 'A' } } } },
+        layouts: {
+          sociogram: { name: 'sociogram' },
+          age: { name: 'positions' },
+          [testVariableId('kept')]: { name: 'kept' },
+        },
+      },
+      stages: [],
+    });
+
+    expect(Object.keys(recordAt(protocol, ['codebook', 'layouts']))).toEqual([
+      testVariableId('sociogram'),
+      testVariableId('age'),
+      testVariableId('kept'),
+    ]);
+    expect(
+      Object.keys(
+        recordAt(protocol, [
+          'codebook',
+          'node',
+          testTypeId('person'),
+          'variables',
+        ]),
+      ),
+    ).toEqual([testVariableId('age')]);
+  });
+
+  it('assignCodebookIds gives a variable a new id when a layout holds its key', () => {
+    const shared = testVariableId('shared');
+    const protocol = {
+      codebook: {
+        node: {
+          [testTypeId('person')]: {
+            name: 'Person',
+            variables: { [shared]: { name: 'age' } },
+          },
+        },
+        layouts: { [shared]: { name: 'sociogram' }, map: { name: 'map' } },
+      },
+      stages: [],
+    };
+    assignCodebookIds(protocol);
+
+    const layoutIds = Object.keys(recordAt(protocol, ['codebook', 'layouts']));
+    const variableIds = Object.keys(
+      recordAt(protocol, [
+        'codebook',
+        'node',
+        testTypeId('person'),
+        'variables',
+      ]),
+    );
+    expect(layoutIds[0]).toBe(shared);
+    expect(layoutIds.every(isVariableId)).toBe(true);
+    expect(layoutIds[1]).not.toBe('map');
+    expect(variableIds).toEqual([
+      expect.toSatisfy((id: string) => isVariableId(id) && id !== shared),
+    ]);
+  });
+});
+
+describe('renaming layout ids', () => {
+  it('rewrites every layout reference', () => {
+    const protocol = withEveryReference();
+    const stages = arrayAt(protocol, ['stages']);
+    const sociogram = stageNamed(protocol, 'sociogram');
+    // A node rule names a layout by its id, as it named a layout variable.
+    sociogram.skipLogic = {
+      action: 'SHOW',
+      filter: {
+        join: 'AND',
+        rules: [
+          {
+            id: 'rule',
+            type: 'node',
+            options: {
+              type: 'person',
+              attribute: 'layoutPosition',
+              operator: 'EXISTS',
+            },
+          },
+        ],
+      },
+    };
+    const layoutHits = [
+      ...walkSchemaReferences(ProtocolStructureSchema, protocol),
+    ].filter(isLayoutHit);
+    expect(layoutHits.map(({ path }) => path.join('.')).toSorted()).toEqual(
+      [
+        `stages.${stages.indexOf(sociogram)}.layout`,
+        `stages.${stages.indexOf(stageNamed(protocol, 'composer'))}.layout`,
+        `stages.${stages.indexOf(stageNamed(protocol, 'narrative'))}.presets.0.layout`,
+      ].toSorted(),
+    );
+
+    const renamed = testVariableId('renamed layout');
+    renameCodebookIds(protocol, {
+      layoutId: (key) => (key === 'layoutPosition' ? renamed : key),
+    });
+
+    expect(Object.keys(recordAt(protocol, ['codebook', 'layouts']))).toEqual([
+      renamed,
+    ]);
+    for (const { path } of layoutHits) {
+      expect({ path, now: valueAt(protocol, path) }).toEqual({
+        path,
+        now: renamed,
+      });
+    }
+    expect(
+      valueAt(sociogram, [
+        'skipLogic',
+        'filter',
+        'rules',
+        0,
+        'options',
+        'attribute',
+      ]),
+    ).toBe(renamed);
   });
 });
 
@@ -730,7 +899,12 @@ describe('the schema 8 to 9 migration', () => {
     variables.push(
       ...Object.keys(recordAt(protocol, ['codebook', 'ego', 'variables'])),
     );
-    return { types, variables };
+    // A layout was a node variable in schema 8, and its id is a variable id.
+    if (isRecord(codebook.layouts)) {
+      variables.push(...Object.keys(codebook.layouts));
+    }
+    // Schema 9 keeps a layout apart from the variables it came between.
+    return { types, variables: variables.toSorted() };
   };
 
   it('gives every node type, edge type and variable a UUID key, and the result validates', () => {
@@ -817,7 +991,9 @@ describe('the schema 8 to 9 migration', () => {
 
     const migrated = migrate(asSchema8Protocol(protocol));
     const migratedRoster = stageOfType(migrated, 'NameGeneratorRoster');
-    const subjectType = String(valueAt(migratedRoster, ['subject', 'type']));
+    const subjectType = String(
+      valueAt(migratedRoster, ['subject', 'types', 0]),
+    );
 
     expect(subjectType).toBe(testTypeId('person'));
     expect(
@@ -870,10 +1046,10 @@ describe('the schema 8 to 9 migration', () => {
     expect(after.variables).toHaveLength(before.variables.length);
 
     expect(
-      valueAt(stageOfType(migrated, 'NameGenerator'), ['subject', 'type']),
+      valueAt(stageOfType(migrated, 'NameGenerator'), ['subject', 'types', 0]),
     ).toBe(testTypeId('person'));
     expect(
-      valueAt(stageOfType(migrated, 'FamilyPedigree'), ['subject', 'type']),
+      valueAt(stageOfType(migrated, 'FamilyPedigree'), ['subject', 'types', 0]),
     ).toEqual(
       expect.toSatisfy(
         (id: unknown) =>
@@ -983,10 +1159,11 @@ describe('the schema 8 to 9 migration', () => {
     const migrated = migrate(original);
     const personType = valueAt(stageOfType(migrated, 'NameGenerator'), [
       'subject',
-      'type',
+      'types',
+      0,
     ]);
     const migratedPedigree = stageOfType(migrated, 'FamilyPedigree');
-    const relativeType = valueAt(migratedPedigree, ['subject', 'type']);
+    const relativeType = valueAt(migratedPedigree, ['subject', 'types', 0]);
     const nicknameOf = (type: unknown) =>
       Object.entries(
         recordAt(migrated, ['codebook', 'node', String(type), 'variables']),

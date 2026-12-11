@@ -46,7 +46,10 @@ import {
   ASSETS_SECTION,
   STAGE_ORDER_SECTION,
 } from '@codaco/protocol-builder/host/protocolSections';
+import { createInMemoryHost } from '@codaco/protocol-builder/testing/host/createInMemoryHost';
+import { sectionsFromProtocol } from '@codaco/protocol-builder/testing/host/sectionsFromProtocol';
 import {
+  fixtureLayoutId,
   fixtureStageId,
   fixtureTypeId,
   fixtureVariableId,
@@ -62,8 +65,11 @@ import {
   EdgeColorSequence,
   type Experiments,
   type ExtractedAsset,
+  isVariableId,
+  validateProtocol,
 } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
+import { planEdgeTypeDirection } from '@codaco/studio-sync/edge-type-direction';
 import { parseSectionId, sectionId } from '@codaco/studio-sync/taxonomy';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
@@ -123,6 +129,8 @@ const nextRequestId = (): string => `write-${++writes}`;
 const INFORMATION = sectionId({ kind: 'stage', stageId: INFORMATION_STAGE_ID });
 const EGO_FORM = sectionId({ kind: 'stage', stageId: EGO_FORM_STAGE_ID });
 const PERSON_TYPE = fixtureTypeId('node', 'person');
+/** The layouts the fixture's own stages store positions in. */
+const FIXTURE_LAYOUTS = { [fixtureLayoutId('layout')]: { name: 'layout' } };
 const PERSON = sectionId({ kind: 'codebookNode', typeId: PERSON_TYPE });
 const NAME_VARIABLE = fixtureVariableId(
   { entity: 'node', typeName: 'person' },
@@ -389,7 +397,11 @@ describe("Architect's in-process protocol-builder host", () => {
             {
               ...prompts[0],
               sortOrder: [
-                { id: sortRule, property: '*', direction: 'sideways' },
+                {
+                  id: sortRule,
+                  property: '*',
+                  direction: 'sideways',
+                },
               ],
             },
             ...prompts.slice(1),
@@ -402,7 +414,7 @@ describe("Architect's in-process protocol-builder host", () => {
     expect(error).toMatchObject({
       issues: [
         expect.objectContaining({
-          path: ['prompts', 0, 'sortOrder', 0, 'direction'],
+          path: ['prompts', 0, 'sortOrder', 0],
           objectId: sortRule,
         }),
       ],
@@ -652,6 +664,300 @@ describe("Architect's in-process protocol-builder host", () => {
     // something a dialog can point at.
     expect(remaining.every((entry) => entry.path.length > 0)).toBe(true);
     expect(personVariables(store)[NAME_VARIABLE]).toBeDefined();
+  });
+
+  it('makes an edge type undirected with the focal roles it removes, as one undo step', async () => {
+    const { store, client } = openProtocol();
+    const knows = fixtureTypeId('edge', 'knows');
+    const oneToMany = (state: ReturnType<ArchitectStore['getState']>) =>
+      getProtocol(state)?.stages.find(
+        (stage) => stage.type === 'OneToManyDyadCensus',
+      );
+    await client.call('RefactorSetEdgeTypeDirection', {
+      protocolId: PROTOCOL_ID,
+      edgeTypeId: knows,
+      directed: true,
+    });
+    expect(getProtocol(store.getState())?.codebook.edge?.[knows]).toMatchObject(
+      { directed: true },
+    );
+    const census = oneToMany(store.getState());
+    if (census?.type !== 'OneToManyDyadCensus') {
+      throw new Error('the fixture has no One-to-Many census');
+    }
+    const held = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: sectionId({ kind: 'stage', stageId: census.id }),
+    });
+    const document = Redacted.value(held.document);
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: sectionId({ kind: 'stage', stageId: census.id }),
+      document: Redacted.make({
+        ...document,
+        prompts: census.prompts.map((prompt) => ({
+          ...prompt,
+          focalRole: 'target',
+        })),
+      }),
+      revision: held.revision,
+    });
+    await client.call('ReleaseLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: sectionId({ kind: 'stage', stageId: census.id }),
+    });
+    const withRole = oneToMany(store.getState());
+    expect(
+      withRole?.type === 'OneToManyDyadCensus' &&
+        withRole.prompts.every((prompt) => prompt.focalRole === 'target'),
+    ).toBe(true);
+
+    const result = await client.call('RefactorSetEdgeTypeDirection', {
+      protocolId: PROTOCOL_ID,
+      edgeTypeId: knows,
+      directed: false,
+    });
+
+    expect(result.changedSections).toEqual(
+      expect.arrayContaining([
+        sectionId({ kind: 'codebookEdge', typeId: knows }),
+        sectionId({ kind: 'stage', stageId: census.id }),
+      ]),
+    );
+    expect(
+      Object.hasOwn(
+        getProtocol(store.getState())?.codebook.edge?.[knows] ?? {},
+        'directed',
+      ),
+    ).toBe(false);
+    const after = oneToMany(store.getState());
+    if (after?.type !== 'OneToManyDyadCensus') {
+      throw new Error('the One-to-Many census is gone');
+    }
+    const onKnows = after.prompts.filter(
+      (prompt) => prompt.createEdge === knows,
+    );
+    const onOtherTypes = after.prompts.filter(
+      (prompt) => prompt.createEdge !== knows,
+    );
+    expect(onKnows.length > 0 && onOtherTypes.length > 0).toBe(true);
+    expect(onKnows.every((prompt) => prompt.focalRole === undefined)).toBe(
+      true,
+    );
+    // A prompt on another directed type keeps its focal role.
+    expect(onOtherTypes.every((prompt) => prompt.focalRole === 'target')).toBe(
+      true,
+    );
+
+    store.dispatch(timelineActions.undo());
+    expect(getProtocol(store.getState())?.codebook.edge?.[knows]).toMatchObject(
+      { directed: true },
+    );
+    const undone = oneToMany(store.getState());
+    expect(
+      undone?.type === 'OneToManyDyadCensus' &&
+        undone.prompts.every((prompt) => prompt.focalRole === 'target'),
+    ).toBe(true);
+  });
+
+  /** Sets the focal role `target` on every prompt of the One-to-Many census. */
+  async function setFocalRoles(store: ArchitectStore, client: TestClient) {
+    const census = getProtocol(store.getState())?.stages.find(
+      (stage) => stage.type === 'OneToManyDyadCensus',
+    );
+    if (census?.type !== 'OneToManyDyadCensus') {
+      throw new Error('the fixture has no One-to-Many census');
+    }
+    const section = sectionId({ kind: 'stage', stageId: census.id });
+    const held = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: section,
+    });
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: section,
+      document: Redacted.make({
+        ...Redacted.value(held.document),
+        prompts: census.prompts.map((prompt) => ({
+          ...prompt,
+          focalRole: 'target',
+        })),
+      }),
+      revision: held.revision,
+    });
+    await client.call('ReleaseLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: section,
+    });
+    return section;
+  }
+
+  it('writes the edge type the editor saved with its direction, merging same-pair rules, as one undo step', async () => {
+    const { store, client } = openProtocol();
+    const knows = fixtureTypeId('edge', 'knows');
+    const person = fixtureTypeId('node', 'person');
+    const relative = fixtureTypeId('node', 'family member');
+    const edgeType = () =>
+      getProtocol(store.getState())?.codebook.edge?.[knows];
+    const stored = edgeType();
+    if (stored === undefined) throw new Error('the fixture has no knows type');
+    const { variables: _variables, ...properties } = stored;
+    const rules = [
+      { sourceType: person, targetType: person },
+      { sourceType: person, targetType: relative },
+      { sourceType: relative, targetType: person },
+    ];
+    await client.call('RefactorSetEdgeTypeDirection', {
+      protocolId: PROTOCOL_ID,
+      edgeTypeId: knows,
+      directed: true,
+      properties: Redacted.make({ ...properties, endpointRules: rules }),
+    });
+
+    await client.call('RefactorSetEdgeTypeDirection', {
+      protocolId: PROTOCOL_ID,
+      edgeTypeId: knows,
+      directed: false,
+      properties: Redacted.make({
+        ...properties,
+        name: 'Acquainted',
+        endpointRules: rules,
+      }),
+    });
+
+    expect(edgeType()).toMatchObject({
+      name: 'Acquainted',
+      endpointRules: [
+        { sourceType: person, targetType: person },
+        { sourceType: person, targetType: relative },
+      ],
+    });
+    expect(Object.hasOwn(edgeType() ?? {}, 'directed')).toBe(false);
+    const result = await validateProtocol(getProtocol(store.getState()));
+    expect(
+      result.success
+        ? []
+        : result.error.issues.map(
+            ({ path, message }) => `${path.join('.')}: ${message}`,
+          ),
+    ).toEqual([]);
+
+    store.dispatch(timelineActions.undo());
+    expect(edgeType()).toMatchObject({ name: stored.name, directed: true });
+    expect(edgeType()?.endpointRules).toHaveLength(3);
+  });
+
+  it('refuses making an edge type undirected while an editor holds a stage it rewrites', async () => {
+    const { store, client } = openProtocol();
+    const knows = fixtureTypeId('edge', 'knows');
+    await client.call('RefactorSetEdgeTypeDirection', {
+      protocolId: PROTOCOL_ID,
+      edgeTypeId: knows,
+      directed: true,
+    });
+    const census = await setFocalRoles(store, client);
+    await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: census,
+    });
+
+    const { error } = await safe(
+      client.call('RefactorSetEdgeTypeDirection', {
+        protocolId: PROTOCOL_ID,
+        edgeTypeId: knows,
+        directed: false,
+      }),
+    );
+
+    expect(error).toBeInstanceOf(SectionsLocked);
+    expect(error).toMatchObject({ blocked: [{ sectionId: census }] });
+    expect(getProtocol(store.getState())?.codebook.edge?.[knows]).toMatchObject(
+      { directed: true },
+    );
+  });
+
+  it('refuses making the edge type of a Family Pedigree directed', async () => {
+    const { store, client } = openProtocol();
+    const family = fixtureTypeId('edge', 'family_edge');
+
+    const { error } = await safe(
+      client.call('RefactorSetEdgeTypeDirection', {
+        protocolId: PROTOCOL_ID,
+        edgeTypeId: family,
+        directed: true,
+      }),
+    );
+
+    expect(error).toBeInstanceOf(ReferencesRemain);
+    if (!(error instanceof ReferencesRemain)) return;
+    const pedigree = getProtocol(store.getState())?.stages.find(
+      (stage) => stage.type === 'FamilyPedigree',
+    );
+    expect(error.remaining).toEqual([
+      {
+        sectionId: sectionId({ kind: 'stage', stageId: pedigree?.id ?? '' }),
+        path: ['edgeConfiguration', 'type'],
+      },
+    ]);
+    expect(
+      Object.hasOwn(
+        getProtocol(store.getState())?.codebook.edge?.[family] ?? {},
+        'directed',
+      ),
+    ).toBe(false);
+  });
+
+  it('answers a direction change refused for a pedigree and for its shape as the other hosts do', async () => {
+    const { store, client } = openProtocol();
+    const family = fixtureTypeId('edge', 'family_edge');
+    const request = {
+      edgeTypeId: family,
+      directed: true,
+      properties: { name: 42 },
+    };
+    const pedigree = getProtocol(store.getState())?.stages.find(
+      (stage) => stage.type === 'FamilyPedigree',
+    );
+    const expected = {
+      _tag: 'ReferencesRemain',
+      remaining: [
+        {
+          sectionId: sectionId({ kind: 'stage', stageId: pedigree?.id ?? '' }),
+          path: ['edgeConfiguration', 'type'],
+        },
+      ],
+    };
+
+    const architect = await safe(
+      client.call('RefactorSetEdgeTypeDirection', {
+        protocolId: PROTOCOL_ID,
+        ...request,
+        properties: Redacted.make(request.properties),
+      }),
+    );
+    const inMemory = createInMemoryHost({
+      sections: sectionsFromProtocol(allInterfaces),
+    });
+    const inMemoryAnswer = await safe(
+      inMemory.adapter.rpcCall('RefactorSetEdgeTypeDirection', {
+        protocolId: inMemory.protocolId,
+        ...request,
+        properties: Redacted.make(request.properties),
+      }),
+    );
+    const plan = planEdgeTypeDirection(
+      sectionsFromProtocol(allInterfaces),
+      request,
+    );
+
+    expect(architect.error).toMatchObject(expected);
+    expect(inMemoryAnswer.error).toMatchObject(expected);
+    expect(plan).toEqual({
+      status: 'referenced',
+      remaining: expected.remaining,
+    });
   });
 
   it('holds the lock table on the handlers rather than on a client', async () => {
@@ -1886,6 +2192,321 @@ describe("Architect's in-process protocol-builder host", () => {
     });
   });
 
+  it('creates a layout under an id of its own, and renames it under its lock', async () => {
+    const { store, client } = openProtocol();
+    const layouts = () => getProtocol(store.getState())?.codebook.layouts;
+
+    const created = await client.call('Create', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      kind: 'codebookLayout',
+      document: Redacted.make({ name: 'seating' }),
+    });
+    const ref = parseSectionId(created.sectionId);
+    if (ref.kind !== 'codebookLayout') throw new Error('Not a layout section');
+    expect(isVariableId(ref.layoutId)).toBe(true);
+    expect(layouts()).toEqual({
+      ...FIXTURE_LAYOUTS,
+      [ref.layoutId]: { name: 'seating' },
+    });
+
+    const other = await client.call('Create', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      kind: 'codebookLayout',
+      document: Redacted.make({ name: 'stage' }),
+    });
+    const otherRef = parseSectionId(other.sectionId);
+    if (otherRef.kind !== 'codebookLayout') {
+      throw new Error('Not a layout section');
+    }
+    expect(otherRef.layoutId).not.toBe(ref.layoutId);
+    expect(layouts()).toEqual({
+      ...FIXTURE_LAYOUTS,
+      [ref.layoutId]: { name: 'seating' },
+      [otherRef.layoutId]: { name: 'stage' },
+    });
+
+    const held = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: created.sectionId,
+    });
+    expect(Redacted.value(held.document)).toEqual({ name: 'seating' });
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: created.sectionId,
+      document: Redacted.make({ name: 'tables' }),
+      revision: held.revision,
+    });
+    expect(layouts()).toEqual({
+      ...FIXTURE_LAYOUTS,
+      [ref.layoutId]: { name: 'tables' },
+      [otherRef.layoutId]: { name: 'stage' },
+    });
+  });
+
+  it('deletes a layout as one undo step', async () => {
+    const { store, client } = openProtocol();
+    const created = await client.call('Create', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      kind: 'codebookLayout',
+      document: Redacted.make({ name: 'seating' }),
+    });
+    const depth = undoDepth(store);
+
+    const deleted = await client.call('Delete', {
+      protocolId: PROTOCOL_ID,
+      sectionId: created.sectionId,
+    });
+
+    expect(deleted.changedSections).toEqual([created.sectionId]);
+    expect(getProtocol(store.getState())?.codebook.layouts).toEqual(
+      FIXTURE_LAYOUTS,
+    );
+    const { error } = await safe(
+      client.call('GetSection', {
+        protocolId: PROTOCOL_ID,
+        sectionId: created.sectionId,
+      }),
+    );
+    expect(error).toBeInstanceOf(SectionNotFound);
+    expect(undoDepth(store)).toBe(depth + 1);
+    store.dispatch(timelineActions.undo());
+    expect(
+      Object.values(getProtocol(store.getState())?.codebook.layouts ?? {}),
+    ).toEqual([{ name: 'layout' }, { name: 'seating' }]);
+  });
+
+  it('refuses deleting a layout a stage names', async () => {
+    const { store, client } = openProtocol();
+    const layoutId = fixtureLayoutId('layout');
+    const layout = sectionId({ kind: 'codebookLayout', layoutId });
+
+    const { error } = await safe(
+      client.call('Delete', { protocolId: PROTOCOL_ID, sectionId: layout }),
+    );
+
+    expect(error).toBeInstanceOf(ReferencesRemain);
+    if (!(error instanceof ReferencesRemain)) return;
+    expect(error.remaining).toEqual(
+      expect.arrayContaining([
+        {
+          sectionId: sectionId({
+            kind: 'stage',
+            stageId: fixtureStageId('sociogram-1'),
+          }),
+          path: ['layout'],
+        },
+      ]),
+    );
+    expect(getProtocol(store.getState())?.codebook.layouts).toHaveProperty(
+      layoutId,
+    );
+  });
+
+  it('refuses deleting a layout a filter rule names', async () => {
+    const { store, client } = openProtocol();
+    const created = await client.call('Create', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      kind: 'codebookLayout',
+      document: Redacted.make({ name: 'seating' }),
+    });
+    const ref = parseSectionId(created.sectionId);
+    if (ref.kind !== 'codebookLayout') throw new Error('Not a layout section');
+    const held = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: Redacted.make({
+        ...Redacted.value(held.document),
+        skipLogic: {
+          action: 'SKIP',
+          filter: {
+            join: 'OR',
+            rules: [
+              {
+                id: testVariableId('placed rule'),
+                type: 'node',
+                options: {
+                  type: PERSON_TYPE,
+                  attribute: ref.layoutId,
+                  operator: 'EXISTS',
+                },
+              },
+            ],
+          },
+        },
+      }),
+      revision: held.revision,
+    });
+    await client.call('ReleaseLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+
+    const { error } = await safe(
+      client.call('Delete', {
+        protocolId: PROTOCOL_ID,
+        sectionId: created.sectionId,
+      }),
+    );
+
+    // Architect's delete writes the codebook alone, so the rule is named for
+    // the researcher to remove rather than swept away as other hosts do.
+    expect(error).toBeInstanceOf(ReferencesRemain);
+    if (!(error instanceof ReferencesRemain)) return;
+    expect(error.remaining).toEqual([
+      {
+        sectionId: INFORMATION,
+        path: ['skipLogic', 'filter', 'rules', 0, 'options', 'attribute'],
+      },
+    ]);
+    expect(getProtocol(store.getState())?.codebook.layouts).toHaveProperty(
+      ref.layoutId,
+    );
+  });
+
+  it('deletes one layout of two, keeping the other', async () => {
+    const { store, client } = openProtocol();
+    const layouts = () => getProtocol(store.getState())?.codebook.layouts;
+    const create = (name: string) =>
+      client.call('Create', {
+        protocolId: PROTOCOL_ID,
+        requestId: nextRequestId(),
+        kind: 'codebookLayout',
+        document: Redacted.make({ name }),
+      });
+    const layoutIdOf = (id: string) => {
+      const ref = parseSectionId(id);
+      if (ref.kind !== 'codebookLayout')
+        throw new Error('Not a layout section');
+      return ref.layoutId;
+    };
+    const deleting = await create('seating');
+    const kept = await create('stage');
+    const both = {
+      ...FIXTURE_LAYOUTS,
+      [layoutIdOf(deleting.sectionId)]: { name: 'seating' },
+      [layoutIdOf(kept.sectionId)]: { name: 'stage' },
+    };
+    expect(layouts()).toEqual(both);
+
+    const deleted = await client.call('Delete', {
+      protocolId: PROTOCOL_ID,
+      sectionId: deleting.sectionId,
+    });
+
+    expect(deleted.changedSections).toEqual([deleting.sectionId]);
+    expect(layouts()).toEqual({
+      ...FIXTURE_LAYOUTS,
+      [layoutIdOf(kept.sectionId)]: { name: 'stage' },
+    });
+    const survivor = await client.call('GetSection', {
+      protocolId: PROTOCOL_ID,
+      sectionId: kept.sectionId,
+    });
+    expect(Redacted.value(survivor.document)).toEqual({ name: 'stage' });
+
+    store.dispatch(timelineActions.undo());
+    expect(layouts()).toEqual(both);
+  });
+
+  it('deletes a layout while an editor holds the stage order, which the delete does not write', async () => {
+    const { store, client } = openProtocol();
+    const created = await client.call('Create', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      kind: 'codebookLayout',
+      document: Redacted.make({ name: 'seating' }),
+    });
+    await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: STAGE_ORDER_SECTION,
+    });
+
+    const deleted = await client.call('Delete', {
+      protocolId: PROTOCOL_ID,
+      sectionId: created.sectionId,
+    });
+
+    expect(deleted.changedSections).toEqual([created.sectionId]);
+    expect(getProtocol(store.getState())?.codebook.layouts).toEqual(
+      FIXTURE_LAYOUTS,
+    );
+  });
+
+  it('refuses to delete a layout an editor holds', async () => {
+    const { store, client } = openProtocol();
+    const created = await client.call('Create', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      kind: 'codebookLayout',
+      document: Redacted.make({ name: 'seating' }),
+    });
+    await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: created.sectionId,
+    });
+
+    const { error, isSuccess } = await safe(
+      client.call('Delete', {
+        protocolId: PROTOCOL_ID,
+        sectionId: created.sectionId,
+      }),
+    );
+
+    expect(isSuccess).toBe(false);
+    expect(error).toBeInstanceOf(SectionsLocked);
+    expect(error).toMatchObject({
+      blocked: [{ sectionId: created.sectionId }],
+    });
+    expect(
+      Object.values(getProtocol(store.getState())?.codebook.layouts ?? {}),
+    ).toEqual([{ name: 'layout' }, { name: 'seating' }]);
+  });
+
+  it('refuses to delete a layout the protocol does not have', async () => {
+    const { client } = openProtocol();
+
+    const { error } = await safe(
+      client.call('Delete', {
+        protocolId: PROTOCOL_ID,
+        sectionId: sectionId({
+          kind: 'codebookLayout',
+          layoutId: testVariableId('missing layout'),
+        }),
+      }),
+    );
+
+    expect(error).toBeInstanceOf(SectionNotFound);
+  });
+
+  it('refuses to create a layout whose document is not shaped like one', async () => {
+    const { store, client } = openProtocol();
+
+    const { error, isSuccess } = await safe(
+      client.call('Create', {
+        protocolId: PROTOCOL_ID,
+        requestId: nextRequestId(),
+        kind: 'codebookLayout',
+        document: Redacted.make({ name: 'seating', type: 'layout' }),
+      }),
+    );
+
+    expect(isSuccess).toBe(false);
+    expect(error).toBeInstanceOf(InvalidShape);
+    expect(getProtocol(store.getState())?.codebook.layouts).toEqual(
+      FIXTURE_LAYOUTS,
+    );
+  });
+
   it('refuses to create an ego codebook the protocol already has', async () => {
     const { store, client } = openProtocol();
     const before = getProtocol(store.getState())?.codebook.ego;
@@ -2705,6 +3326,123 @@ describe('codebook sections saved with a stage', () => {
     });
     expect(created.revision.sequence).toBeGreaterThan(0n);
   });
+
+  it('writes a layout the stage’s editor created, undone with the stage', async () => {
+    const { store, client } = openProtocol();
+    const layoutId = testVariableId('seating layout');
+    const held = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: held.document,
+      revision: held.revision,
+      codebook: [
+        {
+          sectionId: sectionId({ kind: 'codebookLayout', layoutId }),
+          document: Redacted.make({ name: 'seating' }),
+        },
+      ],
+    });
+
+    expect(getProtocol(store.getState())?.codebook.layouts).toEqual({
+      ...FIXTURE_LAYOUTS,
+      [layoutId]: { name: 'seating' },
+    });
+    expect(undoDepth(store)).toBe(1);
+    store.dispatch(timelineActions.undo());
+    expect(getProtocol(store.getState())?.codebook.layouts).toEqual(
+      FIXTURE_LAYOUTS,
+    );
+  });
+
+  it('writes a layout the stage’s editor created beside the layouts the protocol has', async () => {
+    const { store, client } = openProtocol();
+    const layouts = () => getProtocol(store.getState())?.codebook.layouts;
+    const existing = await client.call('Create', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      kind: 'codebookLayout',
+      document: Redacted.make({ name: 'stage' }),
+    });
+    const existingRef = parseSectionId(existing.sectionId);
+    if (existingRef.kind !== 'codebookLayout') {
+      throw new Error('Not a layout section');
+    }
+    const layoutId = testVariableId('seating layout');
+    const held = await client.call('AcquireLock', {
+      protocolId: PROTOCOL_ID,
+      sectionId: INFORMATION,
+    });
+
+    await client.call('Submit', {
+      protocolId: PROTOCOL_ID,
+      requestId: nextRequestId(),
+      sectionId: INFORMATION,
+      document: held.document,
+      revision: held.revision,
+      codebook: [
+        {
+          sectionId: sectionId({ kind: 'codebookLayout', layoutId }),
+          document: Redacted.make({ name: 'seating' }),
+        },
+      ],
+    });
+
+    expect(layouts()).toEqual({
+      ...FIXTURE_LAYOUTS,
+      [existingRef.layoutId]: { name: 'stage' },
+      [layoutId]: { name: 'seating' },
+    });
+    store.dispatch(timelineActions.undo());
+    expect(layouts()).toEqual({
+      ...FIXTURE_LAYOUTS,
+      [existingRef.layoutId]: { name: 'stage' },
+    });
+  });
+
+  it.each([
+    [
+      'a layout',
+      sectionId({ kind: 'codebookLayout', layoutId: 'seating' }),
+      { name: 'seating' },
+    ],
+    [
+      'a node type',
+      sectionId({ kind: 'codebookNode', typeId: 'invented' }),
+      INVENTED,
+    ],
+  ])(
+    'refuses %s the stage’s editor created under an id that is not a UUID, and writes nothing',
+    async (_, staged, document) => {
+      const { store, client } = openProtocol();
+      const before = getProtocol(store.getState())?.codebook;
+      const held = await client.call('AcquireLock', {
+        protocolId: PROTOCOL_ID,
+        sectionId: INFORMATION,
+      });
+
+      const { error } = await safe(
+        client.call('Submit', {
+          protocolId: PROTOCOL_ID,
+          requestId: nextRequestId(),
+          sectionId: INFORMATION,
+          document: held.document,
+          revision: held.revision,
+          codebook: [{ sectionId: staged, document: Redacted.make(document) }],
+        }),
+      );
+
+      expect(error).toBeInstanceOf(InvalidShape);
+      expect(error instanceof InvalidShape && error.sectionId).toBe(staged);
+      expect(getProtocol(store.getState())?.codebook).toEqual(before);
+      expect(undoDepth(store)).toBe(0);
+    },
+  );
 
   it('writes a created stage with its codebook', async () => {
     const { store, client } = openProtocol();

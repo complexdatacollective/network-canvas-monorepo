@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, screen, userEvent, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { buttonVariants } from '@codaco/fresco-ui/Button';
 import Field from '@codaco/fresco-ui/form/Field/Field';
@@ -7,16 +7,21 @@ import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPa
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { REQUIRED } from '../form/requiredField.ts';
+import { useEdgeTypeConnectionsReason } from '../sections/useEdgeTypeConnectionsReason.ts';
+import { useStageNodeTypes } from '../sections/useStageSubject.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import { fixtureStageId, fixtureTypeId } from '../testing/protocolFixture.ts';
 import { testTypeId } from '../testing/testId.ts';
 import EntityTypePickerField, {
   EntitySubjectPickerField,
+  NodeTypeListPickerField,
 } from './EntityTypePickerField.tsx';
 
 const ORGANISATION = testTypeId('organisation');
 const PERSON = fixtureTypeId('node', 'person');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
+const KNOWS = fixtureTypeId('edge', 'knows');
+const REPORTS_TO = testTypeId('reports-to');
 
 const meta = {
   title: 'Protocol Builder/Fields/Entity type picker',
@@ -355,5 +360,329 @@ export const OnAProtocolWithNoTypes: Story = {
     await expect(
       canvas.getByRole('button', { name: 'Create new node type' }),
     ).toBeInTheDocument();
+  },
+};
+
+/**
+ * A stage that may show several node types, such as a Sociogram: a tick box
+ * for each type. Adding a type asks nothing, because nothing the stage says
+ * about its other types is lost.
+ */
+export const SeveralTypes: Story = {
+  args: {
+    stageId: fixtureStageId('sociogram-1'),
+    children: (
+      <Field<typeof EntitySubjectPickerField>
+        name="subject"
+        component={EntitySubjectPickerField}
+        entityType="node"
+        multiple
+        label="Node types"
+        hint="Select each type of node that this stage shows."
+        required={REQUIRED}
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    const person = await canvas.findByRole('checkbox', { name: 'person' });
+    const family = canvas.getByRole('checkbox', { name: 'family member' });
+    await expect(person).toBeChecked();
+    await expect(family).not.toBeChecked();
+
+    await userEvent.click(family);
+    await waitFor(async () => {
+      await expect(family).toBeChecked();
+    });
+    await expect(person).toBeChecked();
+    await expect(screen.queryByRole('dialog')).toBeNull();
+  },
+};
+
+/**
+ * A caller that offers only some of the codebook's types, and hides the rest.
+ * The type the field holds stays on offer even when it no longer fits.
+ */
+export const OfferingSomeTypes: Story = {
+  args: {
+    stageId: fixtureStageId('dyad-census-1'),
+    children: (
+      <Field<typeof EntityTypePickerField>
+        name="createEdge"
+        component={EntityTypePickerField}
+        entityType="edge"
+        offerType={(typeId) => typeId !== fixtureTypeId('edge', 'knows')}
+        label="Type of connection"
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await expect(
+      await canvas.findByRole('radio', { name: 'family_edge' }),
+    ).toBeInTheDocument();
+    await expect(canvas.queryByRole('radio', { name: 'knows' })).toBeNull();
+  },
+};
+
+/**
+ * Several node types picked from among a stage's own, for a setting that names
+ * some of them, such as the focal node types of a One-to-Many Dyad Census
+ * prompt. Only the types on offer are shown, and no type can be made or
+ * edited here.
+ */
+export const SomeOfTheStageTypes: Story = {
+  args: {
+    stageId: fixtureStageId('one-to-many-dyad-census-1'),
+    children: (
+      <Field<typeof NodeTypeListPickerField>
+        name="focalTypes"
+        component={NodeTypeListPickerField}
+        offerType={(typeId) => typeId === PERSON || typeId === FAMILY_MEMBER}
+        initialValue={[PERSON]}
+        label="Focal node types"
+        hint="Nodes of these types take turns as the focal node, which is the node that the participant is asked about."
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    const person = await canvas.findByRole('checkbox', { name: 'person' });
+    const family = canvas.getByRole('checkbox', { name: 'family member' });
+    await expect(person).toBeChecked();
+    await expect(family).not.toBeChecked();
+    await expect(
+      canvas.queryByRole('button', { name: 'Create new node type' }),
+    ).toBeNull();
+    await expect(canvas.queryByRole('button', { name: /edit/i })).toBeNull();
+
+    await userEvent.click(family);
+    await expect(family).toBeChecked();
+    await expect(canvas.queryByRole('button', { name: /edit/i })).toBeNull();
+  },
+};
+
+/**
+ * Each edge type's pill shows whether its edges have a direction, with a line
+ * or an arrow between two endpoints, and whether its allowed connections limit
+ * the node types that it connects, with a funnel after its name. The pill's
+ * name is the type's own; screen readers read the same facts as its
+ * description. `knows` is the type that the field holds.
+ *
+ * The fixture has no directed type without allowed connections, so one is
+ * added here.
+ */
+export const EdgeTypePills: Story = {
+  args: {
+    stageId: fixtureStageId('sociogram-1'),
+    sectionTitle: 'Connections',
+    children: (
+      <Field<typeof EntityTypePickerField>
+        name="createEdge"
+        component={EntityTypePickerField}
+        entityType="edge"
+        initialValue={KNOWS}
+        label="Edge type to create"
+      />
+    ),
+    seedEdit: (host) => {
+      host.store.applyAsCollaborator(
+        sectionId({ kind: 'codebookEdge', typeId: REPORTS_TO }),
+        { name: 'reports_to', color: 'edge-color-seq-5', directed: true },
+      );
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await expect(
+      await canvas.findByRole('radio', { name: 'reports_to' }),
+    ).toHaveAccessibleDescription('Directed. Connects any two node types.');
+    await expect(
+      canvas.getByRole('radio', { name: 'asks_for_advice' }),
+    ).toHaveAccessibleDescription(
+      'Directed. Allowed connections: person to person, person to family member.',
+    );
+    await expect(
+      canvas.getByRole('radio', { name: 'lives_with' }),
+    ).toHaveAccessibleDescription(
+      'Undirected. Allowed connections: between family member and family member.',
+    );
+    const knows = canvas.getByRole('radio', { name: 'knows' });
+    await expect(knows).toHaveAccessibleDescription(
+      'Undirected. Connects any two node types.',
+    );
+    await expect(knows).toBeChecked();
+  },
+};
+
+/** A Sociogram prompt's edge type picker, which knows the stage's node types. */
+function StageEdgeTypePicker({
+  allowCodebookEditing,
+}: Readonly<{ allowCodebookEditing?: boolean }>) {
+  const unavailableReason = useEdgeTypeConnectionsReason(useStageNodeTypes());
+  return (
+    <Field<typeof EntityTypePickerField>
+      name="createEdge"
+      component={EntityTypePickerField}
+      entityType="edge"
+      initialValue={KNOWS}
+      unavailableReason={unavailableReason}
+      label="Edge type to create"
+      {...(allowCodebookEditing === undefined ? {} : { allowCodebookEditing })}
+    />
+  );
+}
+
+const LIVES_WITH_REASON =
+  'Its allowed connections do not include an edge between two nodes of type person.';
+const UNAVAILABLE_TITLE = 'This edge type cannot be chosen here';
+
+/**
+ * An edge type that cannot be chosen is drawn faded among the others, with the
+ * reason in a popup. The stage shows people, and `lives_with` connects only
+ * family members.
+ *
+ * It stays focusable, so the keyboard reaches it: the arrow keys move onto it
+ * without choosing it, and its popup opens. Screen readers read it as
+ * unavailable, with the reason in its description and how to reach the popup.
+ *
+ * Tab moves from the type into the popup, to the button that opens the type's
+ * editor; Shift+Tab goes back to the type, and Escape closes the popup. Adding
+ * an allowed connection between two people there makes the type one that can
+ * be chosen.
+ */
+export const AnEdgeTypeThatCannotBeChosen: Story = {
+  args: {
+    stageId: fixtureStageId('sociogram-1'),
+    sectionTitle: 'Connections',
+    children: <StageEdgeTypePicker />,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    const livesWith = await canvas.findByRole('radio', { name: 'lives_with' });
+    await expect(livesWith).toHaveAttribute('aria-disabled', 'true');
+    await expect(livesWith).toBeEnabled();
+    await expect(livesWith).toHaveAccessibleDescription(
+      `Undirected. Allowed connections: between family member and family member. ${LIVES_WITH_REASON} Press Tab to edit this edge type.`,
+    );
+
+    // The first arrow chooses the next type, as arrows in any radio group do;
+    // the second lands on the one that cannot be chosen and chooses nothing.
+    const knows = canvas.getByRole('radio', { name: 'knows' });
+    await expect(knows).toBeChecked();
+    knows.focus();
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+    await expect(livesWith).toHaveFocus();
+    await expect(livesWith).not.toBeChecked();
+    await expect(
+      canvas.getByRole('radio', { name: 'asks_for_advice' }),
+    ).toBeChecked();
+
+    const popup = await screen.findByRole('dialog', {
+      name: UNAVAILABLE_TITLE,
+    });
+    await waitFor(() => expect(popup).toBeVisible());
+    await expect(popup).toHaveTextContent(LIVES_WITH_REASON);
+
+    // Tab takes focus into the popup, and Shift+Tab brings it back.
+    await userEvent.keyboard('{Tab}');
+    const edit = within(popup).getByRole('button', {
+      name: 'Edit edge type',
+    });
+    await expect(edit).toHaveFocus();
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    await expect(livesWith).toHaveFocus();
+    await expect(popup).toBeVisible();
+
+    // Escape closes it and leaves focus on the type.
+    await userEvent.keyboard('{Tab}');
+    await expect(edit).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: UNAVAILABLE_TITLE }),
+      ).toBeNull(),
+    );
+    await expect(livesWith).toHaveFocus();
+
+    // A click chooses nothing.
+    await userEvent.click(livesWith);
+    await expect(livesWith).not.toBeChecked();
+
+    // Tab opens it again, and the button opens the edge type's editor.
+    livesWith.focus();
+    await userEvent.keyboard('{Tab}');
+    const reopened = await screen.findByRole('dialog', {
+      name: UNAVAILABLE_TITLE,
+    });
+    const editAgain = within(reopened).getByRole('button', {
+      name: 'Edit edge type',
+    });
+    await waitFor(() => expect(editAgain).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+
+    const editor = within(
+      await screen.findByRole('dialog', { name: 'Edit this edge type' }),
+    );
+    await expect(
+      editor.getByRole('textbox', { name: /Edge type name/u }),
+    ).toHaveValue('lives_with');
+    await userEvent.click(
+      editor.getByRole('button', { name: 'Add connection' }),
+    );
+    const between = editor.getAllByRole('combobox', { name: 'Between' }).at(-1);
+    const and = editor.getAllByRole('combobox', { name: 'and' }).at(-1);
+    if (between === undefined || and === undefined) {
+      throw new Error('The new connection has no node type controls.');
+    }
+    await userEvent.selectOptions(between, 'person');
+    await userEvent.selectOptions(and, 'person');
+    await userEvent.click(editor.getByRole('button', { name: 'Save entity' }));
+
+    // The type can be chosen as soon as the change is saved.
+    await waitFor(() => expect(livesWith).not.toHaveAttribute('aria-disabled'));
+    await waitFor(() => expect(livesWith).toHaveFocus());
+    await expect(livesWith).toHaveAccessibleDescription(
+      'Undirected. Allowed connections: between family member and family member, between person and person.',
+    );
+    await userEvent.click(livesWith);
+    await expect(livesWith).toBeChecked();
+  },
+};
+
+/**
+ * Where the codebook cannot be edited, the popup gives the reason alone, and
+ * Tab moves on past the type as it does from any other.
+ */
+export const AnEdgeTypeThatCannotBeChosenOrEdited: Story = {
+  args: {
+    stageId: fixtureStageId('sociogram-1'),
+    sectionTitle: 'Connections',
+    children: <StageEdgeTypePicker allowCodebookEditing={false} />,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    const livesWith = await canvas.findByRole('radio', { name: 'lives_with' });
+    await expect(livesWith).toHaveAccessibleDescription(
+      `Undirected. Allowed connections: between family member and family member. ${LIVES_WITH_REASON}`,
+    );
+    livesWith.focus();
+    const popup = await screen.findByRole('dialog', {
+      name: UNAVAILABLE_TITLE,
+    });
+    await expect(popup).toHaveTextContent(LIVES_WITH_REASON);
+    await expect(within(popup).queryByRole('button')).toBeNull();
   },
 };

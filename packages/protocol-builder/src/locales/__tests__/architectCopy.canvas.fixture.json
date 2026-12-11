@@ -247,16 +247,6 @@
     "es": "Configuración de vínculos",
     "from": "74a07e626 architect.sections.edgeConfiguration.edgeConfiguration.edgeConfiguration"
   },
-  "protocolBuilder.networkCanvas.composerLayoutLabel": {
-    "en": "Create or select an attribute to store node coordinates",
-    "es": "Crear o seleccionar un atributo para guardar las coordenadas de los nodos",
-    "from": "74a07e626 architect.sections.nodeConfiguration.nodeConfiguration.createOrSelectAnAttributeTo"
-  },
-  "protocolBuilder.networkCanvas.composerNodeDescription": {
-    "en": "Configure attribute mappings, layout behavior, group hulls, and editable node attributes.",
-    "es": "Configura las asignaciones de atributos, el comportamiento de la disposición, las envolventes de grupos y los atributos editables de nodos.",
-    "from": "74a07e626 architect.sections.nodeConfiguration.nodeConfiguration.configureAttributeMappingsLayoutBehaviourGroup (Americanised: the package writes American defaults and carries the British spelling in en-GB)"
-  },
   "protocolBuilder.networkCanvas.composerNodeTitle": {
     "en": "Node configuration",
     "es": "Configuración de nodos",
@@ -324,12 +314,6 @@
     "es": "Crear o seleccionar un atributo categórico para agrupar",
     "from": "74a07e626 architect.sections.nodeConfiguration.nodeConfiguration.createOrSelectACategoricalAttribute"
   },
-  "protocolBuilder.networkCanvas.layoutModeAutomaticDescription": {
-    "en": "Positions nodes when the stage first opens by simulating physical forces such as attraction and repulsion. The participant can pause and resume the simulation, and reposition nodes by hand while it is paused.",
-    "es": "Coloca los nodos al abrir la etapa mediante una simulación de fuerzas físicas, como atracción y repulsión. La persona participante puede pausar y reanudar la simulación, y mover los nodos manualmente mientras está en pausa.",
-    "from": "74a07e626 architect.sections.automaticLayout.config.positionsNodesWhenTheStageFirst",
-    "esFrom": "glossary alignment, PR #2587 (shared Spanish glossary, PR #2576)"
-  },
   "protocolBuilder.networkCanvas.layoutModeAutomaticLabel": {
     "en": "Automatic mode",
     "es": "Modo automático",
@@ -360,22 +344,6 @@
     "en": "Create new node attribute",
     "es": "Crear nuevo atributo de nodo",
     "from": "74a07e626 architect.additional.sections.nodeConfiguration.nodeConfiguration.createNewNodeAttribute"
-  },
-  "protocolBuilder.networkCanvas.nodeFormDescription": {
-    "en": "The attributes shown in the side panel when a node is selected, so they can be edited during the interview. Each attribute is paired with the input control used to collect it.",
-    "es": "Los atributos que se muestran en el panel lateral al seleccionar un nodo para que puedan editarse durante la entrevista. Cada atributo se asocia al control de entrada utilizado para recogerlo.",
-    "from": "74a07e626 architect.sections.nodeConfiguration.nodeConfiguration.theAttributesShownInTheSide"
-  },
-  "protocolBuilder.networkCanvas.nodeFormTitle": {
-    "en": "Editable attributes",
-    "es": "Atributos editables",
-    "from": "74a07e626 architect.sections.nodeConfiguration.nodeConfiguration.editableAttributes"
-  },
-  "protocolBuilder.networkCanvas.nodePositionsSectionDescription": {
-    "en": "Stores each node's position on the canvas. Reusing the same attribute across stages preserves positions as the participant moves between tasks.",
-    "es": "Guarda la posición de cada nodo en el lienzo. Reutilizar el mismo atributo en varias etapas conserva las posiciones cuando la persona participante pasa de una tarea a otra.",
-    "from": "74a07e626 architect.sections.nodeConfiguration.nodeConfiguration.storesEachNodeSPositionOnThe",
-    "esFrom": "glossary alignment, PR #2587 (shared Spanish glossary, PR #2576)"
   },
   "protocolBuilder.networkCanvas.nodePositionsSectionTitle": {
     "en": "Node positions",
@@ -417,16 +385,6 @@
     "es": "Agrupación de nodos",
     "from": "74a07e626 architect.sections.narrativePresets.presetFields.nodeGrouping"
   },
-  "protocolBuilder.networkCanvas.presetHighlightDescription": {
-    "en": "Highlight nodes whose selected boolean attributes are true.",
-    "es": "Resalta los nodos cuyos atributos booleanos seleccionados sean verdaderos.",
-    "from": "74a07e626 architect.sections.narrativePresets.presetFields.highlightNodesWhoseSelectedBooleanAttributes; es revised in the 2026-09-17 Spanish translation pass"
-  },
-  "protocolBuilder.networkCanvas.presetHighlightLabel": {
-    "en": "Highlight attributes",
-    "es": "Atributos para resaltar",
-    "from": "74a07e626 architect.sections.narrativePresets.presetFields.highlightAttributes"
-  },
   "protocolBuilder.networkCanvas.presetHighlightTitle": {
     "en": "Node highlighting",
     "es": "Resaltado de nodos",
@@ -436,16 +394,6 @@
     "en": "Preset identity",
     "es": "Identidad de la vista predefinida",
     "from": "74a07e626 architect.sections.narrativePresets.presetFields.presetIdentity"
-  },
-  "protocolBuilder.networkCanvas.presetLayoutHint": {
-    "en": "Select an attribute to use to position the nodes for this preset.",
-    "es": "Selecciona un atributo para colocar los nodos en esta vista predefinida.",
-    "from": "74a07e626 architect.sections.narrativePresets.presetFields.selectAnAttributeToUseTo"
-  },
-  "protocolBuilder.networkCanvas.presetLayoutLabel": {
-    "en": "Layout attribute",
-    "es": "Atributo de disposición",
-    "from": "74a07e626 architect.sections.narrativePresets.presetFields.layoutAttribute"
   },
   "protocolBuilder.networkCanvas.presetNameHint": {
     "en": "The preset label will used to quickly identify the preset from within the narrative interface. It will be visible to the participant.",
@@ -504,67 +452,10 @@
     "es": "Vistas predefinidas",
     "from": "74a07e626 architect.sections.narrativePresets.narrativePresets.visualizationPresets; es revised in the 2026-09-17 Spanish translation pass"
   },
-  "protocolBuilder.networkCanvas.promptCreateEdgeLabel": {
-    "en": "Created edge type",
-    "es": "Tipo de vínculo creado",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsTapBehaviour.createdEdgeType"
-  },
-  "protocolBuilder.networkCanvas.promptDisplayEdgesLabel": {
-    "en": "Edge types",
-    "es": "Tipos de vínculo",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsEdges.edgeTypes; es revised in the 2026-09-17 Spanish translation pass"
-  },
-  "protocolBuilder.networkCanvas.promptEdgesDescription": {
-    "en": "Choose the edge types shown on this prompt.",
-    "es": "Elige los tipos de vínculo que se muestran en esta pregunta.",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsEdges.chooseTheEdgeTypesShownOn; es revised in the 2026-09-17 Spanish translation pass"
-  },
-  "protocolBuilder.networkCanvas.promptEdgesTitle": {
-    "en": "Displayed edges",
-    "es": "Vínculos mostrados",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsEdges.displayedEdges"
-  },
-  "protocolBuilder.networkCanvas.promptHighlightHint": {
-    "en": "Select the attribute toggled when a participant taps a node.",
-    "es": "Selecciona el atributo que cambia cuando una persona participante pulsa un nodo.",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsTapBehaviour.selectTheAttributeToggledWhenA",
-    "esFrom": "glossary alignment, PR #2587 (shared Spanish glossary, PR #2576)"
-  },
-  "protocolBuilder.networkCanvas.promptHighlightLabel": {
-    "en": "Boolean attribute",
-    "es": "Atributo booleano",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsTapBehaviour.booleanAttribute"
-  },
-  "protocolBuilder.networkCanvas.promptLayoutHint": {
-    "en": "Create or select an attribute that stores node coordinates.",
-    "es": "Crea o selecciona un atributo que guarde las coordenadas de los nodos.",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsLayout.createOrSelectAnAttributeThat"
-  },
-  "protocolBuilder.networkCanvas.promptLayoutLabel": {
-    "en": "Layout attribute",
-    "es": "Atributo de disposición",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsLayout.layoutAttribute"
-  },
-  "protocolBuilder.networkCanvas.promptPositionsDescription": {
-    "en": "Store node positions and configure the initial order of unplaced nodes.",
-    "es": "Guarda las posiciones de los nodos y configura el orden inicial de los que todavía no se han colocado.",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsLayout.storeNodePositionsAndConfigureThe"
-  },
-  "protocolBuilder.networkCanvas.promptPositionsTitle": {
-    "en": "Node layout",
-    "es": "Disposición de nodos",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsLayout.nodeLayout"
-  },
   "protocolBuilder.networkCanvas.promptSortAddLabel": {
     "en": "Add new sort rule",
     "es": "Añadir nueva regla de orden",
     "from": "74a07e626 architect.additional.sections.sociogramPrompts.promptFieldsLayout.addNewSortRule"
-  },
-  "protocolBuilder.networkCanvas.promptSortDescription": {
-    "en": "Control the order of the stack participants use to position nodes.",
-    "es": "Controla el orden de la pila que usan quienes participan para colocar nodos.",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsLayout.controlTheOrderOfTheStack; es revised in the 2026-09-17 Spanish translation pass",
-    "esFrom": "glossary alignment, PR #2587 (shared Spanish glossary, PR #2576)"
   },
   "protocolBuilder.networkCanvas.promptSortLabel": {
     "en": "Sort rules",
@@ -586,18 +477,6 @@
     "es": "Introduce la pregunta...",
     "from": "74a07e626 architect.sections.promptText.enterYourPrompt"
   },
-  "protocolBuilder.networkCanvas.promptTextSectionDescription": {
-    "en": "Write the instruction or question participants see for this task.",
-    "es": "Escribe, para esta tarea, la pregunta o instrucción que ven quienes participan.",
-    "from": "74a07e626 architect.sections.promptText.writeTheInstructionOrQuestionParticipants",
-    "esFrom": "glossary alignment, PR #2587 (shared Spanish glossary, PR #2576)"
-  },
-  "protocolBuilder.networkCanvas.promptTextTitle": {
-    "en": "Participant prompt",
-    "es": "Pregunta para la persona participante",
-    "from": "74a07e626 architect.sections.promptText.participantPrompt",
-    "esFrom": "glossary alignment, PR #2587 (shared Spanish glossary, PR #2576)"
-  },
   "protocolBuilder.networkCanvas.quickAddLabel": {
     "en": "Create or select an attribute for the quick-add form",
     "es": "Crear o seleccionar un atributo para el formulario de adición rápida",
@@ -607,11 +486,6 @@
     "en": "The attribute populated by the inline quick-add field when a node is added from the toolbar — typically a name or label.",
     "es": "El atributo que completa el campo de adición rápida al añadir un nodo desde la barra de herramientas, normalmente un nombre o una etiqueta.",
     "from": "74a07e626 architect.sections.nodeConfiguration.nodeConfiguration.theAttributePopulatedByTheInline"
-  },
-  "protocolBuilder.networkCanvas.quickAddSectionTitle": {
-    "en": "Quick add attribute",
-    "es": "Atributo de adición rápida",
-    "from": "74a07e626 architect.sections.nodeConfiguration.nodeConfiguration.quickAddAttribute"
   },
   "protocolBuilder.networkCanvas.repositioningHint": {
     "en": "Allow nodes to be repositioned",
@@ -632,42 +506,6 @@
     "en": "Add at least one prompt and drag prompts to reorder them.",
     "es": "Añade al menos una pregunta y arrastra las preguntas para cambiar su orden.",
     "from": "74a07e626 architect.sections.sociogramPrompts.sociogramPrompts.addAtLeastOnePromptAnd"
-  },
-  "protocolBuilder.networkCanvas.tapBehaviourLabel": {
-    "en": "Interaction type",
-    "es": "Tipo de interacción",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsTapBehaviour.interactionType"
-  },
-  "protocolBuilder.networkCanvas.tapCreateEdgeDescription": {
-    "en": "Clicking or tapping a node allows the participant to create an edge.",
-    "es": "Al pulsar un nodo, la persona participante puede crear un vínculo.",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsTapBehaviour.config.clickingOrTappingANodeAllows",
-    "esFrom": "glossary alignment, PR #2587 (shared Spanish glossary, PR #2576)"
-  },
-  "protocolBuilder.networkCanvas.tapCreateEdgeLabel": {
-    "en": "Edge creation",
-    "es": "Creación de vínculos",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsTapBehaviour.config.edgeCreation"
-  },
-  "protocolBuilder.networkCanvas.tapDescription": {
-    "en": "Choose whether tapping a node toggles an attribute or creates an edge.",
-    "es": "Elige si pulsar un nodo alterna un atributo o crea un vínculo.",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsTapBehaviour.chooseWhetherTappingANodeToggles"
-  },
-  "protocolBuilder.networkCanvas.tapHighlightDescription": {
-    "en": "Clicking or tapping a node toggles a boolean attribute between true and false.",
-    "es": "Al pulsar un nodo, se alterna un atributo booleano entre verdadero y falso.",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsTapBehaviour.config.clickingOrTappingANodeToggles"
-  },
-  "protocolBuilder.networkCanvas.tapHighlightLabel": {
-    "en": "Attribute toggling",
-    "es": "Alternar atributo",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsTapBehaviour.config.attributeToggling"
-  },
-  "protocolBuilder.networkCanvas.tapTitle": {
-    "en": "Node interaction",
-    "es": "Interacción con nodos",
-    "from": "74a07e626 architect.sections.sociogramPrompts.promptFieldsTapBehaviour.nodeInteraction"
   },
   "protocolBuilder.networkCanvas.tickListEmptyState": {
     "en": "Nothing to choose from yet. Create what this list offers in the codebook first.",

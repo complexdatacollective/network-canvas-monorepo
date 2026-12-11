@@ -15,6 +15,7 @@ export const PROTOCOL_OBJECT_KINDS = [
   'rule',
   'sortRule',
   'additionalAttribute',
+  'highlightAttribute',
   'rosterCardProperty',
   'rosterSortableProperty',
   'narrativePreset',
@@ -22,6 +23,7 @@ export const PROTOCOL_OBJECT_KINDS = [
   'narrativePresetHighlight',
   'disease',
   'composerEdge',
+  'composerNode',
   'option',
 ] as const;
 

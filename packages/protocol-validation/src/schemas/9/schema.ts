@@ -5,7 +5,10 @@ import {
   isCanonicalLocale,
   isUndeterminedLocale,
 } from '../../localization/localeTag.ts';
-import { collectEntityAttributeReferencesFromSchema } from '../../utils/collectEntityAttributeReferences.ts';
+import {
+  collectEntityAttributeReferencesFromSchema,
+  collectLayoutReferences,
+} from '../../utils/collectEntityAttributeReferences.ts';
 import { collectLocalizedStringsFromSchema } from '../../utils/collectLocalizedStrings.ts';
 import {
   findExclusiveVariableConflicts,
@@ -24,9 +27,14 @@ import {
   variableExists,
 } from '../../utils/validation-helpers.ts';
 import { findAssetBlockProblems } from './asset-block-validation.ts';
-import { type Conditions, isEdgeCountRule } from './conditions.ts';
+import {
+  type ConditionRole,
+  type Conditions,
+  isEdgeCountRule,
+} from './conditions.ts';
 import { findDynamicValueProblems } from './dynamic-value-validation.ts';
 import {
+  LAYOUT_RULE_OPERATORS,
   OperatorsByVariableType,
   TypeLevelOperators,
 } from './filters/index.ts';
@@ -43,6 +51,11 @@ export * from './interface-owned-options.ts';
 export * from './stages/index.ts';
 export * from './variables/index.ts';
 
+import {
+  edgeTypeAllowsAnyPair,
+  edgeTypeAllowsEndpoints,
+  isDirectedEdgeType,
+} from '../../utils/edgeTypeRules.ts';
 import { findEmptyTextPaths } from './built-in-wording.ts';
 // Import what we need for the ProtocolSchema
 import {
@@ -52,15 +65,28 @@ import {
   type NodeDefinition,
   type NodeShapeReference,
 } from './codebook/index.ts';
-import type { FormField, StageSubject } from './common/index.ts';
+import type { FormField } from './common/index.ts';
+import {
+  resolveSubjectValue,
+  type ResolvedSubject,
+} from './common/subjects.ts';
 import { isSuppliedOptionLabelSet } from './family-pedigree-option-labels.ts';
 import type { FilterRule } from './filters/index.ts';
+import { findNodeTypeSortingProblems } from './filters/node-type-sorting.ts';
+import {
+  findOneToManyTypeProblems,
+  oneToManyPromptHasPair,
+} from './focal-types.ts';
 import {
   INTERFACE_OWNED_OPTION_SETS,
   optionsMatchInterfaceOwnedSet,
 } from './interface-owned-options.ts';
 import { ProtocolLocalizationSchema } from './localized-string.ts';
 import { ProtocolStructureSchema } from './protocol-structure.ts';
+import {
+  getSingleStageNodeType,
+  getStageNodeTypes,
+} from './stage-capabilities.ts';
 import { CATEGORICAL_BIN_MAX_BINS } from './stages/categorical-bin.ts';
 import type { Prompt, Stage } from './stages/index.ts';
 import type { ComposerFormField } from './stages/network-composer.ts';
@@ -99,6 +125,10 @@ type IssueReporter = (issue: {
  * `readsInterview` is false for an external-data panel, whose rules read the
  * researcher's own rows. Those rows are never encrypted, so a rule there may
  * compare an encrypted attribute's values.
+ *
+ * `allowLayoutRules` is false for a node type's label conditions. Deleting a
+ * layout looks for the rules naming it in stages only, and schema 8 had no
+ * label conditions that a migrated layout rule could be in.
  */
 const validateFilterRules = (
   rules: FilterRule[],
@@ -108,7 +138,12 @@ const validateFilterRules = (
   {
     allowEgoRules,
     readsInterview,
-  }: { allowEgoRules: boolean; readsInterview: boolean },
+    allowLayoutRules,
+  }: {
+    allowEgoRules: boolean;
+    readsInterview: boolean;
+    allowLayoutRules: boolean;
+  },
 ) => {
   rules.forEach((rule, ruleIndex) => {
     const rulePath = [...basePath, ruleIndex];
@@ -145,6 +180,34 @@ const validateFilterRules = (
             : `Rule option type "${rule.options.type}" is not defined in codebook`,
         path: [...rulePath, 'options', 'type'],
       });
+    }
+
+    // A node rule may name a layout, as it named a layout variable in schema
+    // 8: positions are stored on nodes under the layout's id. Whether a stage
+    // sets the layout for the rule's type is not asked, so a migrated rule
+    // stays valid when no stage does.
+    const layoutAttribute =
+      rule.type === 'node' &&
+      'attribute' in rule.options &&
+      rule.options.attribute !== undefined &&
+      Object.hasOwn(codebook.layouts ?? {}, rule.options.attribute);
+    if (layoutAttribute) {
+      if (!allowLayoutRules) {
+        addIssue({
+          message:
+            'A condition in the label of a node type cannot check a layout. Only the rules of a stage can check where a node is placed.',
+          path: [...rulePath, 'options', 'attribute'],
+        });
+        return;
+      }
+      const operators: readonly string[] = LAYOUT_RULE_OPERATORS;
+      if (!operators.includes(rule.options.operator)) {
+        addIssue({
+          message: `Operator "${rule.options.operator}" is not valid for a layout. Valid operators: ${LAYOUT_RULE_OPERATORS.join(', ')}`,
+          path: [...rulePath, 'options', 'operator'],
+        });
+      }
+      return;
     }
 
     // Check attribute exists
@@ -195,6 +258,20 @@ const validateFilterRules = (
   });
 };
 
+// A node rule in a condition about an edge is refused before these apply.
+const SEVERAL_TYPES_NODE_RULE_MESSAGES: Record<
+  Exclude<ConditionRole, 'edge'>,
+  string
+> = {
+  node: 'A condition about a node cannot test its attributes when the stage has several node types.',
+  dyadSource:
+    'A condition about a node of a census pair cannot test its attributes when the stage has several node types.',
+  dyadTarget:
+    'A condition about a node of a census pair cannot test its attributes when the stage has several node types.',
+  focal:
+    'A condition about the focal node cannot test its attributes when the stage has several node types.',
+};
+
 /**
  * Checks the rules of `conditions`, which sit at `basePath`, against the
  * codebook and the entity (`subject`) their node and edge rules are asked
@@ -206,8 +283,14 @@ const validateConditions = (
   conditions: Conditions | undefined,
   basePath: (string | number)[],
   codebook: Codebook,
-  subject: { entity: 'node' | 'edge'; type: string } | undefined,
-  { allowEgoRules }: { allowEgoRules: boolean },
+  subject:
+    | { entity: 'node'; types: readonly string[] }
+    | { entity: 'edge'; type: string }
+    | undefined,
+  {
+    allowEgoRules,
+    allowLayoutRules,
+  }: { allowEgoRules: boolean; allowLayoutRules: boolean },
   addIssue: IssueReporter,
 ) => {
   for (const [conditionId, condition] of Object.entries(conditions ?? {})) {
@@ -245,19 +328,33 @@ const validateConditions = (
         }
         return;
       }
-      if (rule.type === 'node' && (aboutEdge || subject === undefined)) {
-        addIssue({
-          message: 'A node rule needs a condition that is about a node.',
-          path: [...rulePath, 'type'],
-        });
-        return;
+      if (rule.type === 'node') {
+        if (condition.about === 'edge' || subject === undefined) {
+          addIssue({
+            message: 'A node rule needs a condition that is about a node.',
+            path: [...rulePath, 'type'],
+          });
+          return;
+        }
+        // A node of a stage that shows several node types can be of any of
+        // them, so a node rule could name attributes it does not have.
+        if (subject.entity === 'node' && subject.types.length > 1) {
+          addIssue({
+            message:
+              SEVERAL_TYPES_NODE_RULE_MESSAGES[condition.about ?? 'node'],
+            path: [...rulePath, 'type'],
+          });
+          return;
+        }
       }
+      const subjectType =
+        subject?.entity === 'node' ? subject.types[0] : subject?.type;
       if (
         subject !== undefined &&
-        ((rule.type === 'node' && rule.options.type !== subject.type) ||
+        ((rule.type === 'node' && rule.options.type !== subjectType) ||
           (rule.type === 'edge' &&
             aboutEdge &&
-            rule.options.type !== subject.type))
+            rule.options.type !== subjectType))
       ) {
         addIssue({
           message:
@@ -275,7 +372,7 @@ const validateConditions = (
             ...issue,
             path: [...rulePath, ...issue.path.slice(rulePath.length)],
           }),
-        { allowEgoRules, readsInterview: true },
+        { allowEgoRules, readsInterview: true, allowLayoutRules },
       );
     });
   }
@@ -284,7 +381,7 @@ const validateConditions = (
 const validateFormFieldVariable = (
   codebook: Codebook,
   fieldVariable: string,
-  subject: StageSubject,
+  subject: ResolvedSubject,
   path: (string | number)[],
   addIssue: IssueReporter,
 ) => {
@@ -684,7 +781,38 @@ const stageNameFor = (type: string | undefined): string => {
   return `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name} stage`;
 };
 
-const subjectKey = (subject: StageSubject): string =>
+/** A node or edge type as a researcher reads it: its codebook name, or its id when the codebook does not define it. */
+const entityTypeName = (
+  codebook: Codebook,
+  entity: 'node' | 'edge',
+  type: string,
+): string => {
+  const definitions = codebook[entity] ?? {};
+  return Object.hasOwn(definitions, type)
+    ? (definitions[type]?.name ?? type)
+    : type;
+};
+
+/** Every value of `values` that repeats an earlier one, with its index. */
+const repeatedValues = (
+  values: readonly string[],
+): { value: string; index: number }[] =>
+  values.flatMap((value, index) =>
+    values.indexOf(value) === index ? [] : [{ value, index }],
+  );
+
+/**
+ * The one subject a stage's forms, prompts and checks are about: the
+ * participant, its edge type, or its node type when it has exactly one.
+ */
+const resolvedSubjectOf = (stage: Stage): ResolvedSubject | undefined =>
+  stage.type === 'EgoForm'
+    ? { entity: 'ego' }
+    : 'subject' in stage
+      ? resolveSubjectValue(stage.subject)
+      : undefined;
+
+const subjectKey = (subject: ResolvedSubject): string =>
   subject.entity === 'ego' ? 'ego' : `${subject.entity}:${subject.type}`;
 
 /**
@@ -698,7 +826,7 @@ const collectComposerFieldOverrides = (
   stages: Stage[],
 ): Map<string, Set<string>> => {
   const counts = new Map<string, Set<string>>();
-  const record = (subject: StageSubject, variable: string): void => {
+  const record = (subject: ResolvedSubject, variable: string): void => {
     const key = subjectKey(subject);
     const bucket = counts.get(key) ?? new Set<string>();
     bucket.add(variable);
@@ -706,8 +834,10 @@ const collectComposerFieldOverrides = (
   };
   for (const stage of stages) {
     if (stage.type !== 'NetworkComposer') continue;
-    for (const field of stage.nodeForm?.fields ?? []) {
-      record(stage.subject, field.variable);
+    for (const node of stage.nodes) {
+      for (const field of node.form?.fields ?? []) {
+        record(node.subject, field.variable);
+      }
     }
     for (const edge of stage.edges ?? []) {
       for (const field of edge.form?.fields ?? []) {
@@ -725,7 +855,7 @@ const collectComposerFieldOverrides = (
  */
 const unknownRenderingFor = (
   overrides: Map<string, Set<string>>,
-  subject: StageSubject,
+  subject: ResolvedSubject,
   fields: readonly { variable: string }[] | undefined,
 ): ReadonlySet<string> => {
   const bucket = overrides.get(subjectKey(subject));
@@ -746,6 +876,51 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
   for (const issue of validateReferences(protocol.codebook, hits)) {
     ctx.addIssue(issue);
   }
+
+  // A stage setting naming a layout names one of the codebook's layouts.
+  for (const { path, layoutId } of collectLayoutReferences(protocol)) {
+    if (Object.hasOwn(protocol.codebook.layouts ?? {}, layoutId)) continue;
+    ctx.addIssue({
+      code: 'custom' as const,
+      message: `Layout "${layoutId}" is not defined in the codebook`,
+      path,
+    });
+  }
+
+  // A Family Pedigree reads parent and child from each edge's kind, not its
+  // direction, and connects its node type to itself.
+  protocol.stages.forEach((stage, stageIndex) => {
+    if (stage.type !== 'FamilyPedigree') return;
+    const edgeType = stage.edgeConfiguration.type;
+    if (!Object.hasOwn(protocol.codebook.edge ?? {}, edgeType)) return;
+    const path = ['stages', stageIndex, 'edgeConfiguration', 'type'];
+    const edgeTypeName = protocol.codebook.edge?.[edgeType]?.name ?? edgeType;
+    if (isDirectedEdgeType(protocol.codebook, edgeType)) {
+      ctx.addIssue({
+        code: 'custom' as const,
+        message: `Edge type "${edgeTypeName}" is directed. A Family Pedigree needs an undirected edge type.`,
+        path,
+      });
+    }
+    const personType = getSingleStageNodeType(stage);
+    if (
+      personType !== undefined &&
+      !edgeTypeAllowsEndpoints(
+        protocol.codebook,
+        edgeType,
+        personType,
+        personType,
+      )
+    ) {
+      const personTypeName =
+        protocol.codebook.node?.[personType]?.name ?? personType;
+      ctx.addIssue({
+        code: 'custom' as const,
+        message: `Edge type "${edgeTypeName}" does not allow connections between two "${personTypeName}" nodes, which a Family Pedigree draws.`,
+        path,
+      });
+    }
+  });
 
   // Translations are checked against the declared languages only once that
   // declaration is itself valid; otherwise every key would be reported as
@@ -826,21 +1001,25 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       definition.dynamicLabel?.conditions,
       ['codebook', 'node', nodeType, 'dynamicLabel', 'conditions'],
       protocol.codebook,
-      { entity: 'node', type: nodeType },
-      { allowEgoRules: false },
+      { entity: 'node', types: [nodeType] },
+      { allowEgoRules: false, allowLayoutRules: false },
       reportIssue,
     );
   }
   protocol.stages.forEach((stage, stageIndex) => {
-    const subject = 'subject' in stage ? stage.subject : undefined;
+    const nodeTypes = getStageNodeTypes(stage);
+    const subject =
+      nodeTypes.length > 0
+        ? { entity: 'node' as const, types: nodeTypes }
+        : 'subject' in stage && stage.subject.entity === 'edge'
+          ? stage.subject
+          : undefined;
     validateConditions(
       stage.conditions,
       ['stages', stageIndex, 'conditions'],
       protocol.codebook,
-      subject === undefined
-        ? undefined
-        : { entity: subject.entity, type: subject.type },
-      { allowEgoRules: true },
+      subject,
+      { allowEgoRules: true, allowLayoutRules: true },
       reportIssue,
     );
   });
@@ -868,7 +1047,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     // A node/edge reference with no resolvable type names no codebook at
     // all; the reference validator above already reports that.
     if (entity !== 'ego' && type === undefined) continue;
-    const subject: StageSubject =
+    const subject: ResolvedSubject =
       entity === 'ego' ? { entity } : { entity, type: type ?? '' };
     const variable = getVariablesForSubject(protocol.codebook, subject)[
       binding.variableId
@@ -947,7 +1126,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       ),
     ];
     if (others.length === 0) continue;
-    const subject: StageSubject =
+    const subject: ResolvedSubject =
       entity === 'ego' ? { entity } : { entity, type: type ?? '' };
     ctx.addIssue({
       code: 'custom' as const,
@@ -999,6 +1178,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
   protocol.stages.forEach((stage, stageIndex) => {
     if (stage.type !== 'FamilyPedigree') return;
     const { nodeConfiguration } = stage;
+    const personSubject = resolvedSubjectOf(stage) ?? { entity: 'ego' };
     const stagePath = ['stages', stageIndex] as const;
     const bindings: {
       variable: string;
@@ -1043,7 +1223,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     for (const binding of bindings) {
       const earlier = roleOf.get(binding.variable);
       if (earlier !== undefined) {
-        const name = variableNameFor(protocol, stage.subject, binding.variable);
+        const name = variableNameFor(protocol, personSubject, binding.variable);
         ctx.addIssue({
           code: 'custom' as const,
           message:
@@ -1061,7 +1241,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       if (role === undefined) return;
       ctx.addIssue({
         code: 'custom' as const,
-        message: `Attribute "${variableNameFor(protocol, stage.subject, field.variable)}" is the ${role} attribute of this Family Pedigree stage, which the stage records itself, so its additional person fields cannot collect it as well.`,
+        message: `Attribute "${variableNameFor(protocol, personSubject, field.variable)}" is the ${role} attribute of this Family Pedigree stage, which the stage records itself, so its additional person fields cannot collect it as well.`,
         path: [...stagePath, 'form', 'fields', fieldIndex, 'variable'],
       });
     });
@@ -1113,12 +1293,55 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     }
 
     // Check stage subject exists in codebook
-    if ('subject' in stage && stage.subject) {
-      if (!entityExists(protocol.codebook, stage.subject)) {
+    const stageSubject = resolvedSubjectOf(stage);
+    if ('subject' in stage) {
+      const subjects: ResolvedSubject[] =
+        stage.subject.entity === 'node'
+          ? stage.subject.types.map((type) => ({ entity: 'node', type }))
+          : [stage.subject];
+      if (
+        subjects.some((subject) => !entityExists(protocol.codebook, subject))
+      ) {
         ctx.addIssue({
           code: 'custom' as const,
           message: 'Stage subject is not defined in the codebook',
           path: ['stages', stageIndex, 'subject'],
+        });
+      }
+      // Type ids, compared exactly and never case-folded.
+      if (stage.subject.entity === 'node') {
+        for (const { value, index } of repeatedValues(stage.subject.types)) {
+          ctx.addIssue({
+            code: 'custom' as const,
+            message: `Node type "${entityTypeName(protocol.codebook, 'node', value)}" is listed more than once.`,
+            path: ['stages', stageIndex, 'subject', 'types', index],
+          });
+        }
+      }
+    }
+    if (stage.type === 'NetworkComposer') {
+      stage.nodes.forEach((node, nodeIndex) => {
+        if (entityExists(protocol.codebook, node.subject)) return;
+        ctx.addIssue({
+          code: 'custom' as const,
+          message: `Node type "${node.subject.type}" of a Network Composer node entry is not defined in the codebook.`,
+          path: ['stages', stageIndex, 'nodes', nodeIndex, 'subject', 'type'],
+        });
+      });
+      const nodeTypes = stage.nodes.map((node) => node.subject.type);
+      for (const { value, index } of repeatedValues(nodeTypes)) {
+        ctx.addIssue({
+          code: 'custom' as const,
+          message: `Network Composer node entries list node type "${entityTypeName(protocol.codebook, 'node', value)}" more than once.`,
+          path: ['stages', stageIndex, 'nodes', index, 'subject', 'type'],
+        });
+      }
+      const edgeTypes = (stage.edges ?? []).map((edge) => edge.subject.type);
+      for (const { value, index } of repeatedValues(edgeTypes)) {
+        ctx.addIssue({
+          code: 'custom' as const,
+          message: `Network Composer edge entries list edge type "${entityTypeName(protocol.codebook, 'edge', value)}" more than once.`,
+          path: ['stages', stageIndex, 'edges', index, 'subject', 'type'],
         });
       }
     }
@@ -1151,14 +1374,9 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
 
     // Form field type validation: existence is covered by the
     // entity-attribute reference validator above; here we additionally reject
-    // variables whose type cannot be rendered as a form field (layout/location).
+    // variables whose type cannot be rendered as a form field (location).
     if ('form' in stage && stage.form?.fields) {
-      let subject: StageSubject | undefined;
-      if (stage.type === 'EgoForm') {
-        subject = { entity: 'ego' };
-      } else if ('subject' in stage && stage.subject) {
-        subject = stage.subject;
-      }
+      const subject = stageSubject;
 
       stage.form.fields.forEach((field: FormField, fieldIndex: number) => {
         if (subject) {
@@ -1191,32 +1409,63 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
     // alone does not have (seventh-wave Finding 2, widened by tenth-wave
     // Finding 1) — the editor's sibling-overlay guard only runs in
     // Architect, so an imported protocol can otherwise ship a stage that
-    // breaks at interview time. nodeForm and each edge type's form are
-    // checked independently: validation references are scoped to a single
-    // subject (R2/owningVariable), so they can never share a group.
+    // breaks at interview time. Each node entry's form and each edge type's
+    // form are checked independently: validation references are scoped to a
+    // single subject (R2/owningVariable), so they can never share a group.
     if (stage.type === 'NetworkComposer') {
-      const nodeVariables = getVariablesForSubject(
-        protocol.codebook,
-        stage.subject,
-      );
-      const nodeFormPath = ['stages', stageIndex, 'nodeForm', 'fields'];
-      validateComposerFieldComponents(
-        nodeVariables,
-        stage.nodeForm?.fields,
-        nodeFormPath,
-        (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
-      );
-      validateComposerFieldContradictions(
-        nodeVariables,
-        stage.nodeForm?.fields,
-        nodeFormPath,
-        unknownRenderingFor(
-          composerFieldOverrides,
-          stage.subject,
-          stage.nodeForm?.fields,
-        ),
-        (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
-      );
+      stage.nodes.forEach((node, nodeIndex) => {
+        if (!entityExists(protocol.codebook, node.subject)) return;
+        const nodeVariables = getVariablesForSubject(
+          protocol.codebook,
+          node.subject,
+        );
+        const nodeFormPath = [
+          'stages',
+          stageIndex,
+          'nodes',
+          nodeIndex,
+          'form',
+          'fields',
+        ];
+        validateComposerFieldComponents(
+          nodeVariables,
+          node.form?.fields,
+          nodeFormPath,
+          (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
+        );
+        validateComposerFieldContradictions(
+          nodeVariables,
+          node.form?.fields,
+          nodeFormPath,
+          unknownRenderingFor(
+            composerFieldOverrides,
+            node.subject,
+            node.form?.fields,
+          ),
+          (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
+        );
+      });
+      if (stage.convexHullVariable !== undefined && stage.nodes.length > 1) {
+        ctx.addIssue({
+          code: 'custom' as const,
+          message:
+            'A Network Composer can draw groups only when it has one node entry.',
+          path: ['stages', stageIndex, 'convexHullVariable'],
+        });
+      }
+      const nodeTypes = getStageNodeTypes(stage);
+      stage.edges?.forEach((edge, edgeIndex) => {
+        const edgeType = edge.subject.type;
+        if (!Object.hasOwn(protocol.codebook.edge ?? {}, edgeType)) return;
+        if (edgeTypeAllowsAnyPair(protocol.codebook, edgeType, nodeTypes)) {
+          return;
+        }
+        ctx.addIssue({
+          code: 'custom' as const,
+          message: `Edge type "${protocol.codebook.edge?.[edgeType]?.name ?? edgeType}" allows no connection between the node types this stage adds.`,
+          path: ['stages', stageIndex, 'edges', edgeIndex, 'subject', 'type'],
+        });
+      });
       stage.edges?.forEach((edge, edgeIndex) => {
         const edgeVariables = getVariablesForSubject(
           protocol.codebook,
@@ -1274,68 +1523,259 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             });
           }
         }
+      });
+    }
 
-        // layoutVariable type check (existence is covered by the
-        // entity-attribute reference validator). A sociogram layout variable
-        // must be of type "layout".
-        if (
-          'layout' in prompt &&
-          prompt.layout &&
-          'layoutVariable' in prompt.layout &&
-          prompt.layout.layoutVariable &&
-          typeof prompt.layout.layoutVariable === 'string' &&
-          'subject' in stage &&
-          stage.subject
-        ) {
-          const layoutVariable = prompt.layout.layoutVariable;
-          const variable = getVariablesForSubject(
+    // 3d. Sociogram highlights: each entry is about one of the stage's
+    // node types, and a prompt has at most one entry per type. The
+    // attribute's existence and boolean type are checked through its
+    // reference, against the entry's own type.
+    if (stage.type === 'Sociogram') {
+      const nodeTypes = getStageNodeTypes(stage);
+      stage.prompts.forEach((prompt, promptIndex) => {
+        const seen = new Set<string>();
+        prompt.highlight?.forEach((entry, entryIndex) => {
+          const typeName = entityTypeName(
             protocol.codebook,
-            stage.subject,
-          )[layoutVariable];
-          if (variable && variable.type !== 'layout') {
+            'node',
+            entry.type,
+          );
+          const path = [
+            'stages',
+            stageIndex,
+            'prompts',
+            promptIndex,
+            'highlight',
+            entryIndex,
+            'type',
+          ];
+          if (!nodeTypes.includes(entry.type)) {
             ctx.addIssue({
               code: 'custom' as const,
-              message: `Layout attribute "${layoutVariable}" must be of type "layout", but is "${variable.type}".`,
-              path: [
-                'stages',
-                stageIndex,
-                'prompts',
-                promptIndex,
-                'layout',
-                'layoutVariable',
-              ],
+              message: `A highlight entry is about node type "${typeName}", which this stage does not show.`,
+              path,
+            });
+          }
+          if (seen.has(entry.type)) {
+            ctx.addIssue({
+              code: 'custom' as const,
+              message: `A prompt highlights node type "${typeName}" more than once.`,
+              path,
+            });
+          }
+          seen.add(entry.type);
+        });
+      });
+      stage.prompts.forEach((prompt, promptIndex) => {
+        const promptPath = ['stages', stageIndex, 'prompts', promptIndex];
+        for (const issue of findNodeTypeSortingProblems({
+          nodeTypeNames: protocol.codebook.node ?? {},
+          nodeTypes,
+          rules: prompt.sortOrder,
+          rulesPath: [...promptPath, 'sortOrder'],
+        })) {
+          ctx.addIssue({ code: 'custom' as const, ...issue });
+        }
+      });
+      stage.prompts.forEach((prompt, promptIndex) => {
+        const edgeType = prompt.edges?.create;
+        if (edgeType === undefined) return;
+        if (!Object.hasOwn(protocol.codebook.edge ?? {}, edgeType)) return;
+        if (edgeTypeAllowsAnyPair(protocol.codebook, edgeType, nodeTypes)) {
+          return;
+        }
+        ctx.addIssue({
+          code: 'custom' as const,
+          message: `Edge type "${protocol.codebook.edge?.[edgeType]?.name ?? edgeType}" allows no connection between the node types this stage shows.`,
+          path: [
+            'stages',
+            stageIndex,
+            'prompts',
+            promptIndex,
+            'edges',
+            'create',
+          ],
+        });
+      });
+    }
+
+    // 3d.ii. Narrative presets: each highlight entry lights one attribute per
+    // node type it names, each one of the stage's node types and named once
+    // in the entry. Groups are drawn only for a stage with one node type.
+    if (stage.type === 'Narrative') {
+      const nodeTypes = getStageNodeTypes(stage);
+      const nameOf = (type: string) =>
+        entityTypeName(protocol.codebook, 'node', type);
+      stage.presets.forEach((preset, presetIndex) => {
+        const presetPath = ['stages', stageIndex, 'presets', presetIndex];
+        if (preset.groupVariable !== undefined && nodeTypes.length > 1) {
+          ctx.addIssue({
+            code: 'custom' as const,
+            message:
+              'A preset can draw groups only on a stage that shows one node type.',
+            path: [...presetPath, 'groupVariable'],
+          });
+        }
+        preset.highlight?.forEach((entry, entryIndex) => {
+          const seen = new Set<string>();
+          entry.attributes.forEach((attribute, attributeIndex) => {
+            const path = [
+              ...presetPath,
+              'highlight',
+              entryIndex,
+              'attributes',
+              attributeIndex,
+              'type',
+            ];
+            if (!nodeTypes.includes(attribute.type)) {
+              ctx.addIssue({
+                code: 'custom' as const,
+                message: `A highlight is about node type "${nameOf(attribute.type)}", which this stage does not show.`,
+                path,
+              });
+            }
+            if (seen.has(attribute.type)) {
+              ctx.addIssue({
+                code: 'custom' as const,
+                message: `A highlight names node type "${nameOf(attribute.type)}" more than once.`,
+                path,
+              });
+            }
+            seen.add(attribute.type);
+          });
+        });
+      });
+    }
+
+    // 3d.iii. Census stages: each prompt names the node types it asks about.
+    // A Dyad Census or Tie Strength Census prompt's node types are defined in
+    // the codebook, each once, and its edge type must allow some pair among
+    // them. Each focal and listed node type of a One-to-Many prompt is
+    // defined in the codebook, once, with a type on the other side that the
+    // edge type connects it to, and its bucket and bin sort rules are about
+    // its focal and its listed node types.
+    if (
+      stage.type === 'DyadCensus' ||
+      stage.type === 'TieStrengthCensus' ||
+      stage.type === 'OneToManyDyadCensus'
+    ) {
+      const edgeTypes = protocol.codebook.edge ?? {};
+      const nodeTypeDefinitions = protocol.codebook.node ?? {};
+      stage.prompts.forEach((prompt, promptIndex) => {
+        const promptPath = ['stages', stageIndex, 'prompts', promptIndex];
+        if ('nodeTypes' in prompt) {
+          prompt.nodeTypes.forEach((type, typeIndex) => {
+            if (Object.hasOwn(nodeTypeDefinitions, type)) return;
+            ctx.addIssue({
+              code: 'custom' as const,
+              message: `Node type "${type}" is not defined in the codebook. Remove it from the node types of this prompt.`,
+              path: [...promptPath, 'nodeTypes', typeIndex],
+            });
+          });
+          for (const { value, index } of repeatedValues(prompt.nodeTypes)) {
+            ctx.addIssue({
+              code: 'custom' as const,
+              message: `Node type "${entityTypeName(protocol.codebook, 'node', value)}" is listed more than once.`,
+              path: [...promptPath, 'nodeTypes', index],
             });
           }
         }
-
-        // highlight.variable type check (existence covered by the
-        // entity-attribute reference validator): must reference a boolean.
+        const edgeType = prompt.createEdge;
+        if (!Object.hasOwn(edgeTypes, edgeType)) return;
+        const edgeTypeName = edgeTypes[edgeType]?.name ?? edgeType;
+        if ('nodeTypes' in prompt) {
+          const nodeTypes = prompt.nodeTypes.filter((type) =>
+            Object.hasOwn(nodeTypeDefinitions, type),
+          );
+          if (
+            nodeTypes.length === 0 ||
+            edgeTypeAllowsAnyPair(protocol.codebook, edgeType, nodeTypes)
+          ) {
+            return;
+          }
+          const [onlyNodeType] = nodeTypes;
+          const cannotConnect =
+            new Set(nodeTypes).size === 1 && onlyNodeType !== undefined
+              ? `cannot connect two nodes of type "${entityTypeName(protocol.codebook, 'node', onlyNodeType)}"`
+              : 'cannot connect any two of the node types of this prompt';
+          ctx.addIssue({
+            code: 'custom' as const,
+            message: `Edge type "${edgeTypeName}" ${cannotConnect}. Choose another edge type, change the node types of this prompt, or change the allowed connections of edge type "${edgeTypeName}".`,
+            path: [...promptPath, 'createEdge'],
+          });
+          return;
+        }
+        const { focalTypes, listedTypes } = prompt;
+        const focalRole = prompt.focalRole ?? 'source';
         if (
-          'highlight' in prompt &&
-          prompt.highlight &&
-          'variable' in prompt.highlight &&
-          prompt.highlight.variable &&
-          'subject' in stage &&
-          stage.subject
+          prompt.focalRole === 'target' &&
+          !isDirectedEdgeType(protocol.codebook, edgeType)
         ) {
-          const highlightVariable = prompt.highlight.variable;
-          const variable = getVariablesForSubject(
-            protocol.codebook,
-            stage.subject,
-          )[highlightVariable];
-          if (variable && variable.type !== 'boolean') {
-            ctx.addIssue({
-              code: 'custom' as const,
-              message: `Highlight attribute "${highlightVariable}" must be of type "boolean", but is "${variable.type}".`,
-              path: [
-                'stages',
-                stageIndex,
-                'prompts',
-                promptIndex,
-                'highlight',
-                'variable',
-              ],
-            });
+          ctx.addIssue({
+            code: 'custom' as const,
+            message: `Edge type "${edgeTypeName}" is undirected, so its edges have no target and the focal node cannot be the target. Remove the focal role from this prompt, or make edge type "${edgeTypeName}" directed.`,
+            path: [...promptPath, 'focalRole'],
+          });
+        }
+        const definedFocalTypes = focalTypes.filter((type) =>
+          Object.hasOwn(nodeTypeDefinitions, type),
+        );
+        const definedListedTypes = listedTypes.filter((type) =>
+          Object.hasOwn(nodeTypeDefinitions, type),
+        );
+        const hasPair = oneToManyPromptHasPair({
+          codebook: protocol.codebook,
+          edgeType,
+          focalTypes: definedFocalTypes,
+          listedTypes: definedListedTypes,
+          focalRole,
+        });
+        if (
+          !hasPair &&
+          definedFocalTypes.length > 0 &&
+          definedListedTypes.length > 0
+        ) {
+          ctx.addIssue({
+            code: 'custom' as const,
+            message: `Edge type "${edgeTypeName}" cannot connect a node of any of the focal node types to a node of any of the listed node types. Choose another edge type, change the node types of this prompt, or change the allowed connections of edge type "${edgeTypeName}".`,
+            path: [...promptPath, 'createEdge'],
+          });
+        }
+        for (const issue of findOneToManyTypeProblems({
+          codebook: protocol.codebook,
+          edgeType,
+          edgeTypeName,
+          focalTypes,
+          listedTypes,
+          focalRole,
+          // A prompt whose edge type connects nothing is refused above, and
+          // every type would repeat it.
+          judgeConnections: hasPair,
+          promptPath,
+        })) {
+          ctx.addIssue({ code: 'custom' as const, ...issue });
+        }
+        const sortedTypes = [
+          {
+            rulesKey: 'bucketSortOrder',
+            types: focalTypes,
+            notAmong: 'is not one of the focal node types of this prompt',
+          },
+          {
+            rulesKey: 'binSortOrder',
+            types: listedTypes,
+            notAmong: 'is not one of the listed node types of this prompt',
+          },
+        ] as const;
+        for (const { rulesKey, types, notAmong } of sortedTypes) {
+          for (const issue of findNodeTypeSortingProblems({
+            nodeTypeNames: protocol.codebook.node ?? {},
+            nodeTypes: types,
+            rules: prompt[rulesKey],
+            rulesPath: [...promptPath, rulesKey],
+            notAmong,
+          })) {
+            ctx.addIssue({ code: 'custom' as const, ...issue });
           }
         }
       });
@@ -1347,10 +1787,9 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
       stage.type === 'NameGeneratorQuickAdd' &&
       'quickAdd' in stage &&
       stage.quickAdd &&
-      'subject' in stage &&
-      stage.subject
+      stageSubject
     ) {
-      const variable = getVariablesForSubject(protocol.codebook, stage.subject)[
+      const variable = getVariablesForSubject(protocol.codebook, stageSubject)[
         stage.quickAdd
       ];
       if (variable && variable.type !== 'text') {
@@ -1412,16 +1851,16 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         'dataSourceAssetId',
       );
 
-      if ('subject' in stage && stage.subject) {
+      if (stageSubject) {
         stage.prompts.forEach((prompt, promptIndex) => {
           if (
             'variable' in prompt &&
             prompt.variable &&
-            variableExists(protocol.codebook, stage.subject, prompt.variable)
+            variableExists(protocol.codebook, stageSubject, prompt.variable)
           ) {
             const variable = getVariablesForSubject(
               protocol.codebook,
-              stage.subject,
+              stageSubject,
             )[prompt.variable];
             if (variable && variable.type !== 'location') {
               ctx.addIssue({
@@ -1475,56 +1914,54 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         }
         // sourceStage is confirmed FamilyPedigree — resolve each disease
         // attribute on its people, the stage's subject node type. These are
-        // typically the boolean attributes its nomination prompts set.
-        const sourceNodeType = sourceStage.subject.type;
-        const sourceSubject = {
-          entity: 'node' as const,
-          type: sourceNodeType,
-        };
-        const sourceVariables = getVariablesForSubject(
-          protocol.codebook,
-          sourceSubject,
-        );
+        // typically the boolean attributes its nomination prompts set. A
+        // source that lists no single type is reported at its own subject.
+        const sourceNodeType = getSingleStageNodeType(sourceStage);
+        if (sourceNodeType !== undefined) {
+          const sourceVariables = getVariablesForSubject(protocol.codebook, {
+            entity: 'node',
+            type: sourceNodeType,
+          });
 
-        stage.diseases.forEach((disease, diseaseIndex) => {
-          const sourceVariable = sourceVariables[disease.attribute];
-          if (!sourceVariable) {
-            ctx.addIssue({
-              code: 'custom' as const,
-              message: `NarrativePedigree disease attribute "${disease.attribute}" does not exist on source node type "${sourceNodeType}".`,
-              path: [
-                'stages',
-                stageIndex,
-                'diseases',
-                diseaseIndex,
-                'attribute',
-              ],
-            });
-          } else if (sourceVariable.type !== 'boolean') {
-            // The genetics engine's affection predicate is a strict boolean
-            // `=== true`; a non-boolean attribute would silently yield an empty
-            // affected set (a clinically blank pedigree).
-            ctx.addIssue({
-              code: 'custom' as const,
-              message: `NarrativePedigree disease attribute "${disease.attribute}" must be a boolean attribute (affected/not affected), but is "${sourceVariable.type}".`,
-              path: [
-                'stages',
-                stageIndex,
-                'diseases',
-                diseaseIndex,
-                'attribute',
-              ],
-            });
-          }
-        });
+          stage.diseases.forEach((disease, diseaseIndex) => {
+            const sourceVariable = sourceVariables[disease.attribute];
+            if (!sourceVariable) {
+              ctx.addIssue({
+                code: 'custom' as const,
+                message: `NarrativePedigree disease attribute "${disease.attribute}" does not exist on source node type "${sourceNodeType}".`,
+                path: [
+                  'stages',
+                  stageIndex,
+                  'diseases',
+                  diseaseIndex,
+                  'attribute',
+                ],
+              });
+            } else if (sourceVariable.type !== 'boolean') {
+              // The genetics engine's affection predicate is a strict boolean
+              // `=== true`; a non-boolean attribute would silently yield an empty
+              // affected set (a clinically blank pedigree).
+              ctx.addIssue({
+                code: 'custom' as const,
+                message: `NarrativePedigree disease attribute "${disease.attribute}" must be a boolean attribute (affected/not affected), but is "${sourceVariable.type}".`,
+                path: [
+                  'stages',
+                  stageIndex,
+                  'diseases',
+                  diseaseIndex,
+                  'attribute',
+                ],
+              });
+            }
+          });
+        }
       }
     }
 
     // 3e.iv. Bin stages: the prompt variable must match the bin type.
     if (
       (stage.type === 'OrdinalBin' || stage.type === 'CategoricalBin') &&
-      'subject' in stage &&
-      stage.subject
+      stageSubject
     ) {
       const expectedType =
         stage.type === 'OrdinalBin' ? 'ordinal' : 'categorical';
@@ -1532,11 +1969,11 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         if (
           'variable' in prompt &&
           prompt.variable &&
-          variableExists(protocol.codebook, stage.subject, prompt.variable)
+          variableExists(protocol.codebook, stageSubject, prompt.variable)
         ) {
           const variable = getVariablesForSubject(
             protocol.codebook,
-            stage.subject,
+            stageSubject,
           )[prompt.variable];
           if (variable && variable.type !== expectedType) {
             ctx.addIssue({
@@ -1579,7 +2016,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         protocol.codebook,
         ['stages', stageIndex, 'filter', 'rules'],
         (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
-        { allowEgoRules: false, readsInterview: true },
+        { allowEgoRules: false, readsInterview: true, allowLayoutRules: true },
       );
     }
 
@@ -1593,7 +2030,11 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             protocol.codebook,
             ['stages', stageIndex, 'presets', presetIndex, 'filter', 'rules'],
             (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
-            { allowEgoRules: false, readsInterview: true },
+            {
+              allowEgoRules: false,
+              readsInterview: true,
+              allowLayoutRules: true,
+            },
           );
         }
       });
@@ -1607,7 +2048,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         protocol.codebook,
         ['stages', stageIndex, 'skipLogic', 'filter', 'rules'],
         (issue) => ctx.addIssue({ code: 'custom' as const, ...issue }),
-        { allowEgoRules: true, readsInterview: true },
+        { allowEgoRules: true, readsInterview: true, allowLayoutRules: true },
       );
     }
 
@@ -1623,6 +2064,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
             {
               allowEgoRules: true,
               readsInterview: panel.dataSource === 'existing',
+              allowLayoutRules: true,
             },
           );
         }

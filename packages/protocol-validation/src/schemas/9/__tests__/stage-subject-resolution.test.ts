@@ -28,7 +28,7 @@ const familyPedigree = (overrides: Stage = {}): Stage => ({
   label: localized('Family Pedigree'),
   type: 'FamilyPedigree',
   wording: familyPedigreeWordingIn(),
-  subject: { entity: 'node', type: 'family_member' },
+  subject: { entity: 'node', types: ['family_member'] },
   prompt: localized('Build your family'),
   nodeConfiguration: {
     nameAttribute: 'fmName',
@@ -164,7 +164,7 @@ describe('stage subjects resolve during collection', () => {
     ).toContain('The attribute "notInCodebook" does not exist in the codebook');
   });
 
-  it('resolves a NarrativePedigree disease against its source pedigree subject', () => {
+  it("NarrativePedigree resolves its source stage's node type", () => {
     const protocol = protocolWith([
       familyPedigree(),
       narrativePedigree('hasConditionX'),
@@ -178,6 +178,21 @@ describe('stage subjects resolve during collection', () => {
     const result = ProtocolSchemaV9.safeParse(withFinishStage(protocol));
     expect(
       result.success ? [] : result.error.issues.map((issue) => issue.message),
+    ).toEqual([]);
+  });
+
+  it('reports no NarrativePedigree disease issue when the source stage lists no single node type', () => {
+    const protocol = protocolWith([
+      familyPedigree({ subject: { entity: 'node', types: [] } }),
+      narrativePedigree('hasConditionX'),
+    ]);
+    const result = ProtocolSchemaV9.safeParse(withFinishStage(protocol));
+    const paths = result.success
+      ? []
+      : result.error.issues.map((issue) => issue.path.join('.'));
+    expect(paths).toContain('stages.0.subject.types');
+    expect(
+      paths.filter((path) => path.startsWith('stages.1.diseases')),
     ).toEqual([]);
   });
 
@@ -274,6 +289,37 @@ describe('stage subjects resolve during collection', () => {
       entity: 'edge',
       type: 'family_edge',
     });
+  });
+});
+
+describe('a subject resolved from the only entry of a list', () => {
+  const composer = (types: string[]): Stage => ({
+    id: 'nc1',
+    type: 'NetworkComposer',
+    label: localized('Compose'),
+    convexHullVariable: 'group',
+    nodes: types.map((type) => ({
+      id: `${type}Entry`,
+      subject: { entity: 'node', type },
+      label: localized(type),
+      quickAdd: 'name',
+    })),
+  });
+  const hullSubject = (stage: Stage) =>
+    collectEntityAttributeReferences(protocolWith([stage])).find(
+      (hit) => hit.path.join('.') === 'stages.0.convexHullVariable',
+    )?.subject;
+
+  it("resolves a Network Composer's convexHullVariable against its only node entry's type", () => {
+    expect(hullSubject(composer(['person']))).toEqual({
+      entity: 'node',
+      type: 'person',
+    });
+  });
+
+  it('resolves no subject when the list has two entries, or none', () => {
+    expect(hullSubject(composer(['person', 'place']))).toBeUndefined();
+    expect(hullSubject(composer([]))).toBeUndefined();
   });
 });
 

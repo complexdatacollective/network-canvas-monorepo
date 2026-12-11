@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Node from '@codaco/fresco-ui/Node';
 import { filter as networkFilter } from '@codaco/network-query';
+import { getStageNodeTypes } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -201,7 +202,7 @@ const Narrative = ({ stage }: NarrativeProps) => {
   );
 
   // Display Properties
-  const layoutVariable = currentPreset?.layoutVariable ?? '';
+  const layoutId = currentPreset?.layout ?? '';
   const highlight = currentPreset?.highlight ?? [];
   const convexHullVariable = showConvexHulls
     ? (currentPreset?.groupVariable ?? '')
@@ -210,13 +211,20 @@ const Narrative = ({ stage }: NarrativeProps) => {
   // Background Configuration
   const stageBackground = stage.background;
 
-  // Only include nodes that have the layout variable set
+  // Only nodes of the stage's subject types that hold a position in the
+  // preset's layout are shown. Another stage may have placed nodes of other
+  // types in the same layout.
+  const subjectTypes = useMemo(() => getStageNodeTypes(stage), [stage]);
   const nodesWithLayout = useMemo(
     () =>
-      layoutVariable
-        ? nodes.filter((node) => node[entityAttributesProperty][layoutVariable])
+      layoutId
+        ? nodes.filter(
+            (node) =>
+              subjectTypes.includes(node.type) &&
+              node[entityAttributesProperty][layoutId],
+          )
         : [],
-    [nodes, layoutVariable],
+    [nodes, layoutId, subjectTypes],
   );
 
   // Filter edges by display types
@@ -246,15 +254,15 @@ const Narrative = ({ stage }: NarrativeProps) => {
   const nodesWithLayoutRef = useRef(nodesWithLayout);
   nodesWithLayoutRef.current = nodesWithLayout;
 
-  // Sync positions from nodes when layout variable or the node set changes. This
+  // Sync positions from nodes when the preset's layout or the node set changes. This
   // runs before useAutoLayout reads store.positions to seed the simulation.
   useEffect(() => {
-    store.getState().syncFromNodes(nodesWithLayoutRef.current, layoutVariable);
+    store.getState().syncFromNodes(nodesWithLayoutRef.current, layoutId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodeIdsKey, layoutVariable, store]);
+  }, [nodeIdsKey, layoutId, store]);
 
   // Read-only but fully interactive layout. persist:false makes syncToRedux
-  // unreachable, so a node's layoutVariable is never written — but the layout is
+  // unreachable, so a node's position in the layout is never written — but it is
   // otherwise as interactive as the Sociogram's: it runs continuously (settling
   // then idling), dragging a node reheats it (via the simulation handlers wired
   // into the Canvas below), and the participant can pause/resume it from the
@@ -269,7 +277,7 @@ const Narrative = ({ stage }: NarrativeProps) => {
     edges: filteredEdges,
     store,
     nodeRadius: nodeWidth / 2,
-    layoutVariable,
+    layoutId,
     groupVariable: convexHullVariable,
     persist: false,
     runMode: 'continuous',
@@ -286,10 +294,23 @@ const Narrative = ({ stage }: NarrativeProps) => {
     }),
   );
 
-  // Highlight attribute
-  const highlightAttribute = showHighlightedNodes
-    ? highlight[highlightIndex]?.variable
+  // The selected highlight entry names one boolean attribute per node type;
+  // a node lights when its type's attribute is set.
+  const highlightEntry = showHighlightedNodes
+    ? highlight[highlightIndex]
     : undefined;
+  const highlightAttributes = useMemo(
+    () =>
+      highlightEntry === undefined
+        ? undefined
+        : Object.fromEntries(
+            highlightEntry.attributes.map(({ type, variable }) => [
+              type,
+              variable,
+            ]),
+          ),
+    [highlightEntry],
+  );
 
   const underlays = convexHullVariable ? (
     <ConvexHullLayer
@@ -322,7 +343,7 @@ const Narrative = ({ stage }: NarrativeProps) => {
         edges={filteredEdges}
         store={store}
         selectedNodeId={null}
-        highlightAttribute={highlightAttribute}
+        highlightAttributes={highlightAttributes}
         onNodeDragEnd={undefined}
         allowRepositioning={allowRepositioning}
         simulation={

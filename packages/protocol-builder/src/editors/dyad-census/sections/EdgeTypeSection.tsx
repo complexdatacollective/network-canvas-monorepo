@@ -1,12 +1,18 @@
 import { createMessageError } from '@codaco/app-i18n/messages';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import Section from '@codaco/fresco-ui/Section';
+import { edgeTypeAllowsAnyPair } from '@codaco/protocol-validation/edge-type-rules';
 
+import type { EdgeRulesCodebook } from '../../../codebook/edgeTypeDraft.ts';
 import EntityTypePickerField from '../../../fields/EntityTypePickerField.tsx';
 import type { CodebookSubject } from '../../../protocol-context.ts';
+import { useEdgeTypeConnectionsReason } from '../../../sections/useEdgeTypeConnectionsReason.ts';
+import type { EntityTypeNames } from '../../one-to-many-dyad-census/sections/useEntityTypeNames.ts';
 import { censusMessages } from './censusMessages.ts';
 
 export const CREATE_EDGE_FIELD = 'createEdge';
+
+const NO_NODE_TYPES: readonly string[] = [];
 
 /**
  * The connection type a census prompt creates, as a codebook subject.
@@ -43,6 +49,42 @@ export const missingEdgeTypeIssue = (
     ? createMessageError(censusMessages.edgeGoneRefusal)
     : undefined;
 
+/**
+ * The save-time refusal for a Dyad Census or Tie-Strength Census prompt whose
+ * edge type cannot connect any two of the prompt's node types, so that the
+ * participant would not be asked about any pair of nodes. The node type
+ * checkboxes do not let the researcher tick only such types, but a prompt can
+ * still name them: the edge type can be changed after the node types are
+ * ticked, a stored prompt may already name them, and the allowed connections
+ * can change while the dialog is open.
+ *
+ * `undefined` for a prompt naming no edge type or no node types, or an edge
+ * type that the codebook does not have: those are the required rules' and
+ * `missingEdgeTypeIssue`'s.
+ */
+export const unusableEdgeTypeIssue = (
+  codebook: EdgeRulesCodebook,
+  typeId: unknown,
+  nodeTypes: readonly string[],
+  names: EntityTypeNames,
+): string | undefined => {
+  if (
+    typeof typeId !== 'string' ||
+    codebook.edge === undefined ||
+    !Object.hasOwn(codebook.edge, typeId) ||
+    nodeTypes.length === 0 ||
+    edgeTypeAllowsAnyPair(codebook, typeId, nodeTypes)
+  ) {
+    return undefined;
+  }
+  const [onlyType] = nodeTypes;
+  return createMessageError(censusMessages.edgeTypeUnusable, {
+    count: nodeTypes.length,
+    edgeType: names.edgeType(typeId),
+    nodeType: onlyType === undefined ? '' : names.nodeType(onlyType),
+  });
+};
+
 export type EdgeTypeSectionProps = Readonly<{
   /**
    * The group this control makes on its own, where the family gives it one.
@@ -59,6 +101,11 @@ export type EdgeTypeSectionProps = Readonly<{
   hint?: string;
   /** Shown when the prompt is saved without a connection type. */
   requiredMessage: string;
+  /**
+   * The node types of the prompt. An edge type whose allowed connections
+   * permit no pair of them cannot be chosen.
+   */
+  nodeTypes?: readonly string[];
 }>;
 
 /**
@@ -68,6 +115,9 @@ export type EdgeTypeSectionProps = Readonly<{
  * adds or deletes while the dialog is open appears or disappears here — and a
  * researcher whose protocol has no connection type yet makes one from inside
  * the picker, which is where they went looking for it.
+ *
+ * An edge type that cannot connect any two of the prompt's `nodeTypes` is
+ * shown but cannot be chosen. With no node types ticked, every edge type can.
  */
 export default function EdgeTypeSection({
   title,
@@ -75,7 +125,13 @@ export default function EdgeTypeSection({
   label,
   hint,
   requiredMessage,
+  nodeTypes,
 }: EdgeTypeSectionProps) {
+  const unavailableReason = useEdgeTypeConnectionsReason(
+    nodeTypes ?? NO_NODE_TYPES,
+    'prompt',
+  );
+
   const control = (
     <Field<typeof EntityTypePickerField>
       name={CREATE_EDGE_FIELD}
@@ -83,6 +139,7 @@ export default function EdgeTypeSection({
       entityType="edge"
       label={label}
       {...(hint === undefined ? {} : { hint })}
+      {...(nodeTypes === undefined ? {} : { unavailableReason })}
       required={requiredMessage}
     />
   );

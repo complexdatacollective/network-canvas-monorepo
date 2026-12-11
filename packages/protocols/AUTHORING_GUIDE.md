@@ -47,7 +47,9 @@ node packages/protocol-validation/scripts/cli.js <path-to-your-protocol.json>; e
    stages, prompts, panels, Information `items`, form `fields`, filter `rules`, roster sort
    rules (`sortOptions.sortOrder`), `additionalAttributes` rows, roster card and sort properties
    (`cardOptions.additionalProperties`, `sortOptions.sortableProperties`), Narrative `presets`
-   and the rows of their `edges.display` and `highlight` lists, FamilyPedigree diseases,
+   and the rows of their `edges.display` and `highlight` lists and of each highlight entry's
+   `attributes` list, the rows of a Sociogram
+   highlight prompt's `highlight` list, FamilyPedigree diseases,
    NetworkComposer edge settings, and the `options` of categorical and ordinal variables. Each
    id must be a UUID (for example
    `"3f2c8a91-6b4d-4e2f-9a17-5c0d8e6b2a43"`), and no two of these objects anywhere in the
@@ -65,7 +67,7 @@ node packages/protocol-validation/scripts/cli.js <path-to-your-protocol.json>; e
    ego). **Entity display names** (`node.name`, `edge.name`) must be unique across the whole
    codebook (a node and an edge can't both be named "Person").
 6. **References use record KEYS, not `name`s.** A form field's `variable`, a bin prompt's
-   `variable`, a stage's `subject.type`, etc. must equal the UUID under which the variable or
+   `variable`, each entry of a node stage's `subject.types` or of a census prompt's `nodeTypes`, etc. must equal the UUID under which the variable or
    type is registered in the codebook. Columns of a roster data file are the exception: they
    are matched to variables by the variable's `name`, so a roster's card, sort and search
    properties name the file's columns.
@@ -138,14 +140,14 @@ plain string.
 Researcher-facing fields stay plain strings: the protocol `name` and `description`, codebook
 `name`s, `interviewScript`, ids, and asset references.
 
-## 3. Codebook (strict: `{ node?, edge?, ego? }`)
+## 3. Codebook (strict: `{ node?, edge?, ego?, layouts? }`)
 
-All three are optional, but you must define any type a stage references.
+All four are optional, but you must define any type or layout a stage references.
 
 ```jsonc
 "codebook": {
   "node": {
-    "6f1c2b7e-4d3a-4e8b-9c51-2a7d0e9f8b14": { // key = node-type id (UUID, used as stage subject.type)
+    "6f1c2b7e-4d3a-4e8b-9c51-2a7d0e9f8b14": { // key = node-type id (UUID, used in a stage's subject.types)
       "name": "Person",               // REQUIRED name (spaces allowed here); participants never see it
       "color": "node-color-seq-1",    // REQUIRED: node-color-seq-1 … node-color-seq-8
       "shape": { "default": "circle" }, // REQUIRED: default ∈ circle|square|diamond|custom:<id>
@@ -158,12 +160,33 @@ All three are optional, but you must define any type a stage references.
     "b2e94d10-7c6f-4a35-8e2d-91f3c5a06d78": { // key = edge-type id (UUID, used in createEdge / subject)
       "name": "Knows",                 // REQUIRED, unique across codebook; participants never see it
       "color": "edge-color-seq-1",     // optional: edge-color-seq-1 … edge-color-seq-8
+      "directed": true,                // optional: only `true` is allowed; leave it out for an undirected type
+      "endpointRules": [               // optional, ≥1 rule; leave it out to let any two nodes connect
+        { "sourceType": "<node key>", "targetType": "<node key>" }
+      ],
       "variables": { /* see §4 */ }
     }
   },
-  "ego": { "variables": { /* see §4 — but ego vars may NOT use 'unique' validation */ } }
+  "ego": { "variables": { /* see §4 — but ego vars may NOT use 'unique' validation */ } },
+  "layouts": {
+    "b4a09d73-6e2f-4c18-8d5b-f9c1e7a3204d": { // key = layout id (UUID, used in a stage's layout)
+      "name": "layout_person"          // REQUIRED, unique among layouts, and not the name of any node variable
+    }
+  }
 }
 ```
+
+An edge of a **directed** type goes from a source node to a target node, so the edge from A to B
+and the edge from B to A are different edges. An edge of an undirected type joins two nodes in no
+particular order. Each rule in `endpointRules` names a pair of node types that edges of the type
+may join: the source type and the target type for a directed type, or either order for an
+undirected one. A rule that names the same type twice allows two different nodes of that type.
+When `endpointRules` is left out, an edge of the type may join any two nodes. No edge may join a
+node to itself.
+
+A layout is a named set of node positions. A Sociogram, a NetworkComposer or a Narrative preset
+names the layout it uses, and each node stores its position under the layout's id. A layout id
+must not also be the key of a variable.
 
 ### 3.1 Custom node shapes
 
@@ -229,7 +252,6 @@ MUST match the type:
 | `scalar`      | `VisualAnalogScale`                    | `parameters:{minLabel?,maxLabel?}`                         |                                                                      |
 | `datetime`    | `DatePicker`                           | `parameters:{type?:full\|month\|year, min?, max?}`         |                                                                      |
 | `datetime`    | `RelativeDatePicker`                   | `parameters:{anchor?, before?:int, after?:int}`            |                                                                      |
-| `layout`      | —                                      | —                                                          | needed for Sociogram/Narrative `layoutVariable`                      |
 | `location`    | —                                      | —                                                          | needed for Geospatial prompt `variable`                              |
 
 `options` (ordinal/categorical) = `[{ "id": "<uuid>", "label": { "en-US": "…" }, "value": <int|string> }]`.
@@ -254,7 +276,6 @@ non-ascending integer values are allowed.) Option `label`s, and a scalar's `minL
   "options": [ {"label":{"en-US":"Yes"},"value":true}, {"label":{"en-US":"No"},"value":false} ] },
 "2f8e5b6c-a71d-4390-9c4e-d3b0a8f71e25": { "name": "start_date", "type": "datetime", "component": "DatePicker",
   "parameters": { "type": "month" } },
-"b4a09d73-6e2f-4c18-8d5b-f9c1e7a3204d": { "name": "layout", "type": "layout" },
 "73c1e8f4-2b5a-4d09-b6e3-a8f0d4c95712": { "name": "alter_loc", "type": "location" }
 ```
 
@@ -269,11 +290,17 @@ across prompts — instead of re-typing the name and creating a duplicate node.
 
 Base (all stages): `{ "id", "label", "type", "interviewScript"?, "skipLogic"? }` + the
 type-specific keys below. `label` is a localized string; every `text`, `title`, `prompt` and
-`content` below is one too (§2.1). `subject` (where present) = `{ "entity":"node", "type":"<node key>" }`
-(or `entity:"edge"`). Cross-references that MUST resolve in the codebook: `subject.type`; form
-field `variable`; bin/geospatial prompt `variable`; `otherVariable`; `createEdge` (→ an edge
-key); TieStrength `edgeVariable` (must be an **ordinal edge** variable); sociogram/narrative
-`layoutVariable`, `groupVariable`, `highlight`, `edges.create/display`.
+`content` below is one too (§2.1). `subject` (where present) is `{ "entity":"node", "types":["<node key>", …] }`
+on a node stage, or `{ "entity":"edge", "type":"<edge key>" }` on an AlterEdgeForm stage.
+Sociogram and Narrative stages may list several node types, each one once. Every other node
+stage with a `subject` lists exactly one. A NetworkComposer has no `subject`: each of its `nodes`
+entries names one node type. DyadCensus, OneToManyDyadCensus and TieStrengthCensus stages have no
+`subject` either: each prompt names its own node types, and the stage's node types are those of
+its prompts together. Cross-references that MUST resolve in the codebook: each entry of
+`subject.types`, or `subject.type` on an edge stage; each entry of a census prompt's `nodeTypes`,
+`focalTypes` and `listedTypes`; form field `variable`; bin/geospatial prompt `variable`; `otherVariable`; `createEdge` (→ an edge
+key); TieStrength `edgeVariable` (must be an **ordinal edge** variable); sociogram/composer/narrative
+`layout` (→ a key of `codebook.layouts`), `groupVariable`, `highlight`, `edges.create/display`.
 
 Required keys per stage type used by these templates:
 
@@ -285,10 +312,21 @@ Required keys per stage type used by these templates:
 - **AlterEdgeForm**: `subject:{entity:"edge",type:"<edge key>"}` + `form:{fields:[{id,variable(edge key),prompt}]}`.
 - **OrdinalBin**: `subject`(node) + `prompts:[{id,text, variable:"<ordinal node key>", color?, bucketSortOrder?, binSortOrder?}]` (≥1).
 - **CategoricalBin**: `subject`(node) + `prompts:[{id,text, variable:"<categorical node key>", otherVariable?, otherVariablePrompt?, otherOptionLabel?}]` (≥1).
-- **Sociogram**: `subject`(node) + `prompts:[{id,text, layout:{layoutVariable:"<layout node key>"}, edges?:{create?:"<edge key>", display?:["<edge key>"]}, highlight?:{allowHighlighting?:bool, variable?:"<boolean node key>"}}]` (≥1) + `background?:{concentricCircles?:int, skewedTowardCenter?:bool, image?}`.
-- **Narrative**: `subject`(node) + `presets:[{id, label, layoutVariable:"<layout node key>", groupVariable?:"<node key>", edges?:{display?:[{id, type:"<edge key>", label:{"en-US":"…"}}]}, highlight?:[{id, variable:"<boolean node key>", label:{"en-US":"…"}}]}]` (≥1) + `background?` + `behaviours?:{freeDraw?,allowRepositioning?}`.
-- **DyadCensus**: `subject`(node) + `prompts:[{id,text, createEdge:"<edge key>"}]` (≥1).
-- **TieStrengthCensus**: `subject`(node) + `prompts:[{id,text, createEdge:"<edge key>", edgeVariable:"<ordinal edge key>", negativeLabel:"…"}]` (≥1).
+- **Sociogram**: `subject`(node) + `layout:"<layout key>"` + `prompts:[{id,text, highlight?, edges?:{create?:"<edge key>", display?:["<edge key>"]}, allowPositioning?:bool, sortOrder?}]` (≥1) + `background?:{concentricCircles?:int, skewedTowardCenter?:bool, image?}` + `behaviours?:{automaticLayout?:bool}`. Each prompt sets one task. The task has no field of its own and follows from the prompt's keys: a prompt with `edges.create` is a connect task, in which the participant taps two nodes to create or remove an edge of that type; otherwise, a prompt with `highlight:[{id, type:"<node key>", variable:"<boolean node key of that type>"}]` (≥1) is a highlight task, in which tapping a node toggles that attribute; any other prompt is a position task. A prompt cannot have both `highlight` and `edges.create`, and an `edges` object must create edges or list at least one edge type in `display`. During a position task the participant can place nodes on the canvas, move them and take them off it. During a highlight or connect task the participant can do the same, unless the prompt sets `allowPositioning:false`. Leave `allowPositioning` out when it is true, and write `false` only on a highlight or connect prompt: validation refuses it on a position task. Only placed nodes can be tapped, so if the first prompt sets `allowPositioning:false`, turn `automaticLayout` on or make sure that an earlier stage sets the layout. On a stage with several node types, a highlight prompt has at most one entry per node type, and a connect prompt's edge type must allow at least one pair of the stage's node types. A prompt's `sortOrder` sorts the nodes waiting to be placed. It is one list of rules, applied in order, and each rule is one of these:
+  - `{id, type:"<node key>", property:"<variable key of that type>", direction:"asc"|"desc"}` sorts the nodes of that type by the attribute.
+  - `{id, type:"<node key>", property:"<categorical or ordinal variable key of that type>", order:[<option values>]}` puts the nodes of that type in the order of the listed values. Nodes whose value is not listed come after them.
+  - `{id, property:"*", direction:"asc"|"desc"}` sorts every node by the order in which it was named. It has no `type`.
+  - `{id, property:"@type", order:["<node key>", …]}` sorts every node by its node type, in the listed order. It has no `type`, lists only the stage's node types, each at most once, and a list has at most one such rule.
+
+  A rule about an attribute orders only the nodes of its type, and puts them before the nodes of other types. After all the rules, nodes are grouped by node type in the order of the stage's `subject.types`.
+
+  A Sociogram that has `automaticLayout` on, or that has a prompt without `allowPositioning:false`, sets positions in its layout. A Sociogram whose prompts all set `allowPositioning:false` under a manual layout, and every Narrative preset, only shows positions that were set earlier. Architect warns when a stage shows a layout in which no stage sets positions for one of its node types, so make sure that a Sociogram or a NetworkComposer places every node type that a layout's readers show.
+
+- **Narrative**: `subject`(node) + `presets:[{id, label, layout:"<layout key>", groupVariable?:"<node key>", edges?:{display?:[{id, type:"<edge key>", label:{"en-US":"…"}}]}, highlight?:[{id, label:{"en-US":"…"}, attributes:[{id, type:"<node key>", variable:"<boolean node key of that type>"}]}]}]` (≥1) + `background?` + `behaviours?:{freeDraw?,allowRepositioning?}`. A highlight entry has at least one attribute and at most one per node type of the stage. `groupVariable` is allowed only on a stage with one node type.
+- **DyadCensus**: no `subject`. `filter?` + `prompts:[{id,text, createEdge:"<edge key>", nodeTypes:["<node key>", …]}]` (≥1). `nodeTypes` lists at least one node type, each at most once, and each prompt can list different node types. The participant is asked about every pair of nodes of the prompt's node types that the edge type's `endpointRules` allow, and the edge type must allow at least one pair of them. For a directed type, each pair is asked about twice, once in each order, and a "Yes" creates an edge from `dyadSource` to `dyadTarget`, so write the prompt as a question about one direction ("Does {dyadSource_label} ask {dyadTarget_label} for advice?").
+- **OneToManyDyadCensus**: no `subject`. `filter?` + `prompts:[{id,text, createEdge:"<edge key>", focalTypes:["<node key>", …], listedTypes:["<node key>", …], focalRole?:"target", removeAfterConsideration?:true, bucketSortOrder?, binSortOrder?}]` (≥1). Each prompt asks about one connection. Each node whose type is in `focalTypes` takes a turn as the `focal` node, and the participant selects the nodes that it connects to from the nodes whose types are in `listedTypes`. Both lists are required, and each contains node types of the codebook, each at most once. For a directed type, every focal node is the source of the edges, unless the prompt sets `focalRole:"target"`, which makes every focal node the target. A prompt whose edge type is undirected must not set `focalRole`. With the focal node at that end, the edge type's `endpointRules` must connect each focal node type to at least one listed node type, and each listed node type to at least one focal node type. A focal node is shown only the listed nodes that the rules connect it to. `removeAfterConsideration:true` removes a node from the list once it has been the focal node. It matters only on an undirected type, when two node types that the edge type connects, or one type that it connects to itself, are both focal and listed. Without it, a node stays in the list. `bucketSortOrder` sorts the focal nodes, and its rules may name only focal node types. `binSortOrder` sorts the nodes listed below the focal node, and its rules may name only listed node types. Each has the same shape as a Sociogram prompt's `sortOrder`.
+- **TieStrengthCensus**: no `subject`. `filter?` + `prompts:[{id,text, createEdge:"<edge key>", nodeTypes:["<node key>", …], edgeVariable:"<ordinal edge key>", negativeLabel:"…"}]` (≥1). `nodeTypes` works as on a DyadCensus prompt. It asks about pairs in the same way as a DyadCensus, including both orders of each pair for a directed type.
+- **NetworkComposer**: no `subject`. `nodes:[{id, subject:{entity:"node", type:"<node key>"}, label, quickAdd:"<text variable key of that type>", form?:{fields}}]` (≥1, each node type once) + `layout:"<layout key>"` + `background` + `behaviours?:{automaticLayout?:bool}` + `convexHullVariable?` + `edges?:[{id, subject:{entity:"edge", type:"<edge key>"}, label, form?:{fields}}]` (each edge type once). Each node entry is a kind of node that the participant can add, and its `label` names that kind on the screen. Each edge entry's type must allow at least one pair of the node entries' types. A NetworkComposer always sets positions in its layout.
 - **Geospatial**: `subject`(node) + `prompts:[{id,text, variable:"<location node key>"}]` (≥1) + `mapOptions` (all REQUIRED):
   ```jsonc
   "mapOptions": {

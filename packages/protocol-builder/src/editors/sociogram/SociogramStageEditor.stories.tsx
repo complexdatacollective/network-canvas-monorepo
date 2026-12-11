@@ -1,12 +1,29 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 
 import StageEditor from '../../StageEditor.tsx';
-import { fixtureStageId } from '../../testing/protocolFixture.ts';
+import {
+  fixtureLayoutId,
+  fixtureStageId,
+  fixtureTypeId,
+  fixtureVariableId,
+} from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
+import { testId } from '../../testing/testId.ts';
 import { sociogramStageEditor } from './SociogramStageEditor.ts';
+
+const PERSON = fixtureTypeId('node', 'person');
+const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
+const KNOWS = fixtureTypeId('edge', 'knows');
+const ASKS_FOR_ADVICE = fixtureTypeId('edge', 'asks_for_advice');
+const LIVES_WITH = fixtureTypeId('edge', 'lives_with');
+const FAMILY_EDGE = fixtureTypeId('edge', 'family_edge');
+const HAS_CONDITION = fixtureVariableId(
+  { entity: 'node', typeName: 'family member' },
+  'hasConditionX',
+);
 
 const meta = {
   title: 'Protocol Builder/Stage editors/Sociogram',
@@ -61,7 +78,396 @@ export const Editing: Story = {
   },
 };
 
+/**
+ * Choosing what a prompt asks the participant to do. Each task shows only its
+ * own settings: nominating asks for the attribute that records a nomination,
+ * connecting asks for the type of edge it creates, and positioning asks for
+ * neither. Nominating and connecting also offer a switch, on by default, that
+ * lets the participant reposition nodes during the task.
+ */
+export const ChoosingATask: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    const [editFirstPrompt] = canvas.getAllByRole('button', {
+      name: 'Edit prompt',
+    });
+    if (editFirstPrompt === undefined) throw new Error('No prompt to edit.');
+    await userEvent.click(editFirstPrompt);
+    // The row dialog is portalled out of the canvas.
+    const dialog = within(await screen.findByRole('dialog'));
+
+    await userEvent.click(
+      dialog.getByRole('option', { name: /Nominate nodes/u }),
+    );
+    await waitFor(async () => {
+      await expect(
+        dialog.getByText('Boolean attribute for person'),
+      ).toBeVisible();
+    });
+    await expect(dialog.queryByText('Edge type to create')).toBeNull();
+    await expect(
+      dialog.getByRole('switch', {
+        name: 'Allow nodes to be repositioned',
+      }),
+    ).toBeChecked();
+
+    await userEvent.click(
+      dialog.getByRole('option', { name: /Connect nodes/u }),
+    );
+    await waitFor(async () => {
+      await expect(dialog.getByText('Edge type to create')).toBeVisible();
+    });
+    await expect(dialog.queryByText('Boolean attribute for person')).toBeNull();
+    await expect(
+      dialog.getByRole('switch', {
+        name: 'Allow nodes to be repositioned',
+      }),
+    ).toBeChecked();
+
+    await userEvent.click(
+      dialog.getByRole('option', { name: /Position nodes/u }),
+    );
+    await waitFor(async () => {
+      await expect(dialog.queryByText('Edge type to create')).toBeNull();
+    });
+    await expect(dialog.queryByText('Boolean attribute for person')).toBeNull();
+    // A positioning task always lets the participant position nodes.
+    await expect(
+      dialog.queryByRole('switch', {
+        name: 'Allow nodes to be repositioned',
+      }),
+    ).toBeNull();
+  },
+};
+
+/**
+ * A stage that is the first to use its layout, in Manual mode, whose first
+ * prompt connects nodes and lets the participant position them. The
+ * participant can place nodes during that prompt, so the stage needs no
+ * earlier positioning task, and saves as it is.
+ */
+export const FirstPromptConnectsNodes: Story = {
+  args: {
+    stageId: testId('first-use-sociogram'),
+    // A layout of its own, which no earlier stage of the fixture uses.
+    layouts: { [testId('who-knows-whom')]: { name: 'who_knows_whom' } },
+    stage: {
+      type: 'Sociogram',
+      fields: {
+        label: { 'en-US': 'Who knows whom' },
+        subject: { entity: 'node', types: [PERSON] },
+        background: { concentricCircles: 4, skewedTowardCenter: true },
+        behaviours: {},
+        layout: testId('who-knows-whom'),
+        prompts: [
+          {
+            id: testId('first-use-prompt'),
+            text: { 'en-US': 'Link the people who know each other.' },
+            edges: {
+              create: fixtureTypeId('edge', 'knows'),
+              display: [fixtureTypeId('edge', 'knows')],
+            },
+          },
+        ],
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await expect(
+      await canvas.findByText(/Link the people who know each other/u),
+    ).toBeVisible();
+    // The stage names a layout the codebook has, so nothing is wrong with it.
+    await expect(canvas.getAllByText(/who_knows_whom/u).length).toBeGreaterThan(
+      0,
+    );
+    await expect(canvas.queryByText(/not in the codebook/u)).toBeNull();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Save stage' }));
+    await waitFor(async () => {
+      await expect(
+        canvas.getByRole('status', { name: 'Save status' }),
+      ).toHaveTextContent('Saved “Who knows whom”.');
+    });
+  },
+};
+
+/**
+ * A stage that is the first to use its layout, in Manual mode, whose first
+ * prompt connects nodes and does not let the participant position them. No
+ * node is on the canvas when that prompt opens, so the prompts section warns.
+ * Automatic mode places the nodes itself, and the warning goes.
+ */
+export const FirstPromptDoesNotPositionNodes: Story = {
+  args: {
+    stageId: testId('first-use-sociogram'),
+    // A layout of its own, which no earlier stage of the fixture uses.
+    layouts: { [testId('who-knows-whom')]: { name: 'who_knows_whom' } },
+    stage: {
+      type: 'Sociogram',
+      fields: {
+        label: { 'en-US': 'Who knows whom' },
+        subject: { entity: 'node', types: [PERSON] },
+        background: { concentricCircles: 4, skewedTowardCenter: true },
+        behaviours: {},
+        layout: testId('who-knows-whom'),
+        prompts: [
+          {
+            id: testId('first-use-prompt'),
+            text: { 'en-US': 'Link the people who know each other.' },
+            allowPositioning: false,
+            edges: {
+              create: fixtureTypeId('edge', 'knows'),
+              display: [fixtureTypeId('edge', 'knows')],
+            },
+          },
+        ],
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await expect(
+      await canvas.findByText('Nodes are not placed before this task'),
+    ).toBeVisible();
+
+    await userEvent.click(
+      canvas.getByRole('option', { name: /^Automatic mode/u }),
+    );
+    await waitFor(async () => {
+      await expect(
+        canvas.queryByText('Nodes are not placed before this task'),
+      ).toBeNull();
+    });
+  },
+};
+
+/**
+ * A stage that shows two node types. The subject is a set of tick boxes, each
+ * prompt sets nomination for each type, and one list of sort rules covers both
+ * types, including the order the types are handed over in.
+ */
+export const SeveralNodeTypes: Story = {
+  args: {
+    stageId: testId('several-types-sociogram'),
+    stage: {
+      type: 'Sociogram',
+      fields: {
+        label: { 'en-US': 'People and family' },
+        subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
+        background: { concentricCircles: 4, skewedTowardCenter: true },
+        behaviours: { automaticLayout: true },
+        layout: fixtureLayoutId('layout'),
+        prompts: [
+          {
+            id: testId('several-types-prompt'),
+            text: { 'en-US': 'Tap everyone you trust.' },
+            highlight: [
+              {
+                id: testId('several-types-highlight'),
+                type: PERSON,
+                variable: fixtureVariableId(
+                  { entity: 'node', typeName: 'person' },
+                  'highlighted',
+                ),
+              },
+            ],
+            sortOrder: [
+              {
+                id: testId('several-types-sort'),
+                type: FAMILY_MEMBER,
+                property: fixtureVariableId(
+                  { entity: 'node', typeName: 'family member' },
+                  'fm_name',
+                ),
+                direction: 'asc',
+              },
+              {
+                id: testId('several-types-sort-by-type'),
+                property: '@type',
+                order: [FAMILY_MEMBER, PERSON],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    await expect(
+      canvas.getByRole('checkbox', { name: 'person' }),
+    ).toBeChecked();
+    await expect(
+      canvas.getByRole('checkbox', { name: 'family member' }),
+    ).toBeChecked();
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Edit prompt' }));
+    const dialog = within(await screen.findByRole('dialog'));
+
+    await waitFor(async () => {
+      await expect(
+        dialog.getByText('Boolean attribute for person'),
+      ).toBeVisible();
+    });
+    await expect(
+      dialog.getByRole('switch', { name: 'Nominate nodes of type person' }),
+    ).toBeChecked();
+    const nominateFamily = dialog.getByRole('switch', {
+      name: 'Nominate nodes of type family member',
+    });
+    await expect(nominateFamily).not.toBeChecked();
+    await expect(
+      dialog.queryByText('Boolean attribute for family member'),
+    ).toBeNull();
+    await expect(
+      dialog.getByRole('switch', { name: 'Sort unplaced nodes' }),
+    ).toBeChecked();
+    const sortAttributes = dialog.getAllByRole('combobox', {
+      name: 'Attribute',
+    });
+    await expect(sortAttributes[0]).toHaveDisplayValue('fm_name');
+    await expect(sortAttributes[1]).toHaveDisplayValue('Node type');
+    await expect(
+      dialog.getByRole('list', { name: 'Order of node types' }),
+    ).toBeVisible();
+
+    // Turning nomination on for a second type and choosing its attribute,
+    // then turning it off again, leaves that type out of the task.
+    await userEvent.click(nominateFamily);
+    await waitFor(async () => {
+      await expect(
+        dialog.getByText('Boolean attribute for family member'),
+      ).toBeVisible();
+    });
+    const familyField = dialog
+      .getByText('Boolean attribute for family member', {
+        selector: 'label[id$="-label"]',
+      })
+      .closest<HTMLElement>('[data-field-name]');
+    const trigger = familyField?.querySelector<HTMLElement>(
+      '[data-field-focus-target]',
+    );
+    if (!trigger) throw new Error('No attribute picker for family member');
+    await userEvent.click(trigger);
+    const option = await waitFor(() => {
+      const row = document.body.querySelector<HTMLElement>(
+        `[data-attribute-picker-popup][data-open] [role="option"][data-attribute-id="${HAS_CONDITION}"]`,
+      );
+      if (row === null) throw new Error('The attribute list is not open');
+      return row;
+    });
+    await userEvent.click(option);
+    await userEvent.click(nominateFamily);
+    await waitFor(async () => {
+      await expect(
+        dialog.queryByText('Boolean attribute for family member'),
+      ).toBeNull();
+    });
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(async () => {
+      await expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    await userEvent.click(canvas.getByRole('button', { name: 'Save stage' }));
+    const committed = canvas.getByRole('region', {
+      name: 'What the host was asked to commit',
+    });
+    await waitFor(async () => {
+      await expect(committed).toHaveTextContent(
+        testId('several-types-highlight'),
+      );
+    });
+    await expect(committed).not.toHaveTextContent(HAS_CONDITION);
+  },
+};
+
 /** Someone else holds the stage: every control is inert. */
 export const Spectating: Story = {
   args: { readOnly: true },
+};
+
+/**
+ * The list of prompts, each showing the edge types that it creates and
+ * displays: a prompt that only displays edges, prompts that create an
+ * undirected and a directed edge type and display others, and a prompt that
+ * neither creates nor displays edges. The type that a prompt creates is always
+ * displayed, so it is not repeated among the types that it also displays.
+ */
+export const PromptSummaries: Story = {
+  args: {
+    stageId: testId('prompt-summaries-sociogram'),
+    edgeTypes: {
+      [FAMILY_EDGE]: {
+        name: 'supports',
+        color: 'edge-color-seq-1',
+        directed: true,
+      },
+    },
+    stage: {
+      type: 'Sociogram',
+      fields: {
+        label: { 'en-US': 'People and family' },
+        subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
+        background: { concentricCircles: 4, skewedTowardCenter: true },
+        behaviours: { automaticLayout: true },
+        layout: fixtureLayoutId('layout'),
+        prompts: [
+          {
+            id: testId('prompt-summaries-sociogram-layout'),
+            text: {
+              'en-US': 'Place the people who know each other close together.',
+            },
+            edges: { display: [KNOWS] },
+          },
+          {
+            id: testId('prompt-summaries-sociogram-knows'),
+            text: { 'en-US': 'Link the people who know each other.' },
+            edges: { create: KNOWS, display: [KNOWS, LIVES_WITH] },
+          },
+          {
+            id: testId('prompt-summaries-sociogram-advice'),
+            text: {
+              'en-US':
+                'Draw an arrow from each person to the people they ask for advice.',
+            },
+            edges: {
+              create: ASKS_FOR_ADVICE,
+              display: [ASKS_FOR_ADVICE, FAMILY_EDGE, KNOWS],
+            },
+          },
+          {
+            id: testId('prompt-summaries-sociogram-plain'),
+            text: { 'en-US': 'Move everyone you see often to the centre.' },
+          },
+        ],
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+    await expect(
+      await canvas.findByText('Displays edges of type knows.'),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByText('Creates edges of type asks_for_advice.'),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByText(
+        'Also displays edges of these types: supports and knows.',
+      ),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByText('Also displays edges of type lives_with.'),
+    ).toBeInTheDocument();
+  },
 };

@@ -1,16 +1,17 @@
 import { z } from 'zod';
 
 import { withUniqueObjectIds } from '../../../utils/protocolObjectIds.ts';
-import { findDuplicateValue } from '../../../utils/validation-helpers.ts';
 import {
   EdgeStageSubjectSchema,
   imageOrCirclesBackgroundSchema,
-  NodeStageSubjectSchema,
   uniqueFormFieldVariables,
 } from '../common/index.ts';
+import { NodeEntitySubjectSchema } from '../common/subjects.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
+import { layoutReference } from '../layout-reference.ts';
 import { localizedString, nonBlankText } from '../localized-string.ts';
 import { protocolObjectId } from '../protocol-object-id.ts';
+import { withStageSubjectResolution } from '../stage-subject-resolution.ts';
 import { ComponentTypes } from '../variables/types.ts';
 import {
   datePickerParametersSchema,
@@ -148,82 +149,96 @@ export const ComposerFormSchema = z.strictObject({
 });
 export type ComposerForm = z.infer<typeof ComposerFormSchema>;
 
-export const networkComposerStage = withUniqueObjectIds(
-  baseStageSchema.extend({
-    type: z.literal('NetworkComposer'),
-    subject: NodeStageSubjectSchema,
-    // The text variable populated by the inline quick-add name field when a node
-    // is added from the tool palette. The quick-add field now runs the variable's
-    // codebook validation (see interview's AddNodeInput), so it is a validated
-    // writer like any other form field.
-    quickAdd: entityAttributeReference({
-      subject: 'stageSubject',
-      usage: 'validatedAttribute',
-    }),
-    // The layout variable that stores each node's { x, y } position. The canvas
-    // merges positions into node attributes under this key, so any other type
-    // would have its collected value overwritten.
-    layoutVariable: entityAttributeReference({
-      subject: 'stageSubject',
-      requireType: ['layout'],
-      usage: 'unvalidatedAttribute',
-    }),
-    // Attribute form shown in the inspector when a node is selected.
-    nodeForm: ComposerFormSchema.optional(),
-    // The categorical variable whose values are drawn as convex hulls.
-    // Participants toggle a node's group membership (a value of this variable)
-    // via the Groups tool or by lasso-selecting nodes; membership also drives
-    // the automatic layout's group-cohesion force. Those interactions write
-    // directly to the node without applying the variable's validation rules.
-    convexHullVariable: entityAttributeReference({
-      subject: 'stageSubject',
-      requireType: ['categorical'],
-      usage: 'unvalidatedAttribute',
-    }).optional(),
-    background: imageOrCirclesBackgroundSchema,
-    behaviours: z
-      .strictObject({
-        // Whether automatic (force-directed) layout is ON when the stage first
-        // opens. A flat boolean, matching the shared canvas behaviours used by the
-        // Sociogram and Narrative. Unlike those, NetworkComposer treats this only
-        // as the DEFAULT: participants turn automatic layout on and off during the
-        // interview via a toggle, and that live choice is persisted in stage
-        // metadata (see NetworkComposerStageMetadataSchema).
-        automaticLayout: z.boolean().optional(),
-      })
-      .optional(),
-    // Each entry is a drawable edge type. `subject` carries the edge type so an
-    // edge form's fields resolve their variable references against that edge type
-    // (via collectEntityAttributeReferences' stageSubjectOf), not the node subject.
-    // Optional: a stage may define no edge types, and the editor's `prune` strips
-    // an empty edges array on save (so it arrives undefined, not []).
-    edges: z
-      .array(
-        z.strictObject({
-          id: protocolObjectId('composerEdge'),
-          subject: EdgeStageSubjectSchema,
-          // The words participants choose this edge type by in the toolbar,
-          // and the title of its editor: they never read the type's name.
-          label: localizedString(nonBlankText(), {
-            format: 'plain',
-            lines: 'single',
-          }),
-          form: ComposerFormSchema.optional(),
-        }),
-      )
-      .superRefine((edges, ctx) => {
-        // Edge TYPE IDS, not names: compared exactly, never case-folded.
-        const duplicateType = findDuplicateValue(
-          edges.map((edge) => edge.subject.type),
-        );
-        if (duplicateType) {
-          ctx.addIssue({
-            code: 'custom' as const,
-            message: `Network Composer edges contain duplicate type "${duplicateType}"`,
-            path: [],
-          });
-        }
-      })
-      .optional(),
+// The text variable populated by the inline quick-add name field when a node
+// of an entry's type is added from the tool palette. The quick-add field runs
+// the variable's codebook validation (see interview's AddNodeInput), so it is
+// a validated writer like any other form field.
+const composerQuickAdd = entityAttributeReference({
+  subject: 'stageSubject',
+  usage: 'validatedAttribute',
+});
+
+// One kind of node participants add from the toolbar. `subject` names the
+// entry's node type, so its quick-add attribute and form fields resolve
+// against that type (via collectEntityAttributeReferences' stageSubjectOf),
+// as an edge entry's form resolves against its edge type.
+const ComposerNodeEntrySchema = z.strictObject({
+  id: protocolObjectId('composerNode'),
+  subject: NodeEntitySubjectSchema,
+  // The words on the entry's toolbar button: participants never read the
+  // node type's name.
+  label: localizedString(nonBlankText(), {
+    format: 'plain',
+    lines: 'single',
   }),
+  quickAdd: composerQuickAdd,
+  // Attribute form shown in the inspector when a node of this type is
+  // selected.
+  form: ComposerFormSchema.optional(),
+});
+
+export const networkComposerStage = withStageSubjectResolution(
+  withUniqueObjectIds(
+    baseStageSchema.extend({
+      type: z.literal('NetworkComposer'),
+      // The stage's node types are its entries' types, in entry order, which is
+      // the toolbar order. The stage has no subject of its own. The protocol
+      // schema refuses two entries of one type, naming the type from the
+      // codebook; the edge entries get the same check.
+      nodes: z.array(ComposerNodeEntrySchema).min(1),
+      // The layout the stage stores each node's { x, y } position in, under the
+      // layout's id on the node.
+      layout: layoutReference(),
+      // The categorical variable whose values are drawn as convex hulls. Only a
+      // stage with one node entry has groups; the variable resolves against
+      // that entry's type.
+      // Participants toggle a node's group membership (a value of this variable)
+      // via the Groups tool or by lasso-selecting nodes; membership also drives
+      // the automatic layout's group-cohesion force. Those interactions write
+      // directly to the node without applying the variable's validation rules.
+      convexHullVariable: entityAttributeReference({
+        subject: 'stageSubject',
+        requireType: ['categorical'],
+        usage: 'unvalidatedAttribute',
+      }).optional(),
+      background: imageOrCirclesBackgroundSchema,
+      behaviours: z
+        .strictObject({
+          // Whether automatic (force-directed) layout is ON when the stage first
+          // opens. A flat boolean, matching the shared canvas behaviours used by the
+          // Sociogram and Narrative. Unlike those, NetworkComposer treats this only
+          // as the DEFAULT: participants turn automatic layout on and off during the
+          // interview via a toggle, and that live choice is persisted in stage
+          // metadata (see NetworkComposerStageMetadataSchema).
+          automaticLayout: z.boolean().optional(),
+        })
+        .optional(),
+      // Each entry is a drawable edge type. `subject` carries the edge type so an
+      // edge form's fields resolve their variable references against that edge type
+      // (via collectEntityAttributeReferences' stageSubjectOf), not the node subject.
+      // Optional: a stage may define no edge types, and the editor's `prune` strips
+      // an empty edges array on save (so it arrives undefined, not []).
+      edges: z
+        .array(
+          z.strictObject({
+            id: protocolObjectId('composerEdge'),
+            subject: EdgeStageSubjectSchema,
+            // The words participants choose this edge type by in the toolbar,
+            // and the title of its editor: they never read the type's name.
+            label: localizedString(nonBlankText(), {
+              format: 'plain',
+              lines: 'single',
+            }),
+            form: ComposerFormSchema.optional(),
+          }),
+        )
+        .optional(),
+    }),
+  ),
+  {
+    from: 'soleListEntry',
+    list: 'nodes',
+    path: ['subject', 'type'],
+    entity: 'node',
+  },
 );

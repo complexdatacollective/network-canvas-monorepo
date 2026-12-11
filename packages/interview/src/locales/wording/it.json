@@ -49,7 +49,6 @@
   "interview.interfaceText.validation.unique": "Deve essere univoco.",
   "interview.interfaces.addNamePlaceholder": "Digita un nome, poi premi Invio",
   "interview.interfaces.binSelectPlaceHere": "Posiziona qui",
-  "interview.interfaces.composerAddNode": "Aggiungi nodo",
   "interview.interfaces.composerAutomaticLayout": "Disposizione automatica",
   "interview.interfaces.composerDrawEdge": "Traccia un legame",
   "interview.interfaces.composerGroups": "Gruppi",

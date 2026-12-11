@@ -49,7 +49,6 @@
   "interview.interfaceText.validation.unique": "Must be unique.",
   "interview.interfaces.addNamePlaceholder": "Type a name, then press Enter",
   "interview.interfaces.binSelectPlaceHere": "Place here",
-  "interview.interfaces.composerAddNode": "Add node",
   "interview.interfaces.composerAutomaticLayout": "Automatic layout",
   "interview.interfaces.composerDrawEdge": "Draw edge",
   "interview.interfaces.composerGroups": "Groups",

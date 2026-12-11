@@ -8,6 +8,7 @@ import {
 import { renameKeys, setValueAt, valueAt } from './protocolObjectIdRewrite.ts';
 import {
   isAttributeHit,
+  isLayoutHit,
   isTypeHit,
   walkSchemaReferences,
 } from './schemaReferenceWalk.ts';
@@ -30,6 +31,13 @@ export type CodebookIdRenames = {
    * types', then the ego's. Absent, every variable keeps its id.
    */
   variableId?: (variableId: string, owner: VariableOwner) => string;
+  /**
+   * The new id of the layout stored under `layoutId`. Called once for each
+   * layout, in codebook order, before `variableId` is called for any
+   * variable, so a caller giving out ids can let layouts claim theirs first.
+   * Absent, every layout keeps its id.
+   */
+  layoutId?: (layoutId: string) => string;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -105,12 +113,14 @@ const renamedAttributeName = (
 };
 
 /**
- * Gives every node type, edge type and variable in `root`'s codebook the id
- * `renames` names for it, and points every reference to each at its new id:
- * every site `schema` tags as an entity type reference or an entity
- * attribute reference, including each attribute text that shows dynamic
- * values names (`ego_<id>`), whose name in the text is rewritten.
- * `root` is changed in place: it must be a copy the caller owns.
+ * Gives every node type, edge type, variable and layout in `root`'s codebook
+ * the id `renames` names for it, and points every reference to each type and
+ * variable at its new id: every site `schema` tags as an entity type
+ * reference or an entity attribute reference, including each attribute text
+ * that shows dynamic values names (`ego_<id>`), whose name in the text is
+ * rewritten. A layout is renamed in the codebook, at every site `schema` tags
+ * as a layout reference, and in every node filter rule naming it. `root` is changed in place: it must be a copy the caller
+ * owns.
  *
  * Every reference is resolved against the document as it was before any
  * renaming, so a variable is renamed by the type that owned it under that
@@ -137,6 +147,13 @@ export const rewriteCodebookIds = (
       new Map(Object.keys(types).map((type) => [type, rename(type, entity)])),
     );
   }
+
+  const layouts = isRecord(codebook) ? codebook.layouts : undefined;
+  const renameLayout = renames.layoutId;
+  const layoutRenames =
+    isRecord(layouts) && renameLayout !== undefined
+      ? new Map(Object.keys(layouts).map((key) => [key, renameLayout(key)]))
+      : undefined;
 
   const records = variableRecordsOf(codebook);
   const variableRenames = new Map<string, Map<string, string>>();
@@ -180,8 +197,34 @@ export const rewriteCodebookIds = (
         writes.push({ path: hit.path, value: renamed });
       continue;
     }
+    if (isLayoutHit(hit)) {
+      const renamed = layoutRenames?.get(hit.layoutId);
+      if (renamed !== undefined)
+        writes.push({ path: hit.path, value: renamed });
+      continue;
+    }
     if (!isAttributeHit(hit) || hit.dataSourceColumn) continue;
-    const owner = hit.subject ?? filterRuleOwner(root, hit.path);
+    // A node rule may name a layout, which keeps the id of the layout
+    // variable it was in schema 8 (positions are stored under it). A variable
+    // of the rule's own node type under the same key is what the rule names.
+    const ruleOwner =
+      hit.subject === undefined ? filterRuleOwner(root, hit.path) : undefined;
+    if (
+      ruleOwner?.entity === 'node' &&
+      isRecord(layouts) &&
+      Object.hasOwn(layouts, hit.variableId) &&
+      !records.some(
+        ({ owner, variables }) =>
+          ownerKey(owner) === ownerKey(ruleOwner) &&
+          Object.hasOwn(variables, hit.variableId),
+      )
+    ) {
+      const renamed = layoutRenames?.get(hit.variableId);
+      if (renamed !== undefined)
+        writes.push({ path: hit.path, value: renamed });
+      continue;
+    }
+    const owner = hit.subject ?? ruleOwner;
     const renamed =
       owner === undefined
         ? uniqueVariableRename(hit.variableId)
@@ -221,5 +264,8 @@ export const rewriteCodebookIds = (
     const types = isRecord(codebook) ? codebook[entity] : undefined;
     const byType = typeRenames.get(entity);
     if (isRecord(types) && byType !== undefined) renameKeys(types, byType);
+  }
+  if (isRecord(layouts) && layoutRenames !== undefined) {
+    renameKeys(layouts, layoutRenames);
   }
 };

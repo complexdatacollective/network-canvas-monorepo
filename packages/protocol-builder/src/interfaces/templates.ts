@@ -14,8 +14,7 @@ import { stageFieldsForEditing } from '../stageDocument.ts';
  * otherwise have to set by hand on every stage — not a schema default. The
  * schema is deliberately permissive about these keys, so leaving one unset
  * produces a valid stage that behaves differently from the one the interface
- * was designed around (a Narrative with no automatic layout, an
- * OneToManyDyadCensus that keeps considered alters).
+ * was designed around (a Narrative with no automatic layout).
  *
  * Only interfaces with such a default appear here. Everything else resolves to
  * `{}`, which is why `getInterfaceTemplate` answers for every stage type rather than only the ones listed.
@@ -47,11 +46,6 @@ const DEFAULT_CIRCLES_BACKGROUND = {
 const INTERFACE_TEMPLATES: Partial<
   Record<StageType, Record<string, FieldValue>>
 > = {
-  OneToManyDyadCensus: {
-    behaviours: {
-      removeAfterConsideration: true,
-    },
-  },
   Sociogram: {
     background: DEFAULT_CIRCLES_BACKGROUND,
   },

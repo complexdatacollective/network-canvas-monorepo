@@ -6,9 +6,14 @@ import { NodeColorSequence } from '@codaco/protocol-validation';
 import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { newEntityDraft } from '../../../codebook/components/CodebookEntityEditorDialog.tsx';
+import { narrativePresets } from '../../../editors/narrative/sections/presets/narrativePresets.tsx';
+import { useStageValue } from '../../../form/stageFormHooks.ts';
 import {
+  fixtureLayoutId,
   fixtureStageId,
   fixtureTypeId,
+  fixtureVariableId,
+  loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId, testTypeId } from '../../../testing/testId.ts';
@@ -16,7 +21,6 @@ import {
   TestPromptEditor,
   TestPromptPreview,
 } from '../../__tests__/rowFixtures.tsx';
-import NodeLayoutSection from '../../canvas-behaviours/NodeLayoutSection.tsx';
 import PromptsSection from '../../PromptsSection.tsx';
 import SubjectSection from '../SubjectSection.tsx';
 import { changeSubjectTo } from './changeSubject.ts';
@@ -24,6 +28,7 @@ import { changeSubjectTo } from './changeSubject.ts';
 const PLACE = testTypeId('place');
 const PERSON = fixtureTypeId('node', 'person');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
+const KNOWS = fixtureTypeId('edge', 'knows');
 
 /** Copy in the fixture protocol's only language, as schema 9 holds it. */
 const en = (text: string) => ({ 'en-US': text });
@@ -113,6 +118,16 @@ const pickedTypeBehindTheQuestion = (): string | undefined => {
   return undefined;
 };
 
+/** Shows the subject the stage is holding, as the stage would save it. */
+function StageSubjectProbe() {
+  const subject = useStageValue('subject');
+  return (
+    <output aria-label="Stage subject">
+      {JSON.stringify(subject ?? null)}
+    </output>
+  );
+}
+
 describe('the section that says what a stage is about', () => {
   it('offers the protocol’s own node types, and nothing else', () => {
     renderStageEditor({
@@ -179,6 +194,42 @@ describe('the section that says what a stage is about', () => {
       { title: 'Edge setup', state: 'Finished' },
       { title: 'Filter network', state: 'Switched off' },
     ]);
+  });
+
+  /**
+   * The picker offers one type, and the stage stores its node types as a
+   * list: a pick reaches the stage as a list holding that one type.
+   */
+  it('writes a one-element types list', async () => {
+    const harness = renderStageEditor({
+      stage: {
+        id: fixtureStageId('name-generator-1'),
+        type: 'NameGenerator' as const,
+        fields: {
+          label: en('Name Generator'),
+          subject: { entity: 'node', types: [PERSON] },
+        },
+      },
+      sections: (
+        <>
+          <SubjectSection entity="node" />
+          <StageSubjectProbe />
+        </>
+      ),
+    });
+
+    await harness.user.click(
+      screen.getByRole('radio', { name: 'family member' }),
+    );
+
+    await waitFor(() =>
+      expect(
+        JSON.parse(
+          screen.getByRole('status', { name: 'Stage subject' }).textContent ??
+            'null',
+        ),
+      ).toEqual({ entity: 'node', types: [FAMILY_MEMBER] }),
+    );
   });
 
   it('saves the stage it opened, unchanged', async () => {
@@ -697,7 +748,12 @@ describe('naming a new type', () => {
     expect(
       await screen.findByText('A type named "Person" already exists.'),
     ).toBeInTheDocument();
-    expect(edgeTypeNames(harness)).toEqual(['family_edge', 'knows']);
+    expect(edgeTypeNames(harness)).toEqual([
+      'family_edge',
+      'knows',
+      'asks_for_advice',
+      'lives_with',
+    ]);
   });
 });
 
@@ -792,7 +848,7 @@ describe('changing a subject the stage is configured for', () => {
         type: 'NameGenerator' as const,
         fields: {
           label: en('Name Generator'),
-          subject: { entity: 'node', type: PERSON },
+          subject: { entity: 'node', types: [PERSON] },
         },
       },
       sections: nodeSubjectAndPrompts,
@@ -932,67 +988,729 @@ describe('choosing a type for a stage that has never had one', () => {
     expect(screen.queryByText(FIRST_CHOICE_TITLE)).not.toBeInTheDocument();
   });
 
-  it('does not ask for the first type on an interface that has defaults', async () => {
-    const harness = renderStageEditor({
-      stage: {
-        type: 'NetworkComposer' as const,
-        fields: {
-          label: en('Build your network'),
-          behaviours: { automaticLayout: true },
-          background: { concentricCircles: 4, skewedTowardCenter: false },
+  /**
+   * A draft saved before it was checked can hold its subject in any shape.
+   * The picker shows the one type a node subject lists, and no type for any
+   * subject it cannot read as exactly one, rather than failing to render.
+   */
+  describe('a draft subject in any shape', () => {
+    const NAME_GENERATOR_STAGE = loadFixtureStage('name-generator-1');
+    const renderWithSubject = (subject: unknown) =>
+      renderStageEditor({
+        stage: {
+          id: NAME_GENERATOR_STAGE.id,
+          type: NAME_GENERATOR_STAGE.type,
+          fields: { ...NAME_GENERATOR_STAGE.fields, subject },
         },
-      },
-      sections: nodeSubjectAndFilter,
+        sections: <SubjectSection entity="node" />,
+      });
+    const checkedTypes = () =>
+      screen
+        .getAllByRole('radio')
+        .flatMap((radio) =>
+          radio instanceof HTMLInputElement && radio.checked
+            ? [radio.value]
+            : [],
+        );
+
+    it('checks the one type a node subject lists', () => {
+      renderWithSubject({ entity: 'node', types: [FAMILY_MEMBER] });
+      expect(checkedTypes()).toEqual([FAMILY_MEMBER]);
     });
 
-    await harness.user.click(screen.getByRole('radio', { name: 'person' }));
+    it.each([
+      ['two types', { entity: 'node', types: [PERSON, FAMILY_MEMBER] }],
+      ['an empty list', { entity: 'node', types: [] }],
+      ['a list holding a number', { entity: 'node', types: [1] }],
+      ['the schema 8 shape', { entity: 'node', type: PERSON }],
+      ['an edge subject', { entity: 'edge', type: PERSON }],
+    ])('checks no type for a node subject with %s', (_, subject) => {
+      renderWithSubject(subject);
+      expect(checkedTypes()).toEqual([]);
+    });
+  });
+});
 
-    await waitFor(() =>
-      expect(screen.getByRole('radio', { name: 'person' })).toBeChecked(),
+/**
+ * A Sociogram may show several node types, so its subject is a set the
+ * researcher ticks types in and out of. Only the settings about a removed type
+ * go with it.
+ */
+describe('the node types a Sociogram shows', () => {
+  const HIGHLIGHTED = fixtureVariableId(
+    { entity: 'node', typeName: 'person' },
+    'highlighted',
+  );
+  const HAS_CONDITION = fixtureVariableId(
+    { entity: 'node', typeName: 'family member' },
+    'hasConditionX',
+  );
+  const PERSON_NAME = fixtureVariableId(
+    { entity: 'node', typeName: 'person' },
+    'name',
+  );
+  const FAMILY_NAME = fixtureVariableId(
+    { entity: 'node', typeName: 'family member' },
+    'fm_name',
+  );
+  const personRule = {
+    id: testId('sort-person'),
+    type: PERSON,
+    property: PERSON_NAME,
+    direction: 'asc',
+  };
+  const personEntry = {
+    id: testId('highlight-person'),
+    type: PERSON,
+    variable: HIGHLIGHTED,
+  };
+
+  const sociogram = (
+    types: readonly string[] | undefined,
+    prompts: readonly Record<string, unknown>[],
+  ) => ({
+    stage: {
+      id: testId('several-types-sociogram'),
+      type: 'Sociogram' as const,
+      fields: {
+        label: en('Sociogram'),
+        ...(types === undefined ? {} : { subject: { entity: 'node', types } }),
+        background: { concentricCircles: 4, skewedTowardCenter: true },
+        behaviours: { automaticLayout: true },
+        layout: fixtureLayoutId('layout'),
+        prompts,
+      },
+    },
+    sections: nodeSubjectAndPrompts,
+  });
+
+  const savedFields = async (harness: Harness) =>
+    (await harness.submit())?.stageDocument ?? {};
+
+  it('adding a type keeps the prompts', async () => {
+    const prompt = {
+      id: testId('layout-prompt'),
+      text: en('Place everyone'),
+      sortOrder: [personRule],
+    };
+    const harness = renderStageEditor(sociogram([PERSON], [prompt]));
+
+    await harness.user.click(
+      await screen.findByRole('checkbox', { name: 'family member' }),
     );
-    expect(screen.queryByText(FIRST_CHOICE_TITLE)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByRole('checkbox', { name: 'family member' }),
+      ).toBeChecked(),
+    );
+    // Nothing the stage says about its other type is lost, so nothing asks.
+    expect(
+      screen.queryByRole('button', { name: 'Change the node type' }),
+    ).not.toBeInTheDocument();
+
+    const saved = await savedFields(harness);
+    expect(saved.subject).toEqual({
+      entity: 'node',
+      types: [PERSON, FAMILY_MEMBER],
+    });
+    expect(saved.prompts).toEqual([prompt]);
   });
 
-  it('still asks when a default has been changed', async () => {
-    const harness = renderStageEditor({
-      stage: {
-        type: 'NetworkComposer' as const,
-        fields: {
-          label: en('Build your network'),
-          behaviours: { automaticLayout: false },
-          background: { concentricCircles: 4, skewedTowardCenter: false },
+  it('removing a type prunes only its rows', async () => {
+    const harness = renderStageEditor(
+      sociogram(
+        [PERSON, FAMILY_MEMBER],
+        [
+          {
+            id: testId('highlight-prompt'),
+            text: en('Tap everyone you trust'),
+            highlight: [
+              personEntry,
+              {
+                id: testId('highlight-family'),
+                type: FAMILY_MEMBER,
+                variable: HAS_CONDITION,
+              },
+            ],
+            sortOrder: [
+              personRule,
+              {
+                id: testId('sort-family'),
+                type: FAMILY_MEMBER,
+                property: FAMILY_NAME,
+                direction: 'desc',
+              },
+              {
+                id: testId('sort-by-type'),
+                property: '@type',
+                order: [FAMILY_MEMBER, PERSON],
+              },
+            ],
+          },
+        ],
+      ),
+    );
+
+    await harness.user.click(
+      await screen.findByRole('checkbox', { name: 'family member' }),
+    );
+    expect(
+      await screen.findByText('Remove this node type?'),
+    ).toBeInTheDocument();
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Remove the node type' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('checkbox', { name: 'family member' }),
+      ).not.toBeChecked(),
+    );
+
+    const saved = await savedFields(harness);
+    expect(saved.subject).toEqual({ entity: 'node', types: [PERSON] });
+    expect(saved.prompts).toEqual([
+      {
+        id: testId('highlight-prompt'),
+        text: en('Tap everyone you trust'),
+        highlight: [personEntry],
+        sortOrder: [personRule],
+      },
+    ]);
+  });
+
+  it('adding a type leaves a rule that sorts by node type as it is', async () => {
+    const byTypeRule = {
+      id: testId('sort-by-type'),
+      property: '@type',
+      order: [FAMILY_MEMBER, PERSON],
+    };
+    const harness = renderStageEditor(
+      sociogram(
+        [PERSON, FAMILY_MEMBER],
+        [
+          {
+            id: testId('layout-prompt'),
+            text: en('Place everyone'),
+            sortOrder: [byTypeRule],
+          },
+        ],
+      ),
+    );
+    harness.receiveCodebookUpdate({
+      node: {
+        [PLACE]: {
+          name: 'place',
+          color: 'node-color-seq-3',
+          shape: { default: 'square' },
+          variables: {},
         },
       },
-      sections: nodeSubjectAndFilter,
     });
 
-    await harness.user.click(screen.getByRole('radio', { name: 'person' }));
+    await harness.user.click(
+      await screen.findByRole('checkbox', { name: 'place' }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: 'place' })).toBeChecked(),
+    );
 
-    expect(await screen.findByText(FIRST_CHOICE_TITLE)).toBeInTheDocument();
-    expect(pickedTypeBehindTheQuestion()).toBeUndefined();
+    const saved = await savedFields(harness);
+    expect(saved.subject).toEqual({
+      entity: 'node',
+      types: [PERSON, FAMILY_MEMBER, PLACE],
+    });
+    expect(saved.prompts).toEqual([
+      {
+        id: testId('layout-prompt'),
+        text: en('Place everyone'),
+        sortOrder: [byTypeRule],
+      },
+    ]);
   });
 
-  it('asks when an unmounted sibling of a default holds an answer', async () => {
-    const harness = renderStageEditor({
-      stage: {
-        type: 'NetworkComposer' as const,
-        fields: {
-          label: en('Build your network'),
-          behaviours: { automaticLayout: true, freeDraw: true },
-          background: { concentricCircles: 4, skewedTowardCenter: false },
+  it('refuses to remove the only type a highlight prompt highlights', async () => {
+    const prompts = [
+      {
+        id: testId('layout-prompt'),
+        text: en('Place everyone'),
+      },
+      {
+        id: testId('highlight-prompt'),
+        text: en('Tap everyone you trust'),
+        highlight: [personEntry],
+      },
+    ];
+    const harness = renderStageEditor(
+      sociogram([PERSON, FAMILY_MEMBER], prompts),
+    );
+
+    await harness.user.click(
+      await screen.findByRole('checkbox', { name: 'person' }),
+    );
+    expect(
+      await screen.findByText('This node type cannot be removed yet'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Prompt 2 highlights only this node type. Choose an attribute to highlight for another node type in that prompt, or delete it, first.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Remove this node type?')).toBeNull();
+    await harness.user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(screen.getByRole('checkbox', { name: 'person' })).toBeChecked();
+    const saved = await savedFields(harness);
+    expect(saved.subject).toEqual({
+      entity: 'node',
+      types: [PERSON, FAMILY_MEMBER],
+    });
+    expect(saved.prompts).toEqual(prompts);
+  });
+
+  it('refuses to remove a type a connect prompt needs for its edge type', async () => {
+    const prompts = [
+      {
+        id: testId('connect-prompt'),
+        text: en('Who knows whom?'),
+        edges: { create: KNOWS, display: [KNOWS] },
+      },
+    ];
+    const harness = renderStageEditor(
+      sociogram([PERSON, FAMILY_MEMBER], prompts),
+    );
+    harness.receiveCodebookUpdate({
+      edge: {
+        [KNOWS]: {
+          name: 'knows',
+          color: 'edge-color-seq-1',
+          endpointRules: [{ sourceType: PERSON, targetType: FAMILY_MEMBER }],
         },
       },
+    });
+
+    await harness.user.click(
+      await screen.findByRole('checkbox', { name: 'family member' }),
+    );
+    expect(
+      await screen.findByText(
+        'Prompt 1 creates edges that cannot join the node types this stage would still show. Choose another edge type in that prompt, or delete it, first.',
+      ),
+    ).toBeInTheDocument();
+    await harness.user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(
+      screen.getByRole('checkbox', { name: 'family member' }),
+    ).toBeChecked();
+    expect((await savedFields(harness)).prompts).toEqual(prompts);
+  });
+
+  const layoutPrompt = {
+    id: testId('layout-prompt'),
+    text: en('Place everyone'),
+    sortOrder: [personRule],
+  };
+
+  it('keeps a type and its settings when the researcher declines to remove it', async () => {
+    const prompts = [
+      {
+        id: testId('highlight-prompt'),
+        text: en('Tap everyone you trust'),
+        highlight: [
+          personEntry,
+          {
+            id: testId('highlight-family'),
+            type: FAMILY_MEMBER,
+            variable: HAS_CONDITION,
+          },
+        ],
+      },
+    ];
+    const harness = renderStageEditor(
+      sociogram([PERSON, FAMILY_MEMBER], prompts),
+    );
+
+    await harness.user.click(
+      await screen.findByRole('checkbox', { name: 'family member' }),
+    );
+    expect(
+      await screen.findByText('Remove this node type?'),
+    ).toBeInTheDocument();
+    await harness.user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Remove this node type?')).toBeNull(),
+    );
+
+    expect(
+      screen.getByRole('checkbox', { name: 'family member' }),
+    ).toBeChecked();
+    const saved = await savedFields(harness);
+    expect(saved.subject).toEqual({
+      entity: 'node',
+      types: [PERSON, FAMILY_MEMBER],
+    });
+    expect(saved.prompts).toEqual(prompts);
+  });
+
+  describe('removing the last type', () => {
+    const LAST_TITLE = 'Remove the last node type?';
+    const LAST_CONFIRM = 'Remove the last node type';
+    const withProbe = () => ({
+      ...sociogram([PERSON], [layoutPrompt]),
       sections: (
         <>
-          <SubjectSection entity="node" filter />
-          <NodeLayoutSection />
+          {nodeSubjectAndPrompts}
+          <StageSubjectProbe />
         </>
       ),
     });
 
-    await harness.user.click(screen.getByRole('radio', { name: 'person' }));
+    it('asks whether to remove the last type, not whether to change it', async () => {
+      const harness = renderStageEditor(withProbe());
 
-    expect(await screen.findByText(FIRST_CHOICE_TITLE)).toBeInTheDocument();
-    expect(pickedTypeBehindTheQuestion()).toBeUndefined();
+      await harness.user.click(
+        await screen.findByRole('checkbox', { name: 'person' }),
+      );
+
+      expect(await screen.findByText(LAST_TITLE)).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'This is the only node type that this stage shows. If you remove it, the stage has no node type, and everything else that has been set up on this stage is removed.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Change node type?')).toBeNull();
+      expect(screen.queryByText('Remove this node type?')).toBeNull();
+    });
+
+    it('leaves the stage as it was when the researcher backs out', async () => {
+      const harness = renderStageEditor(withProbe());
+
+      await harness.user.click(
+        await screen.findByRole('checkbox', { name: 'person' }),
+      );
+      await harness.user.click(
+        await screen.findByRole('button', { name: 'Cancel' }),
+      );
+      await waitFor(() => expect(screen.queryByText(LAST_TITLE)).toBeNull());
+
+      expect(screen.getByRole('checkbox', { name: 'person' })).toBeChecked();
+      const saved = await savedFields(harness);
+      expect(saved.subject).toEqual({ entity: 'node', types: [PERSON] });
+      expect(saved.prompts).toEqual([layoutPrompt]);
+    });
+
+    it('leaves the stage with no type and resets it once the researcher has said so', async () => {
+      const harness = renderStageEditor(withProbe());
+
+      await harness.user.click(
+        await screen.findByRole('checkbox', { name: 'person' }),
+      );
+      await harness.user.click(
+        await screen.findByRole('button', { name: LAST_CONFIRM }),
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole('checkbox', { name: 'person' }),
+        ).not.toBeChecked(),
+      );
+      expect(
+        screen.getByRole('status', { name: 'Stage subject' }),
+      ).toHaveTextContent('null');
+      expect(screen.queryByText('Place everyone')).toBeNull();
+    });
+  });
+
+  describe('ticking the first type of a stage that already has prompts', () => {
+    it('asks first, and leaves the stage as it was when the researcher backs out', async () => {
+      const harness = renderStageEditor(sociogram(undefined, [layoutPrompt]));
+
+      await harness.user.click(
+        await screen.findByRole('checkbox', { name: 'person' }),
+      );
+      expect(
+        await screen.findByText('Choose the node type?'),
+      ).toBeInTheDocument();
+      await harness.user.click(screen.getByRole('button', { name: 'Cancel' }));
+      await waitFor(() =>
+        expect(screen.queryByText('Choose the node type?')).toBeNull(),
+      );
+
+      expect(
+        screen.getByRole('checkbox', { name: 'person' }),
+      ).not.toBeChecked();
+      expect(screen.getByText('Place everyone')).toBeInTheDocument();
+    });
+
+    it('throws the prompts away once the researcher has said so', async () => {
+      const harness = renderStageEditor(sociogram(undefined, [layoutPrompt]));
+
+      await harness.user.click(
+        await screen.findByRole('checkbox', { name: 'person' }),
+      );
+      await harness.user.click(
+        await screen.findByRole('button', { name: 'Choose the node type' }),
+      );
+
+      await waitFor(() =>
+        expect(screen.getByRole('checkbox', { name: 'person' })).toBeChecked(),
+      );
+      expect(screen.queryByText('Place everyone')).toBeNull();
+    });
+  });
+
+  it('removes a type without asking when a connect prompt can still join the types left', async () => {
+    const prompts = [
+      {
+        id: testId('connect-prompt'),
+        text: en('Who knows whom?'),
+        edges: { create: KNOWS, display: [KNOWS] },
+      },
+    ];
+    const harness = renderStageEditor(
+      sociogram([PERSON, FAMILY_MEMBER], prompts),
+    );
+    harness.receiveCodebookUpdate({
+      edge: { [KNOWS]: { name: 'knows', color: 'edge-color-seq-1' } },
+    });
+
+    await harness.user.click(
+      await screen.findByRole('checkbox', { name: 'family member' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('checkbox', { name: 'family member' }),
+      ).not.toBeChecked(),
+    );
+    expect(
+      screen.queryByText('This node type cannot be removed yet'),
+    ).toBeNull();
+
+    const saved = await savedFields(harness);
+    expect(saved.subject).toEqual({ entity: 'node', types: [PERSON] });
+    expect(saved.prompts).toEqual(prompts);
+  });
+
+  it('removing a type the prompts say nothing about asks nothing', async () => {
+    const prompt = {
+      id: testId('layout-prompt'),
+      text: en('Place everyone'),
+      sortOrder: [personRule],
+    };
+    const harness = renderStageEditor(
+      sociogram([PERSON, FAMILY_MEMBER], [prompt]),
+    );
+
+    await harness.user.click(
+      await screen.findByRole('checkbox', { name: 'family member' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('checkbox', { name: 'family member' }),
+      ).not.toBeChecked(),
+    );
+    expect(
+      screen.queryByText('Remove this node type?'),
+    ).not.toBeInTheDocument();
+
+    const saved = await savedFields(harness);
+    expect(saved.subject).toEqual({ entity: 'node', types: [PERSON] });
+    expect(saved.prompts).toEqual([prompt]);
+  });
+});
+
+describe('the node types a Narrative shows', () => {
+  const FLAGGED = fixtureVariableId(
+    { entity: 'node', typeName: 'person' },
+    'flagged',
+  );
+  const CONTACT_TYPE = fixtureVariableId(
+    { entity: 'node', typeName: 'person' },
+    'contactType',
+  );
+  const HAS_CONDITION = fixtureVariableId(
+    { entity: 'node', typeName: 'family member' },
+    'hasConditionX',
+  );
+  const personAttribute = {
+    id: testId('attribute-person'),
+    type: PERSON,
+    variable: FLAGGED,
+  };
+  const familyAttribute = {
+    id: testId('attribute-family'),
+    type: FAMILY_MEMBER,
+    variable: HAS_CONDITION,
+  };
+  const Presets = narrativePresets();
+
+  const narrative = (
+    types: readonly string[],
+    presets: readonly Record<string, unknown>[],
+  ) => ({
+    stage: {
+      id: testId('several-types-narrative'),
+      type: 'Narrative' as const,
+      fields: {
+        label: en('Narrative'),
+        subject: { entity: 'node', types },
+        background: { concentricCircles: 4, skewedTowardCenter: true },
+        behaviours: { freeDraw: true, allowRepositioning: true },
+        presets,
+      },
+    },
+    sections: (
+      <>
+        <SubjectSection entity="node" />
+        <Presets />
+      </>
+    ),
+  });
+
+  const savedFields = async (harness: Harness) =>
+    (await harness.submit())?.stageDocument ?? {};
+
+  it('adding a type keeps the presets', async () => {
+    const preset = {
+      id: testId('preset-one'),
+      label: en('Everyone'),
+      layout: fixtureLayoutId('layout'),
+      groupVariable: CONTACT_TYPE,
+      highlight: [
+        {
+          id: testId('highlight-flagged'),
+          label: en('Flagged'),
+          attributes: [personAttribute],
+        },
+      ],
+    };
+    const harness = renderStageEditor(narrative([PERSON], [preset]));
+
+    await harness.user.click(
+      await screen.findByRole('checkbox', { name: 'family member' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('checkbox', { name: 'family member' }),
+      ).toBeChecked(),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Change the node type' }),
+    ).not.toBeInTheDocument();
+
+    const saved = await savedFields(harness);
+    expect(saved.subject).toEqual({
+      entity: 'node',
+      types: [PERSON, FAMILY_MEMBER],
+    });
+    // Groups are drawn from one type's attribute, so the grouping goes.
+    const { groupVariable: _groupVariable, ...kept } = preset;
+    expect(saved.presets).toEqual([kept]);
+  });
+
+  it('says that each preset can highlight each type', async () => {
+    renderStageEditor(narrative([PERSON], []));
+
+    expect(
+      await screen.findByText(
+        'Select each type of node that this stage shows. Each preset on this stage can highlight each type separately.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('removes a type no preset highlights without asking', async () => {
+    const harness = renderStageEditor(
+      narrative(
+        [PERSON, FAMILY_MEMBER],
+        [
+          {
+            id: testId('preset-one'),
+            label: en('Everyone'),
+            layout: fixtureLayoutId('layout'),
+            highlight: [
+              {
+                id: testId('highlight-person'),
+                label: en('Flagged'),
+                attributes: [personAttribute],
+              },
+            ],
+          },
+        ],
+      ),
+    );
+
+    await harness.user.click(
+      await screen.findByRole('checkbox', { name: 'family member' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('checkbox', { name: 'family member' }),
+      ).not.toBeChecked(),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Remove the node type' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('removing a type prunes only its highlight attributes', async () => {
+    const harness = renderStageEditor(
+      narrative(
+        [PERSON, FAMILY_MEMBER],
+        [
+          {
+            id: testId('preset-one'),
+            label: en('Everyone'),
+            layout: fixtureLayoutId('layout'),
+            highlight: [
+              {
+                id: testId('highlight-both'),
+                label: en('Stands out'),
+                attributes: [personAttribute, familyAttribute],
+              },
+              {
+                id: testId('highlight-family'),
+                label: en('Family only'),
+                attributes: [
+                  { ...familyAttribute, id: testId('attribute-family-only') },
+                ],
+              },
+            ],
+          },
+        ],
+      ),
+    );
+
+    await harness.user.click(
+      await screen.findByRole('checkbox', { name: 'family member' }),
+    );
+    expect(
+      await screen.findByText(
+        'Presets on this stage highlight this node type. Removing it from the stage removes those settings. The settings for the other node types are kept.',
+      ),
+    ).toBeInTheDocument();
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Remove the node type' }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('checkbox', { name: 'family member' }),
+      ).not.toBeChecked(),
+    );
+
+    const saved = await savedFields(harness);
+    expect(saved.subject).toEqual({ entity: 'node', types: [PERSON] });
+    expect(saved.presets).toEqual([
+      {
+        id: testId('preset-one'),
+        label: en('Everyone'),
+        layout: fixtureLayoutId('layout'),
+        highlight: [
+          {
+            id: testId('highlight-both'),
+            label: en('Stands out'),
+            attributes: [personAttribute],
+          },
+        ],
+      },
+    ]);
   });
 });

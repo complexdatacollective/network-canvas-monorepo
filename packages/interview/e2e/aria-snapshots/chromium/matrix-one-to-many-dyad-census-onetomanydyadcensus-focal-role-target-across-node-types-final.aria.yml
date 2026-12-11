@@ -1,0 +1,15 @@
+- main:
+  - status:
+    - heading "Who visits this place?" [level=2]
+  - button "Park"
+  - text: Source nodes
+  - listbox "Source nodes":
+    - option "Alice"
+    - option "Bob"
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
+    - status
+  - region "Interview notifications"

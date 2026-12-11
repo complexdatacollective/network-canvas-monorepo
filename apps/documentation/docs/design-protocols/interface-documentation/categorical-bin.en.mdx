@@ -5,7 +5,7 @@ navOrder: 13
 
 <InterfaceSummary type="CategoricalBin">
 
-<InterfaceMeta type="Name interpreter" creates="Categorical attributes" usesprompts="true">
+<InterfaceMeta type="Name interpreter" creates="Categorical attributes on a single node type" usesprompts="true">
 
 </InterfaceMeta>
 
@@ -16,6 +16,12 @@ The Categorical Bin is a name interpreter Interface that collects nominal data o
 ## Configuring Categorical Bin
 
 A Categorical Bin screen can include multiple [prompts](/en/design-protocols/key-concepts/prompts), each of which relates to a single categorical variable.
+
+<AppOnly app="current">
+
+In a schema 9 protocol, a Categorical Bin stage uses a single node type. Only the Sociogram, Narrative and Network Composer stages, and the prompts of the census stages, can use several node types.
+
+</AppOnly>
 
 <AppOnly app="current">
 

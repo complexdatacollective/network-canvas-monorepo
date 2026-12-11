@@ -44,7 +44,10 @@ import {
   useResolveLocalizedString,
 } from '../../localization/ProtocolLocalizationProvider';
 import { useContentFormat } from '../../localization/useContentFormat';
-import { getNetworkNodes, getSubjectType } from '../../selectors/session';
+import {
+  getNetworkNodes,
+  getSingleStageNodeType,
+} from '../../selectors/session';
 import { getCodebook } from '../../store/modules/protocol';
 import { compareAsText } from '../../utils/compareCodeUnits';
 
@@ -165,7 +168,7 @@ export default function PresetSwitcher({
     () =>
       createSelector(
         getCodebook,
-        getSubjectType,
+        getSingleStageNodeType,
         getNetworkNodes,
         (codebook, subjectType, nodes) => {
           const edges = (currentPreset?.edges?.display ?? []).map(
@@ -221,6 +224,10 @@ export default function PresetSwitcher({
   const hasHighlights = highlights.length > 0;
   const hasEdges = edges.length > 0;
   const hasGroups = groupLegend.length > 0;
+  const hasLegend =
+    (hasHighlights && headings.attributes !== undefined) ||
+    (hasEdges && headings.links !== undefined) ||
+    (hasGroups && headings.groups !== undefined);
 
   // Controlled accordion: open sections correspond to enabled features
   const accordionValue = useMemo(() => {
@@ -384,7 +391,7 @@ export default function PresetSwitcher({
                   data-testid="narrative-presets-minimise"
                 />
               </div>
-              {(hasHighlights || hasEdges || hasGroups) && (
+              {hasLegend && (
                 <Accordion
                   multiple
                   value={accordionValue}

@@ -68,17 +68,23 @@ describe('form field id retention', () => {
       id: testId('nc1'),
       label: localized('Build the network'),
       type: 'NetworkComposer',
-      subject: { entity: 'node', type: 'person' },
-      quickAdd: 'name',
-      layoutVariable: 'layoutPosition',
+      nodes: [
+        {
+          id: testId('personEntry'),
+          subject: { entity: 'node' as const, type: 'person' },
+          label: localized('Person'),
+          quickAdd: 'name',
+          form: {
+            fields: [
+              field(testId('same'), 'a'),
+              field(testId('other'), 'b'),
+              field(testId('same'), 'c'),
+            ],
+          },
+        },
+      ],
+      layout: 'layoutPosition',
       background: { concentricCircles: 4 },
-      nodeForm: {
-        fields: [
-          field(testId('same'), 'a'),
-          field(testId('other'), 'b'),
-          field(testId('same'), 'c'),
-        ],
-      },
     });
 
     expect(result.success).toBe(false);
@@ -89,8 +95,8 @@ describe('form field id retention', () => {
       )
       .map(({ path }) => path);
     expect(duplicatePaths).toEqual([
-      ['nodeForm', 'fields', 0, 'id'],
-      ['nodeForm', 'fields', 2, 'id'],
+      ['nodes', 0, 'form', 'fields', 0, 'id'],
+      ['nodes', 0, 'form', 'fields', 2, 'id'],
     ]);
   });
 });

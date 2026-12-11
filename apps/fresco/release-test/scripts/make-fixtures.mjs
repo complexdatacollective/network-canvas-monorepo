@@ -74,6 +74,21 @@ const written = {};
 // The healthy protocol the interview lane conducts, upgraded from its schema 8
 // source to schema 9: that lane conducts the current interview.
 const current = migrateProtocol(protocol);
+// The schema 8 Sociogram both places people and links them on one prompt,
+// and the upgrade keeps that one prompt. The interview lane places people on a
+// prompt of their own and links them on the next, so a prompt that only
+// positions nodes goes first.
+{
+  const sociogram = current.stages.find((entry) => entry.type === 'Sociogram');
+  const [connect] = sociogram.prompts;
+  sociogram.prompts.unshift({
+    id: deterministicProtocolObjectId('2d7c4b1e-9a3f-4e6d-8b2c-5f1a0e9d7c34')(
+      'release-test-sociogram-layout',
+    ),
+    text: { en: 'Drag to place everyone.' },
+    edges: { display: connect.edges.display },
+  });
+}
 written.healthy = await write(
   'fresco-release-test.netcanvas',
   archiveOf(current, { withMedia: true }),

@@ -361,9 +361,11 @@ how they found out.
 11. `NarrativePedigree` — at-risk overlay, read against stage 10.
 12. `Information` — debrief.
 
-**Worked configuration for stage 8.** `behaviours.removeAfterConsideration` is a required key on
-this interface; leaving it `true` drops each focal person from the target list once considered,
-which halves the work on a large pedigree:
+**Worked configuration for stage 8.** `told` is directed and every focal person is its source, so
+each turn asks about the edges from that person, and nobody needs to leave the list after their
+turn. The prompt therefore has no `removeAfterConsideration` key. That per-prompt key removes each
+focal person from later lists, and it changes something only when a later turn could ask about an
+edge that an earlier turn asked about, such as on an undirected edge type:
 
 ```json
 {
@@ -371,7 +373,6 @@ which halves the work on a large pedigree:
   "type": "OneToManyDyadCensus",
   "label": "Who has talked to whom",
   "subject": { "entity": "node", "type": "person" },
-  "behaviours": { "removeAfterConsideration": true },
   "filter": {
     "rules": [
       { "id": "11111111-1111-4111-8111-111111111111", "type": "node",
@@ -389,8 +390,8 @@ which halves the work on a large pedigree:
 > pedigree can run to 25+ focal people. The filter above is the minimum mitigation — it drops
 > people nominated as deceased on the pedigree. A stricter variant would run the census only over
 > people flagged `knows_about_risk`. Ship with a filter in place and a researcher note explaining
-> how to widen it; `removeAfterConsideration: true` (a required key on this interface) roughly
-> halves the remaining work by dropping each focal person from later target lists.
+> how to widen it. `removeAfterConsideration` cannot reduce this work: because `told` is directed,
+> each person's turn asks about a different direction of every pair.
 
 ---
 

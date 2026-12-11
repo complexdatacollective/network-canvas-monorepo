@@ -51,13 +51,15 @@ const RESPONSIBILITIES: Readonly<Record<string, string>> = {
   Submit:
     'Accept a section’s new document only from the editor holding its lock and only against the revision that editor read; refuse it otherwise rather than merging. Delete each resource the submit retires that no section names once it is written, in the same revision, and keep one that is still used.',
   Create:
-    'Add a section the protocol does not hold yet — a stage, an entity type — and place it where the editor asked. Delete each resource the create retires that no section names once it is written, in the same revision, and keep one that is still used.',
+    'Add a section the protocol does not hold yet — a stage, an entity type, a layout — and place it where the editor asked. Delete each resource the create retires that no section names once it is written, in the same revision, and keep one that is still used.',
   Delete:
-    'Remove a section, and refuse while any section the removal would touch is held elsewhere.',
+    'Remove a stage or a layout, and refuse while any section the removal would touch is held elsewhere. Every host refuses deleting a layout that a stage names (a Sociogram, a Network Composer or a Narrative preset). When only a filter rule names the layout, Architect refuses, and the in-memory host and Studio remove the rule with the layout.',
   RefactorDeleteVariable:
     'Remove a variable from the codebook and every stage that referenced it, as one change, so no stage is left pointing at an attribute the codebook no longer has.',
   RefactorDeleteEntityType:
-    'The same for a whole entity type: the type and every reference to it go together or not at all.',
+    'The same for a whole entity type: the type and every reference to it go together or not at all. An edge type’s endpoint rule is never removed this way: deleting a node type that a rule names is refused until the researcher removes the rule. A Network Composer node entry that names the type is removed with it, unless it is the stage’s only node entry, which refuses the deletion.',
+  RefactorSetEdgeTypeDirection:
+    'Make an edge type directed or undirected together with the stages it changes and the rest of the edge type the editor saved with it (its name, colour and endpoint rules), as one change. Making it undirected merges the endpoint rules that then name the same pair of node types and removes the focal role from the One-to-Many census prompts that create the type. Making the edge type of a Family Pedigree directed is refused.',
   ResourcesList:
     'Say which files the protocol ships, so a picker can offer them without the editor holding a copy of the manifest.',
   ResourcesStage:

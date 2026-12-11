@@ -154,7 +154,7 @@
       "type": "NameGeneratorQuickAdd",
       "subject": {
         "entity": "node",
-        "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
+        "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
       },
       "quickAdd": "5479cb9e-8bb3-5b3a-93e5-8b42993bbb99",
       "prompts": [
@@ -174,13 +174,6 @@
         "es": "Censo de díadas de uno a muchos"
       },
       "type": "OneToManyDyadCensus",
-      "behaviours": {
-        "removeAfterConsideration": true
-      },
-      "subject": {
-        "entity": "node",
-        "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
-      },
       "prompts": [
         {
           "id": "97256bc5-631c-5ae2-8b7e-18ded744279a",
@@ -189,6 +182,8 @@
             "es": "Toca a todas las personas que considerarían a esta persona un amigo"
           },
           "createEdge": "70b691ec-912f-5207-a0ef-63c78d7d3df9",
+          "focalTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"],
+          "listedTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"],
           "bucketSortOrder": [
             {
               "id": "865e2c77-0079-5936-a3b8-e2e55f73179d",
@@ -199,10 +194,12 @@
           "binSortOrder": [
             {
               "id": "69be5a3b-8670-5738-9807-1b29c7b8f7b2",
+              "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
               "property": "5479cb9e-8bb3-5b3a-93e5-8b42993bbb99",
               "direction": "desc"
             }
-          ]
+          ],
+          "removeAfterConsideration": true
         },
         {
           "id": "5ffa94ae-5281-57f5-b8c5-22b23f11d7f3",
@@ -210,7 +207,20 @@
             "en": "Tap on all the people who work with this person.",
             "es": "Toca a todas las personas que trabajan con esta persona."
           },
-          "createEdge": "01e58147-1429-5f19-93fc-52b08cd0685a"
+          "createEdge": "01e58147-1429-5f19-93fc-52b08cd0685a",
+          "focalTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"],
+          "listedTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"],
+          "removeAfterConsideration": true
+        },
+        {
+          "id": "3bc4a033-558a-4334-bcee-a22f886e2e86",
+          "text": {
+            "en": "Tap on all the people who go to {focal_label} for advice."
+          },
+          "createEdge": "86499f62-c736-4e1c-88cf-cd1292b7cfb4",
+          "focalTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"],
+          "listedTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"],
+          "focalRole": "target"
         }
       ]
     },
@@ -284,7 +294,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
+        "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
       },
       "panels": [
         {
@@ -410,7 +420,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
+        "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
       },
       "panels": [
         {
@@ -442,7 +452,7 @@
       "quickAdd": "1a9a393a-10c8-50e6-87ca-4b602fcebcff",
       "subject": {
         "entity": "node",
-        "type": "9d747cc7-dda5-5ac9-957d-52d3cbba197f"
+        "types": ["9d747cc7-dda5-5ac9-957d-52d3cbba197f"]
       },
       "panels": [
         {
@@ -501,10 +511,6 @@
         "en": "Dyad Census",
         "es": "Censo de díadas"
       },
-      "subject": {
-        "entity": "node",
-        "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
-      },
       "prompts": [
         {
           "id": "e74b1ca7-84de-5f05-b723-e1fffec36624",
@@ -512,7 +518,8 @@
             "en": "Are these people friends?",
             "es": "¿Son amigas estas personas?"
           },
-          "createEdge": "70b691ec-912f-5207-a0ef-63c78d7d3df9"
+          "createEdge": "70b691ec-912f-5207-a0ef-63c78d7d3df9",
+          "nodeTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
         },
         {
           "id": "f0681525-f8d8-5b10-bf07-0d7a652024de",
@@ -520,7 +527,16 @@
             "en": "Do these people work together?",
             "es": "¿Trabajan juntas estas personas?"
           },
-          "createEdge": "01e58147-1429-5f19-93fc-52b08cd0685a"
+          "createEdge": "01e58147-1429-5f19-93fc-52b08cd0685a",
+          "nodeTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
+        },
+        {
+          "id": "700a5cf1-ec00-4e6b-9bc2-fb34cb0eb8c8",
+          "text": {
+            "en": "Does {dyadSource_label} go to {dyadTarget_label} for advice?"
+          },
+          "createEdge": "86499f62-c736-4e1c-88cf-cd1292b7cfb4",
+          "nodeTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
         }
       ]
     },
@@ -543,10 +559,6 @@
         "en": "Tie-Strength Census",
         "es": "Censo de intensidad de vínculos"
       },
-      "subject": {
-        "entity": "node",
-        "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
-      },
       "prompts": [
         {
           "id": "b24bb6a8-1ff3-580f-b44d-b1a54c2c9bad",
@@ -555,6 +567,7 @@
             "es": "Pensando en cada par de personas, elige la opción que mejor describa **lo cercanas que son entre sí**."
           },
           "createEdge": "70b691ec-912f-5207-a0ef-63c78d7d3df9",
+          "nodeTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"],
           "edgeVariable": "e343a91f-628d-4175-870c-75429857399e",
           "negativeLabel": {
             "en": "Don't know each other",
@@ -568,6 +581,7 @@
             "es": "¿Con qué frecuencia trabajan juntas estas personas en proyectos importantes?"
           },
           "createEdge": "01e58147-1429-5f19-93fc-52b08cd0685a",
+          "nodeTypes": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"],
           "edgeVariable": "bceed163-c123-546a-8c27-675db28e6886",
           "negativeLabel": {
             "en": "Do not work together",
@@ -585,7 +599,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
+        "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
       },
       "filter": {
         "join": "AND",
@@ -651,7 +665,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "9d747cc7-dda5-5ac9-957d-52d3cbba197f"
+        "types": ["9d747cc7-dda5-5ac9-957d-52d3cbba197f"]
       },
       "prompts": [
         {
@@ -674,7 +688,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "9d747cc7-dda5-5ac9-957d-52d3cbba197f"
+        "types": ["9d747cc7-dda5-5ac9-957d-52d3cbba197f"]
       },
       "behaviours": {
         "minNodes": 1,
@@ -700,7 +714,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
+        "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
       },
       "dataSource": "previousInterview-json",
       "cardOptions": {
@@ -856,7 +870,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "bdf1e3c5-8e25-5b1a-a185-1494b149a039"
+        "types": ["bdf1e3c5-8e25-5b1a-a185-1494b149a039"]
       },
       "prompts": [
         {
@@ -877,7 +891,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
+        "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
       },
       "background": {
         "concentricCircles": 4,
@@ -900,18 +914,12 @@
               "direction": "desc"
             }
           ],
-          "layout": {
-            "layoutVariable": "792400ec-4fd2-535d-bf18-65cb440ec801"
-          },
           "edges": {
             "display": [
               "01e58147-1429-5f19-93fc-52b08cd0685a",
               "70b691ec-912f-5207-a0ef-63c78d7d3df9"
             ],
             "create": "70b691ec-912f-5207-a0ef-63c78d7d3df9"
-          },
-          "highlight": {
-            "allowHighlighting": false
           }
         },
         {
@@ -920,12 +928,10 @@
             "en": "Creates a second edge type",
             "es": "Crea un segundo tipo de vínculo"
           },
-          "layout": {
-            "layoutVariable": "792400ec-4fd2-535d-bf18-65cb440ec801"
-          },
           "sortOrder": [
             {
               "id": "2876c321-73ad-595b-b0a3-802b8c344c4d",
+              "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
               "property": "0e75ec18-2cb1-4606-9f18-034d28b07c19",
               "direction": "desc"
             }
@@ -936,9 +942,6 @@
               "01e58147-1429-5f19-93fc-52b08cd0685a"
             ],
             "create": "01e58147-1429-5f19-93fc-52b08cd0685a"
-          },
-          "highlight": {
-            "allowHighlighting": false
           }
         },
         {
@@ -947,12 +950,10 @@
             "en": "Toggle variable",
             "es": "Variable de interruptor"
           },
-          "layout": {
-            "layoutVariable": "792400ec-4fd2-535d-bf18-65cb440ec801"
-          },
           "sortOrder": [
             {
               "id": "93ca6c0a-039f-54b2-833e-ff11fa354f3a",
+              "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
               "property": "0e75ec18-2cb1-4606-9f18-034d28b07c19",
               "direction": "desc"
             }
@@ -963,19 +964,19 @@
               "01e58147-1429-5f19-93fc-52b08cd0685a"
             ]
           },
-          "highlight": {
-            "allowHighlighting": true,
-            "variable": "03b03617-46ae-41cb-9462-9acd8a17edd6"
-          }
+          "highlight": [
+            {
+              "id": "28923c88-ec27-475f-b978-a209bd6f7e9c",
+              "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
+              "variable": "03b03617-46ae-41cb-9462-9acd8a17edd6"
+            }
+          ]
         },
         {
           "id": "28763ead-4a69-5abd-80c3-9f6da6742147",
           "text": {
             "en": "This prompt shows 3 concentric circles and creates friend edges.",
             "es": "Esta instrucción muestra 3 círculos concéntricos y crea vínculos de amistad."
-          },
-          "layout": {
-            "layoutVariable": "792400ec-4fd2-535d-bf18-65cb440ec801"
           },
           "edges": {
             "display": [
@@ -985,7 +986,8 @@
             "create": "70b691ec-912f-5207-a0ef-63c78d7d3df9"
           }
         }
-      ]
+      ],
+      "layout": "792400ec-4fd2-535d-bf18-65cb440ec801"
     },
     {
       "id": "0f0347ee-0dec-5ad5-87db-08aeb130fd2c",
@@ -996,7 +998,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "9d747cc7-dda5-5ac9-957d-52d3cbba197f"
+        "types": ["9d747cc7-dda5-5ac9-957d-52d3cbba197f"]
       },
       "background": {
         "image": "quadrant-1",
@@ -1015,9 +1017,77 @@
               "property": "*",
               "direction": "desc"
             }
-          ],
-          "layout": {
-            "layoutVariable": "28fec613-725c-5ef7-90ed-3d9c8d42f2d0"
+          ]
+        }
+      ],
+      "layout": "28fec613-725c-5ef7-90ed-3d9c8d42f2d0"
+    },
+    {
+      "id": "aa938b67-b087-4cc4-bd47-055601b38232",
+      "type": "Sociogram",
+      "label": {
+        "en": "Sociogram with people and venues"
+      },
+      "subject": {
+        "entity": "node",
+        "types": [
+          "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
+          "9d747cc7-dda5-5ac9-957d-52d3cbba197f"
+        ]
+      },
+      "layout": "d2569ae2-ea30-485f-b1f3-92302cf1a2f1",
+      "background": {
+        "concentricCircles": 3
+      },
+      "prompts": [
+        {
+          "id": "2730fb0a-7cc4-476a-8a1b-85b3ccd52041",
+          "text": {
+            "en": "Place the people you know and the venues you visit on the circles."
+          },
+          "sortOrder": [
+            {
+              "id": "5b0d6c1e-2f4a-4d8e-9c3b-7a1e6f2d8c40",
+              "property": "@type",
+              "order": [
+                "9d747cc7-dda5-5ac9-957d-52d3cbba197f",
+                "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
+              ]
+            },
+            {
+              "id": "f721775c-9ebc-4d97-a3c2-77a739d16e0e",
+              "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
+              "property": "5479cb9e-8bb3-5b3a-93e5-8b42993bbb99",
+              "direction": "asc"
+            }
+          ]
+        },
+        {
+          "id": "a1e4e0d7-8223-4481-a708-4377edc6b465",
+          "text": {
+            "en": "Tap the people who have given you advice, and the venue you visit most."
+          },
+          "highlight": [
+            {
+              "id": "7c806f4c-6ffe-47ee-a9f8-2d84a5ba6680",
+              "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
+              "variable": "03b03617-46ae-41cb-9462-9acd8a17edd6"
+            },
+            {
+              "id": "9f84ad8c-98d4-4e8a-aac9-695d7278c98d",
+              "type": "9d747cc7-dda5-5ac9-957d-52d3cbba197f",
+              "variable": "55f1fbbe-2fe5-42a7-88fb-9a8e5e659d2f"
+            }
+          ]
+        },
+        {
+          "id": "48d28956-db47-413c-9c0d-88469b86916f",
+          "text": {
+            "en": "Draw a line from each person to the venues they visit."
+          },
+          "edges": {
+            "create": "4b1ca489-8201-5ba9-945d-488eecf1b722",
+            "display": ["4b1ca489-8201-5ba9-945d-488eecf1b722"]
           }
         }
       ]
@@ -1031,7 +1101,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
+        "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
       },
       "dataSource": "previousInterview-json",
       "cardOptions": {
@@ -1098,7 +1168,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "9d747cc7-dda5-5ac9-957d-52d3cbba197f"
+        "types": ["9d747cc7-dda5-5ac9-957d-52d3cbba197f"]
       },
       "dataSource": "HIVServices",
       "cardOptions": {
@@ -1155,7 +1225,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
+        "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
       },
       "prompts": [
         {
@@ -1272,7 +1342,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
+        "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
       },
       "form": {
         "fields": [
@@ -1441,7 +1511,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
+        "types": ["02f0c3a5-008e-58e9-91ce-0cd152fbe22a"]
       },
       "presets": [
         {
@@ -1450,7 +1520,6 @@
             "en": "My preset",
             "es": "Mi ajuste predefinido"
           },
-          "layoutVariable": "792400ec-4fd2-535d-bf18-65cb440ec801",
           "groupVariable": "e343a91f-628d-4175-870c-957beffa0154",
           "edges": {
             "display": [
@@ -1475,21 +1544,34 @@
           "highlight": [
             {
               "id": "1c856ed5-51c0-52fb-82b2-02e1e1ed2c72",
-              "variable": "03b03617-46ae-41cb-9462-9acd8a17edd6",
               "label": {
                 "en": "has_given_advice",
                 "es": "ha dado consejos"
-              }
+              },
+              "attributes": [
+                {
+                  "id": "5a768cdc-bab6-4467-8dd0-c17dc1d4ef75",
+                  "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
+                  "variable": "03b03617-46ae-41cb-9462-9acd8a17edd6"
+                }
+              ]
             },
             {
               "id": "64329ab6-2bd5-5d83-b86e-46ed3a9a0daf",
-              "variable": "ae44b6ba-ad49-4ecf-bf38-b65decfce000",
               "label": {
                 "en": "close_friend",
                 "es": "amigo cercano"
-              }
+              },
+              "attributes": [
+                {
+                  "id": "dfe4d5c7-f9ea-4255-8ca5-a2c82475c917",
+                  "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
+                  "variable": "ae44b6ba-ad49-4ecf-bf38-b65decfce000"
+                }
+              ]
             }
-          ]
+          ],
+          "layout": "792400ec-4fd2-535d-bf18-65cb440ec801"
         },
         {
           "id": "78af7c87-b4a0-5ecc-9255-f52de2c1e87f",
@@ -1497,7 +1579,6 @@
             "en": "Another preset (with more text than will fit)",
             "es": "Otro ajuste predefinido (con más texto del que cabe)"
           },
-          "layoutVariable": "e13ca72d-aefe-4f48-841d-09f020e0e987",
           "groupVariable": "e343a91f-628d-4175-870c-957beffa0154",
           "edges": {
             "display": [
@@ -1514,13 +1595,20 @@
           "highlight": [
             {
               "id": "4fd3ee6a-5ff2-5e31-a544-bd6132c2c10b",
-              "variable": "03b03617-46ae-41cb-9462-9acd8a17edd6",
               "label": {
                 "en": "has_given_advice",
                 "es": "ha dado consejos"
-              }
+              },
+              "attributes": [
+                {
+                  "id": "99547910-6dc6-473b-ad16-2064379c9b77",
+                  "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
+                  "variable": "03b03617-46ae-41cb-9462-9acd8a17edd6"
+                }
+              ]
             }
-          ]
+          ],
+          "layout": "d2569ae2-ea30-485f-b1f3-92302cf1a2f1"
         }
       ],
       "background": {
@@ -1530,6 +1618,63 @@
       "behaviours": {
         "freeDraw": true,
         "allowRepositioning": true
+      }
+    },
+    {
+      "id": "1c01b17b-c36b-4964-9c4a-1a6637f7d7ed",
+      "type": "Narrative",
+      "label": {
+        "en": "Narrative with people and venues"
+      },
+      "subject": {
+        "entity": "node",
+        "types": [
+          "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
+          "9d747cc7-dda5-5ac9-957d-52d3cbba197f"
+        ]
+      },
+      "presets": [
+        {
+          "id": "c9b3b516-abc9-4246-9a7a-ac5401d65598",
+          "label": {
+            "en": "People and the venues they visit"
+          },
+          "layout": "d2569ae2-ea30-485f-b1f3-92302cf1a2f1",
+          "edges": {
+            "display": [
+              {
+                "id": "4986cb78-e907-40d5-88d7-1df0189150fc",
+                "type": "4b1ca489-8201-5ba9-945d-488eecf1b722",
+                "label": {
+                  "en": "visits"
+                }
+              }
+            ]
+          },
+          "highlight": [
+            {
+              "id": "0f7b8fbd-7d73-431a-91ce-d567b8e18ef9",
+              "label": {
+                "en": "Advice and main venue"
+              },
+              "attributes": [
+                {
+                  "id": "35745119-13c2-4690-a379-866b29eef38b",
+                  "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
+                  "variable": "03b03617-46ae-41cb-9462-9acd8a17edd6"
+                },
+                {
+                  "id": "9bc8a9b1-24fb-4633-903d-3d192c72482e",
+                  "type": "9d747cc7-dda5-5ac9-957d-52d3cbba197f",
+                  "variable": "55f1fbbe-2fe5-42a7-88fb-9a8e5e659d2f"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "background": {
+        "concentricCircles": 3
       }
     },
     {
@@ -1604,15 +1749,48 @@
         "en": "Network Composer",
         "es": "Compositor de redes"
       },
-      "subject": {
-        "entity": "node",
-        "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
-      },
-      "quickAdd": "5479cb9e-8bb3-5b3a-93e5-8b42993bbb99",
-      "layoutVariable": "792400ec-4fd2-535d-bf18-65cb440ec801",
+      "nodes": [
+        {
+          "id": "28b15261-3c80-4d21-ad25-016070dea4d0",
+          "subject": {
+            "entity": "node",
+            "type": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a"
+          },
+          "label": {
+            "en": "person",
+            "es": "person"
+          },
+          "quickAdd": "5479cb9e-8bb3-5b3a-93e5-8b42993bbb99"
+        },
+        {
+          "id": "b5b33576-6b5e-4227-b337-2a6abbc9e7f1",
+          "subject": {
+            "entity": "node",
+            "type": "9d747cc7-dda5-5ac9-957d-52d3cbba197f"
+          },
+          "label": {
+            "en": "venue",
+            "es": "venue"
+          },
+          "quickAdd": "1a9a393a-10c8-50e6-87ca-4b602fcebcff"
+        }
+      ],
       "background": {
         "concentricCircles": 4
-      }
+      },
+      "layout": "792400ec-4fd2-535d-bf18-65cb440ec801",
+      "edges": [
+        {
+          "id": "c22944c9-0195-4ecc-9bfa-fee87317b7ee",
+          "subject": {
+            "entity": "edge",
+            "type": "4b1ca489-8201-5ba9-945d-488eecf1b722"
+          },
+          "label": {
+            "en": "Visits"
+          }
+        }
+      ]
     },
     {
       "id": "ceabf87a-65c2-580a-86e2-402a9ad08c5f",
@@ -1623,7 +1801,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "9d747cc7-dda5-5ac9-957d-52d3cbba197f"
+        "types": ["9d747cc7-dda5-5ac9-957d-52d3cbba197f"]
       },
       "mapOptions": {
         "tokenAssetId": "mapbox_token",
@@ -1732,7 +1910,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "26ee7973-6f8c-5f79-a732-fce25931e0f2"
+        "types": ["26ee7973-6f8c-5f79-a732-fce25931e0f2"]
       },
       "prompt": {
         "en": "Who is in your family?",
@@ -2181,18 +2359,6 @@
                 "value": "money"
               }
             ]
-          },
-          "792400ec-4fd2-535d-bf18-65cb440ec801": {
-            "name": "closenessLayout",
-            "type": "layout"
-          },
-          "15c24db9-8fb3-5dc9-b8e0-f29e7214f746": {
-            "name": "manualLayout",
-            "type": "layout"
-          },
-          "e13ca72d-aefe-4f48-841d-09f020e0e987": {
-            "name": "anotherLayout",
-            "type": "layout"
           },
           "d2d8091e-8170-42c1-9dc0-c0d54553b3e6": {
             "name": "talk_friend",
@@ -2671,14 +2837,6 @@
           "0a5f7952-a9a7-4e87-9353-2d17a59284ee": {
             "name": "rawaddr",
             "type": "text"
-          },
-          "28fec613-725c-5ef7-90ed-3d9c8d42f2d0": {
-            "name": "Layout",
-            "type": "layout"
-          },
-          "fbd9661c-9de5-5cee-8492-c6bce2f7b238": {
-            "name": "Layout_Manual",
-            "type": "layout"
           }
         }
       },
@@ -3330,7 +3488,14 @@
       },
       "4b1ca489-8201-5ba9-945d-488eecf1b722": {
         "name": "visits",
-        "color": "edge-color-seq-3"
+        "color": "edge-color-seq-3",
+        "directed": true,
+        "endpointRules": [
+          {
+            "sourceType": "02f0c3a5-008e-58e9-91ce-0cd152fbe22a",
+            "targetType": "9d747cc7-dda5-5ac9-957d-52d3cbba197f"
+          }
+        ]
       },
       "b9faffb1-d86d-5d78-86ee-0a92c9da4692": {
         "name": "family_edge",
@@ -3423,6 +3588,28 @@
             "type": "boolean"
           }
         }
+      },
+      "86499f62-c736-4e1c-88cf-cd1292b7cfb4": {
+        "name": "advice",
+        "color": "edge-color-seq-4",
+        "directed": true
+      }
+    },
+    "layouts": {
+      "792400ec-4fd2-535d-bf18-65cb440ec801": {
+        "name": "closenessLayout"
+      },
+      "15c24db9-8fb3-5dc9-b8e0-f29e7214f746": {
+        "name": "manualLayout"
+      },
+      "28fec613-725c-5ef7-90ed-3d9c8d42f2d0": {
+        "name": "Layout"
+      },
+      "fbd9661c-9de5-5cee-8492-c6bce2f7b238": {
+        "name": "Layout_Manual"
+      },
+      "d2569ae2-ea30-485f-b1f3-92302cf1a2f1": {
+        "name": "people_and_venues"
       }
     }
   },

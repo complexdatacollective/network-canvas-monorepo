@@ -15,6 +15,7 @@ import {
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 
+import type { SyncHandler } from '../../../contract/types';
 import * as session from '../../../store/modules/session';
 import StoryInterviewShell from '../../../storybook-support/StoryInterviewShell';
 import { nameFingerprint } from '../model';
@@ -90,6 +91,8 @@ type InterviewOptions = {
   mumKind?: 'biological' | 'adoptive';
   /** Whether the stage asks about gender identity. */
   askGenderIdentity?: boolean;
+  /** The participant's node id. */
+  participantId?: string;
 };
 
 function interview({
@@ -97,15 +100,16 @@ function interview({
   twinOnly = false,
   mumKind = 'biological',
   askGenderIdentity = true,
+  participantId = 'ego',
 }: InterviewOptions = {}) {
   const si = new SyntheticInterview(1);
   const people = si.addNodeType({ name: 'Person' });
   const stage = si.addStage('FamilyPedigree', {
-    subject: { entity: 'node', type: people.id },
+    subject: { entity: 'node', types: [people.id] },
     prompt: 'Add the members of your family.',
     askGenderIdentity,
   });
-  si.addManualNode(stage.id, stage.personType, 'ego', {
+  si.addManualNode(stage.id, stage.personType, participantId, {
     [stage.ego]: true,
     [stage.sexAssignedAtBirth]: ['female'],
     ...(stage.genderIdentity ? { [stage.genderIdentity]: ['woman'] } : {}),
@@ -115,7 +119,7 @@ function interview({
     [stage.sexAssignedAtBirth]: ['female'],
     ...(stage.genderIdentity ? { [stage.genderIdentity]: ['woman'] } : {}),
   });
-  si.addManualEdge(stage.edgeType, 'mum-ego', 'mum', 'ego', {
+  si.addManualEdge(stage.edgeType, 'mum-ego', 'mum', participantId, {
     [stage.kind]: [mumKind],
     [stage.gestationalCarrier]: true,
   });
@@ -129,7 +133,7 @@ function interview({
       [stage.kind]: ['biological'],
       [stage.gestationalCarrier]: true,
     });
-    si.addManualEdge(stage.edgeType, 'ego-sam', 'ego', 'sam', {
+    si.addManualEdge(stage.edgeType, 'ego-sam', participantId, 'sam', {
       [stage.kind]: ['fraternalTwin'],
     });
   }
@@ -138,7 +142,7 @@ function interview({
       [stage.ego]: false,
       [stage.sexAssignedAtBirth]: ['male'],
     });
-    si.addManualEdge(stage.edgeType, 'ego-sam', 'ego', 'sam', {
+    si.addManualEdge(stage.edgeType, 'ego-sam', participantId, 'sam', {
       [stage.kind]: ['fraternalTwin'],
     });
   }
@@ -415,6 +419,38 @@ describe('FamilyPedigree opening on a family missing a stand-in', () => {
     expect(screen.getAllByTestId('pedigree-person')).toHaveLength(3);
   });
 
+  // Edge identity ignores the order of an undirected type's ends, but the
+  // family reads a parent edge's order: the parent is always `from`. The
+  // participant's id sorts before any generated id, so a write that sorted
+  // an edge's ends would put the participant first.
+  it('parent edges keep parent as from after the identity change', async () => {
+    const participant = '-ego';
+    const synced = vi.fn<SyncHandler>(async () => undefined);
+    render(
+      <StoryInterviewShell
+        rawPayload={interview({ participantId: participant })}
+        onSync={synced}
+      />,
+      { wrapper: WithoutMotion },
+    );
+    await waitFor(() =>
+      expect(screen.getAllByTestId('pedigree-person')).toHaveLength(3),
+    );
+    await waitFor(() =>
+      expect(synced.mock.lastCall?.[1].network.edges).toHaveLength(2),
+    );
+    const network = synced.mock.lastCall?.[1].network;
+    const standIn = network?.nodes.find(
+      (node) => node._uid !== participant && node._uid !== 'mum',
+    );
+    expect(standIn).toBeDefined();
+    expect(
+      network?.edges
+        .filter((edge) => edge._uid !== 'mum-ego')
+        .map(({ from, to }) => ({ from, to })),
+    ).toEqual([{ from: standIn?._uid, to: participant }]);
+  });
+
   /** The participant, their biological mother Julie, and a stand-in the
    * stage gave for their other genetic parent, as a family saved earlier
    * records them; `standInSex` is the stand-in's sex at birth, and `rob`
@@ -429,7 +465,7 @@ describe('FamilyPedigree opening on a family missing a stand-in', () => {
     const si = new SyntheticInterview(3);
     const people = si.addNodeType({ name: 'Person' });
     const stage = si.addStage('FamilyPedigree', {
-      subject: { entity: 'node', type: people.id },
+      subject: { entity: 'node', types: [people.id] },
       prompt: 'Add the members of your family.',
     });
     si.addManualNode(stage.id, stage.personType, 'ego', {
@@ -510,7 +546,7 @@ describe('FamilyPedigree opening on a family missing a stand-in', () => {
     const si = new SyntheticInterview(4);
     const people = si.addNodeType({ name: 'Person' });
     const stage = si.addStage('FamilyPedigree', {
-      subject: { entity: 'node', type: people.id },
+      subject: { entity: 'node', types: [people.id] },
       prompt: 'Add the members of your family.',
     });
     si.addManualNode(stage.id, stage.personType, 'ego', {
@@ -562,11 +598,11 @@ describe('FamilyPedigree stages that draw the same family', () => {
     const si = new SyntheticInterview(2);
     const people = si.addNodeType({ name: 'Person' });
     const first = si.addStage('FamilyPedigree', {
-      subject: { entity: 'node', type: people.id },
+      subject: { entity: 'node', types: [people.id] },
       prompt: 'Add the members of your family.',
     });
     si.addStage('FamilyPedigree', {
-      subject: { entity: 'node', type: people.id },
+      subject: { entity: 'node', types: [people.id] },
       prompt: 'Look over your family again.',
     });
     si.addManualNode(first.id, first.personType, 'ego', {
@@ -705,7 +741,7 @@ describe('FamilyPedigree a parent re-described as genetic', () => {
     const si = new SyntheticInterview(5);
     const people = si.addNodeType({ name: 'Person' });
     const stage = si.addStage('FamilyPedigree', {
-      subject: { entity: 'node', type: people.id },
+      subject: { entity: 'node', types: [people.id] },
       prompt: 'Add the members of your family.',
       askGenderIdentity: false,
     });

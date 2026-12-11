@@ -2,6 +2,10 @@ import { invariant } from 'es-toolkit';
 import { v4 as uuid } from 'uuid';
 
 import {
+  edgeTypeAllowsEndpoints,
+  isDirectedEdgeType,
+} from '@codaco/protocol-validation/edge-type-rules';
+import {
   type VariableValue,
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -10,8 +14,10 @@ import {
   type NcEdge,
   type NcNode,
 } from '@codaco/shared-consts';
+import { findEdge } from '@codaco/shared-consts/edge-identity';
 
 import type { AttributePatch } from '../../store/entityAttributePatch';
+import { getCodebook } from '../../store/modules/protocol';
 import {
   addEdge,
   addNode,
@@ -30,12 +36,18 @@ import type { UndoCommand, UndoStoreApi } from './useUndoStore';
 
 type Position = { x: number; y: number };
 
-type UseComposerActionsArgs = {
-  subjectType: string;
+/** What a new person of one node entry is made from. */
+export type ComposerNodeKind = Readonly<{
+  type: string;
   quickAdd: string;
-  layoutVariable: string;
   /** Whether the quick-add variable is marked encrypted in the codebook. */
   useEncryption: boolean;
+}>;
+
+type UseComposerActionsArgs = {
+  /** The node types of the stage's node entries. */
+  nodeTypes: readonly string[];
+  layoutId: string;
   /** Whether the layout is automatic before the participant switches it. */
   automaticLayoutDefault: boolean;
   currentStep: number;
@@ -63,7 +75,11 @@ const buildPatch = (patchToSave: PatchToSave) =>
   typeof patchToSave === 'function' ? patchToSave() : patchToSave;
 
 type ComposerActions = {
-  createNodeAt: (name: string, placement: Placement) => Promise<string>;
+  createNodeAt: (
+    kind: ComposerNodeKind,
+    name: string,
+    placement: Placement,
+  ) => Promise<string>;
   /**
    * Connects two people with a relationship of `edgeType`, or removes the one
    * they already have.
@@ -72,6 +88,20 @@ type ComposerActions = {
   deleteNodeById: (id: string) => Promise<void>;
   deleteNodesById: (ids: string[]) => Promise<void>;
   deleteEdgeById: (id: string) => Promise<void>;
+  /**
+   * Turns a directed edge round, keeping its attributes, as one step. Resolves
+   * to the id of the reversed edge, or to undefined when nothing changed:
+   * the edge is gone, the edge the other way round already exists, or the
+   * edge type's endpoint rules do not allow it the other way round.
+   * `onReversed` is told the reversed edge's id before the original goes, so
+   * a selection can move to it without a moment where neither is selected.
+   */
+  reverseEdge: (
+    id: string,
+    onReversed?: (reversedId: string) => void,
+  ) => Promise<string | undefined>;
+  /** Deletes several edges as one step (both edges of a reciprocal line). */
+  deleteEdgesById: (ids: readonly string[]) => Promise<void>;
   updateNodeAttributes: (
     id: string,
     attributePatch: PatchToSave,
@@ -154,10 +184,8 @@ function normalizeGroupValues(raw: unknown): string[] {
 }
 
 export function useComposerActions({
-  subjectType,
-  quickAdd,
-  layoutVariable,
-  useEncryption,
+  nodeTypes,
+  layoutId,
   automaticLayoutDefault,
   currentStep,
   undoStore,
@@ -173,13 +201,15 @@ export function useComposerActions({
 
   function readStageNodes(): NcNode[] {
     return dispatch((_, getState) =>
-      getState().session.network.nodes.filter((n) => n.type === subjectType),
+      getState().session.network.nodes.filter((n) =>
+        nodeTypes.includes(n.type),
+      ),
     );
   }
 
   function readOccupiedPositions(): Position[] {
     return readStageNodes()
-      .map((n) => n[entityAttributesProperty][layoutVariable])
+      .map((n) => n[entityAttributesProperty][layoutId])
       .filter(isPosition);
   }
 
@@ -228,6 +258,7 @@ export function useComposerActions({
   }
 
   async function createNodeAt(
+    { type, quickAdd, useEncryption }: ComposerNodeKind,
     name: string,
     placement: Placement,
   ): Promise<string> {
@@ -240,10 +271,10 @@ export function useComposerActions({
           : placement;
       await dispatch(
         addNode({
-          type: subjectType,
+          type,
           attributeData: {
             [quickAdd]: name,
-            [layoutVariable]: position,
+            [layoutId]: position,
           },
           modelData: { [entityPrimaryKeyProperty]: id },
           useEncryption,
@@ -323,11 +354,13 @@ export function useComposerActions({
     edgeType: string,
   ): Promise<void> {
     await undoStore.getState().record(async () => {
-      const existing = readEdges().find(
-        (e) =>
-          e.type === edgeType &&
-          ((e.from === from && e.to === to) ||
-            (e.from === to && e.to === from)),
+      const directed = dispatch((_, getState) =>
+        isDirectedEdgeType(getCodebook(getState()), edgeType),
+      );
+      const existing = findEdge(
+        readEdges(),
+        { from, to, type: edgeType },
+        directed,
       );
       return existing ? removeEdge(existing) : connect(from, to, edgeType);
     });
@@ -392,6 +425,87 @@ export function useComposerActions({
     await undoStore.getState().record(async () => {
       const edge = readEdges().find((e) => e[entityPrimaryKeyProperty] === id);
       return edge ? removeEdge(edge) : null;
+    });
+  }
+
+  async function reverseEdge(
+    id: string,
+    onReversed?: (reversedId: string) => void,
+  ): Promise<string | undefined> {
+    let reversedId: string | undefined;
+    await undoStore.getState().record(async () => {
+      const edges = readEdges();
+      const original = edges.find((e) => e[entityPrimaryKeyProperty] === id);
+      if (!original) return null;
+      const reversed = {
+        from: original.to,
+        to: original.from,
+        type: original.type,
+      };
+      if (findEdge(edges, reversed, true)) return null;
+      const source = readNode(reversed.from);
+      const target = readNode(reversed.to);
+      if (!source || !target) return null;
+      const allowed = dispatch((_, getState) =>
+        edgeTypeAllowsEndpoints(
+          getCodebook(getState()),
+          reversed.type,
+          source.type,
+          target.type,
+        ),
+      );
+      if (!allowed) return null;
+
+      const attributeData = original[entityAttributesProperty];
+      const add = async (ends: typeof reversed) =>
+        (
+          await dispatch(
+            addEdge({ ...ends, attributeData, currentStep }),
+          ).unwrap()
+        ).edgeId;
+
+      // The reversed edge is added before the original goes, so there is
+      // never a moment with neither.
+      let liveReversed = await add(reversed);
+      reversedId = liveReversed;
+      onReversed?.(liveReversed);
+      dispatch(deleteEdge(id));
+      let liveOriginal = id;
+
+      return {
+        label: `Reverse edge`,
+        undo: async () => {
+          liveOriginal = await add({
+            from: original.from,
+            to: original.to,
+            type: original.type,
+          });
+          dispatch(deleteEdge(liveReversed));
+        },
+        redo: async () => {
+          liveReversed = await add(reversed);
+          dispatch(deleteEdge(liveOriginal));
+        },
+      };
+    });
+    return reversedId;
+  }
+
+  async function deleteEdgesById(ids: readonly string[]): Promise<void> {
+    await undoStore.getState().record(async () => {
+      const commands = readEdges()
+        .filter((e) => ids.includes(e[entityPrimaryKeyProperty]))
+        .map(removeEdge);
+      if (commands.length === 0) return null;
+      return {
+        label: `Delete ${commands.length} edges`,
+        undo: async () => {
+          for (const command of commands) await command.undo();
+        },
+        redo: async () => {
+          for (const command of commands) await command.redo();
+        },
+      };
     });
   }
 
@@ -500,14 +614,14 @@ export function useComposerActions({
 
   async function repositionNode(id: string, position: Position): Promise<void> {
     await undoStore.getState().record(async () => {
-      const prior = readNode(id)?.[entityAttributesProperty][layoutVariable];
+      const prior = readNode(id)?.[entityAttributesProperty][layoutId];
       const previous = isPosition(prior) ? prior : null;
 
       await dispatch(
         updateNode({
           nodeId: id,
           attributePatch: {
-            set: { [layoutVariable]: position },
+            set: { [layoutId]: position },
             unset: [],
           },
           currentStep,
@@ -523,7 +637,7 @@ export function useComposerActions({
             updateNode({
               nodeId: id,
               attributePatch: {
-                set: { [layoutVariable]: previous },
+                set: { [layoutId]: previous },
                 unset: [],
               },
               currentStep,
@@ -535,7 +649,7 @@ export function useComposerActions({
             updateNode({
               nodeId: id,
               attributePatch: {
-                set: { [layoutVariable]: position },
+                set: { [layoutId]: position },
                 unset: [],
               },
               currentStep,
@@ -690,7 +804,7 @@ export function useComposerActions({
     await dispatch(
       updateNode({
         nodeId: id,
-        attributePatch: { set: { [layoutVariable]: position }, unset: [] },
+        attributePatch: { set: { [layoutId]: position }, unset: [] },
         currentStep,
       }),
     ).unwrap();
@@ -704,7 +818,7 @@ export function useComposerActions({
     const unsaved = [...readShownPositions()].filter(([id, shown]) => {
       const node = readNode(id);
       if (!node) return false;
-      const saved = node[entityAttributesProperty][layoutVariable];
+      const saved = node[entityAttributesProperty][layoutId];
       return !isPosition(saved) || saved.x !== shown.x || saved.y !== shown.y;
     });
     await Promise.all(unsaved.map(([id, position]) => placeNode(id, position)));
@@ -732,7 +846,7 @@ export function useComposerActions({
 
       const before = readStageNodes().map((node) => ({
         id: node[entityPrimaryKeyProperty],
-        snapshot: snapshotAttributes(node, [layoutVariable]),
+        snapshot: snapshotAttributes(node, [layoutId]),
       }));
       writeAutomaticLayout(true);
 
@@ -759,6 +873,8 @@ export function useComposerActions({
     deleteNodeById,
     deleteNodesById,
     deleteEdgeById,
+    reverseEdge,
+    deleteEdgesById,
     updateNodeAttributes,
     updateEdgeAttributes,
     repositionNode,

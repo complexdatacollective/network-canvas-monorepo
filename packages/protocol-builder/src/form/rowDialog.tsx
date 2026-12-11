@@ -14,6 +14,7 @@ import type { MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
 import type { DialogProps } from '@codaco/fresco-ui/dialogs/Dialog';
+import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { resolveFieldPath } from '@codaco/fresco-ui/form/FieldNamespace';
 import {
   ArrayFieldDragHandle,
@@ -231,7 +232,16 @@ export type RowListConfig = Readonly<{
   ) => RowSaveOutcome | Promise<RowSaveOutcome>;
   /** Last transform before the row reaches the list. */
   normalize?: (row: RowValues) => RowValues;
+  /**
+   * Why a row may not be deleted, or `undefined` while it may. Asked before
+   * the list's own delete confirmation; a refusal is shown and nothing is
+   * deleted.
+   */
+  refuseRemoval?: (row: RowValues) => RowRemovalRefusal | undefined;
 }>;
+
+/** What a researcher is told when a row may not be deleted. */
+type RowRemovalRefusal = Readonly<{ title: string; description: string }>;
 
 const RowListContext = createContext<RowListConfig | null>(null);
 
@@ -283,9 +293,34 @@ export function RowListItem({
   deleteTriggerRef,
 }: ArrayFieldItemProps<RowValues>) {
   const intl = useAppIntl();
-  const { Preview } = useRowListConfig();
+  const { Preview, refuseRemoval } = useRowListConfig();
+  const { openDialog } = useDialog();
   const noun = intl.formatMessage(itemLabel ?? DEFAULT_ITEM_LABEL);
   const interactionDisabled = disabled || readOnly;
+  const requestDelete =
+    onDelete === undefined
+      ? undefined
+      : () => {
+          const refusal = refuseRemoval?.(
+            stripManagedProperties<RowValues>(item),
+          );
+          if (refusal === undefined) {
+            onDelete();
+            return;
+          }
+          void openDialog({
+            type: 'acknowledge',
+            intent: 'warning',
+            title: refusal.title,
+            description: refusal.description,
+            actions: {
+              primary: {
+                label: intl.formatMessage(commonMessages.continue),
+                value: true,
+              },
+            },
+          });
+        };
 
   // A row hides its own controls while its editor is open: the dialog IS this
   // row for as long as it is on screen, and the Edit button that opened it has
@@ -324,7 +359,7 @@ export function RowListItem({
         lang="en"
         color="destructive"
         disabled={interactionDisabled}
-        onClick={onDelete}
+        onClick={requestDelete}
       />
     </div>
   );

@@ -13,13 +13,14 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
-import { testId } from '../../__tests__/testIds';
+import { testId, testVariableId } from '../../__tests__/testIds';
 import {
   AGE_VARIABLE,
   createEncryptionStore,
   encryptedVariables,
   makeEncryptedPerson,
   NAME_VARIABLE,
+  NODE_TYPE,
   unlockWith,
 } from '../../interfaces/Anonymisation/__tests__/encryptionFixtures';
 import { encryptionUnlocked } from '../../store/modules/ui';
@@ -193,5 +194,54 @@ describe('useSortedNodeList with encrypted attributes', () => {
     expect(orders(seen.slice(seenBeforeClearing))).toEqual(
       new Set([byAge.join()]),
     );
+  });
+});
+
+describe('useSortedNodeList with an order of values', () => {
+  const FREQUENCY = testVariableId('frequency');
+  const variables = {
+    ...encryptedVariables,
+    [FREQUENCY]: {
+      name: 'frequency',
+      type: 'ordinal' as const,
+      component: 'LikertScale' as const,
+      options: [1, 2, 3].map((value) => ({
+        id: testId(`frequency ${value}`),
+        label: { en: String(value) },
+        value,
+      })),
+    },
+  };
+  const person = (id: string, frequency?: number): NcNode => ({
+    [entityPrimaryKeyProperty]: id,
+    type: NODE_TYPE,
+    [entityAttributesProperty]:
+      frequency === undefined ? {} : { [FREQUENCY]: frequency },
+  });
+
+  it("puts a bin's nodes in the order of the values the rule lists", () => {
+    const nodes = [
+      person('rarely', 1),
+      person('unanswered'),
+      person('sometimes', 2),
+      person('often', 3),
+    ];
+    const store = createEncryptionStore(nodes, undefined, variables);
+    const rules: SortRule[] = [
+      {
+        id: testId('sort-frequency'),
+        property: asEntityAttributeReference(FREQUENCY),
+        order: [3, 1],
+      },
+    ];
+
+    const { result } = renderSorted(store, nodes, rules);
+
+    expect(ids(result.current)).toEqual([
+      'often',
+      'rarely',
+      'unanswered',
+      'sometimes',
+    ]);
   });
 });

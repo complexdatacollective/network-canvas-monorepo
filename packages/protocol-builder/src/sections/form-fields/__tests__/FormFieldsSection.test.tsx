@@ -47,6 +47,7 @@ import FormFieldsSection from '../FormFieldsSection.tsx';
 const NOTES = testVariableId('notes');
 const NICKNAME = testVariableId('nickname');
 const PERSON = fixtureTypeId('node', 'person');
+const SEAT = testVariableId('seat');
 const RELATIONSHIP_TO_EGO = fixtureVariableId(
   { entity: 'node', typeName: 'person' },
   'relationship_to_ego',
@@ -74,9 +75,9 @@ const EDGE_NOTES = fixtureVariableId(
 );
 const EGO_NAME = fixtureVariableId('ego', 'ego_name');
 const NAME = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'name');
-const LAYOUT = fixtureVariableId(
+const LOCATION = fixtureVariableId(
   { entity: 'node', typeName: 'person' },
-  'layout',
+  'location',
 );
 
 /** The ids of the objects an array in a fixture stage holds, in order. */
@@ -253,8 +254,8 @@ const fieldsOf = (
 };
 
 /**
- * A saved form collecting an attribute that holds a position rather than an
- * answer. Nothing in the editor can author this — the picker filters those
+ * A saved form collecting an attribute that is answered on a map rather than
+ * in a form. Nothing in the editor can author this — the picker filters those
  * attributes out — so it stands for the protocol that arrives already holding
  * one.
  */
@@ -268,7 +269,7 @@ const COLLECTS_A_POSITION = {
       fields: [
         {
           id: testId('field-1'),
-          variable: LAYOUT,
+          variable: LOCATION,
           prompt: en('Where do they sit?'),
         },
       ],
@@ -528,7 +529,7 @@ describe('the fields a form collects', () => {
         type: 'AlterForm',
         fields: {
           label: en('Alter form'),
-          subject: { entity: 'node', type: PERSON },
+          subject: { entity: 'node', types: [PERSON] },
           form: {
             fields: [
               {
@@ -862,8 +863,8 @@ describe('the fields a form collects', () => {
   });
 
   /**
-   * A field bound to an attribute no control can collect — `layout` records
-   * where a node was dropped rather than an answer. The picker never offers
+   * A field bound to an attribute no form control can collect — `location`
+   * is answered on a map rather than in a form. The picker never offers
    * one, so this is the protocol that arrives already holding one: an import,
    * a hand-edited file, an attribute a collaborator retyped.
    *
@@ -1097,6 +1098,137 @@ describe('a codebook change a field needs, refused', () => {
     expect(screen.queryByText('the variable draft is invalid')).toBeNull();
   });
 
+  it.each([
+    ['seating', 'the codebook already has a layout called that'],
+    [
+      'seating_x',
+      'The export already has a column called “seating_x” for the positions in the layout “seating”. Choose a different name.',
+    ],
+  ])(
+    'refuses a new node attribute named %s beside the layout “seating”',
+    async (name, reason) => {
+      const harness = renderStageEditor({
+        stageId: fixtureStageId('alter-form-1'),
+        sections: <FormFieldsSection subject="node" />,
+      });
+      harness.receiveCodebookUpdate({
+        layouts: { [testVariableId('seating layout')]: { name: 'seating' } },
+      });
+
+      const dialog = await openField(harness, 'Create new form field');
+      const pickerWindow = await openAttributePicker(
+        harness.user,
+        attributePicker(dialog),
+      );
+      await harness.user.type(
+        within(pickerWindow).getByRole('combobox', {
+          name: 'Find or create an attribute',
+        }),
+        name,
+      );
+
+      const refused = within(pickerWindow).getByRole('option', {
+        name: `An attribute cannot be named “${name}”`,
+      });
+      expect(refused).toHaveAttribute('aria-disabled', 'true');
+      expect(refused).toHaveAccessibleDescription(reason);
+    },
+  );
+
+  it('refuses an option value whose column is a position column of a layout', async () => {
+    const harness = renderStageEditor({
+      stageId: fixtureStageId('alter-form-1'),
+      sections: <FormFieldsSection subject="node" />,
+    });
+    harness.receiveCodebookUpdate({
+      layouts: { [testVariableId('seat_ing layout')]: { name: 'seat_ing' } },
+    });
+
+    const dialog = await openField(harness, 'Create new form field');
+    await inventThroughThePicker(harness, dialog, 'seat');
+    await harness.user.selectOptions(
+      await dialog.findByRole('combobox', { name: 'Input control' }),
+      'CheckboxGroup',
+    );
+    await addInlineValue(harness, 'Ing', 'ing_x');
+    await addInlineValue(harness, 'Row', 'row');
+    await harness.user.type(
+      dialog.getByRole('textbox', { name: 'Question text' }),
+      'Where do you sit?',
+    );
+    await harness.user.click(dialog.getByRole('button', { name: 'Add' }));
+
+    // Said on the answers, by the inline rule: a create the codebook refuses
+    // is filed on the attribute picker instead.
+    const refusal =
+      'Option “ing_x” of “seat” would be exported to a column called “seat_ing_x”, but the export already has a column called “seat_ing_x” for the positions in the layout “seat_ing”. Change the option value or the attribute name.';
+    expect(
+      await within(attributeField('Choice values', dialog.element)).findByText(
+        refusal,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(attributePicker(dialog)).queryByText(refusal),
+    ).not.toBeInTheDocument();
+    expect(savedAttribute(harness, 'seat')).toBeUndefined();
+  });
+
+  it('refuses an option value of a chosen attribute whose column is a position column of a layout', async () => {
+    const harness = renderStageEditor({
+      stageId: fixtureStageId('alter-form-1'),
+      sections: <FormFieldsSection subject="node" />,
+    });
+    const person = asRecord(
+      harness.protocolSections()[`codebook:node:${PERSON}`],
+    );
+    harness.receiveCodebookUpdate({
+      node: {
+        [PERSON]: {
+          ...person,
+          variables: {
+            ...asRecord(person.variables),
+            [SEAT]: {
+              name: 'seat',
+              type: 'categorical',
+              component: 'CheckboxGroup',
+              options: [
+                { id: testId('seat-row'), label: en('Row'), value: 'row' },
+                {
+                  id: testId('seat-aisle'),
+                  label: en('Aisle'),
+                  value: 'aisle',
+                },
+              ],
+            },
+          },
+        },
+      },
+      layouts: { [testVariableId('seat_ing layout')]: { name: 'seat_ing' } },
+    });
+
+    const dialog = await openField(harness, 'Create new form field');
+    await chooseAttributeById(harness.user, attributePicker(dialog), SEAT);
+    await harness.user.click(
+      screen.getByRole('button', { name: 'Create new option' }),
+    );
+    await harness.user.type(
+      await screen.findByRole('textbox', { name: 'Label' }),
+      'Ing',
+    );
+    await harness.user.type(
+      screen.getByRole('textbox', { name: 'Value' }),
+      'ing_x',
+    );
+
+    // Said on the value while it is typed, so the attribute's own name and the
+    // layout's columns are what the row is judged against.
+    expect(
+      within(attributeField('Choice values', dialog.element)).getByText(
+        'Option “ing_x” of “seat” would be exported to a column called “seat_ing_x”, but the export already has a column called “seat_ing_x” for the positions in the layout “seat_ing”. Change the option value or the attribute name.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('control: a name that clashes with no export column is created', async () => {
     const harness = renderStageEditor({
       stageId: fixtureStageId('alter-form-1'),
@@ -1173,7 +1305,7 @@ const STAMPING_NAME_GENERATOR = {
   type: 'NameGenerator' as const,
   fields: {
     label: en('Name generator'),
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
     form: {
       title: en('Add a person'),
       fields: [
@@ -3281,7 +3413,8 @@ describe('an attribute that stops being collectable under an open row', () => {
     const dialog = await openField(harness, 'Edit field');
     await dialog.findByRole('combobox', { name: 'Input control' });
 
-    // A position rather than an answer, so no control can collect it.
+    // Answered on a map rather than in a form, so no form control can
+    // collect it.
     harness.receiveCodebookUpdate({
       node: {
         [PERSON]: {
@@ -3290,7 +3423,7 @@ describe('an attribute that stops being collectable under an open row', () => {
             ...protocolPersonVariables(harness),
             [RELATIONSHIP_TO_EGO]: {
               name: 'relationship_to_ego',
-              type: 'layout',
+              type: 'location',
             },
           },
         },

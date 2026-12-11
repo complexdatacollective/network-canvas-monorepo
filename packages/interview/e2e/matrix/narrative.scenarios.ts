@@ -35,7 +35,7 @@ const RESUME_LAYOUT = 'Release the layout - matrix check';
 
 /**
  * Base Narrative builder: a Person node type with a real "name" text variable
- * (deduped against the auto-seeded one) and a layout variable. Every Narrative
+ * (deduped against the auto-seeded one) and a layout. Every Narrative
  * scenario seeds manual nodes, so callers MUST set `seedNetwork: true` —
  * buildSyntheticPayload wipes nodes/edges otherwise (synthetic-payload.ts).
  */
@@ -43,19 +43,16 @@ function buildBaseNarrative() {
   const synth = new SyntheticInterview();
   const person = synth.addNodeType({ name: 'Person' });
   const nameVar = person.addVariable({ type: 'text', name: 'name' });
-  const layoutVar = person.addVariable({
-    type: 'layout',
-    name: 'NarrativeLayout',
-  });
+  const layoutVar = synth.addLayout({ name: 'NarrativeLayout' });
   return { synth, person, nameVar, layoutVar };
 }
 
-const layoutVariableNodeInclusion: ScenarioDefinition = {
+const layoutNodeInclusion: ScenarioDefinition = {
   id: 'layout-variable-node-inclusion-and-defaults',
   covers: [
     'presets',
     'presets[].label',
-    'presets[].layoutVariable',
+    'presets[].layout',
     'presets[].edges',
     'behaviours',
     'label',
@@ -67,11 +64,11 @@ const layoutVariableNodeInclusion: ScenarioDefinition = {
   build: () => {
     const { synth, person, nameVar, layoutVar } = buildBaseNarrative();
     const stage = synth.addStage('Narrative', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
       label: 'SECRET-LABEL-XYZ',
       interviewScript: 'SECRET-SCRIPT-XYZ',
     });
-    stage.addPreset({ label: 'Social View', layoutVariable: layoutVar.id });
+    stage.addPreset({ label: 'Social View', layout: layoutVar.id });
     synth.addManualNode(stage.id, person.id, 'node-alice', {
       [nameVar.id]: 'Alice',
       [layoutVar.id]: { x: 0.25, y: 0.25 },
@@ -94,7 +91,7 @@ const layoutVariableNodeInclusion: ScenarioDefinition = {
     const narrative = new NarrativeFixture(page);
     const before = await page.evaluate(() => window.__test.getNetworkState());
 
-    // Only nodes with the preset's layout variable set render; Dana (null) is
+    // Only nodes with a position in the preset's layout render; Dana (null) is
     // excluded.
     await expect(narrative.getNode('Alice')).toBeVisible();
     await expect(narrative.getNode('Bob')).toBeVisible();
@@ -144,8 +141,8 @@ const multiplePresetsSwitchResets: ScenarioDefinition = {
   seedNetwork: true,
   build: () => {
     const { synth, person, nameVar } = buildBaseNarrative();
-    const layoutA = person.addVariable({ type: 'layout', name: 'LayoutA' });
-    const layoutB = person.addVariable({ type: 'layout', name: 'LayoutB' });
+    const layoutA = synth.addLayout({ name: 'LayoutA' });
+    const layoutB = synth.addLayout({ name: 'LayoutB' });
     const closeVar = person.addVariable({
       type: 'boolean',
       name: 'CloseFriend',
@@ -162,7 +159,7 @@ const multiplePresetsSwitchResets: ScenarioDefinition = {
     const friendship = synth.addEdgeType({ name: 'Friendship' });
 
     const stage = synth.addStage('Narrative', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
       wording: {
         attributesHeading: ATTRIBUTES_HEADING,
         linksHeading: LINKS_HEADING,
@@ -171,16 +168,19 @@ const multiplePresetsSwitchResets: ScenarioDefinition = {
     });
     stage.addPreset({
       label: 'View A',
-      layoutVariable: layoutA.id,
+      layout: layoutA.id,
       edges: { display: [friendship.id] },
-      highlight: [closeVar.id, trustedVar.id],
+      highlight: [
+        { attributes: [{ variable: closeVar.id }] },
+        { attributes: [{ variable: trustedVar.id }] },
+      ],
     });
     stage.addPreset({
       label: 'View B',
-      layoutVariable: layoutB.id,
+      layout: layoutB.id,
       groupVariable: community.id,
     });
-    stage.addPreset({ label: 'View C', layoutVariable: layoutA.id });
+    stage.addPreset({ label: 'View C', layout: layoutA.id });
 
     synth.addManualNode(stage.id, person.id, 'node-ada', {
       [nameVar.id]: 'Ada',
@@ -234,7 +234,7 @@ const multiplePresetsSwitchResets: ScenarioDefinition = {
     await narrative.selectHighlightRadio('Trusted');
     await expect(narrative.getHighlightRadio('Trusted')).toBeChecked();
 
-    // Preset 1 (View B): layout variable B repositions the nodes; only the
+    // Preset 1 (View B): layout B repositions the nodes; only the
     // Groups section renders.
     await narrative.goToNextPreset();
     await expect(narrative.getPresetName('View B')).toBeVisible();
@@ -274,16 +274,16 @@ const edgesDisplayAndLinksLegend: ScenarioDefinition = {
     const professional = synth.addEdgeType({ name: 'Professional' });
 
     const stage = synth.addStage('Narrative', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
     });
     stage.addPreset({
       label: 'Friends',
-      layoutVariable: layoutVar.id,
+      layout: layoutVar.id,
       edges: { display: [friendship.id] },
     });
     stage.addPreset({
       label: 'Colleagues',
-      layoutVariable: layoutVar.id,
+      layout: layoutVar.id,
       edges: { display: [professional.id] },
     });
 
@@ -355,10 +355,10 @@ const convexHullsGroups: ScenarioDefinition = {
     });
 
     const stage = synth.addStage('Narrative', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
     });
     stage.addPreset({
-      layoutVariable: layoutVar.id,
+      layout: layoutVar.id,
       groupVariable: community.id,
     });
 
@@ -435,11 +435,14 @@ const highlightMultiAttribute: ScenarioDefinition = {
     const trustedVar = person.addVariable({ type: 'boolean', name: 'Trusted' });
 
     const stage = synth.addStage('Narrative', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
     });
     stage.addPreset({
-      layoutVariable: layoutVar.id,
-      highlight: [closeVar.id, trustedVar.id],
+      layout: layoutVar.id,
+      highlight: [
+        { attributes: [{ variable: closeVar.id }] },
+        { attributes: [{ variable: trustedVar.id }] },
+      ],
     });
 
     synth.addManualNode(stage.id, person.id, 'node-alice', {
@@ -491,10 +494,10 @@ const allowRepositioningTrue: ScenarioDefinition = {
   build: () => {
     const { synth, person, nameVar, layoutVar } = buildBaseNarrative();
     const stage = synth.addStage('Narrative', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
       behaviours: { allowRepositioning: true },
     });
-    stage.addPreset({ layoutVariable: layoutVar.id });
+    stage.addPreset({ layout: layoutVar.id });
     synth.addManualNode(stage.id, person.id, 'node-alice', {
       [nameVar.id]: 'Alice',
       [layoutVar.id]: { x: 0.3, y: 0.3 },
@@ -534,9 +537,9 @@ const allowRepositioningFalse: ScenarioDefinition = {
   build: () => {
     const { synth, person, nameVar, layoutVar } = buildBaseNarrative();
     const stage = synth.addStage('Narrative', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
     });
-    stage.addPreset({ layoutVariable: layoutVar.id });
+    stage.addPreset({ layout: layoutVar.id });
     synth.addManualNode(stage.id, person.id, 'node-alice', {
       [nameVar.id]: 'Alice',
       [layoutVar.id]: { x: 0.3, y: 0.3 },
@@ -569,12 +572,12 @@ const automaticLayoutPauseResume: ScenarioDefinition = {
   build: () => {
     const { synth, person, nameVar, layoutVar } = buildBaseNarrative();
     const stage = synth.addStage('Narrative', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
       behaviours: { automaticLayout: true },
     });
     synth.setInterfaceText('buttons', 'pauseLayout', PAUSE_LAYOUT);
     synth.setInterfaceText('buttons', 'resumeLayout', RESUME_LAYOUT);
-    stage.addPreset({ layoutVariable: layoutVar.id });
+    stage.addPreset({ layout: layoutVar.id });
     const coords = [
       { x: 0.2, y: 0.2 },
       { x: 0.4, y: 0.2 },
@@ -626,10 +629,10 @@ const freeDrawAnnotate: ScenarioDefinition = {
   build: () => {
     const { synth, person, nameVar, layoutVar } = buildBaseNarrative();
     const stage = synth.addStage('Narrative', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
       behaviours: { freeDraw: true },
     });
-    stage.addPreset({ layoutVariable: layoutVar.id });
+    stage.addPreset({ layout: layoutVar.id });
     // Every Narrative stage's drawing tools are worded alike, so the
     // protocol holds their words once.
     synth.setInterfaceText('narrative', 'toggleDrawing', TOGGLE_DRAWING);
@@ -728,21 +731,21 @@ const concentricCirclesBackground: ScenarioDefinition = {
     const { synth, person, nameVar, layoutVar } = buildBaseNarrative();
 
     const stage0 = synth.addStage('Narrative', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
     });
-    stage0.addPreset({ layoutVariable: layoutVar.id });
+    stage0.addPreset({ layout: layoutVar.id });
 
     const stage1 = synth.addStage('Narrative', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
       background: { concentricCircles: 6, skewedTowardCenter: false },
     });
-    stage1.addPreset({ layoutVariable: layoutVar.id });
+    stage1.addPreset({ layout: layoutVar.id });
 
     const stage2 = synth.addStage('Narrative', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
       background: { concentricCircles: 0 },
     });
-    stage2.addPreset({ layoutVariable: layoutVar.id });
+    stage2.addPreset({ layout: layoutVar.id });
 
     [stage0, stage1, stage2].forEach((stage, i) => {
       synth.addManualNode(stage.id, person.id, `node-${i}`, {
@@ -791,10 +794,10 @@ const imageBackground: ScenarioDefinition = {
       source: backgroundImageAsset.source,
     });
     const stage = synth.addStage('Narrative', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
       background: { image: backgroundImageAsset.assetId },
     });
-    stage.addPreset({ layoutVariable: layoutVar.id });
+    stage.addPreset({ layout: layoutVar.id });
     synth.addManualNode(stage.id, person.id, 'node-0', {
       [nameVar.id]: 'Node0',
       [layoutVar.id]: { x: 0.5, y: 0.5 },
@@ -847,24 +850,24 @@ const presetFilterDisplayScoping: ScenarioDefinition = {
     });
 
     const stage = synth.addStage('Narrative', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id] },
     });
     // Three views of one layout: each preset narrows the network for itself.
     stage.addPreset({
       label: 'Active',
-      layoutVariable: layoutVar.id,
+      layout: layoutVar.id,
       edges: { display: [friendship.id] },
       filter: onlyStatus('active'),
     });
     stage.addPreset({
       label: 'Inactive',
-      layoutVariable: layoutVar.id,
+      layout: layoutVar.id,
       edges: { display: [friendship.id] },
       filter: onlyStatus('inactive'),
     });
     stage.addPreset({
       label: 'Everyone',
-      layoutVariable: layoutVar.id,
+      layout: layoutVar.id,
       edges: { display: [friendship.id] },
     });
 
@@ -935,79 +938,170 @@ const subjectCodebookLookupAndScoping: ScenarioDefinition = {
     const synth = new SyntheticInterview();
     const person = synth.addNodeType({ name: 'Person' });
     const personName = person.addVariable({ type: 'text', name: 'name' });
-    const personLayout = person.addVariable({ type: 'layout', name: 'Layout' });
+    const sharedLayout = synth.addLayout({ name: 'SharedLayout' });
     const closeVar = person.addVariable({
       type: 'boolean',
       name: 'CloseFriend',
     });
-    const community = person.addVariable({
-      type: 'categorical',
-      name: 'Community',
-      options: [
-        { label: 'Family', value: 'family' },
-        { label: 'Work', value: 'work' },
-      ],
-    });
-
-    // A second, non-subject node type with its OWN layout variable. The
-    // protocol schema forbids sharing a variable id across entity types
-    // (CurrentProtocolSchema: "Variable record key reused across entity
-    // types"), and getNetwork() only emits attributes declared on a node's own
-    // type — so a Place node can never carry the Person layout variable that
-    // the preset renders against.
     const place = synth.addNodeType({ name: 'Place' });
     const placeName = place.addVariable({ type: 'text', name: 'name' });
-    const placeLayout = place.addVariable({ type: 'layout', name: 'Layout' });
+    const favouriteVar = place.addVariable({
+      type: 'boolean',
+      name: 'Favourite',
+    });
+
+    // A third, non-subject node type. A layout belongs to the codebook, not
+    // to a node type, so an Organisation node can hold a position in the
+    // layout the preset shows: a later Sociogram places Organisations in it.
+    const organisation = synth.addNodeType({ name: 'Organisation' });
+    const organisationName = organisation.addVariable({
+      type: 'text',
+      name: 'name',
+    });
 
     const stage = synth.addStage('Narrative', {
-      subject: { entity: 'node', type: person.id },
+      subject: { entity: 'node', types: [person.id, place.id] },
     });
     stage.addPreset({
-      layoutVariable: personLayout.id,
-      groupVariable: community.id,
-      highlight: [closeVar.id],
+      layout: sharedLayout.id,
+      highlight: [
+        {
+          attributes: [
+            { type: person.id, variable: closeVar.id },
+            { type: place.id, variable: favouriteVar.id },
+          ],
+        },
+      ],
     });
 
     synth.addManualNode(stage.id, person.id, 'p-alice', {
       [personName.id]: 'Alice',
-      [personLayout.id]: { x: 0.3, y: 0.3 },
+      [sharedLayout.id]: { x: 0.3, y: 0.3 },
       [closeVar.id]: true,
-      [community.id]: ['family'],
     });
-    // A different type with its own layout variable set — it is in the network
-    // but does NOT render, because it lacks the preset's (Person) layout
-    // variable. Rendering is gated by the subject's layout variable presence.
-    synth.addManualNode(stage.id, place.id, 'pl-library', {
-      [placeName.id]: 'Library',
-      [placeLayout.id]: { x: 0.6, y: 0.6 },
+    synth.addManualNode(stage.id, place.id, 'pl-park', {
+      [placeName.id]: 'Park',
+      [sharedLayout.id]: { x: 0.7, y: 0.3 },
+      [favouriteVar.id]: false,
+    });
+    // A node of another type with a position in the preset's layout: it is
+    // in the network but does NOT render, because only the stage's subject
+    // types are shown.
+    synth.addManualNode(stage.id, organisation.id, 'o-library', {
+      [organisationName.id]: 'Library',
+      [sharedLayout.id]: { x: 0.6, y: 0.6 },
+    });
+    synth
+      .addStage('Sociogram', {
+        subject: { entity: 'node', types: [organisation.id] },
+        layout: sharedLayout.id,
+        label: 'Organisations map',
+        initialNodes: { count: 0 },
+      })
+      .addPrompt();
+    return synth;
+  },
+  run: async ({ page }) => {
+    const narrative = new NarrativeFixture(page);
+
+    // The highlight's label resolves against its first attribute's node
+    // type in the codebook.
+    await expect(narrative.getHighlightRadio('CloseFriend')).toBeVisible();
+
+    // Nodes of both subject types render; the Organisation node does not,
+    // although it has a position in the preset's layout.
+    await expect(narrative.getNode('Alice')).toBeVisible();
+    await expect(narrative.getNode('Park')).toBeVisible();
+    await expect(narrative.getNode('Library')).toHaveCount(0);
+
+    // The Organisation node is still present in the underlying network:
+    // display scoping, not deletion.
+    const network = await page.evaluate(() => window.__test.getNetworkState());
+    expect(network?.nodes).toHaveLength(3);
+  },
+};
+
+const severalNodeTypesHighlight: ScenarioDefinition = {
+  id: 'several-node-types-highlight',
+  covers: ['presets[].highlight[].attributes[]'],
+  seedNetwork: true,
+  build: () => {
+    const { synth, person, nameVar, layoutVar } = buildBaseNarrative();
+    const closeVar = person.addVariable({
+      type: 'boolean',
+      name: 'CloseFriend',
+    });
+    const place = synth.addNodeType({ name: 'Place' });
+    const placeName = place.addVariable({ type: 'text', name: 'name' });
+    const favouriteVar = place.addVariable({
+      type: 'boolean',
+      name: 'Favourite',
+    });
+
+    const stage = synth.addStage('Narrative', {
+      subject: { entity: 'node', types: [person.id, place.id] },
+    });
+    stage.addPreset({
+      layout: layoutVar.id,
+      highlight: [
+        {
+          label: 'Important',
+          attributes: [
+            { type: person.id, variable: closeVar.id },
+            { type: place.id, variable: favouriteVar.id },
+          ],
+        },
+        {
+          label: 'Close people',
+          attributes: [{ type: person.id, variable: closeVar.id }],
+        },
+      ],
+    });
+
+    synth.addManualNode(stage.id, person.id, 'node-alice', {
+      [nameVar.id]: 'Alice',
+      [layoutVar.id]: { x: 0.25, y: 0.25 },
+      [closeVar.id]: true,
+    });
+    synth.addManualNode(stage.id, person.id, 'node-bob', {
+      [nameVar.id]: 'Bob',
+      [layoutVar.id]: { x: 0.5, y: 0.25 },
+      [closeVar.id]: false,
+    });
+    synth.addManualNode(stage.id, place.id, 'node-park', {
+      [placeName.id]: 'Park',
+      [layoutVar.id]: { x: 0.25, y: 0.75 },
+      [favouriteVar.id]: true,
+    });
+    synth.addManualNode(stage.id, place.id, 'node-museum', {
+      [placeName.id]: 'Museum',
+      [layoutVar.id]: { x: 0.75, y: 0.75 },
+      [favouriteVar.id]: false,
     });
     return synth;
   },
   run: async ({ page }) => {
     const narrative = new NarrativeFixture(page);
 
-    // Legend labels resolve against the SUBJECT (Person) codebook.
-    await expect(narrative.getHighlightRadio('CloseFriend')).toBeVisible();
-    await expect(narrative.getAccordionTrigger('Groups')).toBeVisible();
-    await expect(page.getByText('Family', { exact: true })).toBeVisible();
-    await expect(page.getByText('Work', { exact: true })).toBeVisible();
+    // One highlight lights the matching nodes of each type, each through its
+    // own type's attribute.
+    await expect.poll(() => narrative.isNodeHighlighted('Alice')).toBe(true);
+    expect(await narrative.isNodeHighlighted('Park')).toBe(true);
+    expect(await narrative.isNodeHighlighted('Bob')).toBe(false);
+    expect(await narrative.isNodeHighlighted('Museum')).toBe(false);
 
-    // The subject-type Person node renders; the non-subject Place node does
-    // not (it lacks the preset's layout variable).
-    await expect(narrative.getNode('Alice')).toBeVisible();
-    await expect(narrative.getNode('Library')).toHaveCount(0);
-
-    // The Place node is still present in the underlying network — display
-    // scoping, not deletion.
-    const network = await page.evaluate(() => window.__test.getNetworkState());
-    expect(network?.nodes).toHaveLength(2);
+    // A highlight with an attribute for people only lights no place.
+    await narrative.selectHighlightRadio('Close people');
+    await expect.poll(() => narrative.isNodeHighlighted('Park')).toBe(false);
+    expect(await narrative.isNodeHighlighted('Alice')).toBe(true);
+    expect(await narrative.isNodeHighlighted('Museum')).toBe(false);
   },
 };
 
 export const narrativeScenarios: InterfaceScenarios = {
   interfaceType: 'Narrative',
   scenarios: [
-    layoutVariableNodeInclusion,
+    layoutNodeInclusion,
     multiplePresetsSwitchResets,
     edgesDisplayAndLinksLegend,
     convexHullsGroups,
@@ -1020,5 +1114,6 @@ export const narrativeScenarios: InterfaceScenarios = {
     imageBackground,
     presetFilterDisplayScoping,
     subjectCodebookLookupAndScoping,
+    severalNodeTypesHighlight,
   ],
 };

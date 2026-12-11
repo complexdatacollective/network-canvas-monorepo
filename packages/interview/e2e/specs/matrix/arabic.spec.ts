@@ -75,7 +75,7 @@ function arabicInterview() {
 
   const person = synth.addNodeType({ name: 'شخص' });
   const name = person.addVariable({ id: 'name', type: 'text', name: 'name' });
-  const layout = person.addVariable({ type: 'layout', name: 'layout' });
+  const layout = synth.addLayout({ name: 'layout' });
   const nickname = person.addVariable({
     id: 'nickname',
     name: 'nickname',
@@ -116,7 +116,7 @@ function arabicInterview() {
     type: 'text',
     component: 'Text',
   });
-  const subject = { entity: 'node' as const, type: person.id };
+  const subject = { entity: 'node' as const, types: [person.id] };
 
   const information = synth.addInformationStage({
     title: 'مرحبا بكم في الدراسة',
@@ -217,26 +217,22 @@ function arabicInterview() {
     shows: 'من تعرف من هذه القائمة؟',
   });
 
-  synth.addStage('Sociogram', { subject }).addPrompt({
+  synth.addStage('Sociogram', { layout: layout.id, subject }).addPrompt({
     text: 'ضع الأشخاص على الخريطة',
-    layout: { layoutVariable: layout.id },
   });
   stages.push({ name: 'Sociogram', shows: 'ضع الأشخاص على الخريطة' });
 
   synth
-    .addStage('DyadCensus', { subject })
+    .addStage('DyadCensus')
     .addPrompt({ text: 'هل يعرف أحدهما الآخر؟', createEdge: friendship.id });
   stages.push({ name: 'DyadCensus', shows: 'هل يعرف أحدهما الآخر؟' });
 
   synth
-    .addStage('OneToManyDyadCensus', {
-      subject,
-      behaviours: { removeAfterConsideration: false },
-    })
+    .addStage('OneToManyDyadCensus')
     .addPrompt({ text: 'من يعرف هذا الشخص؟', createEdge: friendship.id });
   stages.push({ name: 'OneToManyDyadCensus', shows: 'من يعرف هذا الشخص؟' });
 
-  synth.addStage('TieStrengthCensus', { subject }).addPrompt({
+  synth.addStage('TieStrengthCensus').addPrompt({
     text: 'ما مدى قوة صداقتهما؟',
     createEdge: friendship.id,
     edgeVariable: strength.id,
@@ -274,13 +270,12 @@ function arabicInterview() {
 
   synth
     .addStage('Narrative', { subject })
-    .addPreset({ label: 'عرض الصداقات', layoutVariable: layout.id });
+    .addPreset({ label: 'عرض الصداقات', layout: layout.id });
   stages.push({ name: 'Narrative', shows: 'عرض الصداقات' });
 
   synth.addStage('NetworkComposer', {
-    subject,
-    quickAdd: name.id,
-    layoutVariable: layout.id,
+    nodes: [{ type: subject.types[0], quickAdd: name.id }],
+    layout: layout.id,
   });
   stages.push({ name: 'NetworkComposer', shows: 'team-b!' });
 
@@ -314,7 +309,7 @@ function arabicInterview() {
 
   const relative = synth.addNodeType({ name: 'قريب' });
   const pedigree = synth.addStage('FamilyPedigree', {
-    subject: { entity: 'node', type: relative.id },
+    subject: { entity: 'node', types: [relative.id] },
     framing: 'gamete',
     askGenderIdentity: false,
     prompt: 'ارسم شجرة عائلتك.',

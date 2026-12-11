@@ -45,6 +45,20 @@ const errorMessages = defineMessages({
     description:
       'Actionable codebook write or deletion refusal. Any name or id is preserved authored data.',
   },
+  typeNamedByEndpointRule: {
+    id: 'architect.codebook.error.typeNamedByEndpointRule',
+    defaultMessage:
+      'This node type is used in the allowed connections of the edge type "{edgeType}" and cannot be deleted. Remove it from those connections first.',
+    description:
+      'Error shown in the confirmation dialog on the Codebook page of Architect, read by the researcher, when they try to delete a node type that an edge type lists in its allowed connections (the pairs of node types that edges of that type may connect). edgeType is the name of that edge type, as the researcher typed it.',
+  },
+  layoutInUse: {
+    id: 'architect.codebook.error.layoutInUse',
+    defaultMessage:
+      'This layout is in use and cannot be deleted. Remove it from the stages and rules listed with it first.',
+    description:
+      'Error shown in the confirmation dialog on the Codebook page of Architect, read by the researcher, when they try to delete a layout (a set of node positions on a Sociogram) that a stage or a rule (a filter, skip logic or a condition) still uses. The stages and rules are listed with the layout on the same page.',
+  },
 });
 import { createSlice, current, type PayloadAction } from '@reduxjs/toolkit';
 import { find, get, has, omit, size } from 'es-toolkit/compat';
@@ -55,6 +69,7 @@ import {
   type Codebook,
   type EdgeDefinition,
   type EntityDefinition,
+  type LayoutDefinition,
   type Variable,
   type VariablePropertyKey,
 } from '@codaco/protocol-validation';
@@ -70,11 +85,21 @@ import {
   getVariablesForSubject,
 } from '~/selectors/codebook';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
-import { getEdgeIndex, getNodeIndex, utils } from '~/selectors/indexes';
+import { getLayoutEntries } from '~/selectors/codebook/layouts';
+import {
+  getEdgeIndex,
+  getEntityTypeUsageHitsById,
+  getNodeIndex,
+  utils,
+} from '~/selectors/indexes';
 import { getProtocol } from '~/selectors/protocol';
 import prune from '~/utils/prune';
 
 import { deleteStage } from './deleteStage';
+import {
+  setEdgeTypeDirection,
+  setEdgeTypeDirectionInCodebook,
+} from './setEdgeTypeDirection';
 import { definitionAsStored, normalizedName } from './utils/helpers';
 
 type Entity = 'node' | 'edge' | 'ego';
@@ -107,6 +132,11 @@ type UpdateVariablePayload = {
   variable: string;
   configuration: Partial<Variable>;
   replaceProperties?: readonly VariablePropertyKey[];
+};
+
+type SetLayoutPayload = {
+  layoutId: string;
+  definition: LayoutDefinition;
 };
 
 type DeleteVariablePayload = {
@@ -370,6 +400,29 @@ const getEntityTypeIsUsed = (
   return utils.buildSearch([typeIndex]).has(type);
 };
 
+/**
+ * The name of the first edge type whose allowed connections name this node
+ * type. Such a rule is never removed along with the node type, so it refuses
+ * the deletion with copy that points at the rule instead of at a stage.
+ */
+const edgeTypeNamingNodeTypeInRule = (
+  state: RootState,
+  entity: Entity,
+  type: string,
+): string | undefined => {
+  if (entity !== 'node') return undefined;
+  const hit = (getEntityTypeUsageHitsById(state).get(type) ?? []).find(
+    ({ entity: hitEntity, path }) =>
+      hitEntity === 'node' &&
+      path[0] === 'codebook' &&
+      // An edge type names a node type only in its allowed connections.
+      path[1] === 'edge',
+  );
+  const edgeTypeId = hit?.path[2];
+  if (typeof edgeTypeId !== 'string') return undefined;
+  return getProtocol(state)?.codebook.edge?.[edgeTypeId]?.name ?? edgeTypeId;
+};
+
 export const deleteTypeAsync = createAppAsyncThunk(
   'codebook/deleteTypeAsync',
   async (
@@ -385,12 +438,35 @@ export const deleteTypeAsync = createAppAsyncThunk(
     // (#1392, which fixed the variable path and left this one). The message is
     // researcher-facing: it is rendered verbatim in the confirm dialog's error
     // paragraph.
+    const ruleEdgeType = edgeTypeNamingNodeTypeInRule(state, entity, type);
+    if (ruleEdgeType !== undefined) {
+      throw new Error(
+        createMessageError(errorMessages.typeNamedByEndpointRule, {
+          edgeType: ruleEdgeType,
+        }),
+      );
+    }
     if (getEntityTypeIsUsed(state, entity, type)) {
       throw new Error(createMessageError(errorMessages.typeInUse));
     }
 
     const payload: DeleteTypePayload = { entity, type };
     dispatch(codebookSlice.actions.deleteType(payload));
+  },
+);
+
+export const deleteLayoutAsync = createAppAsyncThunk(
+  'codebook/deleteLayoutAsync',
+  async ({ layoutId }: { layoutId: string }, { dispatch, getState }) => {
+    // Rejects for the same reason as `deleteTypeAsync`: the row's Delete
+    // control is a render-time snapshot of whether anything names the layout.
+    const entry = getLayoutEntries(getState()).find(
+      (layout) => layout.id === layoutId,
+    );
+    if (entry?.inUse) {
+      throw new Error(createMessageError(errorMessages.layoutInUse));
+    }
+    dispatch(codebookSlice.actions.deleteLayout({ layoutId }));
   },
 );
 
@@ -520,6 +596,20 @@ const codebookSlice = createSlice({
         replaceProperties,
       );
     },
+    setLayout: (state, action: PayloadAction<SetLayoutPayload>) => {
+      const { layoutId, definition } = action.payload;
+      return {
+        ...state,
+        layouts: { ...state.layouts, [layoutId]: definition },
+      };
+    },
+    deleteLayout: (state, action: PayloadAction<{ layoutId: string }>) => {
+      const { [action.payload.layoutId]: _deleted, ...layouts } =
+        state.layouts ?? {};
+      const { layouts: _layouts, ...rest } = state;
+      // A codebook with no layouts holds no `layouts` record at all.
+      return Object.keys(layouts).length === 0 ? rest : { ...rest, layouts };
+    },
     deleteVariable: (state, action: PayloadAction<DeleteVariablePayload>) => {
       const { entity, type, variable } = action.payload;
       const variablePath =
@@ -536,17 +626,23 @@ const codebookSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
-    builder.addCase(deleteStage, (state, action) => {
-      if (!action.payload.clearEncryptedVariables) return;
+    builder
+      .addCase(deleteStage, (state, action) => {
+        if (!action.payload.clearEncryptedVariables) return;
 
-      for (const nodeType of Object.values(state.node ?? {})) {
-        for (const variable of Object.values(nodeType.variables ?? {})) {
-          delete variable.encrypted;
+        for (const nodeType of Object.values(state.node ?? {})) {
+          for (const variable of Object.values(nodeType.variables ?? {})) {
+            delete variable.encrypted;
+          }
         }
-      }
-    });
+      })
+      .addCase(setEdgeTypeDirection, (state, action) => {
+        setEdgeTypeDirectionInCodebook(state, action.payload);
+      });
   },
 });
+
+export const { deleteLayout, setLayout } = codebookSlice.actions;
 
 // Export convenience wrapper for updateVariableAsync with cleaner API
 export const updateVariableByUUID = (

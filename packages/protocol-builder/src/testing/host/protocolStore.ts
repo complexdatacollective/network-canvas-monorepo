@@ -6,15 +6,26 @@ import type {
   Presence,
   ProtocolEvent,
   Revision,
-  SectionReference,
   StageCodebookSection,
 } from '@codaco/protocol-builder-core/contract/schemas';
 import { retirableAssetsInSections } from '@codaco/protocol-builder-core/retired-assets';
 import { type InterfaceTextUpdate } from '@codaco/protocol-validation';
 import { contentHash, type SectionDoc } from '@codaco/studio-sync/apply';
 import {
-  validateSection,
-  validateStageSectionIdentity,
+  planEdgeTypeDirection,
+  type EdgeTypeDirectionChange,
+} from '@codaco/studio-sync/edge-type-direction';
+import {
+  assembledProtocol,
+  entityTypeReferences,
+  layoutReferences,
+  stageReferences,
+  sweepReferences,
+  variableReferences,
+  type SectionReference,
+} from '@codaco/studio-sync/section-references';
+import {
+  sectionShapeIssues,
   type SectionIssue,
 } from '@codaco/studio-sync/section-validation';
 import {
@@ -24,13 +35,6 @@ import {
 } from '@codaco/studio-sync/taxonomy';
 
 import { EventQueue } from './eventQueue.ts';
-import {
-  entityTypeReferences,
-  inRemovalOrder,
-  stageReferences,
-  variableReferences,
-  withoutReference,
-} from './references.ts';
 
 export type HostPrincipal = Readonly<{
   sessionId: string;
@@ -113,7 +117,8 @@ export type CreatableSectionKind =
   | 'stage'
   | 'codebookNode'
   | 'codebookEdge'
-  | 'codebookEgo';
+  | 'codebookEgo'
+  | 'codebookLayout';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -253,7 +258,7 @@ export class InMemoryProtocolStore {
     if (owner === undefined || owner.sessionId !== principal.sessionId) {
       return { status: 'notLockHolder', holder: this.holderOf(id) };
     }
-    const issues = shapeIssues(id, document);
+    const issues = sectionShapeIssues(id, document);
     if (issues.length > 0) return { status: 'invalidShape', issues };
     if (assetEntries !== undefined || retire !== undefined) {
       // The manifest is a section like any other and a promotion writes it, so
@@ -271,7 +276,7 @@ export class InMemoryProtocolStore {
       const blocked = this.#blockedBy([SETTINGS], new Set([id]), principal);
       if (blocked.length > 0) return { status: 'blocked', blocked };
       settings = this.#settingsWith(interfaceText);
-      const refused = shapeIssues(SETTINGS, settings);
+      const refused = sectionShapeIssues(SETTINGS, settings);
       if (refused.length > 0) {
         return { status: 'invalidShape', sectionId: SETTINGS, issues: refused };
       }
@@ -369,7 +374,7 @@ export class InMemoryProtocolStore {
     }
     const created: SectionDoc =
       kind === 'stage' && id !== undefined ? { ...document, id } : document;
-    const issues = shapeIssues(target, created);
+    const issues = sectionShapeIssues(target, created);
     if (issues.length > 0) {
       return { status: 'invalidShape', sectionId: target, issues };
     }
@@ -378,7 +383,7 @@ export class InMemoryProtocolStore {
         ? undefined
         : this.#settingsWith(interfaceText);
     if (settings !== undefined) {
-      const refused = shapeIssues(SETTINGS, settings);
+      const refused = sectionShapeIssues(SETTINGS, settings);
       if (refused.length > 0) {
         return { status: 'invalidShape', sectionId: SETTINGS, issues: refused };
       }
@@ -439,7 +444,10 @@ export class InMemoryProtocolStore {
     if (!this.has(STAGE_ORDER)) {
       return { status: 'notFound', sectionId: STAGE_ORDER };
     }
-    const remaining = stageReferences(this.#documentsWith([]), stageId);
+    const remaining = stageReferences(
+      assembledProtocol(this.#documentsWith([])),
+      stageId,
+    );
     if (remaining.length > 0) return { status: 'referenced', remaining };
     const order = this.read(STAGE_ORDER).document;
     const stages = stageList(order).filter((entry) => entry !== stageId);
@@ -448,6 +456,34 @@ export class InMemoryProtocolStore {
         [target, undefined],
         [STAGE_ORDER, { ...order, stages }],
       ],
+      principal,
+      new Set<ProtocolSectionId>(),
+    );
+  }
+
+  /**
+   * Removes a codebook layout, and the filter rules that name it.
+   *
+   * A stage that stores or shows positions in the layout refuses it: a
+   * Sociogram, a Network Composer or a Narrative preset without a layout is
+   * not one the researcher would recognise. The refusal is asked first, so a
+   * preset is never dropped as a reference the sweep could remove.
+   */
+  deleteLayout(layoutId: string, principal: HostPrincipal): RefactorOutcome {
+    const target = sectionId({ kind: 'codebookLayout', layoutId });
+    if (!this.has(target)) return { status: 'notFound', sectionId: target };
+    const seed: SectionWrite[] = [[target, undefined]];
+    const { stages } = layoutReferences(
+      assembledProtocol(this.#documentsWith(seed)),
+      layoutId,
+    );
+    if (stages.length > 0) return { status: 'referenced', remaining: stages };
+    // A layout is never open in a dialog the way a codebook type is, so even
+    // the caller's own lock on it refuses the deletion.
+    return this.#refactor(
+      seed,
+      (documents) =>
+        layoutReferences(assembledProtocol(documents), layoutId).rules,
       principal,
       new Set<ProtocolSectionId>(),
     );
@@ -472,7 +508,8 @@ export class InMemoryProtocolStore {
     delete nextVariables[variableId];
     return this.#refactor(
       [[owner, { ...state.document, variables: nextVariables }]],
-      (documents) => variableReferences(documents, subject, variableId),
+      (documents) =>
+        variableReferences(assembledProtocol(documents), subject, variableId),
       principal,
     );
   }
@@ -490,8 +527,34 @@ export class InMemoryProtocolStore {
     if (!this.has(owner)) return { status: 'notFound', sectionId: owner };
     return this.#refactor(
       [[owner, undefined]],
-      (documents) => entityTypeReferences(documents, entity, typeId),
+      (documents) =>
+        entityTypeReferences(assembledProtocol(documents), entity, typeId),
       principal,
+    );
+  }
+
+  /**
+   * Makes an edge type directed or undirected, with the stage changes that go
+   * with it, and the rest of the edge type when the change carries it. The
+   * edge type's own section is the caller's to change under its lock; every
+   * stage it rewrites has to be free.
+   */
+  setEdgeTypeDirection(
+    change: EdgeTypeDirectionChange,
+    principal: HostPrincipal,
+  ):
+    | RefactorOutcome
+    | Readonly<{
+        status: 'invalidShape';
+        sectionId: ProtocolSectionId;
+        issues: SectionIssue[];
+      }> {
+    const plan = planEdgeTypeDirection(this.#documentsWith([]), change);
+    if (plan.status !== 'ok') return plan;
+    return this.#applyRefactor(
+      plan.writes,
+      principal,
+      new Set([sectionId({ kind: 'codebookEdge', typeId: change.edgeTypeId })]),
     );
   }
 
@@ -597,20 +660,14 @@ export class InMemoryProtocolStore {
       documents: Readonly<Record<string, SectionDoc>>,
     ) => SectionReference[],
     principal: HostPrincipal,
+    owned: ReadonlySet<ProtocolSectionId> = new Set(seed.map(([id]) => id)),
   ): RefactorOutcome {
-    const documents = this.#documentsWith(seed);
-    const rewritten = new Map<ProtocolSectionId, SectionDoc>();
-    let remaining = referencesTo(documents);
-    while (remaining.length > 0) {
-      if (!removeOneReference(documents, rewritten, remaining)) break;
-      remaining = referencesTo(documents);
-    }
-    if (remaining.length > 0) return { status: 'referenced', remaining };
-    return this.#applyRefactor(
-      [...seed, ...rewritten],
-      principal,
-      new Set(seed.map(([id]) => id)),
+    const { rewritten, remaining } = sweepReferences(
+      this.#documentsWith(seed),
+      referencesTo,
     );
+    if (remaining.length > 0) return { status: 'referenced', remaining };
+    return this.#applyRefactor([...seed, ...rewritten], principal, owned);
   }
 
   /** Every section document, with a refactor's own writes folded in. */
@@ -696,7 +753,7 @@ export class InMemoryProtocolStore {
       };
     }
     for (const entry of codebook) {
-      const issues = shapeIssues(
+      const issues = sectionShapeIssues(
         entry.sectionId,
         Redacted.value(entry.document),
       );
@@ -900,37 +957,17 @@ export class InMemoryProtocolStore {
   }
 }
 
-/**
- * Removes the first reference the sweep can take, reporting whether it took
- * one. One at a time, because removing a list entry moves every path after it.
- */
-function removeOneReference(
-  documents: Record<string, SectionDoc>,
-  rewritten: Map<ProtocolSectionId, SectionDoc>,
-  remaining: readonly SectionReference[],
-): boolean {
-  for (const reference of inRemovalOrder(remaining)) {
-    const current = documents[reference.sectionId];
-    if (current === undefined) continue;
-    const next = withoutReference(current, reference.path);
-    if (next === undefined) continue;
-    if (shapeIssues(reference.sectionId, next).length > 0) continue;
-    documents[reference.sectionId] = next;
-    rewritten.set(reference.sectionId, next);
-    return true;
-  }
-  return false;
-}
-
 function createdSectionId(
   kind: CreatableSectionKind,
   id: string | undefined,
 ): ProtocolSectionId {
   if (kind === 'codebookEgo') return sectionId({ kind: 'codebookEgo' });
   if (id === undefined) throw new Error(`a ${kind} section needs an id`);
-  return kind === 'stage'
-    ? sectionId({ kind: 'stage', stageId: id })
-    : sectionId({ kind, typeId: id });
+  if (kind === 'stage') return sectionId({ kind: 'stage', stageId: id });
+  if (kind === 'codebookLayout') {
+    return sectionId({ kind: 'codebookLayout', layoutId: id });
+  }
+  return sectionId({ kind, typeId: id });
 }
 
 function stageList(order: SectionDoc): string[] {
@@ -965,18 +1002,4 @@ function codebookSectionId(subject: CodebookSubject): ProtocolSectionId {
     return sectionId({ kind: 'codebookNode', typeId: subject.type });
   }
   return sectionId({ kind: 'codebookEdge', typeId: subject.type });
-}
-
-function shapeIssues(
-  id: ProtocolSectionId,
-  document: SectionDoc,
-): SectionIssue[] {
-  const result = validateSection(id, document);
-  const issues = result.success ? [] : [...result.issues];
-  const ref = parseSectionId(id);
-  if (ref.kind === 'stage') {
-    const identity = validateStageSectionIdentity(ref.stageId, document);
-    if (!identity.success) issues.push(...identity.issues);
-  }
-  return issues;
 }

@@ -57,8 +57,6 @@ const categorical = (name: string, values: readonly string[]) => ({
 
 const text = (name: string) => ({ name, type: 'text', component: 'Text' });
 
-const layout = (name: string) => ({ name, type: 'layout' });
-
 /**
  * A section as the codebook stores it. Its variables are written here by a
  * readable label and stored under that label's test id.
@@ -103,6 +101,7 @@ const create = (
     authoritativeDocument,
     variableId: testVariableId('new-variable'),
     protocolContext: EMPTY_CONTEXT,
+    layouts: undefined,
     draft,
   });
 
@@ -116,6 +115,7 @@ const update = (
     subject: NODE,
     authoritativeDocument,
     variableId: testVariableId(variableLabel),
+    layouts: undefined,
     draft,
     ...(replaceProperties === undefined ? {} : { replaceProperties }),
   });
@@ -154,19 +154,6 @@ describe('creating an attribute', () => {
       path: ['options'],
       text: 'Option “bar” of “foo” would be exported to a column called “foo_bar”, but the attribute “foo_bar” already has a column called “foo_bar”. Change the option value or the attribute name.',
     });
-  });
-
-  it('refuses a layout attribute whose position is written where another attribute is', () => {
-    expect(
-      conflictOf(() =>
-        create(sectionOf({ pos_x: text('pos_x') }), layout('pos')),
-      )?.path,
-    ).toEqual(['name']);
-    expect(
-      conflictOf(() =>
-        create(sectionOf({ a: categorical('a', ['b_x', 'c']) }), layout('a_b')),
-      )?.path,
-    ).toEqual(['name']);
   });
 
   it('judges a built-in column against the kind of thing it belongs to', () => {
@@ -213,16 +200,6 @@ describe('changing an attribute that is already in the codebook', () => {
         text: 'Option “bar” of “other” would be exported to a column called “other_bar”, but the attribute “other_bar” already has a column called “other_bar”. Change the option value or the attribute name.',
       },
     );
-  });
-
-  it('refuses renaming a layout attribute so that a position lands on a column', () => {
-    const section = sectionOf({
-      pos: layout('pos'),
-      other: text('other_y'),
-    });
-    expect(
-      conflictOf(() => update(section, 'pos', { name: 'other' }))?.path,
-    ).toEqual(['name']);
   });
 
   it('refuses an option added where another attribute already is', () => {
@@ -318,16 +295,6 @@ describe('changing an attribute that is already in the codebook', () => {
         ),
       )?.path,
     ).toEqual(['options']);
-    expect(
-      conflictOf(() =>
-        update(
-          sectionOf({ pos: text('pos'), other: text('pos_x') }),
-          'pos',
-          { type: 'layout' },
-          ['type', 'component'],
-        ),
-      )?.path,
-    ).toEqual(['name']);
   });
 
   it('accepts a change of type that makes a name expand into free columns', () => {
@@ -446,6 +413,186 @@ describe('changing an attribute that is already in the codebook', () => {
   });
 });
 
+describe('beside the codebook layouts', () => {
+  const LAYOUTS = { [testVariableId('seating layout')]: { name: 'seating' } };
+
+  const createBeside = (
+    draft: Record<string, unknown>,
+    subject: CodebookSubject = NODE,
+  ) =>
+    documentWithCreatedVariable({
+      subject,
+      authoritativeDocument:
+        subject.entity === 'node'
+          ? sectionOf({})
+          : subject.entity === 'edge'
+            ? { name: 'Knows', color: 'edge-color-seq-1', variables: {} }
+            : { variables: {} },
+      variableId: testVariableId('new-variable'),
+      protocolContext: { ...EMPTY_CONTEXT, codebook: { layouts: LAYOUTS } },
+      layouts: LAYOUTS,
+      draft,
+    });
+
+  const nameRefusalOf = (write: () => unknown) => {
+    try {
+      write();
+    } catch (error: unknown) {
+      if (error instanceof DuplicateVariableNameError) {
+        return readMessage(error.message);
+      }
+      throw error;
+    }
+    return undefined;
+  };
+
+  it('refuses a node attribute named like a layout', () => {
+    expect(nameRefusalOf(() => createBeside(text(' Seating ')))).toBe(
+      'The codebook already has a layout called "Seating"',
+    );
+  });
+
+  it('refuses a node attribute exported to a column of a layout', () => {
+    expect(conflictOf(() => createBeside(text('seating_X')))).toEqual({
+      path: ['name'],
+      text: expect.stringContaining('“seating”'),
+    });
+  });
+
+  it('refuses a rename onto a layout, and leaves an unrelated change alone', () => {
+    const section = sectionOf({ age: text('age') });
+    const rename = (name: string) =>
+      documentWithUpdatedVariable({
+        subject: NODE,
+        authoritativeDocument: section,
+        variableId: testVariableId('age'),
+        layouts: LAYOUTS,
+        draft: { name },
+      });
+    expect(() => rename('seating')).toThrow(DuplicateVariableNameError);
+    expect(() => rename('years')).not.toThrow();
+  });
+
+  it('refuses an attribute under the id of a layout', () => {
+    expect(() =>
+      documentWithCreatedVariable({
+        subject: NODE,
+        authoritativeDocument: sectionOf({}),
+        variableId: testVariableId('seating layout'),
+        protocolContext: { ...EMPTY_CONTEXT, codebook: { layouts: LAYOUTS } },
+        layouts: LAYOUTS,
+        draft: text('age'),
+      }),
+    ).toThrow(
+      `Attribute record id "${testVariableId('seating layout')}" already exists`,
+    );
+  });
+
+  it.each([
+    ['an edge', 'seating', { entity: 'edge', type: testTypeId('knows') }],
+    ['an edge', 'seating_x', { entity: 'edge', type: testTypeId('knows') }],
+    ['the participant', 'seating', EGO],
+    ['the participant', 'seating_x', EGO],
+  ] satisfies [string, string, CodebookSubject][])(
+    'lets an attribute of %s be named %s beside a layout',
+    (_, name, subject) => {
+      expect(() => createBeside(text(name), subject)).not.toThrow();
+    },
+  );
+
+  it('lets an attribute that already shares a layout’s name have its other properties changed', () => {
+    const section = sectionOf({ seats: text('seating') });
+    expect(() =>
+      documentWithUpdatedVariable({
+        subject: NODE,
+        authoritativeDocument: section,
+        variableId: testVariableId('seats'),
+        layouts: LAYOUTS,
+        draft: { encrypted: true },
+      }),
+    ).not.toThrow();
+  });
+
+  describe('renaming an attribute that already shares a layout’s name', () => {
+    const section = sectionOf({ seats: text('seating') });
+    const rename = (name: string) =>
+      documentWithUpdatedVariable({
+        subject: NODE,
+        authoritativeDocument: section,
+        variableId: testVariableId('seats'),
+        layouts: {
+          ...LAYOUTS,
+          [testVariableId('tables layout')]: { name: 'tables' },
+        },
+        draft: { name },
+      });
+
+    it('keeps the name it holds when only its case changes', () => {
+      expect(() => rename('Seating')).not.toThrow();
+    });
+
+    it('refuses a new name that another layout has', () => {
+      expect(() => rename('tables')).toThrow(DuplicateVariableNameError);
+    });
+  });
+
+  describe('when a nested editor’s document is rebased', () => {
+    const section = sectionOf({ age: text('age') });
+    const rebase = (
+      submitted: Record<string, unknown>,
+      ownedProperties?: readonly string[],
+      authoritativeDocument: SectionDoc = section,
+    ) =>
+      documentWithRebasedVariable({
+        subject: NODE,
+        authoritativeDocument,
+        submittedDocument: sectionOf({ age: submitted }),
+        variableId: testVariableId('age'),
+        layouts: LAYOUTS,
+        ...(ownedProperties === undefined ? {} : { ownedProperties }),
+      });
+
+    it.each([undefined, ['name']])(
+      'refuses a rename onto a layout (owned properties %j)',
+      (ownedProperties) => {
+        expect(
+          nameRefusalOf(() => rebase(text('seating'), ownedProperties)),
+        ).toBe('The codebook already has a layout called "seating"');
+      },
+    );
+
+    it.each([undefined, ['name']])(
+      'refuses a rename onto a layout’s column (owned properties %j)',
+      (ownedProperties) => {
+        expect(
+          conflictOf(() => rebase(text('seating_X'), ownedProperties)),
+        ).toEqual({
+          path: ['name'],
+          text: expect.stringContaining('“seating”'),
+        });
+      },
+    );
+
+    it('accepts an owned property that does not touch the name, beside a layout', () => {
+      expect(() =>
+        rebase({ ...text('age'), validation: { required: true } }, [
+          'validation',
+        ]),
+      ).not.toThrow();
+    });
+
+    it('accepts an owned property of an attribute that already shares a layout’s name', () => {
+      expect(() =>
+        rebase(
+          { ...text('seating'), validation: { required: true } },
+          ['validation'],
+          sectionOf({ age: text('seating') }),
+        ),
+      ).not.toThrow();
+    });
+  });
+});
+
 describe('saving a nested editor’s finished document', () => {
   it('refuses a clash a collaborator’s attribute introduced while the editor was open', () => {
     // The editor's copy was built before `foo_bar` existed in the codebook.
@@ -459,6 +606,7 @@ describe('saving a nested editor’s finished document', () => {
             foo: categorical('foo', ['bar', 'qux']),
           }),
           variableId: testVariableId('foo'),
+          layouts: undefined,
         }),
       )?.path,
     ).toEqual(['options']);

@@ -108,6 +108,12 @@ edgeID,from,to,networkCanvasEgoUUID,networkCanvasUUID,networkCanvasSourceUUID,ne
 - Each edge type gets its own file. The edge type is in the file name, not in a column
 - If the interview has no edges at all, the export still writes one edge file, `caseID_sessionUUID_edgeList.csv`, that holds only the header row
 
+#### Edges of a directed type
+
+In a schema 9 protocol, an edge type can be [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types). The edge attribute list has no extra column for this. For an edge of a directed type, `from` and `networkCanvasSourceUUID` identify its source, and `to` and `networkCanvasTargetUUID` identify its target. For an edge of an undirected type, the order of the two ends carries no meaning. Use the codebook to find out which edge types are directed. Two edges in opposite directions between the same two alters are two rows.
+
+The [allowed connections](/en/design-protocols/key-concepts/codebook#allowed-connections) of an edge type are not exported.
+
 #### Why some values start with an apostrophe
 
 Spreadsheet programs treat a cell that starts with `=`, `+`, `-` or `@` as a formula, and can run it when the file is opened. To protect anyone who opens your data in a spreadsheet, the CSV export adds an apostrophe (`'`) to the start of any text value, such as an answer or a case ID, that begins with `=`, `+`, `-`, `@`, a tab, or a carriage return. For example, the answer `-5 degrees` is written as `'-5 degrees`. Column headers get the same apostrophe, so a variable named `=total` has the header `'=total`. Numbers and `true`/`false` values never get the apostrophe, and neither do GraphML files.
@@ -168,6 +174,16 @@ This also removes an apostrophe that a participant typed themselves in front of 
   </graph>
 </graphml>
 ```
+
+#### Edges of a directed type in GraphML
+
+A GraphML file declares its graph as undirected, with `edgedefault="undirected"`. In a schema 9 protocol, each edge of a [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types) type also has the attribute `directed="true"`, and its `source` and `target` are its source and target:
+
+```xml
+<edge source="alter_1" target="alter_2" directed="true">
+```
+
+The GraphML standard allows a graph that contains both directed and undirected edges, but many programs do not read it correctly. NetworkX's `read_graphml` refuses a file that contains an edge with `directed="true"` in a graph declared undirected, and igraph in R reads such a file as undirected and loses the direction. If your protocol has a directed edge type, use the CSV edge attribute lists for analysis, which record the source and target of each edge (see [Edges of a directed type](#edges-of-a-directed-type)).
 
 #### Network Canvas GraphML extensions
 
@@ -325,6 +341,8 @@ Even when merged, ego networks remain separate—the data is combined into share
 This option adds screen-specific pixel coordinates alongside the normalized node positions recorded by Sociogram interfaces.
 
 Network Canvas stores node positions from Sociogram layout variables as normalized x/y coordinates (values between 0 and 1) with the origin at the top-left. This normalization allows layouts to be displayed on screens of different sizes while maintaining relative positions.
+
+In a schema 9 protocol, node positions are stored in [layouts](/en/design-protocols/key-concepts/codebook#layouts) rather than in layout variables. A layout is exported in the same way as a layout variable, with columns named after the layout, so everything below about layout variables also applies to layouts.
 
 A layout variable is exported as two CSV columns named after the variable, with `_x` and `_y` suffixes—a layout variable named `layout` produces `layout_x` and `layout_y` columns containing the normalized values. When this option is enabled, the export keeps those normalized columns and **adds** two further columns, `layout_screenSpaceX` and `layout_screenSpaceY`, containing pixel values (rounded to two decimal places) based on a screen size. In Interviewer, it uses the screen layout width and height you set in **Settings → Data export** (default 1920 x 1080 pixels). In Interviewer Classic, it uses the screen dimensions configured in its export settings, which default to — and can be reset to — the device's own resolution. In Fresco, it uses a fixed size of 1920 x 1080 pixels. When disabled (the default), only the normalized 0-1 columns are exported. Note that the screen-space Y value is calculated as (1 − y) × screen height, so it is measured from the bottom of the screen—matching the coordinate convention of most visualization software—while the normalized `_y` column is measured from the top.
 
@@ -563,13 +581,28 @@ for ego_uuid, ego_alters in alters.groupby("networkCanvasEgoUUID"):
     graphs[ego_uuid] = G
 ```
 
+For the edge file of a directed type, create the graph with `nx.DiGraph()` in
+place of `nx.Graph()`. The edges then go from `networkCanvasSourceUUID` to
+`networkCanvasTargetUUID`, and two edges in opposite directions between the
+same two alters stay separate. The edge file of an undirected type can stay in
+`nx.Graph()`.
+
+To combine the edges of several directed types in one graph, use
+`nx.MultiDiGraph()`, so that each type can have its own edge between the same
+two alters. Do not add the edges of an undirected type to that graph as they
+are, because the graph would give each of them a direction that the interview
+did not record. Keep them in a graph of their own, such as `nx.MultiGraph()`,
+or add each of them twice, once in each direction.
+
 Because each session exports its own set of files, a single session's files
 contain exactly one ego network; the grouping above becomes useful once you
 concatenate the matching per-session files (for example with `pd.concat`)
 into study-level data frames.
 
 Alternatively, read the GraphML file, which contains the complete ego network
-for a session in one graph. Ego attributes are stored at graph level (declared
+for a session in one graph. If your protocol has a
+[directed edge type](#edges-of-a-directed-type-in-graphml), NetworkX cannot
+read the GraphML file, so build the graph from the CSV files as shown above. Ego attributes are stored at graph level (declared
 with `for="graph"`), so networkx exposes them on the graph's own attribute
 dictionary:
 

@@ -15,7 +15,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   CurrentProtocolSchema,
   createVariableId,
+  getStageNodeTypes,
   isEntityTypeId,
+  isVariableId,
 } from '@codaco/protocol-validation';
 import { parseSectionId } from '@codaco/studio-sync/taxonomy';
 
@@ -61,21 +63,31 @@ import {
 
 const limiterUrl = await reachableRedis(REDIS_DATABASES.protocolBuilder);
 
-// The sample protocol's finish stages, in order: its main ending, then the one
-// participants who decline consent are sent to.
-const ENDINGS = CurrentProtocolSchema.parse(
+const SAMPLE = CurrentProtocolSchema.parse(
   JSON.parse(
     readFileSync(
       fileURLToPath(import.meta.resolve('@codaco/protocols/sample')),
       'utf8',
     ),
   ),
-)
-  .stages.filter((stage) => stage.type === 'FinishSession')
+);
+
+// The sample protocol's finish stages, in order: its main ending, then the one
+// participants who decline consent are sent to.
+const ENDINGS = SAMPLE.stages
+  .filter((stage) => stage.type === 'FinishSession')
   .map((stage) => stage.id);
 const [FINISH, DECLINED] = ENDINGS;
 if (FINISH === undefined || DECLINED === undefined) {
   throw new Error('the sample protocol does not end with two finish stages');
+}
+
+// A Sociogram of the sample protocol, the layout it places nodes in and the
+// node type it places.
+const PLACING = SAMPLE.stages.find((stage) => stage.type === 'Sociogram');
+const PLACED_TYPE = PLACING && getStageNodeTypes(PLACING)[0];
+if (PLACING?.type !== 'Sociogram' || PLACED_TYPE === undefined) {
+  throw new Error('the sample protocol has no Sociogram placing a node type');
 }
 
 describe.skipIf(!testDb)('the protocol-builder host surface', () => {
@@ -694,6 +706,181 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
     );
   });
 
+  it('makes an edge type directed and undirected again, in one revision each', async () => {
+    const edgeTypeId = Object.keys(SAMPLE.codebook.edge ?? {})[0];
+    if (edgeTypeId === undefined)
+      throw new Error('the sample has no edge type');
+    const sectionId = sid(`codebook:edge:${edgeTypeId}`);
+
+    const directed = await call(
+      ADA,
+      host.rpc('RefactorSetEdgeTypeDirection', {
+        protocolId,
+        edgeTypeId,
+        directed: true,
+      }),
+    );
+    expect(directed.changedSections).toEqual([sectionId]);
+    const afterDirected = await call(
+      ADA,
+      host.rpc('GetSection', { protocolId, sectionId }),
+    );
+    expect(Redacted.value(afterDirected.document)).toMatchObject({
+      directed: true,
+    });
+
+    await call(
+      ADA,
+      host.rpc('RefactorSetEdgeTypeDirection', {
+        protocolId,
+        edgeTypeId,
+        directed: false,
+      }),
+    );
+    const afterUndirected = await call(
+      ADA,
+      host.rpc('GetSection', { protocolId, sectionId }),
+    );
+    expect(
+      Object.hasOwn(Redacted.value(afterUndirected.document), 'directed'),
+    ).toBe(false);
+  });
+
+  it('writes the rest of an edge type with its change of direction, in one revision', async () => {
+    const edgeTypeId = Object.keys(SAMPLE.codebook.edge ?? {})[0];
+    if (edgeTypeId === undefined)
+      throw new Error('the sample has no edge type');
+    const sectionId = sid(`codebook:edge:${edgeTypeId}`);
+    const stored = Redacted.value(
+      (await call(ADA, host.rpc('GetSection', { protocolId, sectionId })))
+        .document,
+    );
+
+    const directed = await call(
+      ADA,
+      host.rpc('RefactorSetEdgeTypeDirection', {
+        protocolId,
+        edgeTypeId,
+        directed: true,
+        properties: Redacted.make({ ...stored, name: 'Acquainted' }),
+      }),
+    );
+    expect(directed.changedSections).toEqual([sectionId]);
+    const after = await call(
+      ADA,
+      host.rpc('GetSection', { protocolId, sectionId }),
+    );
+    expect(Redacted.value(after.document)).toMatchObject({
+      name: 'Acquainted',
+      directed: true,
+    });
+
+    await call(
+      ADA,
+      host.rpc('RefactorSetEdgeTypeDirection', {
+        protocolId,
+        edgeTypeId,
+        directed: false,
+        properties: Redacted.make(stored),
+      }),
+    );
+  });
+
+  it('refuses edge type properties of the wrong shape, and writes nothing', async () => {
+    const edgeTypeId = Object.keys(SAMPLE.codebook.edge ?? {})[0];
+    if (edgeTypeId === undefined)
+      throw new Error('the sample has no edge type');
+    const sectionId = sid(`codebook:edge:${edgeTypeId}`);
+    const before = await call(
+      ADA,
+      host.rpc('GetSection', { protocolId, sectionId }),
+    );
+
+    await expectRpcFailure(
+      callExit(
+        ADA,
+        host.rpc('RefactorSetEdgeTypeDirection', {
+          protocolId,
+          edgeTypeId,
+          directed: true,
+          properties: Redacted.make({
+            ...Redacted.value(before.document),
+            name: 42,
+          }),
+        }),
+      ),
+      'InvalidShape',
+    );
+    const after = await call(
+      ADA,
+      host.rpc('GetSection', { protocolId, sectionId }),
+    );
+    expect(Redacted.value(after.document)).toEqual(
+      Redacted.value(before.document),
+    );
+  });
+
+  it('removes the focal roles of a One-to-Many census when its edge type is made undirected, in the same revision', async () => {
+    const edgeTypeId = Object.keys(SAMPLE.codebook.edge ?? {})[0];
+    if (edgeTypeId === undefined)
+      throw new Error('the sample has no edge type');
+    const edgeSection = sid(`codebook:edge:${edgeTypeId}`);
+    await call(
+      ADA,
+      host.rpc('RefactorSetEdgeTypeDirection', {
+        protocolId,
+        edgeTypeId,
+        directed: true,
+      }),
+    );
+    const census = await call(
+      ADA,
+      host.rpc('Create', {
+        protocolId,
+        requestId: randomUUID(),
+        kind: 'stage',
+        document: Redacted.make({
+          type: 'OneToManyDyadCensus',
+          label: inEnglish('Focal census'),
+          prompts: [
+            {
+              id: randomUUID(),
+              text: inEnglish('Who does this person know?'),
+              createEdge: edgeTypeId,
+              focalTypes: [PLACED_TYPE],
+              listedTypes: [PLACED_TYPE],
+              focalRole: 'target',
+            },
+          ],
+        }),
+      }),
+    );
+
+    const undirected = await call(
+      ADA,
+      host.rpc('RefactorSetEdgeTypeDirection', {
+        protocolId,
+        edgeTypeId,
+        directed: false,
+      }),
+    );
+
+    expect(undirected.changedSections).toEqual([edgeSection, census.sectionId]);
+    const stage = await call(
+      ADA,
+      host.rpc('GetSection', { protocolId, sectionId: census.sectionId }),
+    );
+    expect(stage.revision.sequence).toBe(undirected.revision.sequence);
+    expect(Redacted.value(stage.document).prompts).toEqual([
+      expect.not.objectContaining({ focalRole: expect.anything() }),
+    ]);
+
+    await call(
+      ADA,
+      host.rpc('Delete', { protocolId, sectionId: census.sectionId }),
+    );
+  });
+
   it('removes a stage and its place in the stage order in one revision', async () => {
     const created = await createStage(ADA, 'Created to be deleted');
     const stageId = created.sectionId.slice('stage:'.length);
@@ -1117,6 +1304,294 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
     expect(
       parsed.kind === 'codebookNode' && isEntityTypeId(parsed.typeId),
     ).toBe(true);
+  });
+
+  it('creates a layout under a variable id, and renames it under its lock', async () => {
+    const created = await call(
+      ADA,
+      host.rpc('Create', {
+        protocolId,
+        requestId: randomUUID(),
+        kind: 'codebookLayout',
+        document: Redacted.make({ name: 'seating' }),
+      }),
+    );
+    const parsed = parseSectionId(created.sectionId);
+    if (parsed.kind !== 'codebookLayout') {
+      throw new Error(`${created.sectionId} is not a layout section`);
+    }
+    expect(isVariableId(parsed.layoutId)).toBe(true);
+
+    const held = await call(
+      ADA,
+      host.rpc('AcquireLock', { protocolId, sectionId: created.sectionId }),
+    );
+    expect(Redacted.value(held.document)).toEqual({ name: 'seating' });
+    await call(
+      ADA,
+      host.rpc('Submit', {
+        protocolId,
+        requestId: randomUUID(),
+        sectionId: created.sectionId,
+        document: Redacted.make({ name: 'tables' }),
+        revision: held.revision,
+      }),
+    );
+    const renamed = await call(
+      ADA,
+      host.rpc('GetSection', { protocolId, sectionId: created.sectionId }),
+    );
+    expect(Redacted.value(renamed.document)).toEqual({ name: 'tables' });
+    await call(
+      ADA,
+      host.rpc('ReleaseLock', { protocolId, sectionId: created.sectionId }),
+    );
+  });
+
+  it('deletes a layout, and refuses while an editor holds it', async () => {
+    const created = await call(
+      ADA,
+      host.rpc('Create', {
+        protocolId,
+        requestId: randomUUID(),
+        kind: 'codebookLayout',
+        document: Redacted.make({ name: 'seating' }),
+      }),
+    );
+    await call(
+      ADA,
+      host.rpc('AcquireLock', { protocolId, sectionId: created.sectionId }),
+    );
+    await expectRpcFailure(
+      callExit(
+        ADA,
+        host.rpc('Delete', { protocolId, sectionId: created.sectionId }),
+      ),
+      'SectionsLocked',
+    );
+    await call(
+      ADA,
+      host.rpc('ReleaseLock', { protocolId, sectionId: created.sectionId }),
+    );
+
+    const deleted = await call(
+      ADA,
+      host.rpc('Delete', { protocolId, sectionId: created.sectionId }),
+    );
+
+    expect(deleted.changedSections).toEqual([created.sectionId]);
+    await expectRpcFailure(
+      callExit(
+        ADA,
+        host.rpc('GetSection', { protocolId, sectionId: created.sectionId }),
+      ),
+      'SectionNotFound',
+    );
+    await expectRpcFailure(
+      callExit(
+        ADA,
+        host.rpc('Delete', { protocolId, sectionId: created.sectionId }),
+      ),
+      'SectionNotFound',
+    );
+  });
+
+  it('refuses deleting a layout a stage names, and keeps it', async () => {
+    const layoutSection = sid(`codebook:layout:${PLACING.layout}`);
+
+    const error = await expectRpcFailure(
+      callExit(
+        ADA,
+        host.rpc('Delete', { protocolId, sectionId: layoutSection }),
+      ),
+      'ReferencesRemain',
+    );
+
+    expect(error.remaining).toContainEqual({
+      sectionId: stageSection(PLACING.id),
+      path: ['layout'],
+    });
+    const kept = await call(
+      ADA,
+      host.rpc('GetSection', { protocolId, sectionId: layoutSection }),
+    );
+    expect(Redacted.value(kept.document)).toEqual(
+      SAMPLE.codebook.layouts?.[PLACING.layout],
+    );
+  });
+
+  it('refuses deleting a layout only one preset of a Narrative names, and keeps both presets', async () => {
+    const narrative = SAMPLE.stages.find((stage) => stage.type === 'Narrative');
+    if (narrative?.type !== 'Narrative') {
+      throw new Error('the sample protocol has no Narrative');
+    }
+    const created = await call(
+      ADA,
+      host.rpc('Create', {
+        protocolId,
+        requestId: randomUUID(),
+        kind: 'codebookLayout',
+        document: Redacted.make({ name: 'seating_by_preset' }),
+      }),
+    );
+    const layoutId = created.sectionId.slice('codebook:layout:'.length);
+    const narrativeSection = stageSection(narrative.id);
+    const held = await call(
+      ADA,
+      host.rpc('AcquireLock', { protocolId, sectionId: narrativeSection }),
+    );
+    const document = Redacted.value(held.document);
+    const presets: unknown[] = Array.isArray(document.presets)
+      ? document.presets
+      : [];
+    const [first] = presets;
+    // No Sociogram or Network Composer names the new layout, so the preset is
+    // the one reference refusing it, and one the sweep could drop as an entry
+    // of a list that keeps another. The second preset takes only the first's
+    // label: its edge and highlight entries carry ids that must be unique
+    // within the stage.
+    await call(
+      ADA,
+      host.rpc('Submit', {
+        protocolId,
+        requestId: randomUUID(),
+        sectionId: narrativeSection,
+        document: Redacted.make({
+          ...document,
+          presets: [
+            first,
+            {
+              id: randomUUID(),
+              label: narrative.presets[0]?.label,
+              layout: layoutId,
+            },
+          ],
+        }),
+        revision: held.revision,
+      }),
+    );
+    await call(
+      ADA,
+      host.rpc('ReleaseLock', { protocolId, sectionId: narrativeSection }),
+    );
+
+    const error = await expectRpcFailure(
+      callExit(
+        ADA,
+        host.rpc('Delete', { protocolId, sectionId: created.sectionId }),
+      ),
+      'ReferencesRemain',
+    );
+
+    expect(error.remaining).toEqual([
+      { sectionId: narrativeSection, path: ['presets', 1, 'layout'] },
+    ]);
+    await call(
+      ADA,
+      host.rpc('GetSection', { protocolId, sectionId: created.sectionId }),
+    );
+    const kept = await call(
+      ADA,
+      host.rpc('GetSection', { protocolId, sectionId: narrativeSection }),
+    );
+    expect(Redacted.value(kept.document).presets).toHaveLength(2);
+  });
+
+  it('deleting a layout a filter rule names removes the rule', async () => {
+    const created = await call(
+      ADA,
+      host.rpc('Create', {
+        protocolId,
+        requestId: randomUUID(),
+        kind: 'codebookLayout',
+        document: Redacted.make({ name: 'seating_by_rule' }),
+      }),
+    );
+    const layoutId = created.sectionId.slice('codebook:layout:'.length);
+    const placedRule = randomUUID();
+    const presentRule = randomUUID();
+    const stage = await createStage(ADA, 'Skips by a layout');
+    const held = await call(
+      ADA,
+      host.rpc('AcquireLock', { protocolId, sectionId: stage.sectionId }),
+    );
+    await call(
+      ADA,
+      host.rpc('Submit', {
+        protocolId,
+        requestId: randomUUID(),
+        sectionId: stage.sectionId,
+        document: Redacted.make({
+          ...Redacted.value(held.document),
+          skipLogic: {
+            action: 'SKIP',
+            filter: {
+              join: 'OR',
+              rules: [
+                {
+                  type: 'node',
+                  id: placedRule,
+                  options: {
+                    type: PLACED_TYPE,
+                    attribute: layoutId,
+                    operator: 'EXISTS',
+                  },
+                },
+                {
+                  type: 'node',
+                  id: presentRule,
+                  options: { type: PLACED_TYPE, operator: 'EXISTS' },
+                },
+              ],
+            },
+          },
+        }),
+        revision: held.revision,
+      }),
+    );
+    await call(
+      ADA,
+      host.rpc('ReleaseLock', { protocolId, sectionId: stage.sectionId }),
+    );
+
+    const deleted = await call(
+      ADA,
+      host.rpc('Delete', { protocolId, sectionId: created.sectionId }),
+    );
+
+    expect(deleted.changedSections).toEqual(
+      expect.arrayContaining([created.sectionId, stage.sectionId]),
+    );
+    await expectRpcFailure(
+      callExit(
+        ADA,
+        host.rpc('GetSection', { protocolId, sectionId: created.sectionId }),
+      ),
+      'SectionNotFound',
+    );
+    const swept = await call(
+      ADA,
+      host.rpc('GetSection', { protocolId, sectionId: stage.sectionId }),
+    );
+    expect(Redacted.value(swept.document).skipLogic).toMatchObject({
+      filter: { rules: [{ id: presentRule }] },
+    });
+    expect(swept.revision.sequence).toBe(deleted.revision.sequence);
+  });
+
+  it('refuses to create a layout whose document is not shaped like one', async () => {
+    await expectRpcFailure(
+      callExit(
+        ADA,
+        host.rpc('Create', {
+          protocolId,
+          requestId: randomUUID(),
+          kind: 'codebookLayout',
+          document: Redacted.make({ name: 'seating', type: 'layout' }),
+        }),
+      ),
+      'InvalidShape',
+    );
   });
 
   it('creates the ego codebook a protocol does not have yet, once', async () => {
@@ -1907,6 +2382,70 @@ describe.skipIf(!testDb)('the protocol-builder host surface', () => {
       const stage = await read(sectionId);
       expect(Redacted.value(stage.document).label).not.toEqual(
         inEnglish('Refused with its codebook'),
+      );
+    });
+
+    it('writes a layout the stage carries in the stage’s revision', async () => {
+      const layout = sid(`codebook:layout:${randomUUID()}`);
+      const created = await call(
+        ADA,
+        host.rpc('Create', {
+          protocolId,
+          requestId: randomUUID(),
+          kind: 'stage',
+          document: Redacted.make({
+            type: 'Information',
+            label: inEnglish('Created with a layout'),
+            content: inEnglish('# Created with a layout'),
+          }),
+          codebook: [
+            { sectionId: layout, document: Redacted.make({ name: 'seating' }) },
+          ],
+        }),
+      );
+
+      const written = await read(layout);
+      expect(Redacted.value(written.document)).toEqual({ name: 'seating' });
+      expect(written.revision.sequence).toBe(created.revision.sequence);
+    });
+
+    it.each([
+      ['whose id is not a UUID', 'seating', { name: 'seating' }],
+      ['whose document is not a layout', randomUUID(), { name: 7 }],
+    ])('writes nothing for a carried layout %s', async (_, layoutId, doc) => {
+      const layout = sid(`codebook:layout:${layoutId}`);
+      const sectionId = stageSection(reference.stageId);
+      const held = await call(
+        ADA,
+        host.rpc('AcquireLock', { protocolId, sectionId }),
+      );
+      if (held.lock !== 'held') throw new Error('the section was taken');
+
+      const refused = await expectRpcFailure(
+        callExit(
+          ADA,
+          host.rpc('Submit', {
+            protocolId,
+            requestId: randomUUID(),
+            sectionId,
+            document: Redacted.make({
+              ...Redacted.value(held.document),
+              label: inEnglish('Refused with its layout'),
+            }),
+            revision: held.revision,
+            codebook: [{ sectionId: layout, document: Redacted.make(doc) }],
+          }),
+        ),
+        'InvalidShape',
+      );
+      await call(ADA, host.rpc('ReleaseLock', { protocolId, sectionId }));
+
+      expect(refused.sectionId).toBe(layout);
+      const listed = await call(ADA, host.rpc('ListSections', { protocolId }));
+      expect(listed.sectionIds).not.toContain(layout);
+      const stage = await read(sectionId);
+      expect(Redacted.value(stage.document).label).not.toEqual(
+        inEnglish('Refused with its layout'),
       );
     });
 

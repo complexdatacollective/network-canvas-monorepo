@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type CurrentProtocol,
+  findUnreachableLayoutReads,
   findVariableRoleConflicts,
   validateProtocol,
 } from '@codaco/protocol-validation';
@@ -121,6 +122,18 @@ describe('bundled protocols open without variable role conflicts', () => {
         (conflict) => conflict.variableName,
       );
       expect(conflicts).toStrictEqual([]);
+    });
+  }
+});
+
+// The same first impression, for the timeline warning from
+// `UnreachableLayoutsAlert`: a stage that shows positions from a layout in
+// which no stage places its nodes, so those nodes are shown there only if a
+// roster gives them positions.
+describe('bundled protocols open without unreachable layout reads', () => {
+  for (const { name, protocol } of bundledProtocols) {
+    it(`${name} shows no layout that no stage places its nodes in`, () => {
+      expect(findUnreachableLayoutReads(protocol)).toStrictEqual([]);
     });
   }
 });

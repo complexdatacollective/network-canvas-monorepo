@@ -76,15 +76,13 @@ const OPTIONS: readonly VariablePickerOption[] = [
 
 const SCOPE: VariableNameScope = {
   entity: 'node',
-  variables: [
-    ...OPTIONS.map((option) => ({
-      id: option.value,
-      name: option.label,
-      type: option.type ?? 'text',
-    })),
-    // A layout attribute exports `home_x` and `home_y`, and is not offered.
-    { id: 'v-home', name: 'home', type: 'layout' },
-  ],
+  variables: OPTIONS.map((option) => ({
+    id: option.value,
+    name: option.label,
+    type: option.type ?? 'text',
+  })),
+  // A layout of the codebook exports `home_x` and `home_y`, and is not offered.
+  layouts: [{ name: 'home' }],
 };
 
 const POPUP = '[data-attribute-picker-popup][data-open]';
@@ -606,10 +604,10 @@ describe('creating an attribute from the list', () => {
   });
 
   it.each([
-    ['home', 'this type already has an attribute called that'],
+    ['home', 'the codebook already has a layout called that'],
     [
       'home_x',
-      'The export already has a column called “home_x” for the position of the layout attribute “home”. Choose a different name.',
+      'The export already has a column called “home_x” for the positions in the layout “home”. Choose a different name.',
     ],
   ])(
     'turns the row off for %j, with the reason, and creates nothing',
@@ -1113,14 +1111,14 @@ describe('the attribute picker, read in Spanish', () => {
     const harness = renderInSpanish();
     const popup = await openInSpanish(harness);
 
-    // The person type's layout attribute `layout` exports its position to
-    // `layout_x`. An attribute the type already has by a name is listed
-    // instead, so the export column is what still turns a name away here.
+    // The codebook's layout `layout` exports positions to `layout_x`. An
+    // attribute the type already has by a name is listed instead, so the
+    // export column is what still turns a name away here.
     await harness.user.type(attributeSearchBox(popup), 'layout_x');
 
     expect(createRowOf(popup)).toHaveAttribute('aria-disabled', 'true');
     expect(createRowOf(popup)).toHaveAccessibleDescription(
-      'La exportación ya tiene una columna llamada «layout_x» para la posición del atributo de disposición «layout». Elige otro nombre.',
+      'La exportación ya tiene una columna llamada «layout_x» para las posiciones de la disposición «layout». Elige otro nombre.',
     );
   });
 

@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { generateNetwork } from '@codaco/protocol-utilities';
+import { validateNetworkAgainstEndpointRules } from '@codaco/protocol-validation/edge-type-rules';
 
 type GenerateParams = Parameters<typeof generateNetwork>[0];
 
@@ -46,15 +47,19 @@ describe('bundled protocols are feasible for synthetic generation', () => {
     ['development', developmentProtocol],
     ['sample', sampleProtocol],
     ...templateCases,
-  ])('generates a network for the %s protocol', (_name, protocol) => {
-    expect(() =>
-      generateNetwork({
+  ])(
+    'generates a network for the %s protocol that keeps to its edge type rules',
+    (_name, protocol) => {
+      const { network } = generateNetwork({
         seed: 1,
         codebook: protocol.codebook,
         stages: protocol.stages,
-      }),
-    ).not.toThrow();
-  });
+      });
+      expect(
+        validateNetworkAgainstEndpointRules(network, protocol.codebook),
+      ).toEqual([]);
+    },
+  );
 
   // The cases above are driven by the manifest, so a template that ships
   // without a manifest entry would be silently uncovered.

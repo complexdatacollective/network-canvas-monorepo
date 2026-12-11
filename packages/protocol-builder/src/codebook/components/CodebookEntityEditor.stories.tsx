@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, within } from 'storybook/test';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
 import type { SectionDoc } from '@codaco/studio-sync/apply';
 
@@ -11,7 +12,9 @@ import { ProtocolWithShapeImages } from '../../testing/ProtocolWithShapeImages.t
 import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { codebookRefusalMessage } from '../compoundFailureCopy.ts';
 import { NodeLabelFieldProvider } from '../nodeLabelFieldSlot.ts';
-import CodebookEntityEditor from './CodebookEntityEditor.tsx';
+import CodebookEntityEditor, {
+  type EdgeTypeEditing,
+} from './CodebookEntityEditor.tsx';
 
 const PERSON_ID = testTypeId('person');
 const PLACE_ID = testTypeId('place');
@@ -541,5 +544,180 @@ export const WithADynamicLabel: Story = {
     await expect(
       editor.queryByRole('textbox', { name: /^Label/ }),
     ).not.toBeInTheDocument();
+  },
+};
+
+const KNOWS_ID = testTypeId('knows');
+
+const NODE_TYPES = [
+  { id: PERSON_ID, name: 'Person' },
+  { id: PLACE_ID, name: 'Place' },
+];
+
+/** An edge type that runs from a person to a place, or between two people. */
+const DIRECTED_KNOWS: SectionDoc = {
+  name: 'Knows',
+  color: 'edge-color-seq-1',
+  directed: true,
+  endpointRules: [
+    { sourceType: PERSON_ID, targetType: PLACE_ID },
+    { sourceType: PLACE_ID, targetType: PERSON_ID },
+    { sourceType: PERSON_ID, targetType: PERSON_ID },
+  ],
+};
+
+const UNDIRECTED_KNOWS: SectionDoc = {
+  name: 'Knows',
+  color: 'edge-color-seq-1',
+  endpointRules: [{ sourceType: PERSON_ID, targetType: PLACE_ID }],
+};
+
+const UNUSED: EdgeTypeEditing = { nodeTypes: NODE_TYPES, stagesUsing: [] };
+
+const USED_BY_STAGES: EdgeTypeEditing = {
+  nodeTypes: NODE_TYPES,
+  stagesUsing: [
+    { id: 'stage-1', name: 'Who knows whom', losesFocalRoles: false },
+    { id: 'stage-2', name: 'Places people know', losesFocalRoles: true },
+  ],
+};
+
+function EdgeTypeEditor({
+  draft,
+  edgeType,
+  sessionKey,
+}: Readonly<{
+  draft: SectionDoc;
+  edgeType: EdgeTypeEditing;
+  sessionKey: string;
+}>) {
+  return (
+    <DialogProvider>
+      <CodebookEntityEditor
+        mode="update"
+        sessionKey={sessionKey}
+        dialog={{ title: 'Edit this edge type', open: true }}
+        subject={{ entity: 'edge', type: KNOWS_ID }}
+        initialDraft={draft}
+        authoritativeDocument={draft}
+        existingEntityNames={[]}
+        edgeType={edgeType}
+        onCancel={() => undefined}
+        onSubmit={() =>
+          Promise.resolve({
+            status: 'refused' as const,
+            message: codebookRefusalMessage({ kind: 'unreachable' }),
+            refusal: { kind: 'unreachable' } as const,
+          })
+        }
+      />
+    </DialogProvider>
+  );
+}
+
+/**
+ * A directed edge type with allowed connections: each row reads "From" and
+ * "To", because the order of the two node types decides which way edges go.
+ */
+export const DirectedEdgeTypeWithConnections: Story = {
+  render: () => (
+    <EdgeTypeEditor
+      draft={DIRECTED_KNOWS}
+      edgeType={UNUSED}
+      sessionKey="storybook-knows-directed-1"
+    />
+  ),
+  play: async () => {
+    const editor = within(
+      await screen.findByRole('dialog', { name: 'Edit this edge type' }),
+    );
+    await expect(
+      editor.getByRole('switch', { name: 'Directed' }),
+    ).toBeChecked();
+    await expect(
+      editor.getAllByRole('combobox', { name: 'From' }),
+    ).toHaveLength(3);
+    await expect(editor.getAllByRole('combobox', { name: 'To' })).toHaveLength(
+      3,
+    );
+  },
+};
+
+/**
+ * An undirected edge type: rows read "Between" and "and". A row naming the
+ * same two node types as an earlier one, in either order, is marked at once.
+ */
+export const UndirectedEdgeTypeWithConnections: Story = {
+  render: () => (
+    <EdgeTypeEditor
+      draft={UNDIRECTED_KNOWS}
+      edgeType={UNUSED}
+      sessionKey="storybook-knows-undirected-1"
+    />
+  ),
+  play: async () => {
+    const editor = within(
+      await screen.findByRole('dialog', { name: 'Edit this edge type' }),
+    );
+    await expect(
+      editor.getByRole('switch', { name: 'Directed' }),
+    ).not.toBeChecked();
+    await userEvent.click(
+      editor.getByRole('button', { name: 'Add connection' }),
+    );
+    const between = editor.getAllByRole('combobox', { name: 'Between' });
+    const and = editor.getAllByRole('combobox', { name: 'and' });
+    const [, source] = between;
+    const [, target] = and;
+    if (source === undefined || target === undefined) {
+      throw new Error('expected a second connection row');
+    }
+    await userEvent.selectOptions(source, PLACE_ID);
+    await userEvent.selectOptions(target, PERSON_ID);
+    await expect(
+      editor.getByText(
+        'This connection is already listed. For an undirected edge type, the order of the two node types does not matter.',
+      ),
+    ).toBeVisible();
+  },
+};
+
+/**
+ * Making a directed type that stages use undirected: the confirmation lists
+ * each stage and what changes in it, and says which connections will merge.
+ */
+export const ConfirmingADirectionChange: Story = {
+  render: () => (
+    <EdgeTypeEditor
+      draft={DIRECTED_KNOWS}
+      edgeType={USED_BY_STAGES}
+      sessionKey="storybook-knows-confirm-1"
+    />
+  ),
+  play: async () => {
+    const editor = within(
+      await screen.findByRole('dialog', { name: 'Edit this edge type' }),
+    );
+    await userEvent.click(editor.getByRole('switch', { name: 'Directed' }));
+
+    const confirmation = within(
+      await screen.findByRole('dialog', {
+        name: 'Make this edge type undirected?',
+      }),
+    );
+    await expect(
+      confirmation.getAllByRole('listitem').map((item) => item.textContent),
+    ).toEqual([
+      'Who knows whom: edges will have no direction.',
+      'Places people know: edges will have no direction, and the focal role set on its prompts will be removed.',
+    ]);
+    await expect(
+      confirmation.getByText(
+        'One allowed connection names the same two node types as an earlier one and will be removed. The first of each pair is kept.',
+      ),
+    ).toBeVisible();
+    await expect(
+      confirmation.getByRole('button', { name: 'Make undirected' }),
+    ).toBeVisible();
   },
 };

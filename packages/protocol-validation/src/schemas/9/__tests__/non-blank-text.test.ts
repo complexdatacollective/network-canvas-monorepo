@@ -122,24 +122,32 @@ describe('a Network Composer field caption', () => {
       id: testId('composer'),
       type: 'NetworkComposer',
       label: localized('Compose'),
-      subject: { entity: 'node', type: 'person' },
-      quickAdd: 'name',
-      layoutVariable: 'layout',
+      nodes: [
+        {
+          id: testId('personEntry'),
+          subject: { entity: 'node' as const, type: 'person' },
+          label: localized('Person'),
+          quickAdd: 'name',
+          form: {
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: 'age',
+                label: { en: '   ' },
+                component: ComponentTypes.Number,
+              },
+            ],
+          },
+        },
+      ],
+      layout: 'layout',
       background: { concentricCircles: 4 },
       edges: [],
-      nodeForm: {
-        fields: [
-          {
-            id: testId('field-1'),
-            variable: 'age',
-            label: { en: '   ' },
-            component: ComponentTypes.Number,
-          },
-        ],
-      },
     });
     expect(result.error?.issues.map((issue) => issue.path)).toContainEqual([
-      'nodeForm',
+      'nodes',
+      0,
+      'form',
       'fields',
       0,
       'label',
@@ -154,7 +162,7 @@ const rosterStage = {
   allAddedNotice: localized('There is nothing left to add from this list.'),
   unnamedLabel: localized('Unnamed {count}'),
   label: localized('Roster'),
-  subject: { entity: 'node', type: 'person' },
+  subject: { entity: 'node', types: ['person'] },
   dataSource: 'rosterAsset',
   panelTitle: localized('People'),
   prompts: [{ id: testId('p'), text: localized('Who do you know?') }],
@@ -266,21 +274,27 @@ const composerField = (field: Record<string, unknown>) => ({
   id: testId('composer'),
   type: 'NetworkComposer',
   label: localized('Compose'),
-  subject: { entity: 'node', type: 'person' },
-  quickAdd: 'name',
-  layoutVariable: 'layout',
+  nodes: [
+    {
+      id: testId('personEntry'),
+      subject: { entity: 'node' as const, type: 'person' },
+      label: localized('Person'),
+      quickAdd: 'name',
+      form: {
+        fields: [
+          {
+            id: testId('field-age'),
+            variable: 'age',
+            label: localized('Age'),
+            ...field,
+          },
+        ],
+      },
+    },
+  ],
+  layout: 'layout',
   background: { concentricCircles: 4 },
   edges: [],
-  nodeForm: {
-    fields: [
-      {
-        id: testId('field-age'),
-        variable: 'age',
-        label: localized('Age'),
-        ...field,
-      },
-    ],
-  },
 });
 
 // Stages too large to build valid by hand here: each is checked only for the
@@ -298,8 +312,8 @@ const BLANK_REFUSED_SITES: readonly {
       id: testId('narrative'),
       type: 'Narrative',
       label: localized('Narrative'),
-      subject: { entity: 'node', type: 'person' },
-      presets: [{ id: testId('preset'), label, layoutVariable: 'layout' }],
+      subject: { entity: 'node', types: ['person'] },
+      presets: [{ id: testId('preset'), label, layout: 'layout' }],
     }),
     path: ['presets', 0, 'label'],
   },
@@ -310,13 +324,25 @@ const BLANK_REFUSED_SITES: readonly {
       id: testId('narrative'),
       type: 'Narrative',
       label: localized('Narrative'),
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       presets: [
         {
           id: testId('preset'),
           label: localized('Preset 1'),
-          layoutVariable: 'layout',
-          highlight: [{ id: testId('highlight'), variable: 'close', label }],
+          layout: 'layout',
+          highlight: [
+            {
+              id: testId('highlight'),
+              label,
+              attributes: [
+                {
+                  id: testId('highlight-attribute'),
+                  type: 'person',
+                  variable: 'close',
+                },
+              ],
+            },
+          ],
         },
       ],
     }),
@@ -329,12 +355,12 @@ const BLANK_REFUSED_SITES: readonly {
       id: testId('narrative'),
       type: 'Narrative',
       label: localized('Narrative'),
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       presets: [
         {
           id: testId('preset'),
           label: localized('Preset 1'),
-          layoutVariable: 'layout',
+          layout: 'layout',
           edges: {
             display: [{ id: testId('edge-display'), type: 'knows', label }],
           },
@@ -350,7 +376,7 @@ const BLANK_REFUSED_SITES: readonly {
       id: testId('pedigree'),
       type: 'FamilyPedigree',
       label: localized('Family'),
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompt,
     }),
     path: ['prompt'],
@@ -362,7 +388,7 @@ const BLANK_REFUSED_SITES: readonly {
       id: testId('pedigree'),
       type: 'FamilyPedigree',
       label: localized('Family'),
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompt: localized('Who is in your family?'),
       nominationPrompts: [{ id: testId('q'), text, attribute: 'hasCondition' }],
     }),
@@ -373,7 +399,7 @@ const BLANK_REFUSED_SITES: readonly {
     schema: networkComposerStage,
     holding: (hint) =>
       composerField({ component: ComponentTypes.Number, hint }),
-    path: ['nodeForm', 'fields', 0, 'hint'],
+    path: ['nodes', 0, 'form', 'fields', 0, 'hint'],
   },
   {
     name: 'a Network Composer scale end label',
@@ -383,7 +409,7 @@ const BLANK_REFUSED_SITES: readonly {
         component: ComponentTypes.VisualAnalogScale,
         parameters: { minLabel },
       }),
-    path: ['nodeForm', 'fields', 0, 'parameters', 'minLabel'],
+    path: ['nodes', 0, 'form', 'fields', 0, 'parameters', 'minLabel'],
   },
 ];
 

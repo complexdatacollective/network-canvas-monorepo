@@ -13,27 +13,173 @@ export const composerMessages = defineMessages({
     id: 'protocolBuilder.networkCanvas.composerNodeTitle',
     defaultMessage: 'Node configuration',
     description:
-      'Heading of the section deciding how a participant adds members to the network on a composer canvas, where those members are remembered, and how they are grouped. Also names the section in the editor outline and to assistive technology.',
+      'Heading of the section deciding which kinds of member a participant can add to the network on a composer canvas, and what is asked about each. Also names the section in the editor outline and to assistive technology.',
   },
   nodesDescription: {
-    id: 'protocolBuilder.networkCanvas.composerNodeDescription',
+    id: 'protocolBuilder.networkCanvas.composerNodeEntriesDescription',
     defaultMessage:
-      'Configure attribute mappings, layout behavior, group hulls, and editable node attributes.',
+      'Choose the types of node that participants can add, the words on the button that adds each one, and the attributes that are collected for each.',
     description:
-      'Description of the node section of a network composer. A node is one member of the network the participant is building.',
+      'Description of the node section of a network composer. A node is one member of the network the participant is building. Each type of node has its own add button on the canvas.',
   },
-  nodesWaitingDescription: {
-    id: 'protocolBuilder.networkCanvas.composerNodeWaitingDescription',
+  nodeEntriesSectionTitle: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntriesTitle',
+    defaultMessage: 'Node types',
+    description:
+      'Heading of the list of node types that a participant can add on a network composer canvas. Also names the group to assistive technology.',
+  },
+  nodeEntriesSectionDescription: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntriesListDescription',
     defaultMessage:
-      'Choose what this stage works with before configuring how its nodes behave.',
+      'Each node type gets its own add button on the canvas, in the order of this list.',
     description:
-      'Description of the node section while the stage has no node type yet, so nothing here can be configured. A stage is one step of an interview.',
+      'Description under the list of node types that a participant can add on a network composer canvas.',
   },
-  quickAddSectionTitle: {
-    id: 'protocolBuilder.networkCanvas.quickAddSectionTitle',
-    defaultMessage: 'Quick add attribute',
+  nodeEntriesLabel: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntriesLabel',
+    defaultMessage: 'Node types that participants can add',
     description:
-      'Heading of the sub-section of a network composer holding the attribute the participant fills in as they add a member to the network. Also names the group to assistive technology.',
+      'Label of the list of node types that a participant can add on a network composer canvas.',
+  },
+  nodeEntriesAddLabel: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntriesAddLabel',
+    defaultMessage: 'Add a node type',
+    description:
+      'Button that adds a node type to the list of node types that a participant can add on a network composer canvas.',
+  },
+  nodeEntriesEmptyState: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntriesEmptyState',
+    defaultMessage:
+      'No node types yet. Add the first type of node that participants can add.',
+    description:
+      'Shown in place of the list of node types on a network composer while it contains none.',
+  },
+  nodeEntryNoun: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryNoun',
+    defaultMessage: 'node type',
+    description:
+      'What one row of the list of node types on a network composer is called, in lowercase, inside messages such as "Delete this node type?".',
+  },
+  nodeEntryAddTitle: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryAddTitle',
+    defaultMessage: 'Add a node type',
+    description:
+      'Title of the dialog that adds a node type that a participant can add on a network composer canvas.',
+  },
+  nodeEntryEditTitle: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryEditTitle',
+    defaultMessage: 'Edit node type',
+    description:
+      'Title of the dialog that edits one node type that a participant can add on a network composer canvas.',
+  },
+  nodeEntryTypeLabel: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryTypeLabel',
+    defaultMessage: 'Node type',
+    description:
+      'Label of the control choosing which codebook node type one add button on a network composer creates.',
+  },
+  nodeEntryTypeHint: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryTypeHint',
+    defaultMessage:
+      'Types that already have an add button on this stage are not listed.',
+    description:
+      'Guidance under the control choosing the node type of one add button on a network composer.',
+  },
+  nodeEntryTypeRequired: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryTypeRequired',
+    defaultMessage: 'Choose a node type.',
+    description:
+      'Error shown when a node type row of a network composer is saved without a node type.',
+  },
+  nodeEntryLabelLabel: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryLabelLabel',
+    defaultMessage: 'Button label',
+    description:
+      'Label of the field for the words that participants read on the add button of one node type on a network composer.',
+  },
+  nodeEntryLabelHint: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryLabelHint',
+    defaultMessage:
+      'Participants read these words on the add button. If you leave this empty, the name of the node type is used.',
+    description:
+      'Guidance under the field for the words on the add button of one node type on a network composer.',
+  },
+  duplicateNodeEntryRefusal: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryDuplicate',
+    defaultMessage: 'This stage already has an add button for this node type.',
+    description:
+      'Error shown when a node type row of a network composer names a node type that another row already names.',
+  },
+  nodeEntryRetypeRefusal: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryRetypeRefused',
+    defaultMessage:
+      'This node type cannot be changed, because no pair of the node types on this stage could then be joined by these connection types: {connections}. Remove those connection types first.',
+    description:
+      'Error shown when changing the node type of one row of a network composer would leave connection types that no pair of the stage’s node types may be joined by. connections is a list of connection type names.',
+  },
+  nodeEntryUnnamedPreview: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryUnnamedPreview',
+    defaultMessage: 'No node type chosen',
+    description:
+      'How a row of the list of node types on a network composer reads before a node type has been chosen for it.',
+  },
+  nodeEntryMissingType: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryMissingType',
+    defaultMessage:
+      '{nodeTypeId} — this node type is no longer in the codebook',
+    description:
+      'How a row of the list of node types on a network composer reads when the node type it names has been deleted from the codebook. nodeTypeId is the stored identifier of that node type.',
+  },
+  nodeEntryRemovalRefusedTitle: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryRemovalRefusedTitle',
+    defaultMessage: 'This node type cannot be removed',
+    description:
+      'Title of the dialog shown in the network composer stage editor when a researcher deletes a node type that a connection type on the stage still needs.',
+  },
+  nodeEntryRemovalRefusedDescription: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryRemovalRefusedDescription',
+    defaultMessage:
+      'No pair of the node types left on this stage could be joined by these connection types: {connections}. Remove those connection types first.',
+    description:
+      'Body of the dialog shown in the network composer stage editor when a researcher deletes a node type that a connection type on the stage still needs. connections is a list of connection type names.',
+  },
+  quickAddValidationTitle: {
+    id: 'protocolBuilder.networkCanvas.composerQuickAddValidationTitle',
+    defaultMessage: 'Validation for {typeName}',
+    description:
+      'Title of the section, under the quick-add attribute of one node type on a network composer stage editor, that sets the rules its answers must follow. Shown to researchers when the stage has more than one node type. typeName is the name of the node type.',
+  },
+  connectionsWithoutPairWarning: {
+    id: 'protocolBuilder.networkCanvas.composerConnectionsWithoutPair',
+    defaultMessage:
+      'No pair of the node types on this stage can be joined by these connection types: {connections}. Add a node type that they can join, or remove them.',
+    description:
+      'Warning shown on a network composer when some of its connection types cannot join any pair of the stage’s node types. connections is a list of connection type names.',
+  },
+  nodeEntryDetailsTitle: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryDetailsTitle',
+    defaultMessage: 'Adding nodes of type {typeName}',
+    description:
+      'Heading of the group of settings for adding nodes of one node type on a network composer: the attribute filled in when a node is added, and the attributes collected about it. typeName is the researcher-facing name of that node type.',
+  },
+  nodeEntriesQuickAddProblem: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntriesQuickAddProblem',
+    defaultMessage:
+      'Fix the quick-add attribute of each node type before saving this stage.',
+    description:
+      'Error on the list of node types of a network composer while the quick-add attribute of one of them is missing or cannot be used. The problem itself is shown under that node type’s quick-add attribute picker.',
+  },
+  quickAddRequired: {
+    id: 'protocolBuilder.networkCanvas.composerQuickAddRequired',
+    defaultMessage: 'Choose the attribute that the quick-add field fills in.',
+    description:
+      'Error shown under the quick-add attribute picker of one node type on a network composer while no attribute is chosen.',
+  },
+  nodeFormLabel: {
+    id: 'protocolBuilder.networkCanvas.composerNodeFormLabel',
+    defaultMessage: 'Editable attributes of {typeName} nodes',
+    description:
+      'Label of the list of questions asked about a selected node of one node type on a network composer. typeName is the researcher-facing name of that node type.',
   },
   quickAddSectionDescription: {
     id: 'protocolBuilder.networkCanvas.quickAddSectionDescription',
@@ -61,6 +207,26 @@ export const composerMessages = defineMessages({
     description:
       'Button that creates a text attribute in the codebook and uses it as the one filled in when a node is added.',
   },
+  layoutTitle: {
+    id: 'protocolBuilder.networkCanvas.composerLayoutTitle',
+    defaultMessage: 'Canvas layout',
+    description:
+      'Heading of the section of a network composer deciding where node positions are stored, whether the automatic layout runs when the stage opens, and how nodes are grouped. Also names the section in the editor outline and to assistive technology.',
+  },
+  layoutDescription: {
+    id: 'protocolBuilder.networkCanvas.composerLayoutDescription',
+    defaultMessage:
+      'Choose where node positions are stored, whether the automatic layout is on when the stage opens, and how nodes are grouped.',
+    description:
+      'Description of the canvas layout section of a network composer.',
+  },
+  hullNeedsOneNodeType: {
+    id: 'protocolBuilder.networkCanvas.composerHullNeedsOneNodeType',
+    defaultMessage:
+      'Groups are available only when participants add one type of node on this stage.',
+    description:
+      'Shown in place of the grouping attribute picker of a network composer while the stage has no node type or more than one.',
+  },
   nodePositionsSectionTitle: {
     id: 'protocolBuilder.networkCanvas.nodePositionsSectionTitle',
     defaultMessage: 'Node positions',
@@ -70,28 +236,15 @@ export const composerMessages = defineMessages({
   nodePositionsSectionDescription: {
     id: 'protocolBuilder.networkCanvas.nodePositionsSectionDescription',
     defaultMessage:
-      "Stores each node's position on the canvas. Reusing the same attribute across stages preserves positions as the participant moves between tasks.",
+      "Stores each node's position on the canvas in a layout. Choosing the same layout in other stages keeps positions as the participant moves between tasks.",
     description:
-      'Description of the node-positions sub-section of a network composer. A stage is one step of an interview, so reusing one attribute carries the participant’s placements from one step to the next.',
+      'Description of the node-positions sub-section of a network composer. A layout is a named set of positions in the codebook. A stage is one step of an interview, so choosing one layout in several stages carries the participant’s placements from one step to the next.',
   },
   layoutLabel: {
     id: 'protocolBuilder.networkCanvas.composerLayoutLabel',
-    defaultMessage: 'Create or select an attribute to store node coordinates',
+    defaultMessage: 'Layout',
     description:
-      'Label of the control choosing which codebook attribute stores where each node sits on a composer canvas.',
-  },
-  layoutEmpty: {
-    id: 'protocolBuilder.networkCanvas.composerLayoutEmpty',
-    defaultMessage:
-      'This type has no position attributes yet. Create one to store where the participant puts each node.',
-    description:
-      'Shown in place of the position-attribute list when the node type this stage builds has no attribute that can hold a position.',
-  },
-  layoutCreateLabel: {
-    id: 'protocolBuilder.networkCanvas.composerCreateLayoutLabel',
-    defaultMessage: 'Create a new position attribute',
-    description:
-      'Button that creates an attribute holding a position in the codebook and uses it for this stage.',
+      'Label of the control choosing the layout of the codebook that stores where each node sits on a composer canvas. A layout is a named set of positions.',
   },
   automaticLayoutSectionTitle: {
     id: 'protocolBuilder.networkCanvas.automaticLayoutSectionTitle',
@@ -125,6 +278,13 @@ export const composerMessages = defineMessages({
     description:
       'Description of the group-hulls sub-section of a network composer. The Groups tool and the lasso are the two ways the participant puts members of the network into a group on the canvas.',
   },
+  groupHullsUnavailableDescription: {
+    id: 'protocolBuilder.networkCanvas.groupHullsUnavailableDescription',
+    defaultMessage:
+      'Draw shaded outlines around groups of nodes that share a value of a categorical attribute.',
+    description:
+      'Researcher-facing description of the group-hulls sub-section of a network composer stage editor in Architect, shown in place of the full description when participants can add more than one type of node on the stage. Groups are then not available, so the sentence that asks the researcher to choose the grouping attribute is left out.',
+  },
   hullLabel: {
     id: 'protocolBuilder.networkCanvas.hullLabel',
     defaultMessage: 'Create or select a categorical attribute for grouping',
@@ -143,19 +303,6 @@ export const composerMessages = defineMessages({
     defaultMessage: 'Create a new grouping attribute',
     description:
       'Button that creates an attribute with a fixed set of values in the codebook and groups nodes by it.',
-  },
-  nodeFormTitle: {
-    id: 'protocolBuilder.networkCanvas.nodeFormTitle',
-    defaultMessage: 'Editable attributes',
-    description:
-      'Heading of the section holding the questions a network composer asks about each node the participant has added. Also names the section in the editor outline and to assistive technology.',
-  },
-  nodeFormDescription: {
-    id: 'protocolBuilder.networkCanvas.nodeFormDescription',
-    defaultMessage:
-      'The attributes shown in the side panel when a node is selected, so they can be edited during the interview. Each attribute is paired with the input control used to collect it.',
-    description:
-      'Description of the node-attributes section of a network composer.',
   },
   nodeFormHint: {
     id: 'protocolBuilder.networkCanvas.nodeFormFieldsHint',
@@ -176,25 +323,6 @@ export const composerMessages = defineMessages({
       'No node attributes yet. Create one to ask the participant something about each node.',
     description:
       'Shown in place of the list of questions about each node while it holds none.',
-  },
-  nodeFormClearTitle: {
-    id: 'protocolBuilder.networkCanvas.nodeFormClearTitle',
-    defaultMessage: 'This will delete the node form',
-    description:
-      'Title of the confirmation shown before switching off the form a network composer shows for a selected node.',
-  },
-  nodeFormClearDescription: {
-    id: 'protocolBuilder.networkCanvas.nodeFormClearDescription',
-    defaultMessage:
-      'Every field you have added to it will be removed, and the panel that opens when a participant selects a node will have nothing in it.',
-    description:
-      'Description of the confirmation shown before switching off the form a network composer shows for a selected node.',
-  },
-  nodeFormClearConfirm: {
-    id: 'protocolBuilder.networkCanvas.nodeFormClearConfirm',
-    defaultMessage: 'Delete the form',
-    description:
-      'Button that confirms switching off the form a network composer shows for a selected node.',
   },
   connectionsTitle: {
     id: 'protocolBuilder.networkCanvas.composerEdgeTitle',

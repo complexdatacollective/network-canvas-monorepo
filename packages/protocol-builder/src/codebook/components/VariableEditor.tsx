@@ -377,6 +377,12 @@ export type VariableEditorProps =
       Readonly<{
         mode: 'update';
         protocolContext?: never;
+        /**
+         * The codebook's layouts, which a node attribute may not be named
+         * like or share an export column with. `undefined` where the
+         * codebook has none.
+         */
+        layouts: ProtocolBuilderProtocolContext['codebook']['layouts'];
       }>);
 
 type VariableEditorInstanceProps = VariableEditorProps extends infer TProps
@@ -762,6 +768,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
               authoritativeDocument,
               variableId,
               protocolContext: props.protocolContext,
+              layouts: props.protocolContext.codebook.layouts,
               draft: submittedDraft,
               localization,
             })
@@ -769,6 +776,7 @@ function VariableEditorInstance(props: VariableEditorInstanceProps) {
               subject,
               authoritativeDocument,
               variableId,
+              layouts: props.layouts,
               draft: submittedDraft,
               replaceProperties,
               localization,

@@ -53,6 +53,7 @@ import {
   decryptValue,
   deriveInterviewKey,
 } from '../../packages/interview/src/interfaces/Anonymisation/encryptionFormat.ts';
+import { readSmokeIds } from './interviewer-release-smoke-ids.mjs';
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -147,14 +148,7 @@ if (protocolSource.endsWith('.json')) {
 }
 
 // The fixture's codebook ids are UUIDs, so the stored network is read by the
-// ids its codebook gives each type and variable, found by name.
-const entryNamed = (entries, name, what) => {
-  const found = Object.entries(entries ?? {}).find(
-    ([, entry]) => entry.name === name,
-  );
-  if (!found) throw new Error(`the protocol has no ${what} named ${name}`);
-  return found;
-};
+// ids its codebook gives each type, variable and layout, found by name.
 let ids;
 try {
   const document = JSON.parse(
@@ -166,52 +160,7 @@ try {
           .file('protocol.json')
           .async('string'),
   );
-  const typeOf = (entity, name, variableNames) => {
-    const [id, type] = entryNamed(
-      document.codebook[entity],
-      name,
-      `${entity} type`,
-    );
-    return {
-      id,
-      ...Object.fromEntries(
-        variableNames.map((variable) => [
-          variable,
-          entryNamed(type.variables, variable, `${name} variable`)[0],
-        ]),
-      ),
-    };
-  };
-  ids = {
-    person: typeOf('node', 'Person', [
-      'name',
-      'layout',
-      'context',
-      'closeness',
-    ]),
-    familyMember: typeOf('node', 'family member', [
-      'fm_name',
-      'is_ego',
-      'genderIdentity',
-      'sexAssignedAtBirth',
-    ]),
-    knows: typeOf('edge', 'Knows', []).id,
-    friends: typeOf('edge', 'Friends', []).id,
-    familyEdge: typeOf('edge', 'family_edge', [
-      'relationshipKind',
-      'isGestationalCarrier',
-    ]),
-    ego: Object.fromEntries(
-      ['ego_name', 'consent'].map((variable) => [
-        variable,
-        entryNamed(
-          document.codebook.ego?.variables,
-          variable,
-          'ego variable',
-        )[0],
-      ]),
-    ),
-  };
+  ids = readSmokeIds(document);
 } catch (err) {
   setupFailure(
     `codebook ids unreadable: ${err instanceof Error ? err.message : String(err)}`,
@@ -611,9 +560,9 @@ try {
     page.getByRole('listbox', { name: 'Elige un idioma', exact: true }),
   ).toBeVisible();
   // Accessible names stay English whatever the interview language (#2468),
-  // so the icon-only settings button is still "Settings".
+  // so the icon-only exit button is still "Exit interview".
   await expect(
-    page.getByRole('button', { name: 'Settings', exact: true }),
+    page.getByRole('button', { name: 'Exit interview', exact: true }),
   ).toBeVisible();
   await shot('stage-language-es');
   await nextStage();
@@ -634,7 +583,7 @@ try {
   await expect(interviewMain()).toHaveAttribute('lang', 'en-US');
   await expect(languages).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Settings', exact: true }),
+    page.getByRole('button', { name: 'Exit interview', exact: true }),
   ).toBeVisible();
   record(
     'stage-language',
@@ -676,13 +625,15 @@ try {
   await expectStep(STEP.egoForm);
   // The form's introduction panel is shown above its questions.
   await expect(page.getByText('Tell us about')).toBeVisible();
-  const egoField = page.locator('[data-field-name="ego_name"] input');
+  const egoField = page.locator(
+    `[data-field-name="${ids.ego.ego_name}"] input`,
+  );
   await expect(egoField).toBeVisible();
   await egoField.fill('Smoke Tester');
   await egoField.blur();
   const consentRadio = (name) =>
     page
-      .locator('[data-field-name="consent"]')
+      .locator(`[data-field-name="${ids.ego.consent}"]`)
       .getByRole('radio', { name, exact: true });
   await consentRadio('No, I do not agree to take part.').click();
   await expect(consentRadio('No, I do not agree to take part.')).toBeChecked();
@@ -750,12 +701,19 @@ try {
   );
   await nextStage();
 
-  // Stage 5 — Sociogram: place all three (layout writes), then click two
-  // nodes in turn to create a "Knows" edge on the same prompt.
+  // Stage 5 — Sociogram: place all three on the layout prompt, then move to
+  // the connect prompt and click two nodes in turn to create a "Knows" edge.
   await expectStep(STEP.sociogram);
   await dragNodeToCanvasPosition('Alex', { x: 0.3, y: 0.35 });
   await dragNodeToCanvasPosition('Blair', { x: 0.65, y: 0.35 });
   await dragNodeToCanvasPosition('Casey', { x: 0.5, y: 0.65 });
+  await page.getByTestId('next-button').click();
+  await expect(
+    page.getByRole('status').locator('[data-active]').nth(1),
+  ).toHaveAttribute('data-active', 'true');
+  await expect(
+    page.getByText('Link people who know each other.'),
+  ).toBeVisible();
   await page.getByRole('button', { name: /^Alex/ }).click();
   await page.getByRole('button', { name: /^Blair/ }).click();
   await expect(page.locator('line[data-edge-id]')).toHaveCount(1);

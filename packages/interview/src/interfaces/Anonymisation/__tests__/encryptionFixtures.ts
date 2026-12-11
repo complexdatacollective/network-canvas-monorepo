@@ -119,7 +119,7 @@ const nameGeneratorStages: Stages = [
     id: testId('stage-1'),
     type: 'NameGenerator',
     label: { en: 'Name generator' },
-    subject: { entity: 'node', type: NODE_TYPE },
+    subject: { entity: 'node', types: [NODE_TYPE] },
     form: {
       title: { en: 'Add a person' },
       fields: [
@@ -145,7 +145,7 @@ export const alterFormStages: Stages = [
     id: testId('alter-form'),
     type: 'AlterForm',
     label: { en: 'Alter form' },
-    subject: { entity: 'node', type: NODE_TYPE },
+    subject: { entity: 'node', types: [NODE_TYPE] },
     form: {
       fields: [
         {
@@ -220,6 +220,14 @@ export function createEncryptionStore(
           [NODE_TYPE]: { ...personDefinition, variables },
         },
         ...(edgeTypes ? { edge: edgeTypes } : {}),
+        // Each layout a stage places nodes in.
+        layouts: Object.fromEntries(
+          stages.flatMap((stage) =>
+            stage.type === 'Sociogram' || stage.type === 'NetworkComposer'
+              ? [[stage.layout, { name: `layout_${stage.id}` }]]
+              : [],
+          ),
+        ),
       },
       stages,
     },

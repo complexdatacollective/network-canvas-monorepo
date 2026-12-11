@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { withFinishStage } from '../../../__tests__/finishStage.ts';
 import {
   testId,
+  testTypeId,
+  testVariableId,
   withOriginalCodebookKeys,
   withTestCodebookIds,
 } from '../../../__tests__/testIds.ts';
+import { escapeMessageText } from '../../../localization/messageSyntax.ts';
 import {
   MigrationContentRefusedError,
   MigrationResultInvalidError,
@@ -21,6 +24,7 @@ import ProtocolSchemaV8 from '../../8/schema.ts';
 import migrationV8toV9 from '../migration.ts';
 import { isProtocolObjectId } from '../protocol-object-id.ts';
 import { ProtocolSchemaV9 } from '../schema.ts';
+import type { Stage } from '../stages/index.ts';
 import { migratedStageId } from './migrated-stage-ids.ts';
 import { asSchema8Protocol } from './schema-8-protocol.ts';
 
@@ -1499,7 +1503,6 @@ const migratedDeclineLabel = (negativeLabel: string) => {
         id: testId('tie-strength'),
         type: 'TieStrengthCensus' as const,
         label: localized('Rate them'),
-        subject: { entity: 'node' as const, type: 'person' },
         introductionPanel: {
           title: localized('Rate them'),
           text: localized('Rate each pair.'),
@@ -1509,6 +1512,7 @@ const migratedDeclineLabel = (negativeLabel: string) => {
             id: testId('tie-strength-prompt'),
             text: localized('How close are these people?'),
             createEdge: 'knows',
+            nodeTypes: ['person'],
             edgeVariable: 'closeness',
             negativeLabel: localized('Placeholder'),
           },
@@ -1612,12 +1616,12 @@ const migratedNarrative = (label: string) => {
           {
             id: testId('first'),
             label: localized('Placeholder'),
-            layoutVariable: 'layoutPosition',
+            layout: 'layoutPosition',
           },
           {
             id: testId('second'),
             label: localized('Placeholder'),
-            layoutVariable: 'layoutPosition',
+            layout: 'layoutPosition',
           },
         ],
         background: { concentricCircles: 3 },
@@ -1683,6 +1687,39 @@ const schema8Narrative = (settings: Record<string, unknown>) => ({
   ],
 });
 
+describe('Migrating a Narrative preset that chooses no layout from schema 8 to 9', () => {
+  it('refuses the protocol, naming the preset', () => {
+    const document = schema8Narrative({
+      presets: [
+        {
+          id: testId('first'),
+          label: 'Closeness',
+          layoutVariable: 'layoutPosition',
+        },
+        { id: testId('second'), label: 'Support' },
+      ],
+    });
+    let refusal: unknown;
+    try {
+      migrateProtocol(document, 9);
+    } catch (error) {
+      refusal = error;
+    }
+
+    expect(refusal).toBeInstanceOf(MigrationContentRefusedError);
+    expect(
+      refusal instanceof MigrationContentRefusedError ? refusal.problems : [],
+    ).toEqual([
+      {
+        path: ['stages', 0, 'presets', 1, 'layout'],
+        place: 'Stage “Tell the story”, preset 2 (“Support”)',
+        message:
+          'This preset does not choose a layout variable, so the upgrade cannot know which layout the preset should use. Choose a layout variable for the preset.',
+      },
+    ]);
+  });
+});
+
 describe('Migrating a Narrative stage filter from schema 8 to 9', () => {
   const filter = { join: 'AND', rules: [nameRule, ageRule] };
 
@@ -1716,6 +1753,113 @@ describe('Migrating a Narrative stage filter from schema 8 to 9', () => {
     );
 
     expect(result.error?.issues ?? []).toEqual([]);
+  });
+});
+
+// A schema 8 Narrative whose first preset highlights each variable given,
+// over a person type with a Boolean `close` attribute.
+const schema8NarrativeHighlighting = (...variables: string[]) => {
+  const document = schema8Narrative({});
+  const { person } = document.codebook.node;
+  const [stage] = document.stages;
+  return {
+    ...document,
+    codebook: {
+      ...document.codebook,
+      node: {
+        ...document.codebook.node,
+        person: {
+          ...person,
+          variables: {
+            ...person.variables,
+            close: { name: 'Close', type: 'boolean' },
+          },
+        },
+      },
+    },
+    stages: [
+      {
+        ...stage,
+        presets: stage?.presets.map((preset, index) =>
+          index === 0
+            ? {
+                ...preset,
+                highlight: variables,
+              }
+            : preset,
+        ),
+      },
+    ],
+  };
+};
+
+describe('Migrating Narrative preset highlights from schema 8 to 9', () => {
+  it('wraps each highlight in a per-type entry', () => {
+    const [stage] = stagesMigratedFrom(schema8NarrativeHighlighting('close'));
+
+    expect(stage).toMatchObject({
+      presets: [
+        {
+          highlight: [
+            {
+              label: localized('Close'),
+              attributes: [
+                { id: expect.any(String), type: 'person', variable: 'close' },
+              ],
+            },
+          ],
+        },
+        {},
+      ],
+    });
+    expect(
+      ProtocolSchemaV9.safeParse(
+        migrateProtocol(schema8NarrativeHighlighting('close'), 9),
+      ).error?.issues ?? [],
+    ).toEqual([]);
+  });
+
+  it('drops a Narrative highlight naming a variable the codebook does not have', () => {
+    const document = schema8NarrativeHighlighting('close', 'removed');
+    const [stage] = stagesMigratedFrom(document);
+
+    expect(withoutIds(stage)).toMatchObject({
+      presets: [
+        {
+          highlight: [
+            {
+              label: localized('Close'),
+              attributes: [{ type: 'person', variable: 'close' }],
+            },
+          ],
+        },
+        {},
+      ],
+    });
+    expect(
+      ProtocolSchemaV9.safeParse(migrateProtocol(document, 9)).error?.issues ??
+        [],
+    ).toEqual([]);
+  });
+
+  it('drops a Narrative highlight naming a non-boolean variable', () => {
+    const [stage] = stagesMigratedFrom(
+      schema8NarrativeHighlighting('category', 'close', 'age'),
+    );
+
+    expect(withoutIds(stage)).toMatchObject({
+      presets: [
+        {
+          highlight: [
+            {
+              label: localized('Close'),
+              attributes: [{ type: 'person', variable: 'close' }],
+            },
+          ],
+        },
+        {},
+      ],
+    });
   });
 });
 
@@ -2058,12 +2202,12 @@ describe('Migrating protocol object ids from schema 8 to 9', () => {
         ],
       }),
     );
-    const composer = protocol.stages[2] as {
-      nodeForm: { fields: { id: string }[] };
-      edges: { id: string; form: { fields: { id: string }[] } }[];
-    };
-    const nodeFieldId = composer.nodeForm.fields[0]?.id;
-    const edgeFieldId = composer.edges[0]?.form.fields[0]?.id;
+    const composer = protocol.stages[2];
+    if (composer?.type !== 'NetworkComposer') {
+      throw new Error('Expected the third stage to be the Network Composer');
+    }
+    const nodeFieldId = composer.nodes[0]?.form?.fields?.[0]?.id;
+    const edgeFieldId = composer.edges?.[0]?.form?.fields?.[0]?.id;
 
     expect(isProtocolObjectId(nodeFieldId)).toBe(true);
     expect(isProtocolObjectId(edgeFieldId)).toBe(true);
@@ -2112,3 +2256,1290 @@ const deepFreeze = <T>(value: T): T => {
   }
   return value;
 };
+
+describe('Migrating edge types from schema 8 to 9', () => {
+  // Schema 8 never wrote these keys, but its edge types accepted any key,
+  // so a hand-edited file could carry them.
+  const schema8WithDirectedKnows = (...stages: Schema8Stage[]) => {
+    const base = createBaseProtocol();
+    const document = asSchema8Protocol({
+      ...base,
+      codebook: {
+        ...base.codebook,
+        edge: {
+          ...base.codebook.edge,
+          knows: {
+            ...base.codebook.edge.knows,
+            directed: true,
+            endpointRules: [{ sourceType: 'person', targetType: 'person' }],
+          },
+        },
+      },
+    });
+    return { ...document, stages: [...document.stages, ...stages] };
+  };
+
+  it('leaves an edge type undirected with no rules when the schema 8 file carries those keys', () => {
+    const migrated = migrateReadable(schema8WithDirectedKnows(), 9);
+
+    expect(migrated.codebook.edge?.knows).toEqual(
+      migratedBase().codebook.edge?.knows,
+    );
+  });
+
+  it('migrates a stage that draws such an edge type', () => {
+    const document = schema8WithDirectedKnows({
+      id: testId('dyad-census'),
+      type: 'DyadCensus',
+      label: 'Who knows whom',
+      subject: { entity: 'node', type: 'person' },
+      prompts: [
+        { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+      ],
+    });
+
+    expect(() => migrateReadable(document, 9)).not.toThrow();
+  });
+});
+
+describe('Migrating stage subjects from schema 8 to 9', () => {
+  const edgeForm = {
+    id: 'edge-form',
+    type: 'AlterEdgeForm',
+    label: localized('Edge form'),
+    subject: { entity: 'edge', type: 'knows' },
+    form: {
+      fields: [
+        {
+          id: 'field-closeness',
+          variable: 'closeness',
+          prompt: localized('How close?'),
+        },
+      ],
+    },
+  };
+  const schema8Document = () => {
+    const base = createBaseProtocol();
+    return asSchema8Protocol({ ...base, stages: [...base.stages, edgeForm] });
+  };
+
+  it('turns each schema 8 node subject into a one-element types list', () => {
+    const document = schema8Document();
+    expect(JSON.stringify(document.stages)).not.toContain('"types"');
+    const migrated = migrateReadable(document, 9);
+    expect(
+      migrated.stages
+        .filter((stage) => stage.type !== 'FinishSession')
+        .map((stage) => ('subject' in stage ? stage.subject : undefined)),
+    ).toEqual([
+      { entity: 'node', types: ['person'] },
+      { entity: 'node', types: ['person'] },
+      { entity: 'edge', type: 'knows' },
+    ]);
+  });
+
+  it('leaves edge subjects singular', () => {
+    const migrated = migrateReadable(schema8Document(), 9);
+    const edgeStage = migrated.stages.find(
+      (stage) => stage.type === 'AlterEdgeForm',
+    );
+    expect(edgeStage && 'subject' in edgeStage && edgeStage.subject).toEqual({
+      entity: 'edge',
+      type: 'knows',
+    });
+  });
+});
+
+describe('Migrating layouts from schema 8 to 9', () => {
+  type Variables = Record<string, { name: string; type: string }>;
+
+  const textVariable = (name: string) => ({
+    name,
+    type: 'text',
+    component: 'Text',
+  });
+  const layoutVariable = (name: string) => ({ name, type: 'layout' });
+  const nodeType = (name: string, variables: Variables) => ({
+    name,
+    color: 'node-color-seq-1',
+    shape: { default: 'circle' },
+    variables: { name: textVariable('name'), ...variables },
+  });
+
+  const egoRule = (attribute: string) => ({
+    id: testId(`ego rule ${attribute}`),
+    type: 'ego',
+    options: { attribute, operator: 'EXISTS' },
+  });
+  const layoutNodeRule = (attribute: string, type = 'person') => ({
+    id: testId(`node rule ${type} ${attribute}`),
+    type: 'node',
+    options: { type, attribute, operator: 'EXISTS' },
+  });
+
+  const nameGenerator = (
+    id: string,
+    type = 'person',
+    settings: Record<string, unknown> = {},
+  ) => ({
+    id: testId(id),
+    type: 'NameGenerator',
+    label: 'Names',
+    subject: { entity: 'node', type },
+    form: {
+      title: 'Add',
+      fields: [{ id: testId(`${id} field`), variable: 'name', prompt: 'Name' }],
+    },
+    prompts: [{ id: testId(`${id} prompt`), text: 'Who?' }],
+    ...settings,
+  });
+
+  // A schema 8 Sociogram whose prompts name the layout variables given, in
+  // order; `undefined` is a prompt that names none.
+  const sociogram = (
+    id: string,
+    layouts: (string | undefined)[],
+    type = 'person',
+    settings: Record<string, unknown> = {},
+  ) => ({
+    id: testId(id),
+    type: 'Sociogram',
+    label: 'Map',
+    subject: { entity: 'node', type },
+    background: { concentricCircles: 4 },
+    prompts: layouts.map((layout, index) => ({
+      id: testId(`${id} prompt ${index}`),
+      text: `Prompt ${index}`,
+      ...(layout === undefined ? {} : { layout: { layoutVariable: layout } }),
+    })),
+    ...settings,
+  });
+
+  const schema8 = ({
+    node,
+    edge = {},
+    ego = {},
+    stages,
+  }: {
+    node: Record<string, ReturnType<typeof nodeType>>;
+    edge?: Record<string, unknown>;
+    ego?: Variables;
+    stages: unknown[];
+  }) => ({
+    ...asSchema8Protocol(createBaseProtocol()),
+    codebook: { node, edge, ego: { variables: ego } },
+    stages,
+  });
+
+  const sociogramsOf = (protocol: { stages: Stage[] }) =>
+    protocol.stages.filter(
+      (stage): stage is Extract<Stage, { type: 'Sociogram' }> =>
+        stage.type === 'Sociogram',
+    );
+
+  const layoutNames = (protocol: {
+    codebook: { layouts?: Record<string, { name: string }> };
+  }) =>
+    Object.values(protocol.codebook.layouts ?? {})
+      .map(({ name }) => name)
+      .toSorted();
+
+  it('splits a Sociogram at each change of layout variable', () => {
+    const migrated = migrateReadable(
+      schema8({
+        node: {
+          person: nodeType('Person', {
+            near: layoutVariable('near'),
+            far: layoutVariable('far'),
+          }),
+        },
+        stages: [
+          nameGenerator('names'),
+          sociogram('map', ['near', 'near', 'far', undefined, 'near']),
+        ],
+      }),
+      9,
+    );
+
+    const sociograms = sociogramsOf(migrated);
+    expect(
+      sociograms.map((stage) => ({
+        layout: stage.layout,
+        label: stage.label,
+        prompts: stage.prompts.map(({ text }) => text),
+      })),
+    ).toEqual([
+      {
+        layout: 'near',
+        label: localized('Map'),
+        prompts: [localized('Prompt 0'), localized('Prompt 1')],
+      },
+      {
+        layout: 'far',
+        label: localized('Map'),
+        prompts: [localized('Prompt 2'), localized('Prompt 3')],
+      },
+      {
+        layout: 'near',
+        label: localized('Map'),
+        prompts: [localized('Prompt 4')],
+      },
+    ]);
+    expect(new Set(sociograms.map(({ id }) => id)).size).toBe(3);
+    expect(findDuplicateProtocolObjectIds(migrated)).toEqual([]);
+  });
+
+  it('retargets skip logic to the first split stage', () => {
+    const document = schema8({
+      node: {
+        person: nodeType('Person', {
+          near: layoutVariable('near'),
+          far: layoutVariable('far'),
+        }),
+      },
+      ego: { egoName: textVariable('egoName') },
+      stages: [
+        nameGenerator('names', 'person', {
+          skipLogic: {
+            action: 'SKIP',
+            filter: { join: 'AND', rules: [egoRule('egoName')] },
+            destination: { type: 'stage', stageId: testId('map') },
+          },
+        }),
+        nameGenerator('more names'),
+        sociogram('map', ['near', 'far']),
+      ],
+    });
+    const migrated = migrateReadable(document, 9);
+
+    const [first, second] = sociogramsOf(migrated);
+    const names = migrated.stages.find(
+      ({ id }) => id === migratedStageId(document, migrated, testId('names')),
+    );
+    expect(names?.skipLogic?.destination).toEqual({
+      type: 'stage',
+      stageId: first?.id,
+    });
+    expect(second).toBeDefined();
+    expect(second?.id).not.toBe(first?.id);
+  });
+
+  it('moves layout variables into codebook.layouts with the same id', () => {
+    const position = testVariableId('position');
+    const person = testTypeId('person');
+    const migrated = migrateProtocol(
+      schema8({
+        node: {
+          [person]: nodeType('Person', {
+            [position]: layoutVariable('position'),
+          }),
+        },
+        stages: [
+          nameGenerator('names', person),
+          sociogram('map', [position], person),
+        ],
+      }),
+      9,
+    );
+
+    expect(migrated.codebook.layouts).toEqual({
+      [position]: { name: 'position' },
+    });
+    const variables = Object.values(migrated.codebook.node ?? {}).flatMap(
+      (definition) => Object.keys(definition.variables ?? {}),
+    );
+    expect(variables).not.toContain(position);
+    expect(sociogramsOf(migrated).map(({ layout }) => layout)).toEqual([
+      position,
+    ]);
+  });
+
+  it('migration renames layouts whose names would collide', () => {
+    const migrated = migrateProtocol(
+      schema8({
+        node: {
+          person: nodeType('Person', {
+            // The same name as a variable of another node type.
+            position: layoutVariable('position'),
+            // Whose x column would be the name of a variable.
+            home: layoutVariable('home'),
+            map: layoutVariable('map'),
+          }),
+          place: nodeType('Place', {
+            position: textVariable('position'),
+            home_x: textVariable('home_x'),
+            // The same name as another layout, whose renaming is taken.
+            placeMap: layoutVariable('map'),
+            map_Place: textVariable('map_Place'),
+          }),
+        },
+        stages: [
+          nameGenerator('names'),
+          sociogram('people', ['position']),
+          sociogram('homes', ['home']),
+          sociogram('maps', ['map']),
+          nameGenerator('places', 'place'),
+          sociogram('places map', ['placeMap'], 'place'),
+        ],
+      }),
+      9,
+    );
+
+    expect(layoutNames(migrated)).toEqual(
+      ['position_Person', 'home_Person', 'map', 'map_Place_2'].toSorted(),
+    );
+  });
+
+  it('merges layout variables that share a key across node types into one layout', () => {
+    const migrated = migrateReadable(
+      schema8({
+        node: {
+          person: nodeType('Person', { spot: layoutVariable('position') }),
+          place: nodeType('Place', { spot: layoutVariable('place_position') }),
+        },
+        stages: [
+          nameGenerator('names'),
+          nameGenerator('places', 'place'),
+          sociogram('people', ['spot']),
+          sociogram('places map', ['spot'], 'place'),
+        ],
+      }),
+      9,
+    );
+
+    expect(migrated.codebook.layouts).toEqual({ spot: { name: 'position' } });
+    expect(sociogramsOf(migrated).map(({ layout }) => layout)).toEqual([
+      'spot',
+      'spot',
+    ]);
+  });
+
+  it("a layout keeps its id when another entity's variable has the same key", () => {
+    const shared = testVariableId('shared');
+    const person = testTypeId('person');
+    const migrated = migrateProtocol(
+      schema8({
+        node: {
+          [person]: nodeType('Person', {
+            [shared]: layoutVariable('position'),
+          }),
+        },
+        ego: { [shared]: textVariable('nickname') },
+        stages: [
+          nameGenerator('names', person, {
+            skipLogic: {
+              action: 'SKIP',
+              filter: { join: 'AND', rules: [egoRule(shared)] },
+            },
+          }),
+          sociogram('map', [shared], person),
+        ],
+      }),
+      9,
+    );
+
+    expect(Object.keys(migrated.codebook.layouts ?? {})).toEqual([shared]);
+    const egoIds = Object.keys(migrated.codebook.ego?.variables ?? {});
+    expect(egoIds).toHaveLength(1);
+    expect(egoIds).not.toContain(shared);
+    const [rule] = migrated.stages[0]?.skipLogic?.filter.rules ?? [];
+    expect(rule?.options).toMatchObject({ attribute: egoIds[0] });
+  });
+
+  it('gives each split Sociogram a copy of the settings with ids of its own', () => {
+    const document = schema8({
+      node: {
+        person: nodeType('Person', {
+          near: layoutVariable('near'),
+          far: layoutVariable('far'),
+        }),
+      },
+      stages: [
+        nameGenerator('names'),
+        sociogram('map', ['near', 'far'], 'person', {
+          filter: { join: 'AND', rules: [layoutNodeRule('name')] },
+          skipLogic: {
+            action: 'SHOW',
+            filter: { join: 'AND', rules: [layoutNodeRule('name')] },
+          },
+        }),
+      ],
+    });
+
+    // Each copy validates, so no protocol object id is shared between them.
+    const [first, second] = sociogramsOf(migrateReadable(document, 9));
+    expect(first).toBeDefined();
+    expect(second).toBeDefined();
+    for (const key of ['background', 'filter', 'skipLogic'] as const) {
+      expect(first?.[key]).toBeDefined();
+      expect(withoutIds(first?.[key])).toEqual(withoutIds(second?.[key]));
+    }
+    expect(first?.filter?.rules[0]?.id).not.toBe(second?.filter?.rules[0]?.id);
+  });
+
+  it('keeps a leading prompt that names no layout in the first run', () => {
+    const migrated = migrateReadable(
+      schema8({
+        node: {
+          person: nodeType('Person', {
+            near: layoutVariable('near'),
+            far: layoutVariable('far'),
+          }),
+        },
+        stages: [
+          nameGenerator('names'),
+          sociogram('map', [undefined, 'near', 'far']),
+        ],
+      }),
+      9,
+    );
+
+    expect(
+      sociogramsOf(migrated).map((stage) => ({
+        layout: stage.layout,
+        prompts: stage.prompts.map(({ text }) => text),
+      })),
+    ).toEqual([
+      {
+        layout: 'near',
+        prompts: [localized('Prompt 0'), localized('Prompt 1')],
+      },
+      { layout: 'far', prompts: [localized('Prompt 2')] },
+    ]);
+  });
+
+  it('removes rules naming an ego or edge layout variable from panel and preset filters, and a filter they empty', () => {
+    const edgeRule = {
+      id: testId('edge layout rule'),
+      type: 'edge',
+      options: { type: 'knows', attribute: 'edgeSpot', operator: 'EXISTS' },
+    };
+    const panel = (id: string, rules: unknown[]) => ({
+      id: testId(id),
+      title: 'People already named',
+      dataSource: 'existing',
+      filter: { join: 'OR', rules },
+    });
+    const migrated = migrateReadable(
+      schema8({
+        node: { person: nodeType('Person', { spot: layoutVariable('spot') }) },
+        edge: {
+          knows: {
+            name: 'Knows',
+            color: 'edge-color-seq-1',
+            variables: { edgeSpot: layoutVariable('edgeSpot') },
+          },
+        },
+        ego: { egoSpot: layoutVariable('egoSpot') },
+        stages: [
+          nameGenerator('names', 'person', {
+            panels: [
+              panel('emptied panel', [edgeRule]),
+              panel('kept panel', [edgeRule, layoutNodeRule('name')]),
+            ],
+          }),
+          sociogram('map', ['spot']),
+          {
+            id: testId('story'),
+            type: 'Narrative',
+            label: 'Story',
+            subject: { entity: 'node', type: 'person' },
+            background: { concentricCircles: 3 },
+            presets: [
+              {
+                id: testId('preset'),
+                label: 'All',
+                layoutVariable: 'spot',
+                filter: { join: 'AND', rules: [egoRule('egoSpot')] },
+              },
+            ],
+          },
+        ],
+      }),
+      9,
+    );
+
+    const [names] = migrated.stages;
+    const panels = names?.type === 'NameGenerator' ? names.panels : undefined;
+    expect(panels?.[0]).not.toHaveProperty('filter');
+    expect(withoutIds(panels?.[1]?.filter)).toEqual({
+      join: 'OR',
+      rules: [withoutIds(layoutNodeRule('name'))],
+    });
+    const narrative = migrated.stages.find(({ type }) => type === 'Narrative');
+    const presets =
+      narrative?.type === 'Narrative' ? narrative.presets : undefined;
+    expect(presets).toHaveLength(1);
+    expect(presets?.[0]).not.toHaveProperty('filter');
+  });
+
+  // The rule names the variable of its own node type, not the layout another
+  // node type declared under the same key.
+  it("a node rule naming its own type's variable follows it when another type's layout variable has the same key", () => {
+    for (const [operator, value] of [
+      ['EXISTS', undefined],
+      ['CONTAINS', 'x'],
+    ] as const) {
+      const shared = testVariableId('spot');
+      const person = testTypeId('person');
+      const place = testTypeId('place');
+      const migrated = migrateProtocol(
+        schema8({
+          node: {
+            [person]: nodeType('Person', { [shared]: layoutVariable('spot') }),
+            [place]: nodeType('Place', { [shared]: textVariable('nickname') }),
+          },
+          stages: [
+            nameGenerator('places', place, {
+              form: {
+                title: 'Add',
+                fields: [
+                  {
+                    id: testId('places name field'),
+                    variable: 'name',
+                    prompt: 'Name',
+                  },
+                  {
+                    id: testId('places nickname field'),
+                    variable: shared,
+                    prompt: 'Nickname',
+                  },
+                ],
+              },
+              skipLogic: {
+                action: 'SKIP',
+                filter: {
+                  join: 'AND',
+                  rules: [
+                    {
+                      id: testId('place rule'),
+                      type: 'node',
+                      options: {
+                        type: place,
+                        attribute: shared,
+                        operator,
+                        ...(value === undefined ? {} : { value }),
+                      },
+                    },
+                  ],
+                },
+              },
+            }),
+            sociogram('map', [shared], person),
+          ],
+        }),
+        9,
+      );
+
+      expect(Object.keys(migrated.codebook.layouts ?? {})).toEqual([shared]);
+      const nickname = Object.entries(
+        Object.values(migrated.codebook.node ?? {}).find(
+          ({ name }) => name === 'Place',
+        )?.variables ?? {},
+      ).find(([, variable]) => variable.name === 'nickname')?.[0];
+      expect(nickname).toBeDefined();
+      expect(nickname).not.toBe(shared);
+      const [stage] = migrated.stages;
+      const fields =
+        stage?.type === 'NameGenerator' ? stage.form?.fields : undefined;
+      expect(fields?.map(({ variable }) => variable)).toContain(nickname);
+      expect(stage?.skipLogic?.filter.rules[0]?.options).toMatchObject({
+        attribute: nickname,
+      });
+    }
+  });
+
+  it('a rule naming a layout variable stays valid when only a Narrative preset used it', () => {
+    const migrated = migrateReadable(
+      schema8({
+        node: { person: nodeType('Person', { spot: layoutVariable('spot') }) },
+        stages: [
+          nameGenerator('names'),
+          {
+            id: testId('story'),
+            type: 'Narrative',
+            label: 'Story',
+            subject: { entity: 'node', type: 'person' },
+            background: { concentricCircles: 3 },
+            presets: [
+              { id: testId('preset'), label: 'All', layoutVariable: 'spot' },
+            ],
+            skipLogic: {
+              action: 'SHOW',
+              filter: { join: 'AND', rules: [layoutNodeRule('spot')] },
+            },
+          },
+        ],
+      }),
+      9,
+    );
+
+    expect(migrated.codebook.layouts).toEqual({ spot: { name: 'spot' } });
+    const narrative = migrated.stages.find(({ type }) => type === 'Narrative');
+    expect(narrative?.skipLogic?.filter.rules).toEqual([
+      expect.objectContaining({
+        options: expect.objectContaining({ attribute: 'spot' }),
+      }),
+    ]);
+  });
+
+  // A schema 8 protocol with people who have a layout variable `spot` and a
+  // boolean `close`, an edge type `knows`, and a Sociogram with the prompts
+  // given, after a Name Generator.
+  const withSociogramPrompts = (
+    prompts: Record<string, unknown>[],
+    settings: Record<string, unknown> = {},
+    stages: unknown[] = [],
+  ) =>
+    schema8({
+      node: {
+        person: nodeType('Person', {
+          spot: layoutVariable('spot'),
+          close: { name: 'close', type: 'boolean' },
+        }),
+      },
+      edge: { knows: { name: 'Knows', color: 'edge-color-seq-1' } },
+      stages: [
+        nameGenerator('names'),
+        sociogram('map', [], 'person', {
+          prompts: prompts.map((prompt, index) => ({
+            id: testId(`map prompt ${index}`),
+            text: `Prompt ${index}`,
+            layout: { layoutVariable: 'spot' },
+            ...prompt,
+          })),
+          ...settings,
+        }),
+        ...stages,
+      ],
+    });
+
+  it('keeps create, turns allowHighlighting into a highlight entry and gives the rest neither', () => {
+    const migrated = migrateReadable(
+      withSociogramPrompts(
+        [
+          {},
+          { edges: { create: 'knows', display: ['knows'] } },
+          { highlight: { allowHighlighting: true, variable: 'close' } },
+          { edges: { display: ['knows'] } },
+          {
+            edges: { create: 'knows' },
+            highlight: { allowHighlighting: false, variable: 'close' },
+          },
+        ],
+        {
+          behaviours: {
+            automaticLayout: false,
+            allowRepositioning: true,
+            freeDraw: true,
+          },
+        },
+      ),
+      9,
+    );
+
+    const [map] = sociogramsOf(migrated);
+    expect(map?.behaviours).toEqual({ automaticLayout: false });
+    for (const prompt of map?.prompts ?? []) {
+      expect(prompt).not.toHaveProperty('task');
+    }
+    expect(map?.prompts[0]).not.toHaveProperty('highlight');
+    expect(map?.prompts[0]).not.toHaveProperty('edges');
+    expect(map?.prompts[1]).not.toHaveProperty('highlight');
+    expect(map?.prompts[1]).toMatchObject({
+      edges: { create: 'knows', display: ['knows'] },
+    });
+    expect(map?.prompts[2]?.highlight).toEqual([
+      { id: expect.stringMatching(UUID), type: 'person', variable: 'close' },
+    ]);
+    expect(map?.prompts[3]).toMatchObject({ edges: { display: ['knows'] } });
+    expect(map?.prompts[3]?.edges).not.toHaveProperty('create');
+    expect(map?.prompts[3]).not.toHaveProperty('highlight');
+    // A display-only highlight on a prompt that creates edges is dropped.
+    expect(map?.prompts[4]).toMatchObject({ edges: { create: 'knows' } });
+    expect(map?.prompts[4]).not.toHaveProperty('highlight');
+  });
+
+  it('drops a display-only highlight', () => {
+    const migrated = migrateReadable(
+      withSociogramPrompts([
+        { highlight: { allowHighlighting: false, variable: 'close' } },
+      ]),
+      9,
+    );
+
+    const [map] = sociogramsOf(migrated);
+    expect(map?.prompts).toHaveLength(1);
+    expect(map?.prompts[0]).not.toHaveProperty('highlight');
+    expect(map?.prompts[0]).not.toHaveProperty('edges');
+  });
+
+  it('adds no prompt', () => {
+    const migrated = migrateReadable(
+      withSociogramPrompts([{ edges: { create: 'knows' } }]),
+      9,
+    );
+
+    const [map] = sociogramsOf(migrated);
+    expect(map?.prompts).toEqual([
+      expect.objectContaining({ edges: { create: 'knows' } }),
+    ]);
+  });
+
+  it('keeps create and display and drops the highlight when a prompt also let participants highlight', () => {
+    const migrated = migrateReadable(
+      withSociogramPrompts([
+        {
+          edges: { create: 'knows', display: ['knows'] },
+          highlight: { allowHighlighting: true, variable: 'close' },
+        },
+      ]),
+      9,
+    );
+
+    const [map] = sociogramsOf(migrated);
+    expect(map?.prompts[0]?.edges).toEqual({
+      create: 'knows',
+      display: ['knows'],
+    });
+    expect(map?.prompts[0]).not.toHaveProperty('highlight');
+  });
+
+  it.each([
+    ['no edge types', {}],
+    ['an empty display list', { display: [] }],
+  ])(
+    'removes an edges setting with %s and no create',
+    (_description, edges) => {
+      const migrated = migrateReadable(withSociogramPrompts([{ edges }]), 9);
+
+      const [map] = sociogramsOf(migrated);
+      expect(map?.prompts).toHaveLength(1);
+      expect(map?.prompts[0]).not.toHaveProperty('edges');
+    },
+  );
+
+  it('keeps allowPositioning false on a prompt that highlights or connects nodes', () => {
+    const migrated = migrateReadable(
+      withSociogramPrompts([
+        {
+          layout: { layoutVariable: 'spot', allowPositioning: false },
+          highlight: { allowHighlighting: true, variable: 'close' },
+        },
+        {
+          layout: { layoutVariable: 'spot', allowPositioning: false },
+          edges: { create: 'knows', display: ['knows'] },
+        },
+      ]),
+      9,
+    );
+
+    const [map] = sociogramsOf(migrated);
+    expect(map?.prompts[0]).toMatchObject({
+      allowPositioning: false,
+      highlight: [{ type: 'person', variable: 'close' }],
+    });
+    expect(map?.prompts[1]).toMatchObject({
+      allowPositioning: false,
+      edges: { create: 'knows', display: ['knows'] },
+    });
+    for (const prompt of map?.prompts ?? []) {
+      expect(prompt).not.toHaveProperty('layout');
+    }
+  });
+
+  it('drops allowPositioning false from a prompt that only showed the network, and says so in the notes', () => {
+    const migrated = migrateReadable(
+      withSociogramPrompts([
+        { layout: { layoutVariable: 'spot', allowPositioning: false } },
+        {
+          layout: { layoutVariable: 'spot', allowPositioning: false },
+          edges: { display: ['knows'] },
+          highlight: { allowHighlighting: false, variable: 'close' },
+        },
+      ]),
+      9,
+    );
+
+    const [map] = sociogramsOf(migrated);
+    expect(map?.prompts).toHaveLength(2);
+    for (const prompt of map?.prompts ?? []) {
+      expect(prompt).not.toHaveProperty('allowPositioning');
+      expect(prompt).not.toHaveProperty('highlight');
+    }
+    expect(map?.prompts[1]).toMatchObject({ edges: { display: ['knows'] } });
+    expect(migrationV8toV9.notes).toContain(
+      'A prompt that did not let participants position nodes, highlight nodes or create edges only showed the network. It becomes a positioning task, so participants can now position nodes during it.',
+    );
+  });
+
+  it.each([
+    ['true', { layoutVariable: 'spot', allowPositioning: true }],
+    ['absent', { layoutVariable: 'spot' }],
+  ])(
+    'leaves no allowPositioning when the schema 8 setting is %s',
+    (_description, layout) => {
+      const migrated = migrateReadable(
+        withSociogramPrompts([
+          { layout },
+          {
+            layout,
+            highlight: { allowHighlighting: true, variable: 'close' },
+          },
+          { layout, edges: { create: 'knows' } },
+        ]),
+        9,
+      );
+
+      const [map] = sociogramsOf(migrated);
+      expect(map?.prompts).toHaveLength(3);
+      for (const prompt of map?.prompts ?? []) {
+        expect(prompt).not.toHaveProperty('allowPositioning');
+      }
+    },
+  );
+
+  it("Sociogram sort rules about an attribute gain the stage's node type", () => {
+    const migrated = migrateReadable(
+      withSociogramPrompts([
+        {
+          sortOrder: [
+            { property: 'close', direction: 'desc' },
+            { property: '*', direction: 'asc' },
+          ],
+        },
+        {},
+      ]),
+      9,
+    );
+
+    const [map] = sociogramsOf(migrated);
+    expect(map?.prompts[0]?.sortOrder).toEqual([
+      {
+        id: expect.stringMatching(UUID),
+        type: 'person',
+        property: 'close',
+        direction: 'desc',
+      },
+      {
+        id: expect.stringMatching(UUID),
+        property: '*',
+        direction: 'asc',
+      },
+    ]);
+    expect(map?.prompts[0]?.sortOrder?.[0]?.id).not.toBe(
+      map?.prompts[0]?.sortOrder?.[1]?.id,
+    );
+    expect(map?.prompts[1]).not.toHaveProperty('sortOrder');
+  });
+
+  it("One-to-Many prompts name the stage's node type as focal and listed, and their sort rules about an attribute gain it", () => {
+    const migrated = migrateReadable(
+      schema8({
+        node: {
+          person: nodeType('Person', {
+            close: { name: 'close', type: 'boolean' },
+          }),
+        },
+        edge: { knows: { name: 'Knows', color: 'edge-color-seq-1' } },
+        stages: [
+          nameGenerator('names'),
+          {
+            id: testId('one to many'),
+            type: 'OneToManyDyadCensus',
+            label: 'One to many',
+            subject: { entity: 'node', type: 'person' },
+            behaviours: { removeAfterConsideration: true },
+            prompts: [
+              {
+                id: testId('one to many prompt 0'),
+                text: 'Who knows whom?',
+                createEdge: 'knows',
+                bucketSortOrder: [{ property: 'close', direction: 'desc' }],
+                binSortOrder: [
+                  { property: '*', direction: 'asc' },
+                  { property: 'close', direction: 'asc' },
+                ],
+              },
+              {
+                id: testId('one to many prompt 1'),
+                text: 'Who else?',
+                createEdge: 'knows',
+              },
+            ],
+          },
+        ],
+      }),
+      9,
+    );
+
+    const census = migrated.stages.find(
+      (stage): stage is Extract<Stage, { type: 'OneToManyDyadCensus' }> =>
+        stage.type === 'OneToManyDyadCensus',
+    );
+    const [first, second] = census?.prompts ?? [];
+    const rule = (property: string, direction: string) => ({
+      id: expect.stringMatching(UUID),
+      type: 'person',
+      property,
+      direction,
+    });
+    expect(first?.bucketSortOrder).toEqual([rule('close', 'desc')]);
+    expect(first?.binSortOrder).toEqual([
+      { id: expect.stringMatching(UUID), property: '*', direction: 'asc' },
+      rule('close', 'asc'),
+    ]);
+    expect(first?.binSortOrder?.[0]?.id).not.toBe(first?.binSortOrder?.[1]?.id);
+    expect(second).not.toHaveProperty('bucketSortOrder');
+    expect(second).not.toHaveProperty('binSortOrder');
+    for (const prompt of census?.prompts ?? []) {
+      expect(prompt).not.toHaveProperty('focalRole');
+      expect(prompt.focalTypes).toEqual(['person']);
+      expect(prompt.listedTypes).toEqual(['person']);
+    }
+  });
+
+  it("copies a One-to-Many stage's removeAfterConsideration to each of its prompts only when it is true", () => {
+    const stageWith = (id: string, removeAfterConsideration: boolean) => ({
+      id: testId(id),
+      type: 'OneToManyDyadCensus',
+      label: id,
+      subject: { entity: 'node', type: 'person' },
+      behaviours: { removeAfterConsideration },
+      prompts: [
+        {
+          id: testId(`${id} prompt 0`),
+          text: 'Who knows whom?',
+          createEdge: 'knows',
+        },
+        {
+          id: testId(`${id} prompt 1`),
+          text: 'Who else?',
+          createEdge: 'knows',
+        },
+      ],
+    });
+    const migrated = migrateReadable(
+      schema8({
+        node: { person: nodeType('Person', {}) },
+        edge: { knows: { name: 'Knows', color: 'edge-color-seq-1' } },
+        stages: [
+          nameGenerator('names'),
+          stageWith('removes', true),
+          stageWith('keeps', false),
+        ],
+      }),
+      9,
+    );
+
+    const censuses = migrated.stages.filter(
+      (stage): stage is Extract<Stage, { type: 'OneToManyDyadCensus' }> =>
+        stage.type === 'OneToManyDyadCensus',
+    );
+    expect(
+      censuses.map((census) =>
+        census.prompts.map((prompt) => prompt.removeAfterConsideration),
+      ),
+    ).toEqual([
+      [true, true],
+      [undefined, undefined],
+    ]);
+    for (const prompt of censuses[1]?.prompts ?? []) {
+      expect(prompt).not.toHaveProperty('removeAfterConsideration');
+    }
+    for (const census of censuses) {
+      expect(census).not.toHaveProperty('behaviours');
+    }
+  });
+
+  it('a rule naming a layout variable stays valid when the migrated Sociogram only connects nodes', () => {
+    const migrated = migrateReadable(
+      withSociogramPrompts([{ edges: { create: 'knows' } }], {}, [
+        nameGenerator('later', 'person', {
+          skipLogic: {
+            action: 'SHOW',
+            filter: { join: 'AND', rules: [layoutNodeRule('spot')] },
+          },
+        }),
+      ]),
+      9,
+    );
+
+    expect(migrated.codebook.layouts).toEqual({ spot: { name: 'spot' } });
+    const later = migrated.stages[2];
+    expect(later?.skipLogic?.filter.rules).toEqual([
+      expect.objectContaining({
+        options: expect.objectContaining({ attribute: 'spot' }),
+      }),
+    ]);
+  });
+
+  it('drops ego and edge layout variables and rules naming them', () => {
+    const migrated = migrateReadable(
+      schema8({
+        // Another entity's variables share the keys of the removed ones,
+        // and rules naming those are kept.
+        node: {
+          person: nodeType('Person', {
+            spot: layoutVariable('spot'),
+            egoSpot: textVariable('egoSpot'),
+          }),
+        },
+        edge: {
+          knows: {
+            name: 'Knows',
+            color: 'edge-color-seq-1',
+            variables: { edgeSpot: layoutVariable('edgeSpot') },
+          },
+          likes: {
+            name: 'Likes',
+            color: 'edge-color-seq-2',
+            variables: { edgeSpot: textVariable('edgeSpot') },
+          },
+        },
+        ego: {
+          egoName: textVariable('egoName'),
+          egoSpot: layoutVariable('egoSpot'),
+        },
+        stages: [
+          nameGenerator('names', 'person', {
+            skipLogic: {
+              action: 'SKIP',
+              filter: { join: 'AND', rules: [egoRule('egoSpot')] },
+            },
+          }),
+          sociogram('map', ['spot'], 'person', {
+            filter: {
+              join: 'OR',
+              rules: [
+                {
+                  id: testId('edge rule'),
+                  type: 'edge',
+                  options: {
+                    type: 'knows',
+                    attribute: 'edgeSpot',
+                    operator: 'EXISTS',
+                  },
+                },
+                layoutNodeRule('name'),
+                layoutNodeRule('egoSpot'),
+                {
+                  id: testId('likes rule'),
+                  type: 'edge',
+                  options: {
+                    type: 'likes',
+                    attribute: 'edgeSpot',
+                    operator: 'EXISTS',
+                  },
+                },
+              ],
+            },
+          }),
+        ],
+      }),
+      9,
+    );
+
+    expect(Object.keys(migrated.codebook.ego?.variables ?? {})).toEqual([
+      'egoName',
+    ]);
+    expect(
+      Object.values(migrated.codebook.edge ?? {}).map(({ variables }) =>
+        Object.keys(variables ?? {}),
+      ),
+    ).toEqual([[], ['edgeSpot']]);
+    expect(migrated.stages[0]).not.toHaveProperty('skipLogic');
+    const [map] = sociogramsOf(migrated);
+    expect(withoutIds(map?.filter)).toEqual({
+      join: 'OR',
+      rules: [
+        withoutIds(layoutNodeRule('name')),
+        withoutIds(layoutNodeRule('egoSpot')),
+        {
+          type: 'edge',
+          options: { type: 'likes', attribute: 'edgeSpot', operator: 'EXISTS' },
+        },
+      ],
+    });
+  });
+
+  // Schema 8 lets a Sociogram name no layout variable, or one that the
+  // codebook does not define. Schema 9 needs a layout that the codebook
+  // defines, which the migration cannot choose for the researcher.
+  const refusalOf = (document: unknown) => {
+    try {
+      migrateProtocol(document, 9);
+    } catch (error) {
+      return error;
+    }
+    return undefined;
+  };
+
+  it('refuses a Sociogram whose prompts name no layout variable, naming the stage', () => {
+    const refusal = refusalOf(
+      schema8({
+        node: { person: nodeType('Person', {}) },
+        stages: [
+          nameGenerator('names'),
+          sociogram('map', [undefined, undefined]),
+        ],
+      }),
+    );
+
+    expect(refusal).toBeInstanceOf(MigrationContentRefusedError);
+    expect(
+      refusal instanceof MigrationContentRefusedError ? refusal.problems : [],
+    ).toEqual([
+      {
+        path: ['stages', 1, 'layout'],
+        place: 'Stage “Map”',
+        message:
+          'None of the prompts on this stage chooses a layout variable, so the upgrade cannot know which layout the stage should use. Choose a layout variable for its prompts.',
+      },
+    ]);
+  });
+
+  it.each([
+    ['the codebook does not define', 'missing', {}],
+    [
+      'is not a layout attribute',
+      'nickname',
+      { nickname: textVariable('nickname') },
+    ],
+  ])(
+    'refuses a Sociogram whose layout variable %s, naming the stage',
+    (_description, layout, variables) => {
+      const refusal = refusalOf(
+        schema8({
+          node: { person: nodeType('Person', variables) },
+          stages: [nameGenerator('names'), sociogram('map', [layout])],
+        }),
+      );
+
+      expect(refusal).toBeInstanceOf(MigrationContentRefusedError);
+      expect(
+        refusal instanceof MigrationContentRefusedError ? refusal.problems : [],
+      ).toEqual([
+        {
+          path: ['stages', 1, 'layout'],
+          place: 'Stage “Map”',
+          message:
+            'The layout variable chosen by the prompts on this stage is not a layout attribute of any node type, so the upgrade cannot know which layout the stage should use. Choose a layout variable that the codebook defines.',
+        },
+      ]);
+    },
+  );
+});
+
+describe("Migrating a Network Composer's node type from schema 8 to 9", () => {
+  const composer = {
+    id: 'composer',
+    type: 'NetworkComposer',
+    label: localized('Compose'),
+    nodes: [
+      {
+        id: 'person-entry',
+        subject: { entity: 'node', type: 'person' },
+        label: localized('Person'),
+        quickAdd: 'name',
+        form: {
+          fields: [
+            {
+              id: 'field-age',
+              variable: 'age',
+              component: 'Number',
+              label: localized('Age?'),
+            },
+          ],
+        },
+      },
+    ],
+    layout: 'layoutPosition',
+    background: { concentricCircles: 4 },
+  };
+  const schema8Document = (personName?: string) => {
+    const base = createBaseProtocol();
+    if (personName !== undefined) base.codebook.node.person.name = personName;
+    return asSchema8Protocol({ ...base, stages: [composer] });
+  };
+  const migratedComposer = (document: unknown) => {
+    const stage = migrateReadable(document, 9).stages.find(
+      (candidate) => candidate.type === 'NetworkComposer',
+    );
+    if (stage?.type !== 'NetworkComposer') {
+      throw new Error('Expected a Network Composer');
+    }
+    return stage;
+  };
+
+  it('refuses a Network Composer that chooses no layout variable, naming the stage', () => {
+    const { layout: _layout, ...withoutLayout } = composer;
+    const document = asSchema8Protocol({
+      ...createBaseProtocol(),
+      stages: [withoutLayout],
+    });
+    let refusal: unknown;
+    try {
+      migrateProtocol(document, 9);
+    } catch (error) {
+      refusal = error;
+    }
+
+    expect(refusal).toBeInstanceOf(MigrationContentRefusedError);
+    expect(
+      refusal instanceof MigrationContentRefusedError ? refusal.problems : [],
+    ).toEqual([
+      {
+        path: ['stages', 0, 'layout'],
+        place: 'Stage “Compose”',
+        message:
+          'This stage does not choose a layout variable, so the upgrade cannot know which layout the stage should use. Choose a layout variable for the stage.',
+      },
+    ]);
+  });
+
+  it('builds one node entry labelled with the type name and removes the stage subject', () => {
+    const document = schema8Document();
+    const [stage] = document.stages;
+    expect(stage).toMatchObject({
+      subject: { entity: 'node', type: 'person' },
+      quickAdd: 'name',
+    });
+
+    const migrated = migratedComposer(document);
+    expect(migrated).not.toHaveProperty('subject');
+    expect(migrated).not.toHaveProperty('quickAdd');
+    expect(migrated).not.toHaveProperty('nodeForm');
+    expect(migrated.nodes).toEqual([
+      {
+        id: expect.any(String),
+        subject: { entity: 'node', type: 'person' },
+        label: { en: 'Person' },
+        quickAdd: 'name',
+        form: {
+          fields: [
+            expect.objectContaining({
+              variable: 'age',
+              label: { en: 'Age?' },
+            }),
+          ],
+        },
+      },
+    ]);
+    expect(isProtocolObjectId(migrated.nodes[0]?.id)).toBe(true);
+  });
+
+  it("leaves a Composer node entry's subject singular", () => {
+    const [entry] = migratedComposer(schema8Document()).nodes;
+    expect(entry?.subject).toEqual({ entity: 'node', type: 'person' });
+  });
+
+  it('escapes message syntax in a Composer node label taken from the type name', () => {
+    const [entry] = migratedComposer(
+      schema8Document("Person {they'd} #1"),
+    ).nodes;
+    expect(entry?.label).toEqual({
+      en: escapeMessageText("Person {they'd} #1"),
+    });
+  });
+});

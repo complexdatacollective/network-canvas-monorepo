@@ -470,8 +470,9 @@ export const QUICK_ADD_INTERFACE_TEXT = {
 } as const satisfies Readonly<Record<string, InterfaceTextEntry>>;
 
 /**
- * Every Network Composer stage's own words. The Groups tool's name and the
- * edge tool's tooltip are shown only by a stage with groups and edge types,
+ * Every Network Composer stage's own words. The Groups tool's name is shown
+ * only by a stage with groups, and the edge tool's tooltip and the words of
+ * the inspector about an edge's direction only by a stage with edge types,
  * the notice about an overtaken edit only by one whose inspector has a form,
  * and the name of a connection of another type only while the codebook has an
  * edge type the stage does not draw (see `INTERFACE_TEXT_GROUPS`).
@@ -489,10 +490,6 @@ export const NETWORK_COMPOSER_INTERFACE_TEXT = {
     ids: ['interview.interfaces.composerGroups'],
     wording: 'interview.interfaces.composerGroups',
   },
-  addNodeTooltip: {
-    ids: ['interview.interfaces.composerAddNode'],
-    wording: 'interview.interfaces.composerAddNode',
-  },
   automaticLayoutTooltip: {
     ids: ['interview.interfaces.composerAutomaticLayout'],
     wording: 'interview.interfaces.composerAutomaticLayout',
@@ -500,6 +497,30 @@ export const NETWORK_COMPOSER_INTERFACE_TEXT = {
   drawEdgeTooltip: {
     ids: ['interview.interfaces.composerDrawEdge'],
     wording: 'interview.interfaces.composerDrawEdge',
+  },
+  reverseDirection: {
+    ids: ['interview.interfaces.composerReverseDirection'],
+    wording: 'interview.interfaces.composerReverseDirection',
+  },
+  edgeDirection: {
+    ids: ['interview.interfaces.composerEdgeDirection'],
+    arguments: {
+      source: { kind: 'text', required: EVERY_VERSION },
+      target: { kind: 'text', required: EVERY_VERSION },
+    },
+    wording: 'interview.interfaces.composerEdgeDirection',
+  },
+  deleteBothTitle: {
+    ids: ['interview.interfaces.composerDeleteBothTitle'],
+    wording: 'interview.interfaces.composerDeleteBothTitle',
+  },
+  deleteBothDescription: {
+    ids: ['interview.interfaces.composerDeleteBothDescription'],
+    arguments: {
+      first: { kind: 'text', required: EVERY_VERSION },
+      second: { kind: 'text', required: EVERY_VERSION },
+    },
+    wording: 'interview.interfaces.composerDeleteBothDescription',
   },
   connection: {
     ids: ['interview.runtime.connection'],

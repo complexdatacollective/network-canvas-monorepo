@@ -555,11 +555,9 @@ describe('dynamic values in stage text', () => {
           [tieStrength],
         ),
       ).toEqual([tieStrength]);
-      expect(fieldOf('composer', ['nodeForm', 'fields', 0, 'label'])).toEqual([
-        YOU,
-        THEM,
-        'now',
-      ]);
+      expect(
+        fieldOf('composer', ['nodes', 0, 'form', 'fields', 0, 'label']),
+      ).toEqual([YOU, THEM, 'now']);
       expect(
         fieldOf('composer', ['edges', 0, 'form', 'fields', 0, 'label']),
       ).toEqual([YOU, 'now']);
@@ -670,7 +668,7 @@ describe('dynamic values in stage text', () => {
           argumentsAt(
             unedited('composer'),
             'composer',
-            ['nodeForm', 'fields', 0, 'label'],
+            ['nodes', 0, 'form', 'fields', 0, 'label'],
             'formField',
             LABELS,
           ),
@@ -1182,3 +1180,42 @@ const schemaDynamicValueSites = (): string[] => {
   visit(ProtocolSchemaV9, [], undefined, new Set());
   return [...found].toSorted();
 };
+
+describe("a Network Composer node entry's form", () => {
+  // The composer given a second node entry, for relatives, whose form asks a
+  // question showing `name` when it is not missing.
+  const withRelativeEntry = (name: string) =>
+    editing('composer', (stage) => {
+      const nodes: unknown[] = Array.isArray(stage.nodes) ? stage.nodes : [];
+      // Groups are drawn only on a stage with one node entry.
+      delete stage.convexHullVariable;
+      stage.nodes = [
+        ...nodes,
+        {
+          id: 'relativeEntry',
+          subject: { entity: 'node', type: 'relative' },
+          label: { en: 'Relative' },
+          quickAdd: 'displayName',
+          form: {
+            fields: [
+              {
+                id: 'relativeField',
+                variable: 'birthYear',
+                component: 'Number',
+                label: { en: guarded(name) },
+              },
+            ],
+          },
+        },
+      ];
+    });
+
+  it("offers its own type's attributes on a stage with two entries", () => {
+    expect(
+      issuesOf(withRelativeEntry(attribute('node', 'displayName'))),
+    ).toEqual([]);
+    expect(
+      issuesOf(withRelativeEntry(NICKNAME)).map(({ path }) => path),
+    ).toEqual([expect.stringMatching(/\.nodes\.1\.form\.fields\.0\.label\./)]);
+  });
+});

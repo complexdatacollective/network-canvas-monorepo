@@ -169,7 +169,6 @@ const encryptedText = (name: string): Variable => ({
 
 const variables: Record<string, Variable> = {
   [QUICK_ADD_VAR]: encryptedText('name'),
-  [LAYOUT_VAR]: { name: 'position', type: 'layout' },
   [NOTES_VAR]: encryptedText('notes'),
   [PLACE_VAR]: {
     name: 'place',
@@ -193,25 +192,31 @@ const stage: StageProps<'NetworkComposer'>['stage'] = {
   id: testId('nc1'),
   type: 'NetworkComposer',
   label: { en: 'Network Composer' },
-  subject: { entity: 'node', type: NODE_TYPE },
-  layoutVariable: asEntityAttributeReference(LAYOUT_VAR),
-  quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
-  nodeForm: {
-    fields: [
-      {
-        id: testId('field-1'),
-        variable: asEntityAttributeReference(NOTES_VAR),
-        component: 'Text',
-        label: { en: 'Notes' },
+  layout: LAYOUT_VAR,
+  nodes: [
+    {
+      id: testId('node-entry'),
+      subject: { entity: 'node' as const, type: NODE_TYPE },
+      label: { en: 'Person' },
+      quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+      form: {
+        fields: [
+          {
+            id: testId('field-1'),
+            variable: asEntityAttributeReference(NOTES_VAR),
+            component: 'Text',
+            label: { en: 'Notes' },
+          },
+          {
+            id: testId('field-2'),
+            variable: asEntityAttributeReference(PLACE_VAR),
+            component: 'Text',
+            label: { en: 'Place' },
+          },
+        ],
       },
-      {
-        id: testId('field-2'),
-        variable: asEntityAttributeReference(PLACE_VAR),
-        component: 'Text',
-        label: { en: 'Place' },
-      },
-    ],
-  },
+    },
+  ],
   background: { concentricCircles: 4, skewedTowardCenter: true },
 };
 
@@ -353,7 +358,7 @@ async function readStored(node: NcNode | undefined, variable: string) {
 }
 
 async function addFromPalette(name: string) {
-  fireEvent.click(screen.getByRole('button', { name: /add node/i }));
+  fireEvent.click(screen.getByRole('button', { name: 'Person' }));
   const input = await screen.findByRole('textbox', { name: /name/i });
   act(() => {
     fireEvent.change(input, { target: { value: name } });
@@ -370,7 +375,7 @@ describe('NetworkComposer with encrypted variables', () => {
 
     expect(store.getState().ui.showPassphrasePrompter).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: /add node/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Person' }));
     expect(await screen.findByText(passphraseNotice)).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: /name/i })).toBeNull();
     expect(store.getState().session.network.nodes).toHaveLength(0);
@@ -381,7 +386,7 @@ describe('NetworkComposer with encrypted variables', () => {
     renderComposer(store);
 
     expect(store.getState().ui.showPassphrasePrompter).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: /add node/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Person' }));
     expect(await screen.findByText(passphraseNotice)).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: /name/i })).toBeNull();
 
@@ -589,7 +594,7 @@ describe('NetworkComposer validating an encrypted name', () => {
     renderComposer(store);
 
     await waitFor(() => expect(decryption.ready).toBe(true));
-    fireEvent.click(screen.getByRole('button', { name: /add node/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Person' }));
     const input = await screen.findByRole('textbox', { name: /name/i });
     await act(async () => {
       fireEvent.change(input, { target: { value: 'Alice' } });
@@ -633,7 +638,7 @@ describe('NetworkComposer validating an encrypted name', () => {
     });
     renderComposer(store, groupedStage);
 
-    fireEvent.click(screen.getByRole('button', { name: /add node/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Person' }));
     const input = await screen.findByRole('textbox', { name: /name/i });
     await act(async () => {
       fireEvent.change(input, { target: { value: name } });
@@ -651,7 +656,7 @@ describe('NetworkComposer validating an encrypted name', () => {
       fireEvent.click(screen.getByRole('button', { name: /^select$/i }));
       fireEvent.click(screen.getByRole('button', { name: /groups/i }));
       fireEvent.click(await screen.findByRole('button', { name: /team red/i }));
-      expect(screen.getByRole('button', { name: /add node/i })).toHaveAttribute(
+      expect(screen.getByRole('button', { name: 'Person' })).toHaveAttribute(
         'aria-pressed',
         'true',
       );
@@ -705,7 +710,7 @@ describe('NetworkComposer validating an encrypted name', () => {
       });
       renderComposer(store);
 
-      fireEvent.click(screen.getByRole('button', { name: /add node/i }));
+      fireEvent.click(screen.getByRole('button', { name: 'Person' }));
       const input = await screen.findByRole('textbox', { name: /name/i });
       await act(async () => {
         fireEvent.change(input, { target: { value: 'Alice' } });
@@ -1006,16 +1011,24 @@ describe('NetworkComposer side panel checking an answer against a protected one'
   };
   const comparingStage: StageProps<'NetworkComposer'>['stage'] = {
     ...stage,
-    nodeForm: {
-      fields: [
-        {
-          id: testId('field-1'),
-          variable: asEntityAttributeReference(PLACE_VAR),
-          component: 'Text',
-          label: { en: 'Place' },
+    nodes: [
+      {
+        id: testId('node-entry'),
+        subject: { entity: 'node', type: NODE_TYPE },
+        label: { en: 'Person' },
+        quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+        form: {
+          fields: [
+            {
+              id: testId('field-1'),
+              variable: asEntityAttributeReference(PLACE_VAR),
+              component: 'Text',
+              label: { en: 'Place' },
+            },
+          ],
         },
-      ],
-    },
+      },
+    ],
   };
 
   async function makeNodeWithProtectedNotes(): Promise<NcNode> {

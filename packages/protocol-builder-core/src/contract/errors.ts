@@ -129,6 +129,18 @@ export const RefactorError = Schema.Union([
   ReferencesRemain,
 ]);
 
+/**
+ * A refactor that also writes the properties the caller gives it, which the
+ * host judges as it judges a submitted section.
+ */
+export const SetEdgeTypeDirectionError = Schema.Union([
+  ProtocolNotFound,
+  SectionNotFound,
+  SectionsLocked,
+  ReferencesRemain,
+  InvalidShape,
+]);
+
 export const WriteError = Schema.Union([
   ProtocolNotFound,
   SectionNotFound,

@@ -501,6 +501,18 @@ const messages = defineMessages({
     description:
       'Name of the placeholder, inserted into a message about two people, that shows the second person’s name.',
   },
+  placeholderSource: {
+    id: 'protocolBuilder.localizedMessage.placeholderSource',
+    defaultMessage: 'Source node’s name',
+    description:
+      'Name of the placeholder, inserted into a message about a directed edge, that shows the label of the node that the edge starts at (its source).',
+  },
+  placeholderTarget: {
+    id: 'protocolBuilder.localizedMessage.placeholderTarget',
+    defaultMessage: 'Target node’s name',
+    description:
+      'Name of the placeholder, inserted into a message about a directed edge, that shows the label of the node that the edge points to (its target).',
+  },
   placeholderNames: {
     id: 'protocolBuilder.localizedMessage.placeholderNames',
     defaultMessage: 'Names of the people',
@@ -832,6 +844,8 @@ export function messageArgumentLabels(intl: IntlShape): MessageArgumentLabels {
       max: text(messages.placeholderMax),
       first: text(messages.placeholderFirst),
       second: text(messages.placeholderSecond),
+      source: text(messages.placeholderSource),
+      target: text(messages.placeholderTarget),
       names: text(messages.placeholderNames),
       parent: text(messages.placeholderParent),
       child: text(messages.placeholderChild),

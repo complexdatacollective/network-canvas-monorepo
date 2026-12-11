@@ -7,12 +7,17 @@ import {
   edgeSourceProperty,
   edgeTargetProperty,
   entityAttributesProperty,
+  entityPrimaryKeyProperty,
   type NcNetwork,
 } from '@codaco/shared-consts';
 
 import { expect } from '../fixtures/matrix-test.js';
 import { expectResponsiveCanvasBackgroundImage } from '../helpers/canvas-background-image.js';
-import type { InterfaceScenarios, ScenarioDefinition } from './types.js';
+import type {
+  InterfaceScenarios,
+  ScenarioContext,
+  ScenarioDefinition,
+} from './types.js';
 
 const BACKGROUND_IMAGE_FIXTURE = path.resolve(
   import.meta.dirname,
@@ -175,7 +180,7 @@ function buildManualBaseline(): ScenarioDefinition {
       'prompts',
       'prompts[].id',
       'prompts[].text',
-      'prompts[].layout.layoutVariable',
+      'layout',
       'behaviours.automaticLayout',
       'background.concentricCircles',
       'background.skewedTowardCenter',
@@ -187,15 +192,13 @@ function buildManualBaseline(): ScenarioDefinition {
       const synth = new SyntheticInterview();
       const personType = synth.addNodeType({ name: 'Person' });
       const nameVar = personType.addVariable({ type: 'text', name: 'name' });
-      const layoutVar = personType.addVariable({
-        type: 'layout',
-        name: 'sociogramLayout',
-      });
+      const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
       const stage = synth.addStage('Sociogram', {
+        layout: layoutVar.id,
         label: 'Friendship map',
         interviewScript: 'Ask about closeness.',
       });
-      // Placed: explicit layout attribute.
+      // Placed: an explicit position in the layout.
       synth.addManualNode(stage.id, personType.id, 'p0', {
         [nameVar.id]: 'Ash',
         [layoutVar.id]: { x: 0.3, y: 0.3 },
@@ -221,7 +224,6 @@ function buildManualBaseline(): ScenarioDefinition {
       });
       stage.addPrompt({
         text: 'Position each person.',
-        layout: { layoutVariable: layoutVar.id },
       });
       return synth;
     },
@@ -277,29 +279,29 @@ function buildBackgroundConcentricCirclesVariants(): ScenarioDefinition {
     seedNetwork: true,
     build: () => {
       const synth = new SyntheticInterview();
-      const personType = synth.addNodeType({ name: 'Person' });
-      const layoutVar = personType.addVariable({
-        type: 'layout',
-        name: 'sociogramLayout',
-      });
+      synth.addNodeType({ name: 'Person' });
+      const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
       // 3 stages sharing one personType/layoutVar. Background rendering
       // doesn't depend on nodes, but a canvas with no one on it is skipped,
       // so the first stage seeds one person that all three stages show.
       const stage0 = synth.addStage('Sociogram', {
+        layout: layoutVar.id,
         initialNodes: { count: 1 },
         background: { concentricCircles: 4, skewedTowardCenter: true },
       });
-      stage0.addPrompt({ layout: { layoutVariable: layoutVar.id } });
+      stage0.addPrompt();
       const stage1 = synth.addStage('Sociogram', {
+        layout: layoutVar.id,
         initialNodes: { count: 0 },
         background: { concentricCircles: 2, skewedTowardCenter: false },
       });
-      stage1.addPrompt({ layout: { layoutVariable: layoutVar.id } });
+      stage1.addPrompt();
       const stage2 = synth.addStage('Sociogram', {
+        layout: layoutVar.id,
         initialNodes: { count: 0 },
         background: { concentricCircles: 0 },
       });
-      stage2.addPrompt({ layout: { layoutVariable: layoutVar.id } });
+      stage2.addPrompt();
       return synth;
     },
     run: async ({ page, interview }) => {
@@ -348,18 +350,16 @@ function buildBackgroundImage(): ScenarioDefinition {
     seedNetwork: true,
     build: () => {
       const synth = new SyntheticInterview();
-      const personType = synth.addNodeType({ name: 'Person' });
-      const layoutVar = personType.addVariable({
-        type: 'layout',
-        name: 'sociogramLayout',
-      });
+      synth.addNodeType({ name: 'Person' });
+      const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
       const stage = synth.addStage('Sociogram', {
+        layout: layoutVar.id,
         initialNodes: { count: 3 },
         // The image variant excludes concentricCircles (schema XOR); the run()
         // asserts no radar circles render alongside the image.
         background: { image: bgAssetId },
       });
-      stage.addPrompt({ layout: { layoutVariable: layoutVar.id } });
+      stage.addPrompt();
       synth.addAsset({
         id: bgAssetId,
         name: 'Background',
@@ -410,26 +410,16 @@ function buildManualDragPlaceAndReposition(): ScenarioDefinition {
   let nameVarId = '';
   return {
     id: 'manual-drag-place-and-reposition',
-    covers: [
-      'prompts[].layout.layoutVariable',
-      'behaviours.allowRepositioning',
-      'behaviours.freeDraw',
-    ],
+    covers: ['layout'],
     seedNetwork: true,
     build: () => {
       const synth = new SyntheticInterview();
       const personType = synth.addNodeType({ name: 'Person' });
       const nameVar = personType.addVariable({ type: 'text', name: 'name' });
       nameVarId = nameVar.id;
-      const layoutVar = personType.addVariable({
-        type: 'layout',
-        name: 'sociogramLayout',
-      });
+      const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
       layoutVarId = layoutVar.id;
-      const stage = synth.addStage('Sociogram', {
-        // Both are dead config for Sociogram — asserted in run().
-        behaviours: { allowRepositioning: false, freeDraw: true },
-      });
+      const stage = synth.addStage('Sociogram', { layout: layoutVar.id });
       synth.addManualNode(stage.id, personType.id, 'p0', {
         [nameVar.id]: 'Ash',
         [layoutVar.id]: { x: 0.2, y: 0.2 },
@@ -438,15 +428,14 @@ function buildManualDragPlaceAndReposition(): ScenarioDefinition {
         [nameVar.id]: 'Bea',
         [layoutVar.id]: null,
       });
-      stage.addPrompt({ layout: { layoutVariable: layoutVar.id } });
+      stage.addPrompt();
       return synth;
     },
     run: async ({ page, protocol, interview }) => {
       const sociogram = page.getByTestId('sociogram');
 
-      // freeDraw is read only by Narrative — Sociogram.tsx never passes a
-      // `foreground` prop to Canvas, so the Narrative-only annotation layer
-      // (its distinctive `path[stroke="white"]`) can never mount here.
+      // A Sociogram never offers free-draw, so the Narrative-only annotation
+      // layer (its distinctive `path[stroke="white"]`) can never mount here.
       await expect(sociogram.locator('path[stroke="white"]')).toHaveCount(0);
 
       await dragNodeToCanvasPosition(page, 'Bea', { x: 0.7, y: 0.3 });
@@ -463,10 +452,7 @@ function buildManualDragPlaceAndReposition(): ScenarioDefinition {
       expect(bea!.x).toBeCloseTo(0.7, 1);
       expect(bea!.y).toBeCloseTo(0.3, 1);
 
-      // behaviours.allowRepositioning:false is dead for Sociogram — dragging an
-      // already-placed node still repositions it (Sociogram never passes
-      // `allowRepositioning` through to Canvas, so CanvasNode's own default of
-      // `true` always wins).
+      // Dragging an already-placed node repositions it.
       const canvas = page.locator('[data-zone-id="sociogram-canvas"]');
       const ashNode = sociogramNode(page, 'Ash');
       const bottomRow = page.getByRole('navigation', {
@@ -548,19 +534,16 @@ function buildUnplaceDragAndKeyboard(): ScenarioDefinition {
   let nameVarId = '';
   return {
     id: 'unplace-drag-and-keyboard',
-    covers: ['prompts[].layout.layoutVariable'],
+    covers: ['layout'],
     seedNetwork: true,
     build: () => {
       const synth = new SyntheticInterview();
       const personType = synth.addNodeType({ name: 'Person' });
       const nameVar = personType.addVariable({ type: 'text', name: 'name' });
       nameVarId = nameVar.id;
-      const layoutVar = personType.addVariable({
-        type: 'layout',
-        name: 'sociogramLayout',
-      });
+      const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
       layoutVarId = layoutVar.id;
-      const stage = synth.addStage('Sociogram');
+      const stage = synth.addStage('Sociogram', { layout: layoutVar.id });
       synth.addManualNode(stage.id, personType.id, 'p0', {
         [nameVar.id]: 'Ash',
         [layoutVar.id]: { x: 0.3, y: 0.3 },
@@ -573,7 +556,7 @@ function buildUnplaceDragAndKeyboard(): ScenarioDefinition {
         [nameVar.id]: 'Cy',
         [layoutVar.id]: { x: 0.45, y: 0.6 },
       });
-      stage.addPrompt({ layout: { layoutVariable: layoutVar.id } });
+      stage.addPrompt();
       return synth;
     },
     run: async ({ page, protocol, interview }) => {
@@ -616,19 +599,16 @@ function buildAutomaticLayoutSettle(): ScenarioDefinition {
     seedNetwork: true,
     build: () => {
       const synth = new SyntheticInterview();
-      const personType = synth.addNodeType({ name: 'Person' });
-      const layoutVar = personType.addVariable({
-        type: 'layout',
-        name: 'sociogramLayout',
-      });
+      synth.addNodeType({ name: 'Person' });
+      const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
       layoutVarId = layoutVar.id;
       const friendshipType = synth.addEdgeType({ name: 'Friendship' });
       const stage = synth.addStage('Sociogram', {
+        layout: layoutVar.id,
         initialNodes: { count: 6 },
         behaviours: { automaticLayout: true },
       });
       stage.addPrompt({
-        layout: { layoutVariable: layoutVar.id },
         edges: { create: friendshipType.id, display: [friendshipType.id] },
       });
       // Nodes are NOT given explicit layout attrs — the simulation is
@@ -685,12 +665,10 @@ function buildAutomaticLayoutPauseResume(): ScenarioDefinition {
       const synth = new SyntheticInterview();
       const personType = synth.addNodeType({ name: 'Person' });
       const nameVar = personType.addVariable({ type: 'text', name: 'name' });
-      const layoutVar = personType.addVariable({
-        type: 'layout',
-        name: 'sociogramLayout',
-      });
+      const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
       const friendshipType = synth.addEdgeType({ name: 'Friendship' });
       const stage = synth.addStage('Sociogram', {
+        layout: layoutVar.id,
         behaviours: { automaticLayout: true },
       });
       synth.setInterfaceText('buttons', 'pauseLayout', PAUSE_LAYOUT);
@@ -703,7 +681,6 @@ function buildAutomaticLayoutPauseResume(): ScenarioDefinition {
         });
       });
       stage.addPrompt({
-        layout: { layoutVariable: layoutVar.id },
         edges: { create: friendshipType.id, display: [friendshipType.id] },
       });
       synth.addEdges(
@@ -762,20 +739,18 @@ function buildAutomaticLayoutNodeDrag(): ScenarioDefinition {
   let nameVarId = '';
   return {
     id: 'automatic-layout-node-drag',
-    covers: ['behaviours.automaticLayout'],
+    covers: ['behaviours.automaticLayout', 'prompts[].allowPositioning'],
     seedNetwork: true,
     build: () => {
       const synth = new SyntheticInterview();
       const personType = synth.addNodeType({ name: 'Person' });
       const nameVar = personType.addVariable({ type: 'text', name: 'name' });
       nameVarId = nameVar.id;
-      const layoutVar = personType.addVariable({
-        type: 'layout',
-        name: 'sociogramLayout',
-      });
+      const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
       layoutVarId = layoutVar.id;
       const friendshipType = synth.addEdgeType({ name: 'Friendship' });
       const stage = synth.addStage('Sociogram', {
+        layout: layoutVar.id,
         behaviours: { automaticLayout: true },
       });
       ['Ash', 'Bea', 'Cy', 'Dee', 'Eve'].forEach((name, i) => {
@@ -785,7 +760,11 @@ function buildAutomaticLayoutNodeDrag(): ScenarioDefinition {
         });
       });
       stage.addPrompt({
-        layout: { layoutVariable: layoutVar.id },
+        text: 'Move people where you like.',
+        edges: { display: [friendshipType.id] },
+      });
+      stage.addPrompt({
+        text: 'Link people who know each other.',
         edges: { create: friendshipType.id, display: [friendshipType.id] },
       });
       synth.addEdges(
@@ -815,10 +794,34 @@ function buildAutomaticLayoutNodeDrag(): ScenarioDefinition {
         nodeAttribute(state, nameVarId, 'Ash', layoutVarId),
       );
       expect(after).not.toBeNull();
-      // The dragged position is persisted (handleNodeDragEnd) even though the
-      // simulation owns positions — Ash moved from its settled grid cell.
+      // The dragged position is persisted (handleNodeDragEnd) even though
+      // the simulation owns positions — Ash moved from its settled grid cell.
       expect(
         Math.abs(after!.x - before!.x) + Math.abs(after!.y - before!.y),
+      ).toBeGreaterThan(0.05);
+
+      // A connect task lets people be moved unless the prompt turns
+      // positioning off: a drag moves Ash again.
+      await interview.nextButton.click();
+      await expect(
+        page.getByText('Link people who know each other.'),
+      ).toBeVisible();
+      await stage.sociogram.waitForSimulationSettled();
+      state = await protocol.getNetworkState(interview.interviewId);
+      const beforeConnectDrag = asPoint(
+        nodeAttribute(state, nameVarId, 'Ash', layoutVarId),
+      );
+      expect(beforeConnectDrag).not.toBeNull();
+      await dragNodeToCanvasPosition(page, 'Ash', { x: 0.9, y: 0.1 });
+      await stage.sociogram.waitForSimulationSettled();
+      state = await protocol.getNetworkState(interview.interviewId);
+      const afterConnect = asPoint(
+        nodeAttribute(state, nameVarId, 'Ash', layoutVarId),
+      );
+      expect(afterConnect).not.toBeNull();
+      expect(
+        Math.abs(afterConnect!.x - beforeConnectDrag!.x) +
+          Math.abs(afterConnect!.y - beforeConnectDrag!.y),
       ).toBeGreaterThan(0.05);
     },
   };
@@ -837,16 +840,13 @@ function buildEdgesFullMatrix(): ScenarioDefinition {
       const synth = new SyntheticInterview();
       const personType = synth.addNodeType({ name: 'Person' });
       const nameVar = personType.addVariable({ type: 'text', name: 'name' });
-      const layoutVar = personType.addVariable({
-        type: 'layout',
-        name: 'sociogramLayout',
-      });
+      const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
       const friendshipType = synth.addEdgeType({ name: 'Friendship' });
       friendshipTypeId = friendshipType.id;
       const workType = synth.addEdgeType({ name: 'Work' });
       workTypeId = workType.id;
 
-      const stage = synth.addStage('Sociogram');
+      const stage = synth.addStage('Sociogram', { layout: layoutVar.id });
       const placements: [string, string, { x: number; y: number }][] = [
         ['ash', 'Ash', { x: 0.2, y: 0.3 }],
         ['bea', 'Bea', { x: 0.55, y: 0.3 }],
@@ -863,23 +863,20 @@ function buildEdgesFullMatrix(): ScenarioDefinition {
       // prompt0: create + display the same type.
       stage.addPrompt({
         text: 'Connect friends.',
-        layout: { layoutVariable: layoutVar.id },
         edges: {
           create: friendshipType.id,
           display: [friendshipType.id],
         },
       });
-      // prompt1: display both existing edge types, no create.
+      // prompt1: a layout task that displays both existing edge types.
       stage.addPrompt({
         text: 'Review all relationships.',
-        layout: { layoutVariable: layoutVar.id },
         edges: { display: [friendshipType.id, workType.id] },
       });
       // prompt2: create work edges with an explicitly EMPTY display — proves
-      // edges.create is not auto-added to edges.display at runtime.
+      // the created type is shown even when edges.display omits it.
       stage.addPrompt({
         text: 'Connect colleagues.',
-        layout: { layoutVariable: layoutVar.id },
         edges: { create: workType.id, display: [] },
       });
 
@@ -935,10 +932,10 @@ function buildEdgesFullMatrix(): ScenarioDefinition {
       );
       expect(new Set(strokes).size).toBe(2);
 
-      // prompt2 (gotcha): create is set but display is empty, so a new work
-      // edge lands in the network yet nothing new renders.
+      // prompt2: display is empty, but the created type is always shown, so
+      // the seeded work edge (Ash—Bea) renders and the friendship does not.
       await interview.nextButton.click();
-      await expect(lines).toHaveCount(0);
+      await expect(lines).toHaveCount(1);
 
       await stage.sociogram.clickNode('Cy');
       await expect(stage.sociogram.getNode('Cy')).toHaveAttribute(
@@ -955,8 +952,8 @@ function buildEdgesFullMatrix(): ScenarioDefinition {
           return state?.edges.filter((e) => e.type === workTypeId).length ?? 0;
         })
         .toBe(2);
-      // edges.create is NOT auto-added to edges.display — still nothing renders.
-      await expect(lines).toHaveCount(0);
+      // The new work edge (Cy—Dee) renders beside the seeded one.
+      await expect(lines).toHaveCount(2);
     },
   };
 }
@@ -968,26 +965,20 @@ function buildHighlightToggle(): ScenarioDefinition {
   let nameVarId = '';
   return {
     id: 'highlight-toggle',
-    covers: [
-      'prompts[].highlight.allowHighlighting',
-      'prompts[].highlight.variable',
-    ],
+    covers: ['prompts[].highlight[].type', 'prompts[].highlight[].variable'],
     seedNetwork: true,
     build: () => {
       const synth = new SyntheticInterview();
       const personType = synth.addNodeType({ name: 'Person' });
       const nameVar = personType.addVariable({ type: 'text', name: 'name' });
       nameVarId = nameVar.id;
-      const layoutVar = personType.addVariable({
-        type: 'layout',
-        name: 'sociogramLayout',
-      });
+      const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
       const closeFriendVar = personType.addVariable({
         type: 'boolean',
         name: 'closeFriend',
       });
       closeFriendVarId = closeFriendVar.id;
-      const stage = synth.addStage('Sociogram');
+      const stage = synth.addStage('Sociogram', { layout: layoutVar.id });
       synth.addManualNode(stage.id, personType.id, 'p0', {
         [nameVar.id]: 'Ash',
         [layoutVar.id]: { x: 0.35, y: 0.4 },
@@ -1000,9 +991,7 @@ function buildHighlightToggle(): ScenarioDefinition {
       });
       stage.addPrompt({
         text: 'Mark your close friends.',
-        layout: { layoutVariable: layoutVar.id },
-        // Builder default: allowHighlighting resolves to true.
-        highlight: { variable: closeFriendVar.id },
+        highlight: [{ type: personType.id, variable: closeFriendVar.id }],
       });
       return synth;
     },
@@ -1030,7 +1019,7 @@ function buildHighlightToggle(): ScenarioDefinition {
         false,
       );
 
-      // No edges.create on this prompt, so linking never engages.
+      // A highlight task creates no edges, so linking never engages.
       await expect(stage.sociogram.getNode('Ash')).not.toHaveAttribute(
         'data-node-linking',
       );
@@ -1041,95 +1030,305 @@ function buildHighlightToggle(): ScenarioDefinition {
   };
 }
 
-// --- highlight-display-only-with-edges-create ----------------------------
+// --- the three tasks ------------------------------------------------------
 
-function buildHighlightDisplayOnlyWithEdgesCreate(): ScenarioDefinition {
-  let closeFriendVarId = '';
-  let friendshipTypeId = '';
-  let nameVarId = '';
+/** The task that a prompt sets, which follows from the prompt's shape. */
+type Task = 'layout' | 'highlight' | 'connect';
+
+/**
+ * Ash and Bea placed, Cy still in the drawer; Ash is marked as a close friend.
+ * The stage has one prompt of the given task. `allowPositioning: false` turns
+ * positioning off on a highlight or connect prompt.
+ */
+function buildTaskStage(
+  task: Task,
+  ids: { nameVarId: string; layoutVarId: string; closeFriendVarId: string },
+  { allowPositioning = true }: { allowPositioning?: boolean } = {},
+): SyntheticInterview {
+  const synth = new SyntheticInterview();
+  const personType = synth.addNodeType({ name: 'Person' });
+  const nameVar = personType.addVariable({ type: 'text', name: 'name' });
+  ids.nameVarId = nameVar.id;
+  const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
+  ids.layoutVarId = layoutVar.id;
+  const closeFriendVar = personType.addVariable({
+    type: 'boolean',
+    name: 'closeFriend',
+  });
+  ids.closeFriendVarId = closeFriendVar.id;
+  const friendshipType = synth.addEdgeType({ name: 'Friendship' });
+
+  const stage = synth.addStage('Sociogram', { layout: layoutVar.id });
+  synth.addManualNode(stage.id, personType.id, 'ash', {
+    [nameVar.id]: 'Ash',
+    [layoutVar.id]: { x: 0.3, y: 0.3 },
+    [closeFriendVar.id]: true,
+  });
+  synth.addManualNode(stage.id, personType.id, 'bea', {
+    [nameVar.id]: 'Bea',
+    [layoutVar.id]: { x: 0.7, y: 0.3 },
+    [closeFriendVar.id]: false,
+  });
+  synth.addManualNode(stage.id, personType.id, 'cy', {
+    [nameVar.id]: 'Cy',
+    [layoutVar.id]: null,
+    [closeFriendVar.id]: false,
+  });
+  const positioning = allowPositioning ? {} : { allowPositioning: false };
+  if (task === 'layout') {
+    stage.addPrompt({ text: 'Place everyone.' });
+  }
+  if (task === 'highlight') {
+    stage.addPrompt({
+      text: 'Mark your close friends.',
+      highlight: [{ variable: closeFriendVar.id }],
+      ...positioning,
+    });
+  }
+  if (task === 'connect') {
+    stage.addPrompt({
+      text: 'Link people who know each other.',
+      edges: { create: friendshipType.id, display: [friendshipType.id] },
+      ...positioning,
+    });
+  }
+  return synth;
+}
+
+/**
+ * Drags Bea lower on the canvas and waits for the move to be stored. The
+ * target stays above the drawer: the drawer is a drop target whenever
+ * positioning is allowed, so a drop on it would unplace Bea.
+ */
+async function dragBeaDown(
+  page: Page,
+  protocol: ScenarioContext['protocol'],
+  interviewId: string,
+  ids: { nameVarId: string; layoutVarId: string },
+): Promise<void> {
+  await dragNodeToCanvasPosition(page, 'Bea', { x: 0.5, y: 0.6 });
+  await expect
+    .poll(async () => {
+      const state = await protocol.getNetworkState(interviewId);
+      const bea = asPoint(
+        nodeAttribute(state, ids.nameVarId, 'Bea', ids.layoutVarId),
+      );
+      return bea ? Math.abs(bea.y - 0.6) < 0.1 : false;
+    })
+    .toBe(true);
+}
+
+function buildTaskLayout(): ScenarioDefinition {
+  const ids = { nameVarId: '', layoutVarId: '', closeFriendVarId: '' };
   return {
-    id: 'highlight-display-only-with-edges-create',
-    covers: [
-      'prompts[].highlight.variable',
-      'prompts[].highlight.allowHighlighting',
-    ],
+    id: 'task-layout',
+    covers: ['layout'],
+    seedNetwork: true,
+    build: () => buildTaskStage('layout', ids),
+    run: async ({ page, protocol, interview, stage }) => {
+      // A highlight is drawn only during a highlight task.
+      expect(await stage.sociogram.isNodeHighlighted('Ash')).toBe(false);
+      await expect(stage.sociogram.getNode('Cy')).toBeEnabled();
+
+      await dragBeaDown(page, protocol, interview.interviewId, ids);
+
+      // Tapping toggles nothing in a layout task.
+      await stage.sociogram.clickNode('Bea');
+      await expect(stage.sociogram.getNode('Bea')).not.toHaveAttribute(
+        'data-node-linking',
+      );
+      const state = await protocol.getNetworkState(interview.interviewId);
+      expect(
+        nodeAttribute(state, ids.nameVarId, 'Bea', ids.closeFriendVarId),
+      ).toBe(false);
+    },
+  };
+}
+
+function buildTaskHighlight(): ScenarioDefinition {
+  const ids = { nameVarId: '', layoutVarId: '', closeFriendVarId: '' };
+  return {
+    id: 'task-highlight',
+    covers: ['prompts[].allowPositioning', 'prompts[].highlight[].variable'],
+    seedNetwork: true,
+    build: () => buildTaskStage('highlight', ids),
+    run: async ({ page, protocol, interview, stage }) => {
+      await expect
+        .poll(() => stage.sociogram.isNodeHighlighted('Ash'))
+        .toBe(true);
+      await expect(stage.sociogram.getNode('Cy')).toBeEnabled();
+
+      // A highlight task lets people be moved unless the prompt turns
+      // positioning off, and a drag is never also a tap.
+      await dragBeaDown(page, protocol, interview.interviewId, ids);
+      expect(await stage.sociogram.isNodeHighlighted('Bea')).toBe(false);
+
+      await stage.sociogram.clickNode('Bea');
+      await expect
+        .poll(() => stage.sociogram.isNodeHighlighted('Bea'))
+        .toBe(true);
+      const state = await protocol.getNetworkState(interview.interviewId);
+      expect(
+        nodeAttribute(state, ids.nameVarId, 'Bea', ids.closeFriendVarId),
+      ).toBe(true);
+    },
+  };
+}
+
+function buildTaskConnect(): ScenarioDefinition {
+  const ids = { nameVarId: '', layoutVarId: '', closeFriendVarId: '' };
+  return {
+    id: 'task-connect',
+    covers: ['prompts[].allowPositioning', 'prompts[].edges.create'],
+    seedNetwork: true,
+    build: () => buildTaskStage('connect', ids),
+    run: async ({ page, protocol, interview, stage }) => {
+      // A highlight is drawn only during a highlight task.
+      expect(await stage.sociogram.isNodeHighlighted('Ash')).toBe(false);
+      await expect(stage.sociogram.getNode('Cy')).toBeEnabled();
+
+      // A connect task lets people be moved unless the prompt turns
+      // positioning off, and a drag is never also a tap, so it chooses no
+      // source.
+      await dragBeaDown(page, protocol, interview.interviewId, ids);
+      await expect(stage.sociogram.getNode('Bea')).not.toHaveAttribute(
+        'data-node-linking',
+      );
+
+      await stage.sociogram.connectNodes('Ash', 'Bea');
+      expect(await stage.sociogram.getEdgeCount()).toBe(1);
+      const state = await protocol.getNetworkState(interview.interviewId);
+      expect(state?.edges).toHaveLength(1);
+      // Tapping writes no highlight in a connect task.
+      expect(
+        nodeAttribute(state, ids.nameVarId, 'Bea', ids.closeFriendVarId),
+      ).toBe(false);
+    },
+  };
+}
+
+function buildTaskConnectWithoutPositioning(): ScenarioDefinition {
+  const ids = { nameVarId: '', layoutVarId: '', closeFriendVarId: '' };
+  return {
+    id: 'task-connect-without-positioning',
+    covers: ['prompts[].allowPositioning', 'prompts[].edges.create'],
+    seedNetwork: true,
+    build: () => buildTaskStage('connect', ids, { allowPositioning: false }),
+    run: async ({ page, protocol, interview, stage }) => {
+      // Nobody in the drawer can be placed.
+      await expect(stage.sociogram.getNode('Cy')).toBeDisabled();
+
+      // A placed person can be neither dragged nor returned to the drawer.
+      const bea = stage.sociogram.getNode('Bea');
+      await dragNodeToCanvasPosition(page, 'Bea', { x: 0.5, y: 0.8 });
+      await bea.press('Delete');
+      // A drag that does not move a node may end as a tap; clear any pending
+      // source before connecting.
+      if ((await bea.getAttribute('data-node-linking')) === 'true') {
+        await stage.sociogram.clickNode('Bea');
+      }
+
+      // Tapping still connects. The connection is stored after the drag and
+      // the Delete, so the positions read below are their outcome.
+      await stage.sociogram.connectNodes('Ash', 'Bea');
+      await expect
+        .poll(async () => {
+          const state = await protocol.getNetworkState(interview.interviewId);
+          return state?.edges.length;
+        })
+        .toBe(1);
+      const state = await protocol.getNetworkState(interview.interviewId);
+      expect(
+        asPoint(nodeAttribute(state, ids.nameVarId, 'Bea', ids.layoutVarId)),
+      ).toEqual({ x: 0.7, y: 0.3 });
+      expect(
+        asPoint(nodeAttribute(state, ids.nameVarId, 'Cy', ids.layoutVarId)),
+      ).toBeNull();
+      await expect(
+        page.getByRole('button', { name: /^1 unplaced\b/ }),
+      ).toBeVisible();
+    },
+  };
+}
+
+// --- unplaced-nodes-enabled-in-every-task ---------------------------------
+
+function buildUnplacedNodesEnabledInEveryTask(): ScenarioDefinition {
+  let nameVarId = '';
+  let layoutVarId = '';
+  return {
+    id: 'unplaced-nodes-enabled-in-every-task',
+    covers: ['prompts[].allowPositioning'],
     seedNetwork: true,
     build: () => {
       const synth = new SyntheticInterview();
       const personType = synth.addNodeType({ name: 'Person' });
       const nameVar = personType.addVariable({ type: 'text', name: 'name' });
       nameVarId = nameVar.id;
-      const layoutVar = personType.addVariable({
-        type: 'layout',
-        name: 'sociogramLayout',
-      });
+      const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
+      layoutVarId = layoutVar.id;
       const closeFriendVar = personType.addVariable({
         type: 'boolean',
         name: 'closeFriend',
       });
-      closeFriendVarId = closeFriendVar.id;
       const friendshipType = synth.addEdgeType({ name: 'Friendship' });
-      friendshipTypeId = friendshipType.id;
-
-      const stage = synth.addStage('Sociogram');
+      const stage = synth.addStage('Sociogram', { layout: layoutVar.id });
       synth.addManualNode(stage.id, personType.id, 'ash', {
         [nameVar.id]: 'Ash',
-        [layoutVar.id]: { x: 0.3, y: 0.3 },
-        [closeFriendVar.id]: true,
-      });
-      synth.addManualNode(stage.id, personType.id, 'bea', {
-        [nameVar.id]: 'Bea',
-        [layoutVar.id]: { x: 0.7, y: 0.3 },
-        [closeFriendVar.id]: false,
+        [layoutVar.id]: { x: 0.4, y: 0.4 },
       });
       synth.addManualNode(stage.id, personType.id, 'cy', {
         [nameVar.id]: 'Cy',
-        [layoutVar.id]: { x: 0.5, y: 0.7 },
-        [closeFriendVar.id]: false,
+        [layoutVar.id]: { x: 0.6, y: 0.6 },
+      });
+      synth.addManualNode(stage.id, personType.id, 'bea', {
+        [nameVar.id]: 'Bea',
+        [layoutVar.id]: null,
+      });
+      stage.addPrompt({ text: 'Place everyone.' });
+      stage.addPrompt({
+        text: 'Mark your close friends.',
+        highlight: [{ variable: closeFriendVar.id }],
       });
       stage.addPrompt({
-        text: 'Draw a line between people who know each other.',
-        layout: { layoutVariable: layoutVar.id },
-        edges: { create: friendshipType.id, display: [friendshipType.id] },
+        text: 'Link people who know each other.',
+        edges: { create: friendshipType.id },
       });
-      // Schema-legal display-only highlight: the superRefine only forbids
-      // edges.create combined with allowHighlighting:true, not a bare
-      // display-only highlight.variable. The fluent builder hardcodes
-      // allowHighlighting:true whenever `highlight` is passed, so we set the
-      // display-only highlight directly on the built prompt entry instead
-      // (the builder change is out of this task's file ownership).
-      const lastPrompt =
-        stage.stageEntry.prompts[stage.stageEntry.prompts.length - 1];
-      if (lastPrompt && 'highlight' in lastPrompt) {
-        lastPrompt.highlight = {
-          allowHighlighting: false,
-          variable: closeFriendVar.id,
-        };
-      }
       return synth;
     },
-    run: async ({ protocol, interview, stage }) => {
-      // Read-only highlight renders from the seeded attribute before any
-      // interaction — allowHighlighting:false never blocks display.
-      await expect
-        .poll(() => stage.sociogram.isNodeHighlighted('Ash'))
-        .toBe(true);
-      expect(await stage.sociogram.isNodeHighlighted('Bea')).toBe(false);
+    run: async ({ page, protocol, interview, stage }) => {
+      const bea = stage.sociogram.getNode('Bea');
+      const ash = stage.sociogram.getNode('Ash');
 
-      // Tapping nodes on this prompt always creates/toggles an edge — the
-      // create handler branch runs before the highlight branch is reached.
-      await stage.sociogram.connectNodes('Ash', 'Bea');
+      await expect(bea).toBeEnabled();
 
-      expect(await stage.sociogram.getEdgeCount()).toBe(1);
+      await interview.nextButton.click();
+      await expect(
+        page.getByText('Mark your close friends.', { exact: true }),
+      ).toBeVisible();
+      await expect(bea).toBeEnabled();
+      await expect(ash).toBeEnabled();
+
+      await interview.nextButton.click();
+      await expect(
+        page.getByText('Link people who know each other.', { exact: true }),
+      ).toBeVisible();
+      await expect(bea).toBeEnabled();
+      await expect(ash).toBeEnabled();
+
+      // A person in the drawer can be placed in a connect task.
+      await dragNodeToCanvasPosition(page, 'Bea', { x: 0.7, y: 0.3 });
+      await expect(
+        page.getByText('0 unplaced', { exact: true }),
+      ).toBeAttached();
+      await expect(page.locator('[data-zone-id="node-drawer"]')).toHaveCount(0);
       const state = await protocol.getNetworkState(interview.interviewId);
-      expect(state?.edges.some((e) => e.type === friendshipTypeId)).toBe(true);
-
-      // Highlight attribute is untouched by the tap — display-only confirmed.
-      expect(nodeAttribute(state, nameVarId, 'Ash', closeFriendVarId)).toBe(
-        true,
+      const placed = asPoint(
+        nodeAttribute(state, nameVarId, 'Bea', layoutVarId),
       );
-      expect(await stage.sociogram.isNodeHighlighted('Ash')).toBe(true);
-      expect(await stage.sociogram.isNodeHighlighted('Bea')).toBe(false);
+      expect(placed).not.toBeNull();
+      expect(placed!.x).toBeCloseTo(0.7, 1);
+      expect(placed!.y).toBeCloseTo(0.3, 1);
     },
   };
 }
@@ -1145,15 +1344,12 @@ function buildMultiPromptNavigationAndCollapse(): ScenarioDefinition {
       const synth = new SyntheticInterview();
       const personType = synth.addNodeType({ name: 'Person' });
       const nameVar = personType.addVariable({ type: 'text', name: 'name' });
-      const layoutVar = personType.addVariable({
-        type: 'layout',
-        name: 'sociogramLayout',
-      });
+      const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
       const closeFriendVar = personType.addVariable({
         type: 'boolean',
         name: 'closeFriend',
       });
-      const stage = synth.addStage('Sociogram');
+      const stage = synth.addStage('Sociogram', { layout: layoutVar.id });
       const grid: { x: number; y: number }[] = [
         { x: 0.25, y: 0.3 },
         { x: 0.5, y: 0.3 },
@@ -1170,12 +1366,10 @@ function buildMultiPromptNavigationAndCollapse(): ScenarioDefinition {
       });
       stage.addPrompt({
         text: 'Position each person.',
-        layout: { layoutVariable: layoutVar.id },
       });
       stage.addPrompt({
         text: 'Now mark close friends.',
-        layout: { layoutVariable: layoutVar.id },
-        highlight: { variable: closeFriendVar.id },
+        highlight: [{ variable: closeFriendVar.id }],
       });
       return synth;
     },
@@ -1234,11 +1428,8 @@ function buildSortOrderDrawer(): ScenarioDefinition {
       const synth = new SyntheticInterview();
       const personType = synth.addNodeType({ name: 'Person' });
       const nameVar = personType.addVariable({ type: 'text', name: 'name' });
-      const layoutVar = personType.addVariable({
-        type: 'layout',
-        name: 'sociogramLayout',
-      });
-      const stage = synth.addStage('Sociogram');
+      const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
+      const stage = synth.addStage('Sociogram', { layout: layoutVar.id });
 
       const names = ['Dave', 'Alice', 'Carol', 'Bob'];
       names.forEach((name, i) => {
@@ -1251,12 +1442,10 @@ function buildSortOrderDrawer(): ScenarioDefinition {
 
       stage.addPrompt({
         text: 'Unplaced people, sorted by name descending.',
-        layout: { layoutVariable: layoutVar.id },
         sortOrder: [{ property: nameVar.id, direction: 'desc' }],
       });
       stage.addPrompt({
         text: 'Unplaced people, sorted by name ascending.',
-        layout: { layoutVariable: layoutVar.id },
         sortOrder: [{ property: nameVar.id, direction: 'asc' }],
       });
       return synth;
@@ -1302,64 +1491,424 @@ function buildSubjectFiltersToNodeType(): ScenarioDefinition {
         type: 'text',
         name: 'name',
       });
-      const personLayoutVar = personType.addVariable({
-        type: 'layout',
-        name: 'personLayout',
-      });
       const venueType = synth.addNodeType({ name: 'Venue' });
       const venueName = venueType.addVariable({ type: 'text', name: 'name' });
-      const venueLayoutVar = venueType.addVariable({
-        type: 'layout',
-        name: 'venueLayout',
-      });
+      const groupType = synth.addNodeType({ name: 'Group' });
+      const groupName = groupType.addVariable({ type: 'text', name: 'name' });
+      const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
 
+      // The stage shows people and venues, but not groups.
       const stage = synth.addStage('Sociogram', {
-        subject: { entity: 'node', type: personType.id },
-        initialNodes: { count: 0 },
+        layout: layoutVar.id,
+        subject: { entity: 'node', types: [personType.id, venueType.id] },
       });
-      const people: [string, string, { x: number; y: number }][] = [
-        ['person-0', 'Ash', { x: 0.3, y: 0.3 }],
-        ['person-1', 'Bea', { x: 0.6, y: 0.3 }],
-        ['person-2', 'Cy', { x: 0.45, y: 0.6 }],
+      const nodes: [string, string, string, { x: number; y: number }][] = [
+        [personType.id, personName.id, 'Ash', { x: 0.3, y: 0.3 }],
+        [personType.id, personName.id, 'Bea', { x: 0.6, y: 0.3 }],
+        [personType.id, personName.id, 'Cy', { x: 0.45, y: 0.6 }],
+        [venueType.id, venueName.id, 'Cafe', { x: 0.2, y: 0.8 }],
+        [venueType.id, venueName.id, 'Park', { x: 0.8, y: 0.8 }],
+        [groupType.id, groupName.id, 'Choir', { x: 0.5, y: 0.5 }],
       ];
-      for (const [uid, name, layout] of people) {
-        synth.addManualNode(stage.id, personType.id, uid, {
-          [personName.id]: name,
-          [personLayoutVar.id]: layout,
+      nodes.forEach(([typeId, nameId, name, layout], index) => {
+        synth.addManualNode(stage.id, typeId, `node-${index}`, {
+          [nameId]: name,
+          [layoutVar.id]: layout,
         });
-      }
-      const venues: [string, string, { x: number; y: number }][] = [
-        ['venue-0', 'Cafe', { x: 0.2, y: 0.8 }],
-        ['venue-1', 'Park', { x: 0.8, y: 0.8 }],
-      ];
-      for (const [uid, name, layout] of venues) {
-        synth.addManualNode(stage.id, venueType.id, uid, {
-          [venueName.id]: name,
-          [venueLayoutVar.id]: layout,
-        });
-      }
-      stage.addPrompt({ layout: { layoutVariable: personLayoutVar.id } });
+      });
+      // A group in the drawer's position is not counted either.
+      synth.addManualNode(stage.id, groupType.id, 'node-unplaced-group', {
+        [groupName.id]: 'Band',
+        [layoutVar.id]: null,
+      });
+      stage.addPrompt();
       return synth;
     },
     run: async ({ page, protocol, interview }) => {
-      const sociogram = page.getByTestId('sociogram');
-      // Only the 3 Person nodes render on the canvas.
-      await expect(
-        sociogram.locator(
-          '[data-zone-id="sociogram-canvas"] button[aria-label]',
-        ),
-      ).toHaveCount(3);
-      // All 3 Person nodes are placed and the 2 Venue nodes are off-type, so
-      // the drawer is only a count of "0 unplaced" for screen readers:
-      // filtering is by subject type, not node existence.
+      const canvasLabels = () =>
+        page
+          .locator('[data-zone-id="sociogram-canvas"] button[aria-label]')
+          .evaluateAll((buttons) =>
+            buttons.map((b) => b.getAttribute('aria-label') ?? '').toSorted(),
+          );
+      // Both types the stage shows are on the canvas; the group is not.
+      await expect
+        .poll(canvasLabels)
+        .toEqual(['Ash', 'Bea', 'Cafe', 'Cy', 'Park']);
+      // Every person and venue is placed, and the unplaced group is not
+      // the stage's, so the drawer is only a count of "0 unplaced" for
+      // screen readers.
       await expect(
         page.getByText('0 unplaced', { exact: true }),
       ).toBeAttached();
       await expect(page.locator('[data-zone-id="node-drawer"]')).toHaveCount(0);
 
-      // All 5 nodes are retained in the network — filtering is display-only.
+      // All 7 nodes are retained in the network; filtering is display-only.
       const state = await protocol.getNetworkState(interview.interviewId);
-      expect(state?.nodes).toHaveLength(5);
+      expect(state?.nodes).toHaveLength(7);
+    },
+  };
+}
+
+// --- two-type stages with a directed edge type ------------------------------
+
+/**
+ * A stage showing people (Ash, Bea) and venues (Cafe), placed, with a
+ * directed "Goes to" edge type that `endpointRules` may restrict, and a
+ * connect task for it.
+ */
+function buildTwoTypeConnectStage(
+  ids: { nameVarIds: string[] },
+  endpointRules?: (types: {
+    person: string;
+    venue: string;
+  }) => { sourceType: string; targetType: string }[],
+): SyntheticInterview {
+  const synth = new SyntheticInterview();
+  const personType = synth.addNodeType({ name: 'Person' });
+  const personName = personType.addVariable({ type: 'text', name: 'name' });
+  const venueType = synth.addNodeType({
+    name: 'Venue',
+    shape: { default: 'square' },
+  });
+  const venueName = venueType.addVariable({ type: 'text', name: 'name' });
+  ids.nameVarIds = [personName.id, venueName.id];
+  const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
+  const rules = endpointRules?.({ person: personType.id, venue: venueType.id });
+  const goesTo = synth.addEdgeType({
+    name: 'Goes to',
+    directed: true,
+    ...(rules ? { endpointRules: rules } : {}),
+  });
+  const stage = synth.addStage('Sociogram', {
+    layout: layoutVar.id,
+    subject: { entity: 'node', types: [personType.id, venueType.id] },
+  });
+  synth.addManualNode(stage.id, personType.id, 'ash', {
+    [personName.id]: 'Ash',
+    [layoutVar.id]: { x: 0.25, y: 0.3 },
+  });
+  synth.addManualNode(stage.id, personType.id, 'bea', {
+    [personName.id]: 'Bea',
+    [layoutVar.id]: { x: 0.75, y: 0.3 },
+  });
+  synth.addManualNode(stage.id, venueType.id, 'cafe', {
+    [venueName.id]: 'Cafe',
+    [layoutVar.id]: { x: 0.5, y: 0.75 },
+  });
+  stage.addPrompt({
+    text: 'Tap someone, then who or where they go to.',
+    edges: { create: goesTo.id, display: [goesTo.id] },
+  });
+  return synth;
+}
+
+/** The network's edges as "from>to", by node name. */
+function edgesByName(
+  network: NcNetwork | undefined,
+  nameVarIds: readonly string[],
+): string[] {
+  const nameOf = (id: string): string => {
+    const node = network?.nodes.find((n) => n[entityPrimaryKeyProperty] === id);
+    const attributes = node?.[entityAttributesProperty] ?? {};
+    for (const nameId of nameVarIds) {
+      const name = attributes[nameId];
+      if (typeof name === 'string') return name;
+    }
+    return id;
+  };
+  return (network?.edges ?? [])
+    .map(
+      (edge) =>
+        `${nameOf(edge[edgeSourceProperty])}>${nameOf(edge[edgeTargetProperty])}`,
+    )
+    .toSorted();
+}
+
+/** Tap `first`, wait for it to be the pending source, then tap `second`. */
+async function tapInOrder(
+  page: Page,
+  first: string,
+  second: string,
+): Promise<void> {
+  const source = sociogramNode(page, first);
+  await source.click();
+  await expect(source).toHaveAttribute('data-node-linking', 'true');
+  await sociogramNode(page, second).click();
+  await expect(source).not.toHaveAttribute('data-node-linking');
+}
+
+const visibleArrowheads = (page: Page) =>
+  page.locator('polygon[data-edge-arrowhead][visibility="visible"]');
+
+// --- several-node-types ----------------------------------------------------
+
+function buildSeveralNodeTypes(): ScenarioDefinition {
+  const ids = { personName: '', venueName: '', trusted: '', favourite: '' };
+  return {
+    id: 'several-node-types',
+    covers: [
+      'subject=several-types',
+      'prompts[].highlight[].type',
+      'prompts[].highlight[].variable',
+    ],
+    seedNetwork: true,
+    build: () => {
+      const synth = new SyntheticInterview();
+      const personType = synth.addNodeType({ name: 'Person' });
+      const personName = personType.addVariable({ type: 'text', name: 'name' });
+      const trusted = personType.addVariable({
+        type: 'boolean',
+        name: 'trusted',
+      });
+      const venueType = synth.addNodeType({
+        name: 'Venue',
+        shape: { default: 'square' },
+      });
+      const venueName = venueType.addVariable({ type: 'text', name: 'name' });
+      const favourite = venueType.addVariable({
+        type: 'boolean',
+        name: 'favourite',
+      });
+      Object.assign(ids, {
+        personName: personName.id,
+        venueName: venueName.id,
+        trusted: trusted.id,
+        favourite: favourite.id,
+      });
+      const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
+      const stage = synth.addStage('Sociogram', {
+        layout: layoutVar.id,
+        subject: { entity: 'node', types: [personType.id, venueType.id] },
+      });
+      synth.addManualNode(stage.id, personType.id, 'ash', {
+        [personName.id]: 'Ash',
+        [trusted.id]: false,
+        [layoutVar.id]: { x: 0.3, y: 0.4 },
+      });
+      synth.addManualNode(stage.id, venueType.id, 'cafe', {
+        [venueName.id]: 'Cafe',
+        [favourite.id]: false,
+        [layoutVar.id]: { x: 0.7, y: 0.4 },
+      });
+      // Each type has its own highlight variable.
+      stage.addPrompt({
+        text: 'Tap the people you trust and the places you like best.',
+        highlight: [
+          { type: personType.id, variable: trusted.id },
+          { type: venueType.id, variable: favourite.id },
+        ],
+      });
+      // Only people are highlighted here, so the venue is dimmed.
+      stage.addPrompt({
+        text: 'Tap the people you trust.',
+        highlight: [{ type: personType.id, variable: trusted.id }],
+      });
+      return synth;
+    },
+    run: async ({ page, protocol, interview }) => {
+      await sociogramNode(page, 'Ash').click();
+      await sociogramNode(page, 'Cafe').click();
+      await expect(sociogramNode(page, 'Ash')).toHaveAttribute(
+        'data-node-highlighted',
+        'true',
+      );
+      await expect(sociogramNode(page, 'Cafe')).toHaveAttribute(
+        'data-node-highlighted',
+        'true',
+      );
+      const state = await protocol.getNetworkState(interview.interviewId);
+      expect(nodeAttribute(state, ids.personName, 'Ash', ids.trusted)).toBe(
+        true,
+      );
+      expect(nodeAttribute(state, ids.venueName, 'Cafe', ids.favourite)).toBe(
+        true,
+      );
+      // Each node is written only through its own type's variable.
+      expect(
+        nodeAttribute(state, ids.personName, 'Ash', ids.favourite),
+      ).toBeUndefined();
+
+      await interview.nextButton.click();
+      await expect(
+        page.getByText('Tap the people you trust.', { exact: true }),
+      ).toBeVisible();
+      await expect(sociogramNode(page, 'Cafe')).toHaveAttribute(
+        'data-node-dimmed',
+        'true',
+      );
+      await expect(sociogramNode(page, 'Ash')).not.toHaveAttribute(
+        'data-node-dimmed',
+      );
+    },
+  };
+}
+
+// --- directed-connect-reverse ----------------------------------------------
+
+function buildDirectedConnectReverse(): ScenarioDefinition {
+  const ids: { nameVarIds: string[] } = { nameVarIds: [] };
+  return {
+    id: 'directed-connect-reverse',
+    covers: ['codebook.edge=directed-type', 'prompts[].edges.create'],
+    seedNetwork: true,
+    build: () => buildTwoTypeConnectStage(ids),
+    run: async ({ page, protocol, interview }) => {
+      const edges = async () =>
+        edgesByName(
+          await protocol.getNetworkState(interview.interviewId),
+          ids.nameVarIds,
+        );
+
+      await tapInOrder(page, 'Ash', 'Bea');
+      await expect.poll(edges).toEqual(['Ash>Bea']);
+      await expect(visibleArrowheads(page)).toHaveCount(1);
+
+      // The reverse order adds the opposite edge, drawn on the same line.
+      await tapInOrder(page, 'Bea', 'Ash');
+      await expect.poll(edges).toEqual(['Ash>Bea', 'Bea>Ash']);
+      await expect(page.locator('line[data-edge-id]')).toHaveCount(1);
+      await expect(visibleArrowheads(page)).toHaveCount(2);
+
+      // The same order again removes that edge only.
+      await tapInOrder(page, 'Ash', 'Bea');
+      await expect.poll(edges).toEqual(['Bea>Ash']);
+      await expect(visibleArrowheads(page)).toHaveCount(1);
+    },
+  };
+}
+
+// --- endpoint-rules-dim ----------------------------------------------------
+
+function buildEndpointRulesDim(): ScenarioDefinition {
+  const ids: { nameVarIds: string[] } = { nameVarIds: [] };
+  return {
+    id: 'endpoint-rules-dim',
+    covers: ['codebook.edge=endpoint-rules'],
+    seedNetwork: true,
+    // People go to venues, and nothing else.
+    build: () =>
+      buildTwoTypeConnectStage(ids, ({ person, venue }) => [
+        { sourceType: person, targetType: venue },
+      ]),
+    run: async ({ page, protocol, interview }) => {
+      const cafe = sociogramNode(page, 'Cafe');
+      // A venue cannot be a source, so it is dimmed before the first tap:
+      // tapping it chooses nothing, but it can still be moved.
+      await expect(cafe).toHaveAttribute('data-node-dimmed', 'true');
+      await expect(sociogramNode(page, 'Ash')).not.toHaveAttribute(
+        'data-node-dimmed',
+      );
+      await cafe.click();
+      await expect(cafe).not.toHaveAttribute('data-node-linking');
+      await dragNodeToCanvasPosition(page, 'Cafe', { x: 0.5, y: 0.6 });
+      await expect
+        .poll(async () => {
+          const box = await cafe.boundingBox();
+          const canvasBox = await page
+            .locator('[data-zone-id="sociogram-canvas"]')
+            .boundingBox();
+          if (!box || !canvasBox) return false;
+          const y = (box.y + box.height / 2 - canvasBox.y) / canvasBox.height;
+          return Math.abs(y - 0.6) < 0.1;
+        })
+        .toBe(true);
+
+      // After Ash is tapped, another person is not a valid target.
+      const ash = sociogramNode(page, 'Ash');
+      await ash.click();
+      await expect(ash).toHaveAttribute('data-node-linking', 'true');
+      await expect(sociogramNode(page, 'Bea')).toHaveAttribute(
+        'data-node-dimmed',
+        'true',
+      );
+      await expect(cafe).not.toHaveAttribute('data-node-dimmed');
+      await sociogramNode(page, 'Cafe').click();
+
+      await expect
+        .poll(async () =>
+          edgesByName(
+            await protocol.getNetworkState(interview.interviewId),
+            ids.nameVarIds,
+          ),
+        )
+        .toEqual(['Ash>Cafe']);
+    },
+  };
+}
+
+// --- sort-by-node-type -----------------------------------------------------
+
+function buildSortByNodeType(): ScenarioDefinition {
+  return {
+    id: 'sort-by-node-type',
+    covers: ['prompts[].sortOrder[].type', 'prompts[].sortOrder=@type'],
+    seedNetwork: true,
+    build: () => {
+      const synth = new SyntheticInterview();
+      const personType = synth.addNodeType({ name: 'Person' });
+      const personName = personType.addVariable({ type: 'text', name: 'name' });
+      const venueType = synth.addNodeType({ name: 'Venue' });
+      const venueName = venueType.addVariable({ type: 'text', name: 'name' });
+      const layoutVar = synth.addLayout({ name: 'sociogramLayout' });
+      const stage = synth.addStage('Sociogram', {
+        layout: layoutVar.id,
+        subject: { entity: 'node', types: [personType.id, venueType.id] },
+      });
+      const nodes: [string, string, string][] = [
+        [personType.id, personName.id, 'Dave'],
+        [personType.id, personName.id, 'Alice'],
+        [venueType.id, venueName.id, 'Cafe'],
+        [venueType.id, venueName.id, 'Park'],
+      ];
+      nodes.forEach(([typeId, nameId, name], index) => {
+        synth.addManualNode(stage.id, typeId, `node-${index}`, {
+          [nameId]: name,
+          [layoutVar.id]: null,
+        });
+      });
+
+      // Venues first, each type sorted by its own rule.
+      stage.addPrompt({
+        text: 'Venues first, then people.',
+        sortOrder: [
+          { property: '@type', order: [venueType.id, personType.id] },
+          { type: personType.id, property: personName.id, direction: 'asc' },
+          { type: venueType.id, property: venueName.id, direction: 'desc' },
+        ],
+      });
+      // People first, in the order they were added, as no rule sorts them;
+      // venues by name.
+      stage.addPrompt({
+        text: 'People first, then venues by name.',
+        sortOrder: [
+          { property: '@type', order: [personType.id, venueType.id] },
+          { type: venueType.id, property: venueName.id, direction: 'asc' },
+        ],
+      });
+      return synth;
+    },
+    run: async ({ page, interview }) => {
+      const drawerLabels = () =>
+        page
+          .locator(
+            '[data-zone-id="node-drawer"] button[aria-label]:not([aria-expanded])',
+          )
+          .evaluateAll((buttons) =>
+            buttons.map((b) => b.getAttribute('aria-label') ?? ''),
+          );
+
+      await expect
+        .poll(drawerLabels)
+        .toEqual(['Park', 'Cafe', 'Alice', 'Dave']);
+
+      await interview.nextButton.click();
+      await expect(
+        page.getByText('People first, then venues by name.'),
+      ).toBeVisible();
+      await expect
+        .poll(drawerLabels)
+        .toEqual(['Dave', 'Alice', 'Cafe', 'Park']);
     },
   };
 }
@@ -1377,9 +1926,17 @@ export const sociogramScenarios: InterfaceScenarios = {
     buildAutomaticLayoutNodeDrag(),
     buildEdgesFullMatrix(),
     buildHighlightToggle(),
-    buildHighlightDisplayOnlyWithEdgesCreate(),
+    buildTaskLayout(),
+    buildTaskHighlight(),
+    buildTaskConnect(),
+    buildTaskConnectWithoutPositioning(),
+    buildUnplacedNodesEnabledInEveryTask(),
     buildMultiPromptNavigationAndCollapse(),
     buildSortOrderDrawer(),
     buildSubjectFiltersToNodeType(),
+    buildSeveralNodeTypes(),
+    buildDirectedConnectReverse(),
+    buildEndpointRulesDim(),
+    buildSortByNodeType(),
   ],
 };

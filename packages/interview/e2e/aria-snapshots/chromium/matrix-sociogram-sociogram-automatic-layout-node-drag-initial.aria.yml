@@ -6,16 +6,14 @@
     - button "Cy"
     - button "Dee"
     - button "Eve"
-  - status:
-    - heading "Place people in the circles based on how close you are to them." [level=4]
   - button "Hide instructions" [expanded]
+  - status:
+    - heading "Move people where you like." [level=4]
   - button "Pause automatic layout"
-  - progressbar "Progress indicator": x
-  - button "Display options"
-  - navigation "Interview navigation":
-    - toolbar "Interview controls":
-      - group "Move through the interview":
-        - button "Previous Step" [disabled]
-        - button "Next Step"
+  - navigation:
+    - button "Text size"
+    - progressbar "Progress indicator": x
+    - button "Previous Step" [disabled]
+    - button "Next Step"
     - status
   - region "Interview notifications"

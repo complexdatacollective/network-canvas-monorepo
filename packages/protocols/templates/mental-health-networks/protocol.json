@@ -695,10 +695,6 @@
                 "value": 5
               }
             ]
-          },
-          "75f6452d-9382-5004-ab8c-170b0ee38c07": {
-            "name": "layout",
-            "type": "layout"
           }
         }
       }
@@ -707,6 +703,11 @@
       "22bd9e04-df49-53ab-86c3-f7a0f08273be": {
         "name": "Knows",
         "color": "edge-color-seq-1"
+      }
+    },
+    "layouts": {
+      "75f6452d-9382-5004-ab8c-170b0ee38c07": {
+        "name": "layout"
       }
     }
   },
@@ -863,7 +864,7 @@
       "interviewScript": "This generator elicits supportive ties. Encourage the participant to think broadly — these can be people they confide in, turn to for advice, or rely on for practical help. The same person may also be named later as a source of stress; that is expected.",
       "subject": {
         "entity": "node",
-        "type": "aac8cd80-ac51-5968-98a0-2dc480492dd5"
+        "types": ["aac8cd80-ac51-5968-98a0-2dc480492dd5"]
       },
       "form": {
         "title": {
@@ -942,7 +943,7 @@
       "interviewScript": "This generator elicits difficult or draining ties (negative and ambivalent relationships). Reassure the participant that almost everyone has people like this, and that naming someone here does not mean the relationship is all bad. If a person they already named as supportive is also a source of stress, they can add them again here — this captures ambivalent ties.",
       "subject": {
         "entity": "node",
-        "type": "aac8cd80-ac51-5968-98a0-2dc480492dd5"
+        "types": ["aac8cd80-ac51-5968-98a0-2dc480492dd5"]
       },
       "form": {
         "title": {
@@ -1008,7 +1009,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "aac8cd80-ac51-5968-98a0-2dc480492dd5"
+        "types": ["aac8cd80-ac51-5968-98a0-2dc480492dd5"]
       },
       "form": {
         "fields": [
@@ -1050,7 +1051,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "aac8cd80-ac51-5968-98a0-2dc480492dd5"
+        "types": ["aac8cd80-ac51-5968-98a0-2dc480492dd5"]
       },
       "prompts": [
         {
@@ -1079,7 +1080,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "aac8cd80-ac51-5968-98a0-2dc480492dd5"
+        "types": ["aac8cd80-ac51-5968-98a0-2dc480492dd5"]
       },
       "prompts": [
         {
@@ -1100,7 +1101,7 @@
       "interviewScript": "This is a reflective, manual-positioning stage (no automatic layout): invite the participant to arrange the people meaningfully — for example supportive people on one side, difficult or draining people on the other, and those they feel closest to nearer the centre of the rings — then draw lines between people who know one another. The arrangement they build becomes the network map they talk through on the final review screen, so the positions are meaningful here rather than incidental.",
       "subject": {
         "entity": "node",
-        "type": "aac8cd80-ac51-5968-98a0-2dc480492dd5"
+        "types": ["aac8cd80-ac51-5968-98a0-2dc480492dd5"]
       },
       "background": {
         "concentricCircles": 3,
@@ -1108,19 +1109,23 @@
       },
       "prompts": [
         {
+          "id": "27e6af81-8706-4318-a977-52da51ed0687",
+          "text": {
+            "en": "Here are the people you named. Take a moment to **arrange them in a way that feels right to you** — for example, placing the people who **support you** on one side and those who are **difficult or draining** on the other, and the people you feel **closest to** nearer the centre."
+          }
+        },
+        {
           "id": "6b2fb0bd-6bc7-5e8c-a4f1-a8f28d83a024",
           "text": {
-            "en": "Here are the people you named. Take a moment to **arrange them in a way that feels right to you** — for example, placing the people who **support you** on one side and those who are **difficult or draining** on the other, and the people you feel **closest to** nearer the centre. Then draw a line between any **two people who know one another**."
-          },
-          "layout": {
-            "layoutVariable": "75f6452d-9382-5004-ab8c-170b0ee38c07"
+            "en": "Draw a line between any **two people who know one another**."
           },
           "edges": {
             "create": "22bd9e04-df49-53ab-86c3-f7a0f08273be",
             "display": ["22bd9e04-df49-53ab-86c3-f7a0f08273be"]
           }
         }
-      ]
+      ],
+      "layout": "75f6452d-9382-5004-ab8c-170b0ee38c07"
     },
     {
       "id": "92905b20-ddf2-5e4e-804c-2a57e66f4005",
@@ -1133,7 +1138,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "aac8cd80-ac51-5968-98a0-2dc480492dd5"
+        "types": ["aac8cd80-ac51-5968-98a0-2dc480492dd5"]
       },
       "behaviours": {
         "automaticLayout": true,
@@ -1146,46 +1151,70 @@
           "label": {
             "en": "Supportive vs difficult ties"
           },
-          "layoutVariable": "75f6452d-9382-5004-ab8c-170b0ee38c07",
           "highlight": [
             {
               "id": "69476724-d32f-5cb7-81f9-ec634ac17d87",
-              "variable": "3cb51567-5a21-52e3-a349-15b4c7fcb6de",
               "label": {
                 "en": "Emotional support"
-              }
+              },
+              "attributes": [
+                {
+                  "id": "048b43cf-5f6b-4cec-9099-c212fdd93521",
+                  "type": "aac8cd80-ac51-5968-98a0-2dc480492dd5",
+                  "variable": "3cb51567-5a21-52e3-a349-15b4c7fcb6de"
+                }
+              ]
             },
             {
               "id": "fbc24f4a-a001-550d-96e7-e03a1ecabbe3",
-              "variable": "4e3903ad-45fb-5b63-b9f2-98cc4d38f0fe",
               "label": {
                 "en": "Source of stress"
-              }
+              },
+              "attributes": [
+                {
+                  "id": "043e5231-fe2d-4c87-80dd-79af1ab53be0",
+                  "type": "aac8cd80-ac51-5968-98a0-2dc480492dd5",
+                  "variable": "4e3903ad-45fb-5b63-b9f2-98cc4d38f0fe"
+                }
+              ]
             }
-          ]
+          ],
+          "layout": "75f6452d-9382-5004-ab8c-170b0ee38c07"
         },
         {
           "id": "9b8e5033-0fbe-5afc-889b-25405cb28f39",
           "label": {
             "en": "Who knows about your mental health"
           },
-          "layoutVariable": "75f6452d-9382-5004-ab8c-170b0ee38c07",
           "highlight": [
             {
               "id": "d5d5c3cc-625d-5d25-98dd-757f026c45b9",
-              "variable": "b8f20dff-669a-5fe9-ab2d-0e24200c26a4",
               "label": {
                 "en": "Knows about your mental health"
-              }
+              },
+              "attributes": [
+                {
+                  "id": "1e6668b1-cd72-4da1-be93-8e4c06a4a232",
+                  "type": "aac8cd80-ac51-5968-98a0-2dc480492dd5",
+                  "variable": "b8f20dff-669a-5fe9-ab2d-0e24200c26a4"
+                }
+              ]
             },
             {
               "id": "9066cdf4-d75c-500e-8eed-484307c912ba",
-              "variable": "7eac5892-6c1e-5991-a566-92cf8f1fbb17",
               "label": {
                 "en": "Formal or clinical help"
-              }
+              },
+              "attributes": [
+                {
+                  "id": "17050138-c35b-4ccf-9e33-3c2d589323be",
+                  "type": "aac8cd80-ac51-5968-98a0-2dc480492dd5",
+                  "variable": "7eac5892-6c1e-5991-a566-92cf8f1fbb17"
+                }
+              ]
             }
-          ]
+          ],
+          "layout": "75f6452d-9382-5004-ab8c-170b0ee38c07"
         }
       ],
       "background": {

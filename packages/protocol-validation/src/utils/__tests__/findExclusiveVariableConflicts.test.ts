@@ -41,7 +41,7 @@ const familyPedigree = (overrides: Stage = {}): Stage => ({
   label: localized('Family Pedigree'),
   type: 'FamilyPedigree',
   wording: familyPedigreeWordingIn(),
-  subject: { entity: 'node', type: 'family_member' },
+  subject: { entity: 'node', types: ['family_member'] },
   prompt: localized('Build your family'),
   nodeConfiguration,
   edgeConfiguration,
@@ -53,6 +53,7 @@ const protocolWith = (stages: Stage[]) => ({
   schemaVersion: 9 as const,
   localization: { defaultLocale: 'en', locales: ['en'] },
   codebook: {
+    layouts: { fmLayout: { name: 'fmLayout' } },
     node: {
       family_member: {
         name: 'Family member',
@@ -79,7 +80,6 @@ const protocolWith = (stages: Stage[]) => ({
             name: 'hasConditionX',
             type: 'boolean',
           },
-          fmLayout: { name: 'fmLayout', type: 'layout' },
         },
       },
     },
@@ -116,65 +116,36 @@ describe('findExclusiveVariableConflicts', () => {
     expect(result.success ? null : result.error.issues).toBeNull();
   });
 
-  // A Sociogram prompt that sets `highlight.variable` without
-  // `allowHighlighting` colours nodes by a value it never writes — the same
-  // kind of read as grouping a narrative map by edgeConfiguration. Rejecting it
-  // would forbid showing the participant their own node on a map of the family
-  // the pedigree built.
-  it('accepts a display-only sociogram highlight on an interface-owned variable', () => {
+  // A Sociogram prompt's highlight lets the participant turn the attribute on and
+  // off, so on the pedigree's own participant marker it is a second writer.
+  it('reports a sociogram prompt highlight on an interface-owned variable', () => {
     const protocol = protocolWith([
       familyPedigree(),
       {
         id: 'sg1',
         label: localized('Map your family'),
         type: 'Sociogram',
-        subject: { entity: 'node', type: 'family_member' },
+        subject: { entity: 'node', types: ['family_member'] },
+        layout: 'fmLayout',
         background: { concentricCircles: 4 },
         prompts: [
           {
             id: 'p1',
             text: localized('Place your family'),
-            layout: { layoutVariable: 'fmLayout' },
-            highlight: { allowHighlighting: false, variable: 'isEgo' },
-          },
-        ],
-      },
-    ]);
-    expect(findExclusiveVariableConflicts(protocol)).toEqual([]);
-    const result = ProtocolSchemaV9.safeParse(withFinishStage(protocol));
-    expect(result.success ? null : result.error.issues).toBeNull();
-  });
-
-  // The same field IS a writer once the participant can tap it: highlighting
-  // would let them turn the pedigree's own participant marker on and off.
-  it('still reports a tap-to-highlight sociogram prompt on an interface-owned variable', () => {
-    const protocol = protocolWith([
-      familyPedigree(),
-      {
-        id: 'sg1',
-        label: localized('Map your family'),
-        type: 'Sociogram',
-        subject: { entity: 'node', type: 'family_member' },
-        background: { concentricCircles: 4 },
-        prompts: [
-          {
-            id: 'p1',
-            text: localized('Place your family'),
-            layout: { layoutVariable: 'fmLayout' },
-            highlight: { allowHighlighting: true, variable: 'isEgo' },
+            highlight: [{ id: 'h1', type: 'family_member', variable: 'isEgo' }],
           },
         ],
       },
     ]);
     const conflicts = findExclusiveVariableConflicts(protocol);
     expect(conflicts.map((conflict) => conflict.path)).toEqual([
-      ['stages', 1, 'prompts', 0, 'highlight', 'variable'],
+      ['stages', 1, 'prompts', 0, 'highlight', 0, 'variable'],
     ]);
     expect(
       parseIssues(ProtocolSchemaV9.safeParse(withFinishStage(protocol))),
     ).toEqual([
       {
-        path: 'stages.1.prompts.0.highlight.variable',
+        path: 'stages.1.prompts.0.highlight.0.variable',
         code: 'custom',
         message:
           'Attribute "is_ego" is set by the Family Pedigree interface, which marks the participant, so nothing else in this protocol may set it.',
@@ -299,7 +270,7 @@ describe('findExclusiveVariableConflicts', () => {
         id: 'cb1',
         label: localized('Sort by gender'),
         type: 'CategoricalBin',
-        subject: { entity: 'node', type: 'family_member' },
+        subject: { entity: 'node', types: ['family_member'] },
         prompts: [
           {
             id: 'p1',
@@ -319,7 +290,7 @@ describe('findExclusiveVariableConflicts', () => {
         id: 'cb1',
         label: localized('Sort by sex assigned at birth'),
         type: 'CategoricalBin',
-        subject: { entity: 'node', type: 'family_member' },
+        subject: { entity: 'node', types: ['family_member'] },
         prompts: [
           {
             id: 'p1',
@@ -418,7 +389,7 @@ describe('findStageManagedOptionBindings', () => {
         id: 'ask',
         label: localized('Ask gender'),
         type: 'NameGenerator',
-        subject: { entity: 'node', type: 'family_member' },
+        subject: { entity: 'node', types: ['family_member'] },
         form: {
           fields: [
             {

@@ -71,3 +71,72 @@ host migrates stored protocols or interviews. Interviewer and Fresco keep
 schema 8 ones as they are and run them in a bundled schema 8 interview;
 upgrading a protocol happens only on import, or makes a new schema 9 copy with
 no interviews. Studio stores only the current schema version.
+
+## Reading edge types
+
+Whether an edge type is directed (`directed`) and which node types it may
+connect (`endpointRules`) are read only through the helpers in
+`src/utils/edgeTypeRules.ts`, which decide in one place what an absent setting
+means:
+
+- `isDirectedEdgeType(codebook, edgeType)`
+- `isDirectedEdgeTypeInRawCodebook(codebook, edgeType)`, for a codebook that
+  has not been validated yet
+- `getEndpointRules(codebook, edgeType)`
+- `edgeTypeAllowsEndpoints(codebook, edgeType, sourceNodeType, targetNodeType)`
+- `edgeTypeAllowsAnyPair(codebook, edgeType, nodeTypes)`
+- `edgeTypeAllowsFocalPair(codebook, edgeType, focalType, listedType, focalRole)`,
+  for whether an edge on a One-to-Many Dyad Census prompt may join a focal
+  node to a listed node
+- `getListedNodeTypes(codebook, edgeType, focalType, nodeTypes, focalRole)`,
+  for the node types that a One-to-Many Dyad Census prompt lists for a focal
+  node type
+- `getFocalNodeTypes(codebook, edgeType, nodeTypes, focalRole)`, for the node
+  types of `nodeTypes` that can be focal on a One-to-Many Dyad Census prompt
+  whose focal node is at the `focalRole` end, because the edge type connects
+  them to at least one type of `nodeTypes`
+- `oneToManyRepeatsPairs(codebook, edgeType, focalTypes, listedTypes)`, for
+  whether a One-to-Many Dyad Census prompt asks about the same edge on the
+  turns of both of its nodes, so that its `removeAfterConsideration` setting
+  changes something. This happens only on an undirected edge type
+- `getCensusPairQuestions(codebook, edgeType, firstType, secondType)`, for
+  the questions that a Dyad Census or Tie Strength Census asks about a pair of
+  nodes of the two types: none, one in either direction, or one for each
+  direction
+- `getCensusTypePairs(codebook, edgeType, nodeTypes)`, for those questions
+  about every pair of `nodeTypes` (the node types of a Dyad Census or Tie
+  Strength Census prompt), including each type paired with itself
+- `censusQuestionCount(questions)`, for the number of questions that a result
+  of `getCensusPairQuestions` stands for
+- `getEligibleOrderedPairs(codebook, edgeType, nodes)`
+- `validateNetworkAgainstEndpointRules(network, codebook)`
+- `collapseUndirectedEndpointRules(rules)`
+
+Import them from the `@codaco/protocol-validation/edge-type-rules` subpath.
+Whether two edges are the same edge (ordered for
+a directed type, unordered for an undirected one) is decided by
+`@codaco/shared-consts/edge-identity`.
+
+The test `scripts/invariants/edge-type-field-readers.test.mjs` scans every
+workspace and fails for any file that reads either field outside these
+helpers. Its message lists each file with the line and text of each read, and
+says what to do, in this order:
+
+1. Read the field through the helpers above.
+2. If the name belongs to something unrelated to edge types, rename the
+   identifier.
+3. If the file writes the codebook field itself, add its repository path to
+   `ALLOWED_FILES` in that test file.
+4. If a string literal uses the word for something else (such as the GraphML
+   attribute `directed`), add that exact literal for that file to
+   `PERMITTED_LITERALS` in the same file.
+
+The test is permanent. Do not relax it or remove it. When an allow-listed file
+stops reading a field, or a permitted literal is no longer used, the test
+fails and names the entry to remove. CI runs it with the other root
+invariants; `pnpm agent:test` and the git hooks do not, so run it yourself
+after a change that touches edge types:
+
+```sh
+pnpm exec vitest run --config scripts/invariants/vitest.config.mts scripts/invariants/edge-type-field-readers.test.mjs
+```

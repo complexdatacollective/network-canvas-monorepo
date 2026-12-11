@@ -133,21 +133,21 @@ export function DataView({ protocols, onReload, refreshKey }: DataViewProps) {
   const intl = useAppIntl();
   // Total interview steps by protocol hash, for the progress column's "step X
   // of Y" label, counted the way the engine that runs the interview counts
-  // them (protocolTotalSteps). Stages are kept for the schema 9 protocols
+  // them (protocolTotalSteps). The protocols themselves are kept for schema 9
   // only: they are what marking an interview unfinished needs, and only a
   // schema 9 interview is reopened here.
-  const { totalStepsByHash, protocolStages } = useMemo(() => {
+  const { totalStepsByHash, currentProtocols } = useMemo(() => {
     const totalSteps = new Map<string, number>();
-    const stagesByHash = new Map<string, CurrentProtocol['stages']>();
+    const protocolsByHash = new Map<string, CurrentProtocol>();
     for (const protocol of protocols) {
       totalSteps.set(protocol.hash, protocolTotalSteps(protocol));
       if (isCurrentProtocol(protocol)) {
-        stagesByHash.set(protocol.hash, protocol.protocol.stages);
+        protocolsByHash.set(protocol.hash, protocol.protocol);
       }
     }
     return {
       totalStepsByHash: totalSteps,
-      protocolStages: stagesByHash,
+      currentProtocols: protocolsByHash,
     };
   }, [protocols]);
 
@@ -233,10 +233,10 @@ export function DataView({ protocols, onReload, refreshKey }: DataViewProps) {
     someOnPageSelected,
     markingUnfinishedId,
     mutationsBusy: exportFlow.phase !== 'idle' || preparingExport || deleting,
-    canMarkUnfinished: (session) => protocolStages.has(session.protocolHash),
+    canMarkUnfinished: (session) => currentProtocols.has(session.protocolHash),
     onMarkUnfinished: (session) => {
-      const stages = protocolStages.get(session.protocolHash);
-      if (stages) void handleMarkUnfinished(session, stages);
+      const protocol = currentProtocols.get(session.protocolHash);
+      if (protocol) void handleMarkUnfinished(session, protocol);
     },
   });
 

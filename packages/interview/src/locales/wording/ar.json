@@ -49,7 +49,6 @@
   "interview.interfaceText.validation.unique": "يجب ألا تكون القيمة مكرّرة.",
   "interview.interfaces.addNamePlaceholder": "كتابة اسم، ثم الضغط على Enter",
   "interview.interfaces.binSelectPlaceHere": "وضع في هذه الخانة",
-  "interview.interfaces.composerAddNode": "إضافة عقدة",
   "interview.interfaces.composerAutomaticLayout": "التخطيط التلقائي",
   "interview.interfaces.composerDrawEdge": "رسم رابطة",
   "interview.interfaces.composerGroups": "المجموعات",

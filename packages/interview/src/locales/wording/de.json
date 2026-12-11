@@ -49,7 +49,6 @@
   "interview.interfaceText.validation.unique": "Muss eindeutig sein.",
   "interview.interfaces.addNamePlaceholder": "Namen eingeben und mit Enter bestätigen",
   "interview.interfaces.binSelectPlaceHere": "Hier platzieren",
-  "interview.interfaces.composerAddNode": "Knoten hinzufügen",
   "interview.interfaces.composerAutomaticLayout": "Automatisches Layout",
   "interview.interfaces.composerDrawEdge": "Verbindung zeichnen",
   "interview.interfaces.composerGroups": "Gruppen",

@@ -390,7 +390,7 @@ const StageInterfaceTextSchema = Schema.NonEmptyArray(
   InterfaceTextUpdateSchema,
 );
 
-/** A section of the codebook: one node type, one edge type, or the ego's. */
+/** A section of the codebook: one node type, one edge type, the ego's, or one layout. */
 export const CodebookSectionIdSchema = SectionIdSchema.check(
   Schema.makeFilter((id) => isCodebookSectionId(id), {
     message: 'not a codebook section id',
@@ -471,6 +471,7 @@ export const CreatableSectionKindSchema = Schema.Literals([
   'codebookNode',
   'codebookEdge',
   'codebookEgo',
+  'codebookLayout',
 ]);
 
 export const CreateInputSchema = Schema.Struct({
@@ -530,20 +531,37 @@ export const DeleteEntityTypeInputSchema = Schema.Struct({
   typeId: NonEmptyString,
 });
 
+export const SetEdgeTypeDirectionInputSchema = Schema.Struct({
+  protocolId: ProtocolIdSchema,
+  edgeTypeId: NonEmptyString,
+  directed: Schema.Boolean,
+  /**
+   * The rest of the edge type as the editor saves it with the change: its
+   * name, colour and endpoint rules, which replace the stored ones (rules it
+   * leaves out are removed). Its attributes are not among them and stay as
+   * stored. Absent, only the direction changes.
+   */
+  properties: Schema.optionalKey(SectionDocumentSchema),
+});
+
 /**
- * A stage section's id. Stages are the only sections `Delete` removes: a
+ * The id of a section `Delete` removes: a stage or a codebook layout. A
  * codebook type goes with `RefactorDeleteEntityType`, which also sweeps the
  * references to it, and the rest of the taxonomy is a protocol's singletons.
  */
-export const StageSectionIdSchema = SectionIdSchema.check(
-  Schema.makeFilter((id) => parseSectionId(id).kind === 'stage', {
-    message: 'not a stage section id',
-  }),
+export const DeletableSectionIdSchema = SectionIdSchema.check(
+  Schema.makeFilter(
+    (id) => {
+      const { kind } = parseSectionId(id);
+      return kind === 'stage' || kind === 'codebookLayout';
+    },
+    { message: 'not a stage or layout section id' },
+  ),
 );
 
 export const DeleteSectionInputSchema = Schema.Struct({
   protocolId: ProtocolIdSchema,
-  sectionId: StageSectionIdSchema,
+  sectionId: DeletableSectionIdSchema,
 });
 
 /** What one atomic change wrote, and which sections it wrote. */

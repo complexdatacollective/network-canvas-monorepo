@@ -50,8 +50,6 @@ Use this stage to ask systematically about the relationships between alters and 
 
 > Avoid: Using this interface in large networks, since it has high response burden and scales poorly with alter count.
 
-<!-- include: node-type -->
-
 <!-- include: filter-network -->
 
 ## Write the prompts
@@ -61,6 +59,16 @@ Use this stage to ask systematically about the relationships between alters and 
 Each prompt asks the participant about one kind of relationship, and requires configuring an edge type and an ordinal attribute. The participant goes through every pair for the first prompt, then every pair again for the next, so each prompt adds as many steps as there are pairs.
 
 Choosing the **Decline option** creates no edge and removes any edge of this type the pair already had.
+
+When a prompt's edge type is directed, the participant is asked about each pair in both directions, so each direction has its own strength. If the allowed connections of the edge type include only some pairs of node types, the census asks only about those pairs, and only in the directions that the allowed connections include.
+
+Under **Edge creation**, choose the **Edge type**. Each edge type shows whether it is directed and which node types it can connect.
+
+Under **Node types**, select the node types of the alters that the prompt asks about. The participant is asked only about pairs of alters of these types, and each prompt has its own node types. A node type that the prompt's edge type cannot connect cannot be selected, and the reason is shown next to it. A prompt whose edge type cannot connect any two of its node types cannot be saved. A new prompt starts with the node types of the prompt before it. If the codebook has only one node type, the first prompt starts with that type.
+
+Below the edge types, **Pairs that the participant is asked about** has a row for each pair of the prompt's node types. Each row says how many questions the participant answers about each pair of alters of those types.
+
+When a prompt has more than one node type, piped text in that prompt can show only each alter's label, because the two alters can be of different types. When the prompts of the stage have more than one node type between them, the conditions in a prompt's text can test only edges and the ego.
 
 > Avoid: Ordinal variables with more than 5 options, since this will create a very crowded interface.
 
