@@ -116,7 +116,7 @@ trait ResourceTrait
     /** Whether REDCap's file download serves byte ranges and revalidation, and makes links for survey participants. */
     private function resCoreDownloads()
     {
-        return method_exists(\Files::class, 'sendDownloadRangeHeaders');
+        return $this->redcapHas('sendDownloadRangeHeaders');
     }
 
     /**
@@ -227,7 +227,7 @@ trait ResourceTrait
      */
     private function resDeleteFile($pid, $doc)
     {
-        if (method_exists($this->framework, 'deleteFile')) {
+        if ($this->redcapHas('deleteFile')) {
             try {
                 $this->framework->deleteFile((int)$doc, (int)$pid);
             } catch (\Throwable $e) {

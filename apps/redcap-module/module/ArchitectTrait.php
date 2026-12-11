@@ -118,7 +118,7 @@ trait ArchitectTrait
      */
     private function createsRecordOnOpen($Proj, $form)
     {
-        if (!isset(\Form::getActionTags()['@CREATE-RECORD-ON-OPEN'])) return false;
+        if (!$this->redcapHas('@CREATE-RECORD-ON-OPEN')) return false;
         foreach (array_keys($Proj->forms[$form]['fields'] ?? []) as $field) {
             if (\Form::hasActionTag('@CREATE-RECORD-ON-OPEN', $Proj->metadata[$field]['misc'] ?? null)) return true;
         }
@@ -387,7 +387,7 @@ trait ArchitectTrait
             } elseif ($status === 1 && $draft === 1 && $this->archDraftWrites()) {
                 $before = $this->archModuleRows($pid, true, $host);
                 $current = array_values(\REDCap::getDataDictionary($pid, 'array', false, null, null, true));
-                if (method_exists($this->framework, 'importDataDictionaryToDraft')) {
+                if ($this->redcapHas('importDataDictionaryToDraft')) {
                     $this->framework->importDataDictionaryToDraft($pid, $this->archCsv($this->archMerge($current, $rows, $host)), ',', $this->archJson($pid, 'architect-labels') ?: []);
                 } else {
                     $this->archWriteDraft($pid, $this->archMerge($current, $rows, $host));
@@ -462,7 +462,7 @@ trait ArchitectTrait
         $event = $Proj->firstEventId;
         $set = [];
         $refused = null;
-        $framework = method_exists(\ExternalModules\Project::class, 'setFormRepeating') ? $this->getProject($pid) : null;
+        $framework = $this->redcapHas('setFormRepeating') ? $this->getProject($pid) : null;
         foreach ($wanted as $r) {
             $form = $r['form_name'] ?? '';
             if (!isset($Proj->forms[$form]) || $Proj->isRepeatingForm($event, $form)) continue;
@@ -846,7 +846,7 @@ trait ArchitectTrait
         if (!isset($Proj->forms[$host])) return [];
         $new = array_values(array_diff(array_filter(array_keys($Proj->forms), fn($f) => str_starts_with($f, 'nc_')), $done));
         if (!$new) return [];
-        if (method_exists(\ExternalModules\Project::class, 'copyFormRights')) {
+        if ($this->redcapHas('copyFormRights')) {
             // REDCap's own user and role updates (logged, DAG kept, Access
             // Control Groups respected). Throws unless the current user has
             // the User Rights privilege: the instruments then wait for a
@@ -1007,7 +1007,7 @@ trait ArchitectTrait
         // In production only administrators may make instruments repeating
         // (framework setFormRepeating()), so new instruments wait for a page
         // view by one, such as the page that follows approving the draft.
-        if (method_exists(\ExternalModules\Project::class, 'canSetFormRepeating') && $this->archGet($project_id, 'architect-repeating') && $this->getProject($project_id)->canSetFormRepeating()) {
+        if ($this->redcapHas('canSetFormRepeating') && $this->archGet($project_id, 'architect-repeating') && $this->getProject($project_id)->canSetFormRepeating()) {
             try {
                 $this->archEnsureRepeating($project_id);
             } catch (\Throwable $e) {

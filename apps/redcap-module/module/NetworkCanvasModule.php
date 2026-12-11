@@ -56,8 +56,6 @@ class NetworkCanvasModule extends AbstractExternalModule
     const LEGACY_PROGRESS_LOG = 'nc-progress';
     /** Project setting: when migrateLegacyProgress() finished for the project. */
     const LEGACY_MOVED_SETTING = 'legacy-progress-moved';
-    /** The first REDCap version with redcap_module_survey_requires_return_code (see returnCodeHookAvailable). */
-    const RETURN_CODE_HOOK_REDCAP_VERSION = '17.3.28';
 
     /* ------------------------------------------------------------- hooks */
 
@@ -172,14 +170,23 @@ class NetworkCanvasModule extends AbstractExternalModule
     }
 
     /**
-     * Whether this REDCap calls redcap_module_survey_requires_return_code,
-     * with Save & Return Later on and off.
-     * Spike: the local REDCap that carries the proposed hook is 17.3.28; a
-     * release would name the first REDCap version that ships it.
+     * Whether this REDCap has a change that the module has proposed to
+     * REDCap. The module uses the change where REDCap has it and keeps its
+     * own workaround where it does not. Framework methods and core classes
+     * are found by name. A hook is found in the core page that calls it,
+     * because the REDCap version does not tell (a release would name the
+     * first version that ships it instead).
      */
-    private function returnCodeHookAvailable()
+    private function redcapHas($change)
     {
-        return defined('REDCAP_VERSION') && version_compare(REDCAP_VERSION, self::RETURN_CODE_HOOK_REDCAP_VERSION, '>=');
+        static $hooks = [];
+        return match ($change) {
+            'importDataDictionaryToDraft', 'markSurveyResponseStarted', 'deleteFile', 'deleteFileVersion' => method_exists($this->framework, $change),
+            'setFormRepeating', 'canSetFormRepeating', 'copyFormRights' => method_exists(\ExternalModules\Project::class, $change),
+            'sendDownloadRangeHeaders' => method_exists(\Files::class, $change),
+            '@CREATE-RECORD-ON-OPEN' => isset(\Form::getActionTags()[$change]),
+            'redcap_module_survey_requires_return_code' => $hooks[$change] ??= str_contains((string)file_get_contents(APP_PATH_DOCROOT . 'Surveys/index.php'), "'$change'"),
+        };
     }
 
     /**
@@ -194,7 +201,7 @@ class NetworkCanvasModule extends AbstractExternalModule
      */
     public function redcap_module_survey_settings_saved($project_id, $instrument)
     {
-        if (!$project_id || $this->returnCodeHookAvailable()) return;
+        if (!$project_id || $this->redcapHas('redcap_module_survey_requires_return_code')) return;
         $pid = (int)$project_id;
         $host = (string)$this->getProjectSetting('interview-instrument', $pid);
         if ($host === '' || (string)$instrument !== $host) return;
@@ -216,7 +223,7 @@ class NetworkCanvasModule extends AbstractExternalModule
      */
     public function redcap_every_page_before_render($project_id)
     {
-        if (!$project_id || !defined('PAGE') || PAGE !== 'surveys/index.php' || $this->returnCodeHookAvailable()) return;
+        if (!$project_id || !defined('PAGE') || PAGE !== 'surveys/index.php') return;
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET' || !isset($_GET['s'])) return;
         try {
             $pid = (int)$project_id;
@@ -224,6 +231,7 @@ class NetworkCanvasModule extends AbstractExternalModule
             if ($host === '') return;
             $survey = $this->surveySettings($pid, $host);
             if (!$survey || ((int)$survey['save_and_return'] === 1 && (int)$survey['save_and_return_code_bypass'] === 1)) return;
+            if ($this->redcapHas('redcap_module_survey_requires_return_code')) return;
             $row = $this->query(
                 'select r.record from redcap_surveys_participants p join redcap_surveys_response r on r.participant_id = p.participant_id
                  where p.hash = ? and p.survey_id = ? and r.completion_time is null and r.first_submit_time is not null limit 1',
@@ -1132,7 +1140,7 @@ HTML;
     private function discardFile($pid, $docId)
     {
         if (!ctype_digit((string)$docId)) return;
-        if (method_exists($this->framework, 'deleteFile')) {
+        if ($this->redcapHas('deleteFile')) {
             try {
                 $this->framework->deleteFile((int)$docId, (int)$pid);
             } catch (\Throwable $e) {
@@ -1150,7 +1158,7 @@ HTML;
     private function discardNetworkVersion($pid, $record, $event, $docId)
     {
         if (!ctype_digit((string)$docId)) return;
-        if (method_exists($this->framework, 'deleteFileVersion')) {
+        if ($this->redcapHas('deleteFileVersion')) {
             try {
                 $this->framework->deleteFileVersion((string)$record, self::HOST_FIELDS['network'], (int)$docId, $event ?: null, 1);
             } catch (\Throwable $e) {
@@ -1412,10 +1420,10 @@ HTML;
         $survey = $this->surveySettings($pid, $form);
         if (!$survey) return 'no-survey';
         $returnWithoutCode = (int)$survey['save_and_return'] === 1 && (int)$survey['save_and_return_code_bypass'] === 1;
-        if (!$returnWithoutCode && !$this->returnCodeHookAvailable()) return 'unchanged: survey settings';
+        if (!$returnWithoutCode && !$this->redcapHas('redcap_module_survey_requires_return_code')) return 'unchanged: survey settings';
         $instance = (int)($instance ?: 1);
         if (!$eventId) $eventId = (new \Project($pid))->firstEventId;
-        if (method_exists($this->framework, 'markSurveyResponseStarted')) {
+        if ($this->redcapHas('markSurveyResponseStarted')) {
             // The External Module framework's method (proposed): REDCap's own
             // update, logged by REDCap, for this record's participant response.
             try {
