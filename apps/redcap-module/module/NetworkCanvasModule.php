@@ -66,7 +66,8 @@ class NetworkCanvasModule extends AbstractExternalModule
         if ($instrument !== $this->getProjectSetting('interview-instrument')) return;
         if ($record === null || $record === '') {
             // A public survey link creates the record on submit, so the interview
-            // has no record to save into yet.
+            // has no record to save into yet (unless REDCap supports
+            // @CREATE-RECORD-ON-OPEN, which creates it when the survey opens).
             echo '<div class="alert alert-danger" style="margin:20px">This interview has to be reached from an earlier survey in this project.</div>';
             return;
         }

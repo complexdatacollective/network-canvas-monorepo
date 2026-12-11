@@ -187,7 +187,14 @@ the interview, the export page and Architect) and
 server, unzip the zip into REDCap's `modules/` folder, then enable the module
 in the Control Center (External Modules) and in the project. In the
 project's module settings, choose the instrument that hosts the interview.
-Do not choose the project's first instrument.
+Do not choose the project's first instrument, unless your REDCap supports
+the `@CREATE-RECORD-ON-OPEN` action tag (a proposed REDCap change). A public
+survey link opens the first instrument before REDCap has saved the record,
+and the interview cannot start without one. The module puts the tag on its
+`nc_status` field; where REDCap supports it, REDCap saves the record as soon
+as the participant opens the survey and continues on the record's own survey
+link, so the interview can be the first page. Architect then stops warning
+about the first instrument.
 
 For a local REDCap, `pnpm --filter @codaco/redcap-module deploy:local` copies
 the built folder into `src/redcap/modules/`, where REDCap uses it at once.

@@ -111,6 +111,20 @@ trait ArchitectTrait
         return $this->archGet($pid, 'interview-instrument') ?: self::$ARCH_DEFAULT_HOST;
     }
 
+    /**
+     * Whether REDCap creates the record as soon as a participant opens the
+     * survey on $form: REDCap knows the @CREATE-RECORD-ON-OPEN action tag
+     * (a proposed core change) and a field of the instrument carries it.
+     */
+    private function createsRecordOnOpen($Proj, $form)
+    {
+        if (!isset(\Form::getActionTags()['@CREATE-RECORD-ON-OPEN'])) return false;
+        foreach (array_keys($Proj->forms[$form]['fields'] ?? []) as $field) {
+            if (\Form::hasActionTag('@CREATE-RECORD-ON-OPEN', $Proj->metadata[$field]['misc'] ?? null)) return true;
+        }
+        return false;
+    }
+
     private function archMs($t0)
     {
         return (int)round((microtime(true) - $t0) * 1000);
@@ -577,10 +591,12 @@ trait ArchitectTrait
         $refusal = $this->archJson($pid, 'architect-refusal');
         if ($blocked === null && $refusal && (int)$refusal['revision'] === $revision && $refusal['reason'] !== '') $blocked = 'Architect cannot hand out the protocol: ' . $refusal['reason'] . '.';
         // A public survey link opens the project's first instrument before
-        // REDCap has saved a record, so the interview cannot start there.
+        // REDCap has saved a record, so the interview cannot start there,
+        // unless REDCap creates the record when the survey opens (the
+        // @CREATE-RECORD-ON-OPEN action tag on one of the host's fields).
         $forms = array_keys($Proj->forms);
         return [
-            'hostFirst' => ($forms[0] ?? null) === $host,
+            'hostFirst' => ($forms[0] ?? null) === $host && !$this->createsRecordOnOpen($Proj, $host),
             'publishError' => $this->archJson($pid, 'architect-publish-error'),
             'firstInstrument' => $forms[0] ?? null,
             'draftWrites' => $this->archDraftWrites(),
