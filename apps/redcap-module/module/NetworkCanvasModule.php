@@ -406,7 +406,7 @@ HTML;
 
         switch ($action) {
             case 'get-protocol':
-                return $this->protocolPayload($project_id, $t0);
+                return $this->protocolPayload($project_id, $t0, 'stages', $survey_hash);
             case 'load':
                 return $this->load($project_id, $record, $event, $t0);
             case 'previous-wave':
@@ -428,12 +428,12 @@ HTML;
      * name parts and a signed address for each resource (ResourceTrait.php).
      * The resources are fetched one by one, only when a stage shows them.
      */
-    private function protocolPayload($pid, $t0, $keys = 'stages')
+    private function protocolPayload($pid, $t0, $keys = 'stages', $surveyHash = null)
     {
         try {
             // API keys: interviews get the keys that a stage uses (a map
             // token); the export page gets none (SecretTrait.php).
-            return $this->resPayload($pid, $t0, $keys);
+            return $this->resPayload($pid, $t0, $keys, $surveyHash);
         } catch (\Throwable $e) {
             return ['error' => 'The protocol could not be loaded: ' . $e->getMessage()];
         }

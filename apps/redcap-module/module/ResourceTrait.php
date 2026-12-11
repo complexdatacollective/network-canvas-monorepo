@@ -19,10 +19,15 @@ namespace NetworkCanvas\NetworkCanvasModule;
  *                       a different protocol-file (a new upload in the module
  *                       settings) is imported on the next request.
  *
- * Files reach the browser from pages/resource.php (a no-auth module page) by
- * signed address: HMAC(pid, sha256, expiry), handed out only by requests that
- * REDCap has already authorised (the interview's survey or record context, or
- * a signed-in user with Project Design or export rights).
+ * Files reach the browser through REDCap's own file download
+ * (DataEntry/file_download.php), where it supports byte ranges and
+ * revalidation (Files::sendDownloadRangeHeaders): the link that
+ * Files::getDownloadLink makes, through the survey endpoint with the
+ * participant's survey hash in a survey. Older REDCap: from pages/resource.php
+ * (a no-auth module page) by signed address: HMAC(pid, sha256, expiry). Either
+ * address is handed out only by requests that REDCap has already authorised
+ * (the interview's survey or record context, or a signed-in user with Project
+ * Design or export rights).
  */
 trait ResourceTrait
 {
@@ -108,14 +113,45 @@ trait ResourceTrait
         return $this->resBaseUrl($pid) . "&h=$hash&e=$exp&t=" . $this->resSign($pid, $hash, $exp);
     }
 
+    /** Whether REDCap's file download serves byte ranges and revalidation, and makes links for survey participants. */
+    private function resCoreDownloads()
+    {
+        return method_exists(\Files::class, 'sendDownloadRangeHeaders');
+    }
+
+    /**
+     * REDCap's download link for a stored file. Its extra hash is encrypted
+     * afresh each time, so the first one is kept in the registry (`link2`):
+     * the address, and so the browser's copy, stay the same.
+     */
+    private function resCoreUrl($pid, $doc, $link2, $surveyHash)
+    {
+        $url = \Files::getDownloadLink($doc, $pid, false, $surveyHash ?: null);
+        return preg_replace('/([?&]doc_id_hash2=)[^&]*/', '${1}' . rawurlencode($link2), $url);
+    }
+
     /** {assetId: sha256} → {assetId: {hash, size, type, url}} for files that exist. */
-    private function resManifest($pid, $map)
+    private function resManifest($pid, $map, $surveyHash = null)
     {
         $reg = $this->resJson($pid, 'nc-resources') ?: [];
+        $core = $this->resCoreDownloads();
+        if ($core && array_filter((array)$map, fn($h) => isset($reg[$h]) && !isset($reg[$h]['link2']))) {
+            $reg = $this->resLocked($pid, function () use ($pid) {
+                $reg = $this->resJson($pid, 'nc-resources') ?: [];
+                foreach ($reg as $hash => $r) {
+                    if (isset($r['link2'])) continue;
+                    parse_str((string)parse_url(\Files::getDownloadLink((int)$r['doc'], $pid), PHP_URL_QUERY), $q);
+                    $reg[$hash]['link2'] = $q['doc_id_hash2'];
+                }
+                $this->resPut($pid, 'nc-resources', $reg);
+                return $reg;
+            });
+        }
         $out = [];
         foreach (($map ?: []) as $id => $hash) {
             if (!isset($reg[$hash])) continue;
-            $out[$id] = ['hash' => $hash, 'size' => $reg[$hash]['size'], 'type' => $reg[$hash]['type'], 'url' => $this->resUrl($pid, $hash)];
+            $url = $core ? $this->resCoreUrl($pid, (int)$reg[$hash]['doc'], $reg[$hash]['link2'], $surveyHash) : $this->resUrl($pid, $hash);
+            $out[$id] = ['hash' => $hash, 'size' => $reg[$hash]['size'], 'type' => $reg[$hash]['type'], 'url' => $url];
         }
         return $out;
     }
@@ -363,7 +399,7 @@ trait ResourceTrait
      * name parts, and a signed address for each resource. Replaces sending
      * the whole .netcanvas file.
      */
-    private function resPayload($pid, $t0, $keys = 'stages')
+    private function resPayload($pid, $t0, $keys = 'stages', $surveyHash = null)
     {
         $this->resMigrate($pid);
         $current = $this->resJson($pid, 'protocol-current');
@@ -376,7 +412,7 @@ trait ResourceTrait
             // API keys: 'stages' (interviews), 'all' (Architect) or 'none' (SecretTrait).
             'protocol' => $this->secOpenProtocol($pid, $v['protocol'], $keys),
             'names' => $v['names'] ?? null,
-            'assets' => $this->resManifest($pid, $v['assets'] ?? []),
+            'assets' => $this->resManifest($pid, $v['assets'] ?? [], $surveyHash),
             'ms' => (int)round((microtime(true) - $t0) * 1000),
         ];
     }
