@@ -48,11 +48,13 @@ export default function LanguagesPanel({
   protocol,
   coverage,
   readOnly,
+  unsavedTranslations,
   onEditLanguage,
 }: Readonly<{
   protocol: CurrentProtocol;
   coverage: LocalizationCoverage;
   readOnly: boolean;
+  unsavedTranslations: boolean;
   onEditLanguage: (locale: LocaleTag) => void;
 }>) {
   const { openDialog, confirm } = useDialog();
@@ -64,10 +66,20 @@ export default function LanguagesPanel({
   const sorted = useMemo(() => byName(locales), [locales]);
   const fallbackChoices = useMemo(() => byName(SUPPLIED_LANGUAGES), []);
 
+  const refusedForDrafts = () => {
+    if (!unsavedTranslations) return false;
+    const message =
+      'Save or discard the changes in the translation table before changing the protocol’s languages.';
+    setNotice(message);
+    announce(message);
+    return true;
+  };
+
   const run = async (
     operation: Parameters<typeof change>[0],
     done: string,
   ): Promise<string | undefined> => {
+    if (refusedForDrafts()) return undefined;
     const problem = await change(operation);
     setNotice(problem ?? '');
     announce(problem ?? done);
@@ -101,7 +113,7 @@ export default function LanguagesPanel({
   };
 
   const addLanguages = async () => {
-    if (readOnly) return;
+    if (readOnly || refusedForDrafts()) return;
     const values = await openDialog({
       type: 'form',
       title: 'Add languages',
@@ -128,7 +140,7 @@ export default function LanguagesPanel({
   };
 
   const changeLanguage = async (from: LocaleTag, returnFocus: ReturnFocus) => {
-    if (readOnly) return;
+    if (readOnly || refusedForDrafts()) return;
     const language = languageName(from);
     const values = await openDialog({
       type: 'form',
@@ -158,7 +170,7 @@ export default function LanguagesPanel({
     locale: LocaleTag,
     returnFocus: ReturnFocus,
   ) => {
-    if (readOnly) return;
+    if (readOnly || refusedForDrafts()) return;
     const language = languageName(locale);
     const { translationCount } = removalImpactIn(protocol, locale);
     const sure = await confirm({

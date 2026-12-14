@@ -69,7 +69,7 @@ type Entry = Readonly<{
 function removalNote(production: boolean, removed: string, many: boolean) {
   const data = `Data already collected in ${many ? 'them' : 'it'} stays in REDCap’s database, but REDCap no longer shows or exports it, and this editor cannot bring it back.`;
   return production
-    ? `The project is in production, so its REDCap ${removed} ${many ? 'are' : 'is'} removed only once the change goes through Draft Mode and REDCap approves it (REDCap sends the deletion of a field that holds data to an administrator for review). Until then, nothing changes in REDCap. After that: ${data.charAt(0).toLowerCase()}${data.slice(1)}`
+    ? `The project is in production, so its REDCap ${removed} ${many ? 'are' : 'is'} removed only once the change goes through Draft Mode and REDCap approves it (REDCap sends the deletion of a field that contains data to an administrator for review). Until then, nothing changes in REDCap. After that: ${data.charAt(0).toLowerCase()}${data.slice(1)}`
     : `Its REDCap ${removed} ${many ? 'are' : 'is'} removed from the project now. ${data}`;
 }
 

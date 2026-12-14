@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { Alert } from '@codaco/fresco-ui/Alert';
 import Heading from '@codaco/fresco-ui/typography/Heading';
@@ -17,6 +17,14 @@ export default function TranslationsCanvas({
   const reading = useProtocolLanguages();
   const { conflict } = useRedcapProject();
   const [shownLanguages, setShownLanguages] = useState<ShownLanguages>();
+  const [unsavedTranslations, setUnsavedTranslations] = useState(false);
+  const dirtyChanged = useCallback(
+    (dirty: boolean) => {
+      setUnsavedTranslations(dirty);
+      onUnsavedChange(dirty);
+    },
+    [onUnsavedChange],
+  );
   const tableRef = useRef<HTMLDivElement>(null);
 
   return (
@@ -45,6 +53,7 @@ export default function TranslationsCanvas({
             protocol={reading.protocol}
             coverage={reading.coverage}
             readOnly={conflict}
+            unsavedTranslations={unsavedTranslations}
             onEditLanguage={(locale) => {
               setShownLanguages(
                 locale === reading.protocol.localization.defaultLocale
@@ -65,7 +74,7 @@ export default function TranslationsCanvas({
               readOnly={conflict}
               shownLanguages={shownLanguages}
               onShownLanguagesChange={setShownLanguages}
-              onDirtyChange={onUnsavedChange}
+              onDirtyChange={dirtyChanged}
             />
           </div>
         </>

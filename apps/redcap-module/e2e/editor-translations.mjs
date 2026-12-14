@@ -1,7 +1,7 @@
 // The protocol editor's translations, development: on a new project, add an
 // ego form stage with a question, add French, translate the question in the
-// translation table (checking that an unsaved translation stops a stage move
-// and an import), reload the editor and check that the translation is
+// translation table (checking that an unsaved translation stops a stage move,
+// an import and a language change), reload the editor and check that the translation is
 // still there, then open an interview in a French browser and check that it
 // shows the French question.
 //   python3 -I scripts/setup_architect.py <state> --title "Translations demo"
@@ -197,6 +197,20 @@ assert.equal(
 );
 await importAsk.getByRole('button', { name: 'OK' }).click();
 await importAsk.waitFor({ state: 'detached' });
+await question.filter({ hasText: FRENCH }).waitFor();
+await frame.getByRole('button', { name: 'Remove French' }).click();
+await frame
+  .getByText(
+    'Save or discard the changes in the translation table before changing the protocol’s languages.',
+  )
+  .first()
+  .waitFor();
+assert.equal(
+  await frame.getByRole('dialog', { name: 'Remove French?' }).count(),
+  0,
+  'no language is removed while a translation is unsaved',
+);
+await frame.locator('li[data-language="fr"]').waitFor();
 await question.filter({ hasText: FRENCH }).waitFor();
 
 await frame.locator('[data-nc="save-translations"]').click();

@@ -132,7 +132,7 @@ function nameProblems(
       issues.push(
         issueAt(
           slot,
-          `REDCap cannot hold a field named "${row.field_name}": a field name has at most 100 lowercase letters, digits and underscores, and starts with a letter.`,
+          `REDCap does not allow a field named "${row.field_name}": a field name has at most 100 lowercase letters, digits and underscores, and starts with a letter.`,
         ),
       );
     if (seen.has(row.field_name))
@@ -147,7 +147,7 @@ function nameProblems(
       issues.push(
         issueAt(
           slot,
-          `REDCap cannot hold an instrument named "${row.form_name}".`,
+          `REDCap does not allow an instrument named "${row.form_name}".`,
         ),
       );
   }
