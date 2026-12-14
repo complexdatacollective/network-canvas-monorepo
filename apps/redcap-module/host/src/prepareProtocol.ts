@@ -37,11 +37,11 @@ async function forInterview(document: unknown, name: string) {
  */
 export async function prepareProtocol(bytes: Uint8Array, name: string) {
   const archive = await loadNetcanvasArchive(bytes);
-  // Written by Architect in REDCap when it published a .netcanvas file: the
+  // Written by the protocol editor when it published a .netcanvas file: the
   // REDCap name parts fixed for each variable and entity type.
   const namesEntry = archive.file('redcap-names.json');
   const names: StableNames | undefined = namesEntry
-    ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- redcap-names.json is written by Architect in REDCap when it publishes
+    ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- redcap-names.json is written by the protocol editor when it publishes
       (JSON.parse(await namesEntry.async('string')) as StableNames)
     : undefined;
   const extracted = await extractProtocolFromZip(archive);

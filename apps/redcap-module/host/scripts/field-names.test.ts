@@ -12,7 +12,7 @@ import {
   fixNames,
   type Names,
   recordFieldNames,
-} from '../../architect/src/names.ts';
+} from '../../editor/src/redcap/names.ts';
 import { moduleDictionary } from '../src/redcap/dictionaryMerge.ts';
 import { slug } from '../src/redcap/perTypeInstruments.ts';
 import { storageDesign } from '../src/redcap/selectedDesign.ts';
@@ -43,7 +43,7 @@ function protocol(withFirst: boolean): MappableProtocol {
   };
 }
 
-/** What Architect does on each save: names, the dictionary, field names. */
+/** What the protocol editor does on each save: names, the dictionary, field names. */
 function save(p: MappableProtocol, names: Names) {
   fixNames(p.codebook, names, new Set(), false);
   const generated = moduleDictionary(storageDesign, p, HOST, names);
@@ -76,7 +76,7 @@ test('a project saved before field names were stored keeps its fields', () => {
   const existing = secondTypeFields(
     moduleDictionary(storageDesign, protocol(true), HOST, names).rows,
   );
-  // Opening Architect stores the names that the saved protocol gives now.
+  // Opening the protocol editor stores the names that the saved protocol gives now.
   recordFieldNames(
     names,
     moduleDictionary(storageDesign, protocol(true), HOST, names).fieldNames,
@@ -118,7 +118,8 @@ test('a deleted type’s field names are not given to a new type', () => {
 test('a new type whose fields’ prefix clashes with a project field gets another prefix', () => {
   // Run in a child process: a name allocator that cannot find a free name
   // would never return.
-  const names = new URL('../../architect/src/names.ts', import.meta.url).href;
+  const names = new URL('../../editor/src/redcap/names.ts', import.meta.url)
+    .href;
   const script = `
     import { fixNames } from ${JSON.stringify(names)};
     const names = { variables: {}, types: {} };

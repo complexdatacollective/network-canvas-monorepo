@@ -21,7 +21,7 @@ namespace NetworkCanvas\NetworkCanvasModule;
  * with the current version; values of older versions stay readable until
  * then.
  *
- * Decrypted values leave the server only to Architect (Project Design
+ * Decrypted values leave the server only to the protocol editor (Project Design
  * rights, every key), the interview (the keys that a stage uses, such as
  * a Geospatial stage's map token), and a .netcanvas download for which the
  * designer chose to include the keys. The export page and a download
@@ -150,7 +150,7 @@ trait SecretTrait
 
     /**
      * The protocol as one reader may receive it.
-     *   all    every key decrypted (Architect: Project Design rights)
+     *   all    every key decrypted (the protocol editor: Project Design rights)
      *   stages the keys that a stage uses decrypted, the others withheld (interviews)
      *   none   every key withheld (the export page; a download without keys)
      */

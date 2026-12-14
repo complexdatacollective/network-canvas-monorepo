@@ -8,9 +8,9 @@ Save & Return Later with a return code is on by default for the interview survey
 Creates "NC prototype – <protocol>" with the super API token. The study's own
 instruments (consent, interview, followup) are imported first; the module's
 parts are then merged into that dictionary through the same code that
-Architect uses (gen-dictionary.mjs --current -> dictionaryMerge.ts) and
+the protocol editor uses (gen-dictionary.mjs --current -> dictionaryMerge.ts) and
 imported through the API. With --no-dictionary the module's parts are left
-out, for Architect to add when it saves the protocol. It
+out, for the protocol editor to add when it saves the protocol. It
 enables surveys and a survey queue (SQL: REDCap's API cannot), enables the
 module for the project and uploads the protocol through the module's API
 action. The new project's API token and ids are written to <state-dir>
@@ -119,7 +119,7 @@ def main():
     ap.add_argument('state')
     ap.add_argument('--title', help='project title (default: NC prototype – <protocol>)')
     ap.add_argument('--no-dictionary', action='store_true',
-                    help="leave out the module's fields, for Architect to add")
+                    help="leave out the module's fields, for the protocol editor to add")
     # Save & Return Later with a return code is the default: REDCap advises
     # against returning without a code when a survey collects identifying
     # information, which an interview does.
@@ -145,7 +145,7 @@ def main():
     print('project', pid)
 
     # 2. The researcher's own instruments first, then the module's parts merged
-    #    into the dictionary exactly as Architect does it.
+    #    into the dictionary exactly as the protocol editor does it.
     study = [
         F('record_id', 'consent', 'text', 'Record ID'),
         F('consent_name', 'consent', 'text', 'Your first name', identifier='y'),
@@ -168,8 +168,8 @@ def main():
         status, body = call(token, content='repeatingFormsEvents', format='json', data=repeating)
         print('repeating forms', status, body[:200])
 
-    # Readable instrument names for the generated instruments, the same as
-    # Architect gives them ("Network Canvas node: Person").
+    # Readable instrument names for the generated instruments, the same as the
+    # protocol editor gives them ("Network Canvas node: Person").
     for form, label in labels.items():
         sql(f"update redcap_metadata set form_menu_description = {q(label)} where project_id = {pid} and form_name = {q(form)} and form_menu_description is not null")
     sql(f"update redcap_metadata set form_menu_description = 'Interview' where project_id = {pid} and form_name = 'interview' and form_menu_description is not null")

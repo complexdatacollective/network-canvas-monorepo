@@ -228,7 +228,7 @@ export const choiceKey = (value: string | number | boolean): string =>
  * The codes this design gave a variable's options before codes were stored:
  * the values themselves when every value is lowercase `[a-z0-9_]` and they
  * are distinct, otherwise positions 1..n. Positional codes change meaning
- * when options are added, removed or reordered, so Architect stores the
+ * when options are added, removed or reordered, so the protocol editor stores the
  * result once (`StableNames.codes`) and assigns later codes one at a time
  * (`nextChoiceCode`).
  */
@@ -298,8 +298,8 @@ function choicesFor(
   const codes: Record<string, string> = stored
     ? { ...stored }
     : legacyChoiceCodes(options);
-  // A value without a stored code (a protocol edited outside Architect):
-  // assigned here, the same way Architect would assign it.
+  // A value without a stored code (a protocol edited outside the protocol editor):
+  // assigned here, the same way the protocol editor would assign it.
   for (const o of options) {
     const key = choiceKey(o.value);
     codes[key] ??= nextChoiceCode(o.value, Object.values(codes), checkbox);
@@ -400,14 +400,14 @@ export function buildPlan(
   protocol: MappableProtocol,
   opts: DesignContext,
 ): RedcapPlan {
-  // Stable names (Architect in REDCap): the name part chosen when a variable
+  // Stable names (kept by the protocol editor): the name part chosen when a variable
   // or entity type was first created, so a rename changes only labels.
   const stableVar = (id: string) => opts.names?.variables?.[id];
   const stableType = (id: string) => opts.names?.types?.[id];
   const locale = protocol.localization?.defaultLocale ?? 'en';
   const forms = new NameAllocator(MAX_FORM, [opts.hostInstrument]);
   const reservedFields = [...RESERVED, ...Object.values(HOST_FIELDS)];
-  // Field names stored when a field was first created (Architect keeps them,
+  // Field names stored when a field was first created (the protocol editor keeps them,
   // StableNames.fields), by slot. A stored name is kept, and is never given
   // to another slot, even after its own slot has gone: otherwise a field
   // that lost a clash (`_2`) would take the name of a deleted field, and its

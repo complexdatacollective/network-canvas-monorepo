@@ -5,10 +5,12 @@ survey or data entry form, and saves the interview into the REDCap record.
 REDCap manages the study (records, surveys, users and rights); Network Canvas
 supplies the interview. The module also adds two pages to the project menu:
 
-- **Network Canvas Architect**: Architect, inside REDCap, for writing the
-  project's protocol. When the protocol is saved, Architect changes REDCap's
-  fields to match it (directly in development, through Draft Mode in
-  production) and publishes the version that interviews use.
+- **Network Canvas protocol editor**: the protocol editor, inside REDCap, for
+  writing the project's protocol. It is built on `@codaco/protocol-builder`.
+  When the protocol is saved, the editor changes REDCap's fields to match it
+  (directly in development, through Draft Mode in production). In development
+  it also publishes each save as the version that interviews use; in
+  production the researcher publishes once REDCap has approved the changes.
 - **Network Canvas export**: the same CSV and GraphML files that Interviewer
   produces, made from the REDCap records that the user may export.
 
@@ -30,7 +32,7 @@ REDCap page (survey page or data entry form)
                              interview, runs @codaco/interview's Shell, and saves the
                              interview into the record at the end of each stage
 Project menu
- ├─ Network Canvas Architect (pages/architect.php + architect/)
+ ├─ Network Canvas protocol editor (pages/architect.php + editor/)
  └─ Network Canvas export    (pages/export.php + app/export.js)
 ```
 
@@ -87,29 +89,24 @@ been done, so it runs only once.
 
 ## Structure
 
-| Path            | Contents                                                                                                                                                                                                       |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `module/`       | The External Module's PHP, `config.json`, `host.js` and pages. The build adds the JavaScript bundles to a copy of this folder.                                                                                 |
-| `host/`         | The interview bundle (`vite.config.ts`) and the export page script (`vite.export.config.ts`). `host/src/redcap/` maps a protocol's codebook to REDCap instruments and fields, and back.                        |
-| `architect/`    | Architect built from `apps/architect`'s source, with two toolbar components replaced by REDCap versions (`architect/src/redcap/`) and an entry (`bridge.ts`) that loads and saves the protocol through REDCap. |
-| `scripts/`      | The build, a copy to a local REDCap, and Python scripts that set up test projects in a local REDCap.                                                                                                           |
-| `e2e/`          | Headless Playwright scripts that drive a local REDCap. They are run by hand and are not part of the test suite.                                                                                                |
-| `local-redcap/` | A Docker Compose stack for a local REDCap. It does not include REDCap.                                                                                                                                         |
+| Path            | Contents                                                                                                                                                                                                                                                                                                                                   |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `module/`       | The External Module's PHP, `config.json`, `host.js` and pages. The build adds the JavaScript bundles to a copy of this folder.                                                                                                                                                                                                             |
+| `host/`         | The interview bundle (`vite.config.ts`) and the export page script (`vite.export.config.ts`). `host/src/redcap/` maps a protocol's codebook to REDCap instruments and fields, and back.                                                                                                                                                    |
+| `editor/`       | The protocol editor: `@codaco/protocol-builder` with a host (`editor/src/host/`) that serves the builder's contract in the browser and saves each change through the module's PHP actions, applying REDCap's names and limits as it does. `editor/src/redcap/` holds the editor's REDCap status, Draft Mode, names and protocol file code. |
+| `scripts/`      | The build, a copy to a local REDCap, and Python scripts that set up test projects in a local REDCap.                                                                                                                                                                                                                                       |
+| `e2e/`          | Headless Playwright scripts that drive a local REDCap. They are run by hand and are not part of the test suite.                                                                                                                                                                                                                            |
+| `local-redcap/` | A Docker Compose stack for a local REDCap. It does not include REDCap.                                                                                                                                                                                                                                                                     |
 
-The build applies two changes at build time, so no file elsewhere in the
-monorepo changes:
-
-- `nc-roster-ids` (`host/rosterIds.ts`) keeps the `_uid` of a row of the
-  previous-wave roster, so that a person brought forward from an earlier wave
-  keeps the same ID. Only rows that the module marks with their node type
-  keep their `_uid`, and only when the roster is read for that node type.
-  Every other roster row gets the ID that the interview normally gives it. The
-  build fails if the patched line has changed. `host/scripts/roster-ids.test.ts`
-  tests the patch (`node --test host/scripts/roster-ids.test.ts`).
-- `noEvalWords` (`architect/vite.config.ts`) writes the "e" of words such as
-  "evalúan" in Architect's translations as a JavaScript escape. REDCap's
-  External Module security scan reports any word that starts with "eval" as a
-  call to `eval()`.
+The build applies one change at build time, so no file elsewhere in the
+monorepo changes. `nc-roster-ids` (`host/rosterIds.ts`) keeps the `_uid` of a
+row of the previous-wave roster, so that a person brought forward from an
+earlier wave keeps the same ID. Only rows that the module marks with their
+node type keep their `_uid`, and only when the roster is read for that node
+type. Every other roster row gets the ID that the interview normally gives it.
+The build fails if the patched line has changed.
+`host/scripts/roster-ids.test.ts` tests the patch
+(`node --test host/scripts/roster-ids.test.ts`).
 
 ## Prerequisites
 
@@ -156,8 +153,8 @@ email that REDCap sends, is at http://localhost:8091/. Both listen on
 
 The module also uses an External Module hook that has been proposed to REDCap
 but is not part of it (`redcap_module_draft_mode_changed`). It is optional.
-Without it, the module finds out about Draft Mode changes only when Architect
-is open and next checks the project's status.
+Without it, the module finds out about Draft Mode changes only when the
+protocol editor is open and next checks the project's status.
 
 ## Building and installing the module
 
@@ -166,7 +163,7 @@ pnpm --filter @codaco/redcap-module build
 ```
 
 The build makes `dist/network_canvas_v<version>/` (the module folder, with
-the interview, the export page and Architect) and
+the interview, the export page and the protocol editor) and
 `dist/network_canvas_v<version>.zip`. To install the module on a REDCap
 server, unzip the zip into REDCap's `modules/` folder, then enable the module
 in the Control Center (External Modules) and in the project. In the
@@ -186,8 +183,10 @@ in `apps/networkcanvas.com/public/protocols/protocol-gallery/`.
 pnpm --filter @codaco/redcap-module test:unit
 ```
 
-These tests (`host/scripts/*.test.ts`) run in Node and need no REDCap. They
-are run by hand and are not part of the repository's test suite.
+These tests (`host/scripts/*.test.ts`, with `node --test`, and
+`editor/src/**/*.test.ts`, with Vitest) run in Node and need no REDCap. The
+editor's tests run its host against a stand-in for the module's PHP actions.
+They are run by hand and are not part of the repository's test suite.
 
 ## Running the e2e scripts
 
@@ -205,8 +204,9 @@ node e2e/survey.mjs $STATE <screenshot-folder>       # self-administered
 node e2e/coproduced.mjs $STATE <screenshot-folder>   # co-produced
 python3 -I scripts/verify_record.py $STATE 1
 
-python3 -I scripts/setup_architect.py $STATE-architect --title "Architect demo"
-node e2e/arch-dev.mjs $STATE-architect <screenshot-folder>
+python3 -I scripts/setup_architect.py $STATE-editor --title "Editor demo"
+node e2e/editor-authoring.mjs $STATE-editor <screenshot-folder>
+node e2e/editor-production.mjs $STATE-editor <screenshot-folder>
 ```
 
 The setup scripts create projects and enable the module with SQL, which the
@@ -225,11 +225,11 @@ outside the repository, because they contain API tokens.
 - A protocol file in an earlier schema than the interview's is migrated each
   time that the interview loads, and the migration gives the protocol's
   objects new IDs each time. Such an interview cannot resume, and starts
-  again. Protocols published by Architect in REDCap are in the current schema
+  again. Protocols published by the protocol editor are in the current schema
   and are not affected.
 - The wording that the module adds to the interview (for example, "Save and
   return later") is in English only.
-- Architect does not support longitudinal projects (events) yet. The
+- The protocol editor does not support longitudinal projects (events) yet. The
   interview does: each event that the interview instrument is designated for
   has its own interview.
 - The module checks which fields and which record are written, but it trusts

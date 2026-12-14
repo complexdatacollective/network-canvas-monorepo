@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds the REDCap External Module: the interview bundle (host/), the export
-// page script (host/vite.export.config.ts) and Architect (architect/), then
-// assembles them with the module's PHP (module/) into
+// page script (host/vite.export.config.ts) and the protocol editor (editor/),
+// then assembles them with the module's PHP (module/) into
 // dist/network_canvas_v<version>/ and zips that folder. Unzip the zip into
 // REDCap's modules/ folder to install the module.
 import { execFileSync } from 'node:child_process';
@@ -18,12 +18,12 @@ const dist = resolve(root, 'dist');
 const build = resolve(dist, 'build');
 const target = resolve(dist, moduleName);
 
-const vite = (config, cwd = root) =>
+const vite = (config) =>
   execFileSync(
     'pnpm',
     ['exec', 'vite', 'build', '--logLevel', 'warn', '--config', config],
     {
-      cwd,
+      cwd: root,
       stdio: 'inherit',
       env: {
         ...process.env,
@@ -37,14 +37,13 @@ rmSync(dist, { recursive: true, force: true });
 
 vite(resolve(root, 'host/vite.config.ts'));
 vite(resolve(root, 'host/vite.export.config.ts'));
-// Vite runs from apps/architect so that Tailwind scans Architect's sources.
-vite(resolve(root, 'architect/vite.config.ts'), resolve(root, '../architect'));
+vite(resolve(root, 'editor/vite.config.ts'));
 
 mkdirSync(target, { recursive: true });
 cpSync(resolve(root, 'module'), target, { recursive: true });
 cpSync(resolve(build, 'app'), resolve(target, 'app'), { recursive: true });
 cpSync(resolve(build, 'export/export.js'), resolve(target, 'app/export.js'));
-cpSync(resolve(build, 'architect'), resolve(target, 'architect'), {
+cpSync(resolve(build, 'editor'), resolve(target, 'editor'), {
   recursive: true,
 });
 rmSync(build, { recursive: true, force: true });

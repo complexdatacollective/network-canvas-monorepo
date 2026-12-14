@@ -1,12 +1,13 @@
 // Write-path check after the security-scan fixes, on a throwaway project
-// (never pid 50): the project title in Architect's page context, and a
+// (never pid 50): the project title in the protocol editor's page context, and a
 // resource uploaded in three pieces through pages/resource-upload.php.
 //   node e2e/scan-fix-upload.mjs <state> <screenshots>
 import crypto from 'node:crypto';
 
 import { chromium } from 'playwright';
 
-import { BASE, loadProject, signIn } from './lib.mjs';
+import { editorUrl } from './editor-lib.mjs';
+import { loadProject, signIn } from './lib.mjs';
 
 const [state, shots] = process.argv.slice(2);
 const project = loadProject(state);
@@ -14,9 +15,7 @@ if (project.pid === 50) throw new Error('refusing to write to pid 50');
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 await signIn(page);
-await page.goto(
-  `${BASE}/ExternalModules/?prefix=network_canvas&page=pages%2Farchitect&pid=${project.pid}`,
-);
+await page.goto(editorUrl(project.pid));
 await page.waitForFunction(() => window.NC_ARCHITECT);
 const out = {
   pid: project.pid,
@@ -63,6 +62,6 @@ out.upload = await page.evaluate(
   },
   { b64: bytes.toString('base64'), hash },
 );
-await page.screenshot({ path: `${shots}/scan-fix-tmp-architect.png` });
+await page.screenshot({ path: `${shots}/scan-fix-tmp-editor.png` });
 console.log(JSON.stringify(out, null, 1));
 await browser.close();

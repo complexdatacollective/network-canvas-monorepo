@@ -1,7 +1,8 @@
 // Walkthrough, researcher: move the project to production, then change the
-// protocol in Architect (held → Draft Mode → submitted → approved → publish).
+// protocol in the protocol editor (held → Draft Mode → submitted → approved →
+// publish).
 //   node e2e/wt-09-production.mjs <state> [move|change|submit|publish]
-import * as A from './architect-lib.mjs';
+import * as E from './editor-lib.mjs';
 import * as W from './wt-lib.mjs';
 
 const [state, ...parts] = process.argv.slice(2);
@@ -48,30 +49,28 @@ if (want('move')) {
   console.log('after:', (await W.text(page, '#center, body')).slice(0, 300));
 }
 
+const bar = async (frame) =>
+  `${await E.chip(frame)}; ${await E.savedLabel(frame)}; ${await E.publishLabel(frame)}`;
+
 if (want('change')) {
-  const { frame } = await A.openArchitect(page, pid);
-  console.log('bar at open:', await A.barText(page));
-  const before = await A.archState(frame);
-  await A.openStage(frame, 'About you');
-  await A.addFormField(frame, {
-    variableName: 'age',
-    promptText: 'How old are you?',
-    inputControl: 'Number Input',
+  const { frame } = await E.openEditor(page, pid);
+  console.log('bar at open:', await bar(frame));
+  const before = E.revision(pid);
+  await E.openStage(frame, 'About you');
+  await E.addQuestion(frame, {
+    attribute: 'age',
+    control: 'Number Input',
+    question: 'How old are you?',
   });
-  await A.finishEditing(frame);
-  await A.waitForSave(frame, before.revision, 60000);
+  await E.saveStage(frame);
+  await E.waitForRevision(pid, before, 60000);
   await W.sleep(1500);
-  console.log('bar after change:', await A.barText(page));
-  await W.shot(page, '29-architect-production-change-held');
-  await A.clickAction(page, 'enter-draft');
-  await A.waitForState(
-    frame,
-    (s) => s.status?.draftMode === 1 && s.status?.sync?.outcome === 'drafted',
-    { what: 'drafted' },
-  );
+  console.log('bar after change:', await bar(frame));
+  await W.shot(page, '29-editor-production-change-held');
+  await E.enterDraftMode(frame);
   await W.sleep(800);
-  console.log('bar after draft:', await A.barText(page));
-  await W.shot(page, '30-architect-production-drafted');
+  console.log('bar after draft:', await bar(frame));
+  await W.shot(page, '30-editor-production-drafted');
 }
 
 if (want('submit')) {
@@ -105,17 +104,13 @@ if (want('submit')) {
 }
 
 if (want('publish')) {
-  const { frame } = await A.openArchitect(page, pid);
-  await W.sleep(4500); // one status poll
-  console.log('bar:', await A.barText(page));
-  await W.shot(page, '34-architect-ready-to-publish');
-  await A.clickAction(page, 'publish');
-  await A.waitForState(frame, (s) => s.status?.upToDate && !s.publishing, {
-    what: 'published',
-  });
+  const { frame } = await E.openEditor(page, pid);
+  console.log('bar:', await bar(frame));
+  await W.shot(page, '34-editor-ready-to-publish');
+  await E.publish(frame);
   await W.sleep(800);
-  console.log('bar after publish:', await A.barText(page));
-  await W.shot(page, '35-architect-production-published');
+  console.log('bar after publish:', await bar(frame));
+  await W.shot(page, '35-editor-production-published');
 }
 console.log('errors', errors);
 await browser.close();

@@ -1,17 +1,18 @@
-// API keys: Architect's preview of one Geospatial stage (the map loads with
-// the decrypted key). Checks the Mapbox requests without printing the key.
+// API keys: the protocol editor's preview of one Geospatial stage (the map
+// loads with the decrypted key). Checks the Mapbox requests without printing
+// the key.
 //   node e2e/apikey-preview.mjs <state> <screenshots> <stage label> <shot n> <key file>
+import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 import { chromium } from 'playwright';
 
-import * as A from './architect-lib.mjs';
+import * as E from './editor-lib.mjs';
 import { isMapboxHost, loadProject, signIn } from './lib.mjs';
 
 const [state, shots, label, n, keyFile] = process.argv.slice(2);
 const { pid } = loadProject(state);
 const key = fs.readFileSync(keyFile, 'utf8').trim();
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({
   viewport: { width: 1440, height: 900 },
@@ -29,29 +30,24 @@ context.on('response', (r) => {
 });
 const page = await context.newPage();
 await signIn(page);
-const { frame } = await A.openArchitect(page, pid);
-if (/^[0-9a-f-]{36}$/.test(label)) {
-  // A stage id: straight to its editor.
-  await A.go(frame, `/protocol/stage/${label}`);
-  await frame
-    .getByRole('textbox', { name: 'Stage name' })
-    .waitFor({ timeout: 30000 });
-} else await A.openStage(frame, label);
-const [popup] = await Promise.all([
-  context.waitForEvent('page', { timeout: 30000 }),
-  frame.getByRole('button', { name: 'Preview', exact: true }).click(),
-]);
-await popup.setViewportSize({ width: 1440, height: 900 });
-await popup.waitForLoadState('load');
-const canvas = popup.locator('.mapboxgl-canvas');
-await canvas.waitFor({ timeout: 60000 });
-await sleep(7000);
-await popup.screenshot({ path: `${shots}/apikey-${n}-silos-preview-map.png` });
-console.log(
-  JSON.stringify(
-    { pid, stage: label, mapCanvas: await canvas.isVisible(), mapbox },
-    null,
-    2,
-  ),
+const { frame } = await E.openEditor(page, pid);
+await E.openSection(frame, 'Preview');
+const select = frame.getByLabel('Stage to start at');
+const option = (await select.locator('option').allInnerTexts()).find((t) =>
+  t.endsWith(`. ${label}`),
 );
+assert.ok(option, `no stage "${label}"`);
+await select.selectOption({ label: option });
+const [preview] = await Promise.all([
+  context.waitForEvent('page', { timeout: 30000 }),
+  frame.locator('[data-nc="preview-stage"]').click(),
+]);
+await preview.setViewportSize({ width: 1440, height: 900 });
+const canvas = preview.locator('.mapboxgl-canvas');
+await canvas.waitFor({ timeout: 60000 });
+await preview.waitForTimeout(7000);
+await preview.screenshot({ path: `${shots}/apikey-${n}-preview-map.png` });
+const out = { pid, stage: label, mapCanvas: await canvas.isVisible(), mapbox };
+console.log(JSON.stringify(out, null, 2));
+assert.ok(out.mapCanvas && mapbox.withThisKey > 0);
 await browser.close();

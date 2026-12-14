@@ -1,17 +1,15 @@
 <?php
 /**
- * Network Canvas Architect inside REDCap (project menu, Project Design rights).
- * Architect (architect/, a build of apps/architect with a REDCap bridge) runs
- * full-viewport in a frame. REDCap's status, saving and publishing are shown
- * in Architect's own toolbar (architect/src/redcap/). The bridge in the frame saves
- * through this page's module object (jsmo.ajax), so REDCap supplies the
- * trusted project and user; ArchitectTrait.php does the rest.
+ * The Network Canvas protocol editor inside REDCap (project menu, Project
+ * Design rights), full-viewport in a frame (editor/). It saves through this
+ * page's module object (jsmo.ajax), so REDCap supplies the trusted project
+ * and user; ArchitectTrait.php does the rest.
  *
  * @var \NetworkCanvas\NetworkCanvasModule\NetworkCanvasModule $module
  */
 $pid = $module->getProjectId();
 if (!$pid || !$module->getUser()->hasDesignRights($pid)) {
-    echo '<h4 style="margin-top:0">Network Canvas Architect</h4><div class="alert alert-danger">You need Project Design rights to use Architect.</div>';
+    echo '<h4 style="margin-top:0">Network Canvas protocol editor</h4><div class="alert alert-danger">You need Project Design rights to edit the protocol.</div>';
     return;
 }
 $module->initializeJavascriptModuleObject();
@@ -37,7 +35,7 @@ $ctx = [
     ],
 ];
 $ctxJson = json_encode($ctx, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
-$src = json_encode($module->getUrl('architect/index.html'));
+$src = json_encode($module->getUrl('editor/index.html'));
 ?>
 <style>
   body.nc-arch-open { overflow: hidden !important; }
@@ -45,7 +43,7 @@ $src = json_encode($module->getUrl('architect/index.html'));
   #nc-arch-frame { flex: 1 1 auto; width: 100%; border: 0; }
 </style>
 <div id="nc-arch">
-  <iframe id="nc-arch-frame" title="Network Canvas Architect"></iframe>
+  <iframe id="nc-arch-frame" title="Network Canvas protocol editor"></iframe>
 </div>
 <script>
   (function () {

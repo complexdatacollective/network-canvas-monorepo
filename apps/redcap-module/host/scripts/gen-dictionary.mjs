@@ -8,7 +8,7 @@
 // export, JSON). The output is then that dictionary with only the module's
 // parts replaced, exactly as the module's Data dictionary page builds it.
 //
-// A .netcanvas file that Architect in REDCap published contains
+// A .netcanvas file that the protocol editor published contains
 // redcap-names.json: the field names, name parts and choice codes fixed when
 // each field and option was first created. They are used here as the
 // interview uses them (host/src/prepareProtocol.ts), so the dictionary has the
