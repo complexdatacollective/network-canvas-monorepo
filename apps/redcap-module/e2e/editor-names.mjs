@@ -209,7 +209,7 @@ check(
   !m.person_closeness,
   Object.keys(m).filter((f) => f.startsWith('person_close')),
 );
-frame = await E.importProtocol(page, frame, pid, v4);
+await E.importProtocol(page, frame, pid, v4);
 m = await meta();
 check(
   "v4 recreated variable gets a new field (not the deleted one, not the researcher's)",

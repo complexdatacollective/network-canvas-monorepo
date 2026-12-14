@@ -26,7 +26,7 @@ const SENTENCES: Readonly<Record<string, string>> = {
 function sentence(issue: ValidationIssue): string {
   if (issue.kind === 'unassembled')
     return 'The protocol could not be put together to be checked.';
-  if (issue.code === 'custom') return issue.message;
+  if (issue.kind === 'release' || issue.code === 'custom') return issue.message;
   if (issue.absent) return 'Something required is missing.';
   return SENTENCES[issue.code] ?? 'Something here is not valid.';
 }
@@ -80,7 +80,7 @@ export default function ProblemsPanel({
               const target = locateProblem(
                 issue.path,
                 stages,
-                issue.kind === 'schema' ? issue.objectId : undefined,
+                issue.kind === 'unassembled' ? undefined : issue.objectId,
               );
               const where = location(target, stages);
               return (

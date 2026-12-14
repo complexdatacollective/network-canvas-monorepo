@@ -140,13 +140,15 @@ export default function RedcapBar() {
     setLeaving(true);
     try {
       await whenSaved(project);
-      window.parent.location.href = parentHost().ctx.urls.home;
     } catch (error) {
-      setLeaving(false);
       setNote(
         `Your changes could not be saved, so the editor stays open. Not saved: ${errorText(error)}`,
       );
+      return;
+    } finally {
+      setLeaving(false);
     }
+    window.parent.location.href = parentHost().ctx.urls.home;
   };
 
   const downloadNetcanvas = async () => {

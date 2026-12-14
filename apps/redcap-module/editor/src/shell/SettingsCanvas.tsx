@@ -1,9 +1,12 @@
+import { useLayoutEffect } from 'react';
+
 import { Alert } from '@codaco/fresco-ui/Alert';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import TextAreaField from '@codaco/fresco-ui/form/fields/TextArea';
 import { FieldsDisabled } from '@codaco/fresco-ui/form/FieldsDisabled';
 import Form from '@codaco/fresco-ui/form/Form';
+import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import type { FormSubmissionResult } from '@codaco/fresco-ui/form/store/types';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import Heading from '@codaco/fresco-ui/typography/Heading';
@@ -32,7 +35,35 @@ const refusal = (result: SubmitResult): string | undefined => {
   }
 };
 
-export default function SettingsCanvas() {
+const text = (value: unknown): string =>
+  typeof value === 'string' ? value.trim() : '';
+
+function ReportUnsaved({
+  savedName,
+  savedDescription,
+  onUnsavedChange,
+}: Readonly<{
+  savedName: string;
+  savedDescription: string;
+  onUnsavedChange: (unsaved: boolean) => void;
+}>) {
+  const unsaved = useFormStore(
+    (state) =>
+      text(state.fields.get('name')?.value) !== savedName ||
+      text(state.fields.get('description')?.value) !== savedDescription,
+  );
+
+  useLayoutEffect(() => {
+    onUnsavedChange(unsaved);
+    return () => onUnsavedChange(false);
+  }, [unsaved, onUnsavedChange]);
+
+  return null;
+}
+
+export default function SettingsCanvas({
+  onUnsavedChange,
+}: Readonly<{ onUnsavedChange: (unsaved: boolean) => void }>) {
   const { document, access, submit } = useSectionMutation(SETTINGS_SECTION);
   const readOnly = access !== 'editing';
 
@@ -40,9 +71,8 @@ export default function SettingsCanvas() {
     values: Record<string, unknown>,
   ): Promise<FormSubmissionResult> => {
     if (document === undefined) return { success: false };
-    const name = typeof values.name === 'string' ? values.name.trim() : '';
-    const description =
-      typeof values.description === 'string' ? values.description.trim() : '';
+    const name = text(values.name);
+    const description = text(values.description);
     const { description: _previous, ...rest } = document;
     const message = refusal(
       await submit({
@@ -71,6 +101,11 @@ export default function SettingsCanvas() {
         <Paragraph>Reading the protocol…</Paragraph>
       ) : (
         <Form onSubmit={save} className="flex flex-col gap-4">
+          <ReportUnsaved
+            savedName={text(document.name)}
+            savedDescription={text(document.description)}
+            onUnsavedChange={onUnsavedChange}
+          />
           <FieldsDisabled disabled={readOnly}>
             <Field
               name="name"

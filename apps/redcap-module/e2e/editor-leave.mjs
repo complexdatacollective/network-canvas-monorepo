@@ -3,7 +3,8 @@
 // opened again. REDCap's answers to the module's saves are delayed by two
 // seconds, so that the save is still running when the button is selected.
 // Then, with every save refused, the button leaves the editor open and says
-// why.
+// why. Last, an unsaved stage edit or unsaved settings ask before the page is
+// left, and unsaved settings ask before another section is opened.
 //   python3 -I scripts/setup_architect.py <state> --title "Leave demo"
 //   node e2e/editor-leave.mjs <state>
 import assert from 'node:assert/strict';
@@ -84,6 +85,83 @@ console.log(
   JSON.stringify({ refusedShown, stayed }),
 );
 await context.unroute('**/*', refuse);
+
+({ frame } = await E.openEditor(page, pid));
+const unloadAsked = async () => {
+  const asked = page
+    .waitForEvent('dialog', { timeout: 10000 })
+    .then(async (dialog) => {
+      const type = dialog.type();
+      await dialog.dismiss();
+      return type === 'beforeunload';
+    })
+    .catch(() => false);
+  await back();
+  const result = await asked;
+  await frame.locator('[data-nc-action="back"]').waitFor({ timeout: 10000 });
+  return result && page.url().includes('pages%2Farchitect');
+};
+
+await E.openStage(frame, NAME);
+await E.setStageName(frame, `${NAME} edited`);
+const stageAsked = await unloadAsked();
+console.log(
+  stageAsked ? 'ok  ' : 'FAIL',
+  'an unsaved stage edit asks before the page is left',
+);
+await E.saveStage(frame);
+
+await E.openSection(frame, 'Settings');
+const nameField = frame.getByRole('textbox', { name: 'Protocol name' });
+const savedName = await nameField.inputValue();
+await nameField.fill(`${savedName} edited`);
+const settingsUnloadAsked = await unloadAsked();
+console.log(
+  settingsUnloadAsked ? 'ok  ' : 'FAIL',
+  'unsaved settings ask before the page is left',
+);
+await E.outline(frame)
+  .getByRole('button', { name: 'Resources', exact: true })
+  .click();
+const settingsSwitchAsked = await frame
+  .getByText('Discard unsaved changes?')
+  .waitFor({ timeout: 10000 })
+  .then(
+    () => true,
+    () => false,
+  );
+console.log(
+  settingsSwitchAsked ? 'ok  ' : 'FAIL',
+  'unsaved settings ask before another section is opened',
+);
+await frame.getByRole('button', { name: 'Keep editing' }).click();
+await nameField.fill(savedName);
+let quietAfterRestore = true;
+page.once('dialog', async (dialog) => {
+  quietAfterRestore = false;
+  await dialog.dismiss();
+});
+await E.outline(frame)
+  .getByRole('button', { name: 'Resources', exact: true })
+  .click();
+await frame
+  .getByRole('heading', { name: 'Resources', level: 2 })
+  .waitFor({ timeout: 10000 });
+console.log(
+  quietAfterRestore ? 'ok  ' : 'FAIL',
+  'settings put back as saved do not ask',
+);
+
 assert.deepEqual(errors, []);
 await browser.close();
-process.exit(kept && refusedShown && stayed ? 0 : 1);
+process.exit(
+  kept &&
+    refusedShown &&
+    stayed &&
+    stageAsked &&
+    settingsUnloadAsked &&
+    settingsSwitchAsked &&
+    quietAfterRestore
+    ? 0
+    : 1,
+);

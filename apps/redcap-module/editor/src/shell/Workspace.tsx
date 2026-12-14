@@ -220,12 +220,13 @@ export default function Workspace() {
       setSelectionState({ kind: 'stage', stageId: first.id });
   }
 
+  const unsaved = stageDirty || sectionUnsaved;
   useEffect(() => {
-    if (!sectionUnsaved) return undefined;
+    if (!unsaved) return undefined;
     const ask = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener('beforeunload', ask);
     return () => window.removeEventListener('beforeunload', ask);
-  }, [sectionUnsaved]);
+  }, [unsaved]);
 
   useEffect(() => {
     if (focusCanvas === 0) return;

@@ -23,7 +23,9 @@ export const SECTIONS: readonly SectionEntry[] = [
     id: 'settings',
     label: 'Settings',
     place: 'beforeStages',
-    render: () => <SettingsCanvas />,
+    render: ({ onUnsavedChange }) => (
+      <SettingsCanvas onUnsavedChange={onUnsavedChange} />
+    ),
   },
   {
     id: 'codebook',
