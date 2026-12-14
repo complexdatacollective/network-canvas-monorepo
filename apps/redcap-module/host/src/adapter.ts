@@ -1,6 +1,11 @@
 import type { SessionFinish, SessionSnapshot } from '@codaco/interview';
 
 import type { ProtocolPayload } from './prepareProtocol';
+import {
+  isPreviewPayload,
+  PREVIEW_READY,
+  type PreviewOptions,
+} from './preview';
 import type { RecordRow } from './redcap/dictionary';
 
 /**
@@ -101,7 +106,7 @@ export type FinishResult =
  * (project, record, survey hash or signed-in user).
  */
 export type HostAdapter = {
-  mode: 'survey' | 'data-entry' | 'standalone';
+  mode: 'survey' | 'data-entry' | 'standalone' | 'preview';
   record: string;
   recordIdField: string;
   hostInstrument: string;
@@ -114,6 +119,7 @@ export type HostAdapter = {
     id: string;
     bytes?: Uint8Array;
     payload?: ProtocolPayload;
+    preview?: PreviewOptions;
   }>;
   loadProgress(): Promise<LoadedProgress>;
   /**
@@ -202,7 +208,71 @@ function standaloneAdapter(): HostAdapter {
   };
 }
 
+const PREVIEW_WAIT_MS = 30_000;
+
+function previewAdapter(): HostAdapter {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- lib.dom types window.opener as any
+  const opener = window.opener as Window | null;
+  return {
+    mode: 'preview',
+    record: 'preview',
+    recordIdField: 'record_id',
+    hostInstrument: 'interview',
+    loadProtocol: () =>
+      new Promise((resolve, reject) => {
+        if (!opener) {
+          reject(
+            new Error(
+              'this preview has ended. Open it again from the protocol editor.',
+            ),
+          );
+          return;
+        }
+        const cleanup = () => {
+          clearTimeout(timer);
+          window.removeEventListener('message', onMessage);
+        };
+        const onMessage = (event: MessageEvent) => {
+          if (event.source !== opener) return;
+          if (event.origin !== window.location.origin) return;
+          if (!isPreviewPayload(event.data)) return;
+          cleanup();
+          const { payload, options } = event.data;
+          document.title = `Preview of ${payload.name}`;
+          resolve({
+            name: payload.name,
+            id: payload.id,
+            payload,
+            preview: options,
+          });
+        };
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(
+            new Error(
+              'the protocol editor did not send the protocol. Close this tab and open the preview again from the protocol editor.',
+            ),
+          );
+        }, PREVIEW_WAIT_MS);
+        window.addEventListener('message', onMessage);
+        opener.postMessage({ type: PREVIEW_READY }, window.location.origin);
+      }),
+    loadProgress: () =>
+      Promise.resolve({
+        status: '0',
+        progress: null,
+        revision: 0,
+        writer: null,
+        seq: 0,
+      }),
+    saveProgress: () => Promise.resolve({ revision: 0 }),
+    finish: () => Promise.resolve({ ok: true }),
+  };
+}
+
 export function getAdapter(): HostAdapter {
+  if (new URLSearchParams(window.location.search).has('preview'))
+    return previewAdapter();
   if (window.NC_REDCAP_HOST) return window.NC_REDCAP_HOST;
   try {
     if (window.parent !== window && window.parent.NC_REDCAP_HOST)

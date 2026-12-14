@@ -29,6 +29,7 @@ import {
 } from './adapter';
 import { openJournal } from './journal';
 import { prepareProtocol, preparePayload } from './prepareProtocol';
+import { exampleNetwork, withoutSkipLogic } from './previewSession';
 import {
   chooseCopy,
   completedState,
@@ -54,9 +55,10 @@ type Loaded = {
   /** In REDCap: each resource's signed address on REDCap's server, by resource id. */
   assetUrls: Readonly<Record<string, string>> | undefined;
   mappable: MappableProtocol;
-  /** REDCap name parts fixed by Architect in REDCap, if it published this file. */
+  /** REDCap name parts fixed by the protocol editor, if it published this file. */
   names: StableNames | undefined;
   step: number;
+  initialStage: number | undefined;
   protocolLabel: string;
   sync: ProgressSync;
   decision: JournalDecision;
@@ -133,7 +135,7 @@ function withExitWording<
 }
 
 async function load(adapter: HostAdapter): Promise<Loaded> {
-  const [{ bytes, payload, name, id }, server] = await Promise.all([
+  const [{ bytes, payload, name, id, preview }, server] = await Promise.all([
     adapter.loadProtocol(),
     adapter.loadProgress(),
   ]);
@@ -154,10 +156,15 @@ async function load(adapter: HostAdapter): Promise<Loaded> {
   // shares a previous-wave roster asks for a copy of its own, which only the
   // runtime sees.
   const protocol = perTypePreviousWaveRosters(
-    currentProtocolToPayload(validated, {
-      id,
-      importedAt: '2026-01-01T00:00:00.000Z',
-    }),
+    currentProtocolToPayload(
+      preview && !preview.respectSkipLogic
+        ? withoutSkipLogic(validated)
+        : validated,
+      {
+        id,
+        importedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ),
   );
   const mappable: MappableProtocol = { ...validated, name };
 
@@ -205,7 +212,7 @@ async function load(adapter: HostAdapter): Promise<Loaded> {
   });
 
   let session: SessionSnapshot;
-  let step = 0;
+  let step = preview?.startStep ?? 0;
   const resumeFrom =
     decision.use === 'journal' ? decision.entry.progress : server.progress;
   if (resumeFrom && resumeFrom.protocolHash === protocol.hash) {
@@ -246,6 +253,11 @@ async function load(adapter: HostAdapter): Promise<Loaded> {
         },
       };
     }
+    if (preview?.exampleData)
+      session = {
+        ...session,
+        ...(await exampleNetwork(validated, assetUrls ?? {}, step)),
+      };
   }
   const completed = completedState(session, server);
   adapter.mark?.('protocol-ready');
@@ -263,6 +275,7 @@ async function load(adapter: HostAdapter): Promise<Loaded> {
     mappable,
     names,
     step,
+    initialStage: preview?.respectSkipLogic ? preview.startStep : undefined,
     protocolLabel,
     sync,
     decision,
@@ -459,14 +472,21 @@ export default function App() {
 
   const completedActions = useMemo<readonly CompletedAction[] | undefined>(
     () =>
-      adapter.close
+      adapter.mode === 'preview'
         ? [
             {
-              label: 'Return to the REDCap record',
-              onAction: () => adapter.close?.(),
+              label: 'Start the preview again',
+              onAction: () => window.location.reload(),
             },
           ]
-        : undefined,
+        : adapter.close
+          ? [
+              {
+                label: 'Return to the REDCap record',
+                onAction: () => adapter.close?.(),
+              },
+            ]
+          : undefined,
     [adapter],
   );
 
@@ -490,30 +510,49 @@ export default function App() {
       </div>
     );
   }
+  const preview = adapter.mode === 'preview';
+  const shell = (
+    <Shell
+      requestedLocales={navigator.languages}
+      payload={loaded.payload}
+      currentStep={step}
+      onStepChange={onStepChange}
+      onSync={onSync}
+      onFinish={onFinish}
+      onRequestAsset={onRequestAsset}
+      completedActions={completedActions}
+      // The interview's own exit button saves and leaves.
+      // The Shell writes every pending change before calling it. Co-produced:
+      // back to the form. Survey with Save & Return Later: REDCap's own
+      // save-and-return submit, which shows the return code.
+      onExit={onExit}
+      allowUserScaling
+      allowStageNavigation={preview}
+      initialStageOverrideIndex={loaded.initialStage}
+      disableAnalytics
+      analytics={{
+        installationId: 'redcap-prototype',
+        hostApp: 'redcap-external-module',
+        appName: 'REDCap',
+      }}
+    />
+  );
+  if (preview) {
+    return (
+      <div className="flex h-dvh flex-col">
+        <header className="border-outline bg-surface text-surface-contrast shrink-0 border-b px-4 py-2">
+          <p className="m-0 text-sm font-semibold">
+            Preview of the protocol in the editor. Nothing that you enter here
+            is saved.
+          </p>
+        </header>
+        <div className="min-h-0 flex-1">{shell}</div>
+      </div>
+    );
+  }
   return (
     <div className="h-dvh">
-      <Shell
-        requestedLocales={navigator.languages}
-        payload={loaded.payload}
-        currentStep={step}
-        onStepChange={onStepChange}
-        onSync={onSync}
-        onFinish={onFinish}
-        onRequestAsset={onRequestAsset}
-        completedActions={completedActions}
-        // The interview's own exit button saves and leaves.
-        // The Shell writes every pending change before calling it. Co-produced:
-        // back to the form. Survey with Save & Return Later: REDCap's own
-        // save-and-return submit, which shows the return code.
-        onExit={onExit}
-        allowUserScaling
-        disableAnalytics
-        analytics={{
-          installationId: 'redcap-prototype',
-          hostApp: 'redcap-external-module',
-          appName: 'REDCap',
-        }}
-      />
+      {shell}
       {/* The interview's own dialog component, in the interview's theme. It
           cannot be dismissed: this window may no longer save, so the only
           way on is to reload. */}

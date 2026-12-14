@@ -2,12 +2,12 @@
 namespace NetworkCanvas\NetworkCanvasModule;
 
 /**
- * Prototype: Network Canvas Architect inside REDCap (pages/architect.php).
+ * Prototype: the Network Canvas protocol editor inside REDCap (pages/architect.php).
  *
  * Storage (module project settings unless noted):
  *   architect-protocol      working copy, protocol JSON (when there is none
  *                           and protocol-file is set, architect-load returns
- *                           that file as startFrom and Architect starts from it)
+ *                           that file as startFrom and the protocol editor starts from it)
  *   architect-revision      increases by one on every save; a save must name
  *                           the revision it was based on (out-of-date windows
  *                           are refused)
@@ -27,7 +27,7 @@ namespace NetworkCanvas\NetworkCanvasModule;
  *                           only ever added, never replaced or removed
  *   architect-labels        instrument names shown in REDCap, by instrument
  *   architect-refusal       {revision, reason}: why the saved revision cannot
- *                           be handed to a host (Architect's download check)
+ *                           be handed to a host (the protocol editor's download check)
  *   architect-rights-forms  nc_ instruments whose user rights were set
  *   module log              nc-architect-published, one entry per version
  *
@@ -61,11 +61,18 @@ trait ArchitectTrait
                         return ['status' => $status, 'ms' => $this->archMs($t0)];
                     });
                 case 'architect-apply':
-                    return $this->archLocked($pid, fn() => ['sync' => $this->archSync($pid), 'status' => $this->archStatus($pid, false), 'ms' => $this->archMs($t0)]);
+                    return $this->archLocked($pid, function () use ($pid, $t0) {
+                        // With the Draft Mode hook, entering Draft Mode has
+                        // written the waiting changes already: syncing again
+                        // would record an empty write over that one.
+                        $rowsJson = $this->archGet($pid, 'architect-rows');
+                        $waiting = $rowsJson && sha1($rowsJson) !== $this->archGet($pid, 'architect-applied-hash');
+                        return ['sync' => $waiting ? $this->archSync($pid) : $this->archJson($pid, 'architect-sync'), 'status' => $this->archStatus($pid, false), 'ms' => $this->archMs($t0)];
+                    });
                 case 'architect-publish':
                     return $this->archLocked($pid, fn() => $this->archPublish($pid, $user_id, $payload, $t0));
                 case 'architect-have':
-                    // Which resource files REDCap does not have yet (Architect uploads only those).
+                    // Which resource files REDCap does not have yet (the protocol editor uploads only those).
                     return ['missing' => $this->resMissing($pid, (array)($payload['hashes'] ?? []))];
                 case 'architect-compare':
                     return $this->archCompareContext($pid);
@@ -74,7 +81,7 @@ trait ArchitectTrait
                 case 'architect-names':
                     // Choice codes for names saved before codes were: stored
                     // without a new revision, because REDCap's fields keep
-                    // the codes that they have (opening Architect changes nothing).
+                    // the codes that they have (opening the protocol editor changes nothing).
                     return $this->archLocked($pid, function () use ($pid, $payload) {
                         if ((int)($payload['revision'] ?? -1) !== (int)$this->archGet($pid, 'architect-revision')) return ['skipped' => true];
                         $sent = json_decode((string)($payload['names'] ?? '{}'), true) ?: [];
@@ -139,7 +146,7 @@ trait ArchitectTrait
         $hasWorkingCopy = is_string($protocol) && $protocol !== '';
         // No working copy yet, but the project already has an interview
         // protocol (uploaded in the module settings or through the API):
-        // Architect starts from that file instead of a blank protocol.
+        // The protocol editor starts from that file instead of a blank protocol.
         $start = null;
         if (!$hasWorkingCopy) {
             $p = $this->resPayload($pid, $t0, 'all');
@@ -147,11 +154,11 @@ trait ArchitectTrait
         }
         return [
             'revision' => (int)($this->archGet($pid, 'architect-revision') ?? 0),
-            // API keys decrypted: Architect is for Project Design rights only.
+            // API keys decrypted: the protocol editor is for Project Design rights only.
             'protocol' => $hasWorkingCopy ? $this->secOpenProtocol($pid, $protocol, 'all') : null,
             'startFrom' => $start,
             // The working copy's resources: each with its sha256 and a signed
-            // address, so Architect downloads only files it does not hold.
+            // address, so the protocol editor downloads only files it does not have.
             'resources' => $this->resManifest($pid, $this->archJson($pid, 'architect-resources') ?: []),
             'upload' => [
                 'url' => $this->getUrl('pages/resource-upload.php'),
@@ -223,7 +230,7 @@ trait ArchitectTrait
         $this->archSet($pid, 'architect-protocol', $protocolJson);
         $this->archSet($pid, 'architect-revision', $rev);
         $this->archSet($pid, 'architect-saved', json_encode(['at' => date('Y-m-d H:i:s'), 'by' => $user_id, 'revision' => $rev, 'bytes' => strlen($protocolJson)]));
-        // The resources: {assetId: sha256}. Architect has uploaded every file
+        // The resources: {assetId: sha256}. The protocol editor has uploaded every file
         // that REDCap did not have (pages/resource-upload.php) before saving.
         if (isset($payload['resources'])) {
             $map = json_decode((string)$payload['resources'], true);
@@ -236,7 +243,7 @@ trait ArchitectTrait
             $labels = array_filter($labels, fn($l, $form) => str_starts_with((string)$form, 'nc_') && is_string($l) && $l !== '', ARRAY_FILTER_USE_BOTH);
             $this->archSet($pid, 'architect-labels', json_encode(array_map(fn($l) => mb_substr(strip_tags($l), 0, 200), $labels), JSON_FORCE_OBJECT));
         }
-        // Architect's own check of whether the protocol may be handed out (a
+        // The protocol editor's own check of whether the protocol may be handed out (a
         // missing finish text, labels that read the same, …), for this revision.
         $this->archSet($pid, 'architect-refusal', json_encode(['revision' => $rev, 'reason' => trim(mb_substr((string)($payload['refusal'] ?? ''), 0, 500))]));
         $rowsJson = json_encode(array_values($rows));
@@ -375,8 +382,8 @@ trait ArchitectTrait
             } else {
                 $before = $this->archModuleRows($pid, $status === 1 && $draft > 0, $host);
                 $after = $this->archKeyed($rows);
-                // The administrators do not let Architect write into drafts:
-                // the researcher uploads the data dictionary that Architect
+                // The administrators do not let the protocol editor write into drafts:
+                // the researcher uploads the data dictionary that the protocol editor
                 // offers, on REDCap's Data Dictionary page.
                 $info['outcome'] = ($status === 1 && $draft === 1) ? 'manual' : (($status === 1 && $draft === 0) ? 'held' : 'refused');
             }
@@ -384,7 +391,7 @@ trait ArchitectTrait
             if ($info['outcome'] === 'applied' || $info['outcome'] === 'drafted') {
                 $this->archSet($pid, 'architect-applied-hash', $hash);
                 if (!$this->archGet($pid, 'interview-instrument')) $this->archSet($pid, 'interview-instrument', $host);
-                \REDCap::logEvent('Network Canvas Architect: ' . ($info['outcome'] === 'applied' ? 'changed the fields' : 'wrote changes into the draft'), sprintf('%d added, %d changed, %d removed', count($info['added']), count($info['changed']), count($info['removed'])), null, null, null, $pid);
+                \REDCap::logEvent('Network Canvas protocol editor: ' . ($info['outcome'] === 'applied' ? 'changed the fields' : 'wrote changes into the draft'), sprintf('%d added, %d changed, %d removed', count($info['added']), count($info['changed']), count($info['removed'])), null, null, null, $pid);
             }
         } catch (\Throwable $e) {
             $info['outcome'] = 'error';
@@ -429,7 +436,7 @@ trait ArchitectTrait
             $this->query('insert into redcap_events_repeat (event_id, form_name, custom_repeat_form_label) values (?, ?, ?)', [$event, $form, $label === '' ? null : $label]);
             $set[] = $form;
         }
-        if ($set) \REDCap::logEvent('Network Canvas Architect: made instruments repeating', implode(', ', $set), null, null, null, $pid);
+        if ($set) \REDCap::logEvent('Network Canvas protocol editor: made instruments repeating', implode(', ', $set), null, null, null, $pid);
         return $set;
     }
 
@@ -480,7 +487,7 @@ trait ArchitectTrait
             // hook do not tell modules when Draft Mode starts or a draft is
             // approved, so the page's regular status check looks. With the
             // hook, archDraftModeChanged runs this check when the change
-            // happens (even with Architect closed), and the status check finds
+            // happens (even with the protocol editor closed), and the status check finds
             // nothing left to do.
             // Changes not yet in REDCap: act on the project's current state
             // (write into a draft that is now open; record "held" once a
@@ -491,7 +498,7 @@ trait ArchitectTrait
                 $this->archSync($pid);
                 $pending = sha1($rowsJson) !== $this->archGet($pid, 'architect-applied-hash');
             }
-            // Architect may not write into drafts: the researcher uploads the
+            // The protocol editor may not write into drafts: the researcher uploads the
             // data dictionary into the draft. Once the draft (or, after
             // approval, the live dictionary) has exactly the module's rows,
             // the changes are no longer waiting.
@@ -533,7 +540,7 @@ trait ArchitectTrait
         elseif ($problems) $blocked = $status === 0 ? 'REDCap\'s fields do not match the protocol.' : 'REDCap\'s live fields do not match the protocol yet. The changes take effect when the draft is approved.';
         elseif ($repeatingMissing) $blocked = 'Some instruments are not repeating yet: ' . implode(', ', $repeatingMissing);
         $refusal = $this->archJson($pid, 'architect-refusal');
-        if ($blocked === null && $refusal && (int)$refusal['revision'] === $revision && $refusal['reason'] !== '') $blocked = 'Architect cannot hand out the protocol: ' . $refusal['reason'] . '.';
+        if ($blocked === null && $refusal && (int)$refusal['revision'] === $revision && $refusal['reason'] !== '') $blocked = 'The protocol editor cannot hand out the protocol: ' . $refusal['reason'] . '.';
         // A public survey link opens the project's first instrument before
         // REDCap has saved a record, so the interview cannot start there.
         $forms = array_keys($Proj->forms);
@@ -567,11 +574,11 @@ trait ArchitectTrait
      * Called by the proposed redcap_module_draft_mode_changed hook when
      * REDCap changes the project's Draft Mode ($action: enter, submit,
      * approve, auto_approve, reject, reset or cancel), whether or not
-     * Architect is open. Runs the status check's work at once (write waiting
+     * the protocol editor is open. Runs the status check's work at once (write waiting
      * changes into a draft that is now open, make new nc_ instruments
      * repeating, give users rights to them, record "held" after a review)
      * and stores what happened in architect-draft-event, which the status
-     * check returns. Without the hook (older REDCap), Architect's status
+     * check returns. Without the hook (older REDCap), the protocol editor's status
      * check does the same work the next time that it looks.
      */
     public function archDraftModeChanged($pid, $action)
@@ -607,7 +614,7 @@ trait ArchitectTrait
                 'sync' => (string)($event['sync'] ?? ''),
             ]);
         } catch (\Throwable $e) {
-            // Never break REDCap's Draft Mode page; Architect's status check
+            // Never break REDCap's Draft Mode page; the protocol editor's status check
             // does the same work when it next looks.
             try {
                 $this->log('nc-draft-mode-changed', ['project_id' => $pid, 'action' => $action, 'error' => $e->getMessage()]);
@@ -642,7 +649,7 @@ trait ArchitectTrait
             }
         }
         // Where each name part was used, so that a deleted variable's name is
-        // never given to a new one (Architect reads it; designs do not).
+        // never given to a new one (the protocol editor reads it; designs do not).
         foreach (($sent['scopes'] ?? []) as $id => $scope) {
             if (!isset($names['scopes'][$id]) && is_string($scope) && preg_match('/^(ego|node|edge)(:[^\s]{1,200})?$/', $scope)) $names['scopes'][$id] = $scope;
         }
@@ -712,13 +719,13 @@ trait ArchitectTrait
         $this->archSet($pid, 'architect-publish-error', '');
         if (!$this->archGet($pid, 'interview-instrument')) $this->archSet($pid, 'interview-instrument', $this->archHost($pid));
         $this->log('nc-architect-published', ['version' => $version, 'revision' => $revision, 'version_doc' => (int)$docId, 'file' => $file]);
-        \REDCap::logEvent("Network Canvas Architect: published protocol version $version", $file, null, null, null, $pid);
+        \REDCap::logEvent("Network Canvas protocol editor: published protocol version $version", $file, null, null, null, $pid);
         return ['ok' => true, 'published' => $info, 'status' => $this->archStatus($pid, false)];
     }
 
     /* ------------------------------------------- settings and housekeeping */
 
-    /** System setting: may Architect write into Draft Mode drafts? (default yes) */
+    /** System setting: may the protocol editor write into Draft Mode drafts? (default yes) */
     private function archDraftWrites()
     {
         return $this->getSystemSetting('architect-draft-writes') !== 'no';
@@ -727,7 +734,7 @@ trait ArchitectTrait
     /**
      * REDCap names a new instrument after its form name ("nc_node_person"
      * becomes "Nc Node Person"); a data dictionary cannot set the name. The
-     * names that Architect sends ("Network Canvas node: Person") are written
+     * names that the protocol editor sends ("Network Canvas node: Person") are written
      * into the live dictionary (development) or the draft.
      */
     private function archApplyLabels($pid, $table)
@@ -794,7 +801,7 @@ trait ArchitectTrait
             }
         }
         $this->archSet($pid, 'architect-rights-forms', json_encode(array_values(array_merge($done, $new))));
-        \REDCap::logEvent('Network Canvas Architect: gave users the same rights to new instruments as to the interview instrument', implode(', ', $new) . " (as $host)", null, null, null, $pid);
+        \REDCap::logEvent('Network Canvas protocol editor: gave users the same rights to new instruments as to the interview instrument', implode(', ', $new) . " (as $host)", null, null, null, $pid);
         return $new;
     }
 
@@ -814,7 +821,7 @@ trait ArchitectTrait
     }
 
     /**
-     * What Architect needs to compare REDCap's fields with the protocol and
+     * What the protocol editor needs to compare REDCap's fields with the protocol and
      * to predict REDCap's decision on a Draft Mode submission: the live
      * dictionary, the draft, what the stored data says about each field,
      * the record counts and the server's approval rules.
@@ -912,9 +919,9 @@ trait ArchitectTrait
     /**
      * New nc_ instruments get user rights as soon as anyone opens a project
      * page (a draft approved by an administrator creates them while
-     * Architect is closed). REDCap's Online Designer and Data Dictionary
-     * pages say that the nc_ instruments are managed by Architect, because
-     * Architect replaces them whenever the protocol changes. Called from the
+     * the protocol editor is closed). REDCap's Online Designer and Data Dictionary
+     * pages say that the nc_ instruments are managed by the protocol editor, because
+     * the protocol editor replaces them whenever the protocol changes. Called from the
      * module's redcap_every_page_top (a class method hides a trait's).
      */
     public function archEveryPageTop($project_id)
@@ -931,16 +938,16 @@ trait ArchitectTrait
         if (!$forms) return;
         $form = (string)($_GET['page'] ?? '');
         $url = htmlspecialchars($this->getUrl('pages/architect.php'), ENT_QUOTES);
-        $link = "<a href=\"$url\" style=\"font-weight:bold\">Network Canvas Architect</a>";
+        $link = "<a href=\"$url\" style=\"font-weight:bold\">the Network Canvas protocol editor</a>";
         if (PAGE === 'Design/online_designer.php' && str_starts_with($form, 'nc_')) {
-            $title = 'This instrument is managed by Network Canvas Architect.';
-            $text = "Its fields are created from the interview protocol. Change the protocol in $link instead: changes that you make here are replaced the next time that the protocol is saved in Architect.";
+            $title = 'This instrument is managed by the Network Canvas protocol editor.';
+            $text = "Its fields are created from the interview protocol. Change the protocol in $link instead: changes that you make here are replaced the next time that the protocol is saved in the protocol editor.";
         } else {
             $label = fn($f) => htmlspecialchars($Proj->forms[$f]['menu'] ?? $f, ENT_QUOTES);
             $list = implode(', ', array_map($label, $forms));
             $host = htmlspecialchars($this->archHost($project_id), ENT_QUOTES);
-            $title = 'Some instruments are managed by Network Canvas Architect.';
-            $text = "The instruments whose names start with \"nc_\" ($list), and the fields whose names start with \"nc_\" on the \"$host\" instrument, are created from the interview protocol. Change the protocol in $link instead: changes that you make to them here are replaced the next time that the protocol is saved in Architect.";
+            $title = 'Some instruments are managed by the Network Canvas protocol editor.';
+            $text = "The instruments whose names start with \"nc_\" ($list), and the fields whose names start with \"nc_\" on the \"$host\" instrument, are created from the interview protocol. Change the protocol in $link instead: changes that you make to them here are replaced the next time that the protocol is saved in the protocol editor.";
         }
         echo "<div id=\"nc-managed-warning\" class=\"alert alert-warning\" role=\"note\" style=\"max-width:900px;margin:10px 0;clear:both\"><b>$title</b> $text</div>"
             . "<script>document.addEventListener('DOMContentLoaded',function(){var w=document.getElementById('nc-managed-warning'),h=document.querySelector('#center #sub-nav'),c=document.querySelector('#center');if(!w)return;if(h)h.after(w);else if(c)c.prepend(w);});</script>";

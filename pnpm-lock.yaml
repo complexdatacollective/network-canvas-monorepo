@@ -2002,9 +2002,6 @@ importers:
       '@codaco/app-i18n':
         specifier: workspace:^
         version: link:../../packages/app-i18n
-      '@codaco/architect':
-        specifier: workspace:^
-        version: link:../architect
       '@codaco/fresco-ui':
         specifier: workspace:^
         version: link:../../packages/fresco-ui
@@ -2017,6 +2014,9 @@ importers:
       '@codaco/network-exporters':
         specifier: workspace:^
         version: link:../../packages/network-exporters
+      '@codaco/protocol-builder':
+        specifier: workspace:^
+        version: link:../../packages/protocol-builder
       '@codaco/protocol-builder-core':
         specifier: workspace:^
         version: link:../../packages/protocol-builder-core
@@ -2026,30 +2026,30 @@ importers:
       '@codaco/protocol-validation':
         specifier: workspace:^
         version: link:../../packages/protocol-validation
+      '@codaco/shared-consts':
+        specifier: workspace:^
+        version: link:../../packages/shared-consts
+      '@codaco/studio-sync':
+        specifier: workspace:^
+        version: link:../../packages/studio-sync
       '@codaco/tailwind-config':
         specifier: workspace:^
         version: link:../../tooling/tailwind
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.6
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
       lucide-react:
         specifier: 'catalog:'
         version: 1.61.0(@types/react@19.3.0)(react@19.3.1)
-      motion:
-        specifier: 'catalog:'
-        version: 14.6.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: 'catalog:'
         version: 19.3.1
       react-dom:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
-      react-redux:
-        specifier: 'catalog:'
-        version: 9.3.0(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1)
-      wouter:
-        specifier: ^3.13.0
-        version: 3.13.0(react@19.3.1)
     devDependencies:
       '@codaco/tsconfig':
         specifier: workspace:^
@@ -2087,6 +2087,9 @@ importers:
       vite:
         specifier: ^8.3.5
         version: 8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.106.1)(sass@1.106.1)(terser@5.48.0)(tsx@4.23.15)(yaml@2.9.1)
+      vitest:
+        specifier: 'catalog:'
+        version: 5.0.5(@opentelemetry/api@1.9.1)(@types/node@24.19.2)(@vitest/browser-playwright@5.0.5)(@vitest/coverage-v8@5.0.5)(@vitest/ui@5.0.5)(jsdom@30.1.3(@noble/hashes@2.4.0))(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.106.1)(sass@1.106.1)(terser@5.48.0)(tsx@4.23.15)(yaml@2.9.1))
 
   apps/sketch:
     dependencies:

@@ -1,0 +1,17 @@
+@import '@codaco/tailwind-config/studio.css';
+@import '@codaco/fresco-ui/styles.css';
+@import '@codaco/protocol-builder/styles.css';
+@source '.';
+
+@layer base {
+  html,
+  body {
+    @apply text-text bg-background publish-colors text-base;
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}

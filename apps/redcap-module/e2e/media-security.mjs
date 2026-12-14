@@ -8,7 +8,8 @@ import fs from 'node:fs';
 
 import { chromium } from 'playwright';
 
-import { BASE, signIn, loadProject } from './lib.mjs';
+import { editorUrl } from './editor-lib.mjs';
+import { signIn, loadProject } from './lib.mjs';
 
 const [state, outDir, otherState] = process.argv.slice(2);
 const project = loadProject(state);
@@ -18,9 +19,7 @@ const context = await browser.newContext({
 });
 const page = await context.newPage();
 await signIn(page);
-await page.goto(
-  `${BASE}/ExternalModules/?prefix=network_canvas&page=pages%2Farchitect&pid=${project.pid}`,
-);
+await page.goto(editorUrl(project.pid));
 await page.waitForFunction(() => window.NC_ARCHITECT);
 const load = await page.evaluate(() =>
   window.NC_ARCHITECT.ajax('architect-load', {}),

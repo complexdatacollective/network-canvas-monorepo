@@ -5,16 +5,15 @@
 //   node e2e/media-anon-play.mjs <state>
 import { chromium } from 'playwright';
 
-import { BASE, signIn, loadProject } from './lib.mjs';
+import { editorUrl } from './editor-lib.mjs';
+import { signIn, loadProject } from './lib.mjs';
 
 const [state] = process.argv.slice(2);
 const project = loadProject(state);
 const browser = await chromium.launch({ headless: true });
 const admin = await (await browser.newContext()).newPage();
 await signIn(admin);
-await admin.goto(
-  `${BASE}/ExternalModules/?prefix=network_canvas&page=pages%2Farchitect&pid=${project.pid}`,
-);
+await admin.goto(editorUrl(project.pid));
 await admin.waitForFunction(() => window.NC_ARCHITECT);
 const load = await admin.evaluate(() =>
   window.NC_ARCHITECT.ajax('architect-load', {}),

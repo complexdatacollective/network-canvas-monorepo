@@ -2,15 +2,15 @@
 // interview in progress. Every module action that can
 // write is aborted in the browser, so nothing is saved or published.
 //   node e2e/scan-fix-check.mjs <screenshots> <pid> <event_id> <record>
-// 1. Architect: the project title in the page context, the timeline, and
-//    resources served by pages/resource.php (status, ETag), plus a changed
+// 1. The protocol editor: the project title in the page context, the
+//    outline, and resources served by pages/resource.php (status, ETag), plus a changed
 //    hash and a malformed hash (403).
 // 2. The data entry form of the record: the launch button's wording (from
 //    the status allow-list) and the interview loading in its frame.
 // 3. Record Status Dashboard: the in-progress marker.
 import { chromium } from 'playwright';
 
-import * as A from './architect-lib.mjs';
+import * as E from './editor-lib.mjs';
 import { BASE, signIn } from './lib.mjs';
 
 const [shots, pidArg, eventArg, recordArg] = process.argv.slice(2);
@@ -19,6 +19,11 @@ if (!shots || !pidArg || !eventArg || !recordArg)
     'usage: node e2e/scan-fix-check.mjs <screenshots> <pid> <event_id> <record>',
   );
 const pid = Number(pidArg);
+// The editor's first open saves the protocol, which this script blocks.
+if (E.revision(pid) === 0)
+  throw new Error(
+    `the protocol editor of project ${pid} has never been opened: open it once (it saves the protocol), then run this script`,
+  );
 const READS = new Set([
   'load',
   'get-protocol',
@@ -85,30 +90,27 @@ page.on('response', (res) => {
 });
 await signIn(page);
 
-// 1. Architect
-const { frame, ms } = await A.openArchitect(page, pid);
-out.architect = {
+// 1. The protocol editor
+const { frame, ms } = await E.openEditor(page, pid);
+out.editor = {
   openMs: ms,
   title: await page.evaluate(() => window.NC_ARCHITECT.ctx.title),
   titleInFrame: await frame.evaluate(
     () => window.parent.NC_ARCHITECT?.ctx?.title,
   ),
-  stages: await frame
-    .getByRole('list', { name: 'Protocol stages' })
-    .getByRole('listitem')
-    .count(),
+  stages: await E.outline(frame).locator('ol > li').count(),
 };
-out.architect.titleHasEntity = /&[a-z#0-9]+;/i.test(out.architect.title);
-await page.screenshot({ path: `${shots}/scan-fix-architect.png` });
-await A.go(frame, '/protocol/assets').catch((e) => errors.push(String(e)));
+out.editor.titleHasEntity = /&[a-z#0-9]+;/i.test(out.editor.title);
+await page.screenshot({ path: `${shots}/scan-fix-editor.png` });
+await E.openSection(frame, 'Resources').catch((e) => errors.push(String(e)));
 await frame
   .locator('img')
   .first()
   .waitFor({ timeout: 30000 })
   .catch(() => {});
 await new Promise((r) => setTimeout(r, 2500));
-await page.screenshot({ path: `${shots}/scan-fix-architect-resources.png` });
-out.architect.imagesShown = await frame.evaluate(
+await page.screenshot({ path: `${shots}/scan-fix-editor-resources.png` });
+out.editor.imagesShown = await frame.evaluate(
   () =>
     [...document.querySelectorAll('img')].filter(
       (i) => i.complete && i.naturalWidth > 0,
@@ -132,7 +134,7 @@ out.resources = {
     type: resources[0].type,
   },
 };
-// The signed addresses Architect was given (architect-load), fetched without
+// The signed addresses the editor was given (architect-load), fetched without
 // cookies, as a participant's browser would.
 const load = await page.evaluate(() =>
   window.NC_ARCHITECT.ajax('architect-load', {}),

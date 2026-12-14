@@ -73,7 +73,7 @@ export type DesignContext = {
   readonly hostInstrument: string;
   /**
    * Name parts fixed when a variable or entity type was first created
-   * (Architect in REDCap keeps them), by variable id and by type id. With
+   * (the protocol editor keeps them), by variable id and by type id. With
    * them, renaming a variable or type changes REDCap labels, not field or
    * instrument names. Without them names follow the codebook's names.
    */
@@ -107,8 +107,8 @@ export type StableNames = {
   readonly fields?: Readonly<Record<string, string>>;
   /**
    * Where each name part was used (`ego`, `node:<typeId>`, `edge:<typeId>`,
-   * or `node`/`edge` for types). Architect uses it to retire the names of
-   * deleted variables; designs do not read it.
+   * or `node`/`edge` for types). The protocol editor uses it to retire the
+   * names of deleted variables; designs do not read it.
    */
   readonly scopes?: Readonly<Record<string, string>>;
 };

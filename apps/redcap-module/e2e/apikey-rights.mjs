@@ -1,14 +1,14 @@
 // API keys and REDCap's rights (SecretTrait.php): as <user> (REDCap's
 // "View project as user", so that user's rights apply), and as the
-// administrator for comparison, record what the export page, Architect's
-// page, the architect-load action and the .netcanvas download give back.
+// administrator for comparison, record what the export page, the protocol
+// editor's page, the architect-load action and the .netcanvas download give back.
 //   node e2e/apikey-rights.mjs <state> <screenshots> <user> <shot n> <key file> [<other key file>]
 // Never prints a key: only whether a response contains one.
 import fs from 'node:fs';
 
 import { chromium } from 'playwright';
 
-import { architectUrl } from './architect-lib.mjs';
+import { editorUrl } from './editor-lib.mjs';
 import { BASE, loadProject, signIn } from './lib.mjs';
 
 const [state, shots, user, n, ...keyFiles] = process.argv.slice(2);
@@ -43,7 +43,7 @@ const impersonate = async (u) => {
 async function check(as) {
   const out = { as };
   responsesWithKey.length = 0;
-  // The export page: the protocol that it receives, and a test call to Architect's action.
+  // The export page: the protocol that it receives, and a test call to the editor's action.
   await page.goto(
     `${BASE}/ExternalModules/?prefix=network_canvas&page=pages%2Fexport&pid=${pid}`,
   );
@@ -80,17 +80,17 @@ async function check(as) {
     await page.screenshot({
       path: `${shots}/apikey-${n}-export-page-no-design-rights.png`,
     });
-  // Architect's page.
-  await page.goto(architectUrl(pid));
+  // The protocol editor's page.
+  await page.goto(editorUrl(pid));
   await sleep(1500);
-  out.architectPage = (await page.locator('#nc-arch-frame').count())
-    ? 'Architect opened'
+  out.editorPage = (await page.locator('#nc-arch-frame').count())
+    ? 'the editor opened'
     : ((await page.locator('#center, body').first().innerText())
         .replace(/\s+/g, ' ')
         .match(/[^.]*(rights|permission)[^.]*\./i)?.[0] ?? 'not opened');
   if (as !== 'admin')
     await page.screenshot({
-      path: `${shots}/apikey-${Number(n) + 1}-architect-page-no-design-rights.png`,
+      path: `${shots}/apikey-${Number(n) + 1}-editor-page-no-design-rights.png`,
     });
   // The .netcanvas download, with keys asked for.
   const dl = await page.evaluate(async (u) => {

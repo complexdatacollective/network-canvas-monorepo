@@ -223,7 +223,7 @@ trait ResourceTrait
         foreach (($protocol['assetManifest'] ?? []) as $id => $def) {
             if (($def['type'] ?? '') === 'apikey' || empty($def['source'])) continue;
             $tmp = $this->resZipEntry($zip, 'assets/' . $def['source']);
-            if ($tmp === null) continue; // a missing file stays missing, as in Architect
+            if ($tmp === null) continue; // a missing file stays missing
             $assets[$id] = $this->resStore($pid, $tmp, $def['source']);
         }
         $zip->close();
@@ -236,7 +236,7 @@ trait ResourceTrait
         ];
     }
 
-    /** Architect's earlier resource archive (index.json + assets/<id>) → {assetId: sha256}. */
+    /** The module's earlier resource archive (index.json + assets/<id>) → {assetId: sha256}. */
     private function resImportArchive($pid, $docId, $protocol)
     {
         [$path] = $this->resLocalCopy($docId);
@@ -287,12 +287,12 @@ trait ResourceTrait
                 \Files::deleteFileByDocId($archiveDoc, (int)$pid);
                 $this->log('nc-resources-migrated', ['what' => 'working copy', 'doc_id' => $archiveDoc]);
             }
-            // 2. The interview protocol file (uploaded, or published by Architect before this change).
+            // 2. The interview protocol file (uploaded, or published by the protocol editor before this change).
             if ($fileDoc && (int)($current['from'] ?? 0) !== $fileDoc) {
                 $imp = $this->resImportNetcanvas($pid, $fileDoc);
-                $byArchitect = $published && (int)($published['docId'] ?? 0) === $fileDoc;
+                $byEditor = $published && (int)($published['docId'] ?? 0) === $fileDoc;
                 $doc = $this->resWriteVersion($pid, [
-                    'name' => $byArchitect ? preg_replace('/ v\d+$/', '', $imp['name']) : $imp['name'],
+                    'name' => $byEditor ? preg_replace('/ v\d+$/', '', $imp['name']) : $imp['name'],
                     'file' => $imp['name'],
                     // The address the interview has always used for this file,
                     // so that nothing about a resumed interview changes.
@@ -301,10 +301,10 @@ trait ResourceTrait
                     'names' => $imp['names'],
                     'assets' => $imp['assets'],
                 ]);
-                $entry = ['version' => (int)($byArchitect ? $published['version'] : 0), 'doc' => $doc, 'auto' => false, 'hashes' => array_values($imp['assets']), 'at' => date('Y-m-d H:i:s'), 'from' => $fileDoc];
+                $entry = ['version' => (int)($byEditor ? $published['version'] : 0), 'doc' => $doc, 'auto' => false, 'hashes' => array_values($imp['assets']), 'at' => date('Y-m-d H:i:s'), 'from' => $fileDoc];
                 $this->resKeepVersion($pid, $entry);
-                if ($byArchitect) {
-                    // Architect's own publication: the version document replaces
+                if ($byEditor) {
+                    // The protocol editor's own publication: the version document replaces
                     // it, and earlier automatic publications are not kept.
                     $published['versionDoc'] = $doc;
                     unset($published['docId']);
@@ -319,7 +319,7 @@ trait ResourceTrait
                     // The researcher's own upload is kept as it is.
                     $this->resPut($pid, 'protocol-current', ['doc' => $doc, 'from' => $fileDoc]);
                 }
-                $this->log('nc-resources-migrated', ['what' => $byArchitect ? 'published version' : 'uploaded protocol', 'doc_id' => $fileDoc, 'version_doc' => $doc, 'files' => count($imp['assets'])]);
+                $this->log('nc-resources-migrated', ['what' => $byEditor ? 'published version' : 'uploaded protocol', 'doc_id' => $fileDoc, 'version_doc' => $doc, 'files' => count($imp['assets'])]);
             }
             $this->resCollect($pid);
         });
@@ -342,7 +342,7 @@ trait ResourceTrait
         return [
             'name' => $v['name'],
             'id' => $v['id'] ?? "redcap:$pid:{$current['doc']}",
-            // API keys: 'stages' (interviews), 'all' (Architect) or 'none' (SecretTrait).
+            // API keys: 'stages' (interviews), 'all' (the protocol editor) or 'none' (SecretTrait).
             'protocol' => $this->secOpenProtocol($pid, $v['protocol'], $keys),
             'names' => $v['names'] ?? null,
             'assets' => $this->resManifest($pid, $v['assets'] ?? []),
@@ -504,7 +504,7 @@ trait ResourceTrait
     /* ----------------------------------------- pages/resource-upload.php */
 
     /**
-     * Architect uploads a resource here, as multipart form data in pieces
+     * The protocol editor uploads a resource here, as multipart form data in pieces
      * smaller than PHP's post_max_size and upload_max_filesize: hash (sha256
      * of the whole file), size, offset, name, and the piece as `chunk`. The
      * pieces are put together in REDCap's temp folder; the last one stores the
@@ -557,7 +557,7 @@ trait ResourceTrait
 
     /**
      * The protocol that interviews use as a .netcanvas file, put together
-     * when asked for (Architect's own export format: protocol.json with each
+     * when asked for (Network Canvas's own .netcanvas format: protocol.json with each
      * resource's source pointing at assets/<entry>). Media is stored, not
      * compressed again. Project Design rights.
      */
@@ -605,7 +605,7 @@ trait ResourceTrait
         $zip->close();
         $keyCount = count(array_filter((array)($protocol->assetManifest ?? []), fn($d) => is_object($d) && ($d->type ?? '') === 'apikey'));
         if ($withKeys && $keyCount) {
-            \REDCap::logEvent('Network Canvas Architect: downloaded the protocol with its API keys', "$keyCount API key(s) in " . ($v['file'] ?? $v['name']) . '.netcanvas', null, null, null, $pid);
+            \REDCap::logEvent('Network Canvas protocol editor: downloaded the protocol with its API keys', "$keyCount API key(s) in " . ($v['file'] ?? $v['name']) . '.netcanvas', null, null, null, $pid);
         }
         if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
         while (ob_get_level() > 0) ob_end_clean();
@@ -619,7 +619,7 @@ trait ResourceTrait
         exit;
     }
 
-    /* ----------------------------------------- Architect's actions */
+    /* ----------------------------------------- the protocol editor's actions */
 
     /** Which of these files REDCap does not have yet. */
     private function resMissing($pid, $hashes)

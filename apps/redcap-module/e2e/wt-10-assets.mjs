@@ -1,13 +1,14 @@
-// Protocol resources in Architect inside REDCap.
+// Protocol resources in the protocol editor inside REDCap.
 //   node e2e/wt-10-assets.mjs <state> <part> [file]
-// parts: library   screenshot of the resource library
-//        delete    delete a resource by name (file = resource name)
-//        upload    upload a file (file = path)
-//        missing   open Architect, show missing resources, supply file (file = path)
-//        bar       print the status bar and state
+// parts: library   screenshot of the Resources page
+//        delete    remove a resource by name (file = resource name)
+//        upload    add a file (file = path)
+//        missing   show missing resources, supply the first one's file (file = path)
+//        publish   publish for interviews (file = screenshot name)
+//        bar       print the editor's REDCap bar
 import path from 'node:path';
 
-import * as A from './architect-lib.mjs';
+import * as E from './editor-lib.mjs';
 import * as W from './wt-lib.mjs';
 
 const [state, part, arg] = process.argv.slice(2);
@@ -32,122 +33,107 @@ page.on('requestfailed', (req) =>
   reqs.push({ failed: req.failure()?.errorText, url: req.url().slice(0, 80) }),
 );
 await W.signInAs(page, r.username, r.password);
-const { frame, ms } = await A.openArchitect(page, pid);
+const { frame, ms } = await E.openEditor(page, pid);
 console.log('opened in', ms, 'ms');
-const library = frame.getByRole('listbox', { name: 'Resource library' });
+const rows = frame.locator('[data-nc="resource"]');
+const rowNamed = (name) =>
+  rows.filter({ has: frame.getByRole('heading', { name, level: 3 }) });
+const bar = async () =>
+  `${await E.chip(frame)}; ${await E.savedLabel(frame)}; ${await E.publishLabel(frame)}`;
+const listing = async () =>
+  (await rows.allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
 
 async function toLibrary() {
-  await A.go(frame, '/protocol/assets');
-  await library.waitFor({ timeout: 30000 });
+  await E.openSection(frame, 'Resources');
   await W.sleep(800);
-  await library.scrollIntoViewIfNeeded();
-  await W.sleep(400);
+}
+
+/** Runs a change on the Resources page and reports the save. */
+async function saved(label, change, timeout = 60000) {
+  const before = E.revision(pid);
+  const started = Date.now();
+  await change();
+  try {
+    await E.waitForRevision(pid, before, timeout);
+    console.log(
+      label,
+      'saved in',
+      Date.now() - started,
+      'ms; revision',
+      E.revision(pid),
+    );
+  } catch (e) {
+    console.log(label, 'save failed:', e.message);
+  }
 }
 
 if (part === 'library') {
   await toLibrary();
-  await W.ashot(page, arg ?? '07-architect-resource-library');
-  console.log((await library.innerText()).replace(/\s+/g, ' '));
+  await W.ashot(page, arg ?? '07-editor-resources');
+  console.log(await listing());
 }
 
 if (part === 'delete') {
   await toLibrary();
-  const before = await A.archState(frame);
-  await frame.getByRole('button', { name: `Delete ${arg}` }).click();
-  const dlg = frame.getByRole('dialog', { name: 'Delete Resource?' });
-  await dlg.waitFor();
-  await dlg.getByTestId('dialog-primary').click();
-  const s = await A.waitForSave(frame, before.revision);
-  console.log('deleted; revision', s.revision);
+  await saved('removed', async () => {
+    await rowNamed(arg).locator('[data-nc-action="remove-resource"]').click();
+    await frame.getByRole('button', { name: 'Remove the resource' }).click();
+    await frame.getByText(`${arg} was removed.`).waitFor();
+  });
   await W.sleep(600);
-  await W.ashot(page, `11-architect-deleted-${arg.replace(/\W+/g, '-')}`);
+  await W.ashot(page, `11-editor-deleted-${arg.replace(/\W+/g, '-')}`);
 }
 
 if (part === 'upload') {
   await toLibrary();
-  const before = await A.archState(frame);
-  const input = frame
-    .getByRole('button', { name: 'Upload file' })
-    .locator('input[type="file"]');
-  const t = Date.now();
-  await input.setInputFiles(arg);
-  try {
-    const s = await A.waitForSave(frame, before.revision, 180000);
-    console.log(
-      'uploaded',
-      path.basename(arg),
-      'saved in',
-      Date.now() - t,
-      'ms; revision',
-      s.revision,
-    );
-  } catch (e) {
-    console.log('upload save failed:', e.message);
-  }
-  await W.sleep(1500);
-  console.log('state:', JSON.stringify(await A.archState(frame)).slice(0, 500));
-  console.log('bar:', await A.barText(page));
-  await W.ashot(
-    page,
-    `12-architect-upload-${path.basename(arg).replace(/\W+/g, '-')}`,
+  const name = path.basename(arg);
+  await saved(
+    'uploaded',
+    async () => {
+      await frame.locator('[data-nc="resource-input"]').setInputFiles(arg);
+      await frame
+        .getByText(`${name} was added and saved to REDCap.`)
+        .waitFor({ timeout: 180000 });
+    },
+    180000,
   );
+  await W.sleep(1500);
+  console.log('bar:', await bar());
+  await W.ashot(page, `12-editor-upload-${name.replace(/\W+/g, '-')}`);
 }
 
 if (part === 'missing') {
   await toLibrary();
-  await W.ashot(page, '13-architect-resource-missing');
-  console.log('library:', (await library.innerText()).replace(/\s+/g, ' '));
-  const before = await A.archState(frame);
-  const supply = frame.getByRole('button', {
-    name: /^Add the file for/,
+  await W.ashot(page, '13-editor-resource-missing');
+  const missing = rows.filter({
+    has: frame.locator('[data-nc="resource-missing"]'),
   });
-  console.log(
-    'supply buttons:',
-    await supply.count(),
-    await supply.allInnerTexts().catch(() => []),
-  );
-  await supply.first().click();
-  await frame
-    .getByLabel('Choose the missing file for this resource')
-    .setInputFiles(arg);
-  await W.sleep(4000);
-  const after = await A.archState(frame);
-  console.log(
-    'revision',
-    before.revision,
-    '->',
-    after.revision,
-    'saving',
-    after.saving,
-    'queued',
-    after.queued,
-    'error',
-    after.error,
-  );
-  await W.ashot(page, '14-architect-missing-file-supplied');
-  console.log(
-    'library after:',
-    (await library.innerText()).replace(/\s+/g, ' '),
-  );
+  console.log('missing:', await missing.count(), await listing());
+  await saved('supplied', async () => {
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      missing.first().locator('[data-nc-action="replace-resource"]').click(),
+    ]);
+    await chooser.setFiles(arg);
+    await frame
+      .getByText(/was replaced with .* and saved to REDCap\./)
+      .waitFor({
+        timeout: 180000,
+      });
+  });
+  await W.ashot(page, '14-editor-missing-file-supplied');
+  console.log('library after:', await listing());
 }
 
 if (part === 'publish') {
-  const t = Date.now();
-  await A.clickAction(page, 'publish');
-  await A.waitForState(
-    frame,
-    (s) => !s.publishing && (s.status?.upToDate || s.publishNote),
-    { what: 'publish', timeout: 300000 },
-  ).catch((e) => console.log(e.message));
-  console.log('publish took', Date.now() - t, 'ms');
-  console.log('bar:', await A.barText(page));
-  await W.ashot(page, arg ?? '16-architect-publish-large');
+  const started = Date.now();
+  await E.publish(frame).catch((e) => console.log(e.message));
+  console.log('publish took', Date.now() - started, 'ms');
+  console.log('bar:', await bar());
+  await W.ashot(page, arg ?? '16-editor-publish-large');
 }
 
-if (part === 'bar') {
-  console.log('bar:', await A.barText(page));
-  console.log('state:', JSON.stringify(await A.archState(frame)).slice(0, 800));
-}
+if (part === 'bar') console.log('bar:', await bar());
 console.log('ajax requests:', JSON.stringify(reqs));
 console.log('errors', errors);
 await browser.close();

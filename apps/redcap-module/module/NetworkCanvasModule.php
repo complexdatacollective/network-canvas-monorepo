@@ -29,7 +29,7 @@ require_once __DIR__ . '/SecretTrait.php';
  */
 class NetworkCanvasModule extends AbstractExternalModule
 {
-    use ArchitectTrait; // pages/architect.php: Architect inside REDCap
+    use ArchitectTrait; // pages/architect.php: the protocol editor inside REDCap
     use ExportTrait; // pages/export.php: Network Canvas's own export files
     use ResourceTrait; // pages/resource*.php: protocol resources as REDCap files
     use SecretTrait; // API keys in protocols, encrypted at rest
@@ -99,7 +99,7 @@ class NetworkCanvasModule extends AbstractExternalModule
     /**
      * Proposed hook (not in REDCap yet; see redcap_module_draft_mode_changed
      * in the External Module framework's hooks.md): the project's Draft Mode
-     * changed. Architect's part is in ArchitectTrait.php.
+     * changed. The protocol editor's part is in ArchitectTrait.php.
      */
     public function redcap_module_draft_mode_changed($project_id, $action)
     {
@@ -124,7 +124,7 @@ class NetworkCanvasModule extends AbstractExternalModule
     {
         if (!$project_id || !defined('PAGE')) return;
         $this->migrateLegacyProgressSafely($project_id);
-        // Architect's part: user rights on new nc_ instruments and the
+        // The protocol editor's part: user rights on new nc_ instruments and the
         // warning on REDCap's design pages (ArchitectTrait.php).
         $this->archEveryPageTop($project_id);
         $pages = ['Surveys/invite_participants.php', 'DataEntry/record_status_dashboard.php', 'DataEntry/record_home.php'];
@@ -363,7 +363,7 @@ HTML;
     /**
      * The module settings were saved (a protocol file may have been uploaded
      * in the dialog): import it now, so that its API keys are encrypted at
-     * once rather than on the next interview or Architect request.
+     * once rather than on the next interview or protocol editor request.
      */
     public function redcap_module_save_configuration($project_id)
     {

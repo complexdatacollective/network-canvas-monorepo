@@ -1,4 +1,4 @@
-// Walkthrough, researcher: what Architect left in REDCap (Online Designer,
+// Walkthrough, researcher: what the protocol editor left in REDCap (Online Designer,
 // Project Setup), then surveys: enable surveys, make the first instrument and
 // the interview instrument surveys, Save & Return Later on the interview.
 //   node e2e/wt-05-surveys.mjs <state> [look|enable|first|interview]
@@ -14,7 +14,7 @@ await W.signInAs(page, r.username, r.password);
 if (want('look')) {
   await page.goto(`${W.BASE}/Design/online_designer.php?pid=${pid}`);
   await page.waitForLoadState('networkidle');
-  await W.shot(page, '18-online-designer-after-architect');
+  await W.shot(page, '18-online-designer-after-editor');
   console.log(
     'designer:',
     (await W.text(page, '#table-forms_surveys, #forms_surveys, body')).slice(
