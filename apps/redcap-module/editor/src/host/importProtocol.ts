@@ -42,10 +42,15 @@ export async function replaceWorkingCopy(
   editor: Pick<RedcapEditor, 'replace' | 'resources'>,
   opened: OpenedFile,
 ): Promise<void> {
-  await editor.resources.adopt(
+  const undo = await editor.resources.adopt(
     opened.assets.flatMap(({ id, data }) =>
       data instanceof Blob ? [{ id, data }] : [],
     ),
   );
-  await editor.replace(opened.protocol);
+  try {
+    await editor.replace(opened.protocol);
+  } catch (error) {
+    undo();
+    throw error;
+  }
 }

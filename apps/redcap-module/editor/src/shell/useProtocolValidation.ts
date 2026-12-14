@@ -39,7 +39,7 @@ const PENDING: ProtocolValidation = { status: 'pending', issues: [] };
 const UNREADABLE: ProtocolValidation = { status: 'unreadable', issues: [] };
 
 export async function checkProtocol(
-  protocol: unknown,
+  protocol: Record<string, unknown>,
 ): Promise<ProtocolValidation> {
   const result = await CurrentProtocolSchema.safeParseAsync(protocol);
   if (result.success) {

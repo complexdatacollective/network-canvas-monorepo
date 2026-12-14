@@ -518,7 +518,8 @@ export class RedcapResourceStore implements RedcapResources {
 
   async adopt(
     files: readonly Readonly<{ id: string; data: Blob }>[],
-  ): Promise<void> {
+  ): Promise<() => void> {
+    const previous = new Map(this.#imported);
     for (const { id, data } of files) {
       const hash = await sha256Hex(data);
       const content = this.#content.get(hash);
@@ -529,6 +530,10 @@ export class RedcapResourceStore implements RedcapResources {
       });
       this.#imported.set(id, hash);
     }
+    return () => {
+      this.#imported.clear();
+      for (const [id, hash] of previous) this.#imported.set(id, hash);
+    };
   }
 
   saved(resources: string): void {

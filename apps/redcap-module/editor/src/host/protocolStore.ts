@@ -174,6 +174,14 @@ export class RedcapProtocolStore {
     return attempt;
   }
 
+  async settled(): Promise<void> {
+    let tail: Promise<unknown>;
+    do {
+      tail = this.#writes;
+      await tail;
+    } while (tail !== this.#writes);
+  }
+
   async *watch(
     since: string | undefined,
     signal?: AbortSignal,

@@ -23,8 +23,8 @@ import {
   DropdownMenuTrigger,
 } from '@codaco/fresco-ui/DropdownMenu';
 
+import type { RedcapEditor } from '../host/client.ts';
 import { replaceWorkingCopy } from '../host/importProtocol.ts';
-import type { RedcapProject } from '../host/redcapProject.ts';
 import { downloadDictionary } from '../redcap/compare.ts';
 import { enterDraftMode } from '../redcap/draftMode.ts';
 import { fromNetcanvas } from '../redcap/openFile.ts';
@@ -35,8 +35,12 @@ import { useRedcapEditor, useRedcapProject } from './editorContext.ts';
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
 
-function whenSaved(project: RedcapProject): Promise<void> {
-  return new Promise((resolve, reject) => {
+async function whenSaved(
+  editor: Pick<RedcapEditor, 'project' | 'settled'>,
+): Promise<void> {
+  await editor.settled();
+  const { project } = editor;
+  await new Promise<void>((resolve, reject) => {
     const check = () => {
       const state = project.getState();
       if (state.saving) return false;
@@ -92,7 +96,7 @@ function SaveState() {
   );
 }
 
-export default function RedcapBar() {
+export default function RedcapBar({ unsaved }: Readonly<{ unsaved: boolean }>) {
   const editor = useRedcapEditor();
   const { project } = editor;
   const state = useRedcapProject();
@@ -112,14 +116,14 @@ export default function RedcapBar() {
     setPublishing(true);
     setPublishNote('');
     try {
-      await whenSaved(project);
+      await whenSaved(editor);
       await project.publish();
     } catch (error) {
       setPublishNote(errorText(error));
     } finally {
       setPublishing(false);
     }
-  }, [project, publishing]);
+  }, [editor, project, publishing]);
 
   const onEnterDraftMode = useCallback(
     async () => project.setStatus(await enterDraftMode()),
@@ -139,7 +143,7 @@ export default function RedcapBar() {
     if (leaving) return;
     setLeaving(true);
     try {
-      await whenSaved(project);
+      await whenSaved(editor);
     } catch (error) {
       setNote(
         `Your changes could not be saved, so the editor stays open. Not saved: ${errorText(error)}`,
@@ -179,6 +183,21 @@ export default function RedcapBar() {
     link.click();
   };
 
+  const chooseImport = () => {
+    if (!unsaved) {
+      fileInput.current?.click();
+      return;
+    }
+    void openDialog({
+      type: 'acknowledge',
+      intent: 'warning',
+      title: 'Save or discard your changes first',
+      description:
+        'Some changes in the editor have not been saved. Save or discard them before importing a protocol file.',
+      actions: { primary: { label: 'OK', value: true } },
+    });
+  };
+
   const importFile = async (file: File) => {
     setImporting(true);
     try {
@@ -199,7 +218,7 @@ export default function RedcapBar() {
         },
       });
       if (confirmed !== true) return;
-      await whenSaved(project);
+      await whenSaved(editor);
       await replaceWorkingCopy(editor, opened);
       window.location.reload();
     } catch (error) {
@@ -315,7 +334,7 @@ export default function RedcapBar() {
                   icon={<FileUp />}
                   disabled={importing}
                   data-nc-action="import-netcanvas"
-                  onClick={() => fileInput.current?.click()}
+                  onClick={chooseImport}
                 >
                   Import a protocol file (.netcanvas)…
                 </DropdownMenuItem>

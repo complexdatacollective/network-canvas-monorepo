@@ -291,6 +291,13 @@ export default function Workspace() {
     const stage = stages[fromIndex];
     if (stage === undefined || moving || conflict) return false;
     const name = stageLabel(stage, fromIndex);
+    if (sectionUnsaved) {
+      const message =
+        'Save or discard the changes in this section before moving a stage.';
+      setNotice(message);
+      announce(message);
+      return false;
+    }
     if (moveAddsTimelineProblems(stages, fromIndex, toIndex)) {
       announce(
         `${name} cannot move there, because the interview has to end with its finish stage.`,
@@ -408,7 +415,7 @@ export default function Workspace() {
         <Heading level="h1" margin="none">
           Network Canvas protocol editor
         </Heading>
-        <RedcapBar />
+        <RedcapBar unsaved={unsaved} />
         <LockAnnouncer
           key={selectedStageId ?? 'none'}
           name={

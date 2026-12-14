@@ -1,6 +1,7 @@
 // The protocol editor's translations, development: on a new project, add an
 // ego form stage with a question, add French, translate the question in the
-// translation table, reload the editor and check that the translation is
+// translation table (checking that an unsaved translation stops a stage move
+// and an import), reload the editor and check that the translation is
 // still there, then open an interview in a French browser and check that it
 // shows the French question.
 //   python3 -I scripts/setup_architect.py <state> --title "Translations demo"
@@ -89,6 +90,17 @@ await frame
   .getByRole('button', { name: /^About you/ })
   .waitFor();
 
+await frame.locator('[data-nc="add-stage"]').click();
+await frame.locator('[data-stage-type="Information"]').click();
+await setStageName(frame, 'Welcome');
+await frame.locator('[contenteditable="true"]').first().click();
+await page.keyboard.type('Welcome.');
+await frame.getByRole('button', { name: 'Save stage' }).click();
+await frame
+  .getByRole('navigation', { name: 'Protocol sections' })
+  .getByRole('button', { name: /^Welcome/ })
+  .waitFor();
+
 await translations(frame);
 await shot('01-languages');
 
@@ -149,6 +161,42 @@ assert.equal(
   'beforeunload',
   'leaving the page with unsaved translations asks first',
 );
+await question.filter({ hasText: FRENCH }).waitFor();
+
+// An unsaved translation stops a stage move and an import.
+const outline = frame.getByRole('navigation', { name: 'Protocol sections' });
+const order = async () =>
+  (await outline.locator('ol > li').allInnerTexts()).map((t) => t.trim());
+const orderBefore = await order();
+await outline.getByRole('button', { name: 'Move Welcome up' }).click();
+await frame
+  .getByText(
+    'Save or discard the changes in this section before moving a stage.',
+  )
+  .first()
+  .waitFor();
+assert.deepEqual(
+  await order(),
+  orderBefore,
+  'a stage does not move while a translation is unsaved',
+);
+await frame.locator('[data-nc-action="file-menu"]').click();
+let chose = false;
+page.once('filechooser', () => {
+  chose = true;
+});
+await frame.locator('[data-nc-action="import-netcanvas"]').click();
+const importAsk = frame.getByRole('dialog', {
+  name: 'Save or discard your changes first',
+});
+await importAsk.waitFor();
+assert.equal(
+  chose,
+  false,
+  'no file is asked for while a translation is unsaved',
+);
+await importAsk.getByRole('button', { name: 'OK' }).click();
+await importAsk.waitFor({ state: 'detached' });
 await question.filter({ hasText: FRENCH }).waitFor();
 
 await frame.locator('[data-nc="save-translations"]').click();

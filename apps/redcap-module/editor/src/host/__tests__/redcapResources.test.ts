@@ -48,6 +48,7 @@ class FakeRedcap {
   readonly files = new Map<string, Uint8Array>();
   readonly sentMaps: (Record<string, string> | undefined)[] = [];
   readonly uploads: string[] = [];
+  refuseNextSave = false;
   readonly #parts = new Map<string, Uint8Array>();
 
   link(hash: string): ResourceLink {
@@ -104,6 +105,10 @@ class FakeRedcap {
   }
 
   save(payload: Record<string, unknown>) {
+    if (this.refuseNextSave) {
+      this.refuseNextSave = false;
+      throw new Error('REDCap refused the save.');
+    }
     if (payload.revision !== this.revision)
       return { conflict: true, revision: this.revision };
     if (payload.resources === undefined) this.sentMaps.push(undefined);
@@ -507,5 +512,48 @@ describe('resources in REDCap', () => {
     const hash = await sha256Hex(new Blob([PICTURE]));
     expect(redcap.map).toEqual({ house: hash });
     expect(redcap.uploads).toEqual(['House.png']);
+  });
+
+  it('keeps the current files when an imported protocol file is not saved', async () => {
+    const redcap = new FakeRedcap();
+    const hash = await redcap.store(PICTURE);
+    redcap.map = { house: hash };
+    redcap.protocol = JSON.stringify({
+      ...createEmptyProtocol({ name: 'Older protocol' }),
+      assetManifest: {
+        house: { name: 'House', type: 'image', source: 'house-1234.png' },
+      },
+    });
+    const editor = await open(redcap);
+
+    redcap.refuseNextSave = true;
+    await expect(
+      replaceWorkingCopy(editor, {
+        protocol: {
+          ...createEmptyProtocol({ name: 'Imported' }),
+          assetManifest: {
+            house: {
+              id: 'house',
+              name: 'House',
+              type: 'image',
+              source: 'house.png',
+            },
+          },
+        },
+        assets: [
+          {
+            id: 'house',
+            name: 'house.png',
+            data: new Blob([new TextEncoder().encode('another picture')]),
+          },
+        ],
+        names: null,
+      }),
+    ).rejects.toThrow('REDCap refused the save.');
+
+    await writeManifest(editor, {
+      house: { name: 'The house', type: 'image', source: 'house-1234.png' },
+    });
+    expect(redcap.map).toEqual({ house: hash });
   });
 });

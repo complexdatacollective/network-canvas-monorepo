@@ -96,6 +96,7 @@ export type RedcapEditor = InProcessHost &
     resources: RedcapResourceStore;
     rewrite: ProtocolRewriter;
     replace: ProtocolReplacer;
+    settled: () => Promise<void>;
   }>;
 
 export async function openRedcapEditor({
@@ -168,5 +169,6 @@ export async function openRedcapEditor({
     resources,
     rewrite: protocolRewriter(store, project),
     replace: protocolReplacer(store, project),
+    settled: () => store.settled(),
   };
 }
