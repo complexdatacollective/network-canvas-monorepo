@@ -24,10 +24,10 @@ const failureMessages: Record<LocaleOperationFailure, string> = {
   'default-locale':
     'The default language cannot be removed. Make another language the default first.',
   'would-empty':
-    'Some text is written only in this language. Translate it into another language first.',
+    'Some localized strings have a translation only in this language. Translate them into another language first.',
   'not-localized-string':
-    'This text is no longer in the protocol. Reload this page.',
-  'blank-text': 'Text cannot be empty.',
+    'This localized string is no longer in the protocol. Reload this page.',
+  'blank-text': 'A translation cannot be empty.',
   'not-fallback-choice': 'That language cannot be the fallback language.',
 };
 

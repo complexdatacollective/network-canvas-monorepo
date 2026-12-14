@@ -193,7 +193,7 @@ export function placeHeading(
     case 'ego':
       return { text: 'Ego (the participant)' };
     case 'interface':
-      return { text: 'Interview text' };
+      return { text: 'Interview wording' };
     case 'protocol':
       return { text: 'Protocol' };
     default: {

@@ -257,7 +257,7 @@ export default function LanguagesPanel({
         <UnconnectedField
           name="fallback-language"
           label="Fallback language"
-          hint={`Network Canvas has no built-in wording in ${languageName(defaultLocale)}. When an update adds text to the interview, such as a new message, this protocol has no translation of it, and participants see that text in the language you choose here.`}
+          hint={`Network Canvas has no built-in wording in ${languageName(defaultLocale)}. When an update adds wording to the interview, such as a new message, this protocol has no translation of it, and participants see that wording in the language you choose here.`}
           component={NativeSelectField}
           disabled={readOnly}
           required
@@ -360,7 +360,7 @@ function LanguageRow({
     : isDefault
       ? 'To remove the default language, make another language the default first.'
       : strandedCount > 0
-        ? `${strandedCount === 1 ? '1 text has' : `${strandedCount} texts have`} a translation only in ${language}. Translate ${strandedCount === 1 ? 'it' : 'them'} into another language before removing ${language}.`
+        ? `${strandedCount === 1 ? '1 string has' : `${strandedCount} strings have`} a translation only in ${language}. Translate ${strandedCount === 1 ? 'it' : 'them'} into another language before removing ${language}.`
         : null;
 
   return (
@@ -409,7 +409,7 @@ function LanguageRow({
               {translated === total && (
                 <Check aria-hidden className="text-success size-4 shrink-0" />
               )}
-              {translated} of {total} {total === 1 ? 'text' : 'texts'}{' '}
+              {translated} of {total} {total === 1 ? 'string' : 'strings'}{' '}
               translated
             </span>
           </div>

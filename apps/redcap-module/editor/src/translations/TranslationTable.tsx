@@ -84,7 +84,7 @@ const ruleMessage = (rule: FieldTextRule, language: string) => {
     case 'duplicateOptionLabel':
       return `Another option of this attribute has the same label in ${language}. Give each option a label participants can tell apart.`;
     case 'interfaceTextWithoutDefaultLanguage':
-      return `This text needs words in ${language}, the protocol’s default language.`;
+      return `This string needs a translation into ${language}, the protocol’s default language.`;
     default: {
       const unhandled: never = rule;
       throw new Error('Unhandled rule', { cause: unhandled });
@@ -311,7 +311,7 @@ export default function TranslationTable({
     }
     const parsed = row.schema.safeParse(value);
     if (!parsed.success)
-      return `The protocol cannot hold this text as it is written. Details: ${parsed.error.issues[0]?.message ?? 'unknown problem'}`;
+      return `This translation cannot be saved as it is written. Details: ${parsed.error.issues[0]?.message ?? 'unknown problem'}`;
     return undefined;
   };
 
@@ -603,32 +603,33 @@ export default function TranslationTable({
         Translations
       </Heading>
       <Paragraph margin="none">
-        Every text participants read, with its translation into each language.
-        Changes are kept in the table until you save them. Press Escape to undo
-        the change in the cell you are editing, and Enter (or Control+Enter in
-        text of several lines) to move to the next text.
+        Every localized string that participants read, with its translation into
+        each language. Changes are kept in the table until you save them. Press
+        Escape to undo the change in the cell you are editing, and Enter (or
+        Control+Enter in a translation of several lines) to move to the next
+        string.
       </Paragraph>
       <div className="flex flex-wrap items-center gap-3">
         <InputField
           type="search"
           value={query}
           onChange={(value) => setQuery(value ?? '')}
-          placeholder="Search texts"
-          aria-label="Search texts"
+          placeholder="Search translations"
+          aria-label="Search translations"
           prefixComponent={<Search aria-hidden className="size-4" />}
           size="sm"
-          className="max-w-80 min-w-48 flex-1"
+          className="max-w-80 min-w-60 flex-1"
         />
         <NativeSelectField
           name="translation-filter"
-          aria-label="Texts to show"
+          aria-label="Translations to show"
           value={filter}
           onChange={(value) =>
             setFilter(value === 'missing' ? 'missing' : 'all')
           }
           options={[
-            { value: 'all', label: 'All texts' },
-            { value: 'missing', label: 'Texts with missing translations' },
+            { value: 'all', label: 'All translations' },
+            { value: 'missing', label: 'Missing translations' },
           ]}
           size="sm"
           className="w-auto"
@@ -705,7 +706,7 @@ export default function TranslationTable({
                 scope="col"
                 className="bg-surface-2 text-surface-2-contrast border-outline sticky top-0 z-30 border-e border-b px-3 py-2 text-start text-sm font-semibold"
               >
-                Text
+                Location
               </th>
               {visible.map((locale) => {
                 const entry = coverage.locales.find(
@@ -762,7 +763,7 @@ export default function TranslationTable({
                 >
                   {total === 0
                     ? 'There is nothing to translate yet.'
-                    : 'No text matches.'}
+                    : 'Nothing matches your search.'}
                 </td>
               </tr>
             </tbody>
@@ -776,7 +777,7 @@ export default function TranslationTable({
           lists one that has a translation.
         </p>
         <output aria-live="polite" className="ms-auto">
-          Showing {shown} of {total} texts
+          Showing {shown} of {total} {total === 1 ? 'string' : 'strings'}
           {dirty
             ? `, ${drafts.size} unsaved ${drafts.size === 1 ? 'change' : 'changes'}`
             : ''}

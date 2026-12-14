@@ -13,7 +13,7 @@ export function handoutRefusal(protocol: CurrentProtocol): string {
     return `The finish stage has no ${finish.missing.join(' or ')} in ${finish.locale}`;
   const builtIn = findBuiltInWordingProblems(protocol);
   if (builtIn.length > 0)
-    return `${builtIn.length} built-in texts have no wording in ${defaultLocale}`;
+    return `${builtIn.length} built-in ${builtIn.length === 1 ? 'string has' : 'strings have'} no wording in ${defaultLocale}`;
   const fallback = findMissingFallbackLanguage(protocol.localization);
   if (fallback !== undefined)
     return `The protocol names no fallback language, which its default language (${fallback}) needs`;
