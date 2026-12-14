@@ -158,7 +158,7 @@ trait ArchitectTrait
             'protocol' => $hasWorkingCopy ? $this->secOpenProtocol($pid, $protocol, 'all') : null,
             'startFrom' => $start,
             // The working copy's resources: each with its sha256 and a signed
-            // address, so the protocol editor downloads only files it does not hold.
+            // address, so the protocol editor downloads only files it does not have.
             'resources' => $this->resManifest($pid, $this->archJson($pid, 'architect-resources') ?: []),
             'upload' => [
                 'url' => $this->getUrl('pages/resource-upload.php'),
