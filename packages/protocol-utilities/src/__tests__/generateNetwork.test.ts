@@ -2275,6 +2275,69 @@ describe('Sociogram placement', () => {
 
     expect(network.nodes.filter(isPlaced)).toHaveLength(4);
   });
+
+  describe('when skip logic is respected', () => {
+    const withConsent = makeCodebook({
+      ...codebook,
+      ego: {
+        variables: { consent: { name: 'Consent', type: 'boolean' } },
+      },
+    });
+    const generateRouted = (stages: Stage[], inProgressStageIndex: number) =>
+      generateNetwork({
+        codebook: withConsent,
+        stages,
+        seed: 7,
+        respectSkipLogicAndFiltering: true,
+        inProgressStageIndex,
+      }).network;
+
+    it('an in-progress Sociogram leaves nodes unplaced when the earlier Sociogram sharing its layout was skipped', () => {
+      const network = generateRouted(
+        [
+          generator('people', 4),
+          {
+            ...sociogram('first', [positionPrompt('first-prompt')]),
+            skipLogic: makeHiddenSkipLogic(),
+          } as Stage,
+          sociogram('again', [positionPrompt('again-prompt')]),
+        ],
+        2,
+      );
+
+      expect(network.nodes.filter(isPlaced)).toHaveLength(2);
+    });
+
+    it('an in-progress Sociogram leaves nodes unplaced when a skip destination bypassed the earlier Sociogram sharing its layout', () => {
+      const network = generateRouted(
+        [
+          generator('people', 4),
+          makeInformationStage(
+            'jump',
+            makeHiddenSkipLogic({ type: 'stage', stageId: 'again' }),
+          ),
+          sociogram('first', [positionPrompt('first-prompt')]),
+          sociogram(testId('again'), [positionPrompt('again-prompt')]),
+        ],
+        3,
+      );
+
+      expect(network.nodes.filter(isPlaced)).toHaveLength(2);
+    });
+
+    it('an in-progress Sociogram unplaces nobody when the earlier Sociogram sharing its layout ran', () => {
+      const network = generateRouted(
+        [
+          generator('people', 4),
+          sociogram('first', [positionPrompt('first-prompt')]),
+          sociogram('again', [positionPrompt('again-prompt')]),
+        ],
+        2,
+      );
+
+      expect(network.nodes.filter(isPlaced)).toHaveLength(4);
+    });
+  });
 });
 
 describe('a Sociogram showing several node types', () => {

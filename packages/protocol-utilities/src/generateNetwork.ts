@@ -235,6 +235,7 @@ export function generateNetwork(
   let currentStep = 0;
   let droppedOut = false;
   let reachedFinish = false;
+  const indicesThatRan: number[] = [];
 
   for (let i = 0; i < stages.length; i++) {
     const stage = stages[i]!;
@@ -294,6 +295,8 @@ export function generateNetwork(
       currentStep = i;
       break;
     }
+
+    indicesThatRan.push(i);
 
     // Content stages run no handler at all: they add no node or edge and write
     // onto none. NarrativePedigree is one of them because it reads the shared
@@ -361,13 +364,15 @@ export function generateNetwork(
     inProgressStageIndex !== undefined
       ? stages[inProgressStageIndex]
       : undefined;
-  if (inProgressStage) {
-    markStageInProgress(
-      ctx,
-      draft,
-      inProgressStage,
-      stages.slice(0, inProgressStageIndex),
-    );
+  if (inProgressStageIndex !== undefined && inProgressStage) {
+    // Under skip logic, a stage that was skipped or jumped over placed nobody,
+    // so only the stages this route ran count as earlier writers.
+    const earlierStages = respectSkipLogicAndFiltering
+      ? indicesThatRan
+          .filter((index) => index < inProgressStageIndex)
+          .flatMap((index) => stages[index] ?? [])
+      : stages.slice(0, inProgressStageIndex);
+    markStageInProgress(ctx, draft, inProgressStage, earlierStages);
   }
 
   // A completed interview rests on the finish stage it ended at (set above),
