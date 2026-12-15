@@ -4,6 +4,7 @@ import {
   CURRENT_SCHEMA_VERSION,
   type CurrentProtocol,
 } from '@codaco/protocol-validation';
+import { stripXmlIllegalCharacters } from '@codaco/shared-consts';
 
 // Until a host asks the researcher for a language, a new protocol declares
 // English, as a protocol migrated from schema 8 does.
@@ -18,7 +19,11 @@ const ENGLISH: CurrentProtocol['localization'] = {
  * the closing text in each of its languages that has it, and the stages a
  * researcher adds go in front of it. It holds none of the interview's shared
  * words: the interview shows Network Canvas's wording for a protocol that
- * does not hold any.
+ * does not contain any.
+ *
+ * The name is used without the characters that XML cannot store, which
+ * schema 9 refuses in a protocol's name: they are invisible, so a host passes
+ * the name as the researcher typed or pasted it.
  */
 export function createEmptyProtocol({
   name,
@@ -30,7 +35,7 @@ export function createEmptyProtocol({
   localization?: CurrentProtocol['localization'];
 }): CurrentProtocol {
   return {
-    name,
+    name: stripXmlIllegalCharacters(name),
     ...(description === undefined ? {} : { description }),
     schemaVersion: CURRENT_SCHEMA_VERSION,
     localization,

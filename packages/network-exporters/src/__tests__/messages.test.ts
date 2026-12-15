@@ -66,20 +66,6 @@ describe('the warnings shown after an export', () => {
     renamedTo: 'nodeID_2',
     ...overrides,
   });
-  const protocolText = (
-    text: Extract<
-      ExportWarning,
-      { kind: 'xml-illegal-characters-in-protocol' }
-    >['text'],
-    name: string,
-    removed: readonly string[] = ['U+0001'],
-  ): ExportWarning => ({
-    kind: 'xml-illegal-characters-in-protocol',
-    protocolName: 'Friendship study',
-    text,
-    name,
-    removed,
-  });
   const itemsOf = (warnings: ExportWarning[]) =>
     formatExportWarnings(intl, warnings).flatMap(({ items }) =>
       items.map(({ text }) => text),
@@ -92,7 +78,6 @@ describe('the warnings shown after an export', () => {
   it('gives each kind of warning its own heading and explanation, in a fixed order', () => {
     const groups = formatExportWarnings(intl, [
       renamed({}),
-      protocolText('protocol-name', 'Friendship study'),
       answers({ variables: ['Nickname'] }),
     ]);
 
@@ -101,17 +86,13 @@ describe('the warnings shown after an export', () => {
         'xml-illegal-characters',
         'Some characters were removed from the GraphML files',
       ],
-      [
-        'xml-illegal-characters-in-protocol',
-        'Some characters were removed from protocol text in the GraphML files',
-      ],
       ['column-renamed', 'Some columns were given new names'],
     ]);
     expect(groups[0]?.description).toContain('GraphML files only');
     expect(groups[0]?.description).toContain(
       'CSV files keep every answer unchanged',
     );
-    expect(groups[2]?.description).toContain('no answers are lost');
+    expect(groups[1]?.description).toContain('no answers are lost');
   });
 
   it('lists a warning that several interviews gave once', () => {
@@ -163,29 +144,6 @@ describe('the warnings shown after an export', () => {
     });
   });
 
-  it('says which of the protocol’s text lost characters, and which characters', () => {
-    expect(
-      itemsOf([
-        protocolText('protocol-name', 'Friendship study'),
-        protocolText('node-type-name', 'Person', ['U+0007']),
-        protocolText('edge-type-name', 'Knows', ['U+0001', 'U+FFFF']),
-        protocolText('column-name', 'Nickname', ['U+0001', 'U+0002', 'U+D800']),
-      ]),
-    ).toEqual([
-      'The protocol name “Friendship study”, with U+0001 removed',
-      'The node type name “Person” in Friendship study, with U+0007 removed',
-      'The edge type name “Knows” in Friendship study, with U+0001 and U+FFFF removed',
-      'The column name “Nickname” in Friendship study, with U+0001, U+0002, and U+D800 removed',
-    ]);
-  });
-
-  it('says that each removed character is named by its code point', () => {
-    const [group] = formatExportWarnings(intl, [
-      protocolText('node-type-name', 'Person', ['U+0007']),
-    ]);
-    expect(group?.description).toContain('Unicode code point, such as U+0007');
-  });
-
   it('says what each renamed column was written as, and where', () => {
     expect(
       itemsOf([
@@ -216,32 +174,14 @@ describe('the warnings shown after an export', () => {
   it('names the protocol without the characters the GraphML files could not hold', () => {
     const bell = String.fromCharCode(0x7);
     const protocolName = `Friendship${bell} study`;
-    const warnings: ExportWarning[] = [
-      {
-        kind: 'xml-illegal-characters-in-protocol',
-        protocolName,
-        text: 'protocol-name',
-        name: 'Friendship study',
-        removed: ['U+0007'],
-      },
-      {
-        kind: 'xml-illegal-characters-in-protocol',
-        protocolName,
-        text: 'node-type-name',
-        name: 'Person',
-        removed: ['U+0001'],
-      },
-      renamed({ protocolName }),
-    ];
+    const warnings: ExportWarning[] = [renamed({ protocolName })];
 
     expect(itemsOf(warnings)).toEqual([
-      'The protocol name “Friendship study”, with U+0007 removed',
-      'The node type name “Person” in Friendship study, with U+0001 removed',
       'In the CSV files of Friendship study, the Person column “nodeID” was written as “nodeID_2”.',
     ]);
     // The raw name still tells this protocol's warnings from another's.
     expect(
       itemsOf([...warnings, renamed({ protocolName: 'Friendship study' })]),
-    ).toHaveLength(4);
+    ).toHaveLength(2);
   });
 });

@@ -1,23 +1,17 @@
 import { z } from 'zod';
 
 import { toCanonicalText } from './canonical-text.ts';
+import { hasXmlIllegalCharacters } from './xml-characters.ts';
 
 // Unicode category Cc: U+0000–U+001F and U+007F–U+009F.
 const CONTROL_CHARACTER = /\p{Cc}/u;
-
-// U+FFFE and U+FFFF are the only noncharacters XML 1.0's `Char` production
-// excludes; the supplementary-plane ones are legal XML and stay allowed.
-const XML_EXCLUDED_NONCHARACTERS = [0xfffe, 0xffff].map((codeUnit) =>
-  String.fromCharCode(codeUnit),
-);
 
 /**
  * The rule for a name a researcher types: an entity type's name, a variable's
  * name, an option's value. Any script, spaces and punctuation are allowed.
  *
- * What it refuses is exactly what XML 1.0 cannot carry (lone surrogates,
- * U+FFFE, U+FFFF, and every C0 control but tab, line feed and carriage
- * return), plus every Cc control including those three, so a valid name is
+ * What it refuses is everything XML 1.0 cannot carry (`xml-characters.ts`),
+ * plus every Cc control, tab and line breaks included, so a valid name is
  * written into a GraphML attribute value unchanged: a parser normalises tab
  * and line breaks in attribute values to spaces. Leading or trailing
  * whitespace and non-NFC spellings are refused rather than repaired; editors
@@ -36,11 +30,11 @@ export const CodebookNameSchema = z
     message: 'A name cannot contain a lone surrogate',
   })
   .refine(
+    // A lone surrogate has its own message above, so it is set aside here:
+    // what is left of XML's set is the C0 controls, U+FFFE and U+FFFF.
     (value) =>
       !CONTROL_CHARACTER.test(value) &&
-      !XML_EXCLUDED_NONCHARACTERS.some((character) =>
-        value.includes(character),
-      ),
+      !hasXmlIllegalCharacters(value.toWellFormed()),
     { message: 'A name cannot contain control characters, U+FFFE or U+FFFF' },
   );
 

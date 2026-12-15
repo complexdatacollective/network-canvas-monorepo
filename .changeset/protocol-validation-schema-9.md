@@ -42,7 +42,16 @@ experimental.
 
 Schema 9:
 
-- The v8 to v9 migration keeps existing names as they are. It records the
+- A schema 9 protocol's `name` can't be empty, and can't contain a character
+  that XML 1.0 can't store (a C0 control other than tab, line feed and
+  carriage return, a lone surrogate, U+FFFE or U+FFFF), because every GraphML
+  export writes it. Tabs and line breaks are allowed. The v8 to v9 migration
+  removes those characters from the protocol's name and from the names of node
+  types, edge types and variables. It does not name anything: a name with
+  nothing left is refused as blank content (`MigrationContentRefusedError`,
+  which `describePlace` reports as "The protocol's name" for the protocol's
+  own), and two names that become the same are refused as duplicates.
+- The v8 to v9 migration otherwise keeps existing names as they are. It records the
   protocol's text as English, since older protocols never recorded a language:
   it adds `localization: { defaultLocale: 'en', locales: ['en'] }` and wraps
   every participant-facing string as `{ en: <text> }`, escaped as an ICU literal

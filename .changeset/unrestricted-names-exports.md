@@ -28,10 +28,11 @@ when it had to change something to do so.
 - In GraphML, a column name can't contain spaces and some punctuation, so those
   characters are written as `_`, and the name as you wrote it is kept in the
   column's description.
-- GraphML can't store some invisible control characters. When an answer, or a
-  name in an older protocol, contains one, it is removed from the GraphML files
-  only, and the export lists the interviews and attributes affected. The CSV
-  files keep every answer unchanged.
+- GraphML can't store some invisible control characters. When an answer
+  contains one, it is removed from the GraphML files only, and the export lists
+  the interviews and attributes affected. The CSV files keep every answer
+  unchanged. When a name in an older protocol contains one, it is removed from
+  the GraphML files without a notice.
 - CSV column headers are written exactly as the attributes are named. Answers
   that begin with `=`, `+`, `-` or `@` are still written with a leading `'`, so
   that spreadsheet programs don't run them as formulas.

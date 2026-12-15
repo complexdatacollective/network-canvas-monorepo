@@ -155,6 +155,10 @@ const isKey = (segment: unknown): segment is string =>
 const describePlace = (protocol: unknown, path: Path): string | undefined => {
   const [root, ...rest] = path;
 
+  // Left empty when the migration to schema 9 removed every character of it,
+  // each one a character that XML 1.0 cannot store.
+  if (root === 'name' && rest.length === 0) return "The protocol's name";
+
   if (root === 'stages' && isIndex(rest[0])) {
     const stage = stagePlace(protocol, rest[0]);
     const stageAt = ['stages', rest[0]] as const;
@@ -276,6 +280,8 @@ const describePlace = (protocol: unknown, path: Path): string | undefined => {
  * question, an ordinal or categorical option's value, and a node type, edge
  * type or attribute name from the researcher's protocol without writing any of
  * them (`schema9BlankRequiredContent` in its notes says so to researchers).
+ * The same goes for the protocol's name, which the migration only removes
+ * characters from that XML 1.0 cannot store.
  * An option's label left blank beside a blank value goes with it, since the
  * label is repaired only from the value. So does a Network Composer field's
  * caption given as blank: one left out is given its attribute's name, but one
