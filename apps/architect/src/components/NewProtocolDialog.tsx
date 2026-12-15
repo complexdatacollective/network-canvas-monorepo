@@ -34,6 +34,7 @@ import {
   type LocaleTag,
   sortByLanguageName,
 } from '@codaco/protocol-validation';
+import { stripXmlIllegalCharacters } from '@codaco/shared-consts';
 import {
   describeLanguage,
   getLanguageChoices,
@@ -290,7 +291,13 @@ const NewProtocolDialog = ({
 
   const handleSubmit = useCallback(
     (values: Record<string, FieldValue>): FormSubmissionResult => {
-      const name = typeof values.name === 'string' ? values.name.trim() : '';
+      // Schema 9 refuses a character that XML cannot store in a protocol's
+      // name. They are invisible, so they are removed rather than refused,
+      // and a name made only of them is empty.
+      const name =
+        typeof values.name === 'string'
+          ? stripXmlIllegalCharacters(values.name).trim()
+          : '';
 
       if (!name) {
         return {

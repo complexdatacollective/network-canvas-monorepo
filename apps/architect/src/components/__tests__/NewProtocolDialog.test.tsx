@@ -141,6 +141,36 @@ describe('NewProtocolDialog', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  // Schema 9 refuses them in a protocol's name. They are invisible, so they
+  // are removed rather than explained.
+  it('creates the protocol without the characters that XML cannot store', async () => {
+    const onSubmit = renderDialog();
+    const bell = String.fromCharCode(0x7);
+
+    fireEvent.change(nameInput(), {
+      target: { value: `Friendship${bell} study` },
+    });
+    submit();
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({ name: 'Friendship study' }),
+    );
+  });
+
+  it('requires a name that contains more than those characters', async () => {
+    const onSubmit = renderDialog();
+
+    fireEvent.change(nameInput(), {
+      target: { value: String.fromCharCode(0x7, 0x1) },
+    });
+    submit();
+
+    expect(
+      await screen.findByText('Protocol name is required'),
+    ).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
   it('explains an over-limit name in the language shown when it is checked', async () => {
     // The dialog stays open across a change of language; the explanation
     // follows it rather than the language the dialog was opened in.

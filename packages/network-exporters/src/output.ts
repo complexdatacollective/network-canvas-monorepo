@@ -66,16 +66,16 @@ export type ExportResult =
  * surrogates, or U+FFFE and U+FFFF. A file containing one is rejected whole by
  * every conforming reader, so they are removed from the GraphML file; the CSV
  * files keep the text exactly as given. `xml-illegal-characters` reports an
- * interview's answers that lost characters, `xml-illegal-characters-in-protocol`
- * the protocol's own text.
+ * interview's answers that lost characters. The protocol's own names lose
+ * theirs without a warning: schema 9 refuses these characters in them, and
+ * the migration to schema 9 removes them, so only a protocol on an older
+ * schema can still have them.
  *
  * `column-renamed` reports a column that would have had the name of another
  * column in the same file, and was given a numbered name instead so that
- * neither column's values are lost.
- *
- * Only the first two kinds belong to an interview. The rest describe the
- * protocol, so every interview of it reports the same warning, and
- * `uniqueExportWarnings` keeps one.
+ * neither column's values are lost. It describes the protocol, so every
+ * interview of it reports the same warning, and `uniqueExportWarnings` keeps
+ * one.
  */
 export type ExportWarning =
   | {
@@ -86,23 +86,6 @@ export type ExportWarning =
       readonly variables: readonly string[];
       /** Whether the case ID itself lost characters. */
       readonly caseIdChanged: boolean;
-    }
-  | {
-      readonly kind: 'xml-illegal-characters-in-protocol';
-      readonly protocolName: string;
-      /** Which of the protocol's text lost characters. */
-      readonly text:
-        | 'protocol-name'
-        | 'node-type-name'
-        | 'edge-type-name'
-        | 'column-name';
-      /** The text as the GraphML files hold it, without the removed characters. */
-      readonly name: string;
-      /**
-       * Each character removed, written as its code point (`U+0007`), once
-       * each, in the order they first appeared.
-       */
-      readonly removed: readonly string[];
     }
   | {
       readonly kind: 'column-renamed';
@@ -129,14 +112,6 @@ export const exportWarningKey = (warning: ExportWarning): string => {
         warning.caseId,
         warning.caseIdChanged,
         warning.variables,
-      ]);
-    case 'xml-illegal-characters-in-protocol':
-      return JSON.stringify([
-        warning.kind,
-        warning.protocolName,
-        warning.text,
-        warning.name,
-        warning.removed,
       ]);
     case 'column-renamed':
       return JSON.stringify([
