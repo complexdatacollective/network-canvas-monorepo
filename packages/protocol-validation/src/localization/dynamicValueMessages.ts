@@ -97,7 +97,7 @@ const parseMessage = boundedCache(
       return parse(message, PARSE_OPTIONS);
     } catch (error) {
       if (!(error instanceof SyntaxError)) throw error;
-      return `This wording is not valid message syntax (${error.message}).`;
+      return `This wording is not valid ICU message syntax (${error.message}).`;
     }
   },
 );
@@ -337,7 +337,7 @@ const BLANK_PROBLEM =
   'This wording cannot be blank in every version: at least one of its versions must show some words or a value.';
 
 const MARKER_PROBLEM =
-  'This wording cannot contain the private-use character U+E000: the interview uses it to place values.';
+  'This wording cannot contain the private-use character U+E000, because it is used to mark where values go during the interview.';
 
 type MarkdownTree = ReturnType<typeof markdownTree>;
 type MarkdownNode = MarkdownTree | MarkdownTree['children'][number];
@@ -420,7 +420,7 @@ export const findDynamicMessageSyntaxProblem = (
         node.type !== TYPE.argument &&
         node.type !== TYPE.pound
       ) {
-        return 'This wording cannot format numbers, dates or times, or contain tags.';
+        return 'This wording cannot format numbers, dates or times, and cannot contain tags.';
       }
     }
     return undefined;
@@ -512,7 +512,7 @@ const findElementsProblem = (
       case TYPE.time:
       case TYPE.tag:
       default:
-        return 'This wording cannot format numbers, dates or times, or contain tags.';
+        return 'This wording cannot format numbers, dates or times, and cannot contain tags.';
     }
   }
   return undefined;

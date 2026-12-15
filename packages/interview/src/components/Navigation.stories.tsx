@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { MotionConfig, MotionGlobalConfig } from 'motion/react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SuperJSON } from 'superjson';
 
@@ -8,6 +7,7 @@ import { SyntheticInterview } from '@codaco/protocol-utilities';
 
 import { testId, testTypeId } from '../__tests__/testIds';
 import StoryInterviewShell from '../storybook-support/StoryInterviewShell';
+import WithMotion from '../storybook-support/WithMotion';
 import { TEXT_SCALE_OPTIONS } from './Navigation';
 
 // Middle (non-Information) stages the demo cycles through as the stage count
@@ -811,26 +811,6 @@ export const ExitWithoutTextSize: Story = {
 // their play functions leave the toolbar alone; only the test runner, an
 // automated host, plays them.
 const isTestRunner = () => window.navigator.webdriver;
-
-/**
- * Automated hosts turn Motion off (`AnimationProvider`), which would let these
- * stories pass whether or not anything moved. They turn it on again while they
- * are shown, so the play functions below measure the animation itself. The
- * flag is global: it is set while rendering, after the provider has set it,
- * and put back when the story unmounts.
- */
-const WithMotion = ({ children }: { children: ReactNode }) => {
-  const [skipping] = useState(() => MotionGlobalConfig.skipAnimations);
-  // oxlint-disable-next-line react/immutability -- must be set while rendering, after AnimationProvider has set it and before the toolbar mounts
-  MotionGlobalConfig.skipAnimations = false;
-  useEffect(
-    () => () => {
-      MotionGlobalConfig.skipAnimations = skipping;
-    },
-    [skipping],
-  );
-  return <MotionConfig skipAnimations={false}>{children}</MotionConfig>;
-};
 
 const ToggledControls = () => {
   const [showExit, setShowExit] = useState(true);

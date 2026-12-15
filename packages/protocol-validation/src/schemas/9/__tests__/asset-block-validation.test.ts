@@ -130,7 +130,7 @@ describe('files shown as blocks in an Information page', () => {
       expect(issues).toEqual([
         {
           path: ['stages', index, 'content', 'en'],
-          message: `A file in this document has a setting "${setting}", which is not one a file can have.`,
+          message: `A file in this document has a setting "${setting}", which is not one that a file can have.`,
         },
       ]);
     },

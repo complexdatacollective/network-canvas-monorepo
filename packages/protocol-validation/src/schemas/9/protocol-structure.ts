@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { hasXmlIllegalCharacters } from '@codaco/shared-consts';
+
 import {
   collectProtocolObjectIdsFromSchema,
   groupDuplicateProtocolObjectIds,
@@ -20,8 +22,23 @@ import { findTimelineStructureProblems } from './timeline-structure.ts';
  * reference walkers in `utils/`, which walk this schema. Holding the shape here
  * keeps the walkers from having to import the module that calls them.
  */
+/**
+ * A protocol's name is written into every GraphML file exported from it, so it
+ * cannot contain a character that XML 1.0 cannot store (`xml-characters.ts`
+ * in `@codaco/shared-consts`). Architect removes those characters as a name
+ * is typed, and the migration to schema 9 removes them from an older
+ * protocol's name.
+ */
+const ProtocolNameSchema = z
+  .string()
+  .min(1, { message: 'A protocol name cannot be empty' })
+  .refine((value) => !hasXmlIllegalCharacters(value), {
+    message:
+      'A protocol name cannot contain a character that a GraphML file cannot store: a control character other than a tab or a line break, a lone surrogate, U+FFFE or U+FFFF',
+  });
+
 const protocolStructureShape = z.strictObject({
-  name: z.string().min(1),
+  name: ProtocolNameSchema,
   description: z.string().optional(),
   localization: ProtocolLocalizationSchema,
   experiments: ExperimentsSchema.optional(),

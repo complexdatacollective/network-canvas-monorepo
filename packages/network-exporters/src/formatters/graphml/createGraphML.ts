@@ -2,7 +2,6 @@ import { XMLSerializer } from '@xmldom/xmldom';
 
 import {
   caseProperty,
-  ncTypeProperty,
   protocolName,
   sessionFinishTimeProperty,
   sessionProperty,
@@ -14,14 +13,9 @@ import type { ExportWarning } from '../../output';
 import type { ExportFileNetwork } from '../../session/exportFile';
 import getDataElementGenerator from './generateDataElements';
 import getKeyElementGenerator from './generateKeyElements';
-import { caseIdAttribute, protocolNameAttribute, setUpXml } from './helpers';
+import { caseIdAttribute, setUpXml } from './helpers';
 import { type LabelledProtocol, nodeLabeller } from './nodeLabel';
 import { scrubXmlDocument } from './xmlScrub';
-
-type ProtocolTextChange = Pick<
-  Extract<ExportWarning, { kind: 'xml-illegal-characters-in-protocol' }>,
-  'text' | 'name' | 'removed'
->;
 
 /**
  * The calendar date, in UTC, of an ISO instant (`2025-01-02` for
@@ -121,40 +115,22 @@ async function graphMLGenerator(
     });
   }
 
-  // Characters XML 1.0 cannot hold would make the whole file unreadable. A
-  // change to what a participant or researcher entered is reported per
-  // interview, a change to the protocol's own text once for the protocol.
+  // Characters XML 1.0 cannot hold would make the whole file unreadable, so
+  // they are removed wherever they are. A change to what a participant or
+  // researcher entered for an interview is reported per interview. The
+  // protocol's own names (its name, a type's name, a column name) lose theirs
+  // silently: schema 9 refuses these characters there and the migration to it
+  // removes them, so only a protocol still on schema 8 can bring one here,
+  // and there is nothing a researcher could do about it from an export.
   // Everything else written here is generated, and cannot hold them.
   const changedVariables = new Set<string>();
   let caseIdChanged = false;
-  const changedProtocolText = new Map<string, ProtocolTextChange>();
-  const protocolTextChanged = (change: ProtocolTextChange) =>
-    changedProtocolText.set(JSON.stringify(change), change);
-  scrubXmlDocument(xmlDoc, ({ element, attribute, stripped, removed }) => {
-    const changed = { name: stripped, removed };
+  scrubXmlDocument(xmlDoc, ({ element, attribute }) => {
     if (element === graphElement && attribute === caseIdAttribute) {
       caseIdChanged = true;
-    } else if (
-      element === graphElement &&
-      attribute === protocolNameAttribute
-    ) {
-      protocolTextChanged({ text: 'protocol-name', ...changed });
-    } else if (element.tagName === 'desc' && attribute === null) {
-      protocolTextChanged({ text: 'column-name', ...changed });
     } else if (element.tagName === 'data' && attribute === null) {
-      const key = element.getAttribute('key') ?? '';
-      const name = variableKeyNames.get(key);
-      if (name !== undefined) {
-        changedVariables.add(name);
-      } else if (key === ncTypeProperty) {
-        protocolTextChanged({
-          text:
-            element.parentElement?.tagName === 'edge'
-              ? 'edge-type-name'
-              : 'node-type-name',
-          ...changed,
-        });
-      }
+      const name = variableKeyNames.get(element.getAttribute('key') ?? '');
+      if (name !== undefined) changedVariables.add(name);
     }
   });
   if (caseIdChanged || changedVariables.size > 0) {
@@ -164,13 +140,6 @@ async function graphMLGenerator(
       caseId: network.sessionVariables[caseProperty],
       variables: [...changedVariables],
       caseIdChanged,
-    });
-  }
-  for (const change of changedProtocolText.values()) {
-    reportWarning({
-      kind: 'xml-illegal-characters-in-protocol',
-      protocolName: protocolNameText,
-      ...change,
     });
   }
 

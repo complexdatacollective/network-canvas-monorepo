@@ -84,8 +84,9 @@ type SlidesFormProps<T extends NcNode | NcEdge = NcNode | NcEdge> = {
   renderHeader: (item: T) => ReactNode;
   /**
    * Where the header is joined to the form: `top` (the default) above it;
-   * `start` beside it on the reading-start side while the stage is wider than
-   * it is tall, and above it otherwise (see JoinedSlides).
+   * `start` beside it on the reading-start side while there is room for it
+   * there with the form centred in the stage, and above it otherwise (see
+   * JoinedSlides).
    */
   headerPlacement?: 'top' | 'start';
   /**

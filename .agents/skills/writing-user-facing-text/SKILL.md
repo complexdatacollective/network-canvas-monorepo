@@ -1,6 +1,6 @@
 ---
 name: writing-user-facing-text
-description: 'Use before writing, editing or reviewing English text that a person will read in the network-canvas monorepo: documentation pages, website content, interface copy and messages, error messages, release notes, changelogs and READMEs, in every app, package and website. Guards against the grammar habits of agent-written prose: omitted words, unusual tenses, confusing word order, coined phrases, abstract wording, "a text" for a translatable string, and "holds" for "contains". Keywords: translatable string, localized string, write documentation, docs page, article, wording, copy, copy edit, proofread, rewrite, rephrase, heading, label, message, tooltip, release notes, plain English, style, grammar, Claudism, reads oddly, confusing sentence, coined phrase, jargon.'
+description: 'Use before writing, editing or reviewing English text that a person will read in the network-canvas monorepo: documentation pages, website content, interface copy and messages, error messages, release notes, changelogs and READMEs, in every app, package and website. Guards against the grammar habits of agent-written prose: omitted words, unusual tenses, confusing word order, coined phrases, abstract wording, "a text" or "text" for a string, "holds" for "contains", and "the interview" as the subject that acts. Keywords: string, translatable string, localized string, write documentation, docs page, article, wording, copy, copy edit, proofread, rewrite, rephrase, heading, label, message, tooltip, release notes, plain English, style, grammar, Claudism, reads oddly, confusing sentence, coined phrase, jargon.'
 ---
 
 # Writing user-facing text
@@ -69,16 +69,27 @@ Network Canvas terms are defined in the documentation glossary
 (`apps/documentation/docs/get-started/glossary.en.mdx`). Use them as defined and
 do not create near-synonyms for them.
 
-#### Call a string that can be translated a "translatable string" or a "localized string"
+#### Terms that are explicitly allowed
 
-Never call one "a text", and do not use "text" as the name for one. "Text" is
-an uncountable noun in English, so "a text" and "every text" read as errors, and
-"text" alone does not tell the reader which thing is meant. Use "translatable
-string" for a string that a researcher or developer writes and that can be
+The maintainer has allowed these terms, although they are not in the glossary.
+Do not replace them.
+
+| Term             | Meaning                                                                                                              | Allowed on       |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| interview chrome | The parts of the screen that surround a stage during an interview, such as the navigation controls and progress bar. | 15 December 2026 |
+
+#### Call a string a "string", never "a text"
+
+Never call a string "a text", and do not use "text" as the name for one.
+"Text" is an uncountable noun in English, so "a text" and "every text" read as
+errors, and "text" alone does not tell the reader which thing is meant. Call it
+a "string". Use "translatable string" only where the sentence is about
+translation, for a string that a researcher or developer writes and that can be
 translated. Use "localized string" for that string in one particular language.
 
 | Do not write                                | Write                                                   |
 | ------------------------------------------- | ------------------------------------------------------- |
+| This text contains piped text               | This string contains piped text                         |
 | every text that accepts piped values        | every translatable string that accepts piped values     |
 | a text whose translation is missing         | a translatable string whose translation is missing      |
 | the French text is shown to the participant | the French localized string is shown to the participant |
@@ -110,6 +121,17 @@ the moment, the place or the action.
 | A node with none of these is shown as "Unnamed", in the interview's own wording | A node with none of these is shown as "Unnamed" during the interview    |
 | The interview presents each value in the participant's language                 | During the interview, each value is shown in the participant's language |
 
+#### Do not make "the interview" the subject that acts
+
+The interview is a period of time, not an actor. Do not write that "the
+interview" gives, fills in, chooses or shows something. Say what is seen "in the
+interview" or what happens "during the interview".
+
+| Do not write                                | Write                                                       |
+| ------------------------------------------- | ----------------------------------------------------------- |
+| The label the interview would give the node | The label that the node would be given during the interview |
+| values the interview fills in               | values filled in during the interview                       |
+
 ## Checking a sentence
 
 Ask these questions of every sentence that you write or keep:
@@ -120,9 +142,12 @@ Ask these questions of every sentence that you write or keep:
 4. Is every phrase one that a reader could find in a dictionary, a textbook or
    the glossary? If you invented it, replace it.
 5. Can the reader point to the thing that each phrase refers to?
-6. Does it call a translatable string "text" or "a text"? Name it properly.
+6. Does it call a string "text" or "a text"? Call it a "string", or a
+   "translatable string" where the sentence is about translation.
 7. Does it use "holds", or another verb, in a sense that a dictionary would
    not list? Replace the verb.
+8. Does "the interview" act or give something? Say what is seen in the
+   interview, or what happens during the interview.
 
 A sentence that passes is usually a little longer than the one it replaces.
 That is the intended result. Do not shorten it again.

@@ -34,6 +34,16 @@ describe('a new protocol', () => {
     ).toBe(true);
   });
 
+  // Schema 9 refuses them in a protocol's name, and they are invisible, so a
+  // name pasted with one still makes a valid protocol.
+  it('is named without the characters that XML cannot store', async () => {
+    const bell = String.fromCharCode(0x7);
+    const protocol = createEmptyProtocol({ name: `New${bell} study` });
+
+    expect(protocol.name).toBe('New study');
+    expect((await validateProtocol(protocol)).success).toBe(true);
+  });
+
   it('holds the description and languages it is given', () => {
     const localization = { defaultLocale: 'fr', locales: ['fr', 'en'] };
     const protocol = createEmptyProtocol({

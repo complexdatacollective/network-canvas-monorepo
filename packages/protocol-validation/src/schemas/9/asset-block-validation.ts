@@ -27,7 +27,7 @@ const describeProblem = (problem: AssetBlockWritingProblem): string => {
     return "A file in this document does not name one of the protocol's resources.";
   }
   if (problem.kind === 'unknownSetting') {
-    return `A file in this document has a setting "${problem.setting}", which is not one a file can have.`;
+    return `A file in this document has a setting "${problem.setting}", which is not one that a file can have.`;
   }
   if (problem.kind === 'invalidValue') {
     return `A file in this document has "${problem.value}" for its setting "${problem.setting}", which that setting cannot be.`;

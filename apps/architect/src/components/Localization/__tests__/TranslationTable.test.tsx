@@ -262,7 +262,7 @@ describe('TranslationTable', () => {
       'Search › No results message',
     ]);
     expect(
-      screen.getByRole('rowheader', { name: 'Interview text' }),
+      screen.getByRole('rowheader', { name: 'Interview wording' }),
     ).toBeInTheDocument();
     // Each group is headed by its stage's name or its type's name, linking to
     // where it is edited.
@@ -804,7 +804,8 @@ describe('TranslationTable', () => {
         within(stageToolbar).getByRole('button', { name: 'Bullet list' }),
       ).toBeInTheDocument();
 
-      const name = /^Interview text Messages › Screen error message English$/;
+      const name =
+        /^Interview wording Messages › Screen error message English$/;
       await user.click(screen.getByRole('button', { name }));
       const editor = await screen.findByRole('textbox', { name });
       const errorCell = editor.closest('td');

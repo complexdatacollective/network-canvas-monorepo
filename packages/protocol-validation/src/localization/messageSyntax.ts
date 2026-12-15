@@ -105,7 +105,7 @@ export const findMessageSyntaxProblem = (
     elements = parse(message, PARSE_OPTIONS);
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
-    return `This wording is not valid message syntax (${error.message}).`;
+    return `This wording is not valid ICU message syntax (${error.message}).`;
   }
 
   if (literalText(elements) === undefined) {

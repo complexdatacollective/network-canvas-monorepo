@@ -19,5 +19,5 @@ has wording for, and in English in a default language it has none for.
 Architect fills it into a language added later, even where the researcher has
 changed it in another language, and into a language the protocol's text is
 corrected to where it is still Network Canvas's title. Upgrading a protocol from schema 8 gives each roster stage the
-heading the interview has always shown, and the bundled sample and development
+heading that participants have always seen, and the bundled sample and development
 protocols carry it.

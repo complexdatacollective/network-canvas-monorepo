@@ -66,7 +66,7 @@ describe('findDynamicMessageSyntaxProblem', () => {
       'cannot format',
     );
     expect(findDynamicMessageSyntaxProblem('{oops')).toContain(
-      'not valid message syntax',
+      'not valid ICU message syntax',
     );
     expect(findDynamicMessageSyntaxProblem('ab')).toContain('U+E000');
     // Quoting does not hide it.

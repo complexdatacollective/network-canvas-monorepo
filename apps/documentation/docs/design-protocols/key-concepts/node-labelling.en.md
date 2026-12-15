@@ -5,7 +5,7 @@ navOrder: 13
 
 ## The Label
 
-Every node is shown with a label: on the node itself, in lists of nodes, in a bin, on the cards of a roster, and wherever the text of a stage shows the node's **Label** (see [Piped Text](/en/design-protocols/key-concepts/piped-text)). The label is decided by the node type. Every node type has a [dynamic attribute](/en/design-protocols/key-concepts/piped-text#dynamic-attributes) called **Label**, which is worked out for each node of the type, and which the interview shows as that node's label.
+Every node is shown with a label: on the node itself, in lists of nodes, in a bin, on the cards of a roster, and wherever the text of a stage shows the node's **Label** (see [Piped Text](/en/design-protocols/key-concepts/piped-text)). The label is decided by the node type. Every node type has a [dynamic attribute](/en/design-protocols/key-concepts/piped-text#dynamic-attributes) called **Label**, which is worked out for each node of the type and shown as that node's label during the interview.
 
 A node type gets its Label when it is created, and a protocol upgraded from schema 8 gets one for each of its node types. The Label cannot be deleted or renamed.
 
@@ -25,7 +25,7 @@ If the attribute that the default label finds is [encrypted](/en/design-protocol
 
 ### The Default Label in Other Languages
 
-The word "Node" in the default label is wording supplied by Network Canvas. In the languages for which Network Canvas supplies wording, it is already translated. In any other language, write it in the [translation table](/en/design-protocols/tutorials/translating-your-protocol#interview-text), where it is the **Default node label** message of the interview text. A change there applies to every node type that uses the default label. See [Words Network Canvas supplies](/en/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies).
+The word "Node" in the default label is wording supplied by Network Canvas. In the languages for which Network Canvas supplies wording, it is already translated. In any other language, write it in the [translation table](/en/design-protocols/tutorials/translating-your-protocol#interview-text), where it is the **Default node label** message of the interview wording. A change there applies to every node type that uses the default label. See [Words supplied by Network Canvas](/en/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies).
 
 ## Changing the Label
 
@@ -82,7 +82,7 @@ If a node's Label comes out blank, the node shows no label. For example, a Label
 
 Participants see only the finished label. It is shown wherever the node is drawn, in lists of nodes, in the suggestions of a search, on the cards of a roster, in announcements made by a screen reader, and wherever the text of a stage shows the node's Label. The label is worked out again whenever the attributes or edges that it reads change, so it stays current during the interview.
 
-A [Family Pedigree](/en/design-protocols/interface-documentation/family-pedigree) stage draws its own labels on its family tree. The names that it saves for relatives that the participant leaves unnamed are shown by the Label like any other name.
+A [Family Pedigree](/en/design-protocols/interface-documentation/family-pedigree) stage draws its own labels on its family tree. The names that it saves for relatives whom the participant leaves unnamed are shown by the Label like any other name.
 
 The Label changes only what is displayed. It is not stored with the node, and it is not part of the exported data: the node's attributes are exported as usual. The one exception is the [GraphML](/en/analyze-data/data-export#graphml-format) export, which writes each node's Label, in the protocol's default language, as the node's label. A Label that shows an encrypted attribute is written as "Encrypted". A Label that shows **Today's date** shows the date on which the interview finished, in UTC, not the date of the export.
 
@@ -90,7 +90,7 @@ The Label changes only what is displayed. It is not stored with the node, and it
 
 The node type's own label is a translatable string, and it is translated in the [translation table](/en/design-protocols/tutorials/translating-your-protocol#the-translation-table) like any other. It has one row, named **Label**, in the group of rows for its node type. The rules of its inline logic are the same in every language, but each language has its own logic, so a translation can add or remove cases where its grammar needs them. See [Translating strings that show values](/en/design-protocols/key-concepts/piped-text#translating-strings-that-show-values).
 
-The default label is not stored in the node type, so it has no row of its own. Its wording is the **Default node label** message of the interview text (see [The Default Label in Other Languages](#the-default-label-in-other-languages)).
+The default label is not stored in the node type, so it has no row of its own. Its wording is the **Default node label** message of the interview wording (see [The Default Label in Other Languages](#the-default-label-in-other-languages)).
 
 ## Labeling Nodes from Roster Data
 

@@ -3,6 +3,7 @@ import {
   CodebookNameSchema,
   holdsLineBreak,
   normalizeCodebookName,
+  stripXmlIllegalCharacters,
 } from '@codaco/shared-consts';
 
 import { isBlankText } from '../../localization/blankText.ts';
@@ -59,6 +60,46 @@ const DEFAULT_LOCALE = 'en';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Schema 9 refuses, in the protocol's name and in the names of its node types,
+ * edge types and attributes, every character that XML 1.0 cannot store: these
+ * names are written into each exported GraphML file. Schema 8 accepted them,
+ * so each is removed here. Nothing else in a name changes, and nothing takes
+ * the place of a removed character.
+ *
+ * A name made only of such characters is left empty, and a name that now
+ * repeats another is left to repeat it: validation then refuses the protocol
+ * at that name, as it refuses a blank or repeated name that the protocol
+ * already had. The migration does not name anything itself (see
+ * `findRefusedContent`).
+ */
+const removeXmlIllegalCharactersFromNames = (
+  protocol: Record<string, unknown>,
+) => {
+  const strip = (owner: unknown) => {
+    if (isRecord(owner) && typeof owner.name === 'string') {
+      owner.name = stripXmlIllegalCharacters(owner.name);
+    }
+  };
+  const stripVariables = (entity: unknown) => {
+    if (!isRecord(entity) || !isRecord(entity.variables)) return;
+    Object.values(entity.variables).forEach(strip);
+  };
+
+  strip(protocol);
+  const { codebook } = protocol;
+  if (!isRecord(codebook)) return;
+  for (const kind of ['node', 'edge'] as const) {
+    const types = codebook[kind];
+    if (!isRecord(types)) continue;
+    for (const type of Object.values(types)) {
+      strip(type);
+      stripVariables(type);
+    }
+  }
+  stripVariables(codebook.ego);
+};
 
 // Under schema 8 the runtime encrypted an attribute marked `encrypted` only
 // while `experiments.encryptedVariables` was on; otherwise it stored the
@@ -1185,6 +1226,9 @@ const migrateDocument = (
   // Before any repair removes or reorders a list item, so a refusal names
   // each item where the researcher will find it.
   recordOriginalPositions(migrated);
+  // Before anything reads a name, so no label is made from one that still
+  // has the characters.
+  removeXmlIllegalCharactersFromNames(migrated);
   const localization = {
     defaultLocale: DEFAULT_LOCALE,
     locales: [DEFAULT_LOCALE],
@@ -1315,9 +1359,9 @@ const migrationV8toV9 = createMigration({
   - Two Family Pedigree settings change because the redesigned interface does not use them as they were. Requiring the other biological parent of the participant's children is now part of every completeness setting from parents, siblings and children upwards, and that parent's own family is no longer required. The attribute for which gamete each parent gave is removed, because the interface now works the gamete out from sex assigned at birth; it stays in the codebook with any answers already recorded, but is no longer filled in.
   - The old Family Pedigree could write each person's relationship to the participant as English text. The redesigned interface records it in a categorical attribute with fixed values that do not depend on language, which a text attribute cannot hold, so a converted stage records no relationship. To keep recording it, for example to filter later stages to the participant's parents, choose or create a categorical attribute for it in the Family Pedigree stage in Architect. The old attribute stays in the codebook with any answers already recorded, but is no longer filled in.
   - A Family Pedigree cannot be converted if two of its answers use the same attribute: two nomination prompts, a nomination prompt and an additional person field, or the name and another answer. Each now needs an attribute of its own. Give each its own attribute in the version of Architect that made the protocol, then upgrade it.
-  - A Family Pedigree stage's own wording is now part of the stage, so you can change it and translate it like the rest of your protocol: the question asking each person's name and its hint, and, where the family must be complete, the list of what is still needed. It starts with the wording the interview has always shown.
+  - A Family Pedigree stage's own wording is now part of the stage, so you can change it and translate it like the rest of your protocol: the question asking each person's name and its hint, and, where the family must be complete, the list of what is still needed. It starts with the wording that participants have always seen.
 - A Narrative stage's filter now belongs to each of its presets, so each preset can show a different part of the network. A filter on an existing Narrative stage is copied to every preset of that stage, so the stage shows the same people as before.
-- A Name Generator Roster stage now has a panel title, shown above the list of people participants choose from, so you can change it and translate it like the rest of your protocol. It starts with the heading the interview has always shown there, "Available to add".
+- A Name Generator Roster stage now has a panel title, shown above the list of people participants choose from, so you can change it and translate it like the rest of your protocol. It starts with the heading that participants have always seen there, "Available to add".
 - Text that participants read as a single line, such as the name of a stage, a prompt, a form field question and its hint, or the label of an answer, can no longer contain line breaks. Where it did, each line break, together with any spaces around it, is replaced by a single space.
 - Every node type now has a Label, which names each node of that type wherever the interview shows it. The Label shows the answer to one of the node's text attributes whose name contains "name", in capital or lower-case letters. An attribute called just "name" is tried first, then the others in the order of the codebook, and the first one that has an answer is shown. If none has an answer, the Label looks for "label" in the same way. Otherwise, it shows "Node" followed by the node's number, such as "Node 3". Earlier versions could show the answer to another attribute instead, so some nodes may now be labeled differently. You can change the Label of each node type in Architect.
 - Each Name Generator Roster stage, and each side panel that adds nodes from a data file, now lists the columns of the file that are stored on the nodes that it adds, and the attribute in which each column is stored. Columns that are not listed are not stored. A column whose heading is the name or the ID of an attribute of the stage's node type is stored in that attribute. If that attribute is encrypted, the column is not stored, because data files are not encrypted. For each remaining column, a new attribute named after its heading is created, so the nodes keep the values in these columns. The new attribute is a Number if every value in the column is a number, a Date if every value is a date written as YYYY-MM-DD or every value is a month written as YYYY-MM, and Text otherwise. Empty values are not counted, and a column that has only empty values gets a Text attribute. If the node type already has an attribute with that name, in capital or lower-case letters, the new attribute's name ends in a number, such as "age 2". A column whose heading cannot be used as the name of an attribute is not stored. The card, sort and search settings of a Name Generator Roster stage now name these attributes, and a setting that named a column that is not stored is removed. A side panel also lists each column whose heading is the name of an attribute that one of its filter rules is about, and a filter rule about an attribute in which no column can be stored, such as an encrypted attribute, is removed. A column that a setting or a filter rule refers to is listed even if the data file does not have it, so that the setting or rule works as it did before the upgrade. Architect marks each of these columns as not in the data file when you edit the stage: remove it from the list and change the settings or rules that refer to it, or choose a data file that has the column. If a data file could not be read during the upgrade, a Name Generator Roster stage lists only the columns named by its settings, and a side panel lists only the columns named by its filter rules, so check the columns of each of these stages in Architect.`,

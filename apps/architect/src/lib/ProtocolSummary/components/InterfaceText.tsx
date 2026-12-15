@@ -19,7 +19,7 @@ import { SummaryWording, type SummaryWordingSite } from './SummaryText';
 const messages = defineMessages({
   title: {
     id: 'architect.protocolSummary.interfaceText.title',
-    defaultMessage: 'Interview text',
+    defaultMessage: 'Interview wording',
     description:
       'Heading of the printable protocol summary section that lists the words the interview itself shows, such as its buttons and messages, rather than text written for a stage or codebook entry.',
   },

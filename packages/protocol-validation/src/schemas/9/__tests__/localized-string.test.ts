@@ -242,7 +242,9 @@ describe('localizedString', () => {
   it('rejects text that is not valid message syntax', () => {
     const [issue] = issuesOf(required, { en: 'Hello {' });
     expect(issue?.path).toEqual(['en']);
-    expect(issue?.message).toMatch(/^This wording is not valid message syntax/);
+    expect(issue?.message).toMatch(
+      /^This wording is not valid ICU message syntax/,
+    );
   });
 
   it.each([

@@ -44,12 +44,12 @@ const rowFor = (label: string) => {
   return row;
 };
 
-describe('Protocol Summary interview text', () => {
+describe('Protocol Summary interview wording', () => {
   it('lists each group and entry by the names the translation table gives them', () => {
     renderWith(withText, <InterfaceText />);
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Interview text' }),
+      screen.getByRole('heading', { level: 1, name: 'Interview wording' }),
     ).toBeVisible();
     expect(
       screen.getByRole('heading', {
@@ -112,7 +112,7 @@ describe('Protocol Summary interview text', () => {
     }
   });
 
-  it('prints nothing for a protocol that holds no interview text', () => {
+  it('prints nothing for a protocol that contains no interview wording', () => {
     const { container } = renderWith(
       protocolWith(undefined),
       <InterfaceText />,
@@ -124,11 +124,13 @@ describe('Protocol Summary interview text', () => {
   it('is linked from the contents only when it is printed', () => {
     const { unmount } = renderWith(withText, <Contents />);
     expect(
-      screen.getByRole('link', { name: 'Interview text' }),
+      screen.getByRole('link', { name: 'Interview wording' }),
     ).toHaveAttribute('href', '#interface-text');
     unmount();
 
     renderWith(protocolWith(undefined), <Contents />);
-    expect(screen.queryByRole('link', { name: 'Interview text' })).toBeNull();
+    expect(
+      screen.queryByRole('link', { name: 'Interview wording' }),
+    ).toBeNull();
   });
 });

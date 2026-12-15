@@ -12,6 +12,7 @@ import {
 import EncryptedStoryInterviewShell from '../../storybook-support/EncryptedStoryInterviewShell';
 import { enterPassphraseInPrompter } from '../../storybook-support/passphraseSteps';
 import StoryInterviewShell from '../../storybook-support/StoryInterviewShell';
+import WithMotion from '../../storybook-support/WithMotion';
 
 const FIELD_PRESETS: { component: ComponentType; prompt: string }[] = [
   { component: 'Text', prompt: 'Nickname' },
@@ -439,8 +440,8 @@ const PortraitUnansweredWrapper = () => {
     [interview],
   );
 
-  // Taller than it is wide, so the person sits above the form and sticks to
-  // the top of it while it scrolls.
+  // Too narrow for the person to sit beside the centred form, so they sit
+  // above it and stick to the top of it while it scrolls.
   return (
     <div className="flex h-[1000px] w-[720px]">
       <StoryInterviewShell rawPayload={rawPayload} />
@@ -477,7 +478,7 @@ export const PortraitAutoScroll: Story = {
     docs: {
       description: {
         story:
-          'In a stage taller than it is wide the person sits above the form and stays at the top as it scrolls. Choosing an option brings the next unanswered question into view below the person, not underneath them.',
+          'In a stage that is too narrow for the person to sit beside the centred form, the person sits above the form and stays at the top as it scrolls. Choosing an option brings the next unanswered question into view below the person, not underneath them.',
       },
     },
   },
@@ -540,6 +541,253 @@ export const PortraitAutoScroll: Story = {
     const nextTop = next.getBoundingClientRect().top;
     await expect(nextTop).toBeGreaterThanOrEqual(headerBottom);
     await expect(nextTop).toBeLessThan(headerBottom + 80);
+  },
+};
+
+/**
+ * How opaque each drop shadow in a computed `filter` is, from its colour: the
+ * alpha after a slash (`oklab(l a b / 0.5)`) or the fourth of four
+ * comma-separated values (`rgba(0, 0, 0, 0.5)`), and 1 otherwise.
+ */
+const dropShadowAlphas = (filter: string) =>
+  [...filter.matchAll(/drop-shadow\(\w+\(([^)]*)\)/g)].map(([, colour]) => {
+    const [channels = '', alpha] = (colour ?? '').split('/');
+    const values = channels.split(',');
+    if (alpha !== undefined) return Number.parseFloat(alpha);
+    return values.length === 4 ? Number.parseFloat(values[3]!) : 1;
+  });
+
+/**
+ * Scrolls the form under the person above it and checks where the person
+ * is, how large they are and the shadow under them. With motion, the person
+ * shrinks as the form scrolls; with reduced motion, they take their smaller
+ * size at once as the join lets go, over the first 12px the form scrolls.
+ */
+const playPersonStaysAtTop = async (
+  canvasElement: HTMLElement,
+  motion: 'full' | 'reduced',
+) => {
+  const canvas = within(canvasElement);
+  await waitFor(
+    () =>
+      expect(
+        canvasElement.querySelector('[data-stage-ready="true"]'),
+      ).not.toBeNull(),
+    { timeout: 10_000 },
+  );
+  const form = canvasElement.querySelector('[data-stage-section="form"]');
+  if (!form) throw new Error('No form section');
+  const person = within(form as HTMLElement)
+    .getByText('Alice')
+    .closest('[data-slide-header]');
+  if (!person) throw new Error('No header around the person');
+  const question = canvas
+    .getByRole('textbox', { name: /Nickname/ })
+    .closest('[data-field-name]');
+  if (!question) throw new Error('No field around the first question');
+  const scroller = scrollingAncestor(question);
+  const shadow = () => getComputedStyle(person).filter;
+  const size = () => person.getBoundingClientRect().height;
+
+  // At rest the person is above the form, full size, with no shadow.
+  await waitFor(() => expect(shadow()).toBe('none'));
+  const restTop = person.getBoundingClientRect().top;
+  const restSize = size();
+  await expect(person.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    question.getBoundingClientRect().top,
+  );
+
+  // Before the join has let go, the person shrinks a little with motion, and
+  // not at all with reduced motion. The join fading as the form scrolls
+  // shows that the scroll has reached the person's header.
+  const join = person.querySelector('svg');
+  if (!join) throw new Error('No join drawn for the person');
+  scroller.scrollTop = 5;
+  await waitFor(() =>
+    expect(Number(getComputedStyle(join).opacity)).toBeLessThan(1),
+  );
+  if (motion === 'full') {
+    await waitFor(() => expect(size()).toBeLessThan(restSize - 0.5));
+  } else {
+    await expect(Math.abs(size() - restSize)).toBeLessThanOrEqual(0.5);
+  }
+
+  // Just past where the join lets go, the shadow is there; with reduced
+  // motion the person is three quarters of their size at once.
+  scroller.scrollTop = 20;
+  await waitFor(() => expect(shadow()).toContain('drop-shadow'));
+  if (motion === 'reduced') {
+    await expect(Math.abs(size() - restSize * 0.75)).toBeLessThanOrEqual(1);
+  }
+
+  // The top of the screen, below the controls there (the top row's height
+  // includes the space below them).
+  const topRow =
+    Number.parseFloat(
+      getComputedStyle(scroller).getPropertyValue('--interview-top-row'),
+    ) || 0;
+  const screenTop = scroller.getBoundingClientRect().top + Math.max(topRow, 16);
+  await expect(restTop).toBeGreaterThan(screenTop);
+
+  // Scrolled just far enough for the person to reach the top of the screen:
+  // they are there, smaller than at rest, clear of the first question, which
+  // has not yet reached them, and a shadow separates them from the form.
+  scroller.scrollTop = restTop - screenTop;
+  await waitFor(() => {
+    const box = person.getBoundingClientRect();
+    expect(Math.abs(box.top - screenTop)).toBeLessThanOrEqual(1);
+    expect(box.height).toBeLessThan(restSize * 0.95);
+    expect(box.bottom).toBeLessThanOrEqual(
+      question.getBoundingClientRect().top,
+    );
+  });
+  // The effect shadows alone are a colour only a little darker than the
+  // form, spread thinly, and barely show on it. One of the shadows is the
+  // theme's shadow colour at full strength.
+  // Read once the shadow has finished fading in.
+  await waitFor(() =>
+    expect(
+      person
+        .getAnimations()
+        .filter((animation) => animation instanceof CSSTransition),
+    ).toHaveLength(0),
+  );
+  const alphas = dropShadowAlphas(shadow());
+  await expect(alphas.length).toBeGreaterThan(0);
+  await expect(Math.max(...alphas)).toBe(1);
+
+  // Further down the form, the person stays at the top of the screen.
+  scroller.scrollTop += 200;
+  await waitFor(() => {
+    expect(scroller.scrollTop).toBeGreaterThan(restTop - screenTop);
+    expect(
+      Math.abs(person.getBoundingClientRect().top - screenTop),
+    ).toBeLessThanOrEqual(1);
+    expect(shadow()).toContain('drop-shadow');
+  });
+
+  // Back at the top of the form, the person is where they started, at full
+  // size, with no shadow.
+  scroller.scrollTop = 0;
+  await waitFor(() => {
+    expect(
+      Math.abs(person.getBoundingClientRect().top - restTop),
+    ).toBeLessThanOrEqual(1);
+    expect(Math.abs(size() - restSize)).toBeLessThanOrEqual(0.5);
+    expect(shadow()).toBe('none');
+  });
+};
+
+export const PortraitPersonStaysAtTop: Story = {
+  render: () => <PortraitUnansweredWrapper />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Above a form that scrolls, the person moves up with the form until they reach the top of the screen, below the controls there, and shrinks as the form scrolls. They stay there, with a shadow, while the form scrolls under them, and go back above the form when it is scrolled back to the top.',
+      },
+    },
+  },
+  play: ({ canvasElement }) => playPersonStaysAtTop(canvasElement, 'full'),
+};
+
+export const PortraitPersonStaysAtTopReducedMotion: Story = {
+  name: 'Portrait person stays at top (reduced motion)',
+  globals: { reducedMotion: 'always' },
+  render: () => (
+    <WithMotion>
+      <PortraitUnansweredWrapper />
+    </WithMotion>
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'With reduced motion the person does not shrink as the form scrolls. They take their smaller size at once when they start to float over the form, as the shadow appears.',
+      },
+    },
+  },
+  play: ({ canvasElement }) => playPersonStaysAtTop(canvasElement, 'reduced'),
+};
+
+const NarrowLandscapeWrapper = () => {
+  const interview = useMemo(() => buildUnansweredInterview(), []);
+  const rawPayload = useMemo(
+    () =>
+      SuperJSON.stringify(interview.getInterviewPayload({ currentStep: 1 })),
+    [interview],
+  );
+
+  // Wide enough for the person to sit beside the centred form until the play
+  // function narrows it.
+  return (
+    <div data-testid="stage-frame" className="flex h-[700px] w-[1100px]">
+      <StoryInterviewShell rawPayload={rawPayload} />
+    </div>
+  );
+};
+
+/** How far the middle of `box` is from the middle of `frame`, in px. */
+const offCentre = (box: DOMRect, frame: DOMRect) =>
+  Math.abs(box.left + box.width / 2 - (frame.left + frame.width / 2));
+
+export const NarrowLandscape: Story = {
+  render: () => <NarrowLandscapeWrapper />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The person sits beside the form while there is room for them in the space beside the centred form, and above the form otherwise. The play function starts with a stage 1100 px wide, where the person sits beside the form, and then narrows it to 900 px. That stage is still wider than it is tall, but it is too narrow for the person to sit beside the form, so they move above it. The form stays centred in both layouts.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(
+      () =>
+        expect(
+          canvasElement.querySelector('[data-stage-ready="true"]'),
+        ).not.toBeNull(),
+      { timeout: 10_000 },
+    );
+    const frame = canvas.getByTestId('stage-frame');
+    const form = canvasElement.querySelector('[data-stage-section="form"]');
+    if (!form) throw new Error('No form section');
+    const person = within(form as HTMLElement).getByText('Alice');
+    const question = canvas
+      .getByRole('textbox', { name: /Nickname/ })
+      .closest('[data-field-name]');
+    if (!question) throw new Error('No field around the first question');
+
+    // Beside the form, before its start edge, with the form centred.
+    await waitFor(
+      () => {
+        const personBox = person.getBoundingClientRect();
+        const questionBox = question.getBoundingClientRect();
+        expect(personBox.right).toBeLessThan(questionBox.left);
+        expect(personBox.bottom).toBeGreaterThan(questionBox.top);
+        expect(
+          offCentre(questionBox, frame.getBoundingClientRect()),
+        ).toBeLessThanOrEqual(1);
+      },
+      { timeout: 5_000 },
+    );
+
+    frame.style.width = '900px';
+
+    // Above the form, centred over it, with the form still centred.
+    await waitFor(
+      () => {
+        const personBox = person.getBoundingClientRect();
+        const questionBox = question.getBoundingClientRect();
+        expect(personBox.bottom).toBeLessThanOrEqual(questionBox.top);
+        expect(offCentre(personBox, questionBox)).toBeLessThanOrEqual(1);
+        expect(
+          offCentre(questionBox, frame.getBoundingClientRect()),
+        ).toBeLessThanOrEqual(1);
+      },
+      { timeout: 5_000 },
+    );
   },
 };
 

@@ -42,7 +42,9 @@ import {
  * seam shows at its edge.
  *
  * `beside` and `above` are the gaps that a layout leaves between the header
- * and the card: `gap-x-3` beside it, `gap-2` above it.
+ * and the card at the base text size: `gap-x-3` beside it, `gap-2` (or
+ * `gap-y-2`) above it. Whether the header fits beside the card is decided
+ * with the gap that is measured (see besideClearance).
  */
 const JOIN = {
   ring: 14,
@@ -53,6 +55,15 @@ const JOIN = {
   letGo: 0.15,
   tuck: 12,
 } as const;
+
+/**
+ * The width, in px, that a header `width` px wide needs beside a card: the
+ * header itself, the `gap` between it and the card's start edge (measured,
+ * since it grows with the text size), and the disc reaching beyond its other
+ * side.
+ */
+export const besideClearance = (width: number, gap: number) =>
+  width + gap + JOIN.ring;
 
 /** How the join takes hold of who arrives, from the start of the change. */
 const grabFor = (header: HeaderKind) =>

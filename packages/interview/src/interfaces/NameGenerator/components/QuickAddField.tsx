@@ -284,7 +284,7 @@ export default function QuickAddField({
             animate={{ width: 'auto', opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
           >
-            <div className="w-72 max-w-[calc(100vw-var(--spacing)*60)] p-1">
+            <div className="w-72 max-w-[calc(100vw-var(--spacing)*60)] p-1.5">
               <Tooltip open={showErrors && !!meta.errors?.length}>
                 <TooltipTrigger render={<div className="w-full" />}>
                   <Tooltip open={showTooltip && !showErrors}>
