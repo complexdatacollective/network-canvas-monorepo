@@ -1,0 +1,79 @@
+name: Regenerate Interface Images
+
+# Captures the @codaco/interface-images stage images on a runner that has the
+# Mapbox token, which the Geospatial capture needs for its map tiles. The run
+# only generates and uploads the images; a maintainer downloads the artifact
+# and commits the files they intend to change.
+#
+# The push trigger lets a branch run this before the workflow reaches main:
+# push the commit to `interface-images/<name>`, then delete that branch.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'interface-images/**'
+
+permissions:
+  contents: read
+
+env:
+  TURBO_CONCURRENCY: '1'
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+
+      # Without a token Mapbox serves no tiles and the Geospatial images show
+      # an empty map, so the run stops here instead of producing them.
+      - name: Check that Mapbox accepts the token
+        env:
+          STORYBOOK_MAPBOX_TOKEN: ${{ secrets.STORYBOOK_MAPBOX_TOKEN }}
+        run: |
+          if [[ -z "$STORYBOOK_MAPBOX_TOKEN" ]]; then
+            echo "::error::The STORYBOOK_MAPBOX_TOKEN secret is not available to this run."
+            exit 1
+          fi
+          status="$(curl --silent --show-error --output /dev/null \
+            --write-out '%{http_code}' \
+            "https://api.mapbox.com/styles/v1/mapbox/streets-v12?access_token=${STORYBOOK_MAPBOX_TOKEN}")"
+          echo "Mapbox answered HTTP $status"
+          if [[ "$status" != "200" ]]; then
+            echo "::error::Mapbox refused the STORYBOOK_MAPBOX_TOKEN secret (HTTP $status)."
+            exit 1
+          fi
+
+      - uses: ./.github/actions/turbo-ci-setup
+
+      - uses: ./.github/actions/playwright-browsers
+        with:
+          browsers: chromium
+          package: '@codaco/interface-images'
+
+      - name: Generate the interface images
+        env:
+          STORYBOOK_MAPBOX_TOKEN: ${{ secrets.STORYBOOK_MAPBOX_TOKEN }}
+        run: pnpm generate:interface-images
+
+      # upload-artifact stores paths relative to the common parent of what it
+      # uploads, so the files are staged under their repository paths first.
+      - name: Stage the images under their repository paths
+        env:
+          ARTIFACT_ROOT: ${{ runner.temp }}/interface-images
+        run: |
+          generated=packages/interface-images/src/generated
+          mkdir -p "$ARTIFACT_ROOT/$generated"
+          cp -R "$generated/." "$ARTIFACT_ROOT/$generated/"
+
+      - name: Upload the interface images
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: interface-images
+          path: ${{ runner.temp }}/interface-images/
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0

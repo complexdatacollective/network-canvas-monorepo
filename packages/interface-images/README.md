@@ -41,35 +41,59 @@ then derives WebP width variants with sharp into `src/generated/assets/`.
 Both `src/generated/assets/` (the WebP variants) and `src/generated/manifest.ts`
 (a small file mapping each interface and ratio to its variant URLs and
 dimensions) are **committed**. Consumers (`@codaco/architect`,
-`@codaco/documentation`) build directly against the committed assets — nothing
-regenerates them in CI. `manifest.ts` only changes when interfaces are
+`@codaco/documentation`) build directly against the committed assets, and no
+CI build regenerates them. `manifest.ts` only changes when interfaces are
 added/removed or the ratio config changes.
 
 To change how an interface is pictured, edit its capture story. To add an
 interface, add a capture story; to remove one, delete the story. Then
-regenerate locally and commit the result (see below).
+regenerate the images and commit the result (see below).
 
 ## When images regenerate
 
 Generation is **manual only**. Capturing each interface requires building the
-interview storybook and screenshotting it with Playwright/Chromium — far too
-slow and flaky to run on every CI build — so the committed assets are the
-source of truth and are refreshed deliberately, not automatically.
+interview storybook and screenshotting it with Playwright and Chromium, which is
+too slow and unreliable to run on every CI build. The committed assets are the
+source of truth, and they are refreshed deliberately rather than automatically.
+You can regenerate them on your own computer or in GitHub Actions (see below).
 
 Between regenerations the committed images can lag the code. `@codaco/interview`'s
 Chromatic build snapshots the `capture` stories, so a rendering change shows up
-there as a visual diff — that is the prompt to regenerate. Treat Chromatic on
-the capture stories as the signal that a regen is due, then run the command
-below and commit the updated `assets/` + `manifest.ts`.
+there as a visual diff. Treat that diff as the signal that the images need to be
+regenerated, then regenerate them and commit the updated `assets/` and
+`manifest.ts`.
 
 ## Regenerating
+
+### In GitHub Actions
+
+The **Regenerate Interface Images** workflow
+(`.github/workflows/regenerate-interface-images.yml`) runs the same command on
+a GitHub runner. The run has the `STORYBOOK_MAPBOX_TOKEN` repository secret, so
+the Geospatial images include map tiles. The run stops before it captures
+anything if Mapbox does not accept the token.
+
+Start the workflow in one of two ways:
+
+- Dispatch it from the Actions tab, choosing the branch to capture.
+- Push the commit to a branch whose name starts with `interface-images/`, for
+  example `git push origin HEAD:refs/heads/interface-images/<name>`. This also
+  works before the workflow file reaches `main`. Delete the branch after the
+  run.
+
+The run uploads an artifact named `interface-images`, which contains
+`packages/interface-images/src/generated/` at its repository path. Download it,
+copy the files that you intend to change into your checkout, and commit them.
+
+### On your own computer
 
 ```sh
 pnpm generate:interface-images   # from the repo root; builds storybook + captures
 ```
 
-Runs on the host — no Docker. Needs a Chromium browser
-(`pnpm exec playwright install chromium`) and, for the Geospatial map,
-`STORYBOOK_MAPBOX_TOKEN` set (baked in at storybook build time) — without it
-the Geospatial capture renders no map tiles. Commit the regenerated
-`src/generated/assets/` and `src/generated/manifest.ts` together.
+This runs on the host, without Docker. It needs a Chromium browser
+(`pnpm exec playwright install chromium`). The Geospatial map also needs
+`STORYBOOK_MAPBOX_TOKEN` to be set, because the token is included in the
+storybook when it is built. Without the token, the Geospatial capture shows no
+map tiles. Commit the regenerated `src/generated/assets/` and
+`src/generated/manifest.ts` together.
