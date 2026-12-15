@@ -62,6 +62,7 @@ import {
 } from '../../dynamicValues/DynamicValueScope';
 import type { LabelNode } from '../../dynamicValues/FormDynamicValues';
 import type { DynamicText } from '../../dynamicValues/resolveDynamicText';
+import { settleLockedLogic } from '../../forms/lockedLogic';
 import { useFormDocument } from '../../forms/useFormDocument';
 import {
   writeFailureMessage,
@@ -101,6 +102,7 @@ import { type RootState, useAppDispatch } from '../../store/store';
 import { useInterviewToast } from '../../toast/useInterviewToast';
 import type { Direction, StageProps } from '../../types';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
+import { isLockedWithoutKey } from '../Anonymisation/useProtectedFormValues';
 import { interfaceMessages } from '../messages';
 import {
   createUndoStore,
@@ -745,15 +747,51 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   // in the participant's language. A field that logic hides for this person
   // (by their answers, or by whether they are the participant) is not
   // missing, and is shown as the person form shows it: an answer to a
-  // hidden field never shows another (`formShownFields`).
+  // hidden field never shows another (`formShownFields`). Nor is a field
+  // inside logic that reads an answer that is locked until the passphrase is
+  // entered (the name or the answer to a field, when it is encrypted text,
+  // as the person form locks it): the person form shows such a field as a
+  // locked answer (`settleLockedLogic`).
   const dynamicValueSources = useDynamicValueSources();
+  const settledFormDocument = useMemo(
+    () =>
+      formDocument === undefined
+        ? undefined
+        : settleLockedLogic(
+            formDocument,
+            {
+              role: 'node',
+              variables: personVariables,
+              conditions: dynamicValueSources?.conditions,
+              functions: dynamicValueSources?.functions,
+            },
+            unlocked
+              ? []
+              : [
+                  config.nameAttribute,
+                  ...formFields.map((field) => field.variable),
+                ].filter((variable) =>
+                  isLockedWithoutKey(
+                    readOwnProperty(personVariables, variable),
+                  ),
+                ),
+          ),
+    [
+      formDocument,
+      formFields,
+      config.nameAttribute,
+      personVariables,
+      dynamicValueSources,
+      unlocked,
+    ],
+  );
   const requiredFormVariables = useCallback(
     (person: Person): readonly string[] => {
-      if (formDocument === undefined) return [];
+      if (settledFormDocument === undefined) return [];
       const variables = codebook.node?.[config.personType]?.variables ?? {};
       const shownIds = new Set(
         formShownFields(
-          formDocument,
+          settledFormDocument.reading,
           withDynamicValueEntities(dynamicValueSources ?? NO_SOURCES, {
             attributes: { node: person.attributes },
             ids: { node: person.id },
@@ -763,7 +801,11 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
         ).shown,
       );
       return formFields
-        .filter((field) => shownIds.has(field.id))
+        .filter(
+          (field) =>
+            shownIds.has(field.id) &&
+            !settledFormDocument.undecided.has(field.id),
+        )
         .map((field) => field.variable)
         .filter((variable) => {
           const definition = variables[variable];
@@ -775,7 +817,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
         });
     },
     [
-      formDocument,
+      settledFormDocument,
       formFields,
       codebook,
       config.personType,

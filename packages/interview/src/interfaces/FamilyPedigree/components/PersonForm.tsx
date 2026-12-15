@@ -490,6 +490,13 @@ export default function PersonForm({
     ],
   );
 
+  // A locked name is an answer that the researcher's logic cannot read
+  // (`settleLockedLogic`), whether or not the name is asked.
+  const lockedBuiltInVariables = useMemo(
+    () => (nameLocked ? [config.nameAttribute] : []),
+    [nameLocked, config.nameAttribute],
+  );
+
   const {
     formContent,
     toAttributePatch,
@@ -501,6 +508,7 @@ export default function PersonForm({
     subject: { entity: 'node', type: config.personType },
     currentEntityId: person?.id,
     precedingVariables: builtInVariables,
+    lockedPrecedingVariables: lockedBuiltInVariables,
     labelNode,
     isParticipant: isEgo,
   });

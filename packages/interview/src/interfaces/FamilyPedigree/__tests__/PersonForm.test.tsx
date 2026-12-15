@@ -714,6 +714,101 @@ describe('the person form', () => {
         await screen.findByRole('textbox', { name: /Nickname/ }),
       ).toHaveValue('Bee');
     });
+
+    // Logic that reads the protected name cannot be decided until the
+    // passphrase is entered, so the question that it controls is locked
+    // too, and its answer is kept as stored (`settleLockedLogic`).
+    describe('with a question shown only if the name has no answer', () => {
+      const NO_NAME = testId('condition no name');
+
+      async function renderUnnamedOnly() {
+        const { encryptedAttributes, secureAttributes } =
+          await generateSecureAttributes(
+            { [config.nameAttribute]: 'Bea' },
+            { [config.nameAttribute]: { ...encrypted, name: 'name' } },
+            (await encryptionFor(PASSPHRASE)).key,
+            'sis',
+          );
+        const sister = {
+          ...person('sis', {
+            ...encryptedAttributes,
+            [NICKNAME]: 'Bee',
+            sex: ['female'],
+          }),
+          [entitySecureAttributesMeta]: secureAttributes,
+        };
+        return renderPersonForm('sis', {
+          nodes: [sister],
+          encryptedName: true,
+          formFields: [nicknameField],
+          conditions: {
+            [NO_NAME]: {
+              about: 'node',
+              rules: [
+                {
+                  type: 'node',
+                  id: testId('rule no name'),
+                  options: {
+                    type: config.personType,
+                    attribute: config.nameAttribute,
+                    operator: 'NOT_EXISTS',
+                  },
+                },
+              ],
+            },
+          } as unknown as Conditions,
+          formContent: printContentDocument([
+            {
+              kind: 'logic',
+              logic: {
+                kind: 'conditions',
+                versions: [
+                  {
+                    conditionId: NO_NAME,
+                    when: 'met',
+                    content: [{ kind: 'field', fieldId: nicknameField.id }],
+                  },
+                ],
+                otherwise: [],
+              },
+            },
+          ]),
+        });
+      }
+
+      it('shows the question as a locked answer and keeps its answer when the form is saved', async () => {
+        const { onSubmit, user } = await renderUnnamedOnly();
+
+        const nickname = input(/Nickname/);
+        expect(nickname).toBeDisabled();
+        expect(nickname).toHaveAttribute('type', 'password');
+        expect(nickname).not.toHaveValue('');
+        expect(nickname).not.toHaveValue('Bee');
+
+        await save(user);
+
+        await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+        const [result] = onSubmit.mock.calls[0] ?? [];
+        expect(result?.set).not.toHaveProperty([NICKNAME]);
+        expect(result?.unset).not.toContain(NICKNAME);
+      });
+
+      it('hides the question by its logic once the passphrase is entered, and clears its answer', async () => {
+        const { onSubmit, store, user } = await renderUnnamedOnly();
+        await act(() => unlockWith(store, PASSPHRASE));
+
+        expect(
+          await screen.findByRole('textbox', { name: /^Name/ }),
+        ).toHaveValue('Bea');
+        expect(screen.queryByLabelText(/Nickname/)).toBeNull();
+
+        await save(user);
+
+        await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+        const [result] = onSubmit.mock.calls[0] ?? [];
+        expect(result?.unset).toContain(NICKNAME);
+      });
+    });
   });
 });
 

@@ -15,6 +15,7 @@ import {
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 import {
+  asEntityAttributeReference,
   dynamicValueNameFor,
   type FramingSetting,
   printContentDocument,
@@ -27,6 +28,7 @@ import {
   entitySecureAttributesMeta,
 } from '@codaco/shared-consts';
 
+import { testId } from '../../../__tests__/testIds';
 import StoryInterviewShell from '../../../storybook-support/StoryInterviewShell';
 import {
   deriveInterviewKey,
@@ -139,7 +141,18 @@ type InterviewOptions = {
    * The mother's nickname is stored encrypted with the key of `PASSPHRASE`.
    */
   encryptedQuestionOnlyInFrench?: boolean;
+  /**
+   * The form asks the age question only of someone whose name, or whose
+   * nickname, has an answer (a logic block). With `'nickname'`, the form
+   * first asks for a nickname, which the study encrypts, and the mother's
+   * nickname is stored encrypted with the key of `PASSPHRASE`. With
+   * `'name'`, give `mumEncryptedName` too.
+   */
+  ageOnlyIfAnswered?: 'name' | 'nickname';
 };
+
+const HAS_ANSWER = testId('condition has answer');
+const HAS_ANSWER_RULE = testId('rule has answer');
 
 // The question is worded the same in either language: what a German
 // protocol changes here is the word the stage supplies for a relative.
@@ -167,6 +180,7 @@ async function interview({
   onlyWhileLabelled = false,
   smokingAskedOnlyInFrench = false,
   encryptedQuestionOnlyInFrench = false,
+  ageOnlyIfAnswered,
 }: InterviewOptions = {}) {
   const language = locale ?? 'en-US';
   const si = new SyntheticInterview(1);
@@ -228,6 +242,22 @@ async function interview({
       component: 'Text',
       variable: nickname,
       prompt: { fr: 'Surnom' },
+    });
+  }
+  const protectedNickname =
+    ageOnlyIfAnswered === 'nickname'
+      ? relatives.addVariable({
+          name: 'protected nickname',
+          type: 'text',
+          component: 'Text',
+          encrypted: true,
+        }).id
+      : undefined;
+  if (protectedNickname) {
+    stage.addFormField({
+      component: 'Text',
+      variable: protectedNickname,
+      prompt: { [language]: 'Nickname' },
     });
   }
   const sex = (value: 'female' | 'male' | null) =>
@@ -415,6 +445,75 @@ async function interview({
     if (!mum) throw new Error('No mother in the network');
     mum[entityAttributesProperty][nickname] = encrypted.data;
     mum[entitySecureAttributesMeta] = { [nickname]: { iv: encrypted.iv } };
+  }
+
+  if (ageOnlyIfAnswered !== undefined) {
+    const pedigree = payload.protocol.stages[0];
+    if (pedigree?.type !== 'FamilyPedigree' || pedigree.form === undefined) {
+      throw new Error('No person form');
+    }
+    const read =
+      ageOnlyIfAnswered === 'name' ? stage.name : (protectedNickname ?? '');
+    // "Show if" the name or the nickname has an answer: the only question
+    // that a rule can ask of an encrypted answer.
+    pedigree.conditions = {
+      [HAS_ANSWER]: {
+        about: 'node',
+        rules: [
+          {
+            type: 'node',
+            id: HAS_ANSWER_RULE,
+            options: {
+              type: relatives.id,
+              attribute: asEntityAttributeReference(read),
+              operator: 'EXISTS',
+            },
+          },
+        ],
+      },
+    };
+    const nicknameField = pedigree.form.fields.find(
+      (field) => field.variable === protectedNickname,
+    );
+    const age = pedigree.form.fields.find((field) => field !== nicknameField);
+    if (age === undefined) throw new Error('No age question');
+    pedigree.form.content = {
+      [language]: printContentDocument([
+        ...(nicknameField === undefined
+          ? []
+          : [{ kind: 'field', fieldId: nicknameField.id } as const]),
+        {
+          kind: 'logic',
+          logic: {
+            kind: 'conditions',
+            versions: [
+              {
+                conditionId: HAS_ANSWER,
+                when: 'met',
+                content: [{ kind: 'field', fieldId: age.id }],
+              },
+            ],
+            otherwise: [],
+          },
+        },
+      ]),
+    };
+    if (protectedNickname !== undefined) {
+      // Given on an earlier visit protected with the passphrase.
+      const key = await deriveInterviewKey(PASSPHRASE, payload.id);
+      const encrypted = await encryptValue(key, 'Jules', {
+        nodeId: 'mum',
+        variableId: protectedNickname,
+      });
+      const mum = payload.network.nodes.find(
+        (node) => node[entityPrimaryKeyProperty] === 'mum',
+      );
+      if (!mum) throw new Error('No mother in the network');
+      mum[entityAttributesProperty][protectedNickname] = encrypted.data;
+      mum[entitySecureAttributesMeta] = {
+        [protectedNickname]: { iv: encrypted.iv },
+      };
+    }
   }
 
   if (mumEncryptedName !== undefined) {
@@ -864,4 +963,46 @@ describe('a Family Pedigree panel before the passphrase is entered', () => {
     expect(lockedName()).toHaveAttribute('type', 'password');
     expect(lockedName()).toHaveValue('');
   });
+});
+
+// Logic that reads an answer protected by the passphrase cannot be decided
+// until the passphrase is entered, so the canvas counts no question that it
+// controls as missing, as the person form shows that question as a locked
+// answer (`settleLockedLogic`).
+describe('missing details that depend on a protected answer', () => {
+  const hasMissingDetails = (id: string) =>
+    document.querySelector(
+      `[data-person-id="${id}"] [data-missing-details-badge]`,
+    ) !== null;
+
+  it('counts no required question that logic on a protected name controls as missing until the passphrase is entered', async () => {
+    await interview({
+      required: true,
+      ageOnlyIfAnswered: 'name',
+      mumEncryptedName: 'Julie',
+    });
+    expect(screen.getByTestId('passphrase-banner')).toBeInTheDocument();
+    expect(hasMissingDetails('mum')).toBe(false);
+    expect(hasMissingDetails('dad')).toBe(false);
+
+    await enterPassphrase(userEvent.setup());
+
+    // Both parents are named, and the participant is not.
+    await waitFor(() => expect(hasMissingDetails('mum')).toBe(true));
+    expect(hasMissingDetails('dad')).toBe(true);
+    expect(hasMissingDetails('ego')).toBe(false);
+  }, 60_000);
+
+  it('counts no required question that logic on a protected answer controls as missing until the passphrase is entered', async () => {
+    await interview({ required: true, ageOnlyIfAnswered: 'nickname' });
+    expect(screen.getByTestId('passphrase-banner')).toBeInTheDocument();
+    expect(hasMissingDetails('mum')).toBe(false);
+
+    await enterPassphrase(userEvent.setup());
+
+    // Only the mother has a nickname.
+    await waitFor(() => expect(hasMissingDetails('mum')).toBe(true));
+    expect(hasMissingDetails('dad')).toBe(false);
+    expect(hasMissingDetails('ego')).toBe(false);
+  }, 60_000);
 });

@@ -11,6 +11,7 @@ import {
 import type { MarkdownBlockImages } from '@codaco/fresco-ui/RenderMarkdown';
 import { logicInputsFor } from '@codaco/network-query';
 import {
+  type ContentNodes,
   type LocalizedString,
   logicBlocksIn,
   readContentDocument,
@@ -86,6 +87,13 @@ function QuestionChanges({
 type ContentDocumentProps = Readonly<{
   /** Text of several lines: one document per language. */
   value: LocalizedString;
+  /**
+   * The document that `value` is in the language shown, as its reader has
+   * changed it: a form's, with each logic block that reads a locked answer
+   * showing every version (`settleLockedLogic`). Read from `value` when not
+   * given.
+   */
+  nodes?: ContentNodes;
   allowedElements?: readonly string[];
   blockImages?: MarkdownBlockImages;
   /**
@@ -121,6 +129,7 @@ type ContentDocumentProps = Readonly<{
  */
 export function ContentDocument({
   value,
+  nodes: givenNodes,
   allowedElements,
   blockImages,
   renderField,
@@ -130,7 +139,7 @@ export function ContentDocument({
   const resolveSource = useResolveLocalizedSource();
   const sources = useDynamicValueSources();
   const { text, locale } = resolveSource(value);
-  const { nodes } = readContentDocument(text);
+  const nodes = givenNodes ?? readContentDocument(text).nodes;
   const hasLogic = useMemo(() => logicBlocksIn(nodes).length > 0, [nodes]);
 
   const shown = useMemo(

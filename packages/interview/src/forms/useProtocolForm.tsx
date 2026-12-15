@@ -20,15 +20,18 @@ import type { ValidationContext } from '@codaco/fresco-ui/form/store/types';
 import { ALLOWED_MARKDOWN_SECTION_TAGS } from '@codaco/fresco-ui/RenderMarkdown';
 import {
   type ComposerFormField,
+  type ContentNodes,
   type FormField,
   type LocalizedString,
   type ProtocolObjectId,
   type StageSubject,
 } from '@codaco/protocol-validation';
 import {
+  entityAttributesProperty,
   entityPrimaryKeyProperty,
   type NcEdge,
   type NcNode,
+  readOwnProperty,
   writeOwnProperty,
 } from '@codaco/shared-consts';
 
@@ -45,6 +48,7 @@ import {
 import { useStageSelector } from '../hooks/useStageSelector';
 import { readEncryptedAttribute } from '../interfaces/Anonymisation/decryptionScope';
 import {
+  type LockedAnswer,
   type LockedAnswers,
   useProtectedFormValues,
 } from '../interfaces/Anonymisation/useProtectedFormValues';
@@ -61,6 +65,7 @@ import type { RootState } from '../store/store';
 import { useVariableLabels } from './buildVariableLabels';
 import { coerceFormValues } from './coerceFormValues';
 import { formValuesToAttributePatch } from './formValuesToAttributePatch';
+import { settleLockedLogic } from './lockedLogic';
 import type { ProtocolFieldDefinition } from './ProtocolField';
 import ProtocolFormField from './ProtocolFormField';
 import { useFormDocument } from './useFormDocument';
@@ -239,6 +244,7 @@ function ShownField({
  */
 function ProtocolFormDocument({
   content,
+  nodes,
   fields,
   shown,
   unavailableVariables,
@@ -250,6 +256,11 @@ function ProtocolFormDocument({
   onEmptyChange,
 }: FieldRendering & {
   content: LocalizedString;
+  /**
+   * The document as `content` reads in the language shown, with its logic
+   * settled for the locked answers (`settleLockedLogic`).
+   */
+  nodes?: ContentNodes;
   /** The fields the document places, in the language shown. */
   fields: readonly FieldDefinition[];
   shown: RefObject<Set<string>>;
@@ -313,6 +324,7 @@ function ProtocolFormDocument({
   return (
     <ContentDocument
       value={content}
+      {...(nodes !== undefined && { nodes })}
       allowedElements={ALLOWED_MARKDOWN_SECTION_TAGS}
       blockImages={assetBlockImages}
       renderField={renderField}
@@ -359,6 +371,13 @@ function ProtocolFormDocument({
  *                    name, gender identity and sex assigned at birth). The
  *                    fields' text can show their answers as they are given,
  *                    as validation allows.
+ * @param lockedPrecedingVariables - Variables that the interface's own
+ *                    controls show as locked answers before these fields,
+ *                    which are left out of `precedingVariables` (Family
+ *                    Pedigree's name, while the passphrase that protects it
+ *                    has not been entered). The interface shows them; the
+ *                    form treats them as it treats its own locked answers
+ *                    when it reads its logic (`settleLockedLogic`).
  * @param newEntityAttributes - What a new entity is created with besides the
  *                    form's answers (a Name Generator prompt's additional
  *                    attributes), which the fields' text can show while the
@@ -386,6 +405,7 @@ export default function useProtocolForm({
   currentEntityId,
   formValueAliases,
   precedingVariables = NO_VARIABLES,
+  lockedPrecedingVariables = NO_VARIABLES,
   newEntityAttributes,
   labelNode,
   isParticipant,
@@ -417,6 +437,7 @@ export default function useProtocolForm({
   currentEntityId?: string;
   formValueAliases?: Readonly<Record<string, string>>;
   precedingVariables?: readonly string[];
+  lockedPrecedingVariables?: readonly string[];
   newEntityAttributes?: Readonly<
     NonNullable<ValidationContext['currentEntityAttributes']>
   >;
@@ -493,6 +514,68 @@ export default function useProtocolForm({
     needsPassphrase: lockedForPassphrase,
   } = useProtectedFormValues(entity, fieldsMetadata, codebookVariables);
 
+  // The form's document with its logic settled for the locked answers, its
+  // own and those of the interface's controls before it: logic that reads one
+  // cannot be decided, so it shows every version, and each question inside
+  // it is locked too (`settleLockedLogic`). Every reader of the form's logic
+  // reads this document.
+  const dynamicValueSources = useDynamicValueSources();
+  const formSubject =
+    subjectToStageSubject(stableSubject) ?? stageValidationContext.stageSubject;
+  const formRole = formSubject?.entity;
+  const stageConditions = dynamicValueSources?.conditions;
+  const stageFunctions = dynamicValueSources?.functions;
+  const settledDocument = useMemo(
+    () =>
+      documentReading === undefined || formRole === undefined
+        ? undefined
+        : settleLockedLogic(
+            documentReading,
+            {
+              role: formRole,
+              variables: codebookVariables,
+              conditions: stageConditions,
+              functions: stageFunctions,
+            },
+            [...Object.keys(lockedVariables), ...lockedPrecedingVariables],
+          ),
+    [
+      documentReading,
+      formRole,
+      codebookVariables,
+      stageConditions,
+      stageFunctions,
+      lockedVariables,
+      lockedPrecedingVariables,
+    ],
+  );
+
+  // The questions that are locked: those whose stored answer cannot be shown
+  // or changed yet, and those inside logic that reads such an answer, which
+  // are shown as locked answers whether or not one is stored.
+  const storedAttributes = entity?.[entityAttributesProperty];
+  const locked = useMemo((): LockedAnswers => {
+    const undecided = settledDocument?.undecided;
+    if (undecided === undefined || undecided.size === 0) {
+      return lockedVariables;
+    }
+    const all: Record<string, LockedAnswer> = { ...lockedVariables };
+    for (const fieldId of undecided) {
+      const variable = settledDocument?.reading.fieldVariables.get(fieldId);
+      if (variable === undefined || Object.hasOwn(all, variable)) continue;
+      const stored =
+        storedAttributes === undefined
+          ? undefined
+          : readOwnProperty(storedAttributes, variable);
+      writeOwnProperty(
+        all,
+        variable,
+        stored === null || stored === undefined ? 'unanswered' : 'answered',
+      );
+    }
+    return all;
+  }, [settledDocument, lockedVariables, storedAttributes]);
+
   // The variables whose answers this form gives: its fields' in the language
   // shown, whether or not logic shows them now, and those of the controls its
   // interface asks before them. While the form is on screen their answers are
@@ -559,7 +642,7 @@ export default function useProtocolForm({
         stageValidationContext.stageSubject,
       // A locked question is not checked, so its rules compare with nothing.
       fieldsMetadata.flatMap((field) =>
-        lockedAnswerOf(lockedVariables, field.variable) === undefined
+        lockedAnswerOf(locked, field.variable) === undefined
           ? [field.variable]
           : [],
       ),
@@ -630,7 +713,8 @@ export default function useProtocolForm({
    * the form's fields or the given `variables` among them. A stored answer
    * the form could not show is never part of it unless the participant
    * entered a new one, while the question is shown, and a locked answer is
-   * never part of it. A question that logic hides is cleared; a question
+   * never part of it, nor is the answer to a question shown inside logic that
+   * reads a locked answer. A question that logic hides is cleared; a question
    * only another language's text asks is left as it is.
    */
   const toAttributePatch = useCallback(
@@ -649,9 +733,27 @@ export default function useProtocolForm({
             .map((field) => field.variable),
         ),
         keepWhenUnanswered: unavailableVariables,
-        locked: Object.keys(lockedVariables),
+        locked: [
+          ...Object.keys(lockedVariables),
+          // A question inside logic that cannot be decided keeps its answer
+          // while it is shown. Hidden by other logic that is decided, it is
+          // cleared as any hidden question is.
+          ...fields.flatMap((field) =>
+            settledDocument?.undecided.has(field.id) === true &&
+            shownFieldIds.current.has(field.id)
+              ? [field.variable]
+              : [],
+          ),
+        ],
       }),
-    [coerceValues, fields, form, unavailableVariables, lockedVariables],
+    [
+      coerceValues,
+      fields,
+      form,
+      unavailableVariables,
+      lockedVariables,
+      settledDocument,
+    ],
   );
 
   // Audit sweep: the input control each field actually renders with, keyed by
@@ -686,7 +788,6 @@ export default function useProtocolForm({
     );
   }, [fieldsMetadata, namespace]);
 
-  const dynamicValueSources = useDynamicValueSources();
   const stageShowsDynamicValues = useStageShowsDynamicValues();
 
   // Whether the form shows nothing: its document, read as it is drawn, shows
@@ -699,7 +800,7 @@ export default function useProtocolForm({
       <ProtocolFormFields
         fields={fieldsMetadata}
         unavailableVariables={unavailableVariables}
-        lockedVariables={lockedVariables}
+        lockedVariables={locked}
         initialValues={formInitialValues}
         autoFocus={autoFocus}
         entityId={currentEntityId}
@@ -709,10 +810,13 @@ export default function useProtocolForm({
     ) : (
       <ProtocolFormDocument
         content={form.content}
+        {...(settledDocument !== undefined && {
+          nodes: settledDocument.reading.nodes,
+        })}
         fields={fieldsMetadata}
         shown={shownFieldIds}
         unavailableVariables={unavailableVariables}
-        lockedVariables={lockedVariables}
+        lockedVariables={locked}
         initialValues={formInitialValues}
         autoFocus={autoFocus}
         validationContext={validationContext}
@@ -740,7 +844,9 @@ export default function useProtocolForm({
         {...(newEntityAttributes !== undefined && { newEntityAttributes })}
         {...(labelNode !== undefined && { labelNode })}
         {...(isParticipant !== undefined && { isParticipant })}
-        {...(documentReading !== undefined && { document: documentReading })}
+        {...(settledDocument !== undefined && {
+          document: settledDocument.reading,
+        })}
         coerce={coerceValues}
       >
         {children}
@@ -783,9 +889,10 @@ export default function useProtocolForm({
     formVariables,
     /**
      * The questions whose stored answer cannot be shown or changed yet (see
-     * `useProtectedFormValues`), by variable.
+     * `useProtectedFormValues`), and those inside logic that reads such an
+     * answer (`settleLockedLogic`), by variable.
      */
-    locked: lockedVariables,
+    locked,
     /**
      * Whether a question is locked until the passphrase is entered. A modal
      * form offers the passphrase while it is, as the navigation's prompter
