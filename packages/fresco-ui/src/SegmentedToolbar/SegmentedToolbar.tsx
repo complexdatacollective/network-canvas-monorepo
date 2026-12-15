@@ -8,7 +8,6 @@ import {
   AnimatePresence,
   LayoutGroup,
   motion,
-  type MotionProps,
   type Transition,
   useDragControls,
   useMotionValue,
@@ -24,10 +23,11 @@ import {
 } from '../DropdownMenu';
 import useTokenRadius from '../hooks/useTokenRadius';
 import { MotionSurface } from '../layout/Surface';
-import { growPresence, springs } from '../motion';
+import { motionItemProps, springs } from '../motion';
 import { Popover, PopoverContent, PopoverTrigger } from '../Popover';
 import type { PopupSide } from '../popupSide';
 import { usePrefersReducedMotion } from '../reducedMotion';
+import { toolbarBorderVariants } from '../styles/controlVariants';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../Tooltip';
 import { cva, cx } from '../utils/cva';
 import {
@@ -272,10 +272,14 @@ function useToolbarContext(componentName: string): ToolbarContextValue {
 }
 
 // Layout only — the pill's surface colour and contrast come from `Surface`.
-// The inner Toolbar.Root owns overflow so the rounded, layout-animated shell
-// never clips focus rings or exiting controls.
-const rootLayoutVariants = cva({
-  base: 'effect-shadow-md flex w-fit max-w-full min-w-0 items-center gap-1 rounded-full p-1.5',
+// While its segments fit, the rounded, layout-animated shell is
+// `overflow-visible` in place of Surface's `overflow-clip`, so it does not clip
+// focus rings, exiting controls, or a segment's glow. While the lane scrolls
+// (`data-overflowing`, set by `useHorizontalOverflow`), the shell clips again,
+// so that the lane's edge fades and the segments cut off at the scroll edge
+// stay inside its rounded ends.
+const rootLayoutOwnVariants = cva({
+  base: 'effect-shadow-md flex w-fit max-w-full min-w-0 items-center gap-1 overflow-visible rounded-full p-1.5 has-[>div>[data-overflowing]]:overflow-clip',
   variants: {
     orientation: {
       horizontal: 'flex-row',
@@ -283,6 +287,10 @@ const rootLayoutVariants = cva({
     },
   },
   defaultVariants: { orientation: 'horizontal' },
+});
+
+const rootLayoutVariants = cva({
+  composes: [toolbarBorderVariants, rootLayoutOwnVariants],
 });
 
 const measureLaneOverflow = (lane: HTMLElement) =>
@@ -300,6 +308,19 @@ function useHorizontalOverflow(
   const laneWidth = React.useRef(-1);
   const pinnedToEnd = React.useRef(true);
   const anchorsToEnd = enabled && restAt === 'end';
+
+  // The lane scrolls, and so clips, only while its segments do not fit. While
+  // they fit it lets them paint past its edges, so a segment's focus ring or
+  // glow is not cut off by the pill. The 1px allowance absorbs the rounding of
+  // the layout boxes, which would otherwise make a lane that fits exactly clip.
+  const markOverflowing = React.useCallback(() => {
+    const lane = laneRef.current;
+    if (!lane) return;
+    lane.toggleAttribute(
+      'data-overflowing',
+      enabled && measureRestingScrollWidth(lane) - lane.clientWidth > 1,
+    );
+  }, [enabled]);
 
   const publishOverflow = React.useCallback(() => {
     const lane = laneRef.current;
@@ -337,10 +358,11 @@ function useHorizontalOverflow(
   // the lane scrolls without resizing the lane, so the observer below never
   // hears of it.
   React.useLayoutEffect(() => {
+    markOverflowing();
     settleLane();
     publishOverflow();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- `children` is the re-run trigger described above, read through the DOM rather than in the effect
-  }, [settleLane, publishOverflow, children]);
+  }, [markOverflowing, settleLane, publishOverflow, children]);
 
   React.useEffect(() => {
     const lane = laneRef.current;
@@ -358,6 +380,7 @@ function useHorizontalOverflow(
               laneWidth.current = lane.clientWidth;
               pinnedToEnd.current = true;
             }
+            markOverflowing();
             settleLane();
             publishOverflow();
           });
@@ -366,28 +389,9 @@ function useHorizontalOverflow(
       lane.removeEventListener('scroll', onScroll);
       observer?.disconnect();
     };
-  }, [settleLane, publishOverflow]);
+  }, [markOverflowing, settleLane, publishOverflow]);
 
   return { laneRef, frameRef };
-}
-
-function motionItemProps(reduceMotion: boolean): MotionProps {
-  if (reduceMotion) {
-    return {
-      layout: 'position',
-      initial: false,
-      transition: { duration: 0 },
-    };
-  }
-
-  return {
-    layout: 'position',
-    variants: growPresence,
-    initial: 'initial',
-    animate: 'animate',
-    exit: 'exit',
-    transition: { layout: springs.snap },
-  };
 }
 
 /**
@@ -1028,9 +1032,11 @@ export function SegmentedToolbar({
             orientation === 'vertical'
               ? 'flex-col'
               : // The horizontal lane scrolls so that segments which do not fit
-                // stay reachable, with 5px of headroom because a non-`visible`
-                // `overflow-x` clips the other axis too and would otherwise slice
-                // the focus ring off every segment.
+                // stay reachable (`data-overflowing`, set by
+                // `useHorizontalOverflow`). While they fit it does not clip at
+                // all. While it scrolls it keeps 5px of headroom, because a
+                // non-`visible` `overflow-x` clips the other axis too and would
+                // otherwise slice the focus ring off every segment.
                 //
                 // It scrolls WITHOUT scrollbar chrome, because the only thing
                 // that reliably paints one is the toolbar's own motion. Swapping
@@ -1053,7 +1059,7 @@ export function SegmentedToolbar({
                 // position and the edge fades are therefore measured from the
                 // segments' layout boxes (`measureRestingScrollWidth`), which
                 // transforms never move, rather than from `scrollWidth`.
-                'scrollbar-none overflow-x-auto overscroll-x-contain p-[5px] [&::-webkit-scrollbar]:hidden',
+                'scrollbar-none overflow-visible p-[5px] data-overflowing:overflow-x-auto data-overflowing:overscroll-x-contain [&::-webkit-scrollbar]:hidden',
           )}
         >
           <GroupDisabledContext.Provider value={disabled}>

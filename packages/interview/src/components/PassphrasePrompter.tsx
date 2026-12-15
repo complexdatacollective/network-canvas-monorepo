@@ -2,7 +2,7 @@
 
 import { ChevronRight, KeyRound } from 'lucide-react';
 import { motion } from 'motion/react';
-import { useCallback, useId, useState } from 'react';
+import { type Ref, useCallback, useId, useState } from 'react';
 
 import { AppMessage } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
@@ -13,6 +13,7 @@ import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { runtimeMessages as messages } from '../i18n/runtimeMessages';
 import { usePassphrase } from '../interfaces/Anonymisation/usePassphrase';
 import PassphraseOverlay from './PassphraseOverlay';
+import SessionControl from './SessionControl';
 
 /**
  * The state of the interview's passphrase prompter: whether the screen needs
@@ -56,8 +57,7 @@ export function usePassphrasePrompter() {
     descriptionId,
     overlay: (
       <>
-        {/* The tooltip opens only on hover or focus, so screen readers get
-            the same explanation as the button's description. */}
+        {/* The key button's description, for screen readers. */}
         <span id={descriptionId} hidden>
           <AppMessage message={messages.protectedAnswersLocked} />
         </span>
@@ -111,8 +111,14 @@ export function PassphraseBanner({ prompter }: { prompter: Prompter }) {
  * The session control that asks for the passphrase once its banner has been
  * dismissed. Its dot says the screen still needs it.
  */
-export function PassphraseKeyButton({ prompter }: { prompter: Prompter }) {
-  const reduceMotion = usePrefersReducedMotion() ?? false;
+export function PassphraseKeyButton({
+  ref,
+  prompter,
+}: {
+  /** The shell's element, for `AnimatePresence`. */
+  ref?: Ref<HTMLDivElement>;
+  prompter: Prompter;
+}) {
   const { keyButtonTakesFocus, keyButtonFocused } = prompter;
   const focusOnMount = useCallback(
     (element: HTMLButtonElement | null) => {
@@ -124,14 +130,9 @@ export function PassphraseKeyButton({ prompter }: { prompter: Prompter }) {
   );
 
   return (
-    <motion.div
-      layoutId="passphrase-prompter"
-      transition={reduceMotion ? { duration: 0 } : springs.snap}
-      className="relative rounded-full"
-    >
+    <SessionControl ref={ref} layoutId="passphrase-prompter">
       <IconButton
-        variant="glass"
-        className="border-current/20"
+        variant="text"
         icon={<KeyRound />}
         aria-label="Passphrase"
         aria-describedby={prompter.descriptionId}
@@ -142,8 +143,8 @@ export function PassphraseKeyButton({ prompter }: { prompter: Prompter }) {
       />
       <span
         aria-hidden
-        className="bg-warning ring-background pointer-events-none absolute inset-e-0 top-0 size-3 rounded-full ring-2"
+        className="bg-warning pointer-events-none absolute inset-e-0 top-0 size-3 rounded-full ring-2 ring-(--published-bg)"
       />
-    </motion.div>
+    </SessionControl>
   );
 }

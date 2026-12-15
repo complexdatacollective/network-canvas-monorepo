@@ -101,7 +101,11 @@ export default function CheckboxGroupField(props: CheckboxGroupProps) {
   const optionIdPrefix = useId();
 
   return (
-    <div className="@container w-full">
+    // Only the columns layout queries this container. A size container
+    // adds nothing to its parent's intrinsic width, so one made without
+    // columns would let a popup sized to its content shrink past the
+    // options.
+    <div className={cx(useColumns && '@container', 'w-full')}>
       <fieldset
         id={id}
         // A `<fieldset>` is `role="group"`, which allows neither

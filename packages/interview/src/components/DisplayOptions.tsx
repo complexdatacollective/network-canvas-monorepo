@@ -6,6 +6,7 @@ import { type Ref, useId, useMemo, useState } from 'react';
 
 import { AppMessage } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
+import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
 import {
   ArrowSvg,
@@ -16,27 +17,24 @@ import {
   POPOVER_ARROW_PADDING,
 } from '@codaco/fresco-ui/popoverArrow';
 import { usePortalContainer } from '@codaco/fresco-ui/PortalContainer';
-import SegmentedSwitcher from '@codaco/fresco-ui/SegmentedSwitcher';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@codaco/fresco-ui/Tooltip';
-import Eyebrow from '@codaco/fresco-ui/typography/Eyebrow';
+import SegmentedSwitcherField from '@codaco/fresco-ui/SegmentedSwitcherField';
 
 import { navigationMessages as messages } from '../i18n/navigationMessages';
 import { useProtocolLocale } from '../localization/ProtocolLocalizationProvider';
 import { useContentFormat } from '../localization/useContentFormat';
+import SessionControl from './SessionControl';
 
 /**
  * The interview's languages, each in its own name, as the Language Chooser
  * stage offers them.
  */
-function LanguageChoice(props: { 'aria-labelledby': string }) {
+function LanguageChoice() {
   const { locale, options, setLocale } = useProtocolLocale();
   return (
-    <RadioGroupField
-      {...props}
+    <UnconnectedField
+      name="language"
+      label={<AppMessage message={messages.language} />}
+      component={RadioGroupField}
       options={options.map((option) => ({
         value: option.locale,
         label: {
@@ -70,7 +68,7 @@ type DisplayOptionsChoiceOptions = {
 /**
  * The display options that the session's Display options button opens: the
  * text size, when the host lets the participant change it, and the interview
- * language, when the protocol has more than one, each under its heading.
+ * language, when the protocol has more than one, each as a field.
  *
  * The popup is rendered apart from its button and reached through `handle`.
  */
@@ -81,8 +79,6 @@ export function useDisplayOptions({
   const [handle] = useState(() => Popover.createHandle());
   const portalContainer = usePortalContainer();
   const nameId = useId();
-  const textSizeNameId = useId();
-  const languageNameId = useId();
 
   // Each size is named as a percentage, written as the interview's language
   // writes one ("110 %" in French).
@@ -105,13 +101,6 @@ export function useDisplayOptions({
     // With one language, the options are the text size alone, and the button
     // says so.
     icon: showLanguages ? <Languages /> : <ALargeSmall />,
-    // The tooltip names what the button opens: both, or the one there is.
-    tooltip:
-      textSize && showLanguages
-        ? messages.displayOptions
-        : textSize
-          ? messages.textSize
-          : messages.language,
     popover: shown && (
       <Popover.Root handle={handle}>
         <Popover.Portal container={portalContainer ?? undefined}>
@@ -129,7 +118,7 @@ export function useDisplayOptions({
                 <BaseUISharedPopoverContainer
                   spacing="sm"
                   animation="enter"
-                  className="flex w-max max-w-(--available-width) flex-col gap-4"
+                  className="flex w-max max-w-(--available-width) flex-col"
                   arrow={
                     <Popover.Arrow className={POPOVER_ARROW_CLASS_NAME}>
                       <ArrowSvg />
@@ -145,26 +134,16 @@ export function useDisplayOptions({
                 {'Display options'}
               </span>
               {textSize && (
-                <section className="flex flex-col gap-2">
-                  <Eyebrow id={textSizeNameId}>
-                    <AppMessage message={messages.textSize} />
-                  </Eyebrow>
-                  <SegmentedSwitcher
-                    aria-labelledby={textSizeNameId}
-                    options={sizes}
-                    value={String(textSize.value)}
-                    onValueChange={(next) => textSize.onChange(Number(next))}
-                  />
-                </section>
+                <UnconnectedField
+                  name="textSize"
+                  label={<AppMessage message={messages.textSize} />}
+                  component={SegmentedSwitcherField}
+                  options={sizes}
+                  value={String(textSize.value)}
+                  onChange={(next) => textSize.onChange(Number(next))}
+                />
               )}
-              {showLanguages && (
-                <section className="flex flex-col gap-2">
-                  <Eyebrow id={languageNameId}>
-                    <AppMessage message={messages.language} />
-                  </Eyebrow>
-                  <LanguageChoice aria-labelledby={languageNameId} />
-                </section>
-              )}
+              {showLanguages && <LanguageChoice />}
             </Popover.Popup>
           </Popover.Positioner>
         </Popover.Portal>
@@ -174,7 +153,8 @@ export function useDisplayOptions({
 }
 
 type DisplayOptionsButtonProps = {
-  ref?: Ref<HTMLButtonElement>;
+  /** The shell's element, for `AnimatePresence`. */
+  ref?: Ref<HTMLDivElement>;
   options: ReturnType<typeof useDisplayOptions>;
 };
 
@@ -184,28 +164,19 @@ export default function DisplayOptionsButton({
   options,
 }: DisplayOptionsButtonProps) {
   return (
-    <Tooltip>
-      <TooltipTrigger
+    <SessionControl ref={ref}>
+      <Popover.Trigger
+        handle={options.handle}
         render={
-          <Popover.Trigger
-            handle={options.handle}
-            render={
-              <IconButton
-                ref={ref}
-                variant="glass"
-                className="border-current/20"
-                icon={options.icon}
-                aria-label="Display options"
-                lang="en"
-                data-testid="display-options-button"
-              />
-            }
+          <IconButton
+            variant="text"
+            icon={options.icon}
+            aria-label="Display options"
+            lang="en"
+            data-testid="display-options-button"
           />
         }
       />
-      <TooltipContent>
-        <AppMessage message={options.tooltip} />
-      </TooltipContent>
-    </Tooltip>
+    </SessionControl>
   );
 }

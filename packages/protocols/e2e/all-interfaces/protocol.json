@@ -1258,9 +1258,6 @@
       },
       "language": {
         "en-US": "Language"
-      },
-      "displayOptions": {
-        "en-US": "Display options"
       }
     },
     "interviewer": {
@@ -1272,12 +1269,6 @@
       },
       "exitReviewDescription": {
         "en-US": "Changes made during this review will not be saved."
-      },
-      "hiddenScreen": {
-        "en-US": "Hidden by answers"
-      },
-      "outsidePath": {
-        "en-US": "Outside current path"
       },
       "showScreenTitle": {
         "en-US": "Show this screen?"

@@ -48,13 +48,13 @@ export const navigationMessages = defineMessages({
     id: 'interview.navigation.exitReview',
     defaultMessage: 'Exit review',
     description:
-      'Action to leave the temporary interview review: the button in the exit dialog, and the tooltip of the Exit button.',
+      'The button that leaves the temporary interview review. It is shown in the exit dialog, and on the end screen of a review that has no screens to review.',
   },
   exitInterview: {
     id: 'interview.navigation.exitInterview',
     defaultMessage: 'Exit interview',
     description:
-      'Action to leave an unfinished interview while preserving answers: the button in the exit dialog, and the tooltip of the Exit button.',
+      'The title and the button of the exit dialog, which leaves an unfinished interview and keeps the answers given so far.',
   },
   exitFailed: {
     id: 'interview.navigation.exitFailed',
@@ -67,18 +67,12 @@ export const navigationMessages = defineMessages({
     id: 'interview.navigation.textSize',
     defaultMessage: 'Text size',
     description:
-      'Heading above the choice of text sizes (90% to 130%) in the Display options panel, which the participant opens from the interview navigation. It names how large all the text of the interview is shown.',
-  },
-  displayOptions: {
-    id: 'interview.navigation.displayOptions',
-    defaultMessage: 'Display options',
-    description:
-      'Tooltip of the button beside Exit, in the top corner of the interview, that opens the Display options panel, where the participant chooses the text size and the language of the interview. Shown when the panel offers both; with only one, the tooltip is that one heading.',
+      'Label of the field that sets the text size (90% to 130%) in the Display options panel, which the participant opens from the interview navigation. It names how large all the text of the interview is shown.',
   },
   language: {
     id: 'interview.navigation.language',
     defaultMessage: 'Language',
     description:
-      'Heading above the list of languages the interview can be shown in, in the Display options panel that the participant opens from the interview navigation. It names the language of the interview itself.',
+      'Label of the field that lists the languages in which the interview can be shown, in the Display options panel that the participant opens from the interview navigation. It names the language of the interview itself.',
   },
 });

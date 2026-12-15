@@ -1,4 +1,4 @@
-import type { Transition, Variants } from 'motion/react';
+import type { MotionProps, Transition, Variants } from 'motion/react';
 
 /**
  * The shared motion presets for Network Canvas interfaces.
@@ -79,3 +79,28 @@ export const growPresence: Variants = {
     transition: springs.snap,
   },
 };
+
+/**
+ * The motion props for an item in a row of controls that come and go: it grows
+ * in and shrinks out (`growPresence`), and slides to its new place when the
+ * items beside it change. With reduced motion it appears, leaves and moves at
+ * once. Render the items inside `AnimatePresence`.
+ */
+export function motionItemProps(reduceMotion: boolean): MotionProps {
+  if (reduceMotion) {
+    return {
+      layout: 'position',
+      initial: false,
+      transition: { duration: 0 },
+    };
+  }
+
+  return {
+    layout: 'position',
+    variants: growPresence,
+    initial: 'initial',
+    animate: 'animate',
+    exit: 'exit',
+    transition: { layout: springs.snap },
+  };
+}

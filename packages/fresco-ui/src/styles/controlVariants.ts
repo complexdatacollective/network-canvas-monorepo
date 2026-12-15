@@ -483,3 +483,10 @@ export const nativeSelectVariants = cva({
     'pe-[1.5em]', // Inline-end padding keeps text clear of the dropdown arrow
   ),
 });
+
+// The width and style of a floating toolbar's border. The interview's notices
+// compose it too, so that a notice and the toolbar beside it always have a
+// border of the same weight. Each sets its own border colour.
+export const toolbarBorderVariants = cva({
+  base: 'border-2 border-solid',
+});

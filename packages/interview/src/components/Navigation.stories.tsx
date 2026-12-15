@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
+import { isValidElement, useMemo, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SuperJSON } from 'superjson';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
 
 import { testId, testTypeId } from '../__tests__/testIds';
+import { buildEncryptedNameInterview } from '../storybook-support/encryptedNameInterview';
 import StoryInterviewShell from '../storybook-support/StoryInterviewShell';
 import WithMotion from '../storybook-support/WithMotion';
 import { TEXT_SCALE_OPTIONS } from './Navigation';
@@ -133,18 +134,41 @@ const openAndAssertMenu = async (
   });
   await userEvent.click(trigger);
 
-  const menu = await canvas.findByRole('listbox', {
-    name: /interview screens/i,
-  });
-  const scoped = within(menu);
+  const findMenu = () =>
+    canvas.findByRole('listbox', { name: /interview screens/i });
+  let menu = await findMenu();
+  let scoped = within(menu);
 
   await expect(scoped.getAllByRole('option')).toHaveLength(stageCount);
+  const current = scoped.getByRole('option', { current: 'step' });
+  await expect(current).toHaveTextContent(/welcome/i);
+  // Opening moves focus into the list, and the cards are revealed once the
+  // drawer has finished opening.
+  await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
+  await waitFor(() => expect(current).toBeVisible(), { timeout: 5_000 });
+
+  // A screen hidden by the answers keeps its picture's badge, and says why
+  // only to screen readers.
   if (stageCount >= 3) {
-    await expect(scoped.getByText(/hidden by answers/i)).toBeInTheDocument();
+    const hidden = scoped.getByRole('option', { name: /hidden by answers/i });
+    await expect(hidden.querySelector('svg.lucide-eye-off')).not.toBeNull();
+    await expect(scoped.getByText(/hidden by answers/i)).toHaveClass('sr-only');
   }
-  await expect(
-    scoped.getByRole('option', { current: 'step' }),
-  ).toHaveTextContent(/welcome/i);
+
+  // Escape closes it without going anywhere, and focus returns to the button
+  // that opened it.
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() =>
+    expect(
+      canvas.queryByRole('listbox', { name: /interview screens/i }),
+    ).toBeNull(),
+  );
+  await expect(trigger).toHaveFocus();
+  await expect(canvas.getByText(/welcome to the interview/i)).toBeVisible();
+
+  await userEvent.click(trigger);
+  menu = await findMenu();
+  scoped = within(menu);
 
   const filter = canvas.getByRole('searchbox', { name: /filter/i });
   await userEvent.type(filter, 'complete');
@@ -307,6 +331,45 @@ const chooseInterviewLanguage = async (canvasElement: HTMLElement) => {
 };
 
 /**
+ * A host that leaves the text size to the browser, as Fresco does, with a
+ * protocol in more than one language: Display options offer the language
+ * alone, and the popover is as wide as the longest language name.
+ */
+export const LanguageWithoutTextSize: Story = {
+  name: 'Language without text size',
+  parameters: { controls: { exclude: ['stageCount'] } },
+  beforeEach: forgetInterviewLanguage,
+  render: () => (
+    <div className="flex h-dvh w-full">
+      <StoryInterviewShell
+        rawPayload={getSeveralLanguagesPayload()}
+        onExit={() => {
+          console.log('Exited the interview.');
+        }}
+      />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const popover = await openDisplayOptions(canvasElement);
+    await expect(within(popover).queryByRole('group')).toBeNull();
+    const languages = within(popover).getByRole('radiogroup', {
+      name: 'Language',
+    });
+    const panel = await settledRect(popover);
+    for (const radio of within(languages).getAllByRole('radio')) {
+      const option = radio.closest('label');
+      if (!option) throw new Error('A language has no label.');
+      const name = option.textContent ?? '';
+      // Each name is whole on one line inside the panel.
+      await expectInside(option.getBoundingClientRect(), panel, name);
+      await expect(option.scrollWidth, name).toBeLessThanOrEqual(
+        option.clientWidth,
+      );
+    }
+  },
+};
+
+/**
  * With more than one language in the protocol, the Display options in the
  * navigation cluster change the interview language from any screen, as a
  * Language Chooser stage does. They do not offer it on a Language Chooser
@@ -358,7 +421,7 @@ export const TextSize: Story = {
         .map((button) => button.textContent),
     ).toEqual(['90%', '100%', '110%', '120%', '130%']);
     await expect(option('100%')).toHaveAttribute('aria-pressed', 'true');
-    // Its heading says what the sizes are.
+    // Its field label says what the sizes are.
     await expect(popover.innerText).toMatch(/text size/i);
 
     const main = canvasElement.querySelector('main[data-theme-interview]');
@@ -965,10 +1028,84 @@ const expectControlsComeAndGo = async (canvasElement: HTMLElement) => {
   await expect(glided(addition.places, withoutButton, withButton)).toBe(true);
 };
 
+const EXIT = 'Exit interview';
+const DISPLAY_OPTIONS = 'Display options';
+
+// A session control's round shell, which grows in and shrinks out.
+const shellOf = (canvasElement: HTMLElement, name: string) =>
+  barSlot(canvasElement, name)?.parentElement ?? null;
+
+// Waits until the session controls are in place and none of them is still
+// animating, with Exit shown or not.
+const sessionSettled = async (canvasElement: HTMLElement, shown: boolean) => {
+  await waitFor(
+    () => {
+      expect(barSlot(canvasElement, EXIT) !== null).toBe(shown);
+      for (const name of [EXIT, DISPLAY_OPTIONS]) {
+        const shell = shellOf(canvasElement, name);
+        if (!shell) continue;
+        const transform = transformOf(shell);
+        expect(Math.hypot(transform.e, transform.f)).toBeLessThan(0.5);
+        expect(Math.abs(transform.a - 1)).toBeLessThan(0.01);
+        expect(SETTLED_FILTERS).toContain(shell.style.filter);
+      }
+    },
+    { timeout: 5_000 },
+  );
+};
+
+// Over the frames after Exit is removed or added: where Display options, which
+// follows Exit, is on each frame, and the smallest scale of Exit's shell.
+const sampleSessionFrames = async (canvasElement: HTMLElement, frames = 8) => {
+  const places: number[] = [];
+  let smallestScale = Number.POSITIVE_INFINITY;
+  for (let frame = 0; frame < frames; frame++) {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const place = barSlot(
+      canvasElement,
+      DISPLAY_OPTIONS,
+    )?.getBoundingClientRect().left;
+    if (place !== undefined) places.push(place);
+    const shell = shellOf(canvasElement, EXIT);
+    if (shell) smallestScale = Math.min(smallestScale, transformOf(shell).a);
+  }
+  return { places, smallestScale };
+};
+
+const placeOfDisplayOptions = (canvasElement: HTMLElement) =>
+  barSlot(canvasElement, DISPLAY_OPTIONS)?.getBoundingClientRect().left ??
+  Number.NaN;
+
+const toggleExit = (canvasElement: HTMLElement) =>
+  within(canvasElement)
+    .getByRole('button', { name: /toggle exit button/i })
+    .click();
+
+// Removes Exit and adds it again, returning where Display options is before,
+// during and after each change.
+const toggleExitTwice = async (canvasElement: HTMLElement) => {
+  await within(canvasElement).findByRole('button', { name: EXIT });
+  await sessionSettled(canvasElement, true);
+  const withExit = placeOfDisplayOptions(canvasElement);
+
+  toggleExit(canvasElement);
+  const removalStillShown = barSlot(canvasElement, EXIT) !== null;
+  const removal = await sampleSessionFrames(canvasElement);
+  await sessionSettled(canvasElement, false);
+  const withoutExit = placeOfDisplayOptions(canvasElement);
+
+  toggleExit(canvasElement);
+  const addition = await sampleSessionFrames(canvasElement);
+  await sessionSettled(canvasElement, true);
+
+  return { withExit, withoutExit, removalStillShown, removal, addition };
+};
+
 /**
  * The toolbar's optional controls animate in and out as the segmented
  * toolbar's segments do, and the controls that stay glide to their new
- * places. Use the buttons in the corner to add and remove them.
+ * places. The session controls at the top start do the same. Use the buttons
+ * in the corner to add and remove them.
  */
 export const ControlsComeAndGo: Story = {
   name: 'Controls come and go',
@@ -977,6 +1114,18 @@ export const ControlsComeAndGo: Story = {
   play: async ({ canvasElement }) => {
     if (!isTestRunner()) return;
     await expectControlsComeAndGo(canvasElement);
+
+    const { withExit, withoutExit, removalStillShown, removal, addition } =
+      await toggleExitTwice(canvasElement);
+    // Display options, after Exit, moves to the start in its place.
+    await expect(Math.abs(withoutExit - withExit)).toBeGreaterThan(0.5);
+    // A removed Exit shrinks away, and Display options glides into its place.
+    await expect(removalStillShown).toBe(true);
+    await expect(removal.smallestScale).toBeLessThan(0.99);
+    await expect(glided(removal.places, withExit, withoutExit)).toBe(true);
+    // An added Exit grows in, and Display options glides aside.
+    await expect(addition.smallestScale).toBeLessThan(0.99);
+    await expect(glided(addition.places, withoutExit, withExit)).toBe(true);
   },
 };
 
@@ -999,6 +1148,16 @@ export const ReducedMotionControlsComeAndGo: Story = {
       false,
     );
     await expect(addition.smallestScale).toBeGreaterThan(0.99);
+
+    // The session controls likewise.
+    const session = await toggleExitTwice(canvasElement);
+    await expect(
+      glided(session.removal.places, session.withExit, session.withoutExit),
+    ).toBe(false);
+    await expect(
+      glided(session.addition.places, session.withoutExit, session.withExit),
+    ).toBe(false);
+    await expect(session.addition.smallestScale).toBeGreaterThan(0.99);
   },
 };
 
@@ -1138,6 +1297,23 @@ const getRequiredAnswerPayload = () =>
 
 const READY_TO_CONTINUE = 'You can continue to the next step.';
 
+// The elements from `element`'s parent up to `last` that clip what `element`
+// paints past its edges.
+const clippingAncestors = (element: Element, last: Element) => {
+  const clipping: string[] = [];
+  for (
+    let ancestor = element.parentElement;
+    ancestor && ancestor !== last.parentElement;
+    ancestor = ancestor.parentElement
+  ) {
+    const { overflowX, overflowY } = getComputedStyle(ancestor);
+    if (overflowX !== 'visible' || overflowY !== 'visible') {
+      clipping.push(`${ancestor.tagName} ${overflowX}/${overflowY}`);
+    }
+  }
+  return clipping;
+};
+
 export const ReadyToContinue: Story = {
   name: 'Ready to continue (status message)',
   parameters: { controls: { exclude: ['stageCount'] } },
@@ -1167,6 +1343,14 @@ export const ReadyToContinue: Story = {
       expect(next).toHaveAccessibleDescription(READY_TO_CONTINUE),
     );
     await expect(next).toHaveAccessibleName('Next Step');
+    // Next glows to draw the eye, and nothing between it and the edge of the
+    // navigation cuts the glow off.
+    await expect(
+      clippingAncestors(
+        next,
+        canvas.getByRole('navigation', { name: 'Interview navigation' }),
+      ),
+    ).toEqual([]);
     await expect(announcer).toHaveTextContent(READY_TO_CONTINUE);
     const firstAnnouncement = announcer.firstElementChild;
     await expect(firstAnnouncement).not.toBeNull();
@@ -1287,4 +1471,126 @@ export const ReadyToContinueAcrossScreens: Story = {
       observer.disconnect();
     }
   },
+};
+
+type StageBuilder = {
+  build: () => SyntheticInterview;
+  currentStep: number;
+};
+
+// Each interface's capture story already builds a realistic interview for it,
+// rendered as `<CaptureStory build={build} currentStep={n} />`. The playground
+// reads those props, so every interface with such a story is offered here.
+type CaptureModule = { Capture?: { render?: unknown } };
+const captureModules = import.meta.glob<CaptureModule>(
+  '../interfaces/*/*.capture.stories.tsx',
+  { eager: true },
+);
+
+const STAGE_BUILDERS: Record<string, StageBuilder> = {
+  ProtectedNameGenerator: {
+    build: buildEncryptedNameInterview,
+    currentStep: 1,
+  },
+};
+for (const [path, module] of Object.entries(captureModules)) {
+  const render = module.Capture?.render;
+  if (typeof render !== 'function') continue;
+  const element = (render as () => unknown)();
+  if (!isValidElement<{ build?: unknown; currentStep?: unknown }>(element)) {
+    continue;
+  }
+  const { build, currentStep } = element.props;
+  if (typeof build !== 'function') continue;
+  const name = path.split('/').at(-1)?.replace('.capture.stories.tsx', '');
+  if (!name) continue;
+  STAGE_BUILDERS[name] = {
+    build: build as () => SyntheticInterview,
+    currentStep: typeof currentStep === 'number' ? currentStep : 1,
+  };
+}
+const STAGE_NAMES = Object.keys(STAGE_BUILDERS).toSorted();
+
+type PlaygroundArgs = {
+  stage: string;
+  exit: boolean;
+  textSize: boolean;
+  languages: boolean;
+  stageNavigation: boolean;
+  reviewMode: boolean;
+};
+
+const NavigationPlayground = (args: PlaygroundArgs) => {
+  const builder = STAGE_BUILDERS[args.stage] ?? STAGE_BUILDERS['NameGenerator'];
+  const rawPayload = useMemo(() => {
+    if (!builder) return null;
+    const si = builder.build();
+    if (args.languages) si.setLocalization(SEVERAL_LANGUAGES);
+    return SuperJSON.stringify(
+      si.getInterviewPayload({ currentStep: builder.currentStep }),
+    );
+  }, [builder, args.languages]);
+
+  if (!rawPayload) return null;
+
+  return (
+    <div className="flex h-dvh w-full">
+      <StoryInterviewShell
+        key={JSON.stringify(args)}
+        rawPayload={rawPayload}
+        allowStageNavigation={args.stageNavigation}
+        allowUserScaling={args.textSize}
+        reviewMode={args.reviewMode}
+        onExit={
+          args.exit
+            ? () => {
+                console.log('Exited the interview.');
+              }
+            : undefined
+        }
+      />
+    </div>
+  );
+};
+
+/**
+ * Try the navigation with any interface and any combination of its optional
+ * buttons. Use the viewport and direction toolbars to see it on other
+ * screens and in a right-to-left language.
+ */
+export const Playground: StoryObj<PlaygroundArgs> = {
+  parameters: {
+    // The playground builds its interview from the stage type instead.
+    controls: { exclude: ['stageCount'] },
+    chromatic: { disableSnapshot: true },
+  },
+  args: {
+    stage: 'NameGenerator',
+    exit: true,
+    textSize: true,
+    languages: false,
+    stageNavigation: true,
+    reviewMode: false,
+  },
+  argTypes: {
+    stage: {
+      name: 'Stage type',
+      control: { type: 'select' },
+      options: STAGE_NAMES,
+      description:
+        'The interface on screen. ProtectedNameGenerator adds the passphrase banner.',
+    },
+    exit: { name: 'Exit button' },
+    textSize: { name: 'Text size (in Display options)' },
+    languages: {
+      name: 'Languages (in Display options)',
+      description: 'Gives the protocol four languages.',
+    },
+    stageNavigation: {
+      name: 'Stages button',
+      description: 'Opens the list of screens.',
+    },
+    reviewMode: { name: 'Review mode' },
+  },
+  render: (args) => <NavigationPlayground {...args} />,
 };

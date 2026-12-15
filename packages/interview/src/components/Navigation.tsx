@@ -1,17 +1,15 @@
 'use client';
 
 import { useDirection } from '@base-ui/react/direction-provider';
-import { Drawer } from '@base-ui/react/drawer';
 import { ChevronLeft, ChevronRight, List, LogOut } from 'lucide-react';
 import { AnimatePresence, LayoutGroup } from 'motion/react';
-import { type Ref, useCallback, useId, useRef, useState } from 'react';
+import { type Ref, useCallback, useId, useState } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { AppMessage } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import { springs } from '@codaco/fresco-ui/motion';
-import { usePortalContainer } from '@codaco/fresco-ui/PortalContainer';
 import ProgressBar from '@codaco/fresco-ui/ProgressBar';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import {
@@ -20,11 +18,6 @@ import {
   ToolbarIconButton,
   ToolbarSeparator,
 } from '@codaco/fresco-ui/SegmentedToolbar';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@codaco/fresco-ui/Tooltip';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 
 import { navigationMessages as messages } from '../i18n/navigationMessages';
@@ -37,12 +30,13 @@ import {
   usePassphrasePrompter,
 } from './PassphrasePrompter';
 import ReadyToContinueAnnouncer from './ReadyToContinueAnnouncer';
+import SessionControl from './SessionControl';
 import {
   ClusterDynamicValues,
   StageChromeBottomRow,
   useChromeZone,
 } from './StageChrome';
-import StagesMenu, { STAGES_MENU_LIST_ID } from './StagesMenu';
+import StagesMenu from './StagesMenu';
 
 const describeExitError = () => <AppMessage message={messages.exitFailed} />;
 
@@ -213,17 +207,9 @@ const Navigation = ({
   const readyDescriptionId = useId();
 
   const { confirm } = useDialog();
-  const portalContainer = usePortalContainer();
   const flushPendingSync = useSyncFlush();
 
-  // `menuOpen` drives the drawer panel; `menuSettled` drives the staggered
-  // enter/exit of the cards inside it. On open we flip `menuSettled` only once
-  // the panel has finished sliding in; on close we flip it first and let the
-  // StagesMenu report back (`handleCardsClosed`) once the cards have animated
-  // out, so the panel slides away only after — never over — the stagger.
   const [menuOpen, setMenuOpen] = useState(false);
-  const [menuSettled, setMenuSettled] = useState(false);
-  const pendingStageRef = useRef<number | null>(null);
 
   const confirmUnavailable = useCallback(
     async (availability: UnavailableStage) =>
@@ -298,18 +284,6 @@ const Navigation = ({
     });
   }, [confirm, onExit, reviewMode, flushPendingSync]);
 
-  const closeMenu = useCallback(
-    (immediate: boolean) => {
-      setMenuSettled(false);
-      // Defer the panel slide to `handleCardsClosed` when cards are on screen;
-      // otherwise (still opening, or a swipe already carried it off) close now.
-      if (immediate || !menuSettled) {
-        setMenuOpen(false);
-      }
-    },
-    [menuSettled],
-  );
-
   const displayOptions = useDisplayOptions({
     textSize: userScalingEnabled
       ? {
@@ -320,16 +294,6 @@ const Navigation = ({
       : undefined,
     showLanguages: showLanguageSwitcher,
   });
-
-  const handleCardsClosed = useCallback(() => setMenuOpen(false), []);
-
-  const handleSelectStage = useCallback(
-    (index: number) => {
-      pendingStageRef.current = index;
-      closeMenu(false);
-    },
-    [closeMenu],
-  );
 
   const stageGroup = stageSegments.length > 0 && (
     // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
@@ -349,9 +313,6 @@ const Navigation = ({
       data-testid="previous-button"
     />
   );
-  const displayOptionsButton = displayOptions.shown && (
-    <DisplayOptionsButton options={displayOptions} />
-  );
   const stagesButton = stageNavigationEnabled && (
     <ToolbarIconButton
       key="stages"
@@ -369,13 +330,11 @@ const Navigation = ({
       key="next"
       ref={forwardButtonRef}
       // Filled, so Next stands out from Back; green once the participant can
-      // continue. The glow stays inside the toolbar's 5px of headroom.
+      // continue, with a glow that reaches past the toolbar.
       variant="default"
       className={cx(
         pulseNext && 'bg-success ui-enabled:hover:bg-success outline-success',
-        pulseNext &&
-          !shouldReduceMotion &&
-          'animate-pulse-glow [--pulse-glow-spread:4px]',
+        pulseNext && !shouldReduceMotion && 'animate-pulse-glow',
       )}
       onClick={moveForward}
       disabled={disableMoveForward}
@@ -404,34 +363,33 @@ const Navigation = ({
           ref={topRowRef}
           className="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start gap-2 p-4 pt-[calc(--spacing(4)+env(safe-area-inset-top))] *:pointer-events-auto"
         >
-          <div ref={sessionControlsRef} className="flex items-start gap-2">
-            {onExit && (
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <IconButton
-                      variant="glass"
-                      className="border-current/20"
-                      onClick={() => void handleExit()}
-                      icon={<LogOut />}
-                      // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
-                      aria-label={reviewMode ? 'Exit review' : 'Exit interview'}
-                      lang="en"
-                      data-testid="exit-button"
-                    />
-                  }
-                />
-                <TooltipContent>
-                  <AppMessage
-                    message={
-                      reviewMode ? messages.exitReview : messages.exitInterview
-                    }
+          {/* The session controls grow in and shrink out as they come and
+              go; `popLayout` takes a leaving control out of the row at once,
+              so the others close up and the row reports its new width. */}
+          <div
+            ref={sessionControlsRef}
+            className="relative flex items-start gap-2"
+          >
+            <AnimatePresence initial={false} mode="popLayout">
+              {onExit && (
+                <SessionControl key="exit">
+                  <IconButton
+                    variant="text"
+                    onClick={() => void handleExit()}
+                    icon={<LogOut />}
+                    // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+                    aria-label={reviewMode ? 'Exit review' : 'Exit interview'}
+                    lang="en"
+                    data-testid="exit-button"
                   />
-                </TooltipContent>
-              </Tooltip>
-            )}
-            {displayOptionsButton}
-            <AnimatePresence initial={false}>
+                </SessionControl>
+              )}
+              {displayOptions.shown && (
+                <DisplayOptionsButton
+                  key="display-options"
+                  options={displayOptions}
+                />
+              )}
               {passphrase.keyShown && (
                 <PassphraseKeyButton key="key" prompter={passphrase} />
               )}
@@ -492,53 +450,11 @@ const Navigation = ({
       {displayOptions.popover}
       {passphrase.overlay}
       {stageNavigationEnabled && (
-        <Drawer.Root
+        <StagesMenu
           open={menuOpen}
-          onOpenChange={(next, details) => {
-            if (next) {
-              setMenuOpen(true);
-              return;
-            }
-            // A swipe has already carried the panel off, so close immediately;
-            // dismissals via the backdrop/Escape defer to the card exit.
-            closeMenu(details.reason === 'swipe');
-          }}
-          onOpenChangeComplete={(next) => {
-            if (next) {
-              setMenuSettled(true);
-              return;
-            }
-            const target = pendingStageRef.current;
-            pendingStageRef.current = null;
-            if (target !== null) {
-              void goToStage?.(target, confirmUnavailable);
-            }
-          }}
-          swipeDirection="down"
-        >
-          <Drawer.Portal container={portalContainer ?? undefined}>
-            <Drawer.Backdrop className="bg-overlay publish-colors fixed inset-0 backdrop-blur-xs transition-opacity duration-300 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
-            <Drawer.Viewport className="fixed inset-x-0 bottom-0">
-              <Drawer.Popup
-                aria-label="Go to another screen"
-                initialFocus={() =>
-                  document.getElementById(STAGES_MENU_LIST_ID)
-                }
-                className={cx(
-                  'bg-surface elevation-medium flex flex-col overflow-hidden transition-transform duration-300 ease-out',
-                  'data-swiping:duration-0 motion-reduce:transition-none',
-                  'max-h-[85vh] w-full transform-[translateY(var(--drawer-swipe-movement-y,0px))] data-ending-style:transform-[translateY(100%)] data-starting-style:transform-[translateY(100%)]',
-                )}
-              >
-                <StagesMenu
-                  onSelect={handleSelectStage}
-                  open={menuSettled}
-                  onClosed={handleCardsClosed}
-                />
-              </Drawer.Popup>
-            </Drawer.Viewport>
-          </Drawer.Portal>
-        </Drawer.Root>
+          onOpenChange={setMenuOpen}
+          onNavigate={(index) => void goToStage?.(index, confirmUnavailable)}
+        />
       )}
     </>
   );
