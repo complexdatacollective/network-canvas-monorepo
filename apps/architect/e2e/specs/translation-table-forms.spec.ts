@@ -199,11 +199,16 @@ test.describe('the translation table, for text that differs between languages', 
     ).toHaveAttribute('aria-disabled', 'true');
     await picker.getByRole('option', { name: /^age/ }).click();
     await expect(picker).toBeHidden();
+    // The age field has no Spanish question yet, so its question is shown
+    // in English, the language that a participant reading Spanish sees.
     await expect(editor.locator('[data-field-question]')).toHaveText([
       '¿Tu nombre?',
       '¿Tu ánimo?',
-      'No question in this language yet',
+      'Your age?',
     ]);
+    await expect(
+      editor.locator('[data-field-question]').last().locator('[lang="en"]'),
+    ).toHaveText('Your age?');
 
     // The age question is now used in Spanish, and is typed in its row.
     const age = row(form, 'Form › age › Question');
@@ -421,12 +426,11 @@ test.describe('the translation table, for the codebook', () => {
     await expect(english).toContainText(/each answer: mood/);
     await expect(english).toContainText(/Happy\s*happy/);
     // Spanish has no wording yet, but already has the English logic, with
-    // each version waiting for its translation.
+    // each version marked as waiting for its translation.
     const spanish = wording.getByRole('cell').nth(1);
     await expect(spanish).toContainText(
-      /each answer: mood\s*If not known\s*Happy\s*Sad\s*Calm\s*Any other answer/,
+      /each answer: mood\s*If not known\s*Not translated yet\.\s*Happy\s*Not translated yet\.\s*Sad\s*Not translated yet\.\s*Calm\s*Not translated yet\.\s*Any other answer\s*Not translated yet\./,
     );
-    await expect(spanish).toContainText('Not translated yet.');
 
     // Translated version by version.
     await opened.getByRole('button', { name: SPANISH_CELL }).click();
@@ -476,23 +480,24 @@ test.describe('the translation table, for the codebook', () => {
     );
   });
 
-  test("words the default Label of every node type in the interview text's Messages", async ({
+  test('words the default Label of every node type in the Messages of the interview wording', async ({
     architectPage: page,
     seed,
   }) => {
     await seed(protocolWithCensus());
     const table = await openTable(page);
-    const rows = stageRows(table, /^Interview text$/);
+    const rows = stageRows(table, /^Interview wording$/);
     const label = row(rows, 'Messages › Default node label');
     await expect(label).toHaveCount(1);
     // Network Canvas's own wording, which shows "Node" and the node's
-    // number when a node has no name and no label. The version is checked on
-    // its own, because the "Node number" pill in it, and the pills and
-    // headings of the other versions, contain the word "Node" too.
+    // number when a node has no name and no label: the Otherwise version of
+    // its If … else. The version is checked on its own, because the "Node
+    // number" pill in it, and the pills and headings of the other versions,
+    // contain the word "Node" too.
     const otherwise = label
       .getByRole('cell')
       .first()
-      .getByText('If Find attribute (label) has no answer', { exact: true })
+      .getByText('Otherwise', { exact: true })
       .locator('xpath=following-sibling::*[1]');
     await expect(otherwise).toHaveText('Node Node number');
     await expect(
