@@ -605,7 +605,7 @@ const isExportOptionValue = (
 /**
  * The part of an attribute already in the codebook that its export columns
  * depend on. Read structurally, not through the schema: a codebook written
- * before names were relaxed, or by a collaborator's older editor, must still
+ * before names were relaxed, or by a collaborator's older Studio, must still
  * have its columns counted.
  */
 const exportColumnVariableOf = (

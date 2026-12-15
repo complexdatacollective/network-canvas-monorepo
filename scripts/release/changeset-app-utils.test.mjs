@@ -137,10 +137,10 @@ test('releaseLaneForProduct maps only separately gated products', () => {
   assert.equal(releaseLaneForProduct('@codaco/interviewer'), null);
   assert.equal(releaseLaneForProduct('@codaco/documentation'), 'documentation');
   assert.equal(releaseLaneForProduct('@codaco/interview'), null);
-  assert.equal(
-    releaseLaneForProduct('@codaco/protocol-review-worker'),
-    'protocol-review',
-  );
+  assert.equal(releaseLaneForProduct('@codaco/studio-web'), 'studio');
+  assert.equal(releaseLaneForProduct('@codaco/studio-contract'), 'studio');
+  assert.equal(releaseLaneForProduct('@codaco/studio-api'), 'studio');
+  assert.equal(releaseLaneForProduct('@codaco/studio-sync'), 'studio');
 });
 
 test('isMultiProductLaneChangeset allows products in one release lane', () => {
@@ -152,16 +152,23 @@ test('isMultiProductLaneChangeset allows products in one release lane', () => {
       { name: 'networkcanvas.com', type: 'patch' },
     ],
   };
-  const workerPlusDocs = {
+  const studioLane = {
     releases: [
-      { name: '@codaco/protocol-review-worker', type: 'minor' },
+      { name: '@codaco/studio-api', type: 'minor' },
+      { name: '@codaco/studio-sync', type: 'patch' },
+    ],
+  };
+  const studioPlusDocs = {
+    releases: [
+      { name: '@codaco/studio-api', type: 'minor' },
       { name: '@codaco/documentation', type: 'patch' },
     ],
   };
   assert.equal(isMultiProductLaneChangeset(app), false);
   assert.equal(isMultiProductLaneChangeset(lib), false);
   assert.equal(isMultiProductLaneChangeset(twoLanes), true);
-  assert.equal(isMultiProductLaneChangeset(workerPlusDocs), true);
+  assert.equal(isMultiProductLaneChangeset(studioLane), false);
+  assert.equal(isMultiProductLaneChangeset(studioPlusDocs), true);
 });
 
 test('missingBundlingApps flags a bundled runtime released without its apps', () => {
@@ -246,7 +253,8 @@ test('UNRELEASED_PACKAGES holds every workspace with no release path at all', ()
   // packages whose lane we know are named in both directions. Being private is
   // not the qualifying property — Architect, Interviewer, Fresco,
   // `@codaco/art` and `@codaco/interface-images` are all private and versioned
-  // in the normal lane.
+  // in the normal lane, and the Studio packages are private and released by
+  // the Studio lane.
   const root = new URL('../..', import.meta.url);
   const { ignore } = JSON.parse(
     readFileSync(new URL('.changeset/config.json', root), 'utf8'),
@@ -322,6 +330,10 @@ test('UNRELEASED_PACKAGES holds every workspace with no release path at all', ()
     '@codaco/interface-images',
     '@codaco/interview',
     '@codaco/interviewer',
+    '@codaco/studio-api',
+    '@codaco/studio-contract',
+    '@codaco/studio-sync',
+    '@codaco/studio-web',
     'fresco',
     'networkcanvas.com',
     // Deployed by hand from its own `wrangler` config, and its changesets on
@@ -339,28 +351,26 @@ test('UNRELEASED_PACKAGES holds every workspace with no release path at all', ()
   }
 });
 
-test('every gated product is in one lane and mapped to its workspace directory', () => {
+test('the Studio lane is exactly the Studio workspaces, each at its directory', () => {
   const root = fileURLToPath(new URL('../..', import.meta.url));
-  const directories = new Map(
-    workspaceManifests().map(({ directory, manifest }) => [
-      manifest.name,
-      relative(root, directory),
-    ]),
-  );
+  const studio = workspaceManifests().filter(({ directory }) => {
+    const path = relative(root, directory);
+    return (
+      path.startsWith('apps/studio/') || path.startsWith('packages/studio-')
+    );
+  });
+  assert.ok(studio.length > 0, 'no Studio workspace found');
 
   assert.deepEqual(
-    Object.values(GATED_PRODUCT_RELEASE_LANES).flat().toSorted(),
-    [...GATED_PRODUCT_PACKAGES].toSorted(),
+    new Set(GATED_PRODUCT_RELEASE_LANES.studio),
+    new Set(studio.map(({ manifest }) => manifest.name)),
   );
-  assert.deepEqual(
-    Object.keys(GATED_PRODUCT_DIRS).toSorted(),
-    [...GATED_PRODUCT_PACKAGES].toSorted(),
-  );
-  for (const name of GATED_PRODUCT_PACKAGES) {
+  for (const { directory, manifest } of studio) {
+    assert.ok(GATED_PRODUCT_PACKAGES.includes(manifest.name));
     assert.equal(
-      GATED_PRODUCT_DIRS[name],
-      directories.get(name),
-      `${name} is mapped to the wrong directory`,
+      GATED_PRODUCT_DIRS[manifest.name],
+      relative(root, directory),
+      `${manifest.name} is mapped to the wrong directory`,
     );
   }
 });

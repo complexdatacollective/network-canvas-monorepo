@@ -20,7 +20,7 @@ English. That sentence is the scope; the table lists the surfaces known today:
 
 | Surface                                              | Where                                                                                                                                       |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| App and package UI catalogs                          | `apps/**/src/locales/<tag>.json`, `packages/*/src/locales/<tag>.json`                                                                       |
+| App and package UI catalogs                          | `apps/**/src/locales/<tag>.json` (including `apps/studio/web`), `packages/*/src/locales/<tag>.json`                                         |
 | Re-accepting a translation after its English changed | catalog guard failure → `i18n:stamp` (see `packages/app-i18n/README.md`, "Translation provenance")                                          |
 | Website and documentation messages                   | `apps/networkcanvas.com/messages/`, `apps/documentation/messages/`                                                                          |
 | Documentation pages                                  | `apps/documentation/docs/**/*.<locale>.md(x)` (English only today; a new documentation language translates them)                            |

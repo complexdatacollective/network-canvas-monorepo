@@ -28,6 +28,19 @@ test('every workspace test suite belongs to exactly one shard', () => {
   assert.doesNotThrow(() => assertShardCoverage());
 });
 
+test('the Studio server suite is in no bucket, so every shard negates it', () => {
+  assert.ok(
+    !shardedPackages().includes('@codaco/studio-api'),
+    'the wall-clock-budgeted Studio suite keeps its own dedicated job',
+  );
+  for (const { shard } of TEST_SHARDS) {
+    assert.ok(
+      shardFilters(shard).includes('--filter=!@codaco/studio-api'),
+      `shard ${shard} excludes the Studio server suite`,
+    );
+  }
+});
+
 test('a shard negates every test package it does not own, and none it does', () => {
   const all = workspaceTestPackages(REPO_ROOT);
   for (const { shard, packages } of TEST_SHARDS) {
@@ -57,9 +70,51 @@ test('the shards partition the workspace suites with no overlap or gap', () => {
   const all = workspaceTestPackages(REPO_ROOT);
   assert.deepEqual(
     assigned.toSorted(),
-    all.toSorted(),
-    'the buckets cover every workspace test suite',
+    all.filter((name) => name !== '@codaco/studio-api').toSorted(),
+    'the buckets cover every workspace test suite but the Studio server one',
   );
+});
+
+test('exactly one shard carries the only suite that needs Postgres', () => {
+  // packages/studio-sync's conformance suite connects to 54318 and refuses to
+  // skip under CI; it is the only workspace suite outside @codaco/studio-api
+  // that needs a database, which is why only its shard starts one.
+  const withPostgres = TEST_SHARDS.filter((s) => s.postgres === true);
+  assert.equal(withPostgres.length, 1, 'one shard declares Postgres');
+  assert.ok(
+    withPostgres[0].packages.some((p) => p.name === '@codaco/studio-sync'),
+    'the Postgres shard is the one holding @codaco/studio-sync',
+  );
+  for (const shard of TEST_SHARDS) {
+    if (shard.postgres === true) continue;
+    assert.ok(
+      !shard.packages.some((p) => p.name === '@codaco/studio-sync'),
+      `shard ${shard.shard} does not hold the Postgres-dependent suite`,
+    );
+  }
+});
+
+test('a deliberately-unsharded package added to a bucket fails the check', () => {
+  // The drift this catches: a rebalance drops @codaco/studio-api into a
+  // bucket. It is not a duplicate, it IS a workspace test package, and it is
+  // no longer unassigned — so every other arm of the guard passes it. But the
+  // shard that owns it stops negating it, and the wall-clock-budgeted suite
+  // runs there as well as in its dedicated job.
+  const rogue = {
+    shard: 99,
+    packages: [{ name: '@codaco/studio-api', seconds: 590 }],
+  };
+  TEST_SHARDS.push(rogue);
+  try {
+    assert.throws(
+      () => assertShardCoverage(),
+      /deliberately not sharded[\s\S]*test-studio-server/,
+    );
+  } finally {
+    TEST_SHARDS.pop();
+  }
+  // And the real configuration is still clean once the rogue bucket is gone.
+  assert.doesNotThrow(() => assertShardCoverage());
 });
 
 test('an unassigned test package fails the coverage check', () => {
@@ -147,7 +202,7 @@ test('a split bucket must own exactly one package', () => {
   const split = TEST_SHARDS.find((s) => s.parts !== undefined);
   assert.ok(split, 'one bucket is split');
   // A package in no other bucket, so the duplicate check does not fire first.
-  split.packages.push({ name: '@codaco/not-a-workspace-package', seconds: 10 });
+  split.packages.push({ name: '@codaco/studio-api', seconds: 10 });
   try {
     assert.throws(() => assertShardCoverage(), /must own exactly one package/);
   } finally {

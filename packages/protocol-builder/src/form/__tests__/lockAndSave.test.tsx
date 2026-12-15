@@ -50,9 +50,9 @@ const STAGE_ORDER = sectionId({ kind: 'stageOrder' });
 /**
  * Whether the stage form holds unsaved work, read from inside it.
  *
- * The same selector a host's navigation blocker reads
- * (`useFormStore(selectIsFormDirty)`), so what this reports is what decides
- * whether a researcher is asked before leaving.
+ * The same selector Studio's navigation blocker reads
+ * (`Editor.tsx`: `useFormStore(selectIsFormDirty)`), so what this reports is
+ * what decides whether a researcher is asked before leaving.
  */
 function DirtyFlag() {
   const dirty = useFormStore(selectIsFormDirty);
@@ -448,8 +448,8 @@ describe('a save the protocol did not take', () => {
   /**
    * The draft on screen is still unsaved work, and the form has to say so.
    *
-   * Dirtiness is what a host asks before letting a researcher leave: a host
-   * can block navigation on it and ask whether to discard. A form rebased onto a
+   * Dirtiness is what a host asks before letting a researcher leave: Studio
+   * blocks navigation on it and asks whether to discard. A form rebased onto a
    * draft the protocol refused reports itself clean, so the researcher walks
    * away from work that was never written and is never asked about it.
    */

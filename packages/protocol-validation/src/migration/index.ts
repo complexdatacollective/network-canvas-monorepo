@@ -5,7 +5,7 @@
  * A migration changes a protocol document only. No Network Canvas host
  * rewrites a stored interview when a protocol's schema changes, and no host
  * upgrades a stored protocol: Interviewer and Fresco migrate a protocol only
- * as it is imported.
+ * as it is imported, and Studio stores only the current schema version.
  */
 
 // Import the actual protocol types for each version

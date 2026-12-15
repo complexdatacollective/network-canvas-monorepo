@@ -77,7 +77,11 @@ const viteConfigs = (appDir) =>
 test('every shared module a Vite config imports is an input of its typecheck', () => {
   const tasks = readCommentedJson('turbo.json').tasks;
   const checked = [];
-  for (const appDir of ['apps/architect', 'apps/interviewer']) {
+  for (const appDir of [
+    'apps/architect',
+    'apps/interviewer',
+    'apps/studio/web',
+  ]) {
     const { name } = JSON.parse(
       readFileSync(path.join(repoRoot, appDir, 'package.json'), 'utf8'),
     );

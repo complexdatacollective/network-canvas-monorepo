@@ -332,6 +332,7 @@ describe('the workspaces offered right to left', () => {
     'apps/fresco',
     'apps/interviewer',
     'apps/networkcanvas.com',
+    'apps/studio/web',
     'packages/fresco-ui',
     'packages/interview',
     'packages/protocol-builder',

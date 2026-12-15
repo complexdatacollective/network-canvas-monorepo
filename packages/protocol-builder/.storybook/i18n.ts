@@ -27,7 +27,7 @@ import { protocolBuilderCatalogLoaders } from '../src/locales/catalogs.ts';
  * — which Arabic exercises — arrives for free.
  *
  * Catalogs merge in host order — `common.*`, then `frescoUi.*`, then this
- * package's own — which is the order Architect uses, so a shared
+ * package's own — which is the order Architect and Studio use, so a shared
  * verb this package renders through a fresco-ui control resolves here the way
  * it will in the app. `en` has no catalog in any of the three (it is the
  * source locale), so it merges to `{}` and every descriptor renders its

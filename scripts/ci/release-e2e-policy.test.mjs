@@ -156,7 +156,14 @@ test('release lane suites match the workspace dependency graph', () => {
   // the real package.json files so SUITES_BY_RELEASE_REF cannot silently
   // drift when an app gains or drops a suite subject as a dependency.
   const dependenciesByName = new Map();
-  for (const group of ['packages', 'apps', 'tooling', 'workers']) {
+  // apps/studio nests its two deployable halves one level deeper.
+  for (const group of [
+    'packages',
+    'apps',
+    'apps/studio',
+    'tooling',
+    'workers',
+  ]) {
     for (const entry of readdirSync(join(REPO_ROOT, group), {
       withFileTypes: true,
     })) {
@@ -192,6 +199,12 @@ test('release lane suites match the workspace dependency graph', () => {
     [NORMAL_RELEASE_REF]: ['@codaco/architect', '@codaco/interviewer'],
     'changeset-release/documentation': ['@codaco/documentation'],
     'changeset-release/protocol-review': ['@codaco/protocol-review-worker'],
+    'changeset-release/studio': [
+      '@codaco/studio-web',
+      '@codaco/studio-contract',
+      '@codaco/studio-api',
+      '@codaco/studio-sync',
+    ],
     'changeset-release/website': ['networkcanvas.com'],
   };
   for (const [releaseRef, products] of Object.entries(productLanes)) {
@@ -250,6 +263,13 @@ test('interview relevance closure covers peer-declared and asset-only workspace 
   );
 });
 
+test('workspace discovery follows nested pnpm workspace patterns', () => {
+  const packages = collectWorkspacePackages(REPO_ROOT);
+
+  assert.equal(packages.get('@codaco/studio-web')?.dir, 'apps/studio/web');
+  assert.equal(packages.get('@codaco/studio-api')?.dir, 'apps/studio/api');
+});
+
 test('workspace discovery parses quoted patterns without installed packages', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'release-e2e-workspace-'));
   writeFileSync(
@@ -257,7 +277,7 @@ test('workspace discovery parses quoted patterns without installed packages', ()
     [
       'packages:',
       "  - 'apps/*'",
-      '  - "apps/group/*" # nested workspaces',
+      '  - "apps/studio/*" # nested workspaces',
       "  - '!apps/excluded'",
       '',
       'catalog:',
@@ -266,7 +286,7 @@ test('workspace discovery parses quoted patterns without installed packages', ()
   );
   for (const [directory, name] of [
     ['apps/root', '@example/root'],
-    ['apps/group/web', '@example/client'],
+    ['apps/studio/web', '@example/client'],
     ['apps/excluded', '@example/excluded'],
   ]) {
     mkdirSync(join(cwd, directory), { recursive: true });
@@ -278,7 +298,7 @@ test('workspace discovery parses quoted patterns without installed packages', ()
 
   const packages = collectWorkspacePackages(cwd);
   assert.equal(packages.get('@example/root')?.dir, 'apps/root');
-  assert.equal(packages.get('@example/client')?.dir, 'apps/group/web');
+  assert.equal(packages.get('@example/client')?.dir, 'apps/studio/web');
   assert.equal(packages.has('@example/excluded'), false);
 });
 
@@ -288,6 +308,7 @@ test('all release policies share the central snapshot PR target', () => {
     ['workflow_dispatch', NORMAL_RELEASE_REF],
     ['workflow_dispatch', 'changeset-release/documentation'],
     ['workflow_dispatch', 'changeset-release/protocol-review'],
+    ['workflow_dispatch', 'changeset-release/studio'],
     ['workflow_dispatch', 'changeset-release/website'],
   ]) {
     assert.deepEqual(
@@ -692,7 +713,7 @@ test('diff classification is fail-closed', () => {
   assert.equal(diffIrrelevantToSuite([], relevance, packages), true);
 });
 
-test('unit-only changes select no E2E suites', () => {
+test('unit-only and unrelated nested-workspace changes select no E2E suites', () => {
   const expected = {
     interview: false,
     interviewer: false,
@@ -704,6 +725,12 @@ test('unit-only changes select no E2E suites', () => {
     'tooling/vitest/legacy/disable-animations.js',
     'tooling/vitest/package.json',
     'scripts/buildtime/vitest-animation-setup.test.mjs',
+    'apps/studio/web/vitest.config.ts',
+    'apps/studio/web/src/main.tsx',
+    'apps/studio/docker-compose.yml',
+    'apps/studio/Dockerfile',
+    'apps/studio/scripts/upgrade.sh',
+    'apps/studio/release-test/run.sh',
     'apps/architect/vitest.config.ts',
   ]) {
     assert.deepEqual(
@@ -725,13 +752,13 @@ test('a nested group directory belongs to the packages inside it', () => {
       '@codaco/interviewer-shell',
       { dir: 'apps/suite/shell', workspaceDeps: [] },
     ],
-    ['@codaco/group-api', { dir: 'apps/group/api', workspaceDeps: [] }],
+    ['@codaco/studio-api', { dir: 'apps/studio/api', workspaceDeps: [] }],
   ]);
   const relevance = relevanceDirsForSubject('@codaco/interviewer', packages);
 
   assert.equal(
     diffIrrelevantToSuite(
-      ['apps/group/docker-compose.yml', 'apps/group/scripts/upgrade.sh'],
+      ['apps/studio/docker-compose.yml', 'apps/studio/scripts/upgrade.sh'],
       relevance,
       packages,
     ),

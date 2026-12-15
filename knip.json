@@ -27,7 +27,8 @@
     "xcrun",
     "taskkill",
     "diff",
-    "ios_webkit_debug_proxy"
+    "ios_webkit_debug_proxy",
+    "flock"
   ],
   // unplugin-dts loads @typescript/typescript6 by name at build time (TypeScript
   // 7 dropped the JavaScript Compiler API it needs for declaration emit), so it
@@ -81,6 +82,10 @@
         // Run by name from `pnpm check:mapbox-tokens`; its own test spawns it
         // as a process rather than importing it, so nothing imports it at all.
         "scripts/buildtime/check-mapbox-tokens.mjs",
+        // Studio's upgrade lane (#1901): run with node by the lane's shell
+        // scripts (apps/studio/release-test/*.sh), which knip cannot parse.
+        "apps/studio/release-test/*.mjs",
+        "apps/studio/stack-test/*.mjs",
         // Recognising scripts/vitest.config.ts turns on knip's vitest plugin
         // for the root workspace, which widens the analysis to .claude/ and
         // .agents/. The files below are invoked by name from skill markdown,
@@ -270,6 +275,28 @@
         "@modules/*": ["./src/ducks/modules/*"],
         "@utils/*": ["./src/utils/*"]
       }
+    },
+    "apps/studio/web": {
+      "entry": ["index.html!", "e2e/specs/**/*.ts"],
+      "vite": true,
+      "project": ["src/**/*.{ts,tsx}", "e2e/**/*.ts"]
+    },
+    "apps/studio/api": {
+      // The image's one-shot entries (#1909, #1901). src/index.ts and
+      // src/worker.ts are found through the `dev` script, which runs both from
+      // source, and src/rotate-secrets.ts through its own script; migrate and
+      // maintenance are one-shots no script starts from source, so they are
+      // named here.
+      "entry": [
+        "scripts/auth-cli-config.ts!",
+        "scripts/e2e-participant-links.ts",
+        "src/migrate.ts!",
+        "src/maintenance.ts!",
+        // Spawned by path from migrate-program.test.ts: the migrate one-shot
+        // over a document the suite hands it.
+        "src/__tests__/support/migrate-entry.ts"
+      ],
+      "project": ["src/**/*.ts", "scripts/**/*.ts"]
     },
     "apps/interviewer": {
       "entry": [

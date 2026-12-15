@@ -7,7 +7,7 @@
  * participant pages that host an interview — plus the studio theme.
  *
  * The studio theme scopes its overrides to `[data-theme-studio]`, so the
- * attribute belongs on the app's `<html>`. Keeping the
+ * attribute belongs on Studio's `<html>` (see `index.html`). Keeping the
  * scoping rather than re-declaring the theme at `:root` is deliberate: it is
  * one theme definition, used the same way here as it is by a studio-themed
  * region inside another app, so the two cannot drift.

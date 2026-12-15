@@ -21,10 +21,9 @@
 // path survives the merge. The remedy is never manual: the push that added
 // the changeset also regenerates the PR, so queue the updated head instead.
 //
-// Ignored-lane changesets (Documentation, Website, the protocol review
-// Worker) persist by design and are hidden from the action by
-// prune-ignored-changesets.mjs; the two scripts share one predicate for what
-// the normal lane owns.
+// Ignored-lane changesets (Documentation, Website, Studio) persist by design
+// and are hidden from the action by prune-ignored-changesets.mjs; the two
+// scripts share one predicate for what the normal lane owns.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';

@@ -2797,6 +2797,10 @@ const COMPONENT_PACKAGES = [
 const OTHER_APPLICATIONS = [
   '@codaco/architect',
   '@codaco/interviewer',
+  '@codaco/studio-api',
+  '@codaco/studio-contract',
+  '@codaco/studio-sync',
+  '@codaco/studio-web',
   'posthog-proxy-worker',
 ];
 const packagesOf = new Map(

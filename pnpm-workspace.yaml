@@ -1,5 +1,8 @@
 packages:
   - apps/*
+  # Studio is two deployables plus a leaf boundary package (#1244); its
+  # halves nest under apps/studio/.
+  - apps/studio/*
   - packages/*
   - tooling/*
   - workers/*
@@ -38,6 +41,15 @@ catalog:
   '@capacitor/share': ^8.0.3
   '@capawesome/capacitor-file-picker': ^8.1.1
   '@chromatic-com/storybook': ^5.6.0
+  # Every `@effect/*` entry must be the exact version `effect` is pinned to
+  # below; the ecosystem ships one version number for all of them.
+  '@effect/sql-pg': 4.1.6
+  '@effect/platform-node': 4.1.6
+  # Not a direct dependency: the override below holds @effect/platform-node's
+  # `^` range on it here, since a fresh resolution otherwise takes the newest
+  # minor, which asks for a newer `effect` than the catalog pins.
+  '@effect/platform-node-shared': 4.1.6
+  '@effect/vitest': 4.1.6
   # Tilde, not caret: a faker minor can reorder its locale data (10.6 did), which
   # moves every seeded SyntheticInterview value that protocol-utilities
   # publishes. Take each minor deliberately, with the pinned expectations and
@@ -102,6 +114,10 @@ catalog:
   # protocol-builder suite so a heading ladder is judged by the same
   # `heading-order` rule a story is.
   axe-core: ^4.14.0
+  # Pinned: 1.7.x is the first line whose peer range admits the pinned
+  # drizzle-orm 1.0.0 RC (1.6.x pins ^0.45.2), and 1.7.5 is the first to declare
+  # a Vitest 5 peer, so stay on 1.7.5 or newer.
+  better-auth: 1.7.12
   chromatic: ^18.15.3
   # Matches the range `cva` itself depends on, so the joiner it hands `cva`'s
   # `cx` config option stays in lock-step with what `cva` was built against.
@@ -112,8 +128,15 @@ catalog:
   colorjs.io: ^0.7.1
   csvtojson: ^2.0.14
   dotenv: ^18.0.8
-  # Pinned exactly. The `@effect/*` packages are released with the same version
-  # number as `effect`, so give any that is added the same exact version.
+  # Pinned to the 1.0 RC, exactly (the rc dist-tag moves): stable drizzle-kit
+  # 0.31.x `push` silently drops RLS policy USING/WITH CHECK expressions, which
+  # #1249's tenancy layer depends on. Keep both in lock-step; unpin to a normal
+  # range once 1.0.0 stable ships.
+  # rc.5 or later: rc.4's `drizzle-orm/effect-postgres` calls
+  # `Schema.TaggedErrorClass`, which Effect 4 removed.
+  drizzle-kit: 1.0.0-rc.5
+  drizzle-orm: 1.0.0-rc.5
+  # Pinned exactly, in lock-step with every `@effect/*` entry above.
   effect: 4.1.6
   electron: ^45.0.0
   electron-builder: ^26.18.0
@@ -179,6 +202,13 @@ overrides:
   # catalog version above rather than letting a plugin's looser peer range
   # pull a second, older Vite into the tree.
   vite: 'catalog:'
+  # better-auth's optional drizzle peers are auto-installed wherever it is used
+  # without drizzle (studio-web). Its range admits every 1.0 RC, and semver
+  # ranks the old `1.0.0-rc.5-5935859` snapshot above `1.0.0-rc.5`, so without
+  # this the snapshot lingers as a second copy beside the catalog's.
+  drizzle-kit: 'catalog:'
+  drizzle-orm: 'catalog:'
+  '@effect/platform-node-shared': 'catalog:'
   # `@storybook/addon-docs` takes React as an ordinary dependency ranged
   # ^16.8 || … || ^19, so a fresh resolution can bind it to the classic apps'
   # React 16 and run the docs blocks' hooks against a second React inside the
@@ -200,8 +230,11 @@ overrides:
   # to the wrong instance (TS2883) depending on hoisting (broke Netlify).
   '@types/react': 'catalog:'
   # A single workspace-wide zod instance, for the same reason. Published
-  # externals (@codaco/network-exporters, knip) still ask for 4.4.x, which
-  # would otherwise put a second copy beside the catalog's.
+  # externals (better-auth, better-call, @codaco/network-exporters, knip) still
+  # ask for 4.4.x, which splits drizzle-orm into two peer-resolved copies; the
+  # one pnpm hoists for drizzle-kit's own types is then not the one
+  # apps/studio/api resolves, and `pushSchema` stops accepting the database
+  # handle it is handed (TS2345).
   zod: 'catalog:'
   '@types/react-dom': 'catalog:'
   # One @opentelemetry/api for the whole workspace. Vitest takes it as an
@@ -243,6 +276,13 @@ overrides:
   postcss: 'catalog:'
   sharp: '^0.35.5'
 autoInstallPeers: true
+packageExtensions:
+  # A hard peer for NodeClusterSocket, which Studio never imports;
+  # `autoInstallPeers` would otherwise ship a second Redis client.
+  '@effect/platform-node':
+    peerDependenciesMeta:
+      redis:
+        optional: true
 linkWorkspacePackages: false
 # Supply-chain cooldown: refuse dependency versions younger than this many
 # minutes. 1440 = 24h. This is pnpm 11's built-in default, pinned explicitly so
@@ -273,4 +313,6 @@ minimumReleaseAgeExclude:
   - 'next@16.3.8'
   - '@next/bundle-analyzer@16.3.8'
   - '@next/third-parties@16.3.8'
+  - 'better-auth@1.7.5'
+  - '@effect/platform-node@4.0.6'
   - effect@4.0.6
