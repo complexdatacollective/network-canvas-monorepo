@@ -322,8 +322,12 @@ a README, in any app, package or website — invoke the
   plural numbers", not "Wording that agrees with a number".
 - Say the concrete thing. Write "during the interview", not "in the
   interview's own wording".
-- Call a string that can be translated a "translatable string" or a "localized
-  string". Never call it "a text", and do not use "text" as its name.
+- Do not make "the interview" the subject that acts. Write "the label that the
+  node would be given during the interview", not "the label the interview
+  would give the node".
+- Call a string a "string". Never call it "a text", and do not use "text" as
+  its name. Use "translatable string" or "localized string" only where the
+  sentence is about translation.
 - Do not use "holds" for "contains". Write "the protocol contains the wording",
   not "the protocol holds the wording".
 

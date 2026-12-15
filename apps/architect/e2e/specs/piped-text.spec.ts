@@ -44,7 +44,7 @@ const MOOD = egoName(EGO_MOOD_ID);
 
 /** What the stage editor and the translation table say about `{ghost}`. */
 const GHOST_PROBLEM =
-  /This text cannot use "ghost": it does not refer to an attribute, a node’s label, a condition or today’s date\./;
+  /This string cannot use "ghost": it does not refer to an attribute, a node’s label, a condition or today’s date\./;
 
 type Stage = CurrentProtocol['stages'][number];
 
@@ -321,17 +321,17 @@ test.describe('wording that depends on a value, in two languages', () => {
     await seed(pipedTextProtocol(ENGLISH_AND_ARABIC));
     await openStage(page, INFO_STAGE_ID);
 
-    const numberGroup = /^Wording that fits the number/;
+    const numberGroup = /^Wording for singular or plural numbers: /;
     await piped.openLogic(PAGE_TEXT);
     await expect(
-      piped
-        .menu()
-        .getByRole('option', { name: 'age Wording that fits the number' }),
+      piped.menu().getByRole('option', {
+        name: 'age Wording for singular or plural numbers',
+      }),
     ).toBeVisible();
     // Only a number can choose its wording by number.
     await expect(
       piped.menu().getByRole('option', {
-        name: /^(first_name|mood) Wording that fits the number/,
+        name: /^(first_name|mood) Wording for singular or plural numbers/,
       }),
     ).toHaveCount(0);
     await page.keyboard.press('Escape');
@@ -409,7 +409,7 @@ test.describe('wording that depends on a value, in two languages', () => {
     await piped.textbox(PAGE_TEXT).click();
     await piped.insertLogic(PAGE_TEXT, /^mood /);
     await expectNames(piped.versions(PAGE_TEXT, answerGroup), expectedNames);
-    // A text cannot be blank in every version.
+    // A string cannot be blank in every version.
     await piped.versions(PAGE_TEXT, answerGroup).first().click();
     await page.keyboard.type('Pleased');
 

@@ -223,7 +223,7 @@ describe('LocalizedMessageField', () => {
     expect(options.map((option) => option.textContent)).toEqual([
       'Participant or someone elseDifferent wording for each case',
       'Name',
-      'Parents missingWording that fits the number',
+      'Parents missingWording for singular or plural numbers',
     ]);
   });
 
@@ -321,13 +321,13 @@ describe('LocalizedMessageField', () => {
       });
       expect(missing).toHaveAttribute('data-missing', 'true');
       expect(missing).toHaveAccessibleDescription(
-        'Something this text requires is not in it yet',
+        'Something that this string requires is missing',
       );
       const list = await openMenu(user);
       const option = within(list).getByRole('option', {
-        name: 'Name, Required in this text',
+        name: 'Name, Required in this string',
       });
-      expect(option).toHaveTextContent('NameRequired in this text');
+      expect(option).toHaveTextContent('NameRequired in this string');
       await user.click(option);
 
       await waitFor(() =>
@@ -368,7 +368,7 @@ describe('LocalizedMessageField', () => {
       );
       expect(
         within(await openMenu(user)).getByRole('option', {
-          name: 'Name, Required in this text',
+          name: 'Name, Required in this string',
         }),
       ).toHaveAttribute('data-required', 'true');
     });
@@ -384,7 +384,25 @@ describe('LocalizedMessageField', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(
-      await screen.findByText('Write something in every version of this text.'),
+      await screen.findByText('Write something for every scenario.'),
+    ).toBeVisible();
+    expect(saved.current).toBeUndefined();
+  });
+
+  it('refuses a number shown outside the versions that choose by it', async () => {
+    // What the editor writes when the number's pill is pasted or dragged out
+    // of its plural (see `messageDocument`): the number as a placeholder,
+    // which the setting does not offer.
+    const user = userEvent.setup();
+    const saved = renderItem({ en: 'Add {missing} parents' });
+    await findLine();
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByText(
+        'A dynamic attribute that is not defined in this context was used. Please remove it.',
+      ),
     ).toBeVisible();
     expect(saved.current).toBeUndefined();
   });
@@ -430,7 +448,7 @@ describe('LocalizedMessageField', () => {
 
       expect(
         await screen.findByText(
-          /^This text must include the attribute “Name” in the “About someone else · When “Parents missing” is .+” scenario\.$/,
+          /^This string must include the attribute “Name” in the “About someone else · When “Parents missing” is .+” scenario\.$/,
         ),
       ).toBeVisible();
       expect(saved.current).toBeUndefined();

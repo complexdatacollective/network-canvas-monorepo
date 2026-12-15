@@ -260,7 +260,7 @@ type SiteHit = Readonly<{
  * undefined when it can: the first name it uses that refers to nothing, is
  * not available there, or gives a version for a case it does not have, or
  * any other misuse `findDynamicValueProblem` finds, in the order the message
- * reads. `text` is how the problem names the text: "This text", "This
+ * reads. `text` is how the problem names the string: "This string", "This
  * label". Each problem names a value as a researcher knows it (see
  * `DynamicValueStatus`). Meant for messages `findDynamicMessageSyntaxProblem`
  * accepts.
@@ -269,7 +269,7 @@ export const findSiteMessageProblem = (
   message: string,
   context: DynamicValueSiteContext,
   locale: string,
-  text = 'This text',
+  text = 'This string',
 ): string | undefined => {
   const caseKeys = dynamicValueCaseKeysIn(message);
   const looked = new Map<string, ReturnType<DynamicValueLookup>>();

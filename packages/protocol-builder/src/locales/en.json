@@ -1308,7 +1308,7 @@
     "description": "Label of the text field in the Dynamic label section of the node type editor, where the researcher writes the label shown on every node of this type."
   },
   "protocolBuilder.codebookEntity.dynamicLabelHint": {
-    "defaultMessage": "Define the label that nodes of this type should use. Use the syringe button to insert a dynamic attribute. Use the logic button to insert a group that conditionally renders different text. See our <docs>documentation article</docs> for more information.",
+    "defaultMessage": "Define the label that nodes of this type should use. Use the syringe button to insert a dynamic attribute. Use the logic button to insert alternative wordings, each shown when its rules are met. See our <docs>documentation article</docs> for more information.",
     "description": "Hint under the Label field in the Dynamic label section of the node type editor. The syringe button is the toolbar button, drawn as a syringe, that opens the menu of values that can be inserted; a dynamic attribute is one of the node’s attributes, shown in the label as whatever value each node holds. The logic button is the toolbar button beside it; the group it inserts is a set of alternative wordings, of which the one whose rules are met is shown. The docs tag wraps the link text for the documentation article about node labels."
   },
   "protocolBuilder.codebookEntity.dynamicLabelProblem": {
@@ -1784,7 +1784,7 @@
     "description": "Choice of what the rules of an “If” are asked of, for text shown while the participant is asked about one node in particular."
   },
   "protocolBuilder.conditionDialog.aboutHint": {
-    "defaultMessage": "This text is shown alongside two nodes. Node rules and edge rules are checked against the node you choose here.",
+    "defaultMessage": "This string refers to two nodes. Node rules and edge rules are checked against the node that you choose here.",
     "description": "Guidance under the control where a researcher chooses which node the rules of an “If” are asked of."
   },
   "protocolBuilder.conditionDialog.aboutLabel": {
@@ -1800,7 +1800,7 @@
     "description": "Choice of what the rules of an “If” are asked of, for text shown with a pair of nodes: the second of the two."
   },
   "protocolBuilder.conditionDialog.rulesHint": {
-    "defaultMessage": "The text shows this version when the rules are met.",
+    "defaultMessage": "This wording is shown when the rules are met.",
     "description": "Guidance under the rule builder in the dialog where a researcher sets when an “If” in a piece of text applies."
   },
   "protocolBuilder.conditionDialog.rulesLabel": {
@@ -1924,7 +1924,7 @@
     "description": "Second line of an entry in the insert-a-value menu. Choosing it inserts a piece of text with one version for each answer to this attribute, so the text can say something different depending on the answer."
   },
   "protocolBuilder.dynamicText.byNumber": {
-    "defaultMessage": "Wording that fits the number",
+    "defaultMessage": "Wording for singular or plural numbers",
     "description": "Second line of an entry in the insert-a-value menu. Choosing it inserts a piece of text with a version for each kind of number (such as one or several), so the words agree with the number, as in “1 child” and “3 children”."
   },
   "protocolBuilder.dynamicText.byParticipant": {
@@ -1936,7 +1936,7 @@
     "description": "Name of an inserted value, as it appears in the text and in the insert-a-value menu of a node type’s own label: the label the interview would choose for the node if the node type had no label of its own, taken from the node’s name or another of its answers. A node is one entity in the network, which may not be a person."
   },
   "protocolBuilder.dynamicText.defaultNodeLabelDescription": {
-    "defaultMessage": "The label the interview would give the node if this label were not set",
+    "defaultMessage": "The label that the node would be given during the interview if this label were not set",
     "description": "Short note under “Default label” in the insert-a-value menu of a node type’s own label, saying that the value is the label the interview chooses by its usual rules (the node’s name, or another of its answers)."
   },
   "protocolBuilder.dynamicText.deletedAttribute": {
@@ -2000,7 +2000,7 @@
     "description": "Entry in the insert-logic menu. Choosing it asks for rules, then inserts a piece of text with two versions: one shown when the rules are met, one shown otherwise. The ellipsis stands for the rules."
   },
   "protocolBuilder.dynamicText.logicIfDescription": {
-    "defaultMessage": "One wording when rules you set are met, another otherwise",
+    "defaultMessage": "One wording when the rules that you set are met, and another otherwise",
     "description": "Second line of the “If … else” entry in the insert-logic menu, saying what it inserts."
   },
   "protocolBuilder.dynamicText.logicIfNot": {
@@ -2008,7 +2008,7 @@
     "description": "Entry in the insert-logic menu. Choosing it asks for rules, then inserts a piece of text with two versions: one shown when the rules are NOT met, one shown otherwise. The ellipsis stands for the rules."
   },
   "protocolBuilder.dynamicText.logicIfNotDescription": {
-    "defaultMessage": "One wording when rules you set are not met, another otherwise",
+    "defaultMessage": "One wording when the rules that you set are not met, and another otherwise",
     "description": "Second line of the “If not … else” entry in the insert-logic menu, saying what it inserts."
   },
   "protocolBuilder.dynamicText.logicMenu": {
@@ -2020,7 +2020,7 @@
     "description": "Second line of an entry in the insert-a-value menu that cannot be chosen yet. The entry is a yes-or-no attribute without its own words for its two answers, so the text has nothing in the protocol’s languages to show for it. The researcher can add those words where the attribute is set up."
   },
   "protocolBuilder.dynamicText.newIfTitle": {
-    "defaultMessage": "When should this text be shown?",
+    "defaultMessage": "When should this wording be shown?",
     "description": "Title of the dialog where a researcher sets the rules of a new “If” in a piece of text that a participant reads."
   },
   "protocolBuilder.dynamicText.no": {
@@ -3236,7 +3236,7 @@
     "description": "Shown under a text field when the text has no translation in the language being edited, nor in a closely related language. Participants are shown it in another language their web browser lists, when the text has a translation in one, and otherwise in fallback: the protocol’s default language, or failing that another of its languages. language is the language being edited. Both are language names, written in the app’s own language or, in some apps, in their own language."
   },
   "protocolBuilder.localization.showsValuesNotEditable": {
-    "defaultMessage": "This text shows values the interview fills in, so it can’t be edited in this field. It is kept as it is.",
+    "defaultMessage": "This string contains piped text, so it can’t be edited in this field. It is kept unchanged.",
     "description": "Shown in place of a text field when the stored text includes values filled in during the interview, such as the participant’s name, and this field cannot show them. The stored text is shown below it unchanged."
   },
   "protocolBuilder.localizedMessage.byCase": {
@@ -3564,11 +3564,11 @@
     "description": "Name of the placeholder, inserted into a message, that shows a twin’s name."
   },
   "protocolBuilder.localizedMessage.placementMissing": {
-    "defaultMessage": "This text must include the attribute “{placeholder}”.",
+    "defaultMessage": "This string must include the attribute “{placeholder}”.",
     "description": "Refusal shown to a researcher under a text in a protocol that leaves out an attribute it must show, such as a person’s name or a number. placeholder is the attribute’s name, such as “Name”."
   },
   "protocolBuilder.localizedMessage.placementMissingIn": {
-    "defaultMessage": "This text must include the attribute “{placeholder}” in the “{version}” scenario.",
+    "defaultMessage": "This string must include the attribute “{placeholder}” in the “{version}” scenario.",
     "description": "Refusal shown to a researcher under a text in a protocol that is worded differently for different scenarios (for example, one wording about the participant and another about someone else), when the wording for one scenario leaves out an attribute it must show, such as a person’s name or a number. placeholder is the attribute’s name, such as “Name”; version is the label of the scenario, such as “About someone else”."
   },
   "protocolBuilder.localizedMessage.pluralVersion": {
@@ -3656,11 +3656,11 @@
     "description": "Name of something a text the interview shows can choose its version by, shown on the folded piece of text that has a version for each case, and in the menu that inserts one: which of the people the text is about, if any, is the participant themself. The participant never sees this name."
   },
   "protocolBuilder.localizedMessage.unreadable": {
-    "defaultMessage": "This text uses something it cannot show. Write it again here.",
-    "description": "Refusal shown under a text written in several versions when a translation imported from elsewhere uses a placeholder or a choice this text does not offer."
+    "defaultMessage": "A dynamic attribute that is not defined in this context was used. Please remove it.",
+    "description": "Refusal shown under a text a participant reads, whose wording Network Canvas supplies, when the text uses an inserted value where that value is not available: for example, a number placed outside the versions that choose wording by that number. A dynamic attribute is a value inserted into the text, such as a person’s name or a number."
   },
   "protocolBuilder.localizedMessage.versionsBlank": {
-    "defaultMessage": "Write something in every version of this text.",
+    "defaultMessage": "Write something for every scenario.",
     "description": "Refusal shown under a text with a piece written in several versions (one about the participant, one about someone else, and so on) when one of those versions is empty, in any of the protocol’s languages."
   },
   "protocolBuilder.localizedTextNames.diseasePosition": {

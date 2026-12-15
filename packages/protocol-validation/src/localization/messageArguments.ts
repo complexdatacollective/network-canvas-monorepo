@@ -129,7 +129,7 @@ const parseMessage = (message: string): MessageFormatElement[] | string => {
     return parse(message, PARSE_OPTIONS);
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
-    return `Text is not valid message syntax (${error.message}).`;
+    return `This string is not valid ICU message syntax (${error.message}).`;
   }
 };
 
@@ -142,8 +142,8 @@ const isBlankElements = (elements: readonly MessageFormatElement[]): boolean =>
 const describeAllowed = (declaration: MessageArguments): string => {
   const names = Object.keys(declaration);
   return names.length === 0
-    ? 'This text cannot contain placeholders or formatting such as "{name}", plural or select.'
-    : `This text can only use ${names.map((name) => `"${name}"`).join(', ')}.`;
+    ? 'This string cannot contain placeholders or formatting such as "{name}", plural or select.'
+    : `This string can only use ${names.map((name) => `"${name}"`).join(', ')}.`;
 };
 
 const findElementsProblem = (
@@ -158,26 +158,26 @@ const findElementsProblem = (
       case TYPE.argument: {
         const argument = declaration[element.value];
         if (argument === undefined) {
-          return `"{${element.value}}" is not something this text can show. ${describeAllowed(declaration)}`;
+          return `"{${element.value}}" is not something that this string can show. ${describeAllowed(declaration)}`;
         }
         if (argument.kind !== 'text') {
           return argument.kind === 'plural'
             ? `"${element.value}" is a number: write "#" inside its plural to show it.`
-            : `"${element.value}" chooses between versions of the text with select; it cannot be shown as "{${element.value}}".`;
+            : `"${element.value}" chooses between versions of this string with select; it cannot be shown as "{${element.value}}".`;
         }
         break;
       }
       case TYPE.select: {
         const argument = declaration[element.value];
         if (argument?.kind !== 'select') {
-          return `"${element.value}" cannot choose between versions of this text. ${describeAllowed(declaration)}`;
+          return `"${element.value}" cannot choose between versions of this string. ${describeAllowed(declaration)}`;
         }
         for (const [key, option] of Object.entries(element.options)) {
           if (key !== 'other' && !argument.cases.includes(key)) {
             return `"${key}" is not a case of "${element.value}". Its cases are ${[...argument.cases, 'other'].map((name) => `"${name}"`).join(', ')}.`;
           }
           if (isBlankElements(option.value)) {
-            return `The "${key}" version of this text is blank.`;
+            return `The "${key}" version of this string is blank.`;
           }
           const problem = findElementsProblem(option.value, declaration);
           if (problem !== undefined) return problem;
@@ -187,7 +187,7 @@ const findElementsProblem = (
       case TYPE.plural: {
         const argument = declaration[element.value];
         if (argument?.kind !== 'plural' || element.pluralType !== 'cardinal') {
-          return `"${element.value}" cannot choose between versions of this text by number. ${describeAllowed(declaration)}`;
+          return `"${element.value}" cannot choose between versions of this string by number. ${describeAllowed(declaration)}`;
         }
         if (element.offset !== 0) {
           return `The plural of "${element.value}" cannot use an offset.`;
@@ -197,7 +197,7 @@ const findElementsProblem = (
             return `"${key}" is not a plural category. Use ${PLURAL_CATEGORIES.map((name) => `"${name}"`).join(', ')}.`;
           }
           if (isBlankElements(option.value)) {
-            return `The "${key}" version of this text is blank.`;
+            return `The "${key}" version of this string is blank.`;
           }
           const problem = findElementsProblem(option.value, declaration);
           if (problem !== undefined) return problem;
@@ -209,7 +209,7 @@ const findElementsProblem = (
       case TYPE.time:
       case TYPE.tag:
       default:
-        return 'This text cannot format numbers, dates or times, or contain tags.';
+        return 'This string cannot format numbers, dates or times, and cannot contain tags.';
     }
   }
   return undefined;

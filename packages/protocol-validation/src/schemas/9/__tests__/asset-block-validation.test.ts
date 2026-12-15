@@ -57,7 +57,7 @@ describe('files shown as blocks in an Information page', () => {
       {
         path: ['stages', index, 'content', 'en'],
         message:
-          'This text shows the file "gone", which is not an asset in the manifest.',
+          'This string shows the file "gone", which is not an asset in the manifest.',
       },
     ]);
   });
@@ -71,7 +71,7 @@ describe('files shown as blocks in an Information page', () => {
       expect(issues).toEqual([
         {
           path: ['stages', index, 'content', 'en'],
-          message: `This text shows the file "${assetId}", which is not an asset in the manifest.`,
+          message: `This string shows the file "${assetId}", which is not an asset in the manifest.`,
         },
       ]);
     },
@@ -88,7 +88,7 @@ describe('files shown as blocks in an Information page', () => {
         {
           path: ['stages', index, 'content', 'en'],
           message:
-            'This text shows the file "gone", which is not an asset in the manifest.',
+            'This string shows the file "gone", which is not an asset in the manifest.',
         },
       ]);
     },
@@ -100,7 +100,7 @@ describe('files shown as blocks in an Information page', () => {
       {
         path: ['stages', index, 'content', 'en'],
         message:
-          "This text shows the file \"roster\", which must be an 'image', 'audio' or 'video' asset, but is of type \"network\".",
+          "This string shows the file \"roster\", which must be an 'image', 'audio' or 'video' asset, but is of type \"network\".",
       },
     ]);
   });
@@ -110,7 +110,7 @@ describe('files shown as blocks in an Information page', () => {
     expect(issues).toEqual([
       {
         path: ['stages', index, 'content', 'en'],
-        message: 'A file shown in this text does not name an asset.',
+        message: 'A file shown in this string does not name an asset.',
       },
     ]);
   });
@@ -121,7 +121,7 @@ describe('files shown as blocks in an Information page', () => {
       {
         path: ['stages', index, 'content', 'en'],
         message:
-          'A file shown in this text has a setting "zoom", which is not one a file can have.',
+          'A file shown in this string has a setting "zoom", which is not one that a file can have.',
       },
     ]);
   });
@@ -138,7 +138,7 @@ describe('files shown as blocks in an Information page', () => {
     expect(issues).toEqual([
       {
         path: ['stages', index, 'content', 'en'],
-        message: `A file shown in this text has "${value}" for its setting "${setting}", which that setting cannot be.`,
+        message: `A file shown in this string has "${value}" for its setting "${setting}", which that setting cannot be.`,
       },
     ]);
   });
@@ -167,7 +167,7 @@ describe('files shown as blocks in an Information page', () => {
       {
         path,
         message:
-          'This text shows the file "gone", which is not an asset in the manifest.',
+          'This string shows the file "gone", which is not an asset in the manifest.',
       },
     ]);
   });

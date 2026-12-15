@@ -227,7 +227,7 @@ describe('findNodeLabelProblems', () => {
         role: 'ego',
         variableId: testVariableId('anything'),
       }),
-      'This label cannot use an attribute of the participant, because the text does not refer to the participant.',
+      'This label cannot use an attribute of the participant, because the string does not refer to the participant.',
     ],
     [
       'an encrypted attribute',
@@ -272,7 +272,7 @@ describe('findNodeLabelProblems', () => {
       conditions: { [BIG_ID]: big },
     });
     expect(problems[0]?.message).toBe(
-      'An If block cannot be shown as words. It chooses which version of the text is shown. Give the text a version for when its rules are met and a version for when they are not.',
+      'An If block cannot be shown as words. It chooses which version of this string is shown. Give this string a version for when its rules are met and a version for when they are not.',
     );
   });
 

@@ -303,8 +303,8 @@ const validateConditions = (
     ) {
       addIssue({
         message: aboutEdge
-          ? 'This condition is about an edge, but its text is not shown with one.'
-          : 'This condition is about a node, but its text is not shown with one.',
+          ? 'This condition is about an edge, but the string that contains it does not refer to an edge.'
+          : 'This condition is about a node, but the string that contains it does not refer to a node.',
         path: [...conditionPath, 'about'],
       });
       continue;
@@ -358,7 +358,7 @@ const validateConditions = (
       ) {
         addIssue({
           message:
-            'This rule is asked of the entity the text is shown with, so it must name that entity’s type.',
+            'This rule is asked of the entity that the string refers to, so it must name that entity’s type.',
           path: [...rulePath, 'options', 'type'],
         });
       }
@@ -939,7 +939,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
   for (const path of findEmptyTextPaths(protocol, localizedStrings, hits)) {
     ctx.addIssue({
       code: 'custom' as const,
-      message: 'Text must have at least one translation.',
+      message: 'This string must have at least one translation.',
       path: [...path],
     });
   }
@@ -958,7 +958,7 @@ const ProtocolSchema = ProtocolStructureSchema.superRefine((protocol, ctx) => {
         }
         ctx.addIssue({
           code: 'custom' as const,
-          message: `Text has a translation for "${locale}", which is not one of the protocol's languages.`,
+          message: `This string has a translation for "${locale}", which is not one of the protocol's languages.`,
           path: [...hit.path, locale],
         });
       }
