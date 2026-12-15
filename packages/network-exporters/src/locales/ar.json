@@ -7,7 +7,7 @@
   "networkExporters.warning.columnRenamed.fromVariableItem": "في {format, select, csv {ملفات CSV} other {ملفات GraphML}} الخاصة بالبروتوكول {protocolName}، كُتب {entity, select, ego {عمود الأنا} other {العمود الخاص بـ {entityTypeName}}} «{column}»، من المتغيّر {variable}، باسم «{renamedTo}».",
   "networkExporters.warning.columnRenamed.item": "في {format, select, csv {ملفات CSV} other {ملفات GraphML}} الخاصة بالبروتوكول {protocolName}، كُتب {entity, select, ego {عمود الأنا} other {العمود الخاص بـ {entityTypeName}}} «{column}» باسم «{renamedTo}».",
   "networkExporters.warning.columnRenamed.title": "أُعطيت أسماء جديدة لبعض الأعمدة",
-  "networkExporters.warning.nodeLabelUnworded.description": "تستخدم أنواع العقد هذه «التسمية» الافتراضية، لكن التطبيق الذي أجرى التصدير لم يُدرج صياغة «التسمية» الافتراضية، لذا كُتبت عقدها بلا تسمية. يجب أن يُدرج التطبيق الصياغة التي توفرها Network Canvas عندما يُجري التصدير. أنواع العقد المتأثرة هي:",
+  "networkExporters.warning.nodeLabelUnworded.description": "تستخدم أنواع العقد هذه التسمية الافتراضية، لكن التطبيق الذي أجرى التصدير لم يمرّر صياغة التسمية الافتراضية إلى عملية التصدير. ولذلك كُتبت عقدها في ملفات GraphML بلا تسمية. ويجب على التطبيق، عندما يُجري تصديرًا، أن يمرّر إلى عملية التصدير الصياغة التي توفرها Network Canvas. أنواع العقد المتأثرة هي:",
   "networkExporters.warning.nodeLabelUnworded.item": "نوع العقدة «{nodeTypeName}» في البروتوكول {protocolName}",
   "networkExporters.warning.nodeLabelUnworded.title": "بعض العقد بلا تسمية في ملفات GraphML",
   "networkExporters.warning.xmlCharacters.caseId": "معرّف الحالة",

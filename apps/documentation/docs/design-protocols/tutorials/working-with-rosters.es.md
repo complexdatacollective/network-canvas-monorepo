@@ -2,7 +2,7 @@
 title: Trabajar con listas predefinidas
 wip: false
 navOrder: 2
-translatedFrom: 27bc44b264960c04b9811f306d2163ace0e3826a
+translatedFrom: 4717fc452c0343aff7f976a4c4918a608e612769
 ---
 
 <SummaryCard duration="30 minutos">
@@ -186,7 +186,7 @@ Al seleccionar un archivo, cada columna cuyo encabezado es el nombre de un atrib
 - **Crear un nuevo atributo llamado** seguido del encabezado de la columna. El tipo del nuevo atributo se deduce de los valores de la columna. Los valores vacíos se ignoran. Si todos los valores que no están vacíos son números, el tipo es Número. Si todos esos valores son fechas (AAAA-MM-DD), o todos son meses (AAAA-MM), el tipo es Fecha. En cualquier otro caso, incluido cuando todos los valores están vacíos, el tipo es Texto. Después aparece un control **Tipo** junto al nuevo atributo, donde puedes elegir otro tipo.
 - **Dejar esta columna sin asignar**.
 
-El control **Tipo** aparece junto a cada atributo al que está asignada una columna, siempre que nada más en el protocolo dependa del tipo del atributo. Esto incluye los atributos que se crearon para las columnas de un archivo de datos al actualizar un protocolo antiguo. El control no aparece junto a un atributo por el que pregunta un formulario, ni junto a un atributo que usa una regla, una Etiqueta u otra etapa. Tampoco aparece junto a un atributo que una Etiqueta podría encontrar por su nombre. La Etiqueta predeterminada muestra la respuesta a un atributo de tipo Texto cuyo nombre contiene «name» o «label», así que cambiar el tipo de un atributo así podría cambiar el nombre con el que se muestran los nodos. Los siguientes usos de un atributo no ocultan el control:
+El control **Tipo** aparece junto a cada atributo al que está asignada una columna, siempre que ninguna otra parte del protocolo dependa del tipo del atributo. Esto incluye los atributos que se crearon para las columnas de un archivo de datos al actualizar un protocolo antiguo. El control no aparece junto a un atributo por el que pregunta un formulario, ni junto a un atributo que se usa en una regla, en una Etiqueta o en otra etapa. Tampoco aparece junto a un atributo que una Etiqueta podría encontrar por el nombre del atributo. La etiqueta predeterminada muestra la respuesta guardada en un atributo de tipo Texto cuyo nombre contiene «name» o «label», así que cambiar el tipo de un atributo así podría cambiar el nombre que se da a los nodos. Los siguientes usos de un atributo no ocultan el control:
 
 - Las secciones **Visualización de tarjetas**, **Orden de la lista** y **Búsqueda en la lista** de una etapa con una lista predefinida, que aceptan un atributo de cualquier tipo.
 - Una asignación de columnas de otra etapa o de otro panel lateral que asigna al atributo la misma columna del mismo archivo de datos.

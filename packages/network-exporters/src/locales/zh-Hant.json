@@ -7,7 +7,7 @@
   "networkExporters.warning.columnRenamed.fromVariableItem": "在「{protocolName}」的 {format, select, csv {CSV} other {GraphML}} 檔案中，{entity, select, ego {自我的} other {「{entityTypeName}」的}}「{column}」欄（來自變項「{variable}」）已寫成「{renamedTo}」。",
   "networkExporters.warning.columnRenamed.item": "在「{protocolName}」的 {format, select, csv {CSV} other {GraphML}} 檔案中，{entity, select, ego {自我的} other {「{entityTypeName}」的}}「{column}」欄已寫成「{renamedTo}」。",
   "networkExporters.warning.columnRenamed.title": "部分欄已重新命名",
-  "networkExporters.warning.nodeLabelUnworded.description": "這些節點類型使用預設「標籤」，但執行匯出的應用程式未附上預設「標籤」的措辭，因此其節點寫入時沒有標籤。該應用程式執行匯出時，必須附上 Network Canvas 隨附的措辭。受影響的節點類型如下：",
+  "networkExporters.warning.nodeLabelUnworded.description": "這些節點類型使用預設標籤，但執行匯出的應用程式並未將預設標籤的措辭傳給匯出功能，因此這些節點寫入 GraphML 檔案時沒有標籤。應用程式執行匯出時，必須將 Network Canvas 提供的措辭傳給匯出功能。受影響的節點類型如下：",
   "networkExporters.warning.nodeLabelUnworded.item": "「{protocolName}」中的節點類型「{nodeTypeName}」",
   "networkExporters.warning.nodeLabelUnworded.title": "GraphML 檔案中部分節點沒有標籤",
   "networkExporters.warning.xmlCharacters.caseId": "個案 ID",

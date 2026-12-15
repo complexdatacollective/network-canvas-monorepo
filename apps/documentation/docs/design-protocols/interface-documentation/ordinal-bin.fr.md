@@ -1,7 +1,7 @@
 ---
 title: Classement ordinal
 navOrder: 12
-translatedFrom: cc7691b35b9109b1ab199f2ec18ed60e10081df8
+translatedFrom: 8a5658a9cdbc7bf7addc8f124487037c4bfaa76c
 ---
 
 <InterfaceSummary type="OrdinalBin">

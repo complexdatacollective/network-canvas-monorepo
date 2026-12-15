@@ -1,7 +1,7 @@
 ---
 title: Etiquetado de nodos
 navOrder: 13
-translatedFrom: b3fbaec130c3de3d0f284ba40306178afc445ba2
+translatedFrom: ce3da9b4cc59375a3f60721e0c487f4dc84fb28c
 ---
 
 ## La Etiqueta {#the-label}
@@ -14,13 +14,13 @@ Un tipo de nodo recibe su Etiqueta al crearse, y un protocolo actualizado desde 
 
 Un tipo de nodo nuevo usa la etiqueta predeterminada. No necesita configuración y nunca hay que actualizarla. La etiqueta predeterminada muestra:
 
-1. el nombre del nodo, si lo tiene. Es la respuesta al primero de los atributos de texto del nodo que tenga respuesta y cuyo nombre contenga «name». No se distingue entre mayúsculas y minúsculas. Primero se prueba un atributo llamado solo «name» y después los demás, en el orden del [libro de códigos](/es/design-protocols/key-concepts/codebook). Por ejemplo, un tipo de nodo con un atributo llamado `name`, `first_name` o `alter_name` muestra su respuesta;
-2. si no, la respuesta a un atributo de texto cuyo nombre contenga «label», que se busca de la misma manera;
+1. el nombre del nodo, si lo tiene. Es la respuesta al primero de los atributos de tipo Texto del nodo que tenga respuesta y cuyo nombre contenga «name». No se distingue entre mayúsculas y minúsculas. Primero se prueba un atributo llamado solo «name» y después los demás, en el orden del [libro de códigos](/es/design-protocols/key-concepts/codebook). Por ejemplo, un tipo de nodo con un atributo llamado `name`, `first_name` o `alter_name` muestra su respuesta;
+2. si no, la respuesta a un atributo de tipo Texto cuyo nombre contenga «label», que se busca de la misma manera;
 3. si no, «Nodo» seguido del número del nodo, como «Nodo 3». El número es la posición del nodo entre los nodos de su tipo, en el orden en que se añadieron. Cuando se elimina un nodo, los nodos que se añadieron después de él se vuelven a numerar. Una tarjeta de una lista predefinida que todavía no se ha añadido se numera según su posición en la lista.
 
 La etiqueta predeterminada se construye con dos [funciones](/es/design-protocols/key-concepts/piped-text#functions), **Buscar atributo** y **Número de nodo**, y con [lógica en línea](/es/design-protocols/key-concepts/piped-text#inline-logic). No hace referencia a ningún atributo concreto, así que no tiene que cambiar cuando creas, renombras o eliminas atributos. Un tipo de nodo sin atributos muestra «Nodo 1», «Nodo 2», etc., y muestra nombres en cuanto tiene un atributo como `name`. Renombrar un atributo puede cambiar lo que encuentra la etiqueta predeterminada.
 
-Solo se buscan los atributos de texto. Para etiquetar los nodos con un número u otro tipo de respuesta, [cambia la Etiqueta](#changing-the-label).
+Solo se buscan los atributos de tipo Texto. Para etiquetar los nodos con un número u otro tipo de respuesta, [cambia la Etiqueta](#changing-the-label).
 
 Si el atributo que encuentra la etiqueta predeterminada está [cifrado](/es/design-protocols/key-concepts/variables#encrypted-variables), el nodo muestra su respuesta una vez que la persona participante ha introducido su frase de contraseña, igual que en cualquier otra parte de la entrevista.
 
@@ -95,7 +95,7 @@ La etiqueta predeterminada no se guarda en el tipo de nodo, así que no tiene fi
 
 ## Etiquetar nodos a partir de datos de listas predefinidas {#labeling-nodes-from-roster-data}
 
-Un nodo creado a partir de una lista predefinida o de otro archivo de datos solo tiene los atributos a los que se asignan las columnas del archivo (consulta [Asignar las columnas de un archivo de datos](/es/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file)). Para que la etiqueta predeterminada muestre nombres, asigna la columna que contiene el nombre de cada entrada a un atributo de texto cuyo nombre contenga «name», como `name`. Una columna cuyo encabezado es el nombre de un atributo se asigna a ese atributo de inmediato.
+Un nodo creado a partir de una lista predefinida o de otro archivo de datos solo tiene los atributos a los que se asignan las columnas del archivo (consulta [Asignar las columnas de un archivo de datos](/es/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file)). Para que la etiqueta predeterminada muestre nombres, asigna la columna que contiene el nombre de cada entrada a un atributo de tipo Texto cuyo nombre contenga «name», como `name`. Una columna cuyo encabezado es el nombre de un atributo se asigna a ese atributo automáticamente.
 
 Consulta también: [trabajar con recursos](/es/design-protocols/key-concepts/resources#network).
 

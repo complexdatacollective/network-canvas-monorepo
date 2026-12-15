@@ -1,7 +1,7 @@
 ---
 title: Libellés des nœuds
 navOrder: 13
-translatedFrom: b3fbaec130c3de3d0f284ba40306178afc445ba2
+translatedFrom: ce3da9b4cc59375a3f60721e0c487f4dc84fb28c
 ---
 
 ## Le Libellé {#the-label}

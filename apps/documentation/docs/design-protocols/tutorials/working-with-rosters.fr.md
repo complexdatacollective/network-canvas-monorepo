@@ -2,7 +2,7 @@
 title: Utiliser des données de liste
 wip: false
 navOrder: 2
-translatedFrom: 27bc44b264960c04b9811f306d2163ace0e3826a
+translatedFrom: 4717fc452c0343aff7f976a4c4918a608e612769
 ---
 
 <SummaryCard duration="30 minutes">
@@ -184,7 +184,7 @@ Lorsque vous sélectionnez un fichier, chaque colonne dont l’en-tête est le n
 - **Créer un nouvel attribut nommé** suivi de l’en-tête de la colonne. Le type du nouvel attribut est déduit des valeurs de la colonne. Les valeurs vides sont ignorées. Si toutes les valeurs non vides sont des nombres, le type est Nombre. Si toutes ces valeurs sont des dates (AAAA-MM-JJ), ou si toutes sont des mois (AAAA-MM), le type est Date. Sinon, y compris lorsque toutes les valeurs sont vides, le type est Texte. Une commande **Type** apparaît alors à côté du nouvel attribut : vous pouvez y choisir un autre type.
 - **Ne pas associer cette colonne**.
 
-La commande **Type** apparaît à côté de chaque attribut auquel une colonne est associée, tant que rien d’autre dans le protocole ne dépend du type de l’attribut. Cela comprend les attributs qui ont été créés pour les colonnes d’un fichier de données lors de la mise à niveau d’un ancien protocole. La commande n’apparaît pas à côté d’un attribut sur lequel porte un formulaire, ni à côté d’un attribut qu’utilise une règle, un Libellé ou une autre étape. Elle n’apparaît pas non plus à côté d’un attribut qu’un Libellé pourrait trouver par son nom. Le libellé par défaut affiche la réponse à un attribut de type texte dont le nom contient « name » ou « label » : changer le type d’un tel attribut pourrait donc changer le nom sous lequel les nœuds sont affichés. Les utilisations suivantes d’un attribut ne masquent pas la commande :
+La commande **Type** apparaît à côté de chaque attribut auquel une colonne est associée, tant que rien d’autre dans le protocole ne dépend du type de l’attribut. Cela comprend les attributs qui ont été créés pour les colonnes d’un fichier de données lors de la mise à niveau d’un ancien protocole. La commande n’apparaît pas à côté d’un attribut sur lequel porte une question d’un formulaire, ni à côté d’un attribut qu’utilise une règle, le Libellé d’un type de nœud ou une autre étape. Elle n’apparaît pas non plus à côté d’un attribut que le Libellé d’un type de nœud pourrait trouver d’après le nom de cet attribut. Le libellé par défaut affiche la réponse enregistrée dans un attribut de type Texte dont le nom contient « name » ou « label » : changer le type d’un tel attribut pourrait donc changer le nom sous lequel les nœuds sont affichés. Les utilisations suivantes d’un attribut ne masquent pas la commande :
 
 - les sections **Affichage des cartes**, **Tri de la liste** et **Recherche dans la liste** d’une étape qui utilise une liste, qui acceptent un attribut de n’importe quel type ;
 - une association de colonnes, dans une autre étape ou un autre panneau latéral, qui associe la même colonne du même fichier de données à l’attribut.
