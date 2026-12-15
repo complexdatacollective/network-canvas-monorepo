@@ -15,6 +15,10 @@ import { preload } from 'react-dom';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import { AnimationProvider } from '@codaco/fresco-ui/AnimationProvider';
 import LocaleDirectionProvider from '@codaco/fresco-ui/LocaleDirectionProvider';
+import {
+  UNSUPPORTED_BROWSER_PAGE_LANGUAGE_ATTRIBUTE,
+  UNSUPPORTED_BROWSER_SCRIPT,
+} from '@codaco/shared-consts';
 import type { Messages } from '~/app/types';
 import { LayoutComponent } from '~/components/Layout';
 import { PostHogClientProvider } from '~/components/Providers/posthog-provider';
@@ -98,6 +102,14 @@ export default async function MainLayout(props: MainLayoutProps) {
       dir={getLocaleDirection(locale)}
       suppressHydrationWarning
     >
+      <head>
+        <script
+          id="unsupported-browser"
+          {...{ [UNSUPPORTED_BROWSER_PAGE_LANGUAGE_ATTRIBUTE]: '' }}
+        >
+          {UNSUPPORTED_BROWSER_SCRIPT}
+        </script>
+      </head>
       <body className="flex min-h-dvh flex-col">
         {/* Outermost, so every `motion` component in the docs inherits it.
             `reducedMotion="user"` is the provider's default: motion then drops

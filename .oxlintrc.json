@@ -78,6 +78,21 @@
     "unicorn/require-post-message-target-origin": "off",
     "no-unmodified-loop-condition": "error",
     "no-extend-native": "error",
+    // The web apps support Safari 16.4 (UNSUPPORTED_BROWSER_SCRIPT in
+    // @codaco/shared-consts); these arrived in Safari 17.4.
+    "no-restricted-properties": [
+      "error",
+      {
+        "object": "Map",
+        "property": "groupBy",
+        "message": "Safari before 17.4 lacks Map.groupBy, and the web apps support Safari 16.4. Group with a loop."
+      },
+      {
+        "object": "Object",
+        "property": "groupBy",
+        "message": "Safari before 17.4 lacks Object.groupBy, and the web apps support Safari 16.4. Group with a loop."
+      }
+    ],
     "no-new": "error",
     "no-unexpected-multiline": "error",
     "oxc/no-async-endpoint-handlers": "error",

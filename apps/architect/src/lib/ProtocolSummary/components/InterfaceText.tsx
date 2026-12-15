@@ -89,7 +89,12 @@ const InterfaceText = () => {
   if (entries.length === 0) return null;
 
   const sites = interfaceTextSites(protocol.interfaceText);
-  const groups = Map.groupBy(entries, ({ group }) => group);
+  const groups = new Map<string, Entry[]>();
+  for (const entry of entries) {
+    const groupEntries = groups.get(entry.group);
+    if (groupEntries) groupEntries.push(entry);
+    else groups.set(entry.group, [entry]);
+  }
 
   // The names the translation table gives them: the group, then the entry.
   const namesOf = (group: string, key: string) => {

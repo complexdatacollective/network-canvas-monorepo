@@ -21,6 +21,7 @@ import {
   getPwaCacheReclamationScriptFileName,
   matchRetainedPwaAsset,
 } from '../../scripts/buildtime/pwa-cache-reclamation-plugin.ts';
+import { createUnsupportedBrowserPlugin } from '../../scripts/buildtime/unsupported-browser-plugin.ts';
 import { version } from './package.json';
 import { contentSecurityPolicy } from './scripts/content-security-policy';
 import { createProtocolSourceAuthoringPlugin } from './scripts/protocol-source-authoring';
@@ -98,6 +99,7 @@ export default defineConfig(({ command, mode }) => {
     plugins: [
       ...appI18n(),
       injectCspMeta(contentSecurityPolicy(env.VITE_PROTOCOL_REVIEW_URL)),
+      createUnsupportedBrowserPlugin(),
       createProtocolSourceAuthoringPlugin({
         repoRoot,
         enabled: env.VITE_PROTOCOL_SOURCE_AUTHORING === 'true',
