@@ -24,14 +24,14 @@ export const languageMessages = defineMessages({
   notTranslated: {
     id: 'protocolBuilder.localization.notTranslated',
     defaultMessage:
-      'Not translated into {language} yet. Participants using {language} will see the {fallback} text.',
+      'Not translated into {language} yet. Participants using {language} will see the {fallback} wording.',
     description:
       'Shown under a text field when the text has no translation in the language being edited, and participants are certain to be shown it in fallback instead: a closely related language, such as Brazilian Portuguese for European Portuguese, or the only language the text is written in. language is the language being edited. Both are language names, written in the app’s own language or, in some apps, in their own language.',
   },
   notTranslatedUnlessBrowserLists: {
     id: 'protocolBuilder.localization.notTranslatedUnlessBrowserLists',
     defaultMessage:
-      'Not translated into {language} yet. Participants using {language} will see the {fallback} text, unless their browser also lists a language that has it.',
+      'Not translated into {language} yet. Participants using {language} will see the {fallback} wording, unless their browser also lists a language that has it.',
     description:
       'Shown under a text field when the text has no translation in the language being edited, nor in a closely related language. Participants are shown it in another language their web browser lists, when the text has a translation in one, and otherwise in fallback: the protocol’s default language, or failing that another of its languages. language is the language being edited. Both are language names, written in the app’s own language or, in some apps, in their own language.',
   },

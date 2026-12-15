@@ -69,6 +69,15 @@ Network Canvas terms are defined in the documentation glossary
 (`apps/documentation/docs/get-started/glossary.en.mdx`). Use them as defined and
 do not create near-synonyms for them.
 
+#### Terms that are explicitly allowed
+
+The maintainer has allowed these terms, although they are not in the glossary.
+Do not replace them.
+
+| Term             | Meaning                                                                                                              | Allowed on       |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| interview chrome | The parts of the screen that surround a stage during an interview, such as the navigation controls and progress bar. | 15 December 2026 |
+
 #### Call a string a "string", never "a text"
 
 Never call a string "a text", and do not use "text" as the name for one.

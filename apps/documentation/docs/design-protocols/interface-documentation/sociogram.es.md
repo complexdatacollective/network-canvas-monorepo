@@ -1,7 +1,7 @@
 ---
 title: Sociograma
 navOrder: 9
-translatedFrom: b8d1cf8eca3c5c236b0e15b8c4567c8303fc1fdb
+translatedFrom: cb17d042d524b7555791359b7dbe08fa5e2b2afb
 ---
 
 <InterfaceSummary type="Sociogram">
@@ -63,7 +63,7 @@ La creación de vínculos y la alternancia de atributos son los dos comportamien
 
 ### Información emergente de los botones de pausa y reanudación {#pause-and-resume-tooltips}
 
-La información emergente de los botones que pausan y reanudan la simulación de la disposición automática es [texto de entrevista](/es/design-protocols/tutorials/translating-your-protocol#interview-text), compartido con la etapa «Narrativa», así que el editor de etapas no tiene ninguna sección para ella. Se reformula y traduce en la tabla de traducciones, en **Botones**, y un protocolo solo la contiene mientras alguna etapa usa la disposición automática.
+La información emergente de los botones que pausan y reanudan la simulación de la disposición automática forma parte de la [redacción de la entrevista](/es/design-protocols/tutorials/translating-your-protocol#interview-text), compartida con la etapa «Narrativa», así que el editor de etapas no tiene ninguna sección para ella. Se reformula y traduce en la tabla de traducciones, en **Botones**, y un protocolo solo la contiene mientras alguna etapa usa la disposición automática.
 
 </AppOnly>
 

@@ -203,7 +203,7 @@ describe('LocalizedStringField', () => {
     await chooseLanguage(/^español/);
     expect(
       screen.getByText(
-        'Not translated into español yet. Participants using español will see the English text.',
+        'Not translated into español yet. Participants using español will see the English wording.',
       ),
     ).toBeInTheDocument();
 
@@ -222,7 +222,7 @@ describe('LocalizedStringField', () => {
     await chooseLanguage(/^español/);
     expect(
       screen.getByText(
-        'Not translated into español yet. Participants using español will see the English text, unless their browser also lists a language that has it.',
+        'Not translated into español yet. Participants using español will see the English wording, unless their browser also lists a language that has it.',
       ),
     ).toBeInTheDocument();
   });
@@ -275,7 +275,7 @@ describe('LocalizedStringField', () => {
     ).toHaveTextContent('French');
     expect(
       screen.getByText(
-        'Not translated into French yet. Participants using French will see the English text.',
+        'Not translated into French yet. Participants using French will see the English wording.',
       ),
     ).toBeInTheDocument();
   });
@@ -290,7 +290,7 @@ describe('LocalizedStringField', () => {
     await chooseLanguage(new RegExp(`^${mexican}`));
     expect(
       screen.getByText(
-        `Not translated into ${mexican} yet. Participants using ${mexican} will see the español text.`,
+        `Not translated into ${mexican} yet. Participants using ${mexican} will see the español wording.`,
       ),
     ).toBeInTheDocument();
   });

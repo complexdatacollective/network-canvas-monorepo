@@ -62,7 +62,7 @@ const messages = defineMessages({
   },
   interfaceText: {
     id: 'architect.protocolSummary.contents.interfaceText',
-    defaultMessage: 'Interview text',
+    defaultMessage: 'Interview wording',
     description:
       'Entry in the printable protocol summary’s contents that links to the section listing the words the interview itself shows, such as its buttons and messages, rather than text written for a stage or codebook entry.',
   },
