@@ -51,12 +51,10 @@ import { useCelebrate } from '../../../hooks/useCelebrate';
 import { useStageSelector } from '../../../hooks/useStageSelector';
 import { LocalizedText } from '../../../localization/LocalizedText';
 import { getNodeIconName } from '../../../selectors/name-generator';
-import { getCodebookVariablesForSubjectType } from '../../../selectors/protocol';
 import { getPromptAdditionalAttributes } from '../../../selectors/session';
 import type { AttributePatch } from '../../../store/entityAttributePatch';
 import { updateNode as updateNodeAction } from '../../../store/modules/session';
 import { useAppDispatch } from '../../../store/store';
-import { useProtectedFormValues } from '../../Anonymisation/useProtectedFormValues';
 
 type NodeFormProps = {
   selectedNode: NcNode | null;
@@ -92,7 +90,6 @@ const NodeForm = (props: NodeFormProps) => {
 
   const newNodeAttributes = useStageSelector(getPromptAdditionalAttributes);
   const icon = useStageSelector(getNodeIconName);
-  const variables = useStageSelector(getCodebookVariablesForSubjectType);
 
   const [show, setShow] = useState(false);
   // Leaving would be read as not saving while the save still lands, and a
@@ -152,34 +149,22 @@ const NodeForm = (props: NodeFormProps) => {
     onClose();
   }, [onClose, selectedNode, track]);
 
-  // An edited person's encrypted answers are decrypted before the form opens,
-  // and the form does not open at all until the passphrase has been entered.
-  const editing = useProtectedFormValues(selectedNode, form.fields, variables);
-  const editingLocked = selectedNode !== null && editing.status === 'locked';
-  // Closed during render, so a locked person's form is never shown open; the
-  // host is told once that commits.
-  if (editingLocked && show) {
-    setShow(false);
-  }
-  useEffect(() => {
-    if (!editingLocked) return;
-    onClose();
-  }, [editingLocked, onClose]);
-
-  const edited =
-    selectedNode && editing.status === 'ready' ? editing : undefined;
-
-  const { fieldComponents, toAttributePatch, passphraseNeeded } =
-    useProtocolForm({
-      fields: form.fields,
-      autoFocus: true,
-      initialValues: edited?.values,
-      currentEntityId: selectedNode?.[entityPrimaryKeyProperty],
-      unavailableVariables: edited?.unavailable,
-      // A new person is created with the prompt's attributes, which the
-      // form's text can show while they are added.
-      newEntityAttributes: newNodeAttributes,
-    });
+  // An edited person's encrypted answers are decrypted for the form. Until
+  // the passphrase has been entered, or while they are still being decrypted,
+  // they are shown locked and the person's other answers can be changed.
+  const {
+    fieldComponents,
+    toAttributePatch,
+    passphraseNeeded,
+    lockedForPassphrase,
+  } = useProtocolForm({
+    fields: form.fields,
+    autoFocus: true,
+    currentEntityId: selectedNode?.[entityPrimaryKeyProperty],
+    // A new person is created with the prompt's attributes, which the
+    // form's text can show while they are added.
+    newEntityAttributes: newNodeAttributes,
+  });
 
   const handleSubmit: FormSubmitHandler = useCallback(
     async (values) => {
@@ -263,7 +248,7 @@ const NodeForm = (props: NodeFormProps) => {
         </button>
       </StageChrome>
       <Dialog
-        open={show && editing.status === 'ready'}
+        open={show}
         title={<LocalizedText value={form.title} render={<span />} />}
         closeDialog={handleClose}
         dismissible={!submitting}
@@ -286,7 +271,8 @@ const NodeForm = (props: NodeFormProps) => {
           className="phone-landscape:min-w-sm desktop:min-w-md w-full"
         >
           <SubmittingObserver onChange={setSubmitting} />
-          <PassphraseEntry needed={passphraseNeeded} />
+          {/* The navigation's prompter cannot be reached past the dialog. */}
+          <PassphraseEntry needed={passphraseNeeded || lockedForPassphrase} />
           {fieldComponents}
         </Form>
       </Dialog>

@@ -102,4 +102,17 @@ describe('formValuesToAttributePatch', () => {
       patch: { set: { replaced: 'Alicia', cleared: '' }, unset: ['gone'] },
     });
   });
+
+  it('never sets or unsets a locked field, whatever value the form holds for it', () => {
+    const result = formValuesToAttributePatch(
+      { name: undefined, nickname: 'Al', age: 34 },
+      ['name', 'nickname', 'age'],
+      { locked: ['name', 'nickname'] },
+    );
+
+    expect(result).toEqual({
+      success: true,
+      patch: { set: { age: 34 }, unset: [] },
+    });
+  });
 });

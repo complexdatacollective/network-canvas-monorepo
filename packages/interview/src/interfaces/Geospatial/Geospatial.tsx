@@ -337,10 +337,11 @@ export default function GeospatialInterface({
     locationFields,
     variables,
   );
-  const initialSelection =
-    promptVariable && savedLocation.status === 'ready'
-      ? savedLocation.values[promptVariable]
-      : undefined;
+  // A location still locked, or still being decrypted, is left out of the
+  // values, so none is shown until it can be.
+  const initialSelection = promptVariable
+    ? savedLocation.values[promptVariable]
+    : undefined;
   const initialSelectionValue =
     typeof initialSelection === 'string' ? initialSelection : undefined;
 

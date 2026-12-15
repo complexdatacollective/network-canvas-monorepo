@@ -201,23 +201,93 @@ async function storedName(store: ReturnType<typeof createEncryptionStore>) {
 }
 
 describe('AlterForm with an encrypted question', () => {
-  it('asks for the passphrase instead of taking answers it could not save', async () => {
-    const { store, onStepChange, next } = await renderAlterForm();
-    const before = store.getState().session.network;
+  it('shows a protected answer locked, and saves the other answers without touching it', async () => {
+    const person = await makeEncryptedPerson('n1', 'Alice', 'pw');
+    const { store, onStepChange, next } = await renderAlterForm({ person });
+    const user = userEvent.setup();
 
-    expect(
-      await screen.findByText(
-        /Some answers here are protected by your passphrase/,
-      ),
-    ).toBeInTheDocument();
+    const name = await screen.findByLabelText('Name');
+    expect(name).toBeDisabled();
+    expect(name).toHaveAttribute('type', 'password');
+    // A stand-in for the stored answer, never the answer or its ciphertext.
+    expect(name).not.toHaveValue('');
+    expect(name).not.toHaveValue('Alice');
     expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
-    expect(screen.queryByRole('spinbutton', { name: 'Age' })).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
     expect(store.getState().ui.showPassphrasePrompter).toBe(true);
 
+    const age = screen.getByRole('spinbutton', { name: 'Age' });
+    expect(age).toBeEnabled();
+    await user.clear(age);
+    await user.type(age, '41');
     await next();
 
-    expect(onStepChange).not.toHaveBeenCalled();
-    expect(store.getState().session.network).toBe(before);
+    await waitFor(() => expect(onStepChange).toHaveBeenCalled());
+    const [saved] = store.getState().session.network.nodes;
+    expect(saved?.[entityAttributesProperty]).toEqual({
+      ...person[entityAttributesProperty],
+      [AGE_VARIABLE]: 41,
+    });
+    expect(saved?.[entitySecureAttributesMeta]).toEqual(
+      person[entitySecureAttributesMeta],
+    );
+  });
+
+  it('shows an unanswered protected question as an empty locked field', async () => {
+    const person = await makeEncryptedPerson('n1', 'Alice', 'pw');
+    const { onStepChange, next } = await renderAlterForm({
+      person: {
+        ...person,
+        [entityAttributesProperty]: { [AGE_VARIABLE]: 40 },
+        [entitySecureAttributesMeta]: {},
+      },
+    });
+
+    const name = await screen.findByLabelText('Name');
+    expect(name).toBeDisabled();
+    expect(name).toHaveAttribute('type', 'password');
+    expect(name).toHaveValue('');
+
+    await next();
+    await waitFor(() => expect(onStepChange).toHaveBeenCalled());
+  });
+
+  it('moves on from a slide whose required question is locked', async () => {
+    const { onStepChange, next } = await renderAlterForm({
+      variables: {
+        ...encryptedVariables,
+        [NAME_VARIABLE]: {
+          name: 'name',
+          type: 'text',
+          component: 'Text',
+          encrypted: true,
+          validation: { required: true },
+        },
+      },
+    });
+
+    expect(await screen.findByLabelText('Name')).toBeDisabled();
+    await next();
+
+    await waitFor(() => expect(onStepChange).toHaveBeenCalled());
+    expect(screen.queryByText(/You must answer this question/)).toBeNull();
+  });
+
+  it('keeps the answers already entered when the passphrase is entered on the slide', async () => {
+    const { store } = await renderAlterForm();
+    const user = userEvent.setup();
+
+    expect(await screen.findByLabelText('Name')).toBeDisabled();
+    const age = screen.getByRole('spinbutton', { name: 'Age' });
+    await user.clear(age);
+    await user.type(age, '41');
+
+    await act(() => unlockWith(store, 'pw'));
+
+    expect(await screen.findByRole('textbox', { name: 'Name' })).toHaveValue(
+      'Alice',
+    );
+    expect(screen.getByRole('spinbutton', { name: 'Age' })).toHaveValue(41);
   });
 
   it('shows decrypted answers and saves encrypted and plain answers together once the passphrase is in force', async () => {
@@ -438,6 +508,23 @@ describe('AlterForm comparing an answer with a protected one', () => {
       await keep();
     },
   );
+
+  it('moves on with the answer left empty, which has nothing to compare', async () => {
+    const { onStepChange, next } = await renderAlterForm({
+      stages,
+      variables,
+    });
+
+    expect(
+      await screen.findByRole('textbox', { name: 'Nickname' }),
+    ).toHaveValue('');
+    await next();
+
+    await waitFor(() => expect(onStepChange).toHaveBeenCalled());
+    expect(
+      screen.queryByText(/Enter your passphrase, then try again/),
+    ).toBeNull();
+  });
 
   it('asks for the passphrase before checking the answer, then checks it against the protected one', async () => {
     const { store, onStepChange, next } = await renderAlterForm({

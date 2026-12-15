@@ -3703,6 +3703,14 @@ jobs:
       contents: write
       pull-requests: write
       id-token: write
+    env:
+      # `version-packages` reinstalls with lifecycle scripts, so the root
+      # `prepare: husky` installs the local git hooks on the runner, and the
+      # action's Git CLI push then ran the pre-push knip check against this
+      # job's built dist/ folders. One finding there blocked every release
+      # from 2026-11-17 to 2026-12-15. The hooks are for local work; CI runs
+      # its own gates.
+      HUSKY: '0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:

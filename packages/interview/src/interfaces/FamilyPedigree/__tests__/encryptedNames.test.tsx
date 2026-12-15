@@ -19,16 +19,13 @@ import {
   createEncryptionStore,
   encryptedVariables,
   NAME_VARIABLE,
-  NICKNAME_VARIABLE,
   unlockWith,
 } from '../../Anonymisation/__tests__/encryptionFixtures';
 import {
   type DecryptOutcome,
   type EncryptedValue,
-  getDecryptionScope,
 } from '../../Anonymisation/decryptionScope';
 import {
-  decryptDetails,
   readDecryptedNames,
   storedEncryptedNames,
   useDecryptedNames,
@@ -57,14 +54,6 @@ const asSchema8 = (node: NcNode): NcNode => ({
 
 async function lockedStore(nodes: NcNode[]) {
   return createEncryptionStore(nodes, undefined, encryptedVariables);
-}
-
-async function unlockedScope(nodes: NcNode[]) {
-  const store = await lockedStore(nodes);
-  await unlockWith(store, PASSPHRASE);
-  const scope = getDecryptionScope(store.getState);
-  if (!scope) throw new Error('expected the key to be in force');
-  return scope;
 }
 
 describe('storedEncryptedNames', () => {
@@ -144,90 +133,6 @@ describe('readDecryptedNames', () => {
     expect(readDecryptedNames(names, outcomeOf)).toEqual(
       new Map([['bea', 'Bea']]),
     );
-  });
-});
-
-describe('decryptDetails', () => {
-  test('decrypts each encrypted value with the key in force, and leaves a value held as text alone', async () => {
-    const bea = await encryptedPerson('bea', 'Bea', PASSPHRASE, {
-      nickname: 'Bee',
-    });
-    const scope = await unlockedScope([bea]);
-
-    expect(
-      await decryptDetails(
-        bea,
-        [NAME_VARIABLE, NICKNAME_VARIABLE],
-        encryptedVariables,
-        scope,
-      ),
-    ).toEqual({
-      status: 'ready',
-      values: new Map([[NAME_VARIABLE, 'Bea']]),
-      unavailable: [],
-      unreadable: [],
-    });
-  });
-
-  test('is locked while a value is encrypted and no key is in force', async () => {
-    const bea = await encryptedPerson('bea', 'Bea', PASSPHRASE);
-
-    expect(
-      await decryptDetails(bea, [NAME_VARIABLE], encryptedVariables, undefined),
-    ).toEqual({ status: 'locked' });
-  });
-
-  test('is ready with nothing encrypted, without a key', async () => {
-    expect(
-      await decryptDetails(
-        person('tom', { name: 'Tom' }),
-        [NAME_VARIABLE],
-        encryptedVariables,
-        undefined,
-      ),
-    ).toEqual({
-      status: 'ready',
-      values: new Map(),
-      unavailable: [],
-      unreadable: [],
-    });
-  });
-
-  test('a value encrypted for someone else is unavailable, because the key cannot decrypt it here', async () => {
-    const bea = await encryptedPerson('bea', 'Bea', PASSPHRASE);
-    const moved = copiedTo(bea, 'cal');
-    const scope = await unlockedScope([bea, moved]);
-
-    expect(
-      await decryptDetails(moved, [NAME_VARIABLE], encryptedVariables, scope),
-    ).toEqual({
-      status: 'ready',
-      values: new Map(),
-      unavailable: [NAME_VARIABLE],
-      unreadable: ['decryption-failed'],
-    });
-  });
-
-  test('a value that can never be read is unavailable without waiting for a key', async () => {
-    const legacy = asSchema8(
-      await encryptedPerson('bea', 'Bea', PASSPHRASE, {
-        nickname: [7, 8, 9],
-      }),
-    );
-
-    expect(
-      await decryptDetails(
-        legacy,
-        [NAME_VARIABLE, NICKNAME_VARIABLE],
-        encryptedVariables,
-        undefined,
-      ),
-    ).toEqual({
-      status: 'ready',
-      values: new Map(),
-      unavailable: [NAME_VARIABLE, NICKNAME_VARIABLE],
-      unreadable: ['legacy-format', 'missing-metadata'],
-    });
   });
 });
 

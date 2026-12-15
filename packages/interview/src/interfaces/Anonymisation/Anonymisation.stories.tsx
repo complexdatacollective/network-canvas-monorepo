@@ -328,7 +328,7 @@ export const ResumedWithProtectedAnswers: Story = {
   parameters: {
     docs: {
       description: {
-        story: `A passphrase ("${PASSPHRASE}") was chosen earlier in this interview, and is no longer in memory. The stage asks for it again, once and without length rules. A different passphrase is turned away with the reason under the field; the original one is accepted.`,
+        story: `A passphrase ("${PASSPHRASE}") was chosen earlier in this interview, and is no longer in memory. The stage asks for it again, once and without length rules, and says that some answers are protected by it. A different passphrase is turned away with the reason under the field; the original one is accepted.`,
       },
     },
   },
@@ -336,11 +336,16 @@ export const ResumedWithProtectedAnswers: Story = {
     const canvas = within(canvasElement);
     const passphrase = await findPassphraseField(canvas);
     await expect(passphrase).toHaveAttribute('autocomplete', 'off');
+    // The stage says why the passphrase is needed, not how to keep a new one
+    // safe. Looked for in the stage's form, because the navigation also gives
+    // the same sentence to screen readers.
+    const form = within(passphrase.closest('form') ?? canvasElement);
     await expect(
-      canvas.getByText(
-        /^Some answers on this screen are protected by a passphrase\./,
+      form.getByText(
+        'Some answers here are protected by your passphrase. Enter your passphrase to see and change them.',
       ),
-    ).toBeInTheDocument();
+    ).toBeVisible();
+    await expect(form.queryByText(/Keep it safe/)).not.toBeInTheDocument();
     await expect(
       canvas.queryByLabelText(CONFIRM_LABEL, { selector: 'input' }),
     ).not.toBeInTheDocument();

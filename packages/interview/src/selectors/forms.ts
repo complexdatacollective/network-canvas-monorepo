@@ -24,7 +24,7 @@ import { getNetwork, getStageSubject } from './session';
  * This is used when the subject is known from component props rather than
  * from the current stage in Redux state.
  */
-const getCodebookVariablesForProvidedSubject = createSelector(
+export const getCodebookVariablesForProvidedSubject = createSelector(
   [getCodebook, (_state, subject: ResolvedSubject | null) => subject],
   (codebook, subject) => {
     if (!subject) {

@@ -169,7 +169,7 @@ function NodePanel(props: NodePanelProps) {
           </Paragraph>
         </div>
       ) : needsPassphrase ? (
-        <PassphraseNotice status="locked" className="flex-1" />
+        <PassphraseNotice className="flex-1" />
       ) : (
         <NodeList
           items={nodes}

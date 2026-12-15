@@ -97,6 +97,8 @@ type Setup = {
   /** Adds a relative of the person, rather than editing them. */
   adding?: Relation;
   nameValidation?: Record<string, unknown>;
+  /** The study encrypts the name attribute. */
+  encryptedName?: boolean;
   /** Overrides the codebook's definition of the nickname variable. */
   nicknameVariable?: Record<string, unknown>;
   formFields?: FormField[];
@@ -123,6 +125,7 @@ function renderPersonForm(
     edges = [],
     adding,
     nameValidation,
+    encryptedName = false,
     nicknameVariable = {},
     formFields = [],
     decryptedNames = new Map(),
@@ -159,6 +162,7 @@ function renderPersonForm(
                   type: 'text',
                   component: 'Text',
                   ...(nameValidation ? { validation: nameValidation } : {}),
+                  ...(encryptedName ? { encrypted: true } : {}),
                 },
                 [NICKNAME]: {
                   name: 'nickname',
@@ -232,7 +236,7 @@ function renderPersonForm(
                 anchor: edited,
                 ids: ['added', 'new-1', 'new-2'],
               }
-            : { kind: 'edit', person: edited, unavailable: [] }
+            : { kind: 'edit', person: edited }
         }
         family={family}
         config={
@@ -515,6 +519,115 @@ describe('the person form', () => {
 
       await waitFor(() => expect(onSubmit).toHaveBeenCalled());
       expect(screen.queryByText('Must be unique.')).toBeNull();
+    });
+  });
+
+  // The form shows each answer that the passphrase protects as every
+  // interview form does (`useProtectedFormValues`), and never saves over it.
+  describe('editing someone whose answers are protected', () => {
+    const PASSPHRASE = 'pedigree locked passphrase';
+    const encrypted = {
+      type: 'text',
+      component: 'Text',
+      encrypted: true,
+    } as const;
+
+    async function protectedSister(answers: Record<string, string>) {
+      const { encryptedAttributes, secureAttributes } =
+        await generateSecureAttributes(
+          answers,
+          Object.fromEntries(
+            Object.keys(answers).map((variable) => [
+              variable,
+              { ...encrypted, name: variable },
+            ]),
+          ),
+          (await encryptionFor(PASSPHRASE)).key,
+          'sis',
+        );
+      return {
+        ...person('sis', { ...encryptedAttributes, sex: ['female'] }),
+        [entitySecureAttributesMeta]: secureAttributes,
+      };
+    }
+
+    const renderSister = async (answers: Record<string, string>) =>
+      renderPersonForm('sis', {
+        nodes: [await protectedSister(answers)],
+        encryptedName: true,
+        formFields: [nicknameField],
+        nicknameVariable: { encrypted: true },
+      });
+
+    const input = (label: RegExp) =>
+      screen.getByLabelText(label, { selector: 'input' });
+
+    it('shows each protected answer as a disabled password field, and saves the other answers without them', async () => {
+      const { onSubmit, user } = await renderSister({
+        [config.nameAttribute]: 'Bea',
+        [NICKNAME]: 'Bee',
+      });
+
+      for (const label of [/^Name/, /Nickname/]) {
+        const field = input(label);
+        expect(field).toBeDisabled();
+        expect(field).toHaveAttribute('type', 'password');
+        expect(field).not.toHaveValue('');
+        expect(field).not.toHaveValue('Bea');
+        expect(field).not.toHaveValue('Bee');
+      }
+
+      const male = screen.getByRole('radio', { name: 'Male' });
+      expect(male).toBeEnabled();
+      await user.click(male);
+      await save(user);
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+      const [result] = onSubmit.mock.calls[0] ?? [];
+      expect(result?.set).toHaveProperty(
+        [config.sexAssignedAtBirthAttribute],
+        ['male'],
+      );
+      for (const variable of [config.nameAttribute, NICKNAME]) {
+        expect(result?.set).not.toHaveProperty([variable]);
+        expect(result?.unset).not.toContain(variable);
+      }
+    });
+
+    it('shows a protected question that was never answered as an empty disabled password field', async () => {
+      await renderSister({ [config.nameAttribute]: 'Bea' });
+
+      const nickname = input(/Nickname/);
+      expect(nickname).toBeDisabled();
+      expect(nickname).toHaveAttribute('type', 'password');
+      expect(nickname).toHaveValue('');
+      expect(input(/^Name/)).not.toHaveValue('');
+    });
+
+    it('offers the passphrase inside the drawer when only the name is protected', async () => {
+      const sister = await protectedSister({ [config.nameAttribute]: 'Bea' });
+      renderPersonForm('sis', { nodes: [sister], encryptedName: true });
+
+      expect(input(/^Name/)).toBeDisabled();
+      // The navigation's prompter cannot be reached past the drawer.
+      expect(
+        screen.getByRole('button', { name: 'Passphrase' }),
+      ).toBeInTheDocument();
+    });
+
+    it('opens the answers decrypted once the passphrase is entered', async () => {
+      const { store } = await renderSister({
+        [config.nameAttribute]: 'Bea',
+        [NICKNAME]: 'Bee',
+      });
+      await act(() => unlockWith(store, PASSPHRASE));
+
+      expect(await screen.findByRole('textbox', { name: /^Name/ })).toHaveValue(
+        'Bea',
+      );
+      expect(
+        await screen.findByRole('textbox', { name: /Nickname/ }),
+      ).toHaveValue('Bee');
     });
   });
 });

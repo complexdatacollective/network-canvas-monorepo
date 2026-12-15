@@ -120,11 +120,16 @@ export function useForm(config: FormConfig) {
   }, [errorFocusRequest, submitInvalidHandler, onInvalidSubmit]);
 
   // Register form once on mount. layout effect used to ensure it runs before fields register.
+  // The handlers registered call the latest `onSubmit` and `onSubmitInvalid`,
+  // so a host that submits through the store (rather than the form's own
+  // submit event) never runs a handler left over from the render the form
+  // mounted in.
   useLayoutEffect(() => {
     if (!registeredRef.current) {
       registerForm({
-        onSubmit: configRef.current.onSubmit,
-        onSubmitInvalid: configRef.current.onSubmitInvalid,
+        onSubmit: (values) => configRef.current.onSubmit(values),
+        onSubmitInvalid: (invalidErrors) =>
+          configRef.current.onSubmitInvalid?.(invalidErrors),
       });
       registeredRef.current = true;
     }

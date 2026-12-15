@@ -8,14 +8,12 @@ import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
 import type { RootState } from '../../store/store';
 import {
-  type DecryptionScope,
   decryptInScope,
   getDecryptionScope,
   type OutcomeOf,
   readCachedOutcome,
   readEncryptedAttribute,
   type StoredEncryptedAttribute,
-  type UnreadableReason,
 } from '../Anonymisation/decryptionScope';
 import { useDecryptedOutcomes } from '../Anonymisation/useDecryptionScope';
 import { useReportUnreadable } from '../Anonymisation/useReportUnreadable';
@@ -116,50 +114,4 @@ export function useDecryptedNames({
   );
 
   return { names, decryptAll };
-}
-
-type ProtectedDetails =
-  | {
-      status: 'ready';
-      /** Each value decrypted, by attribute. */
-      values: Map<string, string>;
-      /** The attributes whose stored value can never be shown. */
-      unavailable: string[];
-      /** Why each of those cannot be read. */
-      unreadable: UnreadableReason[];
-    }
-  | { status: 'locked' };
-
-/**
- * The person's values for these attributes, each decrypted where it is
- * stored encrypted, for the form that edits them. Locked while one is stored
- * encrypted and no key is in force.
- */
-export async function decryptDetails(
-  node: NcNode,
-  attributes: readonly string[],
-  variables: Record<string, Variable>,
-  scope: DecryptionScope | undefined,
-): Promise<ProtectedDetails> {
-  const values = new Map<string, string>();
-  const unavailable: string[] = [];
-  const unreadable: UnreadableReason[] = [];
-  for (const attribute of attributes) {
-    const stored = readEncryptedAttribute(node, attribute, variables);
-    if (!stored) continue;
-    if (stored.status === 'unreadable') {
-      unavailable.push(attribute);
-      unreadable.push(stored.reason);
-      continue;
-    }
-    if (!scope) return { status: 'locked' };
-    const outcome = await decryptInScope(scope, stored.value);
-    if (outcome.readable) {
-      values.set(attribute, outcome.plaintext);
-    } else {
-      unavailable.push(attribute);
-      unreadable.push('decryption-failed');
-    }
-  }
-  return { status: 'ready', values, unavailable, unreadable };
 }
