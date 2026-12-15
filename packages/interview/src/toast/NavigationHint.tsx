@@ -38,9 +38,9 @@ function offsetPast(
  * The navigation's hint, such as why the participant cannot move on yet,
  * pointing at the button that it is about. It looks like the interview's
  * toasts, but cannot be swiped away, and it opens and closes with the same
- * animation as a popover or a tooltip, not the toasts' own. It does not take
- * focus: it is drawn inside a live region, which announces it when it
- * appears.
+ * animation as a popover or a tooltip, not the toasts' own. Its message names
+ * it. It does not take focus: it is drawn inside a live region, which
+ * announces it when it appears.
  */
 export function NavigationHint({
   anchors,
@@ -101,10 +101,21 @@ export function NavigationHint({
                     key={hint.id}
                     initialFocus={false}
                     finalFocus={false}
-                    onPointerEnter={store.pause}
-                    onPointerLeave={store.resume}
-                    onFocus={store.pause}
-                    onBlur={store.resume}
+                    // Marks the hint as one of the interview's notices.
+                    data-interview-notice=""
+                    // The timeout waits while the pointer or focus is on the
+                    // hint, and starts again only when both have left it.
+                    // Focus that moves between the hint's own buttons stays
+                    // on it.
+                    onPointerEnter={() => store.pause('pointer')}
+                    onPointerLeave={() => store.resume('pointer')}
+                    onFocus={() => store.pause('focus')}
+                    onBlur={(event) => {
+                      if (event.currentTarget.contains(event.relatedTarget)) {
+                        return;
+                      }
+                      store.resume('focus');
+                    }}
                     className="w-max max-w-[min(--spacing(96),var(--available-width))] origin-(--transform-origin)"
                     render={<motion.div {...popupPresence} />}
                   >
@@ -113,7 +124,7 @@ export function NavigationHint({
                       icon={hint.icon}
                       onClick={hint.onClick}
                       testId={hint.testId}
-                      Description={Popover.Description}
+                      Message={Popover.Title}
                       description={hint.description}
                       Close={Popover.Close}
                       arrow={

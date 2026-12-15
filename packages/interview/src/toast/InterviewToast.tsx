@@ -91,6 +91,8 @@ function InterviewToastItem({
     <Toast.Root
       toast={toast}
       swipeDirection={['up', 'left', 'right']}
+      // Marks the toast as one of the interview's notices.
+      data-interview-notice=""
       style={toastMotionStyle}
       className={cx(
         'pointer-events-auto absolute inset-x-0 top-0 mx-auto w-fit max-w-2xl select-none',
@@ -129,7 +131,8 @@ function InterviewToastItem({
           icon={toast.data?.icon}
           onClick={toast.data?.onClick}
           testId={toast.data?.testId}
-          Description={Toast.Description}
+          Message={Toast.Title}
+          description={toast.description}
           Close={Toast.Close}
         />
       </motion.div>
@@ -153,7 +156,17 @@ export function InterviewToastViewport() {
       <Toast.Viewport
         // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
         aria-label="Interview notifications"
-        className="pointer-events-none fixed inset-x-[max(var(--interview-top-start,0px),--spacing(4))] top-[calc(--spacing(4)+env(safe-area-inset-top))] z-50 perspective-[60rem] perspective-origin-top"
+        className={cx(
+          'pointer-events-none fixed z-50 perspective-[60rem] perspective-origin-top',
+          // In portrait there is too little room beside the session controls
+          // at the top start, so the stack has the width of the screen and
+          // sits below the row of controls, whose own padding is the gap.
+          // Without that row it sits at the top of the screen.
+          'inset-x-[calc(--spacing(4)+max(env(safe-area-inset-left),env(safe-area-inset-right)))] top-[max(var(--interview-top-row,0px),calc(--spacing(4)+env(safe-area-inset-top)))]',
+          // In landscape it sits at the top, clear of the session controls on
+          // both sides, so it stays centred, as the stage's heading does.
+          'landscape:inset-x-[max(var(--interview-top-start,0px),--spacing(4))] landscape:top-[calc(--spacing(4)+env(safe-area-inset-top))]',
+        )}
       >
         {toasts.map((toast) => (
           <InterviewToastItem key={toast.id} toast={toast} />

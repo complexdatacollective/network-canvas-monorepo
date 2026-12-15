@@ -11,7 +11,7 @@
         - button "Next Step"
     - status: You can continue to the next step.
   - region "Interview notifications":
-    - dialog:
+    - dialog "Some answers here are protected by your passphrase. Enter your passphrase to see and change them.":
       - paragraph: Some answers here are protected by your passphrase. Enter your passphrase to see and change them.
       - button "Some answers here are protected by your passphrase. Enter your passphrase to see and change them."
       - button "Close"

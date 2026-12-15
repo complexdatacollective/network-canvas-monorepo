@@ -226,7 +226,7 @@ const PASSPHRASE_ACCEPTED = 'Passphrase accepted! Click "Next" to continue.';
 
 /** The toast that says the passphrase was accepted. */
 const acceptedToast = () =>
-  screen.findByRole('dialog', { description: PASSPHRASE_ACCEPTED });
+  screen.findByRole('dialog', { name: PASSPHRASE_ACCEPTED });
 const anySuccessMessage = () =>
   screen.queryByText((content) => content === PASSPHRASE_ACCEPTED);
 

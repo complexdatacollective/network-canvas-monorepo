@@ -111,7 +111,7 @@ async function submitAndWaitForAcceptance(canvas: ReturnType<typeof within>) {
   ).toBeInTheDocument();
   const toast = await screen.findByRole(
     'dialog',
-    { description: PASSPHRASE_ACCEPTED },
+    { name: PASSPHRASE_ACCEPTED },
     { timeout: 10_000 },
   );
   await expect(toast).not.toContainElement(

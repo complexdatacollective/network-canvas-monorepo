@@ -25,6 +25,9 @@ export type NavigationHintOptions = InterviewNoticeContent & {
 
 export type NavigationHint = NavigationHintOptions & { id: string };
 
+/** What can be on the hint and stop its timeout: the pointer, or focus. */
+export type NavigationHintPause = 'pointer' | 'focus';
+
 export type NavigationHintStore = {
   /** Shows a hint in place of the one on screen. Returns its id. */
   show: (options: NavigationHintOptions) => string;
@@ -32,9 +35,12 @@ export type NavigationHintStore = {
   close: (id: string) => void;
   /** Closes the hint with this id as the participant closing it. */
   dismiss: (id: string) => void;
-  /** Stops and restarts the hint's timeout. */
-  pause: () => void;
-  resume: () => void;
+  /**
+   * Stops the hint's timeout while the pointer or focus is on it. The
+   * timeout starts again only when neither is.
+   */
+  pause: (by: NavigationHintPause) => void;
+  resume: (by: NavigationHintPause) => void;
   subscribe: (listener: () => void) => () => void;
   getCurrent: () => NavigationHint | null;
 };
@@ -54,7 +60,8 @@ export function createNavigationHintStore(): NavigationHintStore {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let remaining = 0;
   let startedAt = 0;
-  let paused = false;
+  // The pointer, focus or both while they are on the hint.
+  const pausedBy = new Set<NavigationHintPause>();
 
   const notify = () => {
     for (const listener of listeners) listener();
@@ -71,7 +78,7 @@ export function createNavigationHintStore(): NavigationHintStore {
     stopTimer();
     current = null;
     // The pointer or focus that paused it went with it.
-    paused = false;
+    pausedBy.clear();
     notify();
     if (byParticipant) hint.onClose?.();
     hint.onRemove?.();
@@ -79,7 +86,7 @@ export function createNavigationHintStore(): NavigationHintStore {
 
   const startTimer = () => {
     const hint = current;
-    if (!hint || paused || remaining <= 0) return;
+    if (!hint || pausedBy.size > 0 || remaining <= 0) return;
     startedAt = Date.now();
     timer = setTimeout(() => remove(hint.id, true), remaining);
   };
@@ -89,8 +96,10 @@ export function createNavigationHintStore(): NavigationHintStore {
       const id = options.id ?? `navigation-hint-${++hintCount}`;
       const previous = current;
       stopTimer();
-      // A new hint is drawn afresh, so nothing is on it yet.
-      paused = false;
+      // A new hint is drawn afresh, so nothing is on it yet. A hint updated
+      // in place keeps its popup, and the pointer or focus that is on it
+      // stays there.
+      if (previous?.id !== id) pausedBy.clear();
       current = { ...options, id };
       remaining = options.timeout ?? DEFAULT_TIMEOUT;
       startTimer();
@@ -100,18 +109,18 @@ export function createNavigationHintStore(): NavigationHintStore {
     },
     close: (id) => remove(id, false),
     dismiss: (id) => remove(id, true),
-    pause() {
-      if (paused) return;
-      paused = true;
+    pause(by) {
+      const wasPaused = pausedBy.size > 0;
+      pausedBy.add(by);
+      if (wasPaused) return;
       if (timer !== undefined) {
         stopTimer();
         // At least a moment, so that 0 does not come to mean "until closed".
         remaining = Math.max(remaining - (Date.now() - startedAt), 1);
       }
     },
-    resume() {
-      if (!paused) return;
-      paused = false;
+    resume(by) {
+      if (!pausedBy.delete(by) || pausedBy.size > 0) return;
       startTimer();
     },
     subscribe(listener) {

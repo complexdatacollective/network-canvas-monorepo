@@ -581,6 +581,76 @@ const expectControlsFitAtEveryTextSize = async (canvasElement: HTMLElement) => {
 const PASSPHRASE_NEEDED =
   'Some answers here are protected by your passphrase. Enter your passphrase to see and change them.';
 
+// The toast that asks for the passphrase is on screen and clear of the
+// session controls, and nothing cuts off its words. In landscape it sits at
+// the top, centred between the session controls. In portrait there is too
+// little room beside them, so it sits below them and has the width of the
+// screen, as they have.
+const expectToastPlacement = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const toast = canvas
+    .getByTestId('passphrase-banner')
+    .closest<HTMLElement>('[role="dialog"]');
+  const main = canvasElement.querySelector('main[data-theme-interview]');
+  if (!toast || !main) throw new Error('The toast is not rendered.');
+  const region = toast.closest<HTMLElement>('[role="region"]')!;
+  const message = toast.ownerDocument.getElementById(
+    toast.getAttribute('aria-labelledby') ?? '',
+  );
+  if (!message) throw new Error('The toast has no message.');
+  await expect(message).toHaveTextContent(PASSPHRASE_NEEDED);
+
+  const { clientWidth, clientHeight } =
+    canvasElement.ownerDocument.documentElement;
+  const rect = await settledRect(toast);
+  const where = `the toast at ${JSON.stringify(rect)}`;
+  await expectInside(rect, new DOMRect(0, 0, clientWidth, clientHeight), where);
+  await expectInside(rect, main.getBoundingClientRect(), where);
+  // Its words fit in their own box, and that box fits in the toast.
+  await expectInside(message.getBoundingClientRect(), rect, 'its message');
+  await expect(message.scrollWidth).toBeLessThanOrEqual(message.clientWidth);
+  await expect(message.scrollHeight).toBeLessThanOrEqual(message.clientHeight);
+
+  const controls = await Promise.all(
+    ['Exit interview', 'Display options'].map(async (name) =>
+      settledRect(canvas.getByRole('button', { name })),
+    ),
+  );
+  for (const control of controls) {
+    await expect(
+      overlaps(rect, control),
+      `${where} overlaps a control at ${JSON.stringify(control)}`,
+    ).toBe(false);
+  }
+
+  const controlsTop = Math.min(...controls.map((control) => control.top));
+  const controlsBottom = Math.max(...controls.map((control) => control.bottom));
+  if (clientWidth > clientHeight) {
+    // Beside the controls, and centred on the screen.
+    await expect(rect.top, where).toBeLessThanOrEqual(controlsTop + 1);
+    await expect(
+      Math.abs(rect.left + rect.width / 2 - clientWidth / 2),
+      where,
+    ).toBeLessThanOrEqual(1);
+  } else {
+    // Below the controls, with room from one side of the screen to the
+    // other: the stack is as far from each edge as the controls are from
+    // theirs.
+    await expect(rect.top, where).toBeGreaterThanOrEqual(controlsBottom);
+    const controlsInset = Math.min(
+      ...controls.flatMap((control) => [
+        control.left,
+        clientWidth - control.right,
+      ]),
+    );
+    const stack = region.getBoundingClientRect();
+    await expect(stack.left).toBeLessThanOrEqual(controlsInset + 1);
+    await expect(clientWidth - stack.right).toBeLessThanOrEqual(
+      controlsInset + 1,
+    );
+  }
+};
+
 const enterPassphraseAndAddPerson = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
 
@@ -596,6 +666,8 @@ const enterPassphraseAndAddPerson = async (canvasElement: HTMLElement) => {
   await expect(addPerson).toBeDisabled();
 
   await expectControlsFitAtEveryTextSize(canvasElement);
+  // At the largest text size, the toast still fits.
+  await expectToastPlacement(canvasElement);
 
   // Closed, the toast leaves a key button among the session controls,
   // which says the same for screen readers. Keyboard only: it follows Exit
@@ -671,36 +743,69 @@ const enterPassphraseAndAddPerson = async (canvasElement: HTMLElement) => {
   ).toBeInTheDocument();
 };
 
+// The smallest supported screens, in portrait and in landscape.
+const TABLET_VIEWPORTS = {
+  options: {
+    smallTablet: {
+      name: 'Small tablet',
+      styles: { width: '768px', height: '1024px' },
+      type: 'tablet',
+    },
+    tabletLandscape: {
+      name: 'Tablet, landscape',
+      styles: { width: '1024px', height: '768px' },
+      type: 'tablet',
+    },
+  },
+};
+
+const renderPassphrasePrompt = () => (
+  <div className="flex h-dvh w-full">
+    <StoryInterviewShell
+      rawPayload={getEncryptedNamePayload()}
+      allowUserScaling
+      onExit={() => {
+        console.log('Exited the interview.');
+      }}
+    />
+  </div>
+);
+
 export const PassphrasePrompt: Story = {
   name: 'Passphrase prompt (small tablet)',
   parameters: {
     controls: { exclude: ['stageCount'] },
     // The narrowest supported screen, where the controls have the least room
     // for the toast that asks for the passphrase.
-    viewport: {
-      options: {
-        smallTablet: {
-          name: 'Small tablet',
-          styles: { width: '768px', height: '1024px' },
-          type: 'tablet',
-        },
-      },
-    },
+    viewport: TABLET_VIEWPORTS,
   },
   globals: { viewport: { value: 'smallTablet', isRotated: false } },
-  render: () => (
-    <div className="flex h-dvh w-full">
-      <StoryInterviewShell
-        rawPayload={getEncryptedNamePayload()}
-        allowUserScaling
-        onExit={() => {
-          console.log('Exited the interview.');
-        }}
-      />
-    </div>
-  ),
+  render: renderPassphrasePrompt,
   play: async ({ canvasElement }) => {
     await enterPassphraseAndAddPerson(canvasElement);
+  },
+};
+
+/**
+ * In landscape, the toast that asks for the passphrase sits at the top,
+ * centred between the session controls, at every text size.
+ */
+export const PassphrasePromptLandscape: Story = {
+  name: 'Passphrase prompt (tablet, landscape)',
+  parameters: {
+    controls: { exclude: ['stageCount'] },
+    viewport: TABLET_VIEWPORTS,
+  },
+  globals: { viewport: { value: 'tabletLandscape', isRotated: false } },
+  render: renderPassphrasePrompt,
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByTestId(
+      'passphrase-banner',
+      {},
+      { timeout: 10_000 },
+    );
+    await expectControlsFitAtEveryTextSize(canvasElement);
+    await expectToastPlacement(canvasElement);
   },
 };
 

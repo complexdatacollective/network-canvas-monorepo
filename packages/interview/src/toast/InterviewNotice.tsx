@@ -120,16 +120,18 @@ type InterviewNoticeProps = Omit<
 > &
   Omit<InterviewNoticeContent, 'description'> & {
     /**
-     * The part that carries the notice's words, such as `Toast.Description`
-     * or `Popover.Description`, so that the notice is described by them.
+     * The part that carries the notice's words, such as `Toast.Title` or
+     * `Popover.Title`, so that the notice is named by them. It is drawn as a
+     * paragraph.
      */
-    Description: ComponentType<{
+    Message: ComponentType<{
       id: string;
       className: string;
+      render: ReactElement;
       children?: ReactNode;
     }>;
-    /** The words, when `Description` does not supply them itself. */
-    description?: ReactNode;
+    /** The words. */
+    description: ReactNode;
     /** The part that closes the notice, such as `Toast.Close`. */
     Close: ComponentType<{
       'render': ReactElement;
@@ -150,9 +152,9 @@ type InterviewNoticeProps = Omit<
  * wherever it is drawn, tinted with the variant's colour. Its border has the
  * width of the interview toolbar's border and the variant's colour.
  *
- * It is the root element of a toast or a popover, passed as its `render`
- * prop, so the toast or popover supplies the parts that describe and close
- * it.
+ * It is drawn inside a toast or a popover, which supplies the parts that
+ * name and close it. The notice is named by its words, which are not also its
+ * description, so a screen reader says them once.
  *
  * A swipe cannot start on a button, so the words and the chip are not inside
  * one. A press on them that does not travel is a click on the notice; the
@@ -164,14 +166,14 @@ export function InterviewNotice({
   icon,
   onClick,
   testId,
-  Description,
+  Message,
   description,
   Close,
   arrow,
   className,
   ...rootProps
 }: InterviewNoticeProps) {
-  const descriptionId = useId();
+  const messageId = useId();
   const pressStart = useRef<{ x: number; y: number } | null>(null);
   const Icon = icon ?? variantIcons[variant];
 
@@ -217,18 +219,19 @@ export function InterviewNotice({
       <span aria-hidden className={noticeChipVariants({ variant })}>
         <Icon />
       </span>
-      <Description
-        id={descriptionId}
+      <Message
+        id={messageId}
+        render={<p />}
         className="ms-2 min-w-0 flex-1 text-sm text-pretty"
       >
         {description}
-      </Description>
+      </Message>
       {onClick && (
         <IconButton
           variant="text"
           size="sm"
           icon={<ChevronRight className="rtl:rotate-180" />}
-          aria-labelledby={descriptionId}
+          aria-labelledby={messageId}
           onClick={onClick}
           data-testid={testId}
         />

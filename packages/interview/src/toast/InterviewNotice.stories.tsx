@@ -197,7 +197,7 @@ function NoticeShell({ children }: { children: ReactNode }) {
 
 // Outside a toast or a popover, the notice's words are a paragraph and its
 // close button is drawn as it is.
-function StaticDescription({
+function StaticMessage({
   id,
   className,
   children,
@@ -231,7 +231,7 @@ function VariantRow({
           variant={variant}
           icon={iconFor(icon)}
           onClick={clickable ? () => undefined : undefined}
-          Description={StaticDescription}
+          Message={StaticMessage}
           description={VARIANT_DESCRIPTIONS[variant]}
           Close={StaticClose}
         />
@@ -313,8 +313,16 @@ export default meta;
 type Story = StoryObj<NoticeArgs>;
 
 // Toasts and hints are drawn in portals, outside the story's own element.
+// Each is named by its words.
 const findNotice = (text: string) =>
-  screen.findByRole('dialog', { description: text });
+  screen.findByRole('dialog', { name: text });
+
+// The notice's words name it, and are not also its description, so a screen
+// reader says them once.
+const expectNamedOnceByWords = async (notice: HTMLElement, text: string) => {
+  await expect(notice).toHaveAccessibleName(text);
+  await expect(notice).toHaveAccessibleDescription('');
+};
 
 /**
  * A toast drops in from above on a spring. Closing it performs its close
@@ -324,6 +332,7 @@ export const ToastNotice: Story = {
   name: 'Toast',
   play: async ({ canvasElement, args }) => {
     const notice = await findNotice(args.description);
+    await expectNamedOnceByWords(notice, args.description);
     // It drops in from above and comes to rest in place, fully shown.
     const arrival = notice.firstElementChild!;
     await waitFor(async () => {
@@ -424,7 +433,7 @@ export const Stack: Story = {
     });
     const noticeFor = (variant: InterviewNoticeVariant) =>
       within(region).getByRole('dialog', {
-        description: VARIANT_DESCRIPTIONS[variant],
+        name: VARIANT_DESCRIPTIONS[variant],
       });
     const opacityOf = (notice: HTMLElement) =>
       Number(getComputedStyle(notice).opacity);
@@ -566,6 +575,7 @@ export const NextHint: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const notice = await findNotice(args.description);
+    await expectNamedOnceByWords(notice, args.description);
     const next = canvas.getByRole('button', { name: 'Next' });
     await waitFor(async () => {
       const toolbar = canvas.getByTestId('toolbar').getBoundingClientRect();

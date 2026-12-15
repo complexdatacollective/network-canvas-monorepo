@@ -74,10 +74,10 @@ describe('createNavigationHintStore', () => {
     const store = createNavigationHintStore();
     store.show({ ...content, target: 'forward', timeout: 1000 });
     vi.advanceTimersByTime(600);
-    store.pause();
+    store.pause('pointer');
     vi.advanceTimersByTime(10_000);
     expect(store.getCurrent()).not.toBeNull();
-    store.resume();
+    store.resume('pointer');
     vi.advanceTimersByTime(399);
     expect(store.getCurrent()).not.toBeNull();
     vi.advanceTimersByTime(1);
@@ -89,8 +89,48 @@ describe('createNavigationHintStore', () => {
     store.show({ ...content, target: 'forward', timeout: 1000 });
     // The pointer is on the hint when another replaces it; the new hint is
     // drawn afresh and never receives the pointer's leaving.
-    store.pause();
+    store.pause('pointer');
     store.show({ ...content, target: 'forward', timeout: 1000 });
+    vi.advanceTimersByTime(1000);
+    expect(store.getCurrent()).toBeNull();
+  });
+
+  it('keeps the timeout stopped until both the pointer and focus have left the hint', () => {
+    const store = createNavigationHintStore();
+    store.show({ ...content, target: 'forward', timeout: 1000 });
+    store.pause('pointer');
+    store.pause('focus');
+    // The pointer leaves while focus stays on the hint.
+    store.resume('pointer');
+    vi.advanceTimersByTime(10_000);
+    expect(store.getCurrent()).not.toBeNull();
+    // The pointer comes back, and focus leaves.
+    store.pause('pointer');
+    store.resume('focus');
+    vi.advanceTimersByTime(10_000);
+    expect(store.getCurrent()).not.toBeNull();
+    store.resume('pointer');
+    vi.advanceTimersByTime(999);
+    expect(store.getCurrent()).not.toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(store.getCurrent()).toBeNull();
+  });
+
+  it('keeps a hint updated in place paused while the pointer is on it', () => {
+    const store = createNavigationHintStore();
+    store.show({ ...content, id: 'limit', target: 'forward', timeout: 1000 });
+    store.pause('pointer');
+    // The popup keeps its place, so the pointer gets no new entering.
+    store.show({
+      ...content,
+      id: 'limit',
+      target: 'forward',
+      timeout: 1000,
+      description: 'Updated.',
+    });
+    vi.advanceTimersByTime(10_000);
+    expect(store.getCurrent()?.description).toBe('Updated.');
+    store.resume('pointer');
     vi.advanceTimersByTime(1000);
     expect(store.getCurrent()).toBeNull();
   });
