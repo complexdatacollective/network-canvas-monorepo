@@ -552,7 +552,7 @@
         "details": {
           "0": "Crie familiares e relações ao mesmo tempo, com uma disposição automática que mantém o heredograma legível à medida que ele cresce.",
           "1": "Represente relações biológicas, sociais, adotivas, de doação, de gestação de substituição e de casal, e colete atributos de cada familiar.",
-          "2": "Adicione um passo opcional de nomeação de doenças para registrar quais familiares são afetados por condições específicas, para visualização posterior."
+          "2": "Adicione um passo opcional com perguntas de indicação sobre doenças para registrar quais familiares são afetados por condições específicas, para visualização posterior."
         }
       },
       "narrativePedigree": {
