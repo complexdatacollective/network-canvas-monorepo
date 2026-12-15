@@ -204,7 +204,7 @@ When a protocol has more than one language but no Language Chooser stage, the st
 
 ## The translation table
 
-The translation table presents every translatable string that participants see beside its translation into each of the protocol's languages. It opens over the **Languages** page from **Open translation table**, from a language's **Edit translations** button, or from any of the links described in [Finding missing translations](#finding-missing-translations). When the table contains more translatable strings or languages than the window can show, it scrolls, and the names of the languages and of the strings remain in view.
+The translation table presents every translatable string that participants see beside its translation into each of the protocol's languages. It opens over the **Languages** page from **Open translation table**, from a language's **Edit translations** button, or from any of the links described in [Finding missing translations](#finding-missing-translations). When the table contains more strings or languages than the window can show, it scrolls, and the names of the languages and of the strings remain in view.
 
 ![The translation table, showing the first stages of the Sample Protocol in American English and Spanish. Untranslated Spanish cells show the American English text in lighter type, tagged "Shown in American English".](/assets/img/architect/localization/translation-table.png)
 
@@ -217,10 +217,10 @@ A cell without a translation shows, in lighter type, the text that participants 
 The controls above the table determine what it shows:
 
 - **Translations to show** selects **All translations**, **Missing in any shown language**, or the translatable strings that are missing from one language, such as **Missing Spanish**. A string that is translated while this filter is active remains in view until the filter changes, so that it does not disappear during editing.
-- **Search translations** finds translatable strings by their location, or by their wording in any shown language.
+- **Search translations** finds strings by their location, or by their wording in any shown language.
 - The **Languages** menu, such as **Languages (2 of 2)**, shows and hides columns. At least one language is always shown. Translators working on one language may find it helpful to show only that language and the language from which they translate, which is the view **Edit translations** opens.
 
-A count beneath the table, such as "Showing 8 of 209 strings", reports how many translatable strings are shown.
+A count beneath the table, such as "Showing 8 of 209 strings", reports how many strings are shown.
 
 ### Editing translations
 
@@ -228,7 +228,7 @@ Selecting a cell opens it for editing. Changes remain in the table until **Save*
 
 When a cell is left, Architect checks that its text can be saved and, if it cannot, the cell explains why. For example, the only translation of a translatable string cannot be cleared unless another translation is first written in the same row. Wording supplied by Network Canvas is different (see [Words supplied by Network Canvas](#words-network-canvas-supplies)): when a cell that contains this wording is left empty, it goes back to Network Canvas's wording in that language. **Save** saves nothing while any cell has a problem; it moves to the first such cell instead, bringing it into view even if a search, filter or hidden column had concealed it.
 
-Some translatable strings vary according to the number or the person that they refer to, such as the items of a Family Pedigree [completeness checklist](/en/design-protocols/interface-documentation/family-pedigree#customize-built-in-wording), or the message for a validation rule that takes a number. Such a cell lists each version, with placeholders, such as a person's name, shown as labeled pills. When the cell is opened, each version has its own labeled box. The number of versions follows the grammar of the language: a language that distinguishes one, two and five items has a version for each. Each translatable string sets which placeholders a version must include, and the rule is the same in every language. Placeholders are inserted from a menu. In that menu, a placeholder that the version being edited requires but does not yet contain is marked as required, both on screen and in the name that a screen reader announces, and the button that opens the menu shows that a required placeholder is still missing. Leaving the cell names any placeholder that is missing. A version used for a single number, such as English "one item", may omit the number.
+Some strings vary according to the number or the person that they refer to, such as the items of a Family Pedigree [completeness checklist](/en/design-protocols/interface-documentation/family-pedigree#customize-built-in-wording), or the message for a validation rule that takes a number. Such a cell lists each version, with placeholders, such as a person's name, shown as labeled pills. When the cell is opened, each version has its own labeled box. The number of versions follows the grammar of the language: a language that distinguishes one, two and five items has a version for each. Each string sets which placeholders a version must include, and the rule is the same in every language. Placeholders are inserted from a menu. In that menu, a placeholder that the version being edited requires but does not yet contain is marked as required, both on screen and in the name that a screen reader announces, and the button that opens the menu shows that a required placeholder is still missing. Leaving the cell names any placeholder that is missing. A version used for a single number, such as English "one item", may omit the number.
 
 Researchers' own text can also show values, such as the participant's name. Showing a value is optional in every language, so a translation may leave out a value that the localized string in the default language shows (see [Translating strings that show values](/en/design-protocols/key-concepts/piped-text#translating-strings-that-show-values)).
 

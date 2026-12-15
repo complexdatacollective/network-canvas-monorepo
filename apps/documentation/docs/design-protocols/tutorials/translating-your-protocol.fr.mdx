@@ -2,7 +2,7 @@
 title: Traduire votre protocole
 navOrder: 4
 date: 22nd October 2026
-translatedFrom: 1b64df217aaf5ed738ee1cb77fec274f7181f7ec
+translatedFrom: 382d0bc62ba70aac5fa3f06ce2d437f83a80da9b
 ---
 
 <Definition>
@@ -206,7 +206,7 @@ Lorsqu’un protocole comporte plusieurs langues mais aucune étape « Choix de
 
 ## Le tableau des traductions {#the-translation-table}
 
-Le tableau des traductions présente chaque chaîne traduisible destinée aux personnes participantes à côté de sa traduction dans chacune des langues du protocole. Il s’ouvre par-dessus la page **Langues** depuis **Ouvrir le tableau des traductions**, depuis le bouton **Modifier les traductions** d’une langue ou depuis l’un des liens décrits dans [Repérer les traductions manquantes](#finding-missing-translations). Lorsque le tableau contient plus de chaînes traduisibles ou de langues que la fenêtre ne peut en afficher, il défile, et les noms des langues et des chaînes restent visibles.
+Le tableau des traductions présente chaque chaîne traduisible destinée aux personnes participantes à côté de sa traduction dans chacune des langues du protocole. Il s’ouvre par-dessus la page **Langues** depuis **Ouvrir le tableau des traductions**, depuis le bouton **Modifier les traductions** d’une langue ou depuis l’un des liens décrits dans [Repérer les traductions manquantes](#finding-missing-translations). Lorsque le tableau contient plus de chaînes ou de langues que la fenêtre ne peut en afficher, il défile, et les noms des langues et des chaînes restent visibles.
 
 ![Le tableau des traductions, affichant les premières étapes du protocole d’exemple en anglais américain et en espagnol. Les cellules espagnoles non traduites affichent le texte en anglais américain en caractères plus clairs, avec la mention « Affiché en anglais américain ».](/assets/img/architect/localization/translation-table.png)
 
@@ -219,10 +219,10 @@ Une cellule sans traduction affiche, en caractères plus clairs, le texte que ve
 Les commandes situées au-dessus du tableau déterminent ce qu’il affiche :
 
 - **Traductions à afficher** permet de sélectionner **Toutes les traductions**, **Manquant dans une des langues affichées** ou les chaînes traduisibles manquantes dans une langue, comme **Manquant en espagnol**. Une chaîne traduite pendant que ce filtre est actif reste visible jusqu’à ce que le filtre change, afin qu’elle ne disparaisse pas pendant la modification.
-- **Rechercher dans les traductions** trouve des chaînes traduisibles par leur emplacement ou par leur formulation dans n’importe quelle langue affichée.
+- **Rechercher dans les traductions** trouve des chaînes par leur emplacement ou par leur formulation dans n’importe quelle langue affichée.
 - Le menu **Langues**, par exemple **Langues (2 sur 2)**, affiche et masque des colonnes. Au moins une langue est toujours affichée. Les personnes qui traduisent vers une seule langue peuvent trouver utile de n’afficher que cette langue et la langue à partir de laquelle elles traduisent, ce qui correspond à la vue qu’ouvre **Modifier les traductions**.
 
-Un décompte sous le tableau, comme « Affichage de 8 sur 209 éléments », indique combien de chaînes traduisibles sont affichées.
+Un décompte sous le tableau, comme « Affichage de 8 sur 209 éléments », indique combien de chaînes sont affichées.
 
 ### Modifier les traductions {#editing-translations}
 
@@ -230,7 +230,7 @@ Sélectionner une cellule l’ouvre pour la modifier. Les modifications restent 
 
 Lorsque vous quittez une cellule, Architect vérifie que son texte peut être enregistré et, si ce n’est pas le cas, la cellule en explique la raison. Par exemple, la seule traduction d’une chaîne traduisible ne peut pas être effacée sans qu’une autre traduction ait d’abord été rédigée dans la même ligne. La formulation fournie par Network Canvas fait exception (voir [Formulations fournies par Network Canvas](#words-network-canvas-supplies)) : lorsqu’une cellule qui contient cette formulation est laissée vide, elle revient à la formulation de Network Canvas dans cette langue. **Enregistrer** n’enregistre rien tant qu’une cellule présente un problème ; il amène plutôt à la première de ces cellules et l’affiche, même si une recherche, un filtre ou une colonne masquée l’avait cachée.
 
-Certaines chaînes traduisibles varient selon le nombre ou la personne auxquels elles se rapportent, comme les éléments de la [liste de contrôle de complétude](/fr/design-protocols/interface-documentation/family-pedigree#customize-built-in-wording) d’une étape « Arbre généalogique », ou le message d’une règle de validation qui prend un nombre. Une telle cellule liste chaque version, et les espaces réservés, comme le nom d’une personne, y apparaissent sous forme de pastilles avec un libellé. Lorsque la cellule est ouverte, chaque version dispose de sa propre zone avec un libellé. Le nombre de versions suit la grammaire de la langue : une langue qui distingue un, deux et cinq éléments a une version pour chacun de ces cas. Chaque chaîne traduisible définit les espaces réservés qu’une version doit inclure, et la règle est la même dans toutes les langues. Les espaces réservés s’insèrent à partir d’un menu. Dans ce menu, un espace réservé que la version en cours de modification exige mais ne contient pas encore est signalé comme obligatoire, à l’écran comme dans le nom qu’annonce un lecteur d’écran, et le bouton qui ouvre le menu indique qu’un espace réservé obligatoire manque encore. Lorsque vous quittez la cellule, tout espace réservé manquant est nommé. Une version qui ne sert que pour un seul nombre, comme « one item » en anglais, peut omettre le nombre.
+Certaines chaînes varient selon le nombre ou la personne auxquels elles se rapportent, comme les éléments de la [liste de contrôle de complétude](/fr/design-protocols/interface-documentation/family-pedigree#customize-built-in-wording) d’une étape « Arbre généalogique », ou le message d’une règle de validation qui prend un nombre. Une telle cellule liste chaque version, et les espaces réservés, comme le nom d’une personne, y apparaissent sous forme de pastilles avec un libellé. Lorsque la cellule est ouverte, chaque version dispose de sa propre zone avec un libellé. Le nombre de versions suit la grammaire de la langue : une langue qui distingue un, deux et cinq éléments a une version pour chacun de ces cas. Chaque chaîne définit les espaces réservés qu’une version doit inclure, et la règle est la même dans toutes les langues. Les espaces réservés s’insèrent à partir d’un menu. Dans ce menu, un espace réservé que la version en cours de modification exige mais ne contient pas encore est signalé comme obligatoire, à l’écran comme dans le nom qu’annonce un lecteur d’écran, et le bouton qui ouvre le menu indique qu’un espace réservé obligatoire manque encore. Lorsque vous quittez la cellule, tout espace réservé manquant est nommé. Une version qui ne sert que pour un seul nombre, comme « one item » en anglais, peut omettre le nombre.
 
 Les textes propres à l’équipe de recherche peuvent aussi afficher des valeurs, comme le nom de la personne participante. Afficher une valeur est facultatif dans toutes les langues : une traduction peut donc omettre une valeur qu’affiche la chaîne localisée de la langue par défaut (voir [Traduire des chaînes qui affichent des valeurs](/fr/design-protocols/key-concepts/piped-text#translating-strings-that-show-values)).
 

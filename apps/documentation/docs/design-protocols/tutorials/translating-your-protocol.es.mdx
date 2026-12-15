@@ -2,7 +2,7 @@
 title: Traducir tu protocolo
 navOrder: 4
 date: 22nd October 2026
-translatedFrom: 1b64df217aaf5ed738ee1cb77fec274f7181f7ec
+translatedFrom: 382d0bc62ba70aac5fa3f06ce2d437f83a80da9b
 ---
 
 <Definition>
@@ -205,7 +205,7 @@ Cuando un protocolo tiene más de un idioma, pero ninguna etapa «Selector de id
 
 ## La tabla de traducciones {#the-translation-table}
 
-La tabla de traducciones presenta cada cadena traducible que ven quienes participan junto a su traducción a cada uno de los idiomas del protocolo. Se abre sobre la página **Idiomas** con **Abrir tabla de traducciones**, con el botón **Editar traducciones** de un idioma o con cualquiera de los enlaces descritos en [Encontrar las traducciones que faltan](#finding-missing-translations). Cuando la tabla contiene más cadenas traducibles o idiomas de los que caben en la ventana, se desplaza, y los nombres de los idiomas y de las cadenas permanecen a la vista.
+La tabla de traducciones presenta cada cadena traducible que ven quienes participan junto a su traducción a cada uno de los idiomas del protocolo. Se abre sobre la página **Idiomas** con **Abrir tabla de traducciones**, con el botón **Editar traducciones** de un idioma o con cualquiera de los enlaces descritos en [Encontrar las traducciones que faltan](#finding-missing-translations). Cuando la tabla contiene más cadenas o idiomas de los que caben en la ventana, se desplaza, y los nombres de los idiomas y de las cadenas permanecen a la vista.
 
 ![La tabla de traducciones, con las primeras etapas del protocolo de ejemplo en inglés estadounidense y español. Las celdas en español sin traducir muestran el texto en inglés estadounidense en un tono más claro, con la etiqueta «Se muestra en inglés estadounidense».](/assets/img/architect/localization/translation-table.png)
 
@@ -218,10 +218,10 @@ Una celda sin traducción muestra, en un tono más claro, el texto que verán en
 Los controles situados encima de la tabla determinan lo que muestra:
 
 - **Traducciones que mostrar** permite elegir **Todas las traducciones**, **Falta en algún idioma mostrado** o las cadenas traducibles que faltan en un idioma, como **Falta en español**. Una cadena que se traduce mientras este filtro está activo sigue a la vista hasta que cambia el filtro, para que no desaparezca durante la edición.
-- **Buscar traducciones** encuentra cadenas traducibles por su ubicación o por su redacción en cualquiera de los idiomas mostrados.
+- **Buscar traducciones** encuentra cadenas por su ubicación o por su redacción en cualquiera de los idiomas mostrados.
 - El menú **Idiomas**, por ejemplo **Idiomas (2 de 2)**, muestra y oculta columnas. Siempre se muestra al menos un idioma. A quienes traducen a un solo idioma puede resultarles útil mostrar solo ese idioma y el idioma desde el que traducen, que es la vista que abre **Editar traducciones**.
 
-Un recuento debajo de la tabla, como «Mostrando 8 de 209 elementos», indica cuántas cadenas traducibles se muestran.
+Un recuento debajo de la tabla, como «Mostrando 8 de 209 elementos», indica cuántas cadenas se muestran.
 
 ### Editar traducciones {#editing-translations}
 
@@ -229,7 +229,7 @@ Al seleccionar una celda, esta se abre para editarla. Los cambios permanecen en 
 
 Al salir de una celda, Architect comprueba que su texto se puede guardar y, si no se puede, la celda explica por qué. Por ejemplo, la única traducción de una cadena traducible no se puede borrar a menos que antes se escriba otra traducción en la misma fila. La redacción que aporta Network Canvas es distinta (consulta [Palabras que aporta Network Canvas](#words-network-canvas-supplies)): cuando una celda que contiene esa redacción se deja vacía, vuelve a la redacción de Network Canvas en ese idioma. **Guardar** no guarda nada mientras alguna celda tenga un problema; en su lugar, lleva a la primera de esas celdas y la muestra aunque una búsqueda, un filtro o una columna oculta la hubieran dejado fuera de la vista.
 
-Algunas cadenas traducibles varían según el número o la persona a la que se refieren, como los elementos de la [lista de comprobación de completitud](/es/design-protocols/interface-documentation/family-pedigree#customize-built-in-wording) de una etapa «Genealogía familiar», o el mensaje de una regla de validación que usa un número. Una celda de este tipo enumera cada versión, y los marcadores de posición, como el nombre de una persona, se muestran como etiquetas con nombre. Cuando se abre la celda, cada versión tiene su propio cuadro con nombre. El número de versiones sigue la gramática del idioma: un idioma que distingue entre uno, dos y cinco elementos tiene una versión para cada caso. Cada cadena traducible establece qué marcadores de posición debe incluir una versión, y la regla es la misma en todos los idiomas. Los marcadores de posición se insertan desde un menú. En ese menú, un marcador de posición que la versión que se está editando requiere pero todavía no contiene aparece marcado como obligatorio, tanto en pantalla como en el nombre que anuncia un lector de pantalla, y el botón que abre el menú indica que todavía falta un marcador de posición obligatorio. Al salir de la celda se nombra cualquier marcador de posición que falte. Una versión que se usa para un único número, como «one item» en inglés, puede omitir el número.
+Algunas cadenas varían según el número o la persona a la que se refieren, como los elementos de la [lista de comprobación de completitud](/es/design-protocols/interface-documentation/family-pedigree#customize-built-in-wording) de una etapa «Genealogía familiar», o el mensaje de una regla de validación que usa un número. Una celda de este tipo enumera cada versión, y los marcadores de posición, como el nombre de una persona, se muestran como etiquetas con nombre. Cuando se abre la celda, cada versión tiene su propio cuadro con nombre. El número de versiones sigue la gramática del idioma: un idioma que distingue entre uno, dos y cinco elementos tiene una versión para cada caso. Cada cadena establece qué marcadores de posición debe incluir una versión, y la regla es la misma en todos los idiomas. Los marcadores de posición se insertan desde un menú. En ese menú, un marcador de posición que la versión que se está editando requiere pero todavía no contiene aparece marcado como obligatorio, tanto en pantalla como en el nombre que anuncia un lector de pantalla, y el botón que abre el menú indica que todavía falta un marcador de posición obligatorio. Al salir de la celda se nombra cualquier marcador de posición que falte. Una versión que se usa para un único número, como «one item» en inglés, puede omitir el número.
 
 El texto propio del equipo de investigación también puede mostrar valores, como el nombre de la persona participante. Mostrar un valor es opcional en todos los idiomas, así que una traducción puede omitir un valor que muestra la cadena localizada del idioma predeterminado (consulta [Traducir cadenas que muestran valores](/es/design-protocols/key-concepts/piped-text#translating-strings-that-show-values)).
 
