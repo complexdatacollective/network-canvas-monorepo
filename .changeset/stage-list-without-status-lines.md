@@ -1,13 +1,12 @@
 ---
 '@codaco/fresco-ui': minor
 '@codaco/interview': patch
-'@codaco/protocol-validation': minor
 '@codaco/architect': patch
 '@codaco/interviewer': patch
 fresco: patch
 ---
 
-The list of screens in the interview no longer shows "Hidden by answers" or "Outside current path" under the name of a screen. The badge on the screen's picture still marks a screen that is hidden by the answers or outside the current path, and screen readers still read out the reason. The schema 9 interface text entries `hiddenScreen` and `outsidePath` are removed, because nothing shows that wording any more, and Architect no longer lists them in the protocol's translations.
+The list of screens in the interview no longer shows "Hidden by answers" or "Outside current path" under the name of a screen. The badge on the screen's picture still marks a screen that is hidden by the answers or outside the current path, and screen readers still read out the reason.
 
 In `@codaco/fresco-ui`:
 

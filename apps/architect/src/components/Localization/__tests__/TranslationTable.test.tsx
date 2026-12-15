@@ -195,8 +195,8 @@ describe('TranslationTable', () => {
       'Interview navigation › Back button',
       'Interview navigation › Continue button',
       'Interview navigation › Exit failed message',
-      'Interview navigation › Text size heading',
-      'Interview navigation › Language heading',
+      'Interview navigation › Text size field',
+      'Interview navigation › Language field',
       // Words only an interviewer sees, held by every protocol.
       'Interviewer controls › Exit review button',
       'Interviewer controls › Exit review question',
