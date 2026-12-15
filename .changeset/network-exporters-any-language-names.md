@@ -11,9 +11,6 @@ from `@codaco/network-exporters/output`, is a union on `kind`:
 - `'xml-illegal-characters'`: a session's answers held characters XML 1.0 can't
   carry, and they were removed from its GraphML files only. Carries
   `sessionId`, `caseId`, `variables` and `caseIdChanged`.
-- `'xml-illegal-characters-in-protocol'`: the protocol's name, a node or edge
-  type's name, or a column name held such characters. Carries `protocolName`,
-  `text`, `name` and `removed`.
 - `'column-renamed'`: two columns in one file would have shared a name, so the
   later one was written as `renamedTo`. Carries `protocolName`, `format`,
   `entity`, `entityTypeName`, `variable` and `column`.
@@ -50,8 +47,10 @@ What the exports now do:
   which the editors' clash check uses too.
 - Characters XML 1.0 forbids (C0 controls other than tab, line feed and
   carriage return, unpaired surrogates, U+FFFE and U+FFFF) are stripped from
-  the finished GraphML document, with a warning. CSV output keeps the data
-  unchanged.
+  the finished GraphML document. Removing them from an answer or a case ID
+  gives an `'xml-illegal-characters'` warning. Removing them from the
+  protocol's own names gives none: schema 9 refuses them there, so only an
+  older protocol can still contain them. CSV output keeps the data unchanged.
 - CSV header cells keep the formula-guard apostrophe, since a name can now
   begin with `=`, `+`, `-` or `@`. Headers are compared as written, apostrophe
   included, so a variable named `=total` and one named `'=total` are renamed

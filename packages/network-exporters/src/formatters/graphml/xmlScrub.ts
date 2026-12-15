@@ -3,7 +3,6 @@ import { CharacterData, Element, type Node } from '@xmldom/xmldom';
 import {
   hasXmlIllegalCharacters,
   stripXmlIllegalCharacters,
-  xmlIllegalCodePoints,
 } from '@codaco/shared-consts';
 
 export type XmlScrubSite = {
@@ -11,19 +10,7 @@ export type XmlScrubSite = {
   readonly element: Element;
   /** The changed attribute's name, or null when the element's text changed. */
   readonly attribute: string | null;
-  /** The text as the document now holds it, without the removed characters. */
-  readonly stripped: string;
-  /**
-   * Each character removed, written as its code point (`U+0007`), once each,
-   * in the order they first appeared.
-   */
-  readonly removed: readonly string[];
 };
-
-const scrubbed = (original: string) => ({
-  stripped: stripXmlIllegalCharacters(original),
-  removed: xmlIllegalCodePoints(original),
-});
 
 /**
  * Removes the characters XML 1.0 cannot represent from every text node,
@@ -50,16 +37,14 @@ export function scrubXmlDocument(
       }
     }
     for (const [name, original] of illegal) {
-      const change = scrubbed(original);
-      root.setAttribute(name, change.stripped);
-      onScrub({ element: root, attribute: name, ...change });
+      root.setAttribute(name, stripXmlIllegalCharacters(original));
+      onScrub({ element: root, attribute: name });
     }
   } else if (root instanceof CharacterData) {
     if (hasXmlIllegalCharacters(root.data)) {
-      const change = scrubbed(root.data);
-      root.data = change.stripped;
+      root.data = stripXmlIllegalCharacters(root.data);
       if (root.parentElement) {
-        onScrub({ element: root.parentElement, attribute: null, ...change });
+        onScrub({ element: root.parentElement, attribute: null });
       }
     }
     return;

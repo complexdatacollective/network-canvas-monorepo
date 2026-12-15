@@ -193,13 +193,6 @@ const removedCharacterWarnings: ExportWarning[] = [
     variables: ['Notes'],
     caseIdChanged: true,
   },
-  {
-    kind: 'xml-illegal-characters-in-protocol',
-    protocolName: 'Friendship study',
-    text: 'node-type-name',
-    name: 'Person',
-    removed: ['U+0007', 'U+0001'],
-  },
 ];
 
 const renamedColumnWarnings: ExportWarning[] = [
@@ -225,9 +218,9 @@ const renamedColumnWarnings: ExportWarning[] = [
   },
 ];
 
-// Answers, and the protocol's own text, held characters GraphML cannot store:
-// the dialog names each affected interview, variable and name, and says the
-// CSV files keep the answers unchanged.
+// Answers contained characters GraphML cannot store: the dialog names each
+// affected interview and variable, and says the CSV files keep the answers
+// unchanged.
 export const ReadyWithRemovedCharacters: Story = {
   args: {
     flow: { ...readyFlow, warnings: removedCharacterWarnings },
@@ -246,16 +239,6 @@ export const ReadyWithRemovedCharacters: Story = {
     ).toBeInTheDocument();
     await expect(
       screen.getByText('Interview P-012: Case ID and Notes'),
-    ).toBeInTheDocument();
-    await expect(
-      screen.getByText(
-        'Some characters were removed from protocol text in the GraphML files',
-      ),
-    ).toBeInTheDocument();
-    await expect(
-      screen.getByText(
-        'The node type name “Person” in Friendship study, with U+0007 and U+0001 removed',
-      ),
     ).toBeInTheDocument();
   },
 };
@@ -319,11 +302,10 @@ export const SavedWithWarnings: Story = {
       expect(screen.queryByText('Archive ready')).not.toBeInTheDocument(),
     );
 
-    const protocolTextTitle =
-      'Some characters were removed from protocol text in the GraphML files';
+    const removedCharactersTitle =
+      'Some characters were removed from the GraphML files';
     const titles = [
-      'Some characters were removed from the GraphML files',
-      protocolTextTitle,
+      removedCharactersTitle,
       'Some columns were given new names',
     ];
     for (const name of titles) {
@@ -332,9 +314,9 @@ export const SavedWithWarnings: Story = {
       ).toBeInTheDocument();
     }
     await expect(
-      within(screen.getByRole('dialog', { name: protocolTextTitle })).getByText(
-        'The node type name “Person” in Friendship study, with U+0007 and U+0001 removed',
-      ),
+      within(
+        screen.getByRole('dialog', { name: removedCharactersTitle }),
+      ).getByText('Interview P-012: Case ID and Notes'),
     ).toBeInTheDocument();
 
     // Longer than a toast's default timeout: these have none.

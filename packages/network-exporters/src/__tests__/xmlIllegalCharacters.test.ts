@@ -42,7 +42,8 @@ const codebook: Codebook = {
   },
   node: {
     [testTypeId('person')]: {
-      // A name with a character XML cannot hold, as protocol text can carry.
+      // A name with a character XML cannot hold, as a schema 8 protocol can
+      // have.
       name: `Per${control}son`,
       color: 'node-color-seq-1',
       shape: { default: 'circle' },
@@ -315,35 +316,12 @@ describe('GraphML files for answers holding characters XML cannot store', () => 
     expect(nicknames).toEqual(['Nickname']);
   });
 
-  it("reports the protocol's own text that lost characters, once for the protocol", () => {
-    expect(
-      warnings.filter(
-        (warning) => warning.kind === 'xml-illegal-characters-in-protocol',
-      ),
-    ).toEqual([
-      {
-        kind: 'xml-illegal-characters-in-protocol',
-        protocolName: `Protocol${control}`,
-        text: 'column-name',
-        name: 'Oddname',
-        removed: ['U+0001'],
-      },
-      {
-        kind: 'xml-illegal-characters-in-protocol',
-        protocolName: `Protocol${control}`,
-        text: 'protocol-name',
-        name: 'Protocol',
-        removed: ['U+0001'],
-      },
-      {
-        kind: 'xml-illegal-characters-in-protocol',
-        protocolName: `Protocol${control}`,
-        text: 'node-type-name',
-        name: 'Person',
-        removed: ['U+0001'],
-      },
-    ]);
-    expect(warnings).toHaveLength(4);
+  // Schema 9 refuses these characters in the protocol's names and the
+  // migration removes them, so only a schema 8 protocol can still bring one
+  // here. The files leave it out (above) and nothing is reported for it.
+  it("reports nothing for the protocol's own names, which lost characters too", () => {
+    expect(warnings).toEqual(answerWarnings());
+    expect(warnings).toHaveLength(1);
   });
 });
 

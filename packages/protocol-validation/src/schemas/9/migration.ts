@@ -3,6 +3,7 @@ import {
   CodebookNameSchema,
   holdsLineBreak,
   normalizeCodebookName,
+  stripXmlIllegalCharacters,
 } from '@codaco/shared-consts';
 
 import { isBlankText } from '../../localization/blankText.ts';
@@ -59,6 +60,46 @@ const DEFAULT_LOCALE = 'en';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Schema 9 refuses, in the protocol's name and in the names of its node types,
+ * edge types and attributes, every character that XML 1.0 cannot store: these
+ * names are written into each exported GraphML file. Schema 8 accepted them,
+ * so each is removed here. Nothing else in a name changes, and nothing takes
+ * the place of a removed character.
+ *
+ * A name made only of such characters is left empty, and a name that now
+ * repeats another is left to repeat it: validation then refuses the protocol
+ * at that name, as it refuses a blank or repeated name that the protocol
+ * already had. The migration does not name anything itself (see
+ * `findRefusedContent`).
+ */
+const removeXmlIllegalCharactersFromNames = (
+  protocol: Record<string, unknown>,
+) => {
+  const strip = (owner: unknown) => {
+    if (isRecord(owner) && typeof owner.name === 'string') {
+      owner.name = stripXmlIllegalCharacters(owner.name);
+    }
+  };
+  const stripVariables = (entity: unknown) => {
+    if (!isRecord(entity) || !isRecord(entity.variables)) return;
+    Object.values(entity.variables).forEach(strip);
+  };
+
+  strip(protocol);
+  const { codebook } = protocol;
+  if (!isRecord(codebook)) return;
+  for (const kind of ['node', 'edge'] as const) {
+    const types = codebook[kind];
+    if (!isRecord(types)) continue;
+    for (const type of Object.values(types)) {
+      strip(type);
+      stripVariables(type);
+    }
+  }
+  stripVariables(codebook.ego);
+};
 
 // Under schema 8 the runtime encrypted an attribute marked `encrypted` only
 // while `experiments.encryptedVariables` was on; otherwise it stored the
@@ -1411,6 +1452,9 @@ const migrateDocument = (input: ProtocolDocument<8>) => {
   // Before any repair removes or reorders a list item, so a refusal names
   // each item where the researcher will find it.
   recordOriginalPositions(migrated);
+  // Before anything reads a name, so no label is made from one that still
+  // has the characters.
+  removeXmlIllegalCharactersFromNames(migrated);
   const localization = {
     defaultLocale: DEFAULT_LOCALE,
     locales: [DEFAULT_LOCALE],

@@ -63,27 +63,6 @@ const exportWarningMessages = defineMessages({
     description:
       'Name of an interview’s case ID, the identifier the researcher gave the interview, shown in a list of the variables whose answers lost characters.',
   },
-  protocolTextTitle: {
-    id: 'networkExporters.warning.protocolText.title',
-    defaultMessage:
-      'Some characters were removed from protocol text in the GraphML files',
-    description:
-      'Heading of the warning shown after an export when text written in the protocol itself, such as its name or the name of a type, held characters that GraphML files cannot store. GraphML is a network file format.',
-  },
-  protocolTextDescription: {
-    id: 'networkExporters.warning.protocolText.description',
-    defaultMessage:
-      'Some of the protocol’s own text contained characters that GraphML cannot store, so they were removed in the GraphML files. These characters are usually invisible, so each one is named by its Unicode code point, such as U+0007. The affected text is:',
-    description:
-      'Explanation in the warning shown after an export, followed by a list of the protocol’s names that lost characters in the GraphML files. A protocol is the study design a researcher builds. GraphML is a network file format. A Unicode code point, written like U+0007, is the standard number that identifies a character; keep “U+0007” as it is.',
-  },
-  protocolTextItem: {
-    id: 'networkExporters.warning.protocolText.item',
-    defaultMessage:
-      '{text, select, protocolName {The protocol name “{name}”, with {characters} removed} nodeTypeName {The node type name “{name}” in {protocolName}, with {characters} removed} edgeTypeName {The edge type name “{name}” in {protocolName}, with {characters} removed} other {The column name “{name}” in {protocolName}, with {characters} removed}}',
-    description:
-      'One entry in the list of protocol text that lost characters in the GraphML files. {text} says which text it is: the protocol’s name, the name of a node type (a kind of person, place or thing in the network), the name of an edge type (a kind of relationship), or the name of a column. {name} is that text as the GraphML files now hold it, without the removed characters. {characters} is a list, joined into a sentence, of the removed characters, each written as its Unicode code point, such as U+0007. {protocolName} is the name of the protocol.',
-  },
   columnRenamedTitle: {
     id: 'networkExporters.warning.columnRenamed.title',
     defaultMessage: 'Some columns were given new names',
@@ -122,13 +101,8 @@ const groupMessages = {
     title: exportWarningMessages.xmlCharactersTitle,
     description: exportWarningMessages.xmlCharactersDescription,
   },
-  'xml-illegal-characters-in-protocol': {
-    order: 1,
-    title: exportWarningMessages.protocolTextTitle,
-    description: exportWarningMessages.protocolTextDescription,
-  },
   'column-renamed': {
-    order: 2,
+    order: 1,
     title: exportWarningMessages.columnRenamedTitle,
     description: exportWarningMessages.columnRenamedDescription,
   },
@@ -136,13 +110,6 @@ const groupMessages = {
   ExportWarningKind,
   { order: number; title: MessageDescriptor; description: MessageDescriptor }
 >;
-
-const PROTOCOL_TEXT_SELECTORS = {
-  'protocol-name': 'protocolName',
-  'node-type-name': 'nodeTypeName',
-  'edge-type-name': 'edgeTypeName',
-  'column-name': 'columnName',
-} as const;
 
 const formatWarningItem = (intl: IntlShape, warning: ExportWarning): string => {
   switch (warning.kind) {
@@ -159,13 +126,6 @@ const formatWarningItem = (intl: IntlShape, warning: ExportWarning): string => {
           ],
           { type: 'conjunction' },
         ),
-      });
-    case 'xml-illegal-characters-in-protocol':
-      return intl.formatMessage(exportWarningMessages.protocolTextItem, {
-        text: PROTOCOL_TEXT_SELECTORS[warning.text],
-        name: warning.name,
-        characters: intl.formatList(warning.removed, { type: 'conjunction' }),
-        protocolName: stripXmlIllegalCharacters(warning.protocolName),
       });
     case 'column-renamed':
       return intl.formatMessage(

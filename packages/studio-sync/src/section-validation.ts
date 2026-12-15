@@ -23,7 +23,7 @@ import { parseSectionId } from './taxonomy.ts';
 
 /** @public */
 export const SettingsSectionSchema = z.strictObject({
-  name: z.string().min(1),
+  name: CurrentProtocolSchema.shape.name,
   description: z.string().optional(),
   localization: CurrentProtocolSchema.shape.localization,
   experiments: ExperimentsSchema.optional(),

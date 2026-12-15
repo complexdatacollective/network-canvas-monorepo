@@ -140,9 +140,9 @@ export type ExportFlow =
       exportGraphML: boolean;
       exportCSV: boolean;
       failedCount: number;
-      // What the archive holds differently from what was collected: answers
-      // and protocol text that lost characters GraphML cannot store, and
-      // columns written under a numbered name. The archive is complete, but
+      // What the archive contains differently from what was collected:
+      // answers that lost characters GraphML cannot store, and columns
+      // written under a numbered name. The archive is complete, but
       // the researcher must be told.
       warnings: ExportWarning[];
     }
