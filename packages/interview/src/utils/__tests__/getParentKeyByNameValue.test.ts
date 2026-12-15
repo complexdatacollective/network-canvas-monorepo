@@ -167,6 +167,26 @@ describe('getParentKeyByNameValue', () => {
       ).toBe(`${LAYOUT}_x`);
     });
 
+    it('resolves a bare layout name, as a JSON roster writes a position, to the layout id', () => {
+      expect(getParentKeyByNameValue(variables, 'Position map', layouts)).toBe(
+        LAYOUT,
+      );
+      expect(getParentKeyByNameValue(undefined, 'Position map', layouts)).toBe(
+        LAYOUT,
+      );
+      expect(
+        getParentKeyByNameValue(variables, 'Cafe\u0301 position', layouts),
+      ).toBe(PLACE);
+    });
+
+    it('matches a bare name to a variable before a layout of the same name', () => {
+      expect(
+        getParentKeyByNameValue(variables, 'Position', {
+          [LAYOUT]: { name: 'Position' },
+        }),
+      ).toBe(POSITION);
+    });
+
     it('resolves a layout column for a type with no variables', () => {
       expect(
         getParentKeyByNameValue(undefined, 'Position map_x', layouts),

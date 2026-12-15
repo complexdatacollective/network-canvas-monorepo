@@ -237,6 +237,36 @@ describe('parseExternalNetworkAsset', () => {
     });
   });
 
+  // A schema 8 JSON roster gives a position as one attribute named after the
+  // layout variable, which the schema 9 migration moves into the layouts.
+  it('reads a JSON attribute named after a layout as a position in it', async () => {
+    const MAP = testVariableId('map');
+    stubFetch({
+      'stub://roster': JSON.stringify({
+        nodes: [
+          {
+            [entityAttributesProperty]: {
+              Name: 'Ada',
+              map: { x: 0.2, y: 0.3 },
+            },
+          },
+        ],
+      }),
+    });
+
+    const [node] = await parseExternalNetworkAsset({
+      sourceFileName: 'roster.json',
+      url: 'stub://roster',
+      codebook: { ...codebook, layouts: { [MAP]: { name: 'map' } } },
+      subject: { entity: 'node', type: PERSON },
+    });
+
+    expect(node?.[entityAttributesProperty]).toEqual({
+      [NAME]: 'Ada',
+      [MAP]: { x: 0.2, y: 0.3 },
+    });
+  });
+
   it('keeps a column named like a position column for the variable of that name when no layout has the name', async () => {
     const MAP_X = testVariableId('map-x');
     stubFetch({ 'stub://roster': 'Name,map_x\nAda,0.25\n' });

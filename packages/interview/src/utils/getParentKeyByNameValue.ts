@@ -73,7 +73,14 @@ const findCategoricalKey = (variables: Variables, toFind: string) => {
 };
 
 const findLayoutKey = (layouts: Layouts | undefined, toFind: string) => {
-  if (!layouts || !(toFind.endsWith('_x') || toFind.endsWith('_y'))) {
+  if (!layouts) {
+    return undefined;
+  }
+  const bareId = findVariableIdByName(layouts, toFind);
+  if (bareId !== undefined) {
+    return bareId;
+  }
+  if (!(toFind.endsWith('_x') || toFind.endsWith('_y'))) {
     return undefined;
   }
   const layoutId = findVariableIdByName(layouts, toFind.slice(0, -2));
@@ -93,9 +100,10 @@ const findLayoutKey = (layouts: Layouts | undefined, toFind: string) => {
  * codebook.node.uuid.name === toFind. Where this child object is found, its key within
  * the parent object is returned.
  *
- * A `<layout name>_x` or `<layout name>_y` column, as an export writes a
- * position, resolves to `<layout id>_x` or `<layout id>_y` against {layouts}
- * only: a variable is never a layout.
+ * A `<layout name>` attribute, as a JSON roster writes a position, resolves
+ * to `<layout id>`, and a `<layout name>_x` or `<layout name>_y` column, as an
+ * export writes one, to `<layout id>_x` or `<layout id>_y`, against {layouts}
+ * only: a variable is never a layout. A variable of the same name comes first.
  *
  * Finally, if neither approach finds a UUID, {toFind} is returned.
  *
