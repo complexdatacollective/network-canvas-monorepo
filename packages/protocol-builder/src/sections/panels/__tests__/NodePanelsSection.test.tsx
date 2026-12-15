@@ -596,7 +596,15 @@ describe('the side panels a name generator shows', () => {
       within(row).getAllByRole('cell').at(-1)?.textContent;
 
     expect(statusOf(await rowFor('name'))).toBe('Matched by name');
-    await harness.user.click(within(await rowFor('age')).getByRole('combobox'));
+    const ageRow = await rowFor('age');
+    // The fixture's roster stage maps the same column of the same file to
+    // `age`, so its type can be changed here too.
+    expect(
+      within(ageRow).getByRole('combobox', { name: /^Type/ }),
+    ).toHaveTextContent('Number');
+    const [ageAttribute] = within(ageRow).getAllByRole('combobox');
+    if (ageAttribute === undefined) throw new Error('no attribute for age');
+    await harness.user.click(ageAttribute);
     await harness.user.click(
       await screen.findByRole('option', { name: 'Leave this column unmapped' }),
     );

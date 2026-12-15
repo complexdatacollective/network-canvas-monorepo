@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
@@ -19,6 +19,7 @@ import BuilderSection from '../BuilderSection.tsx';
 import { useStageSubject } from '../useStageSubject.ts';
 import {
   type ColumnMappingEntry,
+  type ColumnMappingOwner,
   nodeTypeName,
   useColumnMappingRule,
   useMaintainedColumnMapping,
@@ -65,6 +66,9 @@ const messages = defineMessages({
  * mapping (`useMaintainedColumnMapping`). The card, sort and search sections
  * choose from the attributes mapped here.
  */
+/** The stage's own column mapping, not a side panel's. */
+const STAGE_MAPPING: ColumnMappingOwner = { kind: 'stage' };
+
 export default function ColumnMappingSection() {
   const intl = useAppIntl();
   const { readOnly, applyOwnCommands, storeApi } = useStageEditorForm();
@@ -97,11 +101,6 @@ export default function ColumnMappingSection() {
     readOnly,
     write,
   });
-
-  const [created, setCreated] = useState<ReadonlySet<string>>(() => new Set());
-  const onCreated = useCallback((variableId: string) => {
-    setCreated((held) => new Set([...held, variableId]));
-  }, []);
 
   const mappingRule = useColumnMappingRule({
     resourceId,
@@ -144,8 +143,8 @@ export default function ColumnMappingSection() {
         component={ColumnMappingField}
         columns={rosterColumns.columns}
         subject={subject}
-        created={created}
-        onCreated={onCreated}
+        resourceId={resourceId}
+        owner={STAGE_MAPPING}
         note={intl.formatMessage(messages.note)}
         {...validation}
       />

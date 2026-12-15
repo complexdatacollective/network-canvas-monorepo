@@ -1,19 +1,22 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { contrastRatio } from '@codaco/fresco-ui/storybook-support/colorContrast';
+import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import type { CodebookSubject } from '../protocol-context.ts';
 import type { DataFileColumn } from '../resources/types.ts';
+import type { ColumnMappingOwner } from '../sections/data-file-columns/useColumnMapping.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
+import type { InMemoryHost } from '../testing/host/createInMemoryHost.ts';
 import {
   fixtureStageId,
   fixtureTypeId,
   fixtureVariableId,
 } from '../testing/protocolFixture.ts';
+import { testVariableId } from '../testing/testId.ts';
 import ColumnMappingField from './ColumnMappingField.tsx';
 
 const PERSON_TYPE = { entity: 'node', typeName: 'person' } as const;
@@ -77,21 +80,19 @@ const WITH_TEXT_COLUMNS: readonly DataFileColumn[] = [
 /** Where the story's form keeps the mapping. */
 const MAPPING_FIELD = 'storyColumnMapping';
 
+/** The roster stage's own mapping, of the fixture's roster file. */
+const STAGE_MAPPING: ColumnMappingOwner = { kind: 'stage' };
+const ROSTER_FILE = 'roster_data';
+
 function Mapping({
   initialValue,
   readOnly = false,
   columns = COLUMNS,
-  initiallyCreated = [],
 }: Readonly<{
   initialValue: Record<string, unknown>[];
   readOnly?: boolean;
   columns?: readonly DataFileColumn[];
-  /** Attributes shown as created for their column, with a Type control. */
-  initiallyCreated?: readonly string[];
 }>) {
-  const [created, setCreated] = useState<ReadonlySet<string>>(
-    () => new Set(initiallyCreated),
-  );
   return (
     <Field<typeof ColumnMappingField>
       name={MAPPING_FIELD}
@@ -99,10 +100,8 @@ function Mapping({
       label="Data file columns"
       columns={columns}
       subject={PERSON}
-      created={created}
-      onCreated={(variableId) =>
-        setCreated((held) => new Set([...held, variableId]))
-      }
+      resourceId={ROSTER_FILE}
+      owner={STAGE_MAPPING}
       readOnly={readOnly}
       initialValue={initialValue}
     />
@@ -319,23 +318,51 @@ export const AttributesThatCannotStoreTheValues: Story = {
 };
 
 /**
- * The mapping of a data file whose `age` and `nickname` columns are stored in
- * attributes created for them, `age` and `composerName`, in a section of the
- * given width.
+ * An attribute of the person type that nothing in the protocol uses, with a
+ * name as long as `composerName`. Its name contains neither "name" nor
+ * "label", so the default Label does not look at it. `age` is used only by the roster stage that
+ * the stories edit, so each of the two offers a Type control when a column is
+ * mapped to it.
  */
-const sectionOfWidth = (width: number) => (
-  <div style={{ width }}>
-    <Mapping
-      columns={WITH_TEXT_COLUMNS}
-      initiallyCreated={[AGE, COMPOSER_NAME]}
-      initialValue={[
-        { column: 'name', variable: NAME },
-        { column: 'age', variable: AGE },
-        { column: 'nickname', variable: COMPOSER_NAME },
-      ]}
-    />
-  </div>
-);
+const HOMETOWN_CITY = testVariableId('hometownCity');
+
+const PERSON_SECTION = sectionId({
+  kind: 'codebookNode',
+  typeId: fixtureTypeId('node', 'person'),
+});
+
+const withHometownCity = (host: InMemoryHost): void => {
+  const { document } = host.store.read(PERSON_SECTION);
+  const variables: unknown = document.variables;
+  host.store.applyAsCollaborator(PERSON_SECTION, {
+    ...document,
+    variables: {
+      ...(typeof variables === 'object' && variables !== null ? variables : {}),
+      [HOMETOWN_CITY]: { name: 'hometownCity', type: 'text' },
+    },
+  });
+};
+
+/**
+ * The mapping of a data file whose `age` and `nickname` columns are stored in
+ * attributes that nothing else uses, `age` and `hometownCity`, in a section of
+ * the given width.
+ */
+const sectionOfWidth = (width: number) => ({
+  seedEdit: withHometownCity,
+  children: (
+    <div style={{ width }}>
+      <Mapping
+        columns={WITH_TEXT_COLUMNS}
+        initialValue={[
+          { column: 'name', variable: NAME },
+          { column: 'age', variable: AGE },
+          { column: 'nickname', variable: HOMETOWN_CITY },
+        ]}
+      />
+    </div>
+  ),
+});
 
 /** The attribute control and the Type control of a row. */
 const controlsOf = async (canvasElement: HTMLElement, heading: string) => {
@@ -368,7 +395,7 @@ const expectTableFits = async (canvasElement: HTMLElement) => {
 
   for (const [heading, name] of [
     ['age', 'age'],
-    ['nickname', 'composerName'],
+    ['nickname', 'hometownCity'],
   ] as const) {
     const { attribute, type } = await controlsOf(canvasElement, heading);
     await expect(type).toBeVisible();
@@ -397,7 +424,7 @@ const typeIsBeside = async (canvasElement: HTMLElement, heading: string) => {
  * under its attribute control, so that the attribute's name is shown whole.
  */
 export const FitsANarrowSection: Story = {
-  args: { children: sectionOfWidth(614) },
+  args: sectionOfWidth(614),
   play: async ({ canvasElement }) => {
     await expectTableFits(canvasElement);
     await expect(await typeIsBeside(canvasElement, 'nickname')).toBe(false);
@@ -408,10 +435,10 @@ export const FitsANarrowSection: Story = {
  * The width of the stage editor's section at 1440 pixels: the Type control
  * of a new attribute is beside its attribute control when the attribute's
  * whole name fits there (`age`), and under it when it does not
- * (`composerName`).
+ * (`hometownCity`).
  */
 export const FitsAWideSection: Story = {
-  args: { children: sectionOfWidth(790) },
+  args: sectionOfWidth(790),
   play: async ({ canvasElement }) => {
     await expectTableFits(canvasElement);
     await expect(await typeIsBeside(canvasElement, 'age')).toBe(true);

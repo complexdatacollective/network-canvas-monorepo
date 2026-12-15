@@ -1473,7 +1473,7 @@
   },
   "protocolBuilder.columnMapping.typeLabel": {
     "defaultMessage": "Type",
-    "description": "Label of the control beside an attribute that a column of a data file is stored in and that nothing else in the protocol uses, which chooses what kind of answer the attribute records."
+    "description": "Label of the control beside an attribute that a column of a data file is stored in and whose type nothing else in the protocol depends on, which chooses what kind of answer the attribute records."
   },
   "protocolBuilder.columnMapping.unstorableValues": {
     "defaultMessage": "{type, select, number {Some values in this column are not numbers.} boolean {Some values in this column are not true or false.} datetime {Some values in this column are not dates written as YYYY-MM-DD, YYYY-MM or YYYY.} layout {Some values in this column are not positions with an x value and a y value.} options {Some values in this column are not options of this attribute.} other {Some values in this column cannot be stored in this attribute.}}",

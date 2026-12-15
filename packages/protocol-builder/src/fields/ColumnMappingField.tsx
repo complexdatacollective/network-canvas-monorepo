@@ -38,8 +38,11 @@ import {
   COLUMN_ATTRIBUTE_TYPES,
   type ColumnAttributeType,
   type ColumnMappingEntry,
+  type ColumnMappingOwner,
   nodeTypeName,
   readColumnMapping,
+  useAttributesCreatedInThisEdit,
+  useColumnAttributeTypeCanChange,
   useCreateColumnAttribute,
   useSetColumnAttributeType,
 } from '../sections/data-file-columns/useColumnMapping.ts';
@@ -127,7 +130,7 @@ const columnMappingMessages = defineMessages({
     id: 'protocolBuilder.columnMapping.typeLabel',
     defaultMessage: 'Type',
     description:
-      'Label of the control beside an attribute that was just created for a column of a data file, which chooses what kind of answer the attribute records.',
+      'Label of the control beside an attribute that a column of a data file is stored in and whose type nothing else in the protocol depends on, which chooses what kind of answer the attribute records.',
   },
   matchedByName: {
     id: 'protocolBuilder.columnMapping.matchedByName',
@@ -145,7 +148,7 @@ const columnMappingMessages = defineMessages({
     id: 'protocolBuilder.columnMapping.newAttribute',
     defaultMessage: 'New attribute',
     description:
-      'Badge on a row whose column is stored in an attribute that was created for it while this stage was being edited.',
+      'Badge on a row whose column is stored in an attribute that was created while this stage was being edited.',
   },
   notIncluded: {
     id: 'protocolBuilder.columnMapping.notIncluded',
@@ -245,13 +248,13 @@ export type ColumnMappingFieldProps = CreateFormFieldProps<
     columns: readonly DataFileColumn[] | undefined;
     /** The node type whose attributes the columns are stored in. */
     subject: CodebookSubject | undefined;
+    /** The data file whose columns are mapped. */
+    resourceId: string | undefined;
     /**
-     * The attributes that were created for a column while this stage was
-     * being edited. Each is shown with its type, which can still be changed.
+     * Which column mapping of the stage this is: the stage's own, or a side
+     * panel's. Give it a stable identity.
      */
-    created: ReadonlySet<string>;
-    /** An attribute was created for a column. */
-    onCreated: (variableId: string) => void;
+    owner: ColumnMappingOwner;
     /** A note under the table, already formatted. */
     note?: string;
   }
@@ -269,9 +272,10 @@ type Row =
  *
  * A column can be stored in an existing attribute, in a new attribute named
  * after its heading, or in none. A new attribute starts with the type
- * inferred from the column's values, and its type can be changed for as long
- * as the stage is being edited. Each attribute stores one column at most, an
- * encrypted attribute stores none, and a column is stored only in an
+ * inferred from the column's values. A row has a Type control that changes
+ * its attribute's type when nothing else in the protocol depends on that
+ * type (`columnAttributeTypeCanChange`). Each attribute stores one column at
+ * most, an encrypted attribute stores none, and a column is stored only in an
  * attribute that can store every one of its values (`columnCanBeStoredIn`):
  * a row whose attribute cannot is marked, and the field's rule refuses the
  * mapping until another attribute is chosen.
@@ -287,8 +291,8 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
     onChange,
     columns,
     subject,
-    created,
-    onCreated,
+    resourceId,
+    owner,
     note,
     disabled = false,
     readOnly = false,
@@ -307,6 +311,12 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
     [protocolContext, subject],
   );
   const typeName = nodeTypeName(protocolContext, subject);
+  const created = useAttributesCreatedInThisEdit(subject);
+  const typeCanChange = useColumnAttributeTypeCanChange(
+    subject,
+    owner,
+    resourceId,
+  );
   const mapping = useMemo(() => readColumnMapping(value) ?? [], [value]);
   const locked = disabled || readOnly;
 
@@ -461,8 +471,13 @@ export default function ColumnMappingField(props: ColumnMappingFieldProps) {
                     variables={variables}
                     groupLabel={attributesGroup}
                     columnOf={columnOf}
-                    created={created}
-                    onCreated={onCreated}
+                    isNew={
+                      row.variable !== undefined && created.has(row.variable)
+                    }
+                    typeCanChange={
+                      row.variable !== undefined &&
+                      typeCanChange(row.variable, row.column.heading)
+                    }
                     subject={subject}
                     locked={locked}
                     invalid={invalid}
@@ -545,8 +560,13 @@ type ColumnRowProps = Readonly<{
   /** The heading of the group of attributes in the row's list. */
   groupLabel: string | undefined;
   columnOf: ReadonlyMap<string, string>;
-  created: ReadonlySet<string>;
-  onCreated: (variableId: string) => void;
+  /** Whether the attribute was created while the stage is being edited. */
+  isNew: boolean;
+  /**
+   * Whether the row offers a Type control for its attribute
+   * (`columnAttributeTypeCanChange`).
+   */
+  typeCanChange: boolean;
   subject: CodebookSubject | undefined;
   locked: boolean;
   /**
@@ -570,8 +590,8 @@ function ColumnRow({
   variables,
   groupLabel,
   columnOf,
-  created,
-  onCreated,
+  isNew,
+  typeCanChange,
   subject,
   locked,
   invalid,
@@ -588,7 +608,6 @@ function ColumnRow({
   const [refusal, setRefusal] = useState<string | undefined>(undefined);
   const { heading } = column;
   const held = variable === undefined ? undefined : variables[variable];
-  const isNew = variable !== undefined && created.has(variable);
   const unstorable =
     held !== undefined && !columnCanBeStoredIn(column, held)
       ? intl.formatMessage(columnMappingMessages.unstorableValues, {
@@ -621,7 +640,6 @@ function ColumnRow({
       setRefusal(outcome.message);
       return;
     }
-    onCreated(outcome.variableId);
     onAssign(heading, outcome.variableId);
   };
 
@@ -714,7 +732,7 @@ function ColumnRow({
               }}
             />
           </div>
-          {isNew && held !== undefined && (
+          {typeCanChange && held !== undefined && (
             <div className="flex shrink-0 items-center gap-2">
               <label
                 id={typeId}

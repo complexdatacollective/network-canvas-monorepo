@@ -1,12 +1,5 @@
 import { Redacted } from 'effect';
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import {
@@ -75,6 +68,7 @@ import BuilderSection, { type SectionCapability } from '../BuilderSection.tsx';
 import {
   readColumnMapping,
   type ColumnMappingEntry,
+  type ColumnMappingOwner,
   nodeTypeName,
   useDataFileColumns,
   useColumnMappingRule,
@@ -729,6 +723,7 @@ function PanelEditor({ item, editIndex }: RowEditorProps) {
       {dataSource !== INTERVIEW_NETWORK && (
         <PanelColumnMapping
           resourceId={dataSource}
+          panelId={asString(item.id)}
           openedDataSource={openedDataSource}
           openedMapping={item.columnMapping}
         />
@@ -799,10 +794,13 @@ function withPanelColumnMapping(row: RowValues): RowSaveOutcome {
  */
 function PanelColumnMapping({
   resourceId,
+  panelId,
   openedDataSource,
   openedMapping,
 }: Readonly<{
   resourceId: string;
+  /** The panel's id; undefined for a panel that has not been saved yet. */
+  panelId: string | undefined;
   openedDataSource: string;
   openedMapping: unknown;
 }>) {
@@ -829,10 +827,6 @@ function PanelColumnMapping({
     readOnly,
     write,
   });
-  const [created, setCreated] = useState<ReadonlySet<string>>(() => new Set());
-  const onCreated = useCallback((variableId: string) => {
-    setCreated((held) => new Set([...held, variableId]));
-  }, []);
   const mappingRule = useColumnMappingRule({
     resourceId,
     subject,
@@ -847,6 +841,10 @@ function PanelColumnMapping({
   const initialValue = useMemo(
     () => readColumnMapping(openedMapping)?.map((entry) => ({ ...entry })),
     [openedMapping],
+  );
+  const owner = useMemo<ColumnMappingOwner>(
+    () => ({ kind: 'panel', panelId }),
+    [panelId],
   );
 
   return (
@@ -874,8 +872,8 @@ function PanelColumnMapping({
         component={ColumnMappingField}
         columns={columns}
         subject={subject}
-        created={created}
-        onCreated={onCreated}
+        resourceId={resourceId}
+        owner={owner}
         initialValue={initialValue}
         {...validation}
       />
