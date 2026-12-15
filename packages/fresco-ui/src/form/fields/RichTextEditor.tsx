@@ -377,6 +377,7 @@ export {
   InlineLogicPillMark,
   inlineLogicPillLookClasses,
   InlineLogicPillSeparator,
+  InlineLogicTogetherRun,
   LogicIcon,
 } from './richText/versionsPill';
 

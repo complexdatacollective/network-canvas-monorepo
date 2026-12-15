@@ -431,10 +431,16 @@ describe('the values and versions an inline logic pill shows', () => {
     );
     // The mark with the first word, and the value with the words beside it,
     // each as one box that moves to the next line whole.
+    // The slash after the first version is kept with its last word, so it
+    // never starts a line of its own.
     expect(runs.map((run) => run.textContent)).toEqual([
       'Back',
       'study, Name and',
+      'welcome/',
     ]);
+    expect(
+      runs[2]?.querySelector('[data-inline-logic-separator]'),
+    ).not.toBeNull();
     for (const run of runs) expect(run).toHaveClass('inline-block');
     expect(runs[0]?.querySelector('svg')).not.toBeNull();
     expect(

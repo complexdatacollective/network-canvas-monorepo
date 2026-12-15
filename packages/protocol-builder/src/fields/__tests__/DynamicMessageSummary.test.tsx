@@ -397,15 +397,65 @@ describe('DynamicMessageSummary of inline logic', () => {
       const runs = Array.from(
         pill?.querySelectorAll('[data-inline-logic-together]') ?? [],
       );
+      // The slash after the first version is kept with its last word, so
+      // it never starts a line of its own.
       expect(runs.map((run) => run.textContent)).toEqual([
         'Back',
         'study, name and',
+        'welcome/',
       ]);
       for (const run of runs) expect(run).toHaveClass('inline-block');
       expect(runs[0]?.querySelector('svg')).not.toBeNull();
       expect(runs[1]?.querySelector('data[value="name"]')).not.toBeNull();
+      expect(
+        runs[2]?.querySelector('[data-inline-logic-separator]'),
+      ).not.toBeNull();
+      expect(
+        pill?.querySelectorAll('[data-inline-logic-separator]'),
+      ).toHaveLength(1);
       unmount();
     }
+  });
+
+  it('draws inline logic inside a version as a pill that wraps with the words, kept out of the runs kept together', () => {
+    for (const markdown of [true, false]) {
+      const { getAllByTestId, unmount } = renderSummary(
+        `Hi {${CONDITION}, select, true {Back, {${CONDITION_2}, select, true {to {name} again} other {to the study}} and welcome} other {Welcome {name}}}`,
+        markdown,
+      );
+      const pill = getAllByTestId('summary')[0]?.querySelector(
+        '[data-inline-logic-summary]',
+      );
+      const nested = pill?.querySelector('[data-inline-logic-summary]');
+      expect(nested).toHaveTextContent(/^to name again\/to the study$/);
+      expect(nested?.closest('[data-inline-logic-together]')).toBeNull();
+      // Its values are still kept with their words, inside it.
+      expect(
+        nested?.querySelector(
+          '[data-inline-logic-together] data[value="name"]',
+        ),
+      ).not.toBeNull();
+      // The outer slash follows the words after the nested pill.
+      expect(
+        Array.from(
+          pill?.querySelectorAll('[data-inline-logic-together]') ?? [],
+        ).map((run) => run.textContent),
+      ).toContain('welcome/');
+      unmount();
+    }
+  });
+
+  it('keeps the slash after a version that ends in bold words with them', () => {
+    const { getByTestId } = renderSummary(
+      `Hi {${CONDITION}, select, true {**dear friend**} other {there}}`,
+      true,
+    );
+    const separator = getByTestId('summary').querySelector(
+      '[data-inline-logic-separator]',
+    );
+    expect(
+      separator?.closest('[data-inline-logic-together]'),
+    ).toHaveTextContent(/^friend\/$/);
   });
 
   it('draws it in plain text too', () => {

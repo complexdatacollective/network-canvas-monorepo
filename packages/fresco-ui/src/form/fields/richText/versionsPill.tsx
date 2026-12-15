@@ -1,7 +1,7 @@
 'use client';
 
 import { Split } from 'lucide-react';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, type ReactNode, useLayoutEffect, useRef } from 'react';
 
 import {
   distinctReadings,
@@ -69,15 +69,170 @@ export const InlineLogicPillMark = () => (
   <LogicIcon className="me-1 inline-block size-[0.9em] align-[-0.1em] text-(--inline-logic-tone,var(--color-info))" />
 );
 
-/** The slash between two versions in an inline logic pill. */
+/**
+ * The slash between two versions in an inline logic pill. It is drawn at the
+ * end of the version before it, and kept on a line with that version's last
+ * word (`keepWithWords`).
+ */
 export const InlineLogicPillSeparator = () => (
   <span
     aria-hidden
+    data-inline-logic-separator=""
     className="mx-1 font-normal text-(--inline-logic-tone,var(--color-info))/70"
   >
     /
   </span>
 );
+
+/**
+ * Whether a run kept together, drawn as a box of its own, has wrapped inside
+ * it because it is wider than a whole line: the box is then taller than one
+ * line.
+ */
+const wrapsInsideItself = (run: HTMLElement): boolean => {
+  const style = getComputedStyle(run);
+  if (style.display !== 'inline-block') return false;
+  const lineHeight =
+    Number.parseFloat(style.lineHeight) ||
+    Number.parseFloat(style.fontSize) * 1.2;
+  return run.getBoundingClientRect().height > lineHeight * 1.5;
+};
+
+/** The element whose lines a run is laid out in: its nearest block. */
+const lineContainerOf = (run: HTMLElement): HTMLElement | undefined => {
+  for (let at = run.parentElement; at !== null; at = at.parentElement) {
+    const { display } = getComputedStyle(at);
+    if (display !== 'inline' && display !== 'contents') return at;
+  }
+  return undefined;
+};
+
+/**
+ * Whether a run drawn among the words would fit on one line of its
+ * container: the widths of its pieces of line add up to no more than the
+ * container's width.
+ */
+const fitsOnALine = (run: HTMLElement): boolean => {
+  const container = lineContainerOf(run);
+  if (container === undefined) return false;
+  const style = getComputedStyle(container);
+  const width =
+    container.clientWidth -
+    Number.parseFloat(style.paddingInlineStart) -
+    Number.parseFloat(style.paddingInlineEnd);
+  let length = 0;
+  for (const piece of run.getClientRects()) length += piece.width;
+  return length <= width;
+};
+
+/**
+ * Draws each run as a box of its own when it fits on a line, and among the
+ * words (`data-flows`) when it does not. All measuring is done before each
+ * change, so that a page of runs is laid out twice, not once for each run.
+ */
+const settleRuns = (runs: Iterable<HTMLElement>) => {
+  const toFlow: HTMLElement[] = [];
+  const toBox: HTMLElement[] = [];
+  for (const run of runs) {
+    if (!run.isConnected) continue;
+    if (run.dataset.flows === undefined) {
+      if (wrapsInsideItself(run)) toFlow.push(run);
+    } else if (fitsOnALine(run)) {
+      toBox.push(run);
+    }
+  }
+  for (const run of toBox) delete run.dataset.flows;
+  // A run's pieces of line leave out the spaces where it was broken, so one
+  // that only seemed to fit wraps once it is a box, and goes back among the
+  // words.
+  for (const run of toBox) if (wrapsInsideItself(run)) toFlow.push(run);
+  for (const run of toFlow) run.dataset.flows = '';
+};
+
+/**
+ * The runs to settle again when an element they depend on (a run, or the
+ * element its lines are laid out in) changes size: once, before the next
+ * frame is drawn, so that changing them never resizes an element inside the
+ * observer's own callback.
+ */
+const runsOfElement = new Map<Element, Set<HTMLElement>>();
+const resizedRuns = new Set<HTMLElement>();
+let settleFrame: number | undefined;
+let runObserver: ResizeObserver | undefined;
+
+const observer = () => {
+  runObserver ??= new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      for (const run of runsOfElement.get(entry.target) ?? []) {
+        resizedRuns.add(run);
+      }
+    }
+    settleFrame ??= requestAnimationFrame(() => {
+      settleFrame = undefined;
+      const runs = [...resizedRuns];
+      resizedRuns.clear();
+      settleRuns(runs);
+    });
+  });
+  return runObserver;
+};
+
+const watchRun = (run: HTMLElement) => {
+  const elements = [run, lineContainerOf(run)].filter(
+    (element): element is HTMLElement => element !== undefined,
+  );
+  for (const element of elements) {
+    const runs = runsOfElement.get(element) ?? new Set<HTMLElement>();
+    if (runs.size === 0) {
+      runsOfElement.set(element, runs);
+      observer().observe(element);
+    }
+    runs.add(run);
+  }
+  return () => {
+    resizedRuns.delete(run);
+    for (const element of elements) {
+      const runs = runsOfElement.get(element);
+      runs?.delete(run);
+      if (runs?.size === 0) {
+        runsOfElement.delete(element);
+        runObserver?.unobserve(element);
+      }
+    }
+  };
+};
+
+/**
+ * A run of a version of inline logic that is kept together (`keepWithWords`):
+ * one box, which moves to the next line whole when it does not fit at the end
+ * of a line.
+ *
+ * The pill's tint and outline are drawn on each of the pill's own lines, but
+ * not on the lines inside a box. So a run that is wider than a whole line, and
+ * would wrap inside its box, is drawn among the pill's words instead
+ * (`data-flows`), wrapping at its spaces like them, until it fits on a line
+ * again.
+ */
+export const InlineLogicTogetherRun = ({
+  children,
+}: Readonly<{ children?: ReactNode }>) => {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const run = ref.current;
+    if (run === null || typeof ResizeObserver === 'undefined') return undefined;
+    settleRuns([run]);
+    return watchRun(run);
+  }, []);
+  return (
+    <span
+      ref={ref}
+      data-inline-logic-together=""
+      className="inline-block data-flows:inline"
+    >
+      {children}
+    </span>
+  );
+};
 
 /** The most characters of one version that the pill shows before `…`. */
 export const INLINE_LOGIC_VERSION_LENGTH = 40;
@@ -216,12 +371,17 @@ export const inlineLogicVersionLook = (
 type PillPiece =
   | InlineLogicPart
   | Readonly<{ kind: 'mark' }>
+  | Readonly<{ kind: 'separator' }>
   | Readonly<{ kind: 'fallback'; text: string }>;
 
 const PILL_PIECES: WordPieces<PillPiece> = {
   text: (piece) => ('text' in piece ? piece.text : undefined),
-  // The logic mark is kept with the first word, as a value is.
-  kept: (piece) => piece.kind === 'value' || piece.kind === 'mark',
+  // The logic mark is kept with the first word, and the separator with the
+  // last word of the version before it, as a value is.
+  kept: (piece) =>
+    piece.kind === 'value' ||
+    piece.kind === 'mark' ||
+    piece.kind === 'separator',
   slice: (piece, text) => ('text' in piece ? { ...piece, text } : piece),
 };
 
@@ -230,8 +390,8 @@ const PILL_PIECES: WordPieces<PillPiece> = {
  * something, each wording once (`distinctReadings`), separated by slashes. A
  * version's values are drawn by `renderValue`. The pill wraps like the words
  * around it, except that each value stays on a line with the word before it
- * and the word after it, and the mark with the first word
- * (`keepWithWords`). With no version that shows anything, `fallback` (what
+ * and the word after it, the mark with the first word, and each slash with
+ * the last word before it (`keepWithWords`). With no version that shows anything, `fallback` (what
  * the versions depend on) stands in their place.
  */
 export const InlineLogicPillContent = ({
@@ -246,6 +406,9 @@ export const InlineLogicPillContent = ({
   const shown = distinctReadings(versions, inlineLogicVersionLook);
   const drawPiece = (piece: PillPiece, at: number): ReactNode => {
     if (piece.kind === 'mark') return <InlineLogicPillMark key={at} />;
+    if (piece.kind === 'separator') {
+      return <InlineLogicPillSeparator key={at} />;
+    }
     if (piece.kind === 'value') {
       return <Fragment key={at}>{renderValue(piece.id)}</Fragment>;
     }
@@ -269,12 +432,9 @@ export const InlineLogicPillContent = ({
   const draw = (pieces: readonly PillPiece[]) =>
     keepWithWords(pieces, PILL_PIECES).map((run, at) =>
       run.together ? (
-        // One box: it moves to the next line whole when it does not fit at
-        // the end of a line, and wraps at its spaces only when it is wider
-        // than a whole line, so it never pushes a narrow column wider.
-        <span key={at} data-inline-logic-together="" className="inline-block">
+        <InlineLogicTogetherRun key={at}>
           {run.pieces.map(drawPiece)}
-        </span>
+        </InlineLogicTogetherRun>
       ) : (
         <Fragment key={at}>{run.pieces.map(drawPiece)}</Fragment>
       ),
@@ -292,25 +452,25 @@ export const InlineLogicPillContent = ({
   return (
     <>
       {shown.map((version, index) => (
-        <Fragment key={version.key}>
-          {index > 0 && <InlineLogicPillSeparator />}
-          <span data-inline-logic-version="">
-            {draw([
-              ...(index === 0 ? [{ kind: 'mark' } as const] : []),
-              ...version.parts,
-              ...(version.cut
-                ? [
-                    {
-                      kind: 'text',
-                      text: '…',
-                      bold: false,
-                      italic: false,
-                    } as const,
-                  ]
-                : []),
-            ])}
-          </span>
-        </Fragment>
+        <span key={version.key} data-inline-logic-version="">
+          {draw([
+            ...(index === 0 ? [{ kind: 'mark' } as const] : []),
+            ...version.parts,
+            ...(version.cut
+              ? [
+                  {
+                    kind: 'text',
+                    text: '…',
+                    bold: false,
+                    italic: false,
+                  } as const,
+                ]
+              : []),
+            ...(index < shown.length - 1
+              ? [{ kind: 'separator' } as const]
+              : []),
+          ])}
+        </span>
       ))}
     </>
   );

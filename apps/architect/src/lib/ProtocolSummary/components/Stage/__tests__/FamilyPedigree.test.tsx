@@ -327,8 +327,10 @@ describe('Protocol Summary family pedigree', () => {
     const parents = [
       ...document.querySelectorAll('[data-inline-logic-version]'),
     ];
+    // The slash between two versions is drawn with the last word of the
+    // version before it.
     expect(parents.map((version) => version.textContent)).toEqual([
-      'Add your parents',
+      'Add your parents/',
       'Parents of Person’s name',
     ]);
     // A contextual attribute is a pill inside the line, named as the

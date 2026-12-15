@@ -105,8 +105,10 @@ describe('TranslationTable: built-in wording', () => {
     const versions = [
       ...(cell?.querySelectorAll('[data-inline-logic-version]') ?? []),
     ];
+    // The slash between two versions is drawn with the last word of the
+    // version before it.
     expect(versions.map((version) => version.textContent)).toEqual([
-      'Your brothers and sisters',
+      'Your brothers and sisters/',
       'Brothers and sisters of Person’s name',
     ]);
     // The contextual attribute is a pill, named as the Attribute menu names

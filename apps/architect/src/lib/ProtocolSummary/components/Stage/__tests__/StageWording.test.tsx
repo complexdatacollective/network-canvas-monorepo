@@ -86,10 +86,11 @@ describe('Protocol Summary name generator wording', () => {
       const row = rowFor('Minimum not reached');
       expect(row).not.toHaveTextContent('{count, plural');
       // Each version is written out, with the number itself as a pill named
-      // as the Attribute menu names it.
+      // as the Attribute menu names it, and the slash between two versions
+      // with the last word of the version before it.
       const versions = [...row.querySelectorAll('[data-inline-logic-version]')];
       expect(versions.map((version) => version.textContent)).toEqual([
-        'Add Minimum number of nodes more person',
+        'Add Minimum number of nodes more person/',
         'Add Minimum number of nodes more people',
       ]);
       for (const version of versions) {

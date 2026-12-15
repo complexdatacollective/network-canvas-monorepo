@@ -99,8 +99,10 @@ describe('Protocol Summary interview wording', () => {
     const row = rowFor('Too long message');
     expect(row).not.toHaveTextContent('{max, plural');
     const versions = [...row.querySelectorAll('[data-inline-logic-version]')];
+    // The slash between two versions is drawn with the last word of the
+    // version before it.
     expect(versions.map((version) => version.textContent)).toEqual([
-      'Enter at most Maximum number of characters character.',
+      'Enter at most Maximum number of characters character./',
       'Enter at most Maximum number of characters characters.',
     ]);
     // The contextual attribute is a pill, named as the Attribute menu names

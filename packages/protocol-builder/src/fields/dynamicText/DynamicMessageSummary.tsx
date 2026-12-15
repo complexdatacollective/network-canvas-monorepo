@@ -11,6 +11,7 @@ import {
   InlineLogicPillMark,
   inlineLogicPillLookClasses,
   InlineLogicPillSeparator,
+  InlineLogicTogetherRun,
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { useInterfaceLanguage } from '@codaco/fresco-ui/interfaceLanguage';
 import {
@@ -108,60 +109,105 @@ const splitValueMarks = (node: unknown): void => {
   });
 };
 
-const isValueSpan = (node: unknown): boolean =>
+/** The position among the message's values of the value a span marks. */
+const valueIndexOf = (node: unknown): number | undefined =>
   isRecord(node) &&
   node.type === 'element' &&
   isRecord(node.properties) &&
-  typeof node.properties[VALUE_PROPERTY] === 'string';
+  typeof node.properties[VALUE_PROPERTY] === 'string'
+    ? Number(node.properties[VALUE_PROPERTY])
+    : undefined;
 
-const HAST_PIECES: WordPieces<unknown> = {
-  text: (node) =>
-    isRecord(node) && node.type === 'text' && typeof node.value === 'string'
-      ? node.value
-      : undefined,
-  kept: isValueSpan,
-  slice: (node, text) => (isRecord(node) ? { ...node, value: text } : node),
-};
+const isValueSpan = (node: unknown): boolean =>
+  valueIndexOf(node) !== undefined;
+
+const valueSpan = (index: number) => ({
+  type: 'element',
+  tagName: 'span',
+  properties: { [VALUE_PROPERTY]: String(index) },
+  children: [],
+});
 
 /**
- * Keeps each value of a version of inline logic on a line with the word
- * before it and the word after it (`keepWithWords`), as the pill's editor
- * does: each run kept together is drawn as one box (`SummaryValueSpan`).
+ * Puts the value at `index` after the last word of the text, inside the
+ * paragraph and emphasis that the word is in (never inside a link), so that
+ * it is kept with that word (`keepValuesWithWords`).
  */
-const keepValuesWithWords = (node: unknown): void => {
-  if (!isRecord(node) || !Array.isArray(node.children)) return;
-  node.children.forEach(keepValuesWithWords);
-  if (!node.children.some(isValueSpan)) return;
-  node.children = keepWithWords(node.children, HAST_PIECES).flatMap((run) =>
-    run.together
-      ? [
-          {
-            type: 'element',
-            tagName: 'span',
-            properties: { [TOGETHER_PROPERTY]: '' },
-            children: [...run.pieces],
-          },
-        ]
-      : run.pieces,
-  );
+const appendValue =
+  (index: number) =>
+  (tree: unknown): void => {
+    let into = tree;
+    for (;;) {
+      if (!isRecord(into) || !Array.isArray(into.children)) return;
+      const last = into.children.findLast(
+        (child: unknown) =>
+          !(
+            isRecord(child) &&
+            child.type === 'text' &&
+            typeof child.value === 'string' &&
+            child.value.trim() === ''
+          ),
+      );
+      if (
+        !isRecord(last) ||
+        last.type !== 'element' ||
+        last.tagName === 'a' ||
+        isValueSpan(last) ||
+        !Array.isArray(last.children)
+      ) {
+        break;
+      }
+      into = last;
+    }
+    into.children.push(valueSpan(index));
+  };
+
+/**
+ * Keeps each value of a version of inline logic for which `kept` holds on a
+ * line with the word before it and the word after it (`keepWithWords`), as
+ * the pill's editor does: each run kept together is drawn as one box
+ * (`SummaryValueSpan`).
+ */
+const keepValuesWithWords = (kept: (index: number) => boolean) => {
+  const isKept = (node: unknown) => {
+    const index = valueIndexOf(node);
+    return index !== undefined && kept(index);
+  };
+  const pieces: WordPieces<unknown> = {
+    text: (node) =>
+      isRecord(node) && node.type === 'text' && typeof node.value === 'string'
+        ? node.value
+        : undefined,
+    kept: isKept,
+    slice: (node, text) => (isRecord(node) ? { ...node, value: text } : node),
+  };
+  const visit = (node: unknown): void => {
+    if (!isRecord(node) || !Array.isArray(node.children)) return;
+    node.children.forEach(visit);
+    if (!node.children.some(isKept)) return;
+    node.children = keepWithWords(node.children, pieces).flatMap((run) =>
+      run.together
+        ? [
+            {
+              type: 'element',
+              tagName: 'span',
+              properties: { [TOGETHER_PROPERTY]: '' },
+              children: [...run.pieces],
+            },
+          ]
+        : run.pieces,
+    );
+  };
+  return visit;
 };
 
 const valueMarkPlugin = () => splitValueMarks;
-const keepValuesWithWordsPlugin = () => keepValuesWithWords;
 const SUMMARY_REHYPE_PLUGINS = [valueMarkPlugin];
-const PILL_REHYPE_PLUGINS = [valueMarkPlugin, keepValuesWithWordsPlugin];
 
-/**
- * A run of a version of inline logic that is kept together: one box, which
- * moves to the next line whole when it does not fit at the end of a line,
- * and wraps at its spaces only when it is wider than a whole line, so it
- * never pushes a narrow column or table cell wider.
- */
-const TogetherRun = ({ children }: Readonly<{ children?: ReactNode }>) => (
-  <span data-inline-logic-together="" className="inline-block">
-    {children}
-  </span>
-);
+type RehypePlugins = NonNullable<
+  ComponentProps<typeof RenderMarkdown>['rehypePlugins']
+>;
+type Pluggable = RehypePlugins[number];
 
 /**
  * How markdown spread over several lines is drawn: which elements it keeps
@@ -201,7 +247,7 @@ function SummaryValueSpan({
 }>) {
   const shownValue = useContext(SummaryValueContext);
   if (node?.properties?.[TOGETHER_PROPERTY] !== undefined) {
-    return <TogetherRun>{children}</TogetherRun>;
+    return <InlineLogicTogetherRun>{children}</InlineLogicTogetherRun>;
   }
   const index = node?.properties?.[VALUE_PROPERTY];
   if (typeof index !== 'string') return <span>{children}</span>;
@@ -241,29 +287,32 @@ const versionReading = (nodes: readonly MessageNode[]): string =>
  * The pill of inline logic, as its editor draws it: the logic mark, then
  * each version that shows something, each wording once, separated by
  * slashes, each drawn by `renderVersion`, which keeps the mark (`lead`, for
- * the first version) and each value with their words, as the editor does.
+ * the first version), each value, and the slash after the version (`trail`)
+ * with their words, as the editor does.
  */
 function InlineLogicSummaryPill({
   versions,
   renderVersion,
 }: Readonly<{
   versions: readonly (readonly MessageNode[])[];
-  renderVersion: (nodes: readonly MessageNode[], lead?: ReactNode) => ReactNode;
+  renderVersion: (
+    nodes: readonly MessageNode[],
+    lead?: ReactNode,
+    trail?: ReactNode,
+  ) => ReactNode;
 }>) {
   const shown = distinctReadings(versions, versionReading);
   return (
     <span data-inline-logic-summary="" className={inlineLogicPillLookClasses()}>
       {shown.length === 0 && <InlineLogicPillMark />}
       {shown.map((nodes, index) => (
-        <Fragment key={index}>
-          {index > 0 && <InlineLogicPillSeparator />}
-          <span data-inline-logic-version="">
-            {renderVersion(
-              nodes,
-              index === 0 ? <InlineLogicPillMark /> : undefined,
-            )}
-          </span>
-        </Fragment>
+        <span key={index} data-inline-logic-version="">
+          {renderVersion(
+            nodes,
+            index === 0 ? <InlineLogicPillMark /> : undefined,
+            index < shown.length - 1 ? <InlineLogicPillSeparator /> : undefined,
+          )}
+        </span>
       ))}
     </span>
   );
@@ -317,17 +366,22 @@ export function MessageNodesSummary({
   const elements = multiline ? blockMarkdown : LABEL_MARKDOWN;
   const allowedElements = [...elements.allowedElements, 'span'];
   const labelLanguage = useInterfaceLanguage();
+  const logicOf = (piece: MessageSwitch) =>
+    inlineLogic ? readInlineLogic(piece) : undefined;
 
   /**
    * Draws a level of a message. In a pill of inline logic (`inPill`), each
-   * value stays on a line with its words, and `lead` (the logic mark) with
-   * the first word.
+   * value stays on a line with its words, `lead` (the logic mark) with the
+   * first word, and `trail` (the slash after a version) with the last word.
+   * A piece of inline logic inside the pill is a pill of its own that wraps
+   * like the words around it, so it is not kept with them.
    */
   function render(
     levelNodes: readonly MessageNode[],
     plural: string | undefined,
     inPill = false,
     lead?: ReactNode,
+    trail?: ReactNode,
   ): ReactNode {
     const whole =
       versionLabel === undefined ? undefined : wholeSwitch(levelNodes);
@@ -364,14 +418,16 @@ export function MessageNodesSummary({
               </span>
             ))}
           </span>
+          {trail}
         </>
       );
     }
-    const held: (string | MessageSwitch | Readonly<{ lead: ReactNode }>)[] = [];
+    const held: (string | MessageSwitch | Readonly<{ drawn: ReactNode }>)[] =
+      [];
     let source = '';
     if (lead !== undefined) {
       source += String.fromCodePoint(VALUE_MARK);
-      held.push({ lead });
+      held.push({ drawn: lead });
     }
     for (const node of levelNodes) {
       if (node.kind === 'text') {
@@ -389,12 +445,23 @@ export function MessageNodesSummary({
         );
       }
     }
+    // The slash after a version, drawn after its last word.
+    const trailIndex = trail === undefined ? undefined : held.length;
+    if (trail !== undefined) held.push({ drawn: trail });
+    const kept = (index: number) => {
+      const piece = held[index];
+      return !(
+        typeof piece === 'object' &&
+        'kind' in piece &&
+        logicOf(piece) !== undefined
+      );
+    };
     const shown = (index: number, at: number): ReactNode => {
       const piece = held[index];
       if (piece === undefined) return undefined;
       if (typeof piece === 'string') return pill(valuePill(piece), at);
-      if ('lead' in piece) return <Fragment key={at}>{piece.lead}</Fragment>;
-      const logic = inlineLogic ? readInlineLogic(piece) : undefined;
+      if ('drawn' in piece) return <Fragment key={at}>{piece.drawn}</Fragment>;
+      const logic = logicOf(piece);
       if (logic !== undefined) {
         return (
           <InlineLogicSummaryPill
@@ -402,14 +469,21 @@ export function MessageNodesSummary({
             versions={inlineLogicVersions(logic).versions.map(({ content }) =>
               inlineContentNodes(content),
             )}
-            renderVersion={(version, versionLead) =>
-              render(version, undefined, true, versionLead)
+            renderVersion={(version, versionLead, versionTrail) =>
+              render(version, undefined, true, versionLead, versionTrail)
             }
           />
         );
       }
       return pill(switchPill?.(piece) ?? valuePill(piece.argument), at);
     };
+    const pillPlugins = (): RehypePlugins => [
+      valueMarkPlugin,
+      ...(trailIndex === undefined
+        ? []
+        : [[appendValue, trailIndex] satisfies Pluggable]),
+      [keepValuesWithWords, kept],
+    ];
     if (markdown) {
       return (
         <SummaryValueContext value={(index) => shown(index, 0)}>
@@ -420,9 +494,7 @@ export function MessageNodesSummary({
                 ? [...LABEL_MARKDOWN.allowedElements, 'span']
                 : allowedElements
             }
-            rehypePlugins={
-              inPill ? PILL_REHYPE_PLUGINS : SUMMARY_REHYPE_PLUGINS
-            }
+            rehypePlugins={inPill ? pillPlugins() : SUMMARY_REHYPE_PLUGINS}
             components={{ ...elements.components, span: SummaryValueSpan }}
             blockImages={inPill ? undefined : elements.blockImages}
           >
@@ -441,16 +513,19 @@ export function MessageNodesSummary({
         pieces[pieces.length - 1] = last + character;
       else pieces.push(character);
     }
+    if (trailIndex !== undefined) pieces.push(trailIndex);
     const drawPiece = (piece: string | number, at: number): ReactNode =>
       typeof piece === 'number' ? shown(piece, at) : piece;
     if (!inPill) return pieces.map(drawPiece);
     return keepWithWords(pieces, {
       text: (piece) => (typeof piece === 'string' ? piece : undefined),
-      kept: (piece) => typeof piece === 'number',
+      kept: (piece) => typeof piece === 'number' && kept(piece),
       slice: (_piece, text) => text,
     }).map((run, at) =>
       run.together ? (
-        <TogetherRun key={at}>{run.pieces.map(drawPiece)}</TogetherRun>
+        <InlineLogicTogetherRun key={at}>
+          {run.pieces.map(drawPiece)}
+        </InlineLogicTogetherRun>
       ) : (
         <Fragment key={at}>{run.pieces.map(drawPiece)}</Fragment>
       ),
