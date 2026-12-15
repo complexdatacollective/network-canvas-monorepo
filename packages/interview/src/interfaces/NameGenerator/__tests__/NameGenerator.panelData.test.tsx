@@ -41,8 +41,20 @@ vi.mock('../../../components/NodeList', () => ({
 }));
 vi.mock('../../../components/NodeBin', () => ({ default: () => null }));
 vi.mock('../../../components/Prompts', () => ({ default: () => null }));
-vi.mock('../components/NodePanels', () => ({ default: () => null }));
-vi.mock('../components/NodeForm', () => ({ default: () => null }));
+// Whether the stage still lets people be added from a panel or the form.
+const addingAllowed = { fromPanels: true, fromForm: true };
+vi.mock('../components/NodePanels', () => ({
+  default: (props: { disableAddNew: boolean }) => {
+    addingAllowed.fromPanels = !props.disableAddNew;
+    return null;
+  },
+}));
+vi.mock('../components/NodeForm', () => ({
+  default: (props: { disabled: boolean }) => {
+    addingAllowed.fromForm = !props.disabled;
+    return null;
+  },
+}));
 vi.mock('../components/QuickNodeForm', () => ({ default: () => null }));
 vi.mock('../../../hooks/useMediaQuery', () => ({ default: () => false }));
 
@@ -100,13 +112,22 @@ const externalNode: NcNode = {
   [entityAttributesProperty]: { [NAME_VAR]: 'Alice' },
 };
 
-async function makeStore({ unlocked }: { unlocked: boolean }) {
-  const store = createEncryptionStore([], [stage], variables);
+async function makeStore({
+  unlocked,
+  stageToRender = stage,
+}: {
+  unlocked: boolean;
+  stageToRender?: StageProps<'NameGenerator'>['stage'];
+}) {
+  const store = createEncryptionStore([], [stageToRender], variables);
   if (unlocked) await unlockWith(store, PASSPHRASE);
   return store;
 }
 
-function renderStage(store: Awaited<ReturnType<typeof makeStore>>) {
+function renderStage(
+  store: Awaited<ReturnType<typeof makeStore>>,
+  stageToRender: StageProps<'NameGenerator'>['stage'] = stage,
+) {
   mainListDrops.length = 0;
   function Wrapper({ children }: { children: ReactNode }) {
     return (
@@ -121,7 +142,7 @@ function renderStage(store: Awaited<ReturnType<typeof makeStore>>) {
   }
   render(
     <NameGenerator
-      stage={stage}
+      stage={stageToRender}
       getNavigationHelpers={() => ({
         moveForward: vi.fn(),
         moveBackward: vi.fn(),
@@ -224,5 +245,62 @@ describe('NameGenerator with an encrypted variable in panel data', () => {
     expect(taken).toBe(false);
     expect(store.getState().ui.showPassphrasePrompter).toBe(true);
     expect(store.getState().session.network).toBe(before);
+  });
+});
+
+describe('NameGenerator with a maximum, while an add is under way', () => {
+  const stageOfOne = { ...stage, behaviours: { maxNodes: 1 } };
+  const secondNode: NcNode = {
+    [entityPrimaryKeyProperty]: 'roster-row-2',
+    type: NODE_TYPE,
+    [entityAttributesProperty]: { [NAME_VAR]: 'Bea' },
+  };
+
+  const addedIds = (store: Awaited<ReturnType<typeof makeStore>>) =>
+    store
+      .getState()
+      .session.network.nodes.map((node) => node[entityPrimaryKeyProperty]);
+
+  it('lets no one else be added, or dropped, until the add finishes', async () => {
+    const store = await makeStore({
+      unlocked: true,
+      stageToRender: stageOfOne,
+    });
+    renderStage(store, stageOfOne);
+    expect(addingAllowed).toEqual({ fromPanels: true, fromForm: true });
+
+    act(() => {
+      void mainListDrops.at(-1)?.([externalNode]);
+    });
+
+    expect(store.getState().session.network.nodes).toEqual([]);
+    expect(addingAllowed).toEqual({ fromPanels: false, fromForm: false });
+
+    // A drag of a second person that began before the first was dropped.
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await mainListDrops.at(-1)?.([secondNode]);
+    });
+
+    expect(taken).toBe(false);
+    await store.writesSettled();
+    expect(addedIds(store)).toEqual(['roster-row-1']);
+  });
+
+  it('adds only as many of the people dropped together as the maximum allows', async () => {
+    const store = await makeStore({
+      unlocked: true,
+      stageToRender: stageOfOne,
+    });
+    const drop = renderStage(store, stageOfOne);
+
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await drop([externalNode, secondNode]);
+    });
+
+    expect(taken).toBe(true);
+    await store.writesSettled();
+    expect(addedIds(store)).toEqual(['roster-row-1']);
   });
 });

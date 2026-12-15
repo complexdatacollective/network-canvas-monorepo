@@ -300,7 +300,7 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   // passphrase has been entered.
   const encryptionLocked = useEncryption && !unlocked;
 
-  const { maxNodesReached } = useNodeLimits({
+  useNodeLimits({
     stageNodeCount,
     minNodes,
     maxNodes,
@@ -363,11 +363,16 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
       requirePassphrase();
       return false;
     }
-    let added = false;
+    // People whose add is under way count toward the stage's maximum, so
+    // drops made while an add awaits encryption cannot take it past the limit.
+    let addedCount = 0;
     for (const node of nodes) {
-      added = (await addRosterNode(node)) || added;
+      if (stageNodeCount + addedCount + addingRef.current.size >= maxNodes) {
+        break;
+      }
+      if (await addRosterNode(node)) addedCount += 1;
     }
-    return added;
+    return addedCount > 0;
   };
 
   // Says whether anyone was taken off the question.
@@ -391,12 +396,14 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
       return true;
     }
 
-    if (maxNodesReached) {
+    // Adds under way count toward the maximum, so no one else can be dragged
+    // in while they finish.
+    if (stageNodeCount + adding.size >= maxNodes) {
       return true;
     }
 
     return false;
-  }, [maxNodesReached, itemsStatus, encryptionLocked]);
+  }, [stageNodeCount, adding, maxNodes, itemsStatus, encryptionLocked]);
 
   // --- Exclude added items, and those being added, from source panel ---
   const filteredItems = useMemo(() => {

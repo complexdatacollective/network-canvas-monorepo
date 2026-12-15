@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useStore } from 'react-redux';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { ResizableFlexPanel } from '@codaco/fresco-ui/ResizableFlexPanel';
@@ -39,7 +40,7 @@ import {
   addNodeToPrompt as addNodeToPromptAction,
   deleteNode as deleteNodeAction,
 } from '../../store/modules/session';
-import { useAppDispatch } from '../../store/store';
+import { type RootState, useAppDispatch } from '../../store/store';
 import { useInterviewToast } from '../../toast/useInterviewToast';
 import type { StageProps } from '../../types';
 import { requireSingleStageNodeType } from '../../utils/stageNodeType';
@@ -93,7 +94,15 @@ const NameGenerator = (props: NameGeneratorProps) => {
   );
 
   const dispatch = useAppDispatch();
-  const { currentStep } = useCurrentStep();
+  const store = useStore<RootState>();
+  const { currentStep, displayedStep } = useCurrentStep();
+
+  // How many new people are being added. Protecting their answers can take a
+  // while, and until they are in the network they still count toward the
+  // stage's maximum. The ref answers a drop straight away; the state
+  // re-renders.
+  const addingRef = useRef(0);
+  const [addingCount, setAddingCount] = useState(0);
 
   const useEncryption = useMemo(() => {
     if (
@@ -159,8 +168,10 @@ const NameGenerator = (props: NameGeneratorProps) => {
         allowUnknownAttributes?: boolean;
         modelData?: { [entityPrimaryKeyProperty]: NcNode[EntityPrimaryKey] };
       },
-    ) =>
-      dispatch(
+    ) => {
+      addingRef.current += 1;
+      setAddingCount(addingRef.current);
+      return dispatch(
         addNodeAction({
           type: nodeType,
           attributeData: attributes,
@@ -171,7 +182,11 @@ const NameGenerator = (props: NameGeneratorProps) => {
           modelData: options?.modelData,
           currentStep,
         }),
-      ),
+      ).finally(() => {
+        addingRef.current -= 1;
+        setAddingCount(addingRef.current);
+      });
+    },
     [dispatch, nodeType, codebookForNodeType, currentStep],
   );
 
@@ -181,7 +196,7 @@ const NameGenerator = (props: NameGeneratorProps) => {
     [dispatchAddNode],
   );
 
-  const { maxNodesReached } = useNodeLimits({
+  useNodeLimits({
     stageNodeCount,
     minNodes,
     maxNodes,
@@ -189,6 +204,10 @@ const NameGenerator = (props: NameGeneratorProps) => {
     maxNodesNotice: wording.shown('maxNodesNotice'),
     isLastPrompt,
   });
+
+  // People still being added count toward the maximum, so no one else can be
+  // added while they finish.
+  const maxNodesReached = stageNodeCount + addingCount >= maxNodes;
 
   // The attributes of a person dropped from a panel, whose external data may
   // have attributes that are not in the codebook.
@@ -222,6 +241,15 @@ const NameGenerator = (props: NameGeneratorProps) => {
 
     let added = false;
     for (const node of nodes) {
+      // Read from the store rather than the render, so the people this drop
+      // has already added, and those still being added, count.
+      if (
+        getStageNodeCount(store.getState(), displayedStep) +
+          addingRef.current >=
+        maxNodes
+      ) {
+        break;
+      }
       if (isNetworkNode(node)) {
         added =
           writeSucceeded(
