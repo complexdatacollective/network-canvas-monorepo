@@ -7,7 +7,7 @@
   "networkExporters.warning.columnRenamed.fromVariableItem": "Nos arquivos {format, select, csv {CSV} other {GraphML}} do protocolo {protocolName}, a coluna “{column}” {entity, select, ego {do ego} other {do tipo {entityTypeName}}}, da variável {variable}, foi gravada como “{renamedTo}”.",
   "networkExporters.warning.columnRenamed.item": "Nos arquivos {format, select, csv {CSV} other {GraphML}} do protocolo {protocolName}, a coluna “{column}” {entity, select, ego {do ego} other {do tipo {entityTypeName}}} foi gravada como “{renamedTo}”.",
   "networkExporters.warning.columnRenamed.title": "Algumas colunas receberam novos nomes",
-  "networkExporters.warning.nodeLabelUnworded.description": "Estes tipos de nó usam o Rótulo padrão, mas a redação do Rótulo padrão não foi repassada à exportação, por isso os nós desses tipos foram gravados sem rótulo. O aplicativo que executou a exportação precisa repassar à exportação a redação fornecida pelo Network Canvas. Os tipos de nó afetados são:",
+  "networkExporters.warning.nodeLabelUnworded.description": "Estes tipos de nó usam o Rótulo padrão, mas o aplicativo que executou a exportação não incluiu a redação do Rótulo padrão, então os nós desses tipos foram gravados sem rótulo. O aplicativo precisa incluir a redação fornecida pelo Network Canvas ao executar a exportação. Os tipos de nó afetados são:",
   "networkExporters.warning.nodeLabelUnworded.item": "O tipo de nó “{nodeTypeName}” do protocolo {protocolName}",
   "networkExporters.warning.nodeLabelUnworded.title": "Alguns nós não têm rótulo nos arquivos GraphML",
   "networkExporters.warning.xmlCharacters.caseId": "ID do caso",

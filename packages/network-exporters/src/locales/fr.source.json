@@ -7,7 +7,7 @@
   "networkExporters.warning.columnRenamed.fromVariableItem": "In the {format, select, csv {CSV} other {GraphML}} files of {protocolName}, the {entity, select, ego {ego} other {{entityTypeName}}} column “{column}”, from the variable {variable}, was written as “{renamedTo}”.",
   "networkExporters.warning.columnRenamed.item": "In the {format, select, csv {CSV} other {GraphML}} files of {protocolName}, the {entity, select, ego {ego} other {{entityTypeName}}} column “{column}” was written as “{renamedTo}”.",
   "networkExporters.warning.columnRenamed.title": "Some columns were given new names",
-  "networkExporters.warning.nodeLabelUnworded.description": "These node types use the default Label, but the wording of the default Label was not given to the export, so their nodes were written without a label. The application that ran the export must provide the export with the wording supplied by Network Canvas. The affected node types are:",
+  "networkExporters.warning.nodeLabelUnworded.description": "These node types use the default Label, but the application that ran the export did not include the wording of the default Label, so their nodes were written without a label. The application must include the wording supplied by Network Canvas when it runs the export. The affected node types are:",
   "networkExporters.warning.nodeLabelUnworded.item": "The node type “{nodeTypeName}” in {protocolName}",
   "networkExporters.warning.nodeLabelUnworded.title": "Some nodes have no label in the GraphML files",
   "networkExporters.warning.xmlCharacters.caseId": "Case ID",

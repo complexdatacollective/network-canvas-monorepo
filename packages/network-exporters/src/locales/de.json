@@ -7,7 +7,7 @@
   "networkExporters.warning.columnRenamed.fromVariableItem": "In den {format, select, csv {CSV} other {GraphML}}-Dateien zu {protocolName} wurde die Spalte „{column}“, die zur Variablen {variable} gehört, für {entity, select, ego {Ego} other {{entityTypeName}}} als „{renamedTo}“ geschrieben.",
   "networkExporters.warning.columnRenamed.item": "In den {format, select, csv {CSV} other {GraphML}}-Dateien zu {protocolName} wurde die Spalte „{column}“ für {entity, select, ego {Ego} other {{entityTypeName}}} als „{renamedTo}“ geschrieben.",
   "networkExporters.warning.columnRenamed.title": "Einige Spalten haben neue Namen erhalten",
-  "networkExporters.warning.nodeLabelUnworded.description": "Diese Knotentypen verwenden die Standardbezeichnung, aber der Wortlaut der Standardbezeichnung wurde dem Export nicht übergeben, daher wurden ihre Knoten ohne Bezeichnung geschrieben. Die Anwendung, die den Export ausgeführt hat, muss dem Export den von Network Canvas mitgelieferten Wortlaut bereitstellen. Betroffen sind folgende Knotentypen:",
+  "networkExporters.warning.nodeLabelUnworded.description": "Diese Knotentypen verwenden die Standardbezeichnung, aber die Anwendung, die den Export ausgeführt hat, hat den Wortlaut der Standardbezeichnung nicht einbezogen, daher wurden ihre Knoten ohne Bezeichnung geschrieben. Die Anwendung muss beim Ausführen des Exports den von Network Canvas mitgelieferten Wortlaut einbeziehen. Betroffen sind folgende Knotentypen:",
   "networkExporters.warning.nodeLabelUnworded.item": "Der Knotentyp „{nodeTypeName}“ in {protocolName}",
   "networkExporters.warning.nodeLabelUnworded.title": "Einige Knoten haben in den GraphML-Dateien keine Bezeichnung",
   "networkExporters.warning.xmlCharacters.caseId": "Fall-ID",

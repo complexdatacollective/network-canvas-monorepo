@@ -1,7 +1,7 @@
 ---
 title: Narrativa
 navOrder: 10
-translatedFrom: b22e037f2d4d088c74e8baed7b4de72e9359032d
+translatedFrom: 13c32d747f1a775b50dc09f572e7bed095c2f574
 ---
 
 <InterfaceSummary type="Narrative">
