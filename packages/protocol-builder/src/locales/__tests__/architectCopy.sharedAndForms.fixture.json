@@ -10,7 +10,7 @@
     "from": "74a07e626 architect.sections.filteredEdgeType.edgeSetup"
   },
   "protocolBuilder.subjectSection.nodeDescription": {
-    "en": "Choose the node type this stage creates.",
+    "en": "Choose the node type that this stage creates.",
     "es": "Elige el tipo de nodo que crea esta etapa.",
     "from": "74a07e626 architect.sections.nodeType.chooseTheNodeTypeThisStage, minus the filter clause (§3 is its own section here)"
   },

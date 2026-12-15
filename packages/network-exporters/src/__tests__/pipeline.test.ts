@@ -1,24 +1,36 @@
+import { DOMParser, type Element, MIME_TYPE } from '@xmldom/xmldom';
 import { type Cause, Effect, Layer, Queue, Result } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 
-import { entityAttributesProperty } from '@codaco/shared-consts';
+import {
+  entityAttributesProperty,
+  entityPrimaryKeyProperty,
+} from '@codaco/shared-consts';
 
 import { DatabaseError, describeExportError } from '../errors';
 import type { ExportEvent } from '../events';
-import type { InterviewExportInput, ProtocolExportInput } from '../input';
+import type {
+  ExportCodebook,
+  InterviewExportInput,
+  ProtocolExportInput,
+} from '../input';
 import type { OutputEntry } from '../output';
 import { exportPipeline } from '../pipeline';
 import { InterviewRepository } from '../services/InterviewRepository';
 import { Output } from '../services/Output';
 import { ProtocolRepository } from '../services/ProtocolRepository';
 import type * as GetFormatterModule from '../utils/getFormatter';
+import { runRecordedExport } from './exportHarness';
+import { testTypeId, testVariableId } from './testIds';
+
+const mockFormatters = vi.hoisted(() => ({ failAttributeList: true }));
 
 vi.mock('../utils/getFormatter', async (importOriginal) => {
   const original = await importOriginal<typeof GetFormatterModule>();
   return {
     ...original,
     getFormatter: (format: Parameters<typeof original.getFormatter>[0]) => {
-      if (format === 'attributeList') {
+      if (format === 'attributeList' && mockFormatters.failAttributeList) {
         return () => {
           throw new Error('mock formatter failure');
         };
@@ -42,6 +54,7 @@ const protocol = (hash: string): ProtocolExportInput => ({
   hash,
   name: `Protocol ${hash}`,
   codebook: { node: {}, edge: {} },
+  layoutNodeTypes: {},
 });
 
 const recordingOutput = () => {
@@ -251,5 +264,188 @@ describe('exportPipeline', () => {
     expect(missingFailures).toHaveLength(1);
     expect(missingFailures[0]?.sessionId).toBe('s-missing');
     expect(result.successfulExports.length).toBeGreaterThan(0);
+  });
+
+  // A directed type with a rule from Person to Place, and an undirected type
+  // with a rule from Person to Person, written with the attribute list
+  // formatter left real.
+  const runEndpointRulesExport = async () => {
+    const person = testTypeId('person');
+    const place = testTypeId('place');
+    const visits = testTypeId('visits');
+    const knows = testTypeId('knows');
+    const nameVariable = testVariableId('name');
+    const node = (uid: string, type: string, name: string) => ({
+      [entityPrimaryKeyProperty]: uid,
+      type,
+      [entityAttributesProperty]: { [nameVariable]: name },
+    });
+    const session: InterviewExportInput = {
+      id: 'interview-rules',
+      participantIdentifier: 'p-rules',
+      startTime: new Date('2025-01-01'),
+      finishTime: new Date('2025-01-01'),
+      network: {
+        nodes: [
+          node('n1', person, 'Dee'),
+          node('n2', person, 'Carl'),
+          node('n3', place, 'Park'),
+        ],
+        edges: [
+          {
+            [entityPrimaryKeyProperty]: 'e1',
+            from: 'n1',
+            to: 'n3',
+            type: visits,
+            [entityAttributesProperty]: {},
+          },
+          {
+            [entityPrimaryKeyProperty]: 'e2',
+            from: 'n2',
+            to: 'n1',
+            type: knows,
+            [entityAttributesProperty]: {},
+          },
+        ],
+        ego: {
+          [entityPrimaryKeyProperty]: 'ego',
+          [entityAttributesProperty]: {},
+        },
+      },
+      protocolHash: 'rules',
+      finishOutcome: 'completed',
+    };
+    const nodeType = (
+      name: string,
+    ): NonNullable<ExportCodebook['node']>[string] => ({
+      name,
+      color: 'node-color-seq-1',
+      shape: { default: 'circle' },
+      variables: { [nameVariable]: { name: 'name', type: 'text' } },
+    });
+
+    mockFormatters.failAttributeList = false;
+    try {
+      return await runRecordedExport(
+        { ...defaultExportOptions, exportCSV: true },
+        [session],
+        {
+          hash: 'rules',
+          name: 'Rules',
+          codebook: {
+            node: { [person]: nodeType('Person'), [place]: nodeType('Place') },
+            edge: {
+              [visits]: {
+                name: 'Visits',
+                color: 'edge-color-seq-1',
+                directed: true,
+                endpointRules: [{ sourceType: person, targetType: place }],
+              },
+              [knows]: {
+                name: 'Knows',
+                color: 'edge-color-seq-2',
+                endpointRules: [{ sourceType: person, targetType: person }],
+              },
+            },
+          },
+          layoutNodeTypes: {},
+        },
+      );
+    } finally {
+      mockFormatters.failAttributeList = true;
+    }
+  };
+
+  const fileOf = (files: Map<string, string>, ending: string) => {
+    const entry = [...files].find(([name]) => name.endsWith(ending));
+    expect({ ending, written: entry !== undefined }).toEqual({
+      ending,
+      written: true,
+    });
+    return entry?.[1] ?? '';
+  };
+
+  it('no export file contains endpoint rules', async () => {
+    const { files, result } = await runEndpointRulesExport();
+    const fileEndingIn = (ending: string) => fileOf(files, ending);
+
+    expect(result.status).toBe('success');
+    expect([...files.keys()]).toHaveLength(6);
+    const csv = (...rows: string[]) => rows.map((row) => `${row}\r\n`).join('');
+
+    expect(fileEndingIn('_attributeList_Person.csv')).toBe(
+      csv(
+        'nodeID,networkCanvasEgoUUID,networkCanvasUUID,name',
+        '1,ego,n1,Dee',
+        '2,ego,n2,Carl',
+      ),
+    );
+    expect(fileEndingIn('_attributeList_Place.csv')).toBe(
+      csv(
+        'nodeID,networkCanvasEgoUUID,networkCanvasUUID,name',
+        '3,ego,n3,Park',
+      ),
+    );
+    const edgeListHeader =
+      'edgeID,from,to,networkCanvasEgoUUID,networkCanvasUUID,networkCanvasSourceUUID,networkCanvasTargetUUID';
+    expect(fileEndingIn('_edgeList_Visits.csv')).toBe(
+      csv(edgeListHeader, '1,1,3,ego,e1,n1,n3'),
+    );
+    expect(fileEndingIn('_edgeList_Knows.csv')).toBe(
+      csv(edgeListHeader, '2,2,1,ego,e2,n2,n1'),
+    );
+    fileEndingIn('_ego.csv');
+
+    for (const [name, text] of files) {
+      expect({
+        name,
+        rules: text.match(/endpoint.?rules|source.?type|target.?type/gi),
+      }).toEqual({ name, rules: null });
+    }
+  });
+
+  it('a GraphML file written by the pipeline marks edges of a directed type', async () => {
+    const { files, result } = await runEndpointRulesExport();
+    expect(result.status).toBe('success');
+
+    const graphML = new DOMParser().parseFromString(
+      fileOf(files, '.graphml'),
+      MIME_TYPE.XML_APPLICATION,
+    );
+    const uuidOf = (element: Element) =>
+      Array.from(element.getElementsByTagName('data')).find(
+        (data) => data.getAttribute('key') === 'networkCanvasUUID',
+      )?.textContent;
+    const nodeIds = new Map(
+      Array.from(graphML.getElementsByTagName('node')).map((element) => [
+        uuidOf(element),
+        element.getAttribute('id'),
+      ]),
+    );
+    expect(
+      graphML.getElementsByTagName('graph')[0]?.getAttribute('edgedefault'),
+    ).toBe('undirected');
+    expect(
+      Array.from(graphML.getElementsByTagName('edge')).map((element) => ({
+        uuid: uuidOf(element),
+        source: element.getAttribute('source'),
+        target: element.getAttribute('target'),
+        directed: element.getAttribute('directed'),
+      })),
+    ).toEqual([
+      {
+        uuid: 'e1',
+        source: nodeIds.get('n1'),
+        target: nodeIds.get('n3'),
+        directed: 'true',
+      },
+      {
+        uuid: 'e2',
+        source: nodeIds.get('n2'),
+        target: nodeIds.get('n1'),
+        directed: null,
+      },
+    ]);
+    expect(nodeIds.get('n1')).toEqual(expect.any(String));
   });
 });

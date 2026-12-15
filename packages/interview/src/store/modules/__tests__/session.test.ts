@@ -23,9 +23,12 @@ import type { AppDispatch } from '../../store';
 import sessionReducer, {
   addEdge,
   addNode,
+  addNodesAndEdges,
   addNodeToPrompt,
+  deleteEdge,
   deleteNode,
   removeNodeFromPrompt,
+  toggleEdge,
   toggleNodeAttributes,
   updateEdge,
   updateEgo,
@@ -61,6 +64,7 @@ const EGO_REMOVE = testVariableId('egoRemove');
 const EGO_ADDED = testVariableId('egoAdded');
 const IS_CLOSE_TIE = testVariableId('isCloseTie');
 const IS_FAMILY = testVariableId('isFamily');
+const NODE_LAYOUT = testVariableId('nodeLayout');
 
 /**
  * Minimal store setup for testing session thunks.
@@ -443,15 +447,17 @@ function createTestStoreWithEgo(options: {
 function createTestStoreWithEdge(options: {
   edgeVariables?: Record<string, { name: string }>;
   edges?: NcEdge[];
+  directed?: true;
 }) {
   const edgeTypeId = EDGE_TYPE;
-  const { edgeVariables = {}, edges = [] } = options;
+  const { edgeVariables = {}, edges = [], directed } = options;
 
   const network = createInitialNetwork();
-  // Add two nodes so we can create edges between them
+  // Three nodes, so a pair can share one endpoint with a stored edge.
   network.nodes = [
     { _uid: 'node-1', type: PERSON, [entityAttributesProperty]: {} },
     { _uid: 'node-2', type: PERSON, [entityAttributesProperty]: {} },
+    { _uid: 'node-3', type: PERSON, [entityAttributesProperty]: {} },
   ];
   network.edges = edges;
 
@@ -501,6 +507,7 @@ function createTestStoreWithEdge(options: {
           [typeId]: {
             name: 'friendship',
             variables,
+            ...(directed && { directed }),
           },
         },
         node: {},
@@ -567,6 +574,7 @@ function createMutationStore() {
           },
         },
       },
+      layouts: { [NODE_LAYOUT]: { name: 'nodeLayout' } },
       edge: {
         [FRIENDSHIP]: {
           name: 'Friendship',
@@ -589,7 +597,7 @@ function createMutationStore() {
       {
         id: 'stage-1',
         type: 'NameGenerator',
-        subject: { entity: 'node', type: PERSON },
+        subject: { entity: 'node', types: [PERSON] },
         prompts: [{ id: 'prompt-1' }],
       },
     ],
@@ -632,6 +640,27 @@ describe('attribute patch reducers', () => {
       [NODE_ADDED]: false,
     });
     expect(node?.[entitySecureAttributesMeta]).toBeUndefined();
+  });
+
+  it('toggleNodeAttributes accepts a layout id that is not a variable of the node type', async () => {
+    const store = createMutationStore();
+
+    const result = await store.dispatch(
+      toggleNodeAttributes({
+        nodeId: 'node-1',
+        attributePatch: {
+          set: { [NODE_LAYOUT]: { x: 0.2, y: 0.4 } },
+          unset: [],
+        },
+      }),
+    );
+
+    expect(result.type).toBe('NETWORK/TOGGLE_NODE_ATTRIBUTES/fulfilled');
+    expect(
+      store.getState().session.network.nodes[0]?.[entityAttributesProperty][
+        NODE_LAYOUT
+      ],
+    ).toStrictEqual({ x: 0.2, y: 0.4 });
   });
 
   it('rejects unknown toggle keys without mutation', async () => {
@@ -764,6 +793,50 @@ describe('attribute patch reducers', () => {
     expect(store.getState().session.network.nodes).toStrictEqual(before);
   });
 
+  it('updateNode accepts a layout id that is not a variable of the node type', async () => {
+    const store = createMutationStore();
+
+    const result = await store.dispatch(
+      updateNode({
+        nodeId: 'node-1',
+        attributePatch: {
+          set: { [NODE_LAYOUT]: { x: 0.2, y: 0.4 } },
+          unset: [],
+        },
+        currentStep: 0,
+      }),
+    );
+
+    expect(result.type).toBe('NETWORK/UPDATE_NODE/fulfilled');
+    expect(
+      store.getState().session.network.nodes[0]?.[entityAttributesProperty][
+        NODE_LAYOUT
+      ],
+    ).toStrictEqual({ x: 0.2, y: 0.4 });
+  });
+
+  it('updateNode still rejects an unknown key', async () => {
+    const store = createMutationStore();
+    const before = structuredClone(store.getState().session.network.nodes);
+
+    const result = await store.dispatch(
+      updateNode({
+        nodeId: 'node-1',
+        attributePatch: { set: { [EDGE_KEEP]: 1 }, unset: [] },
+        currentStep: 0,
+      }),
+    );
+
+    expect(result.type).toBe('NETWORK/UPDATE_NODE/rejected');
+    if (!updateNode.rejected.match(result)) {
+      throw new Error('expected updateNode to be rejected');
+    }
+    expect(result.error.message).toContain(
+      `${EDGE_KEEP} do not exist in protocol codebook`,
+    );
+    expect(store.getState().session.network.nodes).toStrictEqual(before);
+  });
+
   it('sets and unsets edge attributes', async () => {
     const store = createMutationStore();
 
@@ -874,6 +947,166 @@ describe('addEdge', () => {
         [EDGE_VAR_1]: 5,
       });
     });
+  });
+});
+
+const SELF_LOOP_MESSAGE = 'An edge cannot connect a node to itself';
+
+describe('addEdge self-loops', () => {
+  it('addEdge refuses a self-loop', async () => {
+    const store = createTestStoreWithEdge({});
+    const result = await store.dispatch(
+      addEdge({
+        type: EDGE_TYPE,
+        from: 'node-1',
+        to: 'node-1',
+        currentStep: 0,
+      }),
+    );
+    expect(result.type).toBe('NETWORK/ADD_EDGE/rejected');
+    expect('error' in result && result.error.message).toContain(
+      SELF_LOOP_MESSAGE,
+    );
+  });
+
+  it('addNodesAndEdges refuses a self-loop', async () => {
+    const store = createTestStoreWithEdge({});
+    const result = await store.dispatch(
+      addNodesAndEdges({
+        nodes: [],
+        edges: [{ type: EDGE_TYPE, from: 'node-1', to: 'node-1' }],
+        currentStep: 0,
+      }),
+    );
+    expect(result.type).toBe('NETWORK/ADD_NODES_AND_EDGES/rejected');
+    expect('error' in result && result.error.message).toContain(
+      SELF_LOOP_MESSAGE,
+    );
+  });
+});
+
+// A canonical sort would put node-1 first; the store keeps the order given.
+describe('edge endpoint order', () => {
+  it('addEdge keeps from and to as given for an undirected type', async () => {
+    const store = createTestStoreWithEdge({});
+    const result = await store.dispatch(
+      addEdge({
+        type: EDGE_TYPE,
+        from: 'node-2',
+        to: 'node-1',
+        currentStep: 0,
+      }),
+    );
+    expect(result.payload).toMatchObject({ from: 'node-2', to: 'node-1' });
+  });
+
+  it('addNodesAndEdges keeps from and to as given for an undirected type', async () => {
+    const store = createTestStoreWithEdge({});
+    const result = await store.dispatch(
+      addNodesAndEdges({
+        nodes: [],
+        edges: [{ type: EDGE_TYPE, from: 'node-2', to: 'node-1' }],
+        currentStep: 0,
+      }),
+    );
+    expect(result.payload).toMatchObject({
+      edges: [{ from: 'node-2', to: 'node-1' }],
+    });
+  });
+});
+
+describe('toggleEdge', () => {
+  const existing: NcEdge = {
+    _uid: 'edge-1',
+    type: EDGE_TYPE,
+    from: 'node-1',
+    to: 'node-2',
+    [entityAttributesProperty]: {},
+  };
+
+  it('toggleEdge removes the reverse edge of an undirected type', async () => {
+    const store = createTestStoreWithEdge({ edges: [existing] });
+    const result = await store.dispatch(
+      toggleEdge({
+        type: EDGE_TYPE,
+        from: 'node-2',
+        to: 'node-1',
+        currentStep: 0,
+      }),
+    );
+    expect(result.payload).toEqual(deleteEdge('edge-1'));
+  });
+
+  it('toggleEdge adds the reverse edge of a directed type', async () => {
+    const store = createTestStoreWithEdge({
+      edges: [existing],
+      directed: true,
+    });
+    const result = await store.dispatch(
+      toggleEdge({
+        type: EDGE_TYPE,
+        from: 'node-2',
+        to: 'node-1',
+        currentStep: 0,
+      }),
+    );
+    expect(result.payload).toMatchObject({
+      type: 'NETWORK/ADD_EDGE/fulfilled',
+      payload: { from: 'node-2', to: 'node-1', type: EDGE_TYPE },
+    });
+  });
+
+  it('toggleEdge removes the same-order edge of a directed type', async () => {
+    const store = createTestStoreWithEdge({
+      edges: [existing],
+      directed: true,
+    });
+    const result = await store.dispatch(
+      toggleEdge({
+        type: EDGE_TYPE,
+        from: 'node-1',
+        to: 'node-2',
+        currentStep: 0,
+      }),
+    );
+    expect(result.payload).toEqual(deleteEdge('edge-1'));
+  });
+
+  it.each([
+    ['undirected', undefined],
+    ['directed', true as const],
+  ])(
+    'toggleEdge adds, and does not remove, an edge sharing one endpoint with a stored %s edge',
+    async (_description, directed) => {
+      const store = createTestStoreWithEdge({ edges: [existing], directed });
+      for (const [from, to] of [
+        ['node-1', 'node-3'],
+        ['node-3', 'node-2'],
+        ['node-2', 'node-3'],
+        ['node-3', 'node-1'],
+      ] as const) {
+        const result = await store.dispatch(
+          toggleEdge({ type: EDGE_TYPE, from, to, currentStep: 0 }),
+        );
+        expect(result.payload).toMatchObject({
+          type: 'NETWORK/ADD_EDGE/fulfilled',
+          payload: { from, to, type: EDGE_TYPE },
+        });
+      }
+    },
+  );
+
+  it('toggleEdge refuses a self-loop', async () => {
+    const store = createTestStoreWithEdge({});
+    const result = await store.dispatch(
+      toggleEdge({
+        type: EDGE_TYPE,
+        from: 'node-1',
+        to: 'node-1',
+        currentStep: 0,
+      }),
+    );
+    expect(result.type).toBe('NETWORK/TOGGLE_EDGE/rejected');
   });
 });
 
@@ -997,7 +1230,7 @@ function createTestStoreWithPrompts(options: {
       {
         id: 'stage-1',
         type: 'NameGenerator',
-        subject: { entity: 'node', type: PERSON },
+        subject: { entity: 'node', types: [PERSON] },
         prompts,
       },
     ],

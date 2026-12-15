@@ -2,7 +2,7 @@
 title: Texto dinámico
 navOrder: 14
 toc: true
-translatedFrom: 45c0b1e631f5da010b72f2e527d62429d45a7fe4
+translatedFrom: 4d119e522ec8ca049862f055eb4c24575ff5ffb9
 ---
 
 <Definition>
@@ -265,6 +265,8 @@ La fecha de hoy y los atributos de la persona participante se pueden mostrar en 
 Cuando están disponibles los atributos de un formulario, un campo puede mostrar cualquier atributo del nodo o vínculo sobre el que pregunta el formulario, incluidos los atributos recogidos en etapas anteriores y el atributo que recoge el propio campo. Cuando el atributo todavía no tiene valor, el campo muestra la versión **Si no se conoce** del valor. En un formulario, la etiqueta de un nodo se actualiza a medida que la persona participante escribe, igual que la etiqueta que aparece en el nodo.
 
 En un formulario de vínculos, las etiquetas de los dos nodos que une el vínculo se ofrecen como **Primer nodo: etiqueta** y **Segundo nodo: etiqueta**. Sus demás atributos no se ofrecen, porque los nodos de cada extremo de un vínculo pueden ser de cualquier tipo.
+
+En una etapa «Censo de díadas», «Censo de fuerza de vínculos» o «Censo de díadas de uno a muchos» que muestra más de un tipo de nodo, solo se ofrecen las etiquetas de los nodos sobre los que trata la pregunta, y no sus demás atributos, porque cada nodo puede ser de cualquiera de esos tipos. Del mismo modo, una condición de la [lógica](#logic) sobre esos nodos puede contener reglas sobre vínculos y sobre la persona participante, pero ninguna regla sobre los propios nodos. Lo mismo se aplica a los campos de nodos de una etapa «Compositor de redes» cuando la etapa puede añadir más de un tipo de nodo. El seguimiento de esta limitación se hace en el [issue #2727](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2727).
 
 Algunas cadenas traducibles nunca admiten valores dinámicos:
 

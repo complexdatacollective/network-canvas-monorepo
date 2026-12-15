@@ -116,7 +116,6 @@ function nodeType({ key, name, color, customShapes }) {
         })),
         validation: { required: true, maxSelected: 1 },
       },
-      [`${key}_layout`]: { name: 'layout', type: 'layout' },
     },
   };
 }
@@ -126,7 +125,7 @@ function nameGenerator({ name, type, label, prompt }) {
     id: objectId(name),
     type: 'NameGenerator',
     label: en(label),
-    subject: { entity: 'node', type },
+    subject: { entity: 'node', types: [type] },
     form: {
       title: en('Add to my world'),
       fields: [
@@ -151,15 +150,18 @@ function sociogram({ name, type, edge, label }) {
     id: objectId(name),
     type: 'Sociogram',
     label: en(label),
-    subject: { entity: 'node', type },
+    subject: { entity: 'node', types: [type] },
+    layout: `${type}_layout`,
     background: { concentricCircles: 3, skewedTowardCenter: true },
     prompts: [
       {
+        id: objectId(`${name}/place`),
+        text: en('Put the things that matter **most** to you in the middle.'),
+        edges: { display: [edge] },
+      },
+      {
         id: objectId(`${name}/prompt`),
-        text: en(
-          'Put the things that matter **most** to you in the middle. Then tap two things to join them up if they **go together**.',
-        ),
-        layout: { layoutVariable: `${type}_layout` },
+        text: en('Now tap two things to join them up if they **go together**.'),
         edges: { create: edge, display: [edge] },
       },
     ],
@@ -198,6 +200,10 @@ async function buildProtocol() {
     lastModified: '2026-11-13T00:00:00.000Z',
     experiments: {},
     codebook: {
+      layouts: {
+        world_illustrated_layout: { name: 'illustrated_layout' },
+        world_accented_layout: { name: 'accented_layout' },
+      },
       node: {
         world_illustrated: nodeType({
           key: 'world_illustrated',
@@ -275,6 +281,7 @@ async function buildProtocol() {
 const protocol = await buildProtocol();
 renameCodebookIds(protocol, {
   typeId: (key, entity) => typeId(`${entity}/${key}`),
+  layoutId: (key) => variableId(`layout/${key}`),
   variableId: (key, owner) =>
     variableId(`${owner.entity}/${owner.type}/${key}`),
 });

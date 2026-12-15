@@ -3,9 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { withFinishStage } from '../../../../__tests__/finishStage.ts';
 import { parseIssues } from '../../../../__tests__/schemaIssues.ts';
 import { familyPedigreeWordingIn } from '../../../../__tests__/suppliedWording.ts';
-import { testId, testVariableId } from '../../../../__tests__/testIds.ts';
+import {
+  testId,
+  testVariableId,
+  withTestIds,
+} from '../../../../__tests__/testIds.ts';
 import { findExclusiveVariableConflicts } from '../../../../utils/findExclusiveVariableConflicts.ts';
 import { localized, localizedOptions } from '../../../../utils/test-utils.ts';
+import { completeProtocol } from '../../__tests__/complete-localized-protocol.ts';
 import {
   pedigreeCompletenessText,
   pedigreeNameField,
@@ -30,7 +35,7 @@ const base = {
   label: localized('Family Pedigree'),
   type: 'FamilyPedigree' as const,
   wording: familyPedigreeWordingIn(),
-  subject: { entity: 'node' as const, type: 'person' },
+  subject: { entity: 'node' as const, types: ['person'] },
   prompt: localized('Draw your family'),
   nodeConfiguration: {
     nameAttribute: 'name',
@@ -886,5 +891,112 @@ describe('FamilyPedigree in a whole protocol', () => {
           'Attribute "IsEgo" is set by the Family Pedigree interface, which marks the participant, so nothing else in this protocol may set it.',
       },
     ]);
+  });
+});
+
+describe('the Family Pedigree edge type', () => {
+  // The fixture with the pedigree's edge type given these settings, and an
+  // `organisation` node type for endpoint rules to name.
+  const pedigreeProtocol = (settings: Record<string, unknown>) => {
+    const protocol = protocolWith(base);
+    Object.assign(protocol.codebook.edge.family, settings);
+    return {
+      ...protocol,
+      codebook: {
+        ...protocol.codebook,
+        node: {
+          ...protocol.codebook.node,
+          organisation: {
+            name: 'Organisation',
+            color: 'node-color-seq-2',
+            shape: { default: 'square' as const },
+            variables: {},
+          },
+        },
+      },
+    };
+  };
+
+  const issuesOf = (protocol: unknown) =>
+    parseIssues(ProtocolSchemaV9.safeParse(withFinishStage(protocol)));
+
+  it('rejects a directed pedigree edge type', () => {
+    expect(issuesOf(pedigreeProtocol({ directed: true }))).toEqual([
+      {
+        path: 'stages.0.edgeConfiguration.type',
+        code: 'custom',
+        message:
+          'Edge type "Family" is directed. A Family Pedigree needs an undirected edge type.',
+      },
+    ]);
+  });
+
+  it('rejects endpoint rules that do not allow person to person', () => {
+    expect(
+      issuesOf(
+        pedigreeProtocol({
+          endpointRules: [
+            { sourceType: 'person', targetType: 'organisation' },
+            { sourceType: 'organisation', targetType: 'organisation' },
+          ],
+        }),
+      ),
+    ).toEqual([
+      {
+        path: 'stages.0.edgeConfiguration.type',
+        code: 'custom',
+        message:
+          'Edge type "Family" does not allow connections between two "Person" nodes, which a Family Pedigree draws.',
+      },
+    ]);
+  });
+
+  it('accepts endpoint rules that do', () => {
+    expect(
+      issuesOf(
+        pedigreeProtocol({
+          endpointRules: [
+            { sourceType: 'organisation', targetType: 'person' },
+            { sourceType: 'person', targetType: 'person' },
+          ],
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('every other stage type accepts a directed edge type', () => {
+    // Every stage of the complete protocol that draws, creates or asks
+    // about edges names `knows`, apart from the Family Pedigree; its
+    // Sociogram prompts create `knows` edges so that it does too.
+    const protocol = completeProtocol();
+    const stages: unknown[] = protocol.stages;
+    for (const stage of stages) {
+      if (
+        typeof stage !== 'object' ||
+        stage === null ||
+        !('type' in stage) ||
+        stage.type !== 'Sociogram' ||
+        !('prompts' in stage) ||
+        !Array.isArray(stage.prompts)
+      ) {
+        continue;
+      }
+      stage.prompts = stage.prompts.map((prompt: unknown) =>
+        typeof prompt === 'object' && prompt !== null
+          ? {
+              ...Object.fromEntries(
+                Object.entries(prompt).filter(([key]) => key !== 'highlight'),
+              ),
+              edges: { create: 'knows' },
+            }
+          : prompt,
+      );
+    }
+    Object.assign(protocol.codebook.edge.knows, {
+      directed: true,
+      endpointRules: [{ sourceType: 'person', targetType: 'person' }],
+    });
+    const result = ProtocolSchemaV9.safeParse(withTestIds(protocol));
+    expect(result.success ? null : result.error.issues).toBeNull();
   });
 });

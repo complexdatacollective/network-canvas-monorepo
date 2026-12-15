@@ -146,6 +146,12 @@ layout coordinates are enabled).
 A node that was never positioned produces empty cells in CSV and no values in
 GraphML.
 
+In a schema 9 protocol, positions are stored in
+[layouts](/en/design-protocols/key-concepts/codebook#layouts) rather than in
+layout variables. Each layout is exported in the same way as a layout
+variable, with columns named after the layout. A node gets values only for the
+layouts that it was placed in.
+
 ### Location
 
 A location variable (collected with the Geospatial interface) stores a text

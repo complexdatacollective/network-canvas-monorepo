@@ -10,7 +10,12 @@ import { findVariableRoleConflicts } from '@codaco/protocol-validation';
 import { analyse } from '../analyse.ts';
 import { buildProtocol } from '../build.ts';
 import { buildWordingRequest } from '../feedback.ts';
-import { sketchStageId, sketchTypeId, sketchVariableId } from '../objectIds.ts';
+import {
+  sketchLayoutId,
+  sketchStageId,
+  sketchTypeId,
+  sketchVariableId,
+} from '../objectIds.ts';
 import { NOW, parseDesign } from './helpers.ts';
 
 type Json = Record<string, unknown>;
@@ -20,7 +25,7 @@ type Stage = Json & {
   id: string;
   type: string;
   panels?: { dataSource: string }[];
-  prompts?: { text: LocalizedText }[];
+  prompts?: { text: LocalizedText; edges?: { create?: string } }[];
   filter?: { rules: { options: Json }[] };
   skipLogic?: {
     action: string;
@@ -1261,24 +1266,81 @@ describe('instrument attributes', () => {
     const canvas = stageById(r.stages, 'canvas');
     expect(canvas).toMatchObject({
       type: 'NetworkComposer',
-      quickAdd: sketchVariableId('person_name'),
-      layoutVariable: sketchVariableId('person_layout'),
+      layout: sketchLayoutId('layout_person'),
       convexHullVariable: sketchVariableId('person_circles'),
-      nodeForm: {
-        fields: [
-          { variable: sketchVariableId('person_role'), component: 'Text' },
-        ],
-      },
+      nodes: [
+        {
+          subject: { entity: 'node', type: sketchTypeId('person') },
+          quickAdd: sketchVariableId('person_name'),
+          form: {
+            fields: [
+              { variable: sketchVariableId('person_role'), component: 'Text' },
+            ],
+          },
+        },
+      ],
       edges: [{ subject: { entity: 'edge', type: sketchTypeId('knows') } }],
     });
     // it creates the people, so it is never skipped for want of them
     expect(canvas.skipLogic).toBeUndefined();
     expect(stageById(r.stages, 'story').type).toBe('Narrative');
+    // the narrative reads the positions the composer set
+    expect(stageById(r.stages, 'story').presets).toEqual([
+      expect.objectContaining({ layout: sketchLayoutId('layout_person') }),
+    ]);
     // the participant may have arranged the composer by hand
     expect(stageById(r.stages, 'story').behaviours).toMatchObject({
       automaticLayout: false,
     });
   });
+
+  it('names the layout so it clashes with no attribute of the node type', async () => {
+    const r = await build(
+      composerDesign({
+        nodeTypes: [
+          person([
+            A('role', 'text', 'What is their role?'),
+            A('circles', 'multi_choice', '', { options: ['Work', 'Family'] }),
+            A('layout_person', 'text', 'Where do they live?'),
+          ]),
+        ],
+      }),
+    );
+    expect(
+      r.validation.success,
+      JSON.stringify(r.validation.error?.issues),
+    ).toBe(true);
+    expect(stageById(r.stages, 'canvas').layout).toBe(
+      sketchLayoutId('layout_person'),
+    );
+    expect(r.protocol.codebook.layouts).toEqual({
+      [sketchLayoutId('layout_person')]: { name: 'layout_person_2' },
+    });
+  });
+
+  it.each(['layout_person_x', 'layout_person_y'])(
+    'names the layout so its position columns clash with no attribute: %s',
+    async (attribute) => {
+      const r = await build(
+        composerDesign({
+          nodeTypes: [
+            person([
+              A('role', 'text', 'What is their role?'),
+              A('circles', 'multi_choice', '', { options: ['Work', 'Family'] }),
+              A(attribute, 'number', 'How far away do they live?'),
+            ]),
+          ],
+        }),
+      );
+      expect(
+        r.validation.success,
+        JSON.stringify(r.validation.error?.issues),
+      ).toBe(true);
+      expect(r.protocol.codebook.layouts).toEqual({
+        [sketchLayoutId('layout_person')]: { name: 'layout_person_2' },
+      });
+    },
+  );
 
   it.each([
     ['self_administered', true],
@@ -2101,6 +2163,73 @@ describe('instrument attributes', () => {
     expect(r.codes).not.toContain('FORM_FIELD_WRITTEN_ELSEWHERE');
     expect(r.stages.map((s) => s.id)).toContain(sketchStageId('af2'));
     expect(findVariableRoleConflicts(r.protocol)).toEqual([]);
+  });
+
+  it('keeps a map with a position prompt manual, positioning first, and lays out any other automatically', async () => {
+    const connectPrompt = {
+      task: 'connect',
+      text: 'Link the people who know each other.',
+      relationshipId: 'knows',
+      attributeId: '',
+    };
+    const positionPrompt = {
+      task: 'position',
+      text: 'Place the people you are close to near the centre.',
+      relationshipId: '',
+      attributeId: '',
+    };
+    const map = (id: string, prompts: Json[]) => ({
+      kind: 'sociogram',
+      ...c(id),
+      nodeTypeId: 'person',
+      filter: noFilter,
+      prompts,
+    });
+    const r = await build(
+      design({
+        relationships: [
+          { id: 'knows', name: 'Know each other', attributes: [] },
+        ],
+        stages: [ng(), map('m1', [connectPrompt, positionPrompt])],
+      }),
+    );
+    expect(
+      r.validation.success,
+      JSON.stringify(r.validation.error?.issues),
+    ).toBe(true);
+    // Positions are a measure, so the map stays manual, and the position
+    // prompt is moved first so that people are on the map for the connect one.
+    const reordered = stageById(r.stages, 'm1');
+    if (reordered.type !== 'Sociogram') throw new Error('m1 is not a map');
+    expect(reordered.behaviours).toEqual({ automaticLayout: false });
+    expect(
+      (reordered.prompts ?? []).map((p) => p.edges?.create !== undefined),
+    ).toEqual([false, true]);
+
+    const placedFirst = await build(
+      design({
+        relationships: [
+          { id: 'knows', name: 'Know each other', attributes: [] },
+        ],
+        stages: [ng(), map('m1', [positionPrompt, connectPrompt])],
+      }),
+    );
+    expect(stageById(placedFirst.stages, 'm1').behaviours).toEqual({
+      automaticLayout: false,
+    });
+
+    const connectOnly = await build(
+      design({
+        relationships: [
+          { id: 'knows', name: 'Know each other', attributes: [] },
+        ],
+        stages: [ng(), map('m1', [connectPrompt])],
+      }),
+    );
+    // without a position prompt, the map is laid out automatically
+    expect(stageById(connectOnly.stages, 'm1').behaviours).toEqual({
+      automaticLayout: true,
+    });
   });
 
   it('drops a second highlight question on the same attribute', async () => {

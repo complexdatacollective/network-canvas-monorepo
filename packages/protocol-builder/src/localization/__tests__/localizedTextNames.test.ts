@@ -330,7 +330,7 @@ const ADDITIONS: readonly (readonly [Path, unknown])[] = [
     ),
   ],
   [
-    [...fixtureStage('NetworkComposer'), 'nodeForm'],
+    [...fixtureStage('NetworkComposer'), 'nodes', 0, 'form'],
     { fields: [composerScaleField(WARMTH, 'How warm are they?')] },
   ],
   [
@@ -348,6 +348,24 @@ const ADDITIONS: readonly (readonly [Path, unknown])[] = [
   [
     ['interfaceText', 'networkComposer', 'drawEdgeTooltip'],
     { 'en-US': 'Draw edge' },
+  ],
+  [
+    ['interfaceText', 'networkComposer', 'reverseDirection'],
+    en('Reverse direction'),
+  ],
+  [
+    ['interfaceText', 'networkComposer', 'edgeDirection'],
+    en('{source} to {target}'),
+  ],
+  [
+    ['interfaceText', 'networkComposer', 'deleteBothTitle'],
+    en('Delete both connections?'),
+  ],
+  [
+    ['interfaceText', 'networkComposer', 'deleteBothDescription'],
+    en(
+      'The connection from {first} to {second} and the connection from {second} to {first} will both be deleted.',
+    ),
   ],
   // Each setting a configuration switches on is held once that configuration is
   // on, so the fixture exercises it: grouping, automatic layout
@@ -731,6 +749,86 @@ describe('nameLocalizedText', () => {
         label: 'Label for “Flag for follow-up”',
       },
     ]);
+  });
+
+  it('names a Narrative highlight label by the attribute of each node type it highlights', () => {
+    const several = structuredClone(protocol);
+    const narrative = stageAt('Narrative');
+    setAt(several, [...narrative, 'subject'], {
+      entity: 'node',
+      types: [PERSON, FAMILY_MEMBER],
+    });
+    setAt(
+      several,
+      [...narrative, 'presets', 0, 'highlight', 0, 'attributes'],
+      [
+        { id: testId('highlight-person'), type: PERSON, variable: FLAGGED },
+        {
+          id: testId('highlight-family-member'),
+          type: FAMILY_MEMBER,
+          variable: RELATIVES_NOT_RECORDED,
+        },
+      ],
+    );
+    expect(
+      nameLocalizedText(enIntl, several, [
+        ...narrative,
+        'presets',
+        0,
+        'highlight',
+        0,
+        'label',
+      ])?.at(-1),
+    ).toEqual({
+      key: '["presets",0,"highlight",0,"label"]',
+      label: `Label for “Flag for follow-up and ${several.codebook.node?.[FAMILY_MEMBER]?.variables?.[RELATIVES_NOT_RECORDED]?.name}”`,
+    });
+  });
+
+  it('names an attribute once when each node type’s attribute has that name', () => {
+    const several = structuredClone(protocol);
+    const narrative = stageAt('Narrative');
+    setAt(several, [...narrative, 'subject'], {
+      entity: 'node',
+      types: [PERSON, FAMILY_MEMBER],
+    });
+    setAt(
+      several,
+      [
+        'codebook',
+        'node',
+        FAMILY_MEMBER,
+        'variables',
+        RELATIVES_NOT_RECORDED,
+        'name',
+      ],
+      several.codebook.node?.[PERSON]?.variables?.[FLAGGED]?.name,
+    );
+    setAt(
+      several,
+      [...narrative, 'presets', 0, 'highlight', 0, 'attributes'],
+      [
+        { id: testId('highlight-person'), type: PERSON, variable: FLAGGED },
+        {
+          id: testId('highlight-family-member'),
+          type: FAMILY_MEMBER,
+          variable: RELATIVES_NOT_RECORDED,
+        },
+      ],
+    );
+    expect(
+      nameLocalizedText(enIntl, several, [
+        ...narrative,
+        'presets',
+        0,
+        'highlight',
+        0,
+        'label',
+      ])?.at(-1),
+    ).toEqual({
+      key: '["presets",0,"highlight",0,"label"]',
+      label: 'Label for “Flag for follow-up”',
+    });
   });
 
   it('names a Narrative edge legend label by the edge type it draws', () => {

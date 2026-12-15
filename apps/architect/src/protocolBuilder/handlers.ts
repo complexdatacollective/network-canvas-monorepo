@@ -17,6 +17,7 @@ import type {
   Revision,
 } from '@codaco/protocol-builder-core/contract/schemas';
 import { contentHash } from '@codaco/protocol-builder-core/sections/apply';
+import { edgeTypeAfterDirectionChange } from '@codaco/protocol-builder-core/sections/edge-type-direction';
 import {
   sectionReferenceAt,
   type SectionReference,
@@ -26,19 +27,28 @@ import {
   sectionId,
   type ProtocolSectionId,
 } from '@codaco/protocol-builder-core/sections/taxonomy';
-import { sectionShapeIssues } from '@codaco/protocol-builder-core/sections/validation';
+import {
+  sectionShapeIssues,
+  toSectionIssues,
+} from '@codaco/protocol-builder-core/sections/validation';
 import {
   ASSETS_SECTION,
   SETTINGS_SECTION,
   STAGE_ORDER_SECTION,
 } from '@codaco/protocol-builder/host/protocolSections';
 import { WriteLedger } from '@codaco/protocol-builder/host/writeLedger';
+import { EdgeDefinitionSchema } from '@codaco/protocol-validation';
 import { hasOpenNestedEditor } from '~/components/DialogForm/nestedDraftRegistry';
 import { getActiveProtocolId, getProtocolLockState } from '~/ducks/modules/app';
 import {
   deleteTypeAsync,
   deleteVariableAsync,
 } from '~/ducks/modules/protocol/codebook';
+import {
+  pedigreesRefusingDirection,
+  setEdgeTypeDirection,
+  stagesRewrittenByDirection,
+} from '~/ducks/modules/protocol/setEdgeTypeDirection';
 import type { RootState } from '~/ducks/modules/root';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
 import {
@@ -56,6 +66,7 @@ import { ProtocolRevisions, type LoggedEvent } from './protocolRevisions.ts';
 import type { ResourceBridge } from './resourceBridge.ts';
 import {
   createSection,
+  deleteLayoutSection,
   deleteStageSection,
   newestUndoStep,
   retireAssets,
@@ -436,7 +447,7 @@ export const ArchitectHandlers = (
             yield* requireOpen(input.protocolId);
             const ref = parseSectionId(input.sectionId);
             if (
-              ref.kind !== 'stage' ||
+              (ref.kind !== 'stage' && ref.kind !== 'codebookLayout') ||
               revisions.read(input.sectionId) === undefined
             ) {
               return yield* new SectionNotFound({ sectionId: input.sectionId });
@@ -445,15 +456,21 @@ export const ArchitectHandlers = (
             if (blocked !== undefined) {
               return yield* new SectionsLocked(blocked);
             }
-            const held = heldSections(revisions, [
-              input.sectionId,
-              STAGE_ORDER_SECTION,
-            ]);
+            const held = heldSections(
+              revisions,
+              ref.kind === 'stage'
+                ? [input.sectionId, STAGE_ORDER_SECTION]
+                : [input.sectionId],
+            );
             if (held.length > 0) {
               return yield* new SectionsLocked({ blocked: held });
             }
             const { result, changed } = yield* Effect.promise(() =>
-              revisions.write(() => deleteStageSection(store, ref.stageId)),
+              revisions.write(async () =>
+                ref.kind === 'stage'
+                  ? deleteStageSection(store, ref.stageId)
+                  : deleteLayoutSection(store, ref.layoutId),
+              ),
             );
             if (result.status === 'referenced') {
               return yield* new ReferencesRemain({
@@ -572,6 +589,76 @@ export const ArchitectHandlers = (
                 );
               }),
             );
+          }),
+
+        RefactorSetEdgeTypeDirection: (input) =>
+          Effect.gen(function* () {
+            yield* requireOpen(input.protocolId);
+            const owner = sectionId({
+              kind: 'codebookEdge',
+              typeId: input.edgeTypeId,
+            });
+            const stored = revisions.read(owner);
+            if (stored === undefined) {
+              return yield* new SectionNotFound({ sectionId: owner });
+            }
+            const blocked = protocolHeldElsewhere(otherTab(), owner);
+            if (blocked !== undefined) {
+              return yield* new SectionsLocked(blocked);
+            }
+            // A Family Pedigree's refusal comes before the shape checks, as in
+            // protocol-builder-core's planEdgeTypeDirection, so that every host
+            // answers a request failing both with the same error.
+            const state = store.getState();
+            const stages = getProtocol(state)?.stages ?? [];
+            const pedigrees = pedigreesRefusingDirection(stages, input);
+            if (pedigrees.length > 0) {
+              return yield* new ReferencesRemain({
+                remaining: remainingReferences(state, pedigrees),
+              });
+            }
+            const { protocolId: _protocolId, properties, ...change } = input;
+            const document = edgeTypeAfterDirectionChange(stored.document, {
+              ...change,
+              ...(properties === undefined
+                ? {}
+                : { properties: Redacted.value(properties) }),
+            });
+            const issues = sectionShapeIssues(owner, document);
+            if (issues.length > 0) {
+              return yield* new InvalidShape({ sectionId: owner, issues });
+            }
+            const definition = EdgeDefinitionSchema.safeParse(document);
+            if (!definition.success) {
+              return yield* new InvalidShape({
+                sectionId: owner,
+                issues: toSectionIssues(
+                  EdgeDefinitionSchema,
+                  document,
+                  definition.error.issues,
+                ),
+              });
+            }
+            const held = heldSections(
+              revisions,
+              stagesRewrittenByDirection(stages, input).map((stageId) =>
+                sectionId({ kind: 'stage', stageId }),
+              ),
+            );
+            if (held.length > 0) {
+              return yield* new SectionsLocked({ blocked: held });
+            }
+            const { changed } = yield* Effect.promise(() =>
+              revisions.write(() => {
+                store.dispatch(
+                  setEdgeTypeDirection({
+                    ...change,
+                    definition: definition.data,
+                  }),
+                );
+              }),
+            );
+            return refactorResult(revisions, changed, owner);
           }),
 
         ResourcesList: (input) =>

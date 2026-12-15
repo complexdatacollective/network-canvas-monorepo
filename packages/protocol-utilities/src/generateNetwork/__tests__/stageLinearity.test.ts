@@ -35,7 +35,7 @@ describe('stage-linear node writes', () => {
         en: 'You have completed this task. Click the next arrow to continue.',
       },
       label: 'People',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'first-prompt',
@@ -115,7 +115,7 @@ describe('stage-linear node writes', () => {
         en: 'You have completed this task. Click the next arrow to continue.',
       },
       label: 'People',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [{ id: 'people', text: 'Name people' }],
       behaviours: { minNodes: 2, maxNodes: 2 },
       form: {
@@ -132,12 +132,14 @@ describe('stage-linear node writes', () => {
       id: 'stage-highlight',
       type: 'Sociogram',
       label: 'Highlight people',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
+      layout: 'map',
       prompts: [
+        { id: 'place', text: 'Place people' },
         {
           id: 'highlight',
           text: 'Highlight people',
-          highlight: { allowHighlighting: true, variable: 'highlighted' },
+          highlight: [{ id: 'entry', type: 'person', variable: 'highlighted' }],
         },
       ],
     } as unknown as Stage;
@@ -152,6 +154,10 @@ describe('stage-linear node writes', () => {
       (node) => node[entityAttributesProperty].highlighted,
     );
 
+    // Every node is placed, so the Sociogram's highlight write reached it.
+    for (const node of network.nodes) {
+      expect(node[entityAttributesProperty].map).toBeDefined();
+    }
     expect(new Set(highlights).size).toBe(2);
     for (const node of network.nodes) {
       expect(node[entityAttributesProperty].highlightEcho).toBe(

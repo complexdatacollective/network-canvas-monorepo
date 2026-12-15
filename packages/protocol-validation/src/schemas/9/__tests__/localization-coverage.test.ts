@@ -241,20 +241,23 @@ const EXPECTED_SITES: readonly ExpectedSite[] = [
   site(stage(5, 'prompts', 0, 'text'), MARKDOWN_LINE),
 
   site(stage(6, 'prompts', 0, 'text'), MARKDOWN_LINE),
+  site(stage(6, 'prompts', 1, 'text'), MARKDOWN_LINE),
+  site(stage(6, 'prompts', 2, 'text'), MARKDOWN_LINE),
 
+  site(stage(7, 'nodes', 0, 'label'), PLAIN_LINE),
   // The composer's own scale end labels are separate sites from the codebook
   // scalar's, and override them.
-  site(stage(7, 'nodeForm', 'fields', 0, 'label'), MARKDOWN_LINE),
-  site(stage(7, 'nodeForm', 'fields', 0, 'hint'), MARKDOWN_LINE),
+  site(stage(7, 'nodes', 0, 'form', 'fields', 0, 'label'), MARKDOWN_LINE),
+  site(stage(7, 'nodes', 0, 'form', 'fields', 0, 'hint'), MARKDOWN_LINE),
   site(
-    stage(7, 'nodeForm', 'fields', 0, 'parameters', 'minLabel'),
+    stage(7, 'nodes', 0, 'form', 'fields', 0, 'parameters', 'minLabel'),
     MARKDOWN_LINE,
   ),
   site(
-    stage(7, 'nodeForm', 'fields', 0, 'parameters', 'maxLabel'),
+    stage(7, 'nodes', 0, 'form', 'fields', 0, 'parameters', 'maxLabel'),
     MARKDOWN_LINE,
   ),
-  site(stage(7, 'nodeForm', 'fields', 1, 'label'), MARKDOWN_LINE),
+  site(stage(7, 'nodes', 0, 'form', 'fields', 1, 'label'), MARKDOWN_LINE),
   site(stage(7, 'edges', 0, 'label'), PLAIN_LINE),
   site(stage(7, 'edges', 0, 'form', 'fields', 0, 'label'), MARKDOWN_LINE),
 
@@ -590,7 +593,11 @@ describe('Network Composer scale end labels', () => {
 
   it('keeps parameter keys that carry no copy', () => {
     const protocol = completeProtocol();
-    setAt(protocol, stage(7, 'nodeForm', 'fields', 0, 'parameters', 'step'), 5);
+    setAt(
+      protocol,
+      stage(7, 'nodes', 0, 'form', 'fields', 0, 'parameters', 'step'),
+      5,
+    );
     expect(ProtocolSchemaV9.safeParse(withFinishStage(protocol)).success).toBe(
       true,
     );
@@ -620,7 +627,7 @@ describe('Network Composer scale end labels', () => {
 
   it('does not treat end labels on another control as copy', () => {
     const protocol = completeProtocol();
-    setAt(protocol, stage(7, 'nodeForm', 'fields', 1, 'parameters'), {
+    setAt(protocol, stage(7, 'nodes', 0, 'form', 'fields', 1, 'parameters'), {
       minLabel: 'not copy',
     });
     expect(ProtocolSchemaV9.safeParse(withFinishStage(protocol)).success).toBe(
@@ -630,7 +637,9 @@ describe('Network Composer scale end labels', () => {
       collectLocalizedStrings(protocol).some(
         ({ path }) =>
           pathKey(path) ===
-          pathKey(stage(7, 'nodeForm', 'fields', 1, 'parameters', 'minLabel')),
+          pathKey(
+            stage(7, 'nodes', 0, 'form', 'fields', 1, 'parameters', 'minLabel'),
+          ),
       ),
     ).toBe(false);
   });

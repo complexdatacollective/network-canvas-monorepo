@@ -16,6 +16,8 @@ type DrawerNodeProps = {
   dragSource?: DragSourceProp;
   onLayoutAnimationComplete?: () => void;
   selected?: boolean;
+  /** A disabled person is dimmed and can be neither dragged nor tapped. */
+  disabled?: boolean;
   /** Called when a person who cannot be dragged is tapped. */
   onClick?: (node: NcNode) => void;
 };
@@ -25,7 +27,7 @@ function DraggableDrawerNode({
   dragSource,
   onLayoutAnimationComplete,
   selected,
-}: Omit<DrawerNodeProps, 'dragSource' | 'onClick'> & {
+}: Omit<DrawerNodeProps, 'dragSource' | 'onClick' | 'disabled'> & {
   dragSource: DragSourceProp;
 }) {
   const nodeId = node[entityPrimaryKeyProperty];
@@ -55,9 +57,10 @@ export default function DrawerNode({
   dragSource,
   onLayoutAnimationComplete,
   selected,
+  disabled = false,
   onClick,
 }: DrawerNodeProps) {
-  if (dragSource !== undefined) {
+  if (dragSource !== undefined && !disabled) {
     return (
       <DraggableDrawerNode
         node={node}
@@ -74,9 +77,10 @@ export default function DrawerNode({
       onLayoutAnimationComplete={onLayoutAnimationComplete}
       nodeId={node[entityPrimaryKeyProperty]}
       type={node.type}
-      onClick={onClick ? () => onClick(node) : undefined}
+      onClick={onClick && !disabled ? () => onClick(node) : undefined}
       size="sm"
       selected={selected}
+      disabled={disabled}
     />
   );
 }

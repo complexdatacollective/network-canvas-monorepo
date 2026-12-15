@@ -1,7 +1,7 @@
 ---
 title: Filtrage du réseau
 navOrder: 11
-translatedFrom: 90ac64d9a6b5a01033dfa05a2d472e19890f32d9
+translatedFrom: 2654caa45471d90b4ebc4d11389ef699e5d41baf
 ---
 
 <Definition>
@@ -84,6 +84,20 @@ si votre règle filtre sur l’existence d’un type de lien, comme « sex »
 cette requête sont retirés du réseau filtré.
 
 </TipBox>
+
+<AppOnly app="current">
+
+### Filtres dans les étapes qui ont plusieurs types de nœuds {#filters-on-stages-with-several-node-types}
+
+Dans un protocole de schéma 9, les filtres et leurs règles fonctionnent comme dans le schéma 8, y compris dans les étapes qui affichent plusieurs types de nœuds. Cela a quelques conséquences à prévoir :
+
+- Avec **Toutes les règles doivent être satisfaites**, un nœud n’est conservé que s’il satisfait chaque règle. Une règle qui porte sur l’attribut d’un type de nœud ne peut pas correspondre à un nœud d’un autre type : un filtre `AND` dans une étape qui a plusieurs types de nœuds ne conserve donc que les nœuds du type sur lequel portent ses règles.
+- Une règle sur les liens conserve les deux nœuds situés aux extrémités de chaque lien correspondant. Un filtre ne peut pas choisir une seule extrémité d’un lien [orienté](/fr/design-protocols/key-concepts/codebook#directed-edge-types), par exemple uniquement sa source.
+- Une règle peut nommer une [disposition](/fr/design-protocols/key-concepts/codebook#layouts) qu’utilisait un protocole d’une version antérieure du schéma, mais l’éditeur de règles ne peut pas construire de nouvelle règle sur une disposition. Le livre de codes liste ces règles sous **Étapes dont une règle la mentionne**.
+
+Les évolutions prévues de ces règles sont suivies dans le [ticket n° 2725](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2725).
+
+</AppOnly>
 
 ## Filtrage du réseau dans un panneau latéral {#network-filtering-in-a-side-panel}
 

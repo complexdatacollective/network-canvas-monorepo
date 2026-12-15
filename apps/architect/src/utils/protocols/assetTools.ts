@@ -11,8 +11,13 @@ import {
   type RosterFormat,
   validateNames,
 } from '@codaco/protocol-validation';
+import { validateNetworkAgainstEndpointRules } from '@codaco/protocol-validation/edge-type-rules';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 import { getAssetById, MissingAssetDataError } from '~/utils/assetUtils';
+import {
+  EndpointRuleAssetError,
+  type EndpointRuleAssetProblem,
+} from '~/utils/protocols/endpointRuleAssetError';
 import { getSupportedAssetType } from '~/utils/protocols/importAsset';
 import { RosterCharacterError } from '~/utils/protocols/rosterCharacterError';
 
@@ -143,7 +148,89 @@ const refuseUnsupportedCharacters = async (
   }
 };
 
-const validateNetwork = async (file: File): Promise<ValidationResult> => {
+type EdgeRulesCodebook = Parameters<
+  typeof validateNetworkAgainstEndpointRules
+>[1];
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const optionalString = (value: unknown): string | undefined =>
+  typeof value === 'string' ? value : undefined;
+
+/**
+ * Refuses a JSON network whose edges of a codebook edge type break the
+ * codebook's edge type rules. An edge without a codebook type, or without both
+ * ends, is not one an edge type can judge, so it is left out: a hand-made
+ * network often types its edges with words of its own, such as "friend".
+ */
+const refuseEdgesTheRulesForbid = (
+  parsed: unknown,
+  codebook: EdgeRulesCodebook,
+) => {
+  if (!isRecord(parsed)) return;
+  const edgeTypes = codebook.edge ?? {};
+  const nodes = (Array.isArray(parsed.nodes) ? parsed.nodes : [])
+    .filter(isRecord)
+    .map((node) => ({
+      _uid: optionalString(node._uid),
+      type: optionalString(node.type),
+    }));
+  const positions: number[] = [];
+  const edges = (Array.isArray(parsed.edges) ? parsed.edges : []).flatMap(
+    (edge: unknown, index) => {
+      if (!isRecord(edge)) return [];
+      const { from, to, type } = edge;
+      if (
+        typeof from !== 'string' ||
+        typeof to !== 'string' ||
+        typeof type !== 'string' ||
+        !Object.hasOwn(edgeTypes, type)
+      ) {
+        return [];
+      }
+      positions.push(index + 1);
+      return [{ from, to, type }];
+    },
+  );
+  const position = (edgeIndex: number) => positions[edgeIndex] ?? 0;
+  const nodeTypeName = (type: string) => {
+    const definition = codebook.node?.[type];
+    return isRecord(definition) && typeof definition.name === 'string'
+      ? definition.name
+      : type;
+  };
+  const problems = validateNetworkAgainstEndpointRules(
+    { nodes, edges },
+    codebook,
+  ).map((problem): EndpointRuleAssetProblem => {
+    const edge = position(problem.edgeIndex);
+    if (problem.kind === 'duplicate') {
+      return {
+        edge,
+        kind: 'duplicate',
+        original: position(problem.duplicateOfIndex),
+      };
+    }
+    if (problem.kind === 'endpointTypesNotAllowed') {
+      return {
+        edge,
+        kind: 'endpointTypesNotAllowed',
+        source: nodeTypeName(problem.sourceType),
+        target: nodeTypeName(problem.targetType),
+      };
+    }
+    return { edge, kind: problem.kind };
+  });
+  const [first, ...rest] = problems;
+  if (first === undefined) return;
+  throw new EndpointRuleAssetError([first, ...rest]);
+};
+
+const validateNetwork = async (
+  file: File,
+  codebook: EdgeRulesCodebook,
+): Promise<ValidationResult> => {
   const extension = file.name.split('.').pop()?.toLowerCase() || '';
 
   let network: Network | undefined;
@@ -152,8 +239,10 @@ const validateNetwork = async (file: File): Promise<ValidationResult> => {
   if (extension === 'json') {
     const text = await file.text();
     await refuseUnsupportedCharacters(text, 'json');
+    const parsed: unknown = JSON.parse(text);
+    refuseEdgesTheRulesForbid(parsed, codebook);
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the researcher's file; the empty check, getVariableNamesFromNetwork and validateNames below read its nodes and edges, and a malformed file fails there
-    network = JSON.parse(text) as Network;
+    network = parsed as Network;
   } else if (extension === 'csv') {
     const text = await file.text();
     await refuseUnsupportedCharacters(text, 'csv');
@@ -202,7 +291,10 @@ const validateNetwork = async (file: File): Promise<ValidationResult> => {
   return { duplicateCount };
 };
 
-export const validateAsset = async (file: File): Promise<ValidationResult> => {
+export const validateAsset = async (
+  file: File,
+  codebook: EdgeRulesCodebook,
+): Promise<ValidationResult> => {
   const assetType = getSupportedAssetType(file.name);
 
   if (!assetType) {
@@ -214,14 +306,11 @@ export const validateAsset = async (file: File): Promise<ValidationResult> => {
   }
 
   if (assetType === 'network') {
-    return await validateNetwork(file);
+    return await validateNetwork(file, codebook);
   }
 
   return { duplicateCount: 0 };
 };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
  * The properties of each feature in a GeoJSON file's text. A feature with no

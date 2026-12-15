@@ -280,14 +280,23 @@ describe('the interface text a protocol shows', () => {
     // answer, for a node or for an edge of a type it draws.
     expect(asksToDiscard({ type: 'NetworkComposer' })).toBe(false);
     expect(
-      asksToDiscard({ type: 'NetworkComposer', nodeForm: { fields: [] } }),
+      asksToDiscard({
+        type: 'NetworkComposer',
+        nodes: [{ form: { fields: [] } }],
+      }),
     ).toBe(false);
     expect(
       asksToDiscard({
         type: 'NetworkComposer',
-        nodeForm: {
-          fields: [{ id: 'field-1', variable: 'age', prompt: { en: 'Age' } }],
-        },
+        nodes: [
+          {
+            form: {
+              fields: [
+                { id: 'field-1', variable: 'age', prompt: { en: 'Age' } },
+              ],
+            },
+          },
+        ],
       }),
     ).toBe(true);
     expect(
@@ -440,7 +449,7 @@ describe('the interface text a protocol shows', () => {
     expect(
       entries('networkComposer', {
         type: 'NetworkComposer',
-        nodeForm: { fields: [formField] },
+        nodes: [{ form: { fields: [formField] } }],
       }),
     ).toContain('overtakenEditNotice');
     expect(
@@ -469,6 +478,52 @@ describe('the interface text a protocol shows', () => {
     expect(
       entries('networkComposer', drawing(['knows', 'likes']), codebook),
     ).not.toContain('connection');
+
+    // Only a directed edge the stage draws can be reversed. Two directed
+    // edges share a line, whose inspector has a section for each and deletes
+    // both, whenever the network can hold a directed edge: another stage can
+    // create edges of a directed type this stage does not draw.
+    const lineWords = [
+      'edgeDirection',
+      'deleteBothTitle',
+      'deleteBothDescription',
+    ];
+    const directedCodebook = {
+      node: {},
+      edge: { knows: {}, advice: { directed: true } },
+      ego: {},
+    };
+    const undirectedCodebook = {
+      node: {},
+      edge: { knows: {}, likes: {} },
+      ego: {},
+    };
+    const noDirectedType = entries(
+      'networkComposer',
+      drawing(['knows']),
+      undirectedCodebook,
+    );
+    expect(noDirectedType).toContain('drawEdgeTooltip');
+    for (const key of ['reverseDirection', ...lineWords]) {
+      expect(noDirectedType).not.toContain(key);
+    }
+    const undrawnDirected = entries(
+      'networkComposer',
+      drawing(['knows']),
+      directedCodebook,
+    );
+    expect(undrawnDirected).not.toContain('reverseDirection');
+    for (const key of lineWords) {
+      expect(undrawnDirected).toContain(key);
+    }
+    const directed = entries(
+      'networkComposer',
+      drawing(['knows', 'advice']),
+      directedCodebook,
+    );
+    for (const key of ['reverseDirection', ...lineWords]) {
+      expect(directed).toContain(key);
+    }
   });
 
   it('holds Save and Don’t know while the protocol has a Family Pedigree, and Save for a Categorical Bin’s dialog', () => {

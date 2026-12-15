@@ -7,7 +7,7 @@
     - button "Dee"
     - button "Eve"
   - status:
-    - heading "Place people in the circles based on how close you are to them." [level=4]
+    - heading "Move people where you like." [level=4]
   - button "Hide instructions" [expanded]
   - button "Pause automatic layout"
   - progressbar "Progress indicator": x

@@ -51,7 +51,9 @@ import {
   type LocaleTag,
   type LocalizedString,
   type LocalizedStringFormat,
+  getStageNodeTypes,
   type MessageArguments,
+  type Stage,
 } from '@codaco/protocol-validation';
 import { lineBreaksAsSpaces } from '@codaco/shared-consts';
 import { LineInParagraph } from '~/components/LineInParagraph';
@@ -962,6 +964,27 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
+ * What a stage's conditions are asked of, as the stage's check asks them:
+ * the node types it shows (a Network Composer's node entries' included), or
+ * the edge type it is about.
+ */
+type ConditionSubject = NonNullable<
+  DynamicMessageSite['conditions']
+>['subject'];
+
+const conditionSubjectOf = (stage: Stage): ConditionSubject => {
+  const types = getStageNodeTypes(stage);
+  const [only] = types;
+  if (types.length === 1 && only !== undefined) {
+    return { entity: 'node', type: only };
+  }
+  if (types.length > 1) return { entity: 'node', types };
+  return 'subject' in stage && stage.subject.entity === 'edge'
+    ? stage.subject
+    : undefined;
+};
+
+/**
  * What text at `path` can show: the roles on screen where it sits and their
  * attributes, and the conditions its stage declares. The table never adds
  * or changes a condition; a translation tests the ones the stage has.
@@ -1004,20 +1027,13 @@ const useDynamicSite = (
         },
       };
     }
-    const subject: unknown =
-      isRecord(stage) && 'subject' in stage ? stage.subject : undefined;
     return {
       context: dynamicValueContextFor({ codebook, stage, sitePath, site }),
       conditions: {
         values:
           isRecord(stage) && isRecord(stage.conditions) ? stage.conditions : {},
         codebook,
-        subject:
-          isRecord(subject) &&
-          (subject.entity === 'node' || subject.entity === 'edge') &&
-          typeof subject.type === 'string'
-            ? { entity: subject.entity, type: subject.type }
-            : undefined,
+        subject: stage === undefined ? undefined : conditionSubjectOf(stage),
         allowEgoRules: true,
       },
     };

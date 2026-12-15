@@ -21,14 +21,6 @@
               "required": true
             }
           },
-          "ee090c9b-2b70-4648-a6db-328d4ef4dbfe": {
-            "name": "sociogram_layout",
-            "type": "layout"
-          },
-          "88271ba2-301d-402c-8407-cfa89446ca1d": {
-            "name": "box_layout",
-            "type": "layout"
-          },
           "6637c4a8-c383-4a54-bfd8-7f093a1cb4e1": {
             "name": "communication_freq",
             "type": "ordinal",
@@ -163,6 +155,10 @@
             "validation": {
               "required": true
             }
+          },
+          "06daf49b-b40d-4f8d-a887-a43c117e0647": {
+            "name": "trusted_health_advice",
+            "type": "boolean"
           }
         },
         "color": "node-color-seq-1",
@@ -195,6 +191,10 @@
             "name": "visit_purpose",
             "type": "text",
             "component": "TextArea"
+          },
+          "39ba708a-5b44-4ea7-b6fb-dca86ef9c6f8": {
+            "name": "trusted_health_advice",
+            "type": "boolean"
           }
         },
         "color": "node-color-seq-2",
@@ -291,6 +291,22 @@
       "8487418e-cd64-452b-9064-b46ffff28a79": {
         "name": "conflict",
         "color": "edge-color-seq-6"
+      },
+      "df6ff8e9-b20a-4fe7-b293-17ec8b23604f": {
+        "name": "asks_for_help",
+        "color": "edge-color-seq-3",
+        "directed": true
+      },
+      "157d8e4a-f48c-4b80-afe8-d2a3a498f782": {
+        "name": "visits",
+        "color": "edge-color-seq-2",
+        "directed": true,
+        "endpointRules": [
+          {
+            "sourceType": "3d5c30be-e733-490e-868d-fcc0dc3d5a4d",
+            "targetType": "14a93cae-06c6-4d40-9c19-66c9ac434d34"
+          }
+        ]
       }
     },
     "ego": {
@@ -544,6 +560,17 @@
           ]
         }
       }
+    },
+    "layouts": {
+      "ee090c9b-2b70-4648-a6db-328d4ef4dbfe": {
+        "name": "sociogram_layout"
+      },
+      "88271ba2-301d-402c-8407-cfa89446ca1d": {
+        "name": "box_layout"
+      },
+      "820e7722-59db-4878-a017-928502270abd": {
+        "name": "clinic_sociogram_layout"
+      }
     }
   },
   "assetManifest": {
@@ -786,7 +813,7 @@
       "quickAdd": "c7053a78-bcd5-44bb-bfca-36c8aefa793f",
       "subject": {
         "entity": "node",
-        "type": "3d5c30be-e733-490e-868d-fcc0dc3d5a4d"
+        "types": ["3d5c30be-e733-490e-868d-fcc0dc3d5a4d"]
       },
       "prompts": [
         {
@@ -816,7 +843,7 @@
       "quickAdd": "c7053a78-bcd5-44bb-bfca-36c8aefa793f",
       "subject": {
         "entity": "node",
-        "type": "3d5c30be-e733-490e-868d-fcc0dc3d5a4d"
+        "types": ["3d5c30be-e733-490e-868d-fcc0dc3d5a4d"]
       },
       "panels": [
         {
@@ -889,7 +916,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "14a93cae-06c6-4d40-9c19-66c9ac434d34"
+        "types": ["14a93cae-06c6-4d40-9c19-66c9ac434d34"]
       },
       "prompts": [
         {
@@ -918,7 +945,7 @@
       "type": "NameGeneratorRoster",
       "subject": {
         "entity": "node",
-        "type": "83c596f7-2244-425c-b2ed-4186dbf4c815"
+        "types": ["83c596f7-2244-425c-b2ed-4186dbf4c815"]
       },
       "dataSource": "86b7feeb-b71a-4c15-8eb4-25a75491d512",
       "cardOptions": {
@@ -981,7 +1008,7 @@
       "type": "NameGeneratorRoster",
       "subject": {
         "entity": "node",
-        "type": "a634a5e3-cce6-46a3-ae18-4c0cf5dbbb32"
+        "types": ["a634a5e3-cce6-46a3-ae18-4c0cf5dbbb32"]
       },
       "dataSource": "d94b5dae-4ed5-42bf-9d1c-b6585fbe078d",
       "cardOptions": {
@@ -1033,7 +1060,7 @@
       "type": "AlterForm",
       "subject": {
         "entity": "node",
-        "type": "a634a5e3-cce6-46a3-ae18-4c0cf5dbbb32"
+        "types": ["a634a5e3-cce6-46a3-ae18-4c0cf5dbbb32"]
       },
       "form": {
         "fields": [
@@ -1072,7 +1099,7 @@
       "type": "Sociogram",
       "subject": {
         "entity": "node",
-        "type": "3d5c30be-e733-490e-868d-fcc0dc3d5a4d"
+        "types": ["3d5c30be-e733-490e-868d-fcc0dc3d5a4d"]
       },
       "background": {
         "concentricCircles": 3,
@@ -1083,15 +1110,10 @@
           "id": "788a8dcb-f2fb-4ec5-8a3f-304a4e575752",
           "text": {
             "en": "Please position the people you have named amongst the concentric circles. Place people who know each other together, and put people you are closer to towards the center of the circles."
-          },
-          "layout": {
-            "layoutVariable": "ee090c9b-2b70-4648-a6db-328d4ef4dbfe"
-          },
-          "highlight": {
-            "allowHighlighting": false
           }
         }
-      ]
+      ],
+      "layout": "ee090c9b-2b70-4648-a6db-328d4ef4dbfe"
     },
     {
       "id": "8dcc71c0-32fe-11eb-8503-3b4fa95b8bc6",
@@ -1101,7 +1123,7 @@
       "type": "Sociogram",
       "subject": {
         "entity": "node",
-        "type": "3d5c30be-e733-490e-868d-fcc0dc3d5a4d"
+        "types": ["3d5c30be-e733-490e-868d-fcc0dc3d5a4d"]
       },
       "background": {
         "image": "ed673344-caac-4702-b029-7fa4b842af75"
@@ -1111,15 +1133,10 @@
           "id": "53b81a21-402c-443f-9421-4ca752d8fa0a",
           "text": {
             "en": "Please position the people you have named in the boxes according to which group you feel they most belong to"
-          },
-          "layout": {
-            "layoutVariable": "88271ba2-301d-402c-8407-cfa89446ca1d"
-          },
-          "highlight": {
-            "allowHighlighting": false
           }
         }
-      ]
+      ],
+      "layout": "88271ba2-301d-402c-8407-cfa89446ca1d"
     },
     {
       "id": "0f0dbd20-32ff-11eb-8982-61526ca14943",
@@ -1139,7 +1156,7 @@
       "type": "Sociogram",
       "subject": {
         "entity": "node",
-        "type": "3d5c30be-e733-490e-868d-fcc0dc3d5a4d"
+        "types": ["3d5c30be-e733-490e-868d-fcc0dc3d5a4d"]
       },
       "background": {
         "concentricCircles": 3,
@@ -1151,15 +1168,9 @@
           "text": {
             "en": "Please connect any two people who might spend time together without you being there"
           },
-          "layout": {
-            "layoutVariable": "ee090c9b-2b70-4648-a6db-328d4ef4dbfe"
-          },
           "edges": {
             "display": ["a489e869-2555-4896-a760-2d38046b54f9"],
             "create": "a489e869-2555-4896-a760-2d38046b54f9"
-          },
-          "highlight": {
-            "allowHighlighting": false
           }
         },
         {
@@ -1167,18 +1178,104 @@
           "text": {
             "en": "Please connect any two people who have conflict, or who don't get on well with each other"
           },
-          "layout": {
-            "layoutVariable": "ee090c9b-2b70-4648-a6db-328d4ef4dbfe"
-          },
           "edges": {
             "display": ["8487418e-cd64-452b-9064-b46ffff28a79"],
             "create": "8487418e-cd64-452b-9064-b46ffff28a79"
-          },
-          "highlight": {
-            "allowHighlighting": false
           }
         }
+      ],
+      "layout": "ee090c9b-2b70-4648-a6db-328d4ef4dbfe"
+    },
+    {
+      "id": "5a3edf81-3cc5-47b5-8bcd-c5dcb388a718",
+      "type": "Information",
+      "label": {
+        "en": "Several Node Types on One Stage"
+      },
+      "skipLogic": {
+        "action": "SKIP",
+        "filter": {
+          "rules": [
+            {
+              "type": "node",
+              "id": "8118d0f2-8a7d-4b13-aa62-4f944f4da5e0",
+              "options": {
+                "type": "14a93cae-06c6-4d40-9c19-66c9ac434d34",
+                "operator": "NOT_EXISTS"
+              }
+            }
+          ]
+        }
+      },
+      "content": {
+        "en": "# Several Node Types on One Stage\n\nUntil now, each screen has shown one type of node. A single stage can also include **more than one node type**. Here, it can show both the *people* you named and the *clinics or health care providers* you named.\n\nAn edge type can be limited to certain pairs of node types, and it can have a **direction**. A directed edge is drawn as an arrow from one node to another. The edge type on the next screens is called *visits*. It can only go from a person to a clinic, and it points from the person to the clinic.\n\nBecause of this, the next screen shows one person at a time. The clinics are listed for you to tap, and tapping a clinic creates the *visits* edge from that person to the clinic. Clinics never take a turn as the focal node, because a clinic cannot visit a person.\n\nThe *Sociogram* that follows places everyone on the screen automatically, so you do not need to drag any nodes. You will be asked to tap the people and clinics that you would trust for advice about your health."
+      }
+    },
+    {
+      "id": "0ed5f260-226a-4a1d-b4d7-451a3ea2aa84",
+      "type": "OneToManyDyadCensus",
+      "label": {
+        "en": "People Visiting Clinics"
+      },
+      "prompts": [
+        {
+          "id": "888f8040-28ea-465a-915c-5a1812440711",
+          "text": {
+            "en": "Tap each clinic or health care provider that {focal_label} has visited."
+          },
+          "createEdge": "157d8e4a-f48c-4b80-afe8-d2a3a498f782",
+          "focalTypes": ["3d5c30be-e733-490e-868d-fcc0dc3d5a4d"],
+          "listedTypes": ["14a93cae-06c6-4d40-9c19-66c9ac434d34"]
+        }
       ]
+    },
+    {
+      "id": "2d01b855-3f56-48eb-b9d1-90de86106ff6",
+      "type": "Sociogram",
+      "label": {
+        "en": "People and Clinics Sociogram"
+      },
+      "subject": {
+        "entity": "node",
+        "types": [
+          "3d5c30be-e733-490e-868d-fcc0dc3d5a4d",
+          "14a93cae-06c6-4d40-9c19-66c9ac434d34"
+        ]
+      },
+      "background": {
+        "concentricCircles": 3,
+        "skewedTowardCenter": true
+      },
+      "behaviours": {
+        "automaticLayout": true
+      },
+      "prompts": [
+        {
+          "id": "1c3c6dee-7e69-43d7-a4d0-ec99e3a42072",
+          "text": {
+            "en": "Tap each person, clinic or health care provider that you would trust for advice about your health."
+          },
+          "edges": {
+            "display": [
+              "a489e869-2555-4896-a760-2d38046b54f9",
+              "157d8e4a-f48c-4b80-afe8-d2a3a498f782"
+            ]
+          },
+          "highlight": [
+            {
+              "id": "01d1db3c-2d9f-48f4-82ce-d153cabee123",
+              "type": "3d5c30be-e733-490e-868d-fcc0dc3d5a4d",
+              "variable": "06daf49b-b40d-4f8d-a887-a43c117e0647"
+            },
+            {
+              "id": "3a49a665-0759-4863-a69f-2099977b19d8",
+              "type": "14a93cae-06c6-4d40-9c19-66c9ac434d34",
+              "variable": "39ba708a-5b44-4ea7-b6fb-dca86ef9c6f8"
+            }
+          ]
+        }
+      ],
+      "layout": "820e7722-59db-4878-a017-928502270abd"
     },
     {
       "id": "903709bb-8e63-5216-8d64-20f49dc3d855",
@@ -1202,7 +1299,7 @@
         }
       },
       "content": {
-        "en": "# Dyad Census\n\nEdges can also be made between alters using something called the **Dyad Census Interface**. \n\nWhile before we showed how ties can be captured by placing and drawing edges between nodes on the *Sociogram* itself, some researchers might want each potential edge between alters to be systematically queried.  \n\nIn the next screens, if you selected two or more classmate alters on the prior *Small Roster Name Generator*, then you will be systematically presented every possible pair of alters. By answering 'Yes' to if these two individuals spend time together outside of class, an edge between both alters will then be created."
+        "en": "# Dyad Census\n\nEdges can also be made between alters using something called the **Dyad Census Interface**. \n\nWhile before we showed how ties can be captured by placing and drawing edges between nodes on the *Sociogram* itself, some researchers might want each potential edge between alters to be systematically queried.  \n\nIn the next screens, if you selected two or more classmate alters on the prior *Small Roster Name Generator*, then you will be systematically presented every possible pair of alters. By answering 'Yes' to if these two individuals spend time together outside of class, an edge between both alters will then be created.\n\nThe second question uses a directed edge type, so the order of the pair matters. Each pair is shown twice, once in each order, and answering 'Yes' creates an edge that points from the first classmate to the second."
       }
     },
     {
@@ -1210,33 +1307,23 @@
       "label": {
         "en": "Classmates Dyad Census"
       },
-      "skipLogic": {
-        "action": "SKIP",
-        "filter": {
-          "rules": [
-            {
-              "type": "node",
-              "id": "d4f36eb3-b59f-5887-9e10-9b695de88985",
-              "options": {
-                "type": "83c596f7-2244-425c-b2ed-4186dbf4c815",
-                "operator": "NOT_EXISTS"
-              }
-            }
-          ]
-        }
-      },
       "type": "DyadCensus",
-      "subject": {
-        "entity": "node",
-        "type": "83c596f7-2244-425c-b2ed-4186dbf4c815"
-      },
       "prompts": [
         {
           "id": "be867d80-1dce-49ed-984d-5de4ca344d5c",
           "text": {
             "en": "To the best of your knowledge, do {dyadSource_label} and {dyadTarget_label} spend time together outside of class?"
           },
-          "createEdge": "a489e869-2555-4896-a760-2d38046b54f9"
+          "createEdge": "a489e869-2555-4896-a760-2d38046b54f9",
+          "nodeTypes": ["83c596f7-2244-425c-b2ed-4186dbf4c815"]
+        },
+        {
+          "id": "33713269-da8c-4596-b972-32551393446b",
+          "text": {
+            "en": "To the best of your knowledge, does {dyadSource_label} ask {dyadTarget_label} for help with schoolwork?"
+          },
+          "createEdge": "df6ff8e9-b20a-4fe7-b293-17ec8b23604f",
+          "nodeTypes": ["83c596f7-2244-425c-b2ed-4186dbf4c815"]
         }
       ]
     },
@@ -1283,7 +1370,7 @@
       "type": "Sociogram",
       "subject": {
         "entity": "node",
-        "type": "3d5c30be-e733-490e-868d-fcc0dc3d5a4d"
+        "types": ["3d5c30be-e733-490e-868d-fcc0dc3d5a4d"]
       },
       "background": {
         "concentricCircles": 3,
@@ -1295,40 +1382,41 @@
           "text": {
             "en": "Please select anyone who you have asked for advice within the previous 6 months"
           },
-          "layout": {
-            "layoutVariable": "ee090c9b-2b70-4648-a6db-328d4ef4dbfe"
-          },
           "edges": {
             "display": [
               "a489e869-2555-4896-a760-2d38046b54f9",
               "8487418e-cd64-452b-9064-b46ffff28a79"
             ]
           },
-          "highlight": {
-            "allowHighlighting": true,
-            "variable": "7e84034b-9aa5-4996-a1c4-2deb3e38c645"
-          }
+          "highlight": [
+            {
+              "id": "139d4945-6da0-4291-9beb-4c223d3001a0",
+              "type": "3d5c30be-e733-490e-868d-fcc0dc3d5a4d",
+              "variable": "7e84034b-9aa5-4996-a1c4-2deb3e38c645"
+            }
+          ]
         },
         {
           "id": "ec442369-54a0-4306-8387-1cc612a5f778",
           "text": {
             "en": "Please select anyone who has supported you financially within the previous 6 months"
           },
-          "layout": {
-            "layoutVariable": "ee090c9b-2b70-4648-a6db-328d4ef4dbfe"
-          },
           "edges": {
             "display": [
               "a489e869-2555-4896-a760-2d38046b54f9",
               "8487418e-cd64-452b-9064-b46ffff28a79"
             ]
           },
-          "highlight": {
-            "allowHighlighting": true,
-            "variable": "20cf8ab4-9356-4568-81e2-8460258e1b45"
-          }
+          "highlight": [
+            {
+              "id": "2be066be-1352-43ab-8360-a4786af65c80",
+              "type": "3d5c30be-e733-490e-868d-fcc0dc3d5a4d",
+              "variable": "20cf8ab4-9356-4568-81e2-8460258e1b45"
+            }
+          ]
         }
-      ]
+      ],
+      "layout": "ee090c9b-2b70-4648-a6db-328d4ef4dbfe"
     },
     {
       "id": "3b85fcc0-3302-11eb-8982-61526ca14943",
@@ -1338,7 +1426,7 @@
       "type": "OrdinalBin",
       "subject": {
         "entity": "node",
-        "type": "3d5c30be-e733-490e-868d-fcc0dc3d5a4d"
+        "types": ["3d5c30be-e733-490e-868d-fcc0dc3d5a4d"]
       },
       "prompts": [
         {
@@ -1359,7 +1447,7 @@
       "type": "CategoricalBin",
       "subject": {
         "entity": "node",
-        "type": "3d5c30be-e733-490e-868d-fcc0dc3d5a4d"
+        "types": ["3d5c30be-e733-490e-868d-fcc0dc3d5a4d"]
       },
       "prompts": [
         {
@@ -1422,7 +1510,7 @@
       "type": "CategoricalBin",
       "subject": {
         "entity": "node",
-        "type": "3d5c30be-e733-490e-868d-fcc0dc3d5a4d"
+        "types": ["3d5c30be-e733-490e-868d-fcc0dc3d5a4d"]
       },
       "filter": {
         "rules": [
@@ -1473,7 +1561,7 @@
       "type": "Narrative",
       "subject": {
         "entity": "node",
-        "type": "3d5c30be-e733-490e-868d-fcc0dc3d5a4d"
+        "types": ["3d5c30be-e733-490e-868d-fcc0dc3d5a4d"]
       },
       "presets": [
         {
@@ -1481,7 +1569,6 @@
           "label": {
             "en": "Sample Preset"
           },
-          "layoutVariable": "ee090c9b-2b70-4648-a6db-328d4ef4dbfe",
           "groupVariable": "132ad372-2ef2-4eec-820e-9eae91829e53",
           "edges": {
             "display": [
@@ -1504,19 +1591,32 @@
           "highlight": [
             {
               "id": "caaa1641-476e-55f4-93f1-3ae5b3f18a1e",
-              "variable": "7e84034b-9aa5-4996-a1c4-2deb3e38c645",
               "label": {
                 "en": "provides_advice"
-              }
+              },
+              "attributes": [
+                {
+                  "id": "1c663274-8aaf-4d8e-9bd5-1d24ca1f4ec5",
+                  "type": "3d5c30be-e733-490e-868d-fcc0dc3d5a4d",
+                  "variable": "7e84034b-9aa5-4996-a1c4-2deb3e38c645"
+                }
+              ]
             },
             {
               "id": "d3e68a24-8bcd-5349-87f8-4061f111b925",
-              "variable": "20cf8ab4-9356-4568-81e2-8460258e1b45",
               "label": {
                 "en": "provides_material_support"
-              }
+              },
+              "attributes": [
+                {
+                  "id": "fa981561-739d-49a6-b930-79cd55de70e6",
+                  "type": "3d5c30be-e733-490e-868d-fcc0dc3d5a4d",
+                  "variable": "20cf8ab4-9356-4568-81e2-8460258e1b45"
+                }
+              ]
             }
-          ]
+          ],
+          "layout": "ee090c9b-2b70-4648-a6db-328d4ef4dbfe"
         }
       ],
       "background": {

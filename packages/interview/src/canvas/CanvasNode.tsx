@@ -2,7 +2,10 @@
 
 import { type RefObject, useCallback } from 'react';
 
-import type { ActivationSource } from '@codaco/fresco-ui/Node';
+import {
+  type ActivationSource,
+  NODE_UNAVAILABLE_CLASS,
+} from '@codaco/fresco-ui/Node';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
@@ -43,6 +46,14 @@ type CanvasNodeProps = {
   selected?: boolean;
   linking?: boolean;
   highlighted?: boolean;
+  /**
+   * A dimmed node cannot be activated: activation is unwired, as when
+   * `onSelect` is omitted. `allowRepositioning` decides whether it can be
+   * moved.
+   */
+  dimmed?: boolean;
+  /** The element that explains, while the node is dimmed, why it cannot be selected. */
+  dimmedDescriptionId?: string;
   disabled?: boolean;
   allowRepositioning?: boolean;
   simulation?: {
@@ -67,6 +78,8 @@ export default function CanvasNode({
   selected = false,
   linking = false,
   highlighted = false,
+  dimmed = false,
+  dimmedDescriptionId,
   disabled = false,
   allowRepositioning = true,
   simulation = null,
@@ -133,7 +146,7 @@ export default function CanvasNode({
       highlighted={highlighted}
       disabled={disabled}
       size="sm"
-      onClick={onSelect ? handleClick : undefined}
+      onClick={onSelect && !dimmed ? handleClick : undefined}
       // The drag source joins the node's gesture recognizer, so a press is
       // classified once: the cursor, pointer capture, data-dragging and
       // never-also-a-tap all follow. Its keyboard handler (nudging, Delete,
@@ -145,9 +158,18 @@ export default function CanvasNode({
       onPointerDown={stopPropagation}
       // While dragged, lift the node above the interview's floating controls
       // (z-40), so it stays visible when carried onto the drawer's segment.
-      className={cx('absolute outline-offset-8!', isDragging && 'z-50')}
+      className={cx(
+        'absolute outline-offset-8!',
+        dimmed && NODE_UNAVAILABLE_CLASS,
+        isDragging && 'z-50',
+      )}
+      data-node-dimmed={dimmed || undefined}
+      aria-describedby={dimmed ? dimmedDescriptionId : undefined}
       style={{
         ...(canReposition ? dragStyle : null),
+        // A dimmed node that can be neither tapped nor moved says so; one that
+        // can still be moved keeps the drag cursor.
+        ...(dimmed && !canReposition ? { cursor: 'not-allowed' } : null),
         left: `${position.x * 100}%`,
         top: `${position.y * 100}%`,
         // The independent `translate` property, not `transform`: the press

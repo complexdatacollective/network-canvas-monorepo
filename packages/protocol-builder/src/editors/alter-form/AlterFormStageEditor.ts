@@ -1,8 +1,26 @@
+import { defineMessages } from '@codaco/app-i18n/messages';
+
 import { formFields } from '../../sections/form-fields/formFields.tsx';
 import { interviewerGuidance } from '../../sections/interviewer-guidance/interviewerGuidance.tsx';
 import { skipLogic } from '../../sections/skip-logic/skipLogic.tsx';
 import { subjectPicker } from '../../sections/subject-picker/subjectPicker.tsx';
 import { defineStageEditor } from '../defineStageEditor.tsx';
+
+const subjectMessages = defineMessages({
+  description: {
+    id: 'protocolBuilder.alterForm.subjectDescription',
+    defaultMessage: 'Choose the node type that this stage asks about.',
+    description:
+      'Description of the node-type section of the Per Alter Form stage editor, read by the researcher who designs the protocol. The Per Alter Form stage is one step of an interview, where the participant answers the same questions about each person or place in their network.',
+  },
+  hint: {
+    id: 'protocolBuilder.alterForm.subjectHint',
+    defaultMessage:
+      'Select the type of node that the participant will answer questions about.',
+    description:
+      'Guidance under the node-type control of the Per Alter Form stage editor, read by the researcher who designs the protocol. The Per Alter Form stage is one step of an interview, where the participant answers the same questions about each person or place in their network.',
+  },
+});
 
 /**
  * A form the participant fills in once for each person in their network.
@@ -13,7 +31,12 @@ import { defineStageEditor } from '../defineStageEditor.tsx';
  * participant is asked about at all.
  */
 export const alterFormStageEditor = defineStageEditor('AlterForm', [
-  subjectPicker({ entity: 'node', filter: true }),
+  subjectPicker({
+    entity: 'node',
+    filter: true,
+    description: subjectMessages.description,
+    hint: subjectMessages.hint,
+  }),
   formFields({ subject: 'node' }),
   skipLogic(),
   interviewerGuidance(),

@@ -126,9 +126,9 @@ export async function markSessionFinished(
 
 export async function markSessionUnfinished(
   id: string,
-  stages: CurrentProtocol['stages'],
+  protocol: Pick<CurrentProtocol, 'stages' | 'codebook'>,
 ): Promise<void> {
-  return dexieSessions.markSessionUnfinished(id, stages);
+  return dexieSessions.markSessionUnfinished(id, protocol);
 }
 
 export async function markSessionsExported(ids: string[]): Promise<void> {

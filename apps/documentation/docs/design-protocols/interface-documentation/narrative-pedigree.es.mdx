@@ -1,7 +1,7 @@
 ---
 title: Genealogía narrativa
 navOrder: 11
-translatedFrom: 4772c3cb6a8cff07aafde81cc6f23a1afea7b215
+translatedFrom: aaa377643cb198f1ceac5052e4ff4bca28187b5d
 ---
 
 <InterfaceSummary type="NarrativePedigree">
@@ -27,6 +27,12 @@ El editor de la etapa en Architect tiene cuatro secciones propias, seguidas de l
 En **Etapa de origen**, elige la etapa «Genealogía familiar» cuya familia dibuja esta etapa. Solo se ofrecen las etapas «Genealogía familiar» que van antes de esta, y Architect te lo explica cuando no hay ninguna. Si más adelante la etapa elegida se elimina, se coloca después de esta o se cambia a otra interfaz, Architect lo indica, y esta etapa no se puede guardar hasta que se elija otro origen.
 
 Cada afección corresponde a un atributo del tipo de persona de la etapa de origen, así que elegir otro origen elimina todas las afecciones, previa confirmación. Mientras una etapa «Genealogía narrativa» lee una etapa «Genealogía familiar», no se puede cambiar el tipo de persona de esa etapa «Genealogía familiar». Para cambiarlo, primero haz que la etapa «Genealogía narrativa» lea otro origen, o elimínala.
+
+<AppOnly app="current">
+
+En un protocolo del esquema 9, una etapa «Genealogía familiar» tiene exactamente un tipo de nodo, así que una etapa «Genealogía narrativa» dibuja personas de ese único tipo de nodo.
+
+</AppOnly>
 
 La etapa dibuja a la persona participante y a todas las personas conectadas con ella a través de las relaciones de la etapa de origen: parejas (actuales o no), progenitores de cualquier tipo, descendencia y, a su vez, los familiares de todas estas personas. Una persona del mismo tipo de persona que no esté conectada con la persona participante a través de esas relaciones queda fuera, aunque la haya añadido otra etapa o la haya conectado con la persona participante mediante otro tipo de conexión.
 

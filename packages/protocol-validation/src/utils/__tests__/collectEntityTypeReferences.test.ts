@@ -15,7 +15,13 @@ const protocol = {
     {
       id: 'nc',
       type: 'NetworkComposer',
-      subject: { entity: 'node', type: 'person' },
+      nodes: [
+        {
+          id: testId('personEntry'),
+          subject: { entity: 'node' as const, type: 'person' },
+          label: localized('Person'),
+        },
+      ],
       edges: [
         {
           id: 'nc-e1',
@@ -27,12 +33,12 @@ const protocol = {
     {
       id: 'soc',
       type: 'Sociogram',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
+      layout: 'layout-id',
       prompts: [
         {
           id: 'p1',
           text: localized('Who knows whom?'),
-          layout: { layoutVariable: 'layout-var' },
           edges: { create: 'friendship', display: ['friendship', 'conflict'] },
         },
       ],
@@ -40,24 +46,24 @@ const protocol = {
     {
       id: 'dyad',
       type: 'DyadCensus',
-      subject: { entity: 'node', type: 'person' },
       prompts: [
         {
           id: 'p2',
           text: localized('Do they know each other?'),
           createEdge: 'conflict',
+          nodeTypes: ['person'],
         },
       ],
     },
     {
       id: 'nar',
       type: 'Narrative',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       presets: [
         {
           id: 'preset-1',
           label: localized('Preset'),
-          layoutVariable: 'layout-var',
+          layout: 'layout-id',
           edges: {
             display: [{ type: 'friendship', label: localized('Friendship') }],
           },
@@ -89,7 +95,7 @@ const protocol = {
       id: 'ped',
       type: 'FamilyPedigree',
       wording: familyPedigreeWordingIn(),
-      subject: { entity: 'node', type: 'family-member' },
+      subject: { entity: 'node', types: ['family-member'] },
       edgeConfiguration: { type: 'partnership' },
     },
   ],

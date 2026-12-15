@@ -44,6 +44,7 @@ import {
 import {
   testId,
   testOptionId,
+  testTypeId,
   testVariableId,
 } from '../../../testing/testId.ts';
 import { writeInto } from '../../__tests__/writeInto.ts';
@@ -82,6 +83,7 @@ vi.mock('@codaco/protocol-validation', async (importActual) => {
 
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 const FAMILY_EDGE = fixtureTypeId('edge', 'family_edge');
+const KNOWS = fixtureTypeId('edge', 'knows');
 const familyMemberVariable = (name: string) =>
   fixtureVariableId({ entity: 'node', typeName: 'family member' }, name);
 const familyEdgeVariable = (name: string) =>
@@ -304,7 +306,7 @@ describe('the family pedigree stage editor', () => {
       type: 'FamilyPedigree',
       // Named for the person type and the interface until the researcher says otherwise.
       label: { 'en-US': expect.any(String) },
-      subject: { entity: 'node', type: FAMILY_MEMBER },
+      subject: { entity: 'node', types: [FAMILY_MEMBER] },
       prompt: { 'en-US': PROMPT_TEXT },
       // None of the words Network Canvas supplies for the stage (the wording
       // group, the name question): the interview shows them, and the stage
@@ -333,6 +335,134 @@ describe('the family pedigree stage editor', () => {
     expect(familyPedigreeStage.safeParse(request?.stageDocument).success).toBe(
       true,
     );
+  });
+
+  it('lets the researcher choose only undirected relationship types that may join two people of the stage’s type', async () => {
+    const harness = openNewStage();
+    const PERSON = fixtureTypeId('node', 'person');
+    harness.receiveCodebookUpdate({
+      edge: {
+        [KNOWS]: { ...harness.hostCodebook().edge?.[KNOWS], directed: true },
+        [testTypeId('colleague-edge')]: {
+          name: 'colleague',
+          color: 'edge-color-seq-2',
+          endpointRules: [{ sourceType: PERSON, targetType: PERSON }],
+        },
+        [testTypeId('kin-edge')]: {
+          name: 'kin',
+          color: 'edge-color-seq-3',
+          endpointRules: [
+            { sourceType: FAMILY_MEMBER, targetType: FAMILY_MEMBER },
+          ],
+        },
+      },
+    });
+
+    await harness.user.click(
+      await screen.findByRole('radio', { name: 'family member' }),
+    );
+
+    const relationships = within(
+      screen.getByRole('radiogroup', { name: /Relationship edge type/ }),
+    );
+    const choosable = relationships
+      .getAllByRole('radio')
+      .filter((radio) => radio.getAttribute('aria-disabled') !== 'true')
+      .map((radio) => radio.getAttribute('aria-label'));
+    expect(choosable).toEqual(['family_edge', 'lives_with', 'kin']);
+    expect(
+      relationships.getByRole('radio', { name: 'knows' }),
+    ).toHaveAccessibleDescription(
+      'Directed. Connects any two node types. This edge type is directed. Family relationships have no direction, so a Family Pedigree stage needs an undirected edge type. Press Tab to edit this edge type.',
+    );
+    expect(
+      relationships.getByRole('radio', { name: 'colleague' }),
+    ).toHaveAccessibleDescription(
+      'Undirected. Allowed connections: between person and person. Its allowed connections do not include an edge between two nodes of type family member. Press Tab to edit this edge type.',
+    );
+  });
+
+  it('keeps a relationship type made from its picker undirected', async () => {
+    const harness = openFixture();
+    await harness.opened();
+
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Create new edge type' }),
+    );
+    const editor = within(
+      await screen.findByRole('dialog', { name: 'Create new edge type' }),
+    );
+
+    await waitFor(() =>
+      expect(editor.getByRole('switch', { name: 'Directed' })).toBeDisabled(),
+    );
+    expect(
+      editor.getByText(
+        'A Family Pedigree stage uses this edge type, so it must stay undirected.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('does not make a relationship type from its picker that cannot join two people of the stage’s type', async () => {
+    const harness = openFixture();
+    await harness.opened();
+    const PERSON = fixtureTypeId('node', 'person');
+    const before = Object.keys(harness.editorCodebook().edge ?? {});
+
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Create new edge type' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Create new edge type',
+    });
+    const editor = within(dialog);
+    await harness.user.type(
+      editor.getByRole('textbox', { name: 'Edge type name' }),
+      'Workmate',
+    );
+    await harness.user.click(
+      editor.getByRole('button', { name: 'Add connection' }),
+    );
+    await harness.user.selectOptions(
+      editor.getByRole('combobox', { name: 'Between' }),
+      PERSON,
+    );
+    await harness.user.selectOptions(
+      editor.getByRole('combobox', { name: 'and' }),
+      PERSON,
+    );
+    await harness.user.click(
+      editor.getByRole('button', { name: 'Save entity' }),
+    );
+
+    expect(await editor.findByText(/Nothing was saved\./)).toBeInTheDocument();
+    expect(dialog).toBeInTheDocument();
+    expect(Object.keys(harness.editorCodebook().edge ?? {})).toEqual(before);
+  });
+
+  it('locks the direction of its relationship type while its draft is incomplete', async () => {
+    const harness = openFixture();
+    await harness.opened();
+
+    // A prompt with no text: a draft that is not a valid stage yet.
+    await harness.user.clear(
+      await screen.findByRole('textbox', { name: 'Prompt text' }),
+    );
+    await harness.user.click(
+      await screen.findByRole('button', { name: 'Edit this edge type' }),
+    );
+    const editor = within(
+      await screen.findByRole('dialog', { name: 'Edit this edge type' }),
+    );
+
+    await waitFor(() =>
+      expect(editor.getByRole('switch', { name: 'Directed' })).toBeDisabled(),
+    );
+    expect(
+      editor.getByText(
+        'A Family Pedigree stage uses this edge type, so it must stay undirected.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('refuses a stage with no prompt', async () => {
@@ -1080,6 +1210,68 @@ describe('the gender identity options, which this stage manages', () => {
       { value: 'unknown', words: 'unknown' },
       { value: 'agender', words: 'neutral' },
     ]);
+  });
+
+  // The stage-managed options dialog is the only place an existing attribute
+  // is renamed from a stage, so the codebook's layouts have to reach it there.
+  it('says at the name field that a renamed attribute takes the name of a layout, and writes nothing', async () => {
+    const harness = openFixture();
+    await harness.opened();
+    harness.receiveCodebookUpdate({
+      layouts: { [testVariableId('seating layout')]: { name: 'seating' } },
+    });
+    const before = harness.protocolSections()[FAMILY_MEMBER_SECTION];
+    const dialog = within(await openGenderOptions(harness));
+
+    const name = dialog.getByRole('textbox', { name: /attribute name/i });
+    await harness.user.clear(name);
+    await harness.user.type(name, 'seating');
+    await harness.user.click(
+      dialog.getByRole('button', { name: 'Save attribute' }),
+    );
+
+    expect(
+      await dialog.findByTestId('variable-name-field-error'),
+    ).toHaveTextContent('The codebook already has a layout called "seating"');
+    expect(harness.protocolSections()[FAMILY_MEMBER_SECTION]).toEqual(before);
+  });
+
+  it('refuses an option value whose column is a position column of a layout, and writes nothing', async () => {
+    const harness = openFixture();
+    await harness.opened();
+    harness.receiveCodebookUpdate({
+      layouts: {
+        [testVariableId('identity layout')]: { name: 'genderIdentity_ing' },
+      },
+    });
+    const before = harness.protocolSections()[FAMILY_MEMBER_SECTION];
+    const dialog = within(await openGenderOptions(harness));
+
+    await harness.user.click(
+      dialog.getByRole('button', { name: 'Create new option' }),
+    );
+    await writeInto(
+      harness,
+      dialog.getByRole('textbox', { name: 'Option 7 label' }),
+      'Other',
+    );
+    await harness.user.type(
+      dialog.getByRole('textbox', { name: 'Option 7 value' }),
+      'ing_x',
+    );
+    await harness.user.click(
+      dialog.getByRole('button', { name: 'Save attribute' }),
+    );
+
+    const refusal =
+      'Option “ing_x” of “genderIdentity” would be exported to a column called “genderIdentity_ing_x”, but the export already has a column called “genderIdentity_ing_x” for the positions in the layout “genderIdentity_ing”. Change the option value or the attribute name.';
+    // Shown on the options themselves, not only in the dialog's summary.
+    await waitFor(() =>
+      expect(
+        dialog.getByRole('group', { name: /Choice values/ }),
+      ).toHaveAccessibleDescription(refusal),
+    );
+    expect(harness.protocolSections()[FAMILY_MEMBER_SECTION]).toEqual(before);
   });
 
   // The stage's own text may choose its wording by the person's gender

@@ -16,7 +16,7 @@ const out = path.resolve(process.argv[2] ?? 'recovery.netcanvas');
 const synth = new SyntheticInterview(4244);
 const person = synth.addNodeType({ name: 'Person' });
 const stage = synth.addStage('NameGeneratorQuickAdd', {
-  subject: { entity: 'node', type: person.id },
+  subject: { entity: 'node', types: [person.id] },
 });
 stage.addPrompt({ text: 'Name the people you know.' });
 synth.addFinishSessionStage();

@@ -11,6 +11,7 @@ import {
 } from 'react';
 
 import Node, {
+  NODE_UNAVAILABLE_CLASS,
   type NodeColorSequence,
   type NodeShapeProp,
 } from '@codaco/fresco-ui/Node';
@@ -164,7 +165,8 @@ export default function PersonNode({
         aria-describedby={describedBy || undefined}
         aria-disabled={unavailable || undefined}
         // Drawn as Node draws a disabled symbol, but still focusable.
-        className={unavailable ? 'saturate-50' : undefined}
+        className={unavailable ? NODE_UNAVAILABLE_CLASS : undefined}
+        style={unavailable ? { cursor: 'not-allowed' } : undefined}
         selected={selected}
         disabled={disabled}
         linking={linking}

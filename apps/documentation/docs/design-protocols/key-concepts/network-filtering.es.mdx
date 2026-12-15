@@ -1,7 +1,7 @@
 ---
 title: Filtrado de la red
 navOrder: 11
-translatedFrom: 90ac64d9a6b5a01033dfa05a2d472e19890f32d9
+translatedFrom: 2654caa45471d90b4ebc4d11389ef699e5d41baf
 ---
 
 <Definition>
@@ -83,6 +83,20 @@ todos los nodos que quedarían aislados como resultado de esta consulta se
 eliminan de la red filtrada.
 
 </TipBox>
+
+<AppOnly app="current">
+
+### Filtros en etapas con varios tipos de nodo {#filters-on-stages-with-several-node-types}
+
+En un protocolo del esquema 9, los filtros y sus reglas funcionan igual que en el esquema 8, también en las etapas que muestran más de un tipo de nodo. Esto tiene algunas consecuencias que conviene tener en cuenta:
+
+- Con **Deben cumplirse todas las reglas**, un nodo solo se conserva si cumple todas las reglas. Un nodo de otro tipo no puede cumplir una regla sobre el atributo de un tipo de nodo, así que un filtro `AND` en una etapa con varios tipos de nodo solo conserva los nodos del tipo al que se refieren sus reglas.
+- Una regla de vínculo conserva los dos nodos de los extremos de cada vínculo que la cumple. Un filtro no puede elegir un solo extremo de un vínculo [dirigido](/es/design-protocols/key-concepts/codebook#directed-edge-types), por ejemplo, solo su origen.
+- Una regla puede nombrar una [disposición](/es/design-protocols/key-concepts/codebook#layouts) que usaba un protocolo de una versión anterior del esquema, pero el editor de reglas no puede crear una regla nueva sobre una disposición. El libro de códigos muestra estas reglas en **Etapas con reglas que la mencionan**.
+
+El seguimiento de los cambios en estas reglas se hace en el [issue #2725](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2725).
+
+</AppOnly>
 
 ## Filtrado de la red en un panel lateral {#network-filtering-in-a-side-panel}
 

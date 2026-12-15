@@ -23,20 +23,11 @@ const WRITE_THE_QUESTION = createMessageError(
 export type PromptTextFieldProps = Readonly<{
   /** The prompt as the dialog opened on it, for the field's initial value. */
   item: Record<string, unknown>;
-  /**
-   * What the participant is looking at while they answer. Above the box rather
-   * than under it, because it decides how the question is phrased.
-   *
-   * Absent where Architect raises no notice above the box — a Tie-Strength
-   * Census says the same thing in the field's own `hint` instead, and a
-   * second sentence above the box would have to repeat it or disagree with
-   * it.
-   */
-  guidance?: ReactNode;
   placeholder: string;
   /**
-   * What the question itself has to do, where the family says so under the box
-   * rather than above it. Absent where the family says nothing there.
+   * What the question itself has to do, or what the participant is looking at
+   * while they answer, shown under the field's label. Absent where the family
+   * says nothing there.
    */
   hint?: string;
   /**
@@ -68,12 +59,11 @@ export type PromptTextFieldProps = Readonly<{
  * An ordinary connected field of the DIALOG's form, so the question reaches
  * the stage when the prompt does and a cancelled prompt takes it with it.
  * Shared by the three censuses and the two bins, which differ in whether
- * there is a sentence above the box at all, in what it says, and in the
- * example inside the box.
+ * the field has a hint at all, in what it says, and in the example inside the
+ * box.
  */
 export function PromptTextField({
   item,
-  guidance,
   placeholder,
   hint,
   title,
@@ -84,7 +74,6 @@ export function PromptTextField({
 
   const fields = (
     <>
-      {guidance}
       <Field<typeof LocalizedRichTextField>
         name="text"
         component={LocalizedRichTextField}

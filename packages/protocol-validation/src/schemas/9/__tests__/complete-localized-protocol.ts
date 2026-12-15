@@ -50,6 +50,7 @@ const protocolDocument = () => ({
     },
   },
   codebook: {
+    layouts: { layoutPosition: { name: 'LayoutPosition' } },
     ego: {
       variables: {
         egoName: {
@@ -123,10 +124,6 @@ const protocolDocument = () => ({
             name: 'Nickname',
             type: 'text',
             component: 'Text',
-          },
-          layoutPosition: {
-            name: 'LayoutPosition',
-            type: 'layout',
           },
           category: {
             name: 'Category',
@@ -279,7 +276,7 @@ const protocolDocument = () => ({
       id: 'nameGenerator',
       type: 'NameGenerator',
       label: localized('Name people'),
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       form: {
         title: localized('Add a person'),
         fields: [
@@ -312,7 +309,7 @@ const protocolDocument = () => ({
       type: 'NameGeneratorQuickAdd',
       addNamePlaceholder: localized('Type a name, then press Enter'),
       label: localized('Quick add'),
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       quickAdd: 'name',
       prompts: [{ id: 'p1', text: localized('Who else?') }],
     },
@@ -321,7 +318,7 @@ const protocolDocument = () => ({
       type: 'NameGeneratorRoster',
       allAddedNotice: localized('There is nothing left to add from this list.'),
       label: localized('Roster'),
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       dataSource: 'roster',
       panelTitle: localized('Available to add'),
       behaviours: { minNodes: 1, maxNodes: 5 },
@@ -347,14 +344,24 @@ const protocolDocument = () => ({
       id: 'sociogram',
       type: 'Sociogram',
       label: localized('Sociogram'),
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       background: { concentricCircles: 3 },
+      layout: 'layoutPosition',
       behaviours: { automaticLayout: true },
       prompts: [
         {
           id: 'p1',
           text: localized('Place people'),
-          layout: { layoutVariable: 'layoutPosition' },
+        },
+        {
+          id: 'p2',
+          text: localized('Tap the people you trust'),
+          highlight: [{ id: 'highlight-1', type: 'person', variable: 'flag' }],
+        },
+        {
+          id: 'p3',
+          text: localized('Connect people who know each other'),
+          edges: { create: 'knows', display: ['knows'] },
         },
       ],
     },
@@ -362,32 +369,38 @@ const protocolDocument = () => ({
       id: 'composer',
       type: 'NetworkComposer',
       label: localized('Composer'),
-      subject: { entity: 'node', type: 'person' },
-      quickAdd: 'name',
-      layoutVariable: 'layoutPosition',
+      layout: 'layoutPosition',
       background: { concentricCircles: 3 },
       convexHullVariable: 'category',
-      nodeForm: {
-        fields: [
-          {
-            id: 'field-1',
-            variable: 'closeness',
-            component: 'VisualAnalogScale',
-            label: localized('How close?'),
-            hint: localized('Drag the slider'),
-            parameters: {
-              minLabel: localized('Not at all'),
-              maxLabel: localized('Very'),
-            },
+      nodes: [
+        {
+          id: 'personEntry',
+          subject: { entity: 'node', type: 'person' },
+          label: localized('Person'),
+          quickAdd: 'name',
+          form: {
+            fields: [
+              {
+                id: 'field-1',
+                variable: 'closeness',
+                component: 'VisualAnalogScale',
+                label: localized('How close?'),
+                hint: localized('Drag the slider'),
+                parameters: {
+                  minLabel: localized('Not at all'),
+                  maxLabel: localized('Very'),
+                },
+              },
+              {
+                id: 'field-2',
+                variable: 'nickname',
+                component: 'Text',
+                label: localized('Nickname?'),
+              },
+            ],
           },
-          {
-            id: 'field-2',
-            variable: 'nickname',
-            component: 'Text',
-            label: localized('Nickname?'),
-          },
-        ],
-      },
+        },
+      ],
       edges: [
         {
           id: 'knowsEdge',
@@ -410,7 +423,7 @@ const protocolDocument = () => ({
       id: 'alterForm',
       type: 'AlterForm',
       label: localized('About them'),
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       form: {
         fields: [
           {
@@ -436,12 +449,12 @@ const protocolDocument = () => ({
       id: 'dyadCensus',
       type: 'DyadCensus',
       label: localized('Pairs'),
-      subject: { entity: 'node', type: 'person' },
       prompts: [
         {
           id: 'p1',
           text: localized('Do they know each other?'),
           createEdge: 'knows',
+          nodeTypes: ['person'],
         },
       ],
     },
@@ -449,12 +462,12 @@ const protocolDocument = () => ({
       id: 'tieStrength',
       type: 'TieStrengthCensus',
       label: localized('Tie strength'),
-      subject: { entity: 'node', type: 'person' },
       prompts: [
         {
           id: 'p1',
           text: localized('How well?'),
           createEdge: 'knows',
+          nodeTypes: ['person'],
           edgeVariable: 'tieStrength',
           negativeLabel: localized('Not at all'),
         },
@@ -464,7 +477,7 @@ const protocolDocument = () => ({
       id: 'ordinalBin',
       type: 'OrdinalBin',
       label: localized('Ordinal'),
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       behaviours: { requireCompletePlacement: true },
       unplacedNodesNotice: localized('Place everyone to continue'),
       prompts: [
@@ -480,7 +493,7 @@ const protocolDocument = () => ({
       id: 'categoricalBin',
       type: 'CategoricalBin',
       label: localized('Categorical'),
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p1',
@@ -496,14 +509,21 @@ const protocolDocument = () => ({
       id: 'narrative',
       type: 'Narrative',
       label: localized('Narrative'),
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       background: { concentricCircles: 3 },
       presets: [
         {
           id: 'preset',
           label: localized('Preset'),
-          layoutVariable: 'layoutPosition',
-          highlight: [{ variable: 'flag', label: localized('Flagged') }],
+          layout: 'layoutPosition',
+          highlight: [
+            {
+              label: localized('Flagged'),
+              attributes: [
+                { id: 'preset-highlight-1', type: 'person', variable: 'flag' },
+              ],
+            },
+          ],
           edges: { display: [{ type: 'knows', label: localized('Knows') }] },
           groupVariable: 'category',
         },
@@ -523,10 +543,14 @@ const protocolDocument = () => ({
       id: 'oneToMany',
       type: 'OneToManyDyadCensus',
       label: localized('One to many'),
-      subject: { entity: 'node', type: 'person' },
-      behaviours: { removeAfterConsideration: false },
       prompts: [
-        { id: 'p1', text: localized('Who knows whom?'), createEdge: 'knows' },
+        {
+          id: 'p1',
+          text: localized('Who knows whom?'),
+          createEdge: 'knows',
+          focalTypes: ['person'],
+          listedTypes: ['person'],
+        },
       ],
     },
     {
@@ -534,7 +558,7 @@ const protocolDocument = () => ({
       type: 'Geospatial',
       outsideAreasLabel: localized('Outside Selectable Areas'),
       label: localized('Map'),
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       mapOptions: {
         tokenAssetId: 'token',
         style: 'mapbox://styles/mapbox/standard',
@@ -558,7 +582,7 @@ const protocolDocument = () => ({
       type: 'FamilyPedigree',
       wording: familyPedigreeWordingIn(),
       label: localized('Family'),
-      subject: { entity: 'node', type: 'relative' },
+      subject: { entity: 'node', types: ['relative'] },
       prompt: localized('Build your family'),
       // Participants choose the words, so the protocol holds the framing
       // question's text.

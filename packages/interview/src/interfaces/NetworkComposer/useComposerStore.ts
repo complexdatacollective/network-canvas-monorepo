@@ -5,7 +5,8 @@ import { subscribeWithSelector } from 'zustand/middleware';
 
 export type ComposerTool =
   | { kind: 'select' }
-  | { kind: 'addNode' }
+  // Adding a person of the node entry `entryId`.
+  | { kind: 'addNode'; entryId: string }
   | { kind: 'edge'; edgeType: string }
   // Convex-hull group membership: one categorical `variable` is active, and
   // tapping a node toggles its membership in `value` (a value of that variable).
@@ -23,13 +24,14 @@ export type LeaveGuard = () => true | Promise<boolean>;
 type ComposerState = {
   activeTool: ComposerTool;
   selectedNodeIds: ReadonlySet<string>;
-  selectedEdgeId: string | null;
+  // The edges of the selected line: one, or both edges of a reciprocal pair.
+  selectedEdgeIds: readonly string[];
   pendingEdgeSource: string | null;
   lassoPoints: Point[] | null;
 };
 
 type SelectionChange = Partial<ComposerState> &
-  Pick<ComposerState, 'selectedNodeIds' | 'selectedEdgeId'>;
+  Pick<ComposerState, 'selectedNodeIds' | 'selectedEdgeIds'>;
 
 type ComposerActions = {
   setActiveTool: (tool: ComposerTool) => void;
@@ -42,11 +44,20 @@ type ComposerActions = {
    * entity goes with it, so the participant is not asked about it.
    */
   deselectDeleted: () => void;
-  selectEdge: (id: string) => void;
+  /**
+   * Deletes some of the selected entities with `remove` and keeps the rest
+   * selected (one edge of a reciprocal line). The rest are drawn again on
+   * their own, so each one's draft is saved, or the participant asked about
+   * it, first; nothing is deleted if they keep a draft.
+   */
+  deleteFromSelection: (ids: readonly string[], remove: () => void) => void;
+  /** Selects the edges of one line: one, or both of a reciprocal pair. */
+  selectEdge: (ids: readonly string[]) => void;
   /**
    * Holds the selection on `entityId` while its Inspector has a draft: a
    * change that would close that Inspector waits for `confirmLeave`, and is
-   * dropped if it refuses. Returns the function that releases the hold.
+   * dropped if it refuses. Several Inspectors may each hold one (the two
+   * edges of a reciprocal line). Returns the function that releases the hold.
    */
   guardDraft: (entityId: string, confirmLeave: LeaveGuard) => () => void;
   setPendingEdgeSource: (id: string | null) => void;
@@ -57,8 +68,29 @@ type ComposerActions = {
 
 export type ComposerStore = ComposerState & ComposerActions;
 
+// Asks each Inspector being closed in turn, so the participant answers one
+// question at a time, and stops at the first that refuses.
+const confirmEach = (
+  holds: readonly { confirmLeave: LeaveGuard }[],
+): true | Promise<boolean> => {
+  for (const [index, hold] of holds.entries()) {
+    const allowed = hold.confirmLeave();
+    if (allowed === true) continue;
+    return (async () => {
+      if (!(await allowed)) return false;
+      for (const rest of holds.slice(index + 1)) {
+        const next = rest.confirmLeave();
+        if (next !== true && !(await next)) return false;
+      }
+      return true;
+    })();
+  }
+  return true;
+};
+
 export const createComposerStore = () => {
-  let draft: { entityId: string; confirmLeave: LeaveGuard } | null = null;
+  type Hold = { entityId: string; confirmLeave: LeaveGuard };
+  const drafts = new Set<Hold>();
   // A change made while the participant is asked about the draft replaces
   // the one waiting, so they are never asked twice.
   let waiting: { change: SelectionChange } | null = null;
@@ -70,18 +102,17 @@ export const createComposerStore = () => {
           waiting.change = change;
           return;
         }
-        const held = draft;
-        const keepsDraft =
-          held === null ||
-          (change.selectedEdgeId === null
+        const keeps = (held: Hold) =>
+          change.selectedEdgeIds.length === 0
             ? change.selectedNodeIds.size === 1 &&
               change.selectedNodeIds.has(held.entityId)
-            : change.selectedEdgeId === held.entityId);
-        if (keepsDraft) {
+            : change.selectedEdgeIds.includes(held.entityId);
+        const leaving = [...drafts].filter((held) => !keeps(held));
+        if (leaving.length === 0) {
           set(change);
           return;
         }
-        const allowed = held.confirmLeave();
+        const allowed = confirmEach(leaving);
         if (allowed === true) {
           set(change);
           return;
@@ -104,7 +135,7 @@ export const createComposerStore = () => {
       return {
         activeTool: { kind: 'select' },
         selectedNodeIds: new Set<string>(),
-        selectedEdgeId: null,
+        selectedEdgeIds: [],
         pendingEdgeSource: null,
         lassoPoints: null,
 
@@ -112,14 +143,14 @@ export const createComposerStore = () => {
           changeSelection({
             activeTool: tool,
             selectedNodeIds: new Set<string>(),
-            selectedEdgeId: null,
+            selectedEdgeIds: [],
             pendingEdgeSource: null,
           }),
 
         selectOnlyNode: (id) =>
           changeSelection({
             selectedNodeIds: new Set([id]),
-            selectedEdgeId: null,
+            selectedEdgeIds: [],
           }),
 
         toggleNodeInSelection: (id) => {
@@ -129,38 +160,75 @@ export const createComposerStore = () => {
           } else {
             next.add(id);
           }
-          changeSelection({ selectedNodeIds: next, selectedEdgeId: null });
+          changeSelection({ selectedNodeIds: next, selectedEdgeIds: [] });
         },
 
         selectNodes: (ids) =>
           changeSelection({
             selectedNodeIds: new Set(ids),
-            selectedEdgeId: null,
+            selectedEdgeIds: [],
           }),
 
         clearSelection: () =>
           changeSelection({
             selectedNodeIds: new Set<string>(),
-            selectedEdgeId: null,
+            selectedEdgeIds: [],
           }),
 
         deselectDeleted: () => {
-          draft = null;
+          drafts.clear();
           waiting = null;
-          set({ selectedNodeIds: new Set<string>(), selectedEdgeId: null });
+          set({ selectedNodeIds: new Set<string>(), selectedEdgeIds: [] });
         },
 
-        selectEdge: (id) =>
+        deleteFromSelection: (ids, remove) => {
+          const gone = new Set(ids);
+          const { selectedNodeIds, selectedEdgeIds } = get();
+          const kept = {
+            selectedNodeIds: new Set(
+              [...selectedNodeIds].filter((id) => !gone.has(id)),
+            ),
+            selectedEdgeIds: selectedEdgeIds.filter((id) => !gone.has(id)),
+          };
+          if (
+            kept.selectedNodeIds.size === 0 &&
+            kept.selectedEdgeIds.length === 0
+          ) {
+            remove();
+            get().deselectDeleted();
+            return;
+          }
+          const finish = () => {
+            remove();
+            for (const held of drafts) {
+              if (gone.has(held.entityId)) drafts.delete(held);
+            }
+            waiting = null;
+            set(kept);
+          };
+          const allowed = confirmEach(
+            [...drafts].filter((held) => !gone.has(held.entityId)),
+          );
+          if (allowed === true) {
+            finish();
+            return;
+          }
+          void (async () => {
+            if (await allowed) finish();
+          })();
+        },
+
+        selectEdge: (ids) =>
           changeSelection({
-            selectedEdgeId: id,
+            selectedEdgeIds: ids,
             selectedNodeIds: new Set<string>(),
           }),
 
         guardDraft: (entityId, confirmLeave) => {
           const hold = { entityId, confirmLeave };
-          draft = hold;
+          drafts.add(hold);
           return () => {
-            if (draft === hold) draft = null;
+            drafts.delete(hold);
           };
         },
 

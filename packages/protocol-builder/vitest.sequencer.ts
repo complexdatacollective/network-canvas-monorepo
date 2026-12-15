@@ -54,7 +54,6 @@ const SECONDS: Record<string, number> = {
   'src/editors/ego-form/__tests__/EgoFormStageEditor.test.tsx': 18,
   'src/editors/alter-edge-form/__tests__/AlterEdgeFormStageEditor.test.tsx': 16,
   'src/editors/narrative/sections/presets/__tests__/narrativePresets.test.tsx': 15,
-  'src/sections/prompts/__tests__/SortOrderRows.test.tsx': 14,
   'src/codebook/components/__tests__/VariableEditor.test.tsx': 14,
   'src/sections/content-blocks/__tests__/contentBlocks.test.tsx': 14,
   'src/editors/__tests__/schemaKeyCoverage.test.tsx': 14,

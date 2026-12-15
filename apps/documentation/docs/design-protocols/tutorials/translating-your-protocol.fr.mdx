@@ -2,7 +2,7 @@
 title: Traduire votre protocole
 navOrder: 4
 date: 22nd October 2026
-translatedFrom: 382d0bc62ba70aac5fa3f06ce2d437f83a80da9b
+translatedFrom: 1a0d4e6fe7da57847d69eecd9c2384d99c8dbced
 ---
 
 <Definition>
@@ -56,8 +56,8 @@ Tout le texte que lisent les personnes participantes peut être traduit. Cela co
 - les libellés des options de réponse, et les libellés situés à chaque extrémité d’un curseur
 - le texte des étapes « Information », y compris les descriptions de leurs images, de leurs fichiers audio et de leurs vidéos
 - le texte d’autres interfaces, comme l’explication d’une étape d’[anonymisation](/fr/design-protocols/interface-documentation/anonymisation)
-- les libellés des attributs et des types de liens que met en évidence et que trace un préréglage (une configuration d’affichage du réseau) d’une étape [« Narration »](/fr/design-protocols/interface-documentation/narrative) (voir [Libellés dans la légende d’une étape « Narration »](#labels-in-a-narrative-stages-legend))
-- les libellés des types de liens qu’une étape [« Compositeur de réseau »](/fr/design-protocols/interface-documentation/network-composer) permet aux personnes participantes de tracer (voir [Libellés des types de liens d’une étape « Compositeur de réseau »](#labels-for-network-composer-edge-types))
+- les libellés des mises en évidence et des types de liens d’un préréglage (une configuration d’affichage du réseau) d’une étape [« Narration »](/fr/design-protocols/interface-documentation/narrative) (voir [Libellés dans la légende d’une étape « Narration »](#labels-in-a-narrative-stages-legend))
+- les libellés des types de liens qu’une étape [« Compositeur de réseau »](/fr/design-protocols/interface-documentation/network-composer) permet aux personnes participantes de tracer, et les libellés des boutons de ses types de nœuds (voir [Libellés des types de liens d’une étape « Compositeur de réseau »](#labels-for-network-composer-edge-types))
 - la formulation qu’une étape affiche autour de son contenu, comme le bouton de l’étape « Écran de fin », les avis « Minimum non atteint » et « Maximum atteint » d’une étape « Générateur de noms » ou les info-bulles des outils d’une étape « Compositeur de réseau » (voir [Formulation des étapes](#stage-wording))
 - les boutons et les messages communs à toutes les étapes, comme « Retour », « Continuer » et les messages affichés lorsqu’une réponse n’est pas valide, ainsi que les mots qu’affichent à l’identique toutes les étapes d’un même type, comme les boutons de zoom d’une étape « Arbre généalogique » (voir [Formulation de l’entretien](#interview-text))
 
@@ -262,11 +262,13 @@ Un protocole qui ne comporte qu’une seule langue n’affiche aucun menu de lan
 
 ### Libellés dans la légende d’une étape « Narration » {#labels-in-a-narrative-stages-legend}
 
-Un préréglage d’une étape [« Narration »](/fr/design-protocols/interface-documentation/narrative) peut mettre en évidence les nœuds qui possèdent un ou plusieurs attributs vrai/faux, et tracer un ou plusieurs types de liens. Pendant l’entretien, le sélecteur de préréglages liste ces attributs et ces types de liens par leur libellé. Dans l’éditeur de l’étape « Narration », chaque attribut et chaque type de lien coché sous **Mise en évidence des nœuds** et **Liens affichés** dispose d’un champ **Libellé pour « … »**, qui contient au départ le nom de l’attribut ou du type de lien et possède un menu de langue comme n’importe quel autre champ de texte. Chaque attribut mis en évidence et chaque type de lien tracé exigent un libellé.
+Un préréglage d’une étape [« Narration »](/fr/design-protocols/interface-documentation/narrative) peut avoir une ou plusieurs mises en évidence, et peut tracer un ou plusieurs types de liens. Pendant l’entretien, le sélecteur de préréglages liste ces mises en évidence et ces types de liens par leur libellé. Dans l’éditeur de l’étape « Narration », chaque mise en évidence que vous ajoutez avec **Ajouter une mise en évidence** a un champ **Libellé de la mise en évidence**, que vous remplissez vous-même. Chaque type de lien que vous choisissez sous **Liens affichés** a un champ de libellé, qui contient au départ le nom du type de lien. Les deux champs ont un menu de langue, comme n’importe quelle autre chaîne traduisible. Chaque mise en évidence et chaque type de lien tracé exigent un libellé.
 
 ### Libellés des types de liens d’une étape « Compositeur de réseau » {#labels-for-network-composer-edge-types}
 
 Chaque type de lien qu’une étape [« Compositeur de réseau »](/fr/design-protocols/interface-documentation/network-composer) permet aux personnes participantes de tracer possède un libellé, grâce auquel les personnes participantes choisissent le type de lien dans la barre d’outils de l’étape et qui sert de titre au formulaire de ce type de lien. Le libellé se rédige dans l’éditeur d’étape, sous le type de lien. Tant qu’aucun libellé n’est rédigé, le nom du type de lien sert de libellé. Le libellé possède un menu de langue comme n’importe quel autre champ de texte.
+
+Chaque entrée de type de nœud d’une étape « Compositeur de réseau » a aussi un **Libellé du bouton**, qui est le libellé du bouton **Ajouter un nœud** de l’étape pour ce type de nœud. Il contient au départ le nom du type de nœud, et il possède un menu de langue comme n’importe quelle autre chaîne traduisible.
 
 ## Formulations fournies par Network Canvas {#words-network-canvas-supplies}
 

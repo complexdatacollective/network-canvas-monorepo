@@ -268,6 +268,7 @@ export const compile = (
   const key = (scope: string, attrId: string) =>
     keyOf.get(`${scope}/${attrId}`)!;
   const nodeKey = new Map<string, string>();
+  const layoutKey = new Map<string, string>();
   const relKey = new Map<string, string>();
   const typeKeys = new Set<string>();
   const claimType = (id: string) => {
@@ -370,14 +371,8 @@ export const compile = (
       vars[claim(scope, 'name', tk)] = pedigreeOf.has(n.id)
         ? { name: 'name', type: 'text', component: 'Text' }
         : variableFor(nameAttribute(n.nameQuestion), 'name', true);
-      if (needsLayout.has(n.id))
-        vars[claim(scope, 'layout', tk)] = { name: 'layout', type: 'layout' };
       // every declared id up front, so a generated `<id>_other` never takes one
-      const names = new Set([
-        'name',
-        'layout',
-        ...n.attributes.map((a) => a.id),
-      ]);
+      const names = new Set(['name', ...n.attributes.map((a) => a.id)]);
       for (const a of n.attributes) {
         const k = claim(scope, a.id, tk);
         vars[k] = variableFor(a, a.id, askedInForm.has(`${scope}/${a.id}`));
@@ -450,6 +445,28 @@ export const compile = (
       sourceMap.set(`codebook.node.${tk}`, `nodeTypes "${n.id}"`);
     });
     codebook.node = nodes;
+    // One layout per placed node type. A layout's name, and the _x and _y
+    // columns its positions export to, must clash with no node attribute.
+    const takenNames = new Set<string>();
+    for (const t of Object.values(nodes))
+      if (isObject(t) && isObject(t.variables))
+        for (const v of Object.values(t.variables))
+          if (isObject(v) && typeof v.name === 'string')
+            takenNames.add(v.name.toLowerCase());
+    const clashes = (nm: string) =>
+      [nm, `${nm}_x`, `${nm}_y`].some((c) => takenNames.has(c));
+    const layouts: Json = {};
+    for (const n of d.nodeTypes) {
+      if (!needsLayout.has(n.id)) continue;
+      const lk = `layout_${nodeKey.get(n.id)!}`;
+      let nm = lk;
+      for (let m = 2; clashes(nm); m++) nm = `${lk}_${m}`;
+      takenNames.add(nm);
+      layoutKey.set(n.id, lk);
+      layouts[lk] = { name: nm };
+      sourceMap.set(`codebook.layouts.${lk}`, `nodeTypes "${n.id}"`);
+    }
+    if (Object.keys(layouts).length) codebook.layouts = layouts;
   }
   const edges: Json = {};
   if (d.relationships.length) {
@@ -728,7 +745,10 @@ export const compile = (
   };
   const prompt = (designId: string, i: number, draft: string) =>
     localized(pick(W.prompt.get(`${designId}/p${i + 1}`)?.text, draft));
-  const nodeSubject = (t: string) => ({ entity: 'node', type: nodeKey.get(t) });
+  const nodeSubject = (t: string) => ({
+    entity: 'node',
+    types: [nodeKey.get(t)],
+  });
   const relName = (id: string) =>
     d.relationships.find((r) => r.id === id)!.name;
   // ties created so far, with the node type they were drawn between: a map
@@ -1094,15 +1114,20 @@ export const compile = (
         break;
       }
       case 'sociogram': {
-        const layoutVariable = key(scope, 'layout');
+        // Only people already on the map can be connected or highlighted.
+        // A map with a position prompt stays manual, so that the positions
+        // record where the participant put people, and its position prompts
+        // are moved first. A map without one is laid out automatically.
         const automaticLayout = !s.prompts.some((p) => p.task === 'position');
         lastSociogramAuto.set(s.nodeTypeId, automaticLayout);
-        const prompts = s.prompts.map((p, i) => {
-          const out: Json = {
-            id: `p${i + 1}`,
-            text: prompt(s.id, i, p.text),
-            layout: { layoutVariable },
-          };
+        const numbered = s.prompts.map((p, i) => ({ p, i }));
+        const ordered = [
+          ...numbered.filter(({ p }) => p.task === 'position'),
+          ...numbered.filter(({ p }) => p.task !== 'position'),
+        ];
+        const prompts = ordered.map(({ p, i }) => {
+          const id = `p${i + 1}`;
+          const out: Json = { id, text: prompt(s.id, i, p.text) };
           if (p.task === 'connect') {
             const ek = relKey.get(p.relationshipId)!;
             created(ek, s.nodeTypeId);
@@ -1112,16 +1137,20 @@ export const compile = (
           } else if (createdFor(s.nodeTypeId).length)
             out.edges = { display: createdFor(s.nodeTypeId) };
           if (p.task === 'highlight')
-            out.highlight = {
-              allowHighlighting: true,
-              variable: key(scope, p.attributeId),
-            };
+            out.highlight = [
+              {
+                id: `${id}-highlight`,
+                type: nodeKey.get(s.nodeTypeId),
+                variable: key(scope, p.attributeId),
+              },
+            ];
           return out;
         });
         push(
           withFilter({
             ...base(s.id, 'Sociogram', label(s.id, humanise(s.id))),
             subject: nodeSubject(s.nodeTypeId),
+            layout: layoutKey.get(s.nodeTypeId)!,
             background: { concentricCircles: 4, skewedTowardCenter: true },
             behaviours: { automaticLayout },
             prompts,
@@ -1151,16 +1180,27 @@ export const compile = (
         push(
           {
             ...base(s.id, 'NetworkComposer', label(s.id, humanise(s.id))),
-            subject: nodeSubject(s.nodeTypeId),
-            quickAdd: key(scope, 'name'),
-            layoutVariable: key(scope, 'layout'),
-            ...(s.attributeIds.length
-              ? {
-                  nodeForm: {
-                    fields: s.attributeIds.map((a) => composerField(scope, a)),
-                  },
-                }
-              : {}),
+            layout: layoutKey.get(s.nodeTypeId)!,
+            nodes: [
+              {
+                id: 'node1',
+                subject: { entity: 'node', type: nodeKey.get(s.nodeTypeId) },
+                // the toolbar's add button names the type
+                label: localized(
+                  d.nodeTypes.find((n) => n.id === s.nodeTypeId)!.singular,
+                ),
+                quickAdd: key(scope, 'name'),
+                ...(s.attributeIds.length
+                  ? {
+                      form: {
+                        fields: s.attributeIds.map((a) =>
+                          composerField(scope, a),
+                        ),
+                      },
+                    }
+                  : {}),
+              },
+            ],
             ...(s.groupAttributeId
               ? { convexHullVariable: key(scope, s.groupAttributeId) }
               : {}),
@@ -1204,7 +1244,7 @@ export const compile = (
                 label: localized(
                   pick(W.prompt.get(`${s.id}/view${i + 1}`)?.text, v.label),
                 ),
-                layoutVariable: key(scope, 'layout'),
+                layout: layoutKey.get(s.nodeTypeId)!,
                 ...(v.groupByAttributeId
                   ? { groupVariable: key(scope, v.groupByAttributeId) }
                   : {}),
@@ -1225,8 +1265,14 @@ export const compile = (
                       // the legend names each highlighted attribute
                       highlight: v.highlightAttributeIds.map((h) => ({
                         id: h,
-                        variable: key(scope, h),
                         label: localized(attrIn(scope, h)!.label),
+                        attributes: [
+                          {
+                            id: `${h}-attribute`,
+                            type: nodeKey.get(s.nodeTypeId),
+                            variable: key(scope, h),
+                          },
+                        ],
                       })),
                     }
                   : {}),
@@ -1304,6 +1350,15 @@ export const compile = (
             text: prompt(s.id, i, p.text),
             createEdge: ek,
           };
+          if (type === 'OneToManyDyadCensus') {
+            // The stage has one node type, so it is both the focal type and
+            // the type listed.
+            out.focalTypes = [nodeKey.get(s.nodeTypeId)];
+            out.listedTypes = [nodeKey.get(s.nodeTypeId)];
+            out.removeAfterConsideration = true;
+          } else {
+            out.nodeTypes = [nodeKey.get(s.nodeTypeId)];
+          }
           if (type === 'TieStrengthCensus')
             Object.assign(out, {
               edgeVariable: key(
@@ -1322,11 +1377,8 @@ export const compile = (
         });
         const st = withFilter({
           ...base(s.id, type, label(s.id, humanise(s.id))),
-          subject: nodeSubject(s.nodeTypeId),
           prompts,
         });
-        if (type === 'OneToManyDyadCensus')
-          st.behaviours = { removeAfterConsideration: true };
         push(st, src);
         break;
       }

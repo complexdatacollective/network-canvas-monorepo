@@ -3,6 +3,7 @@ import { env } from 'node:process';
 import { describe, expect, it } from 'vitest';
 
 import type { Stage } from '@codaco/protocol-validation';
+import { validateNetworkAgainstEndpointRules } from '@codaco/protocol-validation/edge-type-rules';
 import {
   NcNetworkSchema,
   entityAttributesProperty,
@@ -30,7 +31,11 @@ import { delegatedValidationContradictions } from '../generateNetwork/constraint
  *
  * Every shape carries an edge type as well as a node type: a name generator of
  * a fixed size, a DyadCensus over its people, and sometimes a
- * TieStrengthCensus answering the same edge type again. The edge type's
+ * TieStrengthCensus answering the same edge type again. Some shapes add a
+ * second node type, places, which the pairing stages take alongside the
+ * people, and give the edge type endpoint rules that decide which of those
+ * pairs it may join. Some make the edge type directed, so the censuses ask
+ * about each ordered pair on its own. The edge type's
  * variables come from the same rule grammar the node families use, plus at
  * most one `unique` variable — which is what puts the entity COUNT inside the
  * oracle's reach. Without a `unique` rule nothing measures a variable's value
@@ -136,9 +141,31 @@ type CorpusShape = {
   nodeCount: number;
   /** How many prompts of the census name the edge type, each reusing the last's edges. */
   censusPrompts: number;
+  /**
+   * Who joins the people: the censuses, or a Sociogram connect prompt whose
+   * edge type is directed, which joins each ordered pair and so builds both
+   * edges of a reciprocal pair.
+   */
+  pairing: 'census' | 'directedSociogram';
+  /**
+   * Whether the edge type is directed. Always for the Sociogram; for the
+   * censuses, which then ask about each ordered pair on its own, sometimes.
+   */
+  directed: boolean;
   edgeVariables: CorpusVariable[];
   /** The edge variable declared `unique`, where the shape has one. */
   uniqueEdgeId?: string;
+  /**
+   * How many places a second name generator adds. Places carry no variables;
+   * with any at all, the pairing stages take people and places together.
+   */
+  placeCount: number;
+  /**
+   * The edge type's endpoint rules, where the shape has places: none, so any
+   * two nodes may be joined; people to places only; or people to people and
+   * people to places.
+   */
+  endpoints: 'any' | 'personToPlace' | 'personToPersonOrPlace';
   /**
    * The edge variable a following TieStrengthCensus rewrites over the edges the
    * DyadCensus left, where the shape has one.
@@ -482,14 +509,37 @@ function generateShape(index: number): CorpusShape {
   // domain the draw below offers.
   const nodeCount = rand.next() < 0.4 ? 2 : rand.next() < 0.7 ? 3 : 4;
 
+  const censusPrompts = rand.next() < 0.5 ? 2 : 1;
+  const { tieStrengthEdgeId, ...edges } = edgeVariablesFor(rand);
+  // Drawn last, so every shape drawn before directed pairing existed keeps
+  // its variables. A TieStrengthCensus answers a census's pairs, so a
+  // Sociogram shape has none.
+  const pairing = rand.next() < 0.25 ? 'directedSociogram' : 'census';
+  // Drawn after the pairing, for the same reason.
+  const placeCount = rand.next() < 0.5 ? 0 : rand.int(1, 2);
+  const endpoints =
+    placeCount === 0
+      ? 'any'
+      : rand.pick(['any', 'personToPlace', 'personToPersonOrPlace'] as const);
+  // Drawn after the endpoints, for the same reason.
+  const directedCensus = rand.next() < 0.3;
+  const directed = pairing === 'directedSociogram' || directedCensus;
+
   return {
     index,
     ...nodes,
     nodeCount,
     // A second prompt naming the same edge type reuses every edge the first
     // one left, so it must add nothing to the count.
-    censusPrompts: rand.next() < 0.5 ? 2 : 1,
-    ...edgeVariablesFor(rand),
+    censusPrompts,
+    pairing,
+    directed,
+    placeCount,
+    endpoints,
+    ...edges,
+    ...(pairing === 'census' && tieStrengthEdgeId !== undefined
+      ? { tieStrengthEdgeId }
+      : {}),
   };
 }
 
@@ -650,6 +700,28 @@ function pairCount(nodeCount: number): number {
 }
 
 /**
+ * The edges a shape's run holds: one per unordered pair for an undirected edge
+ * type, and one per ordered pair for a directed one, because each direction of
+ * a pair is its own edge. A census asks about each ordered pair of a directed
+ * type on its own, and the Sociogram's automatic layout places everyone, so
+ * its connect prompt reaches every ordered pair. Only the pairs the endpoint rules
+ * allow count: a rule from people to places allows one direction of a directed
+ * pair, and either order of an undirected one.
+ */
+function runEdgeCount(shape: CorpusShape): number {
+  const { directed } = shape;
+  const people = shape.nodeCount;
+  const places = shape.placeCount;
+  const between = (count: number) =>
+    directed ? count * (count - 1) : pairCount(count);
+  if (shape.endpoints === 'any') return between(people + places);
+  const personToPlace = people * places;
+  return shape.endpoints === 'personToPlace'
+    ? personToPlace
+    : between(people) + personToPlace;
+}
+
+/**
  * Whether the edge type's `unique` variable has a value for every edge the run
  * builds.
  *
@@ -676,7 +748,7 @@ function oracleUniqueRoom(shape: CorpusShape): boolean {
     (variable) => variable.id === shape.uniqueEdgeId,
   );
   if (unique === undefined) return true;
-  return oracleDomain(unique).length >= pairCount(shape.nodeCount);
+  return oracleDomain(unique).length >= runEdgeCount(shape);
 }
 
 type Codebook = Parameters<typeof generateNetwork>[0]['codebook'];
@@ -740,33 +812,59 @@ function codebookVariables(
   return variables;
 }
 
+const ENDPOINT_RULES = {
+  any: [],
+  personToPlace: [{ sourceType: 'person', targetType: 'place' }],
+  personToPersonOrPlace: [
+    { sourceType: 'person', targetType: 'person' },
+    { sourceType: 'person', targetType: 'place' },
+  ],
+} satisfies Record<
+  CorpusShape['endpoints'],
+  { sourceType: string; targetType: string }[]
+>;
+
 function codebookFor(shape: CorpusShape): Codebook {
+  const endpointRules = ENDPOINT_RULES[shape.endpoints];
   return {
     node: {
       person: {
         color: 'node-color-seq-1',
         variables: codebookVariables(shape.variables),
       },
+      ...(shape.placeCount > 0
+        ? { place: { color: 'node-color-seq-2', variables: {} } }
+        : {}),
     },
     edge: {
       link: {
         name: 'Link',
         color: 'edge-color-seq-1',
         variables: codebookVariables(shape.edgeVariables),
+        ...(shape.directed ? { directed: true } : {}),
+        ...(endpointRules.length > 0 ? { endpointRules } : {}),
       },
     },
   } as unknown as Codebook;
+}
+
+/** The node types the pairing stages take: people, and places where there are any. */
+function pairedTypes(shape: CorpusShape): string[] {
+  return shape.placeCount > 0 ? ['person', 'place'] : ['person'];
 }
 
 /**
  * The shape's stages, in the order `generateNetwork` runs them: a name
  * generator of a fixed size, a DyadCensus pairing everyone it built, and
  * sometimes a TieStrengthCensus answering the same edge type over the very
- * edges the census left.
+ * edges the census left; or, for a directed shape, a Sociogram that connects
+ * everyone instead of the censuses.
  *
  * Both censuses take the whole population — the pair set a stage reaches is the
  * people standing when it runs, so putting them after the name generator is
- * what makes `pairCount(nodeCount)` the right number.
+ * what makes `pairCount(nodeCount)` the right number. A shape with places
+ * names them in a second name generator, and every pairing stage then takes
+ * both types.
  */
 function stagesFor(shape: CorpusShape): Stage[] {
   const stages: Stage[] = [
@@ -774,34 +872,66 @@ function stagesFor(shape: CorpusShape): Stage[] {
       id: 'stage-1',
       type: 'NameGenerator',
       label: 'Name generator',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [{ id: 'p1', text: 'Name people' }],
       behaviours: { minNodes: shape.nodeCount, maxNodes: shape.nodeCount },
     } as unknown as Stage,
-    {
-      id: 'stage-2',
-      type: 'DyadCensus',
-      label: 'Census',
-      subject: { entity: 'node', type: 'person' },
-      prompts: Array.from({ length: shape.censusPrompts }, (_prompt, at) => ({
-        id: `c${at + 1}`,
-        text: 'Do they know each other?',
-        createEdge: 'link',
-      })),
-    } as unknown as Stage,
   ];
+  if (shape.placeCount > 0) {
+    stages.push({
+      id: 'stage-places',
+      type: 'NameGenerator',
+      label: 'Places',
+      subject: { entity: 'node', types: ['place'] },
+      prompts: [{ id: 'p2', text: 'Name places' }],
+      behaviours: { minNodes: shape.placeCount, maxNodes: shape.placeCount },
+    } as unknown as Stage);
+  }
+  const subject = { entity: 'node', types: pairedTypes(shape) };
+
+  if (shape.pairing === 'directedSociogram') {
+    stages.push({
+      id: 'stage-2',
+      type: 'Sociogram',
+      label: 'Who links to whom?',
+      subject,
+      layout: 'layout',
+      background: { concentricCircles: 3 },
+      behaviours: { automaticLayout: true },
+      prompts: [
+        {
+          id: 's1',
+          text: 'Who links to whom?',
+          edges: { create: 'link' },
+        },
+      ],
+    } as unknown as Stage);
+    return stages;
+  }
+
+  stages.push({
+    id: 'stage-2',
+    type: 'DyadCensus',
+    label: 'Census',
+    prompts: Array.from({ length: shape.censusPrompts }, (_prompt, at) => ({
+      id: `c${at + 1}`,
+      text: 'Do they know each other?',
+      createEdge: 'link',
+      nodeTypes: subject.types,
+    })),
+  } as unknown as Stage);
 
   if (shape.tieStrengthEdgeId !== undefined) {
     stages.push({
       id: 'stage-3',
       type: 'TieStrengthCensus',
       label: 'How close?',
-      subject: { entity: 'node', type: 'person' },
       prompts: [
         {
           id: 't1',
           text: 'How close are they?',
           createEdge: 'link',
+          nodeTypes: subject.types,
           edgeVariable: shape.tieStrengthEdgeId,
           negativeLabel: 'Not at all',
         },
@@ -886,7 +1016,7 @@ function corpus(): CorpusEntry[] {
           (edgeTypeCounts.get(variable.type) ?? 0) + 1,
         );
       }
-      const pairs = pairCount(entry.shape.nodeCount);
+      const pairs = runEdgeCount(entry.shape);
       pairCounts.set(pairs, (pairCounts.get(pairs) ?? 0) + 1);
     }
     const withUnique = entries.filter(
@@ -906,6 +1036,8 @@ function corpus(): CorpusEntry[] {
         uniqueEdgeRefused: withUnique.filter(
           (entry) => !oracleUniqueRoom(entry.shape),
         ).length,
+        placeShapes: entries.filter((entry) => entry.shape.placeCount > 0)
+          .length,
         tieStrengthShapes: entries.filter(
           (entry) => entry.shape.tieStrengthEdgeId !== undefined,
         ).length,
@@ -917,6 +1049,34 @@ function corpus(): CorpusEntry[] {
 }
 
 describe(`solver acceptance corpus (${SHAPES} shapes, shard ${SHARD})`, () => {
+  // The shards split the shapes, so only a whole corpus is sure to hold each kind.
+  it.skipIf(shardCount > 1)(
+    'generates directed census shapes under every endpoint variant',
+    () => {
+      const kinds = new Set(
+        corpus()
+          .filter(
+            (entry) =>
+              entry.feasible &&
+              entry.shape.pairing === 'census' &&
+              entry.shape.directed,
+          )
+          .flatMap((entry) => [
+            entry.shape.endpoints,
+            ...(entry.shape.tieStrengthEdgeId === undefined
+              ? []
+              : ['tieStrength']),
+          ]),
+      );
+      expect([...kinds].toSorted()).toEqual([
+        'any',
+        'personToPersonOrPlace',
+        'personToPlace',
+        'tieStrength',
+      ]);
+    },
+  );
+
   it(
     'gives a feasibility verdict matching brute-force satisfiability exactly',
     { timeout: 1_800_000 },
@@ -929,7 +1089,7 @@ describe(`solver acceptance corpus (${SHAPES} shapes, shard ${SHARD})`, () => {
           feasible: entry.feasible,
           satisfiable: entry.satisfiable,
           nodeCount: entry.shape.nodeCount,
-          pairs: pairCount(entry.shape.nodeCount),
+          pairs: runEdgeCount(entry.shape),
           variables: entry.shape.variables,
           edgeVariables: entry.shape.edgeVariables,
         }));
@@ -969,7 +1129,7 @@ describe(`solver acceptance corpus (${SHAPES} shapes, shard ${SHARD})`, () => {
         const { shape } = entry;
         const codebook = codebookFor(shape);
         const stages = stagesFor(shape);
-        const expectedEdges = pairCount(shape.nodeCount);
+        const expectedEdges = runEdgeCount(shape);
 
         /** Every entity of one scope, checked against that scope's rules. */
         const checkEntities = (
@@ -1011,7 +1171,11 @@ describe(`solver acceptance corpus (${SHAPES} shapes, shard ${SHARD})`, () => {
               codebook,
               stages,
               seed,
-              config: { today: TODAY, censusEdgeProbability: ALWAYS_PAIRED },
+              config: {
+                today: TODAY,
+                censusEdgeProbability: ALWAYS_PAIRED,
+                sociogramEdgeProbability: ALWAYS_PAIRED,
+              },
             });
             expect(NcNetworkSchema.parse(network)).toStrictEqual(network);
             const elapsed = performance.now() - startedAt;
@@ -1020,11 +1184,23 @@ describe(`solver acceptance corpus (${SHAPES} shapes, shard ${SHARD})`, () => {
               slowestMs = elapsed;
               slowestShape = shape.index;
             }
-            if (network.nodes.length !== shape.nodeCount) {
+            const expectedNodes = shape.nodeCount + shape.placeCount;
+            if (network.nodes.length !== expectedNodes) {
               failures.push({
                 index: shape.index,
                 seed,
-                problem: `generated ${network.nodes.length} nodes, expected ${shape.nodeCount}`,
+                problem: `generated ${network.nodes.length} nodes, expected ${expectedNodes}`,
+              });
+            }
+            const endpointProblems = validateNetworkAgainstEndpointRules(
+              network,
+              codebook,
+            );
+            if (endpointProblems.length > 0) {
+              failures.push({
+                index: shape.index,
+                seed,
+                problem: `breaks the edge type rules: ${JSON.stringify(endpointProblems)}`,
               });
             }
             // The reuse assertion. Every pair is joined once, whatever the
@@ -1035,10 +1211,15 @@ describe(`solver acceptance corpus (${SHAPES} shapes, shard ${SHARD})`, () => {
               failures.push({
                 index: shape.index,
                 seed,
-                problem: `generated ${network.edges.length} edges over ${shape.nodeCount} nodes, expected ${expectedEdges}`,
+                problem: `generated ${network.edges.length} edges over ${expectedNodes} nodes, expected ${expectedEdges}`,
               });
             }
-            checkEntities(network.nodes, shape.variables, seed, 'node');
+            checkEntities(
+              network.nodes.filter((node) => node.type === 'person'),
+              shape.variables,
+              seed,
+              'node',
+            );
             checkEntities(network.edges, shape.edgeVariables, seed, 'edge');
 
             if (shape.uniqueEdgeId !== undefined) {

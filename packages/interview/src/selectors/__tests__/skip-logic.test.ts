@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  type StageSubject,
   asEntityAttributeReference,
   type Filter,
   type SkipLogic,
@@ -15,6 +16,7 @@ import { testId, testTypeId, testVariableId } from '../../__tests__/testIds';
 import {
   buildStageAvailabilityMap,
   getLastAvailableAuthoredStageIndex,
+  type RoutableProtocol,
   resolveRecoveryStep,
 } from '../skip-logic';
 
@@ -46,10 +48,32 @@ const stage = (id: string, skipLogic?: SkipLogic) => ({
 
 const finishStage = () => ({ id: 'finish', type: 'FinishSession' });
 
+const availabilityOf = (
+  stages: RoutableProtocol['stages'],
+  on: NcNetwork,
+  codebook: RoutableProtocol['codebook'] = {},
+) => buildStageAvailabilityMap({ stages, codebook }, on);
+
+const lastAvailableOf = (stages: RoutableProtocol['stages'], on: NcNetwork) =>
+  getLastAvailableAuthoredStageIndex({ stages, codebook: {} }, on);
+
+// A census asks its prompts about this edge type. A Dyad or Tie Strength
+// census reads the prompt's node types, and a One-to-Many census reads its
+// focal and listed node types.
+const censusPromptsFor = (types: readonly string[]) => [
+  {
+    id: 'census-prompt',
+    createEdge: FRIEND,
+    nodeTypes: types,
+    focalTypes: types,
+    listedTypes: types,
+  },
+];
+
 describe('buildStageAvailabilityMap', () => {
   it('does not activate a destination while its owning stage remains visible', () => {
     const destination = { type: 'stage' as const, stageId: 's3' };
-    const availability = buildStageAvailabilityMap(
+    const availability = availabilityOf(
       [
         stage('s0'),
         stage('s1', {
@@ -74,7 +98,7 @@ describe('buildStageAvailabilityMap', () => {
   });
 
   it('preserves legacy one-screen skip behavior without a destination', () => {
-    const availability = buildStageAvailabilityMap(
+    const availability = availabilityOf(
       [stage('s0'), stage('s1', alwaysSkipped()), stage('s2'), finishStage()],
       network,
     );
@@ -89,7 +113,7 @@ describe('buildStageAvailabilityMap', () => {
 
   it('marks the screens before a stage destination as bypassed', () => {
     const destination = { type: 'stage' as const, stageId: 's4' };
-    const availability = buildStageAvailabilityMap(
+    const availability = availabilityOf(
       [
         stage('s0'),
         stage('s1', alwaysSkipped(destination)),
@@ -115,7 +139,7 @@ describe('buildStageAvailabilityMap', () => {
 
   it('maps a finish destination to the finish stage', () => {
     const destination = { type: 'finish' as const };
-    const availability = buildStageAvailabilityMap(
+    const availability = availabilityOf(
       [
         stage('s0', alwaysSkipped(destination)),
         stage('s1'),
@@ -136,7 +160,7 @@ describe('buildStageAvailabilityMap', () => {
 
   it('does not activate skip rules on screens bypassed by an earlier jump', () => {
     const firstDestination = { type: 'stage' as const, stageId: 's3' };
-    const availability = buildStageAvailabilityMap(
+    const availability = availabilityOf(
       [
         stage('s0', alwaysSkipped(firstDestination)),
         stage('s1', alwaysSkipped({ type: 'finish' })),
@@ -161,7 +185,7 @@ describe('buildStageAvailabilityMap', () => {
   it('evaluates a hidden destination and continues along its route', () => {
     const firstDestination = { type: 'stage' as const, stageId: 's2' };
     const chainedDestination = { type: 'stage' as const, stageId: 's4' };
-    const availability = buildStageAvailabilityMap(
+    const availability = availabilityOf(
       [
         stage('s0', alwaysSkipped(firstDestination)),
         stage('s1'),
@@ -190,7 +214,7 @@ describe('buildStageAvailabilityMap', () => {
   });
 
   it('ignores invalid non-forward destinations defensively', () => {
-    const availability = buildStageAvailabilityMap(
+    const availability = availabilityOf(
       [
         stage('s0'),
         stage('s1', alwaysSkipped({ type: 'stage', stageId: 'missing-stage' })),
@@ -201,6 +225,47 @@ describe('buildStageAvailabilityMap', () => {
 
     expect(availability[1]?.kind).toBe('local-skip');
     expect(availability[2]).toEqual({ kind: 'available' });
+  });
+
+  it('a skip logic rule naming a layout still counts nodes by stored position', () => {
+    const showWhenPlaced: SkipLogic = {
+      action: 'SHOW',
+      filter: {
+        join: 'AND',
+        rules: [
+          {
+            id: testId('placed-rule'),
+            type: 'node',
+            options: {
+              type: PERSON,
+              attribute: asEntityAttributeReference(CLOSE),
+              operator: 'EXISTS',
+            },
+          },
+        ],
+      },
+    };
+    const stages = [stage('s0'), stage('s1', showWhenPlaced), finishStage()];
+    const person = (
+      attributes: NcNetwork['nodes'][number][typeof entityAttributesProperty],
+    ) => ({
+      [entityPrimaryKeyProperty]: 'a',
+      type: PERSON,
+      [entityAttributesProperty]: attributes,
+    });
+
+    expect(
+      availabilityOf(stages, {
+        ...network,
+        nodes: [person({ [CLOSE]: { x: 0.25, y: 0.75 } })],
+      })[1],
+    ).toEqual({ kind: 'available' });
+    expect(
+      availabilityOf(stages, {
+        ...network,
+        nodes: [person({})],
+      })[1]?.kind,
+    ).toBe('local-skip');
   });
 
   describe('stages with nothing to ask about', () => {
@@ -220,21 +285,25 @@ describe('buildStageAvailabilityMap', () => {
       nodes: NcNetwork['nodes'],
       edges: NcNetwork['edges'] = [],
     ): NcNetwork => ({ ...network, nodes, edges });
+    const personSubject: StageSubject = { entity: 'node', types: [PERSON] };
     const nodeStage = (id: string, type: string) => ({
       id,
       type,
-      subject: { entity: 'node', type: PERSON },
+      subject: personSubject,
+      prompts: censusPromptsFor([PERSON]),
     });
+    const friendSubject: StageSubject = { entity: 'edge', type: FRIEND };
     const edgeForm = (id: string) => ({
       id,
       type: 'AlterEdgeForm',
-      subject: { entity: 'edge', type: FRIEND },
+      subject: friendSubject,
     });
     const kinds = (
-      stages: Parameters<typeof buildStageAvailabilityMap>[0],
+      stages: RoutableProtocol['stages'],
       on: NcNetwork,
+      codebook: RoutableProtocol['codebook'] = {},
     ) =>
-      Object.values(buildStageAvailabilityMap(stages, on)).map(
+      Object.values(availabilityOf(stages, on, codebook)).map(
         (availability) => availability.kind,
       );
 
@@ -258,6 +327,244 @@ describe('buildStageAvailabilityMap', () => {
           withEntities([node('a'), node('b')], [edge('e', 'a', 'b')]),
         ),
       ).toEqual(['available', 'available', 'available', 'available']);
+    });
+
+    it('a single-type stage with no nodes of its type is skipped', () => {
+      const PET = testTypeId('pet');
+      const stages = [nodeStage('form', 'AlterForm'), finishStage()];
+
+      expect(
+        kinds(stages, withEntities([node('rex', PET), node('tom', PET)])),
+      ).toEqual(['empty', 'available']);
+      expect(
+        kinds(stages, withEntities([node('rex', PET), node('alex')])),
+      ).toEqual(['available', 'available']);
+    });
+
+    describe('a stage listing several node types', () => {
+      const PET = testTypeId('pet');
+      const peopleAndPets: StageSubject = {
+        entity: 'node',
+        types: [PERSON, PET],
+      };
+      const severalTypeStage = (id: string, type: string) => ({
+        id,
+        type,
+        subject: peopleAndPets,
+        prompts: censusPromptsFor([PERSON, PET]),
+      });
+
+      it('keeps a form whose only nodes are of its second type', () => {
+        const stages = [severalTypeStage('form', 'AlterForm'), finishStage()];
+
+        expect(kinds(stages, withEntities([node('rex', PET)]))).toEqual([
+          'available',
+          'available',
+        ]);
+        expect(
+          kinds(stages, withEntities([node('home', testTypeId('place'))])),
+        ).toEqual(['empty', 'available']);
+      });
+
+      it('counts nodes of every listed type towards a census pair', () => {
+        const stages = [severalTypeStage('dyads', 'DyadCensus'), finishStage()];
+
+        expect(
+          kinds(stages, withEntities([node('alex'), node('rex', PET)])),
+        ).toEqual(['available', 'available']);
+        expect(kinds(stages, withEntities([node('rex', PET)]))).toEqual([
+          'empty',
+          'available',
+        ]);
+      });
+
+      it('keeps a Sociogram whose only node is of its second type', () => {
+        const stages = [severalTypeStage('map', 'Sociogram'), finishStage()];
+
+        expect(kinds(stages, withEntities([node('rex', PET)]))).toEqual([
+          'available',
+          'available',
+        ]);
+        expect(
+          kinds(stages, withEntities([node('home', testTypeId('place'))])),
+        ).toEqual(['empty', 'available']);
+      });
+
+      it('shows a Narrative whose only placed node is of its second type', () => {
+        const stages = [
+          {
+            ...severalTypeStage('story', 'Narrative'),
+            presets: [{ layout: CLOSE }],
+          },
+          finishStage(),
+        ];
+
+        expect(
+          kinds(
+            stages,
+            withEntities([
+              node('alex'),
+              node('rex', PET, { [CLOSE]: { x: 0.5, y: 0.5 } }),
+            ]),
+          ),
+        ).toEqual(['available', 'available']);
+      });
+
+      it('a census whose rules allow no pair is skipped', () => {
+        const ownsPet = {
+          edge: {
+            [FRIEND]: {
+              directed: true as const,
+              endpointRules: [{ sourceType: PERSON, targetType: PET }],
+            },
+          },
+        };
+        const stages = [
+          severalTypeStage('dyads', 'DyadCensus'),
+          severalTypeStage('strength', 'TieStrengthCensus'),
+          severalTypeStage('focal', 'OneToManyDyadCensus'),
+          finishStage(),
+        ];
+
+        expect(
+          kinds(stages, withEntities([node('alex'), node('sam')]), ownsPet),
+        ).toEqual(['empty', 'empty', 'empty', 'available']);
+        expect(
+          kinds(
+            stages,
+            withEntities([node('rex', PET), node('alex')]),
+            ownsPet,
+          ),
+        ).toEqual(['available', 'available', 'available', 'available']);
+      });
+
+      it('takes a One-to-Many census off the route while no node of its focal types has somebody to be asked about', () => {
+        const stages = [
+          {
+            ...severalTypeStage('focal', 'OneToManyDyadCensus'),
+            prompts: [
+              {
+                id: 'pets',
+                createEdge: FRIEND,
+                focalTypes: [PET],
+                listedTypes: [PERSON, PET],
+              },
+            ],
+          },
+          finishStage(),
+        ];
+
+        // Two people could be asked about each other, but no pet is focal.
+        expect(
+          kinds(stages, withEntities([node('alex'), node('sam')])),
+        ).toEqual(['empty', 'available']);
+        expect(
+          kinds(stages, withEntities([node('alex'), node('rex', PET)])),
+        ).toEqual(['available', 'available']);
+      });
+
+      it('takes a One-to-Many census off the route while no node of its listed types can be asked about', () => {
+        const stages = [
+          {
+            ...severalTypeStage('focal', 'OneToManyDyadCensus'),
+            prompts: [
+              {
+                id: 'pets',
+                createEdge: FRIEND,
+                focalTypes: [PERSON],
+                listedTypes: [PET],
+              },
+            ],
+          },
+          finishStage(),
+        ];
+
+        // Two people could be asked about each other, but only pets are listed.
+        expect(
+          kinds(stages, withEntities([node('alex'), node('sam')])),
+        ).toEqual(['empty', 'available']);
+        expect(
+          kinds(stages, withEntities([node('alex'), node('rex', PET)])),
+        ).toEqual(['available', 'available']);
+      });
+
+      it.each(['first', 'second'] as const)(
+        'keeps a census whose %s prompt has no pair while its other prompt has one',
+        (emptyPosition) => {
+          const OWNS = testTypeId('owns');
+          const rules = {
+            edge: {
+              [OWNS]: {
+                directed: true as const,
+                endpointRules: [{ sourceType: PERSON, targetType: PET }],
+              },
+              [FRIEND]: {},
+            },
+          };
+          const types = [PERSON, PET];
+          const empty = {
+            id: 'owns-prompt',
+            createEdge: OWNS,
+            nodeTypes: types,
+            focalTypes: types,
+            listedTypes: types,
+          };
+          const withPairs = {
+            id: 'friend-prompt',
+            createEdge: FRIEND,
+            nodeTypes: types,
+            focalTypes: types,
+            listedTypes: types,
+          };
+          const prompts =
+            emptyPosition === 'first' ? [empty, withPairs] : [withPairs, empty];
+          const twoPromptStage = (id: string, type: string) => ({
+            ...severalTypeStage(id, type),
+            prompts,
+          });
+          const stages = [
+            twoPromptStage('dyads', 'DyadCensus'),
+            twoPromptStage('strength', 'TieStrengthCensus'),
+            twoPromptStage('focal', 'OneToManyDyadCensus'),
+            finishStage(),
+          ];
+
+          // Only people: no one owns a pet, but two people can be friends.
+          expect(
+            kinds(stages, withEntities([node('alex'), node('sam')]), rules),
+          ).toEqual(['available', 'available', 'available', 'available']);
+        },
+      );
+
+      it.each(['DyadCensus', 'TieStrengthCensus'] as const)(
+        "asks each %s prompt only about the nodes of the prompt's own node types",
+        (type) => {
+          const prompt = (id: string, nodeTypes: string[]) => ({
+            id,
+            createEdge: FRIEND,
+            nodeTypes,
+          });
+          const stages = [
+            {
+              id: 'census',
+              type,
+              prompts: [prompt('people', [PERSON]), prompt('pets', [PET])],
+            },
+            finishStage(),
+          ];
+
+          // One person and one pet: neither prompt has a pair.
+          expect(
+            kinds(stages, withEntities([node('alex'), node('rex', PET)])),
+          ).toEqual(['empty', 'available']);
+          expect(
+            kinds(
+              stages,
+              withEntities([node('alex'), node('rex', PET), node('tom', PET)]),
+            ),
+          ).toEqual(['available', 'available']);
+        },
+      );
     });
 
     it('takes a census off the route until there is a pair to ask about', () => {
@@ -306,7 +613,7 @@ describe('buildStageAvailabilityMap', () => {
       const stages = [
         {
           ...nodeStage('story', 'Narrative'),
-          presets: [{ layoutVariable: CLOSE }, { layoutVariable: WORK }],
+          presets: [{ layout: CLOSE }, { layout: WORK }],
         },
         finishStage(),
       ];
@@ -323,6 +630,26 @@ describe('buildStageAvailabilityMap', () => {
           withEntities([node('a', PERSON, { [WORK]: { x: 0.5, y: 0.5 } })]),
         ),
       ).toEqual(['available', 'available']);
+    });
+
+    it('takes a Narrative off the route when the only placed node is of a type it does not list', () => {
+      const stages = [
+        {
+          ...nodeStage('story', 'Narrative'),
+          presets: [{ layout: CLOSE }],
+        },
+        finishStage(),
+      ];
+
+      expect(
+        kinds(
+          stages,
+          withEntities([
+            node('a'),
+            node('rex', testTypeId('pet'), { [CLOSE]: { x: 0.5, y: 0.5 } }),
+          ]),
+        ),
+      ).toEqual(['empty', 'available']);
     });
 
     it('takes a Narrative off the route when every preset’s own filter leaves no one placed in its layout', () => {
@@ -345,8 +672,8 @@ describe('buildStageAvailabilityMap', () => {
         {
           ...nodeStage('story', 'Narrative'),
           presets: [
-            { layoutVariable: CLOSE, filter: onlyAged(30) },
-            { layoutVariable: WORK, filter: onlyAged(40) },
+            { layout: CLOSE, filter: onlyAged(30) },
+            { layout: WORK, filter: onlyAged(40) },
           ],
         },
         finishStage(),
@@ -452,7 +779,7 @@ describe('buildStageAvailabilityMap', () => {
 describe('getLastAvailableAuthoredStageIndex', () => {
   it('returns the final authored stage on a route without skips', () => {
     expect(
-      getLastAvailableAuthoredStageIndex(
+      lastAvailableOf(
         [stage('s0'), stage('s1'), stage('s2'), finishStage()],
         network,
       ),
@@ -461,7 +788,7 @@ describe('getLastAvailableAuthoredStageIndex', () => {
 
   it('returns the last active stage before a targeted jump to finish', () => {
     expect(
-      getLastAvailableAuthoredStageIndex(
+      lastAvailableOf(
         [
           stage('s0'),
           stage('s1', alwaysSkipped({ type: 'finish' })),
@@ -476,7 +803,7 @@ describe('getLastAvailableAuthoredStageIndex', () => {
 
   it('returns undefined when the active route has no authored stage', () => {
     expect(
-      getLastAvailableAuthoredStageIndex(
+      lastAvailableOf(
         [
           stage('s0', alwaysSkipped({ type: 'finish' })),
           stage('s1'),

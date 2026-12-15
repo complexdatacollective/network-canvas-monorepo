@@ -144,37 +144,15 @@
     "es": "Introduce aquí el texto de la pregunta...",
     "from": "74a07e626 architect.sections.dyadCensusPrompts.promptFields.enterTextForThePromptHere"
   },
-  "protocolBuilder.censusPrompts.dyadPromptTextDescription": {
-    "en": "Write the participant prompt and select the edge type created by an affirmative response.",
-    "es": "Escribe la pregunta para la persona participante y selecciona el tipo de vínculo que se creará con una respuesta afirmativa.",
-    "from": "74a07e626 architect.sections.dyadCensusPrompts.promptFields.writeTheParticipantPromptAndSelect",
-    "esFrom": "glossary alignment, PR #2587 (shared Spanish glossary, PR #2576)"
-  },
   "protocolBuilder.censusPrompts.edgeLabel": {
     "en": "Created edge type",
     "es": "Tipo de vínculo creado",
     "from": "74a07e626 architect.sections.dyadCensusPrompts.promptFields.createdEdgeType"
   },
-  "protocolBuilder.censusPrompts.oneToManyAskedOrderDescription": {
-    "en": "Order focal nodes before they are presented for evaluation.",
-    "es": "Ordena los nodos focales antes de presentarlos para su evaluación.",
-    "from": "74a07e626 architect.sections.oneToManyDyadCensus.promptFields.orderFocalNodesBeforeTheyAre"
-  },
-  "protocolBuilder.censusPrompts.oneToManyChoiceOrderDescription": {
-    "en": "Order target nodes after they are placed in the bin.",
-    "es": "Ordena los nodos de destino después de colocarlos en el contenedor.",
-    "from": "74a07e626 architect.sections.oneToManyDyadCensus.promptFields.orderTargetNodesAfterTheyAre"
-  },
   "protocolBuilder.censusPrompts.oneToManyPlaceholder": {
     "en": "Enter text for the prompt here...",
     "es": "Introduce aquí el texto de la pregunta...",
     "from": "74a07e626 architect.sections.oneToManyDyadCensus.promptFields.enterTextForThePromptHere"
-  },
-  "protocolBuilder.censusPrompts.oneToManyPromptTextDescription": {
-    "en": "Write the participant prompt and select the edge type created for chosen nodes.",
-    "es": "Escribe la pregunta para la persona participante y selecciona el tipo de vínculo que se creará para los nodos elegidos.",
-    "from": "74a07e626 architect.sections.oneToManyDyadCensus.promptFields.writeTheParticipantPromptAndSelect",
-    "esFrom": "glossary alignment, PR #2587 (shared Spanish glossary, PR #2576)"
   },
   "protocolBuilder.censusPrompts.ordinalBinColorDescription": {
     "en": "Choose the gradient used to distinguish ordinal options.",
@@ -506,21 +484,6 @@
     "en": "Prompt collection",
     "es": "Conjunto de preguntas",
     "from": "74a07e626 architect.sections.nameGeneratorPrompts.nameGeneratorPrompts.promptCollection"
-  },
-  "protocolBuilder.removeAfterConsideration.description": {
-    "en": "Choose whether a focal node remains available after it has been considered.",
-    "es": "Elige si un nodo focal sigue disponible después de evaluarlo.",
-    "from": "74a07e626 architect.sections.oneToManyDyadCensus.removeAfterConsideration.chooseWhetherAFocalNodeRemains"
-  },
-  "protocolBuilder.removeAfterConsideration.fieldLabel": {
-    "en": "Removal behavior",
-    "es": "Comportamiento de eliminación",
-    "from": "74a07e626 architect.sections.oneToManyDyadCensus.removeAfterConsideration.removalBehavior"
-  },
-  "protocolBuilder.removeAfterConsideration.title": {
-    "en": "Node availability",
-    "es": "Disponibilidad de nodos",
-    "from": "74a07e626 architect.sections.oneToManyDyadCensus.removeAfterConsideration.nodeAvailability"
   },
   "protocolBuilder.searchOptions.description": {
     "en": "Configure how participants find and select nodes from the roster.",

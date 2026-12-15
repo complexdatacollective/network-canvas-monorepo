@@ -1,9 +1,11 @@
 'use client';
 
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import type { ReactNode } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { exitTween, reduced, springs } from '@codaco/fresco-ui/motion';
+import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import type { EdgeColor } from '@codaco/protocol-validation';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
@@ -14,10 +16,14 @@ import JoinedSlides from '../interfaces/SlidesForm/JoinedSlides';
 import type { Direction } from '../types';
 import { edgeColorMap } from '../utils/edgeColorMap';
 import Node from './ConnectedNode';
+import PairArrowhead, { pairDirectionLabel } from './PairArrowhead';
 
+// The line grows from the first node, which is on the right in a
+// right-to-left interview, so the positions are custom properties the `rtl:`
+// variant flips. Motion reads them from the element's computed style.
 const edgeVariants = {
-  hideEdge: { backgroundPosition: 'right bottom' },
-  showEdge: { backgroundPosition: 'left bottom' },
+  hideEdge: { backgroundPosition: 'var(--pair-edge-hidden)' },
+  showEdge: { backgroundPosition: 'var(--pair-edge-shown)' },
 };
 
 const person = (node: NcNode | undefined) =>
@@ -44,6 +50,11 @@ type CensusPairCardProps = {
   labelId: string;
   /** The answers about the pair on screen. */
   children: ReactNode;
+  /**
+   * Set for a directed edge type: the question is about a connection from
+   * the first node to the second, shown by an arrowhead at the second.
+   */
+  edgeDirection?: 'forward';
 };
 
 /**
@@ -61,10 +72,16 @@ export default function CensusPairCard({
   hasEdge,
   labelId,
   children,
+  edgeDirection,
 }: CensusPairCardProps) {
   const intl = useAppIntl();
+  const reduceMotion = usePrefersReducedMotion();
   const fromLabel = useNodeLabel(fromNode);
   const toLabel = useNodeLabel(toNode);
+  const directed = edgeDirection === 'forward';
+  const pairLabel = directed
+    ? pairDirectionLabel(fromLabel, toLabel)
+    : intl.formatList([fromLabel ?? 'First item', toLabel ?? 'second item']);
 
   return (
     <div className="flex min-h-0 w-full flex-1">
@@ -75,11 +92,12 @@ export default function CensusPairCard({
         header="pair"
         renderHeader={() => (
           <>
-            <span id={labelId} className="sr-only">
-              {intl.formatList([
-                fromLabel ?? 'First item',
-                toLabel ?? 'second item',
-              ])}
+            <span
+              id={labelId}
+              className="sr-only"
+              lang={directed ? 'en' : undefined}
+            >
+              {pairLabel}
             </span>
             <JoinedPair
               from={person(fromNode)}
@@ -90,13 +108,44 @@ export default function CensusPairCard({
                   <motion.div
                     className={cx(
                       edgeColorMap[edgeColor],
-                      'mx-[-1.5rem] h-2 w-32 transition-[background] duration-300 ease-out',
-                      'bg-[linear-gradient(to_right,var(--edge-color)_50%,transparent_50%)] bg-size-[200%_100%]',
+                      'ms-[-1.5rem] flex h-2 items-center justify-end transition-[background] duration-300 ease-out',
+                      // The nodes stay 5rem apart. A directed line ends 2px
+                      // inside the base of its 2rem arrowhead, which ends at
+                      // the second node's edge, so the line never shows
+                      // through the head or reaches the node.
+                      directed
+                        ? 'me-[calc(2rem-2px)] w-[calc(4.5rem+2px)]'
+                        : 'me-[-1.5rem] w-32',
+                      '[--pair-edge-hidden:right_bottom] [--pair-edge-shown:left_bottom] rtl:[--pair-edge-hidden:left_bottom] rtl:[--pair-edge-shown:right_bottom]',
+                      'bg-[linear-gradient(to_right,var(--edge-color)_50%,transparent_50%)] bg-size-[200%_100%] rtl:bg-[linear-gradient(to_left,var(--edge-color)_50%,transparent_50%)]',
                     )}
                     variants={edgeVariants}
                     initial={false}
                     animate={hasEdge ? 'showEdge' : 'hideEdge'}
-                  />
+                    data-pair-edge
+                  >
+                    {/* The arrowhead is the end of the drawn line, so it shows
+                        only with the line, and arrives as the line reaches
+                        it. */}
+                    <AnimatePresence>
+                      {directed && hasEdge && (
+                        <PairArrowhead
+                          initial={{ opacity: 0 }}
+                          animate={{
+                            opacity: 1,
+                            transition: reduced(
+                              { ...springs.snap, delay: 0.15 },
+                              reduceMotion,
+                            ),
+                          }}
+                          exit={{
+                            opacity: 0,
+                            transition: reduced(exitTween, reduceMotion),
+                          }}
+                        />
+                      )}
+                    </AnimatePresence>
+                  </motion.div>
                 ),
               }}
             />

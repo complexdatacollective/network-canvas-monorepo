@@ -19,11 +19,17 @@ export const getNodePair = (
   return [getNode(nodes, pair[0]), getNode(nodes, pair[1])];
 };
 
+/**
+ * Whether a metadata tuple answers `pair` for the prompt. A directed prompt
+ * asks each direction on its own, so only the tuple in the pair's order
+ * matches; an undirected prompt matches either order.
+ */
 export const matchEntry =
-  (promptIndex: number, pair: Pair) =>
+  (promptIndex: number, pair: Pair, directed: boolean) =>
   ([p, a, b]: DyadCensusMetadataItem) =>
-    (p === promptIndex && a === pair[0] && b === pair[1]) ||
-    (p === promptIndex && b === pair[0] && a === pair[1]);
+    p === promptIndex &&
+    ((a === pair[0] && b === pair[1]) ||
+      (!directed && b === pair[0] && a === pair[1]));
 
 export const isDyadCensusMetadata = (
   state: unknown,
@@ -46,12 +52,13 @@ export const getStageMetadataResponse = (
   state: unknown,
   promptIndex: number,
   pair: Pair,
+  directed: boolean,
 ) => {
   if (!isDyadCensusMetadata(state) || pair.length !== 2) {
     return { exists: false, value: undefined };
   }
 
-  const answer = state.find(matchEntry(promptIndex, pair));
+  const answer = state.find(matchEntry(promptIndex, pair, directed));
   return {
     exists: !!answer,
     value: answer ? answer[3] : undefined,

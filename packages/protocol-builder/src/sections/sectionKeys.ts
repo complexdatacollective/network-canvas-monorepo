@@ -23,7 +23,7 @@ export const SECTION_KEYS = [
   'completeness',
   'composer-connection-forms',
   'composer-connections',
-  'composer-node-form',
+  'composer-layout',
   'composer-nodes',
   'built-in-wording',
   'disease-mappings',
@@ -41,8 +41,6 @@ export const SECTION_KEYS = [
   'map-appearance',
   'map-layers',
   'map-view',
-  'node-availability',
-  'node-layout',
   'node-type',
   'nomination-limits',
   'nomination-prompts',
@@ -66,6 +64,7 @@ export const SECTION_KEYS = [
   'roster-source',
   'side-panels',
   'skip-logic',
+  'sociogram-layout',
   'task-explanation',
 ] as const;
 
