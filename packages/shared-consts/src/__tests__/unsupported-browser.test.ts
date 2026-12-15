@@ -292,4 +292,8 @@ describe('UNSUPPORTED_BROWSER_SCRIPT', () => {
       /=>|`|\.\.\.|\b(const|let|class)\s/,
     );
   });
+
+  it('can be inlined in HTML without ending or breaking the script element', () => {
+    expect(UNSUPPORTED_BROWSER_SCRIPT).not.toMatch(/<\/|<!--|\u2028|\u2029/);
+  });
 });

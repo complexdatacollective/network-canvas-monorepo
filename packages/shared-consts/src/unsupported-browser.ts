@@ -166,12 +166,24 @@ if (typeof MutationObserver === 'function') {
 }
 `;
 
+// The script is inlined into HTML, where `</script>`, `<!--` or a line
+// separator inside a JSON string would end or break it.
+const UNSAFE_IN_INLINE_SCRIPT = /[<>/\u2028\u2029]/g;
+
+function toScriptLiteral(value: unknown): string {
+  return JSON.stringify(value).replace(
+    UNSAFE_IN_INLINE_SCRIPT,
+    (character) =>
+      `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
+}
+
 /**
  * The check and the message, as the source of a classic script. It must run
  * before the app's own scripts: as the first script in `<head>`.
  */
-export const UNSUPPORTED_BROWSER_SCRIPT = `(function (messages, id, pageLanguageAttribute) {${SCRIPT_BODY}})(${JSON.stringify(
+export const UNSUPPORTED_BROWSER_SCRIPT = `(function (messages, id, pageLanguageAttribute) {${SCRIPT_BODY}})(${toScriptLiteral(
   UNSUPPORTED_BROWSER_MESSAGES,
-)}, ${JSON.stringify(UNSUPPORTED_BROWSER_ELEMENT_ID)}, ${JSON.stringify(
+)}, ${toScriptLiteral(UNSUPPORTED_BROWSER_ELEMENT_ID)}, ${toScriptLiteral(
   UNSUPPORTED_BROWSER_PAGE_LANGUAGE_ATTRIBUTE,
 )});`;
