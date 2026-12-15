@@ -1688,6 +1688,13 @@ test('release job prunes ignored-lane changesets before changesets/action', () =
   );
 });
 
+test('release job does not run the local git hooks', () => {
+  // `version-packages` runs `pnpm install` with lifecycle scripts, so the root
+  // `prepare: husky` would install the hooks and the action's Git CLI push
+  // would run pre-push knip against the job's built dist/ folders.
+  assert.equal(ciJob('release').env?.HUSKY, '0');
+});
+
 test('release job uses the changesets/action v2 input names', () => {
   const action = getStep(ciJob('release'), { uses: 'changesets/action' });
 
