@@ -73,29 +73,29 @@ const messages = defineMessages({
   },
   versionsBlank: {
     id: 'protocolBuilder.localizedMessage.versionsBlank',
-    defaultMessage: 'Write something in every version of this text.',
+    defaultMessage: 'Write something for every scenario.',
     description:
       'Refusal shown under a text with a piece written in several versions (one about the participant, one about someone else, and so on) when one of those versions is empty, in any of the protocol’s languages.',
   },
   placementMissing: {
     id: 'protocolBuilder.localizedMessage.placementMissing',
-    defaultMessage: 'This text must include the attribute “{placeholder}”.',
+    defaultMessage: 'This string must include the attribute “{placeholder}”.',
     description:
       'Refusal shown to a researcher under a text in a protocol that leaves out an attribute it must show, such as a person’s name or a number. placeholder is the attribute’s name, such as “Name”.',
   },
   placementMissingIn: {
     id: 'protocolBuilder.localizedMessage.placementMissingIn',
     defaultMessage:
-      'This text must include the attribute “{placeholder}” in the “{version}” scenario.',
+      'This string must include the attribute “{placeholder}” in the “{version}” scenario.',
     description:
       'Refusal shown to a researcher under a text in a protocol that is worded differently for different scenarios (for example, one wording about the participant and another about someone else), when the wording for one scenario leaves out an attribute it must show, such as a person’s name or a number. placeholder is the attribute’s name, such as “Name”; version is the label of the scenario, such as “About someone else”.',
   },
   unreadable: {
     id: 'protocolBuilder.localizedMessage.unreadable',
     defaultMessage:
-      'This text uses something it cannot show. Write it again here.',
+      'A dynamic attribute that is not defined in this context was used. Please remove it.',
     description:
-      'Refusal shown under a text written in several versions when a translation imported from elsewhere uses a placeholder or a choice this text does not offer.',
+      'Refusal shown under a text a participant reads, whose wording Network Canvas supplies, when the text uses an inserted value where that value is not available: for example, a number placed outside the versions that choose wording by that number. A dynamic attribute is a value inserted into the text, such as a person’s name or a number.',
   },
 });
 

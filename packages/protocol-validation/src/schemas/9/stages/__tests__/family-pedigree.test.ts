@@ -312,7 +312,7 @@ describe('familyPedigreeStage', () => {
           path: 'completeness.itemText.parents.listItem.en',
           code: 'custom',
           message:
-            '"missing" cannot choose between versions of this text by number. This text can only use "isYou", "name".',
+            '"missing" cannot choose between versions of this string by number. This string can only use "isYou", "name".',
         },
       ]);
     });
@@ -335,7 +335,7 @@ describe('familyPedigreeStage', () => {
       );
       expect(result.success).toBe(false);
       expect(result.error?.issues[0]?.message).toBe(
-        'This text must include the attribute "{name}" in the "isYou: other" scenario.',
+        'This string must include the attribute "{name}" in the "isYou: other" scenario.',
       );
     });
 
@@ -359,7 +359,7 @@ describe('familyPedigreeStage', () => {
       expect(result.error?.issues).toHaveLength(1);
       expect(result.error?.issues[0]?.path.at(-1)).toBe('es');
       expect(result.error?.issues[0]?.message).toBe(
-        'This text must include the attribute "{name}" in the "isYou: other" scenario.',
+        'This string must include the attribute "{name}" in the "isYou: other" scenario.',
       );
     });
 
@@ -375,7 +375,7 @@ describe('familyPedigreeStage', () => {
           path: 'completeness.itemText.parents.listItem.en',
           code: 'custom',
           message:
-            '"{relative}" is not something this text can show. This text can only use "isYou", "name".',
+            '"{relative}" is not something that this string can show. This string can only use "isYou", "name".',
         },
       ]);
       // No entry is told how many are missing.
@@ -401,7 +401,7 @@ describe('familyPedigreeStage', () => {
           path: 'completeness.itemText.details.listItem.en',
           code: 'custom',
           message:
-            '"missing" cannot choose between versions of this text by number. This text can only use "isYou", "name".',
+            '"missing" cannot choose between versions of this string by number. This string can only use "isYou", "name".',
         },
       ]);
     });

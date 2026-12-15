@@ -115,7 +115,7 @@ describe('findMessageSyntaxProblem', () => {
     'rejects the syntax error in %j',
     (message) => {
       expect(findMessageSyntaxProblem(message)).toMatch(
-        /not valid message syntax/,
+        /not valid ICU message syntax/,
       );
     },
   );

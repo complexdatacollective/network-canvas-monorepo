@@ -58,14 +58,14 @@ describe('nonBlankText', () => {
     'rejects %s, anchored at the language',
     (_n, text) => {
       expect(issuesOf(required, { en: text })).toEqual([
-        { message: 'Text cannot be blank.', path: ['en'] },
+        { message: 'This string cannot be blank.', path: ['en'] },
       ]);
     },
   );
 
   it('rejects one blank translation even when another has text', () => {
     expect(issuesOf(required, { en: 'Age', fr: '  ' })).toEqual([
-      { message: 'Text cannot be blank.', path: ['fr'] },
+      { message: 'This string cannot be blank.', path: ['fr'] },
     ]);
   });
 });
@@ -394,7 +394,7 @@ describe.each(BLANK_REFUSED_SITES)('$name', ({ schema, holding, path }) => {
       expect(
         issuesOf(schema, holding({ en: 'Text', fr: text })),
       ).toContainEqual({
-        message: 'Text cannot be blank.',
+        message: 'This string cannot be blank.',
         path: [...path, 'fr'],
       });
     },
@@ -424,7 +424,7 @@ describe('a scale attribute end label', () => {
       {
         path: 'parameters.maxLabel.fr',
         code: 'custom',
-        message: 'Text cannot be blank.',
+        message: 'This string cannot be blank.',
       },
     ]);
   });
@@ -439,7 +439,7 @@ describe.each(REQUIRED_TEXT_SITES)('$name', ({ schema, valid, path }) => {
     'rejects %s, anchored at the language',
     (_n, text) => {
       expect(issuesOf(schema, valid({ en: text }))).toContainEqual({
-        message: 'Text cannot be blank.',
+        message: 'This string cannot be blank.',
         path: [...path, 'en'],
       });
     },
@@ -495,7 +495,7 @@ describe('option labels', () => {
   const blank = {
     path: 'options.0.label.fr',
     code: 'custom',
-    message: 'Text cannot be blank.',
+    message: 'This string cannot be blank.',
   };
 
   it.each([
