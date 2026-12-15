@@ -31,7 +31,10 @@ import {
 } from './reviewTestHarness';
 
 vi.unmock('@codaco/fresco-ui/dialogs/useDialog');
-vi.mock('~/analytics', () => ({ posthog: { capture: vi.fn() } }));
+vi.mock('~/analytics', () => ({
+  posthog: { capture: vi.fn() },
+  sendFeedbackEvent: vi.fn(async () => {}),
+}));
 
 // Neither request may reach a network: the review, and the question of which
 // providers have budget left that the last step asks when it opens. Unless a

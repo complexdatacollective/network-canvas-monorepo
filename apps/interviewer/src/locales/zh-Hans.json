@@ -298,7 +298,7 @@
   "interviewer.settingsDialog.installationID": "安装 ID",
   "interviewer.settingsDialog.interview": "访谈",
   "interviewer.settingsDialog.language": "语言",
-  "interviewer.settingsDialog.letParticipantsMoveBetweenStagesByTapping": "允许参与者在访谈中点按进度条打开阶段菜单，从而在阶段之间切换。",
+  "interviewer.settingsDialog.letParticipantsMoveBetweenStagesByTapping": "允许参与者在访谈中点按两个箭头之间的列表按钮打开阶段菜单，从而在阶段之间切换。",
   "interviewer.settingsDialog.networkCanvasInterviewer": "Network Canvas Interviewer",
   "interviewer.settingsDialog.networkDataResponsesCaseIDsProtocolContents": "网络数据、回答、案例 ID、协议内容和资源文件绝不会离开此设备。分析数据也不包含任何可识别用户身份的信息。",
   "interviewer.settingsDialog.noParticipantDataIsEverCollected": "绝不收集任何参与者数据。",

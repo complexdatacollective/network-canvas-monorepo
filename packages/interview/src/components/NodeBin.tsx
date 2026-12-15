@@ -143,8 +143,7 @@ const NodeBin = ({ accepts, onDrop }: NodeBinProps) => {
       {...dropProps}
       data-drop-target-valid={willAccept || undefined}
       className={cx(
-        'pointer-events-auto absolute bottom-7 left-1/2 z-50',
-        'h-28 w-20 -translate-x-1/2 overflow-hidden',
+        'pointer-events-auto relative z-50 h-28 w-20 overflow-hidden',
         'drop-shadow-[0_calc(2.4*var(--theme-root-size))_calc(2.4*var(--theme-root-size))_var(--nc-drop-shadow-color,rgba(0,0,0,0.3))]',
       )}
       initial={{ opacity: 0, y: '25%' }}

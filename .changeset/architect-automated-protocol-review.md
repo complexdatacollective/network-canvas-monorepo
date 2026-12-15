@@ -54,6 +54,12 @@ asks an AI model to look for problems in your protocol and suggest fixes.
   copy is deleted automatically 90 days after the review and cannot be
   removed sooner. It is used only to improve this feature. Unticked, the
   service keeps nothing.
+- Under any review, shared or not, each problem asks whether it was
+  **Useful** or **Not useful**, and why not, and **Leave feedback on this
+  review** lets you tell the team what you thought of the review. Answers go
+  to the team without the text of the problems and without anything that
+  identifies you or your browser. Both are optional. If written feedback
+  cannot be sent, Architect says so and keeps what you wrote.
 - The service is free and limited: 5 reviews an hour for each browser, and a
   daily and a monthly budget for each provider, shared by everyone who uses
   it. A provider whose budget is spent is greyed out until it starts again,

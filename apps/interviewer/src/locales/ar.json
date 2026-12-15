@@ -298,7 +298,7 @@
   "interviewer.settingsDialog.installationID": "معرّف التثبيت",
   "interviewer.settingsDialog.interview": "المقابلة",
   "interviewer.settingsDialog.language": "اللغة",
-  "interviewer.settingsDialog.letParticipantsMoveBetweenStagesByTapping": "السماح للمشاركين بالتنقل بين المراحل بالنقر على شريط التقدّم في أثناء المقابلة، مما يفتح قائمة المراحل.",
+  "interviewer.settingsDialog.letParticipantsMoveBetweenStagesByTapping": "السماح للمشاركين بالتنقل بين المراحل في أثناء المقابلة بالنقر على زر القائمة الموجود بين السهمين، مما يفتح قائمة المراحل.",
   "interviewer.settingsDialog.networkCanvasInterviewer": "Network Canvas Interviewer",
   "interviewer.settingsDialog.networkDataResponsesCaseIDsProtocolContents": "لا تغادر بيانات الشبكة والإجابات ومعرّفات الحالات ومحتويات البروتوكول وملفات الموارد هذا الجهاز أبدًا. ولا تحتوي التحليلات أيضًا على أي معلومات تكشف هوية المستخدم.",
   "interviewer.settingsDialog.noParticipantDataIsEverCollected": "لا تُجمع أي بيانات عن المشاركين أبدًا.",

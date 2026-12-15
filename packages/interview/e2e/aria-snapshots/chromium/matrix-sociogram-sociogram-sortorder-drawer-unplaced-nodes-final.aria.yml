@@ -1,17 +1,21 @@
 - main:
   - application "Placement area"
-  - button "4 unplaced Collapse drawer" [expanded]
-  - button "Alice"
-  - button "Bob"
-  - button "Carol"
-  - button "Dave"
-  - button "Hide instructions" [expanded]
+  - text: 4 unplaced
   - status:
     - heading "Unplaced people, sorted by name ascending." [level=4]
-  - navigation:
-    - button "Text size"
-    - progressbar "Progress indicator": x
-    - button "Previous Step"
-    - button "Next Step"
+  - button "Hide instructions" [expanded]
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - button "Alice"
+    - button "Bob"
+    - button "Carol"
+    - button "Dave"
+    - button "4 unplaced Collapse drawer" [expanded]
+    - text: Collapse drawer
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step"
+        - button "Next Step"
     - status
   - region "Interview notifications"

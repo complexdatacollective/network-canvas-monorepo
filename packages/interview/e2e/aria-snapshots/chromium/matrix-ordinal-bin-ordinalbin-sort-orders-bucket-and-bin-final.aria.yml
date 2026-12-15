@@ -10,15 +10,19 @@
     - option "Zed"
   - heading "Very close" [level=4]
   - listbox "Container for the value 'Very close'"
-  - button "4 unplaced Collapse drawer" [expanded]
-  - button "Dana"
-  - button "Alice"
-  - button "Carol"
-  - button "Bob"
-  - navigation:
-    - button "Text size"
-    - progressbar "Progress indicator": x
-    - button "Previous Step"
-    - button "Next Step"
+  - text: 4 unplaced
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - button "Dana"
+    - button "Alice"
+    - button "Carol"
+    - button "Bob"
+    - button "4 unplaced Collapse drawer" [expanded]
+    - text: Collapse drawer
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step"
+        - button "Next Step"
     - status
   - region "Interview notifications"

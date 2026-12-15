@@ -1,16 +1,12 @@
 - main:
   - status:
-    - heading "Add the members of your family." [level=2]
+    - heading "Add the members of your family." [level=4]
+  - button "Hide instructions" [expanded]
   - region "Your family":
     - button "Mother"
     - button "Father"
     - button "You"
     - button "Sister"
-    - toolbar "Add your relatives":
-      - button "Parent"
-      - button "Sibling"
-      - button "Partner"
-      - button "Child"
   - toolbar "Family tree tools":
     - group "What clicking a person does":
       - button "Add and edit" [pressed]
@@ -22,15 +18,17 @@
     - group "History tools":
       - button "Undo" [disabled]
       - button "Redo" [disabled]
-  - toolbar "View controls":
-    - button "Zoom out"
-    - button "Zoom in"
-    - button "Show the whole family"
   - text: Family members are now described with words like mother, father, sister and brother.
-  - navigation:
-    - button "Text size"
-    - progressbar "Progress indicator": x
-    - button "Previous Step"
-    - button "Next Step"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "View controls":
+      - button "Zoom out"
+      - button "Zoom in"
+      - button "Show the whole family"
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step"
+        - button "Next Step"
     - status
   - region "Interview notifications"

@@ -1,10 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useId, useState } from 'react';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { withDndStoreProvider } from '../../storybook-support/withDndStoreProvider';
 import Heading from '../../typography/Heading';
 import { UnorderedList } from '../../typography/UnorderedList';
 import { type DragMetadata, useDragSource, useDropTarget } from '../dnd';
+import { useDndStore } from '../DndStoreProvider';
 
 // Simple drag source for testing
 function DraggableItem({
@@ -450,5 +452,49 @@ export const NestedDropTargets: Story = {
         </div>
       </div>
     );
+  },
+};
+
+// Shown only while a drag is under way, as the interview's node drawer is
+// when no one is waiting in it.
+function DropTargetShownDuringDrag({
+  onDrop,
+}: {
+  onDrop: (metadata?: DragMetadata) => void;
+}) {
+  const isDragging = useDndStore((store) => store.isDragging);
+  if (!isDragging) return null;
+  return (
+    <DropTargetExample accepts={['document']} name="Tray" onDrop={onDrop}>
+      Tray
+    </DropTargetExample>
+  );
+}
+
+/**
+ * A drop target that appears after a keyboard drag has started can be reached
+ * with the arrow keys.
+ */
+export const TargetAppearsDuringKeyboardDrag: StoryObj<{
+  onDrop: (metadata?: DragMetadata) => void;
+}> = {
+  args: { onDrop: fn() },
+  render: (args) => (
+    <div style={{ padding: '20px', display: 'flex', gap: '20px' }}>
+      <DraggableItem id="item1" type="document">
+        Document
+      </DraggableItem>
+      <DropTargetShownDuringDrag onDrop={args.onDrop} />
+    </div>
+  ),
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    canvas.getByRole('button', { name: 'document item1' }).focus();
+    await userEvent.keyboard('{Control>}d{/Control}');
+    await canvas.findByText('Tray');
+
+    await userEvent.keyboard('{ArrowRight}{Enter}');
+
+    await waitFor(() => expect(args.onDrop).toHaveBeenCalledTimes(1));
   },
 };

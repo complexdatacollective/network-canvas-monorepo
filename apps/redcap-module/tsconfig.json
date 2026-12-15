@@ -1,0 +1,8 @@
+{
+  "extends": "@codaco/tsconfig/web.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo.json",
+    "types": ["@total-typescript/ts-reset", "vite/client", "node"]
+  },
+  "include": ["host/src", "host/scripts/*.ts", "host/*.ts", "scripts/*.ts"]
+}

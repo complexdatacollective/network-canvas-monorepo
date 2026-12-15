@@ -298,7 +298,7 @@
   "interviewer.settingsDialog.installationID": "ID dell’installazione",
   "interviewer.settingsDialog.interview": "Intervista",
   "interviewer.settingsDialog.language": "Lingua",
-  "interviewer.settingsDialog.letParticipantsMoveBetweenStagesByTapping": "Consenti alle persone partecipanti di spostarsi tra le fasi toccando la barra di avanzamento durante un’intervista, che apre un menu delle fasi.",
+  "interviewer.settingsDialog.letParticipantsMoveBetweenStagesByTapping": "Consenti alle persone partecipanti di spostarsi tra le fasi durante un’intervista toccando il pulsante elenco tra le frecce, che apre un menu delle fasi.",
   "interviewer.settingsDialog.networkCanvasInterviewer": "Network Canvas Interviewer",
   "interviewer.settingsDialog.networkDataResponsesCaseIDsProtocolContents": "I dati di rete, le risposte, gli ID caso, il contenuto dei protocolli e i file delle risorse non lasciano mai questo dispositivo. Inoltre, le statistiche di utilizzo non contengono informazioni che identificano gli utenti.",
   "interviewer.settingsDialog.noParticipantDataIsEverCollected": "Non viene mai raccolto alcun dato delle persone partecipanti.",

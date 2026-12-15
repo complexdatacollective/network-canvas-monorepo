@@ -356,7 +356,11 @@ export default function JoinedSlides({
     <ScrollArea
       ref={scrollAreaRef}
       className="size-full"
-      viewportClassName="flex flex-col items-center size-full p-4"
+      // The form stops clear of the controls that float over the stage, both
+      // at its end and when a question is scrolled into view. The padding is
+      // the same above and below, so a form that fits is centred on the
+      // screen.
+      viewportClassName="flex flex-col items-center size-full px-4 py-(--interview-bottom-row) scroll-pt-(--interview-top-row) scroll-pb-(--interview-bottom-row)"
     >
       <div
         ref={bodyRef}

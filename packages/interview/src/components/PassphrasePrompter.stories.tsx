@@ -128,10 +128,7 @@ function InterviewFromPayload({ build }: { build: () => string }) {
   const rawPayload = useMemo(() => build(), [build]);
   return (
     <div className="flex h-dvh w-full">
-      <StoryInterviewShell
-        rawPayload={rawPayload}
-        navigationOrientation="vertical"
-      />
+      <StoryInterviewShell rawPayload={rawPayload} />
     </div>
   );
 }
@@ -143,7 +140,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          "Shown in the navigation, as a side rail or a bottom bar, when the screen needs the interview's passphrase and it is not in memory: before one has been chosen, or after the interview is resumed. The first passphrase of an interview is chosen and confirmed; any later one is accepted only if it matches it.",
+          "Shown when the screen needs the interview's passphrase and it is not in memory: before one has been chosen, or after the interview is resumed. A banner at the top centre asks for it; once the banner is dismissed, a key button beside Exit asks for it. The first passphrase of an interview is chosen and confirmed; any later one is accepted only if it matches it.",
       },
     },
   },
@@ -159,12 +156,17 @@ const meta: Meta = {
 export default meta;
 type Story = StoryObj;
 
-const findKeyButton = (canvasElement: HTMLElement) =>
-  within(canvasElement).findByRole(
-    'button',
-    { name: 'Passphrase' },
+const PROMPTER = /^passphrase-(banner|button)$/;
+
+const findBanner = (canvasElement: HTMLElement) =>
+  within(canvasElement).findByTestId(
+    'passphrase-banner',
+    {},
     { timeout: 10_000 },
   );
+
+const expectNoPrompter = (canvasElement: HTMLElement) =>
+  expect(within(canvasElement).queryByTestId(PROMPTER)).not.toBeInTheDocument();
 
 // Long enough for a passphrase prompt that is wrongly asked for to appear.
 const settle = () =>
@@ -173,18 +175,40 @@ const settle = () =>
   });
 
 const openPrompter = async (canvasElement: HTMLElement) => {
-  await userEvent.click(await findKeyButton(canvasElement));
+  await userEvent.click(await findBanner(canvasElement));
   // The label also carries a visual required marker.
   return screen.findByLabelText(/^Passphrase/, { selector: 'input' });
 };
 
+const LOCKED =
+  'Some answers here are protected by your passphrase. Enter your passphrase to see and change them.';
+
+/**
+ * The banner says why the passphrase is needed. Dismissed, it shrinks into a
+ * key button beside Exit, which says the same to screen readers.
+ */
 export const Locked: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await findKeyButton(canvasElement)).toHaveTextContent('🔑');
+    const banner = await findBanner(canvasElement);
+    await expect(banner).toHaveAccessibleName(LOCKED);
+    await expect(banner.querySelector('svg.lucide-key-round')).not.toBeNull();
     await expect(
       canvas.queryByRole('option', { name: 'Alice' }),
     ).not.toBeInTheDocument();
+
+    await userEvent.click(
+      within(banner.parentElement as HTMLElement).getByRole('button', {
+        name: 'Close',
+      }),
+    );
+    const key = await canvas.findByRole('button', { name: 'Passphrase' });
+    await expect(key).toHaveAccessibleDescription(LOCKED);
+    // The close button is gone, so focus moves to the key button.
+    await waitFor(() => expect(key).toHaveFocus());
+    await waitFor(() =>
+      expect(canvas.queryByTestId('passphrase-banner')).not.toBeInTheDocument(),
+    );
   },
 };
 
@@ -244,11 +268,7 @@ export const AcceptsTheMatchingPassphrase: Story = {
     await expect(
       await canvas.findByRole('option', { name: 'Alice' }),
     ).toBeInTheDocument();
-    await waitFor(() =>
-      expect(
-        canvas.queryByRole('button', { name: 'Passphrase' }),
-      ).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expectNoPrompter(canvasElement));
   },
 };
 
@@ -300,13 +320,7 @@ export const ChoosesAPassphrase: Story = {
     await expect(
       screen.queryByText('Checking your passphrase…'),
     ).not.toBeInTheDocument();
-    await waitFor(() =>
-      expect(
-        within(canvasElement).queryByRole('button', {
-          name: 'Passphrase',
-        }),
-      ).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expectNoPrompter(canvasElement));
   },
 };
 
@@ -343,11 +357,7 @@ export const AnswerEncryptedForAnotherPerson: Story = {
     await expect(
       canvas.queryByRole('option', { name: 'Bob' }),
     ).not.toBeInTheDocument();
-    await waitFor(() =>
-      expect(
-        canvas.queryByRole('button', { name: 'Passphrase' }),
-      ).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expectNoPrompter(canvasElement));
   },
 };
 
@@ -368,8 +378,6 @@ export const NotShownForAnswersThatCannotBeRead: Story = {
     ).toBeInTheDocument();
     await expect(canvas.queryByText('🔒')).not.toBeInTheDocument();
     await settle();
-    await expect(
-      canvas.queryByRole('button', { name: 'Passphrase' }),
-    ).not.toBeInTheDocument();
+    await expectNoPrompter(canvasElement);
   },
 };
