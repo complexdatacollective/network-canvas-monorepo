@@ -1784,8 +1784,8 @@
     "description": "Heading of a group of rows in the translation table, naming the stage that holds their localized strings. place is the stage’s position, such as “Stage 4”; name is the stage’s name, which links to it; detail is the kind of stage, such as “Name Generator”. Keep the tags around the same parts."
   },
   "architect.localization.translationTable.interfaceTextWithoutDefaultLanguage": {
-    "defaultMessage": "This text needs words in {language}, the protocol’s default language.",
-    "description": "Shown in a cell of the translation table holding words the interview itself shows, such as a button’s label, when the cell is in the protocol’s default language and has been emptied: those words always need a translation in the default language. language is the default language."
+    "defaultMessage": "This string must be written in {language}, the protocol’s default language.",
+    "description": "Shown in a cell of the translation table that contains interface text shown to participants during the interview, such as a button’s label, when the cell is in the protocol’s default language and has been emptied: such a string must always be written in the default language. language is the default language."
   },
   "architect.localization.translationTable.keyboardHelp": {
     "defaultMessage": "Select a cell to edit it. Your changes are kept in the table until you select Save, and each cell is checked when you leave it. Press Escape to undo your changes to a cell. When the cursor is on the first or last line of a cell, the up and down arrow keys move to the previous or next row. Ctrl+Enter (⌘+Enter on a Mac) also moves to the next row, as Enter does in a cell with one line. In a cell with formatting, Tab moves to the formatting buttons and then to the next cell, except in a list, where it indents the item.",
@@ -1872,8 +1872,8 @@
     "description": "Heading of the first column of the translation table, which names each localized string by where it is in the protocol."
   },
   "architect.localization.translationTable.textNotUsable": {
-    "defaultMessage": "The protocol cannot hold this text as it is written. Details: {details}",
-    "description": "Shown in a cell of the translation table when its text breaks one of the protocol’s rules that Architect has no explanation of its own for. details is the technical description of the problem, in English, kept for support."
+    "defaultMessage": "This string breaks one of the protocol’s rules, so it cannot be saved. Details: {details}",
+    "description": "Shown in a cell of the translation table when the string in the cell breaks one of the protocol’s rules and Architect has no explanation of its own for that rule. details is the technical description of the problem, in English, kept for support."
   },
   "architect.localization.translationTable.textRemoved": {
     "defaultMessage": "This translation cannot be saved, because the wording it belongs to, or its language, has been removed from the protocol.",

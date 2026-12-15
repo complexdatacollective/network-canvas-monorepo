@@ -872,8 +872,9 @@ describe('OneToManyDyadCensus joined layout', () => {
   const TOP_EDGE = 'rotate(90)';
 
   // Whatever the shape of the stage, the focal person is above the card, as
-  // in the original census: the per-alter forms put them beside the card
-  // while the stage is wider than it is tall, and the census does not.
+  // in the original census. The per-person form puts the person beside the
+  // card while there is room for them beside the centred card; the census
+  // never does.
   it.each([
     ['wider than it is tall', 1200, 700],
     ['taller than it is wide', 700, 1200],

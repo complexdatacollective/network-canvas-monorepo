@@ -361,7 +361,7 @@ describe('TranslationTable: a stage’s name', () => {
     );
     expect(
       within(cellOf(refused)).getByText(
-        'The protocol cannot hold this text as it is written. Details: This string cannot contain a line break.',
+        'This string breaks one of the protocol’s rules, so it cannot be saved. Details: This string cannot contain a line break.',
       ),
     ).toBeInTheDocument();
     await save(user);

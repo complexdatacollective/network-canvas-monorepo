@@ -135,6 +135,22 @@ const scrollPaddingOf = (scroller: HTMLElement) => {
 };
 
 /**
+ * Where the bottom of `header`, which sticks to the top of `scroller`, is
+ * once the scroller has moved: where it sticks. A header can rest lower than
+ * that, and move up with the content until it reaches it.
+ */
+const stuckBottomOf = (header: Element, scroller: HTMLElement) => {
+  const box = header.getBoundingClientRect();
+  const top = Number.parseFloat(getComputedStyle(header).top);
+  if (Number.isNaN(top)) return box.bottom;
+  const inset =
+    scroller.getBoundingClientRect().top +
+    scroller.clientTop +
+    (Number.parseFloat(getComputedStyle(scroller).paddingTop) || 0);
+  return inset + top + box.height;
+};
+
+/**
  * Where the scroller's view starts for `next`: below its scroll padding and
  * any header placed before it that stays stuck at the top rather than
  * scrolling away, so a question is never brought in underneath one.
@@ -153,7 +169,7 @@ const viewTopFor = (scroller: HTMLElement, next: Element) => {
       before = before.previousElementSibling
     ) {
       if (getComputedStyle(before).position === 'sticky') {
-        top = Math.max(top, before.getBoundingClientRect().bottom);
+        top = Math.max(top, stuckBottomOf(before, scroller));
       }
     }
   }

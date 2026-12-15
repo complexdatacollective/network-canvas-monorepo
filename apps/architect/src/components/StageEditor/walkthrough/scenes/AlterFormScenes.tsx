@@ -37,8 +37,8 @@ const NODE: readonly [number, number] = [
 
 /**
  * The form card with the alter beside its start edge, joined to it by a disc
- * in the card's colour, as the interview lays a per alter form out on a
- * screen wider than it is tall.
+ * in the card's colour, as the interview lays out a per alter form when there
+ * is room for the alter beside the centred card.
  */
 function Card() {
   return (

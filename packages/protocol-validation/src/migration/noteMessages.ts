@@ -551,7 +551,7 @@ export const migrationNoteMessages = defineMessages({
   schema9RosterPanelTitle: {
     id: 'protocolValidation.migrationNotes.schema9.rosterPanelTitle',
     defaultMessage:
-      'A Name Generator Roster stage now has a panel title, shown above the list of people participants choose from, so you can change it and translate it like the rest of your protocol. It starts with the heading the interview has always shown there, "Available to add".',
+      'A Name Generator Roster stage now has a panel title, shown above the list of people participants choose from, so you can change it and translate it like the rest of your protocol. It starts with the heading that participants have always seen there, "Available to add".',
     description:
       'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Name Generator Roster" is the name Architect gives the interface; use the same name Architect uses for it. "Available to add" is the English text written into the protocol: keep it in English, in quotation marks.',
   },
@@ -579,14 +579,14 @@ export const migrationNoteMessages = defineMessages({
   schema9SociogramTasks: {
     id: 'protocolValidation.migrationNotes.schema9.sociogramTasks',
     defaultMessage:
-      'Each prompt of a Sociogram stage now has one task: positioning nodes, highlighting nodes or connecting nodes. A prompt that let participants create edges becomes a connecting task, one that let participants highlight nodes becomes a highlighting task, and any other becomes a positioning task. During a highlighting or connecting task, participants can also position nodes, unless the prompt did not let them position nodes before. A prompt that did not let participants position nodes, highlight nodes or create edges only showed the network. It becomes a positioning task, so participants can now position nodes during it. A highlight that participants could not change is removed, because a Sociogram now shows highlights only while participants highlight nodes. The settings for repositioning nodes and for drawing on the canvas, which the interview did not use on a Sociogram, are removed.',
+      'Each prompt of a Sociogram stage now has one task: positioning nodes, highlighting nodes or connecting nodes. A prompt that let participants create edges becomes a connecting task, one that let participants highlight nodes becomes a highlighting task, and any other becomes a positioning task. During a highlighting or connecting task, participants can also position nodes, unless the prompt did not let them position nodes before. A prompt that did not let participants position nodes, highlight nodes or create edges only showed the network. It becomes a positioning task, so participants can now position nodes during it. A highlight that participants could not change is removed, because a Sociogram now shows highlights only while participants highlight nodes. The settings for repositioning nodes and for drawing on the canvas, which were not used on a Sociogram during the interview, are removed.',
     description:
       'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Sociogram" is the name Architect gives the interface; use the same name Architect uses for it. A prompt is one instruction shown on the stage. A node is a person or thing shown as a circle on the canvas; an edge is a line connecting two nodes. To position a node is to drag it onto the canvas or move it there, which gives it a position. To highlight a node is to mark it by tapping it; to connect two nodes is to tap one and then the other, which creates an edge between them. A prompt has one of three kinds of task, which Architect names Position nodes, Highlight nodes and Connect nodes; a positioning task is one whose task is Position nodes. To show the network is to display the nodes and edges without letting participants change them.',
   },
   schema9NarrativeBooleanHighlights: {
     id: 'protocolValidation.migrationNotes.schema9.narrativeBooleanHighlights',
     defaultMessage:
-      'A highlight on a Narrative preset can now show only a Boolean attribute, as a highlight on a Sociogram prompt does. A highlight of any other kind of attribute, or of an attribute that is no longer in the codebook, is removed, because the interview cannot show it. Each highlight that remains keeps its label.',
+      'A highlight on a Narrative preset can now show only a Boolean attribute, as a highlight on a Sociogram prompt does. A highlight of any other kind of attribute, or of an attribute that is no longer in the codebook, is removed, because it cannot be shown during the interview. Each highlight that remains keeps its label.',
     description:
       'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Narrative" and "Sociogram" are the names Architect gives the interfaces; use the same names Architect uses for them. A preset is one of the saved views of a Narrative stage. A highlight marks the nodes whose attribute is true, and has a label that participants read. A Boolean attribute is an attribute whose answer is true or false. A Sociogram prompt can let participants highlight nodes by tapping them, which marks the nodes whose attribute is true.',
   },
@@ -614,7 +614,7 @@ export const migrationNoteMessages = defineMessages({
   schema9PedigreeWording: {
     id: 'protocolValidation.migrationNotes.schema9.pedigreeWording',
     defaultMessage:
-      "A Family Pedigree stage's own wording is now part of the stage, so you can change it and translate it like the rest of your protocol: the question asking each person's name and its hint, and, where the family must be complete, the list of what is still needed. It starts with the wording the interview has always shown.",
+      "A Family Pedigree stage's own wording is now part of the stage, so you can change it and translate it like the rest of your protocol: the question asking each person's name and its hint, and, where the family must be complete, the list of what is still needed. It starts with the wording that participants have always seen.",
     description:
       'One complete Markdown bullet in schema 9 migration approval guidance, shown to researchers when an older protocol is upgraded. "Family Pedigree" is the name Architect gives the interface; use the same name Architect uses for it.',
   },
