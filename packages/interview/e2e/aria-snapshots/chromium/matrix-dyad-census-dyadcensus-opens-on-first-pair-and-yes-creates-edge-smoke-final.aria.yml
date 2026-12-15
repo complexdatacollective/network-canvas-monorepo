@@ -1,19 +1,21 @@
 - main:
-  - text: Nikita Crist and Collin Leffler
-  - button "Nikita Crist"
-  - button "Collin Leffler"
   - status:
     - heading "Do they know each other?" [level=2]:
       - text: ""
       - strong: know
       - text: ""
+  - text: Nikita Crist and Collin Leffler
+  - button "Nikita Crist"
+  - button "Collin Leffler"
   - radiogroup "Nikita Crist and Collin Leffler Do they know each other?":
     - radio "Yes"
     - radio "No"
-  - navigation:
-    - button "Text size"
-    - progressbar "Progress indicator": x
-    - button "Previous Step"
-    - button "Next Step"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step"
+        - button "Next Step"
     - status
   - region "Interview notifications"

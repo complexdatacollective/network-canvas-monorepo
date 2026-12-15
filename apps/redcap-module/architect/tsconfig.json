@@ -1,0 +1,18 @@
+{
+  "extends": "@codaco/tsconfig/web.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "../node_modules/.cache/tsbuildinfo-architect.json",
+    "types": ["@total-typescript/ts-reset", "vite/client", "node"],
+    // Architect's own `~/` alias: the overlay files import Architect's
+    // modules the way Architect's source does.
+    "paths": {
+      "~/*": ["../node_modules/@codaco/architect/src/*"]
+    }
+  },
+  "include": [
+    "src",
+    "vite.config.ts",
+    "../node_modules/@codaco/architect/src/global.d.ts",
+    "../node_modules/@codaco/architect/src/vite-env.d.ts"
+  ]
+}

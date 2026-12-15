@@ -16,9 +16,10 @@ type ProgressBarProps = {
   /**
    * How an unfinished bar is drawn. `neutral` tints it with the surrounding
    * text colour; `info` fills it with the info colour, so a bar under way
-   * reads apart from both an empty track and a complete bar.
+   * reads apart from both an empty track and a complete bar; `success` fills
+   * it with the success colour.
    */
-  tone?: 'neutral' | 'info';
+  tone?: 'neutral' | 'info' | 'success';
   className?: string;
 };
 
@@ -73,6 +74,7 @@ const ProgressBar = ({
             tone === 'neutral' &&
               '[background-color:color-mix(in_oklch,currentColor_20%,transparent)]',
             tone === 'info' && 'bg-info',
+            tone === 'success' && 'bg-success',
             // Complete state
             'data-complete:bg-sea-green',
             // Orientation-specific sizing and transitions

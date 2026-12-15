@@ -28,12 +28,10 @@ import {
   getStageAvailabilityMap,
   type StageAvailability,
 } from '../selectors/skip-logic';
-import type { NavigationOrientation } from '../Shell';
 import { getStages } from '../store/modules/protocol';
 
 type StagesMenuProps = {
   onSelect: (index: number) => void;
-  orientation?: NavigationOrientation;
   /**
    * Whether the menu content should be shown. Toggling this drives the
    * staggered enter/exit of the timeline and stage cards; the host sets it
@@ -74,9 +72,9 @@ const FILTER_MIN_QUERY_LENGTH = 2;
 // Disable Fuse relevance scores so filtered results stay in stage order rather
 // than being re-sorted by match quality.
 const FILTER_FUSE_OPTIONS = { includeScore: false };
-// Horizontal cards sit in a spaced row; the timeline segments bridge the gap
-// (half of `gap-6` = `-start-3` / `-end-3`) so the line stays continuous.
-const HORIZONTAL_GAP = 6;
+// Cards sit in a spaced row; the timeline segments bridge the gap (half of
+// `gap-6` = `-start-3` / `-end-3`) so the line stays continuous.
+const CARD_GAP = 6;
 
 // Timeline (line + numbered nodes) reveals as a directional "wipe"; the stage
 // cards rise + fade in on a spring. Keep the whole sequence bounded so a
@@ -100,13 +98,9 @@ type MenuVariants = {
   content: Variants;
 };
 
-const makeVariants = (
-  orientation: NavigationOrientation,
-  steps: Steps,
-  reduce: boolean,
-): MenuVariants => {
-  const hidden = orientation === 'vertical' ? { scaleY: 0 } : { scaleX: 0 };
-  const shown = orientation === 'vertical' ? { scaleY: 1 } : { scaleX: 1 };
+const makeVariants = (steps: Steps, reduce: boolean): MenuVariants => {
+  const hidden = { scaleX: 0 };
+  const shown = { scaleX: 1 };
 
   return {
     // The whole card fades as one unit, so the selected/hover background is
@@ -195,7 +189,6 @@ const makeVariants = (
 
 export default function StagesMenu({
   onSelect,
-  orientation = 'vertical',
   open,
   onClosed,
 }: StagesMenuProps) {
@@ -207,15 +200,13 @@ export default function StagesMenu({
   const skipMap = useSelector(getSkipMap);
   const reduceMotion = usePrefersReducedMotion() ?? false;
 
-  const isHorizontal = orientation === 'horizontal';
-
   const layout = useMemo(
     () =>
       new ListLayout<StageItem>({
-        gap: isHorizontal ? HORIZONTAL_GAP : 0,
-        orientation,
+        gap: CARD_GAP,
+        orientation: 'horizontal',
       }),
-    [orientation, isHorizontal],
+    [],
   );
 
   // Finish stages are left out: a participant reaches the end of the
@@ -269,8 +260,8 @@ export default function StagesMenu({
   );
 
   const variants = useMemo(
-    () => makeVariants(orientation, steps, reduceMotion),
-    [orientation, steps, reduceMotion],
+    () => makeVariants(steps, reduceMotion),
+    [steps, reduceMotion],
   );
 
   // Signal the host once the staggered exit has played out, so the drawer only
@@ -303,14 +294,10 @@ export default function StagesMenu({
     const id = requestAnimationFrame(() => {
       document
         .getElementById(`${STAGES_MENU_LIST_ID}-item-${currentId}`)
-        ?.scrollIntoView(
-          isHorizontal
-            ? { inline: 'center', block: 'nearest' }
-            : { block: 'center', inline: 'nearest' },
-        );
+        ?.scrollIntoView({ inline: 'center', block: 'nearest' });
     });
     return () => cancelAnimationFrame(id);
-  }, [open, currentId, isHorizontal]);
+  }, [open, currentId]);
 
   const handleSelectionChange = (keys: Set<Key>) => {
     const [key] = keys;
@@ -338,7 +325,7 @@ export default function StagesMenu({
       <InterfacePicture
         type={item.type}
         ratio="4:3"
-        sizes={isHorizontal ? '8rem' : '6rem'}
+        sizes="8rem"
         alt=""
         className="size-full object-cover"
       />
@@ -381,12 +368,10 @@ export default function StagesMenu({
         // run across the cards beside it.
         className={cx(
           'flex flex-col gap-1 text-sm leading-tight font-bold wrap-anywhere',
-          isHorizontal ? 'items-center text-center' : 'min-w-0 flex-1',
+          'items-center text-center',
         )}
       >
-        <span className={isHorizontal ? 'line-clamp-2' : undefined}>
-          {item.label}
-        </span>
+        <span className="line-clamp-2">{item.label}</span>
         {availabilityStatus && (
           <span className="text-text/75 flex items-center gap-1 text-xs font-medium">
             <AvailabilityIcon className="size-3.5 shrink-0" aria-hidden />
@@ -409,7 +394,7 @@ export default function StagesMenu({
           'relative block shrink-0 overflow-hidden rounded-xs ring-1 ring-white/0 transition-[filter,box-shadow] duration-200 ring-inset [&>picture]:block [&>picture]:size-full',
           'group-hover:ring-white/25 group-hover:brightness-115',
           'group-data-selected:ring-white/30 group-data-selected:brightness-110',
-          isHorizontal ? 'aspect-4/3 w-full' : 'aspect-4/3 w-24',
+          'aspect-4/3 w-full',
         )}
       >
         {picture}
@@ -424,59 +409,6 @@ export default function StagesMenu({
       </motion.span>
     );
 
-    if (isHorizontal) {
-      return (
-        <motion.button
-          {...itemProps}
-          type="button"
-          aria-current={item.isCurrent ? 'step' : undefined}
-          variants={variants.card}
-          custom={custom}
-          initial={animate}
-          animate={animate}
-          className={cx(
-            // No horizontal padding on the button itself: the timeline band is
-            // full width so adjacent cards' segments meet with no gap. The
-            // image/label get their own padding via the inner wrapper.
-            'group focusable hover:elevation-medium relative flex w-36 cursor-pointer flex-col items-center gap-3 rounded-sm py-4 text-center transition-[color,background-color,box-shadow] duration-200',
-            'data-selected:bg-primary data-selected:text-primary-contrast',
-            'hover:bg-accent data-focused:bg-accent',
-            // Edge spacing lives on the first/last card so it survives the
-            // horizontal scroll — a scroll container's own end padding is
-            // dropped from the scrollable area, flushing the last card to the
-            // edge.
-            isFirst && 'ms-6',
-            isLast && 'me-6',
-          )}
-        >
-          <span className="relative flex h-8 w-full items-center justify-center">
-            <motion.span
-              aria-hidden
-              variants={variants.line}
-              custom={custom}
-              initial={animate}
-              animate={animate}
-              className={cx(
-                'bg-neon-coral pointer-events-none absolute top-1/2 h-1 origin-left -translate-y-1/2 rtl:origin-right',
-                isOnly
-                  ? 'hidden'
-                  : isFirst
-                    ? 'inset-s-1/2 -inset-e-3'
-                    : isLast
-                      ? '-inset-s-3 inset-e-1/2'
-                      : '-inset-x-3',
-              )}
-            />
-            {node}
-          </span>
-          <span className="flex w-full flex-col items-center gap-3 px-3">
-            {image}
-            {label}
-          </span>
-        </motion.button>
-      );
-    }
-
     return (
       <motion.button
         {...itemProps}
@@ -487,31 +419,44 @@ export default function StagesMenu({
         initial={animate}
         animate={animate}
         className={cx(
-          'group focusable hover:elevation-medium relative flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-start transition-[color,background-color,box-shadow] duration-200',
+          // No horizontal padding on the button itself: the timeline band is
+          // full width so adjacent cards' segments meet with no gap. The
+          // image/label get their own padding via the inner wrapper.
+          'group focusable hover:elevation-medium relative flex w-36 cursor-pointer flex-col items-center gap-3 rounded-sm py-4 text-center transition-[color,background-color,box-shadow] duration-200',
           'data-selected:bg-primary data-selected:text-primary-contrast',
           'hover:bg-accent data-focused:bg-accent',
+          // Edge spacing lives on the first/last card so it survives the
+          // horizontal scroll — a scroll container's own end padding is
+          // dropped from the scrollable area, flushing the last card to the
+          // edge.
+          isFirst && 'ms-6',
+          isLast && 'me-6',
         )}
       >
-        <motion.span
-          aria-hidden
-          variants={variants.line}
-          custom={custom}
-          initial={animate}
-          animate={animate}
-          className={cx(
-            'bg-neon-coral pointer-events-none absolute inset-s-8 w-1 origin-top -translate-x-1/2 rtl:translate-x-1/2',
-            isOnly
-              ? 'hidden'
-              : isFirst
-                ? 'top-1/2 bottom-0'
-                : isLast
-                  ? 'top-0 bottom-1/2'
-                  : 'inset-y-0',
-          )}
-        />
-        {node}
-        {image}
-        {label}
+        <span className="relative flex h-8 w-full items-center justify-center">
+          <motion.span
+            aria-hidden
+            variants={variants.line}
+            custom={custom}
+            initial={animate}
+            animate={animate}
+            className={cx(
+              'bg-neon-coral pointer-events-none absolute top-1/2 h-1 origin-left -translate-y-1/2 rtl:origin-right',
+              isOnly
+                ? 'hidden'
+                : isFirst
+                  ? 'inset-s-1/2 -inset-e-3'
+                  : isLast
+                    ? '-inset-s-3 inset-e-1/2'
+                    : '-inset-x-3',
+            )}
+          />
+          {node}
+        </span>
+        <span className="flex w-full flex-col items-center gap-3 px-3">
+          {image}
+          {label}
+        </span>
       </motion.button>
     );
   };
@@ -527,7 +472,7 @@ export default function StagesMenu({
       // no enter/exit/reposition animation. The open/close reveal is driven
       // separately by the per-item variants above.
       animate={false}
-      orientation={orientation}
+      orientation="horizontal"
       selectionMode="single"
       defaultSelectedKeys={currentId !== undefined ? [currentId] : []}
       onSelectionChange={handleSelectionChange}
@@ -544,7 +489,7 @@ export default function StagesMenu({
       id={STAGES_MENU_LIST_ID}
       aria-label={'Interview screens'}
       className="min-h-0 flex-1"
-      viewportClassName={isHorizontal ? 'py-6' : 'py-4'}
+      viewportClassName="py-6"
       emptyState={
         <Paragraph
           intent="smallText"
@@ -556,9 +501,7 @@ export default function StagesMenu({
       }
     >
       {(CollectionElements) => (
-        <div
-          className={cx('flex flex-col', isHorizontal ? 'min-h-0' : 'h-full')}
-        >
+        <div className="flex min-h-0 flex-col">
           {CollectionElements}
           <div className="border-text/10 shrink-0 border-t p-4">
             <CollectionFilterInput

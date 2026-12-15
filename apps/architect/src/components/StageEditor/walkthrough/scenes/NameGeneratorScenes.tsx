@@ -2,7 +2,6 @@ import { backOut, segment } from '@codaco/art/illustration/motion';
 
 import {
   ADD_BUTTON,
-  AddButton,
   Chip,
   Click,
   CONTENT,
@@ -54,12 +53,15 @@ const ROW_Y = STAGE.y + 190;
  * Shows a name generator where the participant adds alters one at a time with
  * the add button, and each one appears on screen as a node.
  */
-export const NameGeneratorIntroScene = defineScene(3.6, ({ t, id }) => {
+export const NameGeneratorIntroScene = defineScene(3.6, ({ t }) => {
   const names = ['Sam', 'Ana', 'Jo'];
   const xs = row(3);
   const clicks = [1, 1.7, 2.4];
   return {
-    rail: { progress: 0.3 },
+    rail: {
+      progress: 0.3,
+      add: { k: backOut(segment(t, 0.3, 0.4)), press: pressAt(t, clicks) },
+    },
     body: (
       <>
         <Prompt text={TEXT.important} opacity={segment(t, 0.4, 0.4)} />
@@ -72,18 +74,13 @@ export const NameGeneratorIntroScene = defineScene(3.6, ({ t, id }) => {
             k={backOut(segment(t, (clicks[i] ?? 0) + 0.15, 0.45))}
           />
         ))}
-        <AddButton
-          id={id}
-          k={backOut(segment(t, 0.3, 0.4))}
-          press={pressAt(t, clicks)}
-        />
       </>
     ),
     overlay: (
       <>
         <Chip
           x={STAGE_CENTER_X}
-          y={ROW_Y + 92}
+          y={ROW_Y + 68}
           text={TEXT.named}
           outlined
           k={backOut(segment(t, 3.0, 0.5))}
@@ -106,12 +103,12 @@ const CHIP_Y = FORM_CARD.y + 195;
  * Shows a name generator where the participant clicks the add button, fills in
  * a form about the new alter, and saves it to create the node.
  */
-export const NameGeneratorFormScene = defineScene(4.4, ({ t, id }) => {
+export const NameGeneratorFormScene = defineScene(4.4, ({ t }) => {
   const nodeAt: Point = [STAGE_CENTER_X + 90, ROW_Y + 30];
   const chosen: Point = [chipX(1), CHIP_Y];
   const name = typed(t, NAMES.alex, 1.75, 0.15);
   return {
-    rail: { progress: 0.3 },
+    rail: { progress: 0.3, add: { press: pressAt(t, [0.9]) } },
     body: (
       <>
         <Prompt text={TEXT.important} />
@@ -127,7 +124,6 @@ export const NameGeneratorFormScene = defineScene(4.4, ({ t, id }) => {
           label={NAMES.alex}
           k={backOut(segment(t, 3.45, 0.45))}
         />
-        <AddButton id={id} press={pressAt(t, [0.9])} />
       </>
     ),
     modal: (
@@ -175,7 +171,7 @@ export const NameGeneratorFormScene = defineScene(4.4, ({ t, id }) => {
 });
 
 /** Several prompts on one stage, each collecting its own nodes. */
-export const NameGeneratorPromptsScene = defineScene(4.4, ({ t, id }) => {
+export const NameGeneratorPromptsScene = defineScene(4.4, ({ t }) => {
   const swap = smooth(segment(t, 1.9, 0.5));
   const span = 420;
   const xs = row(2, 160);
@@ -192,7 +188,11 @@ export const NameGeneratorPromptsScene = defineScene(4.4, ({ t, id }) => {
     },
   ];
   return {
-    rail: { progress: lerp(0.3, 0.36, swap), press: pressAt(t, [1.8]) },
+    rail: {
+      progress: lerp(0.3, 0.36, swap),
+      press: pressAt(t, [1.8]),
+      add: {},
+    },
     body: (
       <>
         <PromptPips count={2} current={swap < 0.5 ? 0 : 1} />
@@ -213,7 +213,6 @@ export const NameGeneratorPromptsScene = defineScene(4.4, ({ t, id }) => {
             />
           )),
         )}
-        <AddButton id={id} />
       </>
     ),
     overlay: <Click t={t} stops={[{ to: NEXT_BUTTON, at: 1.8 }]} leave={2.1} />,
@@ -225,7 +224,7 @@ export const NameGeneratorPromptsScene = defineScene(4.4, ({ t, id }) => {
  * number of alters brings up a notice, and naming the maximum turns off the add
  * button and tells the participant to continue.
  */
-export const NameGeneratorLimitsScene = defineScene(6.2, ({ t, id }) => {
+export const NameGeneratorLimitsScene = defineScene(6.2, ({ t }) => {
   const adds = [0.6, 3.2, 3.9];
   const xs = row(3);
   const names = ['Sam', 'Ana', 'Jo'];
@@ -238,6 +237,7 @@ export const NameGeneratorLimitsScene = defineScene(6.2, ({ t, id }) => {
       pulse: t >= minMet,
       pulseFrom: minMet,
       press: pressAt(t, [1.6]),
+      add: { disabled: full, press: pressAt(t, adds) },
     },
     body: (
       <>
@@ -251,7 +251,6 @@ export const NameGeneratorLimitsScene = defineScene(6.2, ({ t, id }) => {
             k={backOut(segment(t, (adds[i] ?? 0) + 0.15, 0.45))}
           />
         ))}
-        <AddButton id={id} disabled={full} press={pressAt(t, adds)} />
         <Toast
           lines={TEXT.minimum}
           variant="destructive"

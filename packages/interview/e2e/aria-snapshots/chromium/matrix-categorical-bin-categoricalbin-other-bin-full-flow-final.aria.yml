@@ -9,12 +9,16 @@
   - button "Category Other, 1 item":
     - heading "Other" [level=4]
     - paragraph: Alice
-  - button "1 unplaced Collapse drawer" [expanded]
-  - button "Bob"
-  - navigation:
-    - button "Text size"
-    - progressbar "Progress indicator": x
-    - button "Previous Step" [disabled]
-    - button "Next Step"
+  - text: 1 unplaced
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - button "Bob"
+    - button "1 unplaced Collapse drawer" [expanded]
+    - text: Collapse drawer
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"

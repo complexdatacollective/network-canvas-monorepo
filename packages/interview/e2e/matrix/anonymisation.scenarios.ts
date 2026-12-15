@@ -485,8 +485,16 @@ export const anonymisationScenarios: InterfaceScenarios = {
 
         // encryptedVariable.missingPassphrase.prompter
         await expect.poll(() => stage.quickAdd.isDisabled()).toBe(true);
-        await expect(anon.prompterButton()).toBeVisible();
-        await expect(anon.prompterButton()).toContainText('🔑');
+        await expect(
+          anon.prompterBanner().locator('svg.lucide-key-round'),
+        ).toBeVisible();
+
+        // Dismissing the banner leaves the key button, which still opens it.
+        await anon.dismissPrompterBanner();
+        await expect(anon.prompterBanner()).toHaveCount(0);
+        await expect(
+          anon.prompterKeyButton().locator('svg.lucide-key-round'),
+        ).toBeVisible();
 
         // A passphrase was chosen in this interview, so the prompter asks for
         // it rather than for a new one: one field, no confirmation.
@@ -521,14 +529,14 @@ export const anonymisationScenarios: InterfaceScenarios = {
         await anon.submitPrompterPassphrase('first-phrase');
         await expect(anon.prompterDialog()).toHaveCount(0);
         await expect(page.getByRole('option', { name: 'Alice' })).toBeVisible();
-        await expect(anon.prompterButton()).toHaveCount(0);
+        await expect(anon.prompter()).toHaveCount(0);
         await expect.poll(() => stage.quickAdd.isDisabled()).toBe(false);
       },
     },
 
     {
       id: 'resume-in-portrait-unlocks-through-prompter',
-      covers: ['encryptedVariable.missingPassphrase.horizontalPrompter'],
+      covers: ['encryptedVariable.missingPassphrase.portraitPrompter'],
       slow: true,
       build: () => {
         const synth = new SyntheticInterview();
@@ -567,48 +575,18 @@ export const anonymisationScenarios: InterfaceScenarios = {
         await expect(page.getByRole('option', { name: 'Alice' })).toBeVisible();
 
         // The participant resumes on a phone held upright, where the
-        // navigation is a bar along the bottom of the screen rather than a
-        // rail down its side. The key is gone from memory.
+        // navigation toolbar has the least room. The key is gone from memory.
         const portrait = { width: 390, height: 844 };
         await page.setViewportSize(portrait);
         await interview.resume();
         await expect(page.getByRole('option', { name: '🔒' })).toBeVisible();
         await expect.poll(() => stage.quickAdd.isDisabled()).toBe(true);
 
-        const navigation = page.getByRole('navigation');
-        await expect
-          .poll(async () => {
-            const bar = await navigation.boundingBox();
-            return (
-              bar !== null &&
-              bar.width > bar.height &&
-              Math.round(bar.y + bar.height) === portrait.height
-            );
-          })
-          .toBe(true);
-
-        // encryptedVariable.missingPassphrase.horizontalPrompter: the prompter
-        // is in the bottom bar, wholly on screen and inside it.
-        const prompter = navigation.getByRole('button', {
-          name: 'Passphrase',
-          exact: true,
-        });
-        await expect(prompter).toContainText('🔑');
-        await expect(prompter).toBeInViewport({ ratio: 1 });
-        await expect
-          .poll(async () => {
-            const bar = await navigation.boundingBox();
-            const button = await prompter.boundingBox();
-            return (
-              bar !== null &&
-              button !== null &&
-              button.x >= bar.x &&
-              button.y >= bar.y &&
-              button.x + button.width <= bar.x + bar.width &&
-              button.y + button.height <= bar.y + bar.height
-            );
-          })
-          .toBe(true);
+        // encryptedVariable.missingPassphrase.portraitPrompter: the banner
+        // that asks for the passphrase is wholly on screen.
+        const banner = anon.prompterBanner();
+        await expect(banner.locator('svg.lucide-key-round')).toBeVisible();
+        await expect(banner).toBeInViewport({ ratio: 1 });
 
         // A passphrase was chosen in this interview, so the prompter asks for
         // it once, and entering it unlocks the answer.
@@ -618,7 +596,7 @@ export const anonymisationScenarios: InterfaceScenarios = {
         await anon.submitPrompterPassphrase('first-phrase');
         await expect(anon.prompterDialog()).toHaveCount(0);
         await expect(page.getByRole('option', { name: 'Alice' })).toBeVisible();
-        await expect(anon.prompterButton()).toHaveCount(0);
+        await expect(anon.prompter()).toHaveCount(0);
         await expect.poll(() => stage.quickAdd.isDisabled()).toBe(false);
       },
     },
@@ -820,7 +798,7 @@ export const anonymisationScenarios: InterfaceScenarios = {
         await expect(
           page.getByRole('option', { name: 'Answer unavailable' }),
         ).toBeVisible();
-        await expect(anon.prompterButton()).toHaveCount(0);
+        await expect(anon.prompter()).toHaveCount(0);
         await expect(page.getByText('Alice')).toHaveCount(0);
         const before = await protocol.getNetworkState(interview.interviewId);
         expect(before).not.toHaveProperty('encryption');
@@ -845,7 +823,7 @@ export const anonymisationScenarios: InterfaceScenarios = {
         // stored under the key of the new passphrase, with only its IV beside
         // it.
         await interview.next(); // -> NameGeneratorQuickAdd (step 2)
-        await expect(anon.prompterButton()).toHaveCount(0);
+        await expect(anon.prompter()).toHaveCount(0);
         await stage.quickAdd.addNode('Bob');
         await expect(page.getByRole('option', { name: 'Bob' })).toBeVisible();
         await expect(page.getByTestId('quick-add-input')).toHaveValue('');
@@ -865,7 +843,7 @@ export const anonymisationScenarios: InterfaceScenarios = {
           page.getByRole('option', { name: 'Answer unavailable' }),
         ).toBeVisible();
         await expect(page.getByText('Alice')).toHaveCount(0);
-        await expect(anon.prompterButton()).toHaveCount(0);
+        await expect(anon.prompter()).toHaveCount(0);
       },
     },
   ],

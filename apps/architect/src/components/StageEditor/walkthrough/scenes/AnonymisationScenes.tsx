@@ -168,18 +168,18 @@ function ContinueButton({
 }
 
 const SCREEN = {
-  x: STAGE_CENTER_X - 210,
-  width: 420,
-  y: STAGE.y + 14,
-  height: 318,
+  x: STAGE_CENTER_X - 200,
+  width: 380,
+  y: STAGE.y + 8,
+  height: 260,
 } as const;
 const FIELD_X = SCREEN.x + 30;
 const FIELD_WIDTH = SCREEN.width - 60;
-const FIRST_FIELD_Y = SCREEN.y + 103;
-const SECOND_FIELD_Y = SCREEN.y + 195;
+const FIRST_FIELD_Y = SCREEN.y + 84;
+const SECOND_FIELD_Y = SCREEN.y + 168;
 const FIRST_FIELD: Point = [FIELD_X + 80, FIRST_FIELD_Y + 21];
 const SECOND_FIELD: Point = [FIELD_X + 80, SECOND_FIELD_Y + 21];
-const CONTINUE: Point = [SCREEN.x + SCREEN.width - 100, SCREEN.y + 285];
+const CONTINUE: Point = [SCREEN.x + SCREEN.width - 90, SCREEN.y + 236];
 
 /** The stage's screen: the explanation, then the form or, once accepted, the success message. */
 function PassphraseScreen({
@@ -199,21 +199,21 @@ function PassphraseScreen({
   accepted?: number;
 }) {
   const form = 1 - smooth(accepted);
-  const height = lerp(SCREEN.height, 190, smooth(accepted));
+  const height = lerp(SCREEN.height, 184, smooth(accepted));
   const success = backOut(segment(accepted, 0.4, 0.6));
   return (
     <>
       <Card x={SCREEN.x} y={SCREEN.y} width={SCREEN.width} height={height} />
       <text
         x={SCREEN.x + 30}
-        y={SCREEN.y + 42}
+        y={SCREEN.y + 38}
         fontSize={24}
         fontWeight={900}
         className="fill-white"
       >
         {TEXT.heading}
       </text>
-      <TextBar x={SCREEN.x + 30} y={SCREEN.y + 66} width={330} />
+      <TextBar x={SCREEN.x + 30} y={SCREEN.y + 60} width={300} />
       {form > 0 ? (
         <g opacity={form}>
           <PassphraseField

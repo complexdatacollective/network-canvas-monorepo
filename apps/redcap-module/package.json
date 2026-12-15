@@ -1,0 +1,47 @@
+{
+  "name": "@codaco/redcap-module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prototype REDCap External Module that runs the Network Canvas interview and Architect inside REDCap.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "deploy:local": "node scripts/deploy-local.mjs",
+    "dev": "vite --config host/vite.config.ts",
+    "test:unit": "node --test host/scripts/*.test.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p architect/tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@codaco/app-i18n": "workspace:^",
+    "@codaco/architect": "workspace:^",
+    "@codaco/fresco-ui": "workspace:^",
+    "@codaco/interview": "workspace:^",
+    "@codaco/interviewer": "workspace:^",
+    "@codaco/network-exporters": "workspace:^",
+    "@codaco/protocol-builder-core": "workspace:^",
+    "@codaco/protocol-utilities": "workspace:^",
+    "@codaco/protocol-validation": "workspace:^",
+    "@codaco/tailwind-config": "workspace:^",
+    "fflate": "^0.8.3",
+    "lucide-react": "catalog:",
+    "motion": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-redux": "catalog:",
+    "wouter": "^3.13.0"
+  },
+  "devDependencies": {
+    "@codaco/tsconfig": "workspace:^",
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "oxc-transform-react": "catalog:",
+    "playwright": "catalog:",
+    "tailwindcss": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}

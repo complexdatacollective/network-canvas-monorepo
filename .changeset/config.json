@@ -34,7 +34,8 @@
     "@codaco/sketch",
     "@codaco/storybook-config",
     "@codaco/tsconfig",
-    "@codaco/vitest-config"
+    "@codaco/vitest-config",
+    "@codaco/redcap-module"
   ],
   "___experimentalUnsafeOptions_WILL_CHANGE_IN_PATCH": {
     "onlyUpdatePeerDependentsWhenOutOfRange": true

@@ -8,6 +8,7 @@ import {
 import { Provider } from 'react-redux';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 import {
   asEntityAttributeReference,
   dynamicValueNameFor,
@@ -159,13 +160,15 @@ async function renderGeospatial({
               <InterviewI18nProvider>
                 <CurrentStepProvider currentStep={0} onStepChange={vi.fn()}>
                   <StageDynamicValues stage={stageUnderTest}>
-                    <GeospatialInterface
-                      stage={stageUnderTest}
-                      getNavigationHelpers={() => ({
-                        moveForward: vi.fn(),
-                        moveBackward: vi.fn(),
-                      })}
-                    />
+                    <DndStoreProvider>
+                      <GeospatialInterface
+                        stage={stageUnderTest}
+                        getNavigationHelpers={() => ({
+                          moveForward: vi.fn(),
+                          moveBackward: vi.fn(),
+                        })}
+                      />
+                    </DndStoreProvider>
                   </StageDynamicValues>
                 </CurrentStepProvider>
               </InterviewI18nProvider>

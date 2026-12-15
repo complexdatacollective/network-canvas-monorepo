@@ -95,7 +95,7 @@ describe('provider', () => {
     expect(readStoredProvider()).toBe('anthropic');
   });
 
-  it('still answers when localStorage refuses', () => {
+  it('keeps the choice for this session when localStorage refuses', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new DOMException('denied', 'SecurityError');
     });
@@ -103,6 +103,10 @@ describe('provider', () => {
       throw new DOMException('denied', 'SecurityError');
     });
     expect(() => writeStoredProvider('openai')).not.toThrow();
+    expect(readStoredProvider()).toBe('openai');
+
+    vi.restoreAllMocks();
+    writeStoredProvider('anthropic');
     expect(readStoredProvider()).toBe('anthropic');
   });
 });

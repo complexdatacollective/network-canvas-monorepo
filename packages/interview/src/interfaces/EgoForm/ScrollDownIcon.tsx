@@ -2,7 +2,7 @@
 
 import { motion, type Transition } from 'motion/react';
 
-import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
+import { useShouldSkipAnimations } from '@codaco/fresco-ui/hooks/useSafeAnimate';
 
 type ScrollDownIconProps = {
   size?: number;
@@ -32,14 +32,14 @@ const flowTransition = {
 
 /**
  * A lucide-style "scroll down to see more" icon: chevrons drifting
- * continuously downwards. Under reduced motion it is drawn still, as lucide's
- * `chevrons-down`.
+ * continuously downwards. Under reduced motion, or with animations switched
+ * off, it is drawn still, as lucide's `chevrons-down`.
  */
 export default function ScrollDownIcon({
   size = 24,
   className,
 }: ScrollDownIconProps) {
-  const animate = !usePrefersReducedMotion();
+  const animate = !useShouldSkipAnimations();
 
   return (
     <svg

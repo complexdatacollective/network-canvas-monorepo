@@ -58,6 +58,11 @@ const Prompts = ({
 
   const promptsClasses = cx(
     'text-surface-contrast flex w-full flex-col items-center leading-tight font-normal text-balance',
+    // In landscape, a heading at the top of the screen clears the session
+    // controls at the top start on both sides, so it stays centred. In
+    // portrait there is too little room beside them, so the stage places the
+    // heading below them instead.
+    !small && 'landscape:px-(--interview-top-start,0px)',
     className,
   );
 

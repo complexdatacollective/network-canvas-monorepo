@@ -35,7 +35,9 @@ const meta: Meta = {
 export default meta;
 
 export const Capture: StoryObj = {
-  render: () => <CaptureStory build={build} currentStep={1} />,
+  // The condition picker is a segment of the navigation, so the navigation
+  // stays mounted for the play function to choose a condition with it.
+  render: () => <CaptureStory build={build} currentStep={1} showNavigation />,
   // Haemophilia A is selected so the pictured pedigree carries the notation:
   // affected uncles, a grandmother who carries it, and the possible carriers
   // and possibly affected relatives down to the participant's children.
@@ -54,7 +56,7 @@ export const Capture: StoryObj = {
     );
     await expect(
       canvas.getByTestId('narrative-pedigree-condition'),
-    ).toHaveTextContent('Haemophilia A');
+    ).toHaveAccessibleName('Haemophilia A');
     // The picker's button takes focus back once a choice is made; the
     // picture shouldn't carry its focus ring.
     canvas.getByTestId('narrative-pedigree-condition').blur();

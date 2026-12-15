@@ -26,9 +26,12 @@ const LanguageChooser = ({ stage }: LanguageChooserProps) => {
   const { locale, options, setLocale } = useProtocolLocale();
 
   return (
-    <ScrollArea className="m-0 size-full">
+    <ScrollArea
+      className="m-0 size-full"
+      viewportClassName="scroll-py-(--interview-bottom-row)"
+    >
       {/* oxlint-disable-next-line tailwindcss/no-conflicting-classes -- min-h-full deliberately overrides the interface utility's min-h-0, so the stage fills the scroll area */}
-      <div className="interface mx-auto min-h-full max-w-[80ch]">
+      <div className="interface mx-auto min-h-full max-w-[80ch] py-(--interview-bottom-row)">
         <Surface className="grow-0" noContainer spacing="lg" shadow="lg">
           <LocalizedText
             value={title}

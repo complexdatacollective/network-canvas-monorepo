@@ -72,9 +72,7 @@ async function encryptedRawPayload(
  * An interview whose answers were protected with `passphrase` and which has
  * since been left and resumed, so its key is not in memory.
  *
- * Encrypting takes a moment, so nothing renders until it is done. The
- * navigation is vertical, the orientation in which the passphrase prompter
- * is shown.
+ * Encrypting takes a moment, so nothing renders until it is done.
  */
 export default function EncryptedStoryInterviewShell({
   build,
@@ -104,10 +102,7 @@ export default function EncryptedStoryInterviewShell({
 
   return (
     <div className="flex h-dvh w-full">
-      <StoryInterviewShell
-        rawPayload={rawPayload}
-        navigationOrientation="vertical"
-      />
+      <StoryInterviewShell rawPayload={rawPayload} />
     </div>
   );
 }

@@ -37,7 +37,7 @@ export type CaptureParameters = {
 
 /**
  * Render wrapper for screenshot capture stories: a full-viewport Shell with
- * the navigation rail hidden, landed directly on `currentStep`.
+ * the navigation hidden, landed directly on `currentStep`.
  *
  * `showNavigation` keeps the navigation mounted for stories whose capture
  * parameters use `advance` — the runner needs the Next button, and removes
