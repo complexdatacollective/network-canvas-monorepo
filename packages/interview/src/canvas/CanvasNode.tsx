@@ -2,7 +2,10 @@
 
 import { type RefObject, useCallback } from 'react';
 
-import type { ActivationSource } from '@codaco/fresco-ui/Node';
+import {
+  type ActivationSource,
+  NODE_UNAVAILABLE_CLASS,
+} from '@codaco/fresco-ui/Node';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { entityPrimaryKeyProperty, type NcNode } from '@codaco/shared-consts';
 
@@ -157,13 +160,16 @@ export default function CanvasNode({
       // (z-40), so it stays visible when carried onto the drawer's segment.
       className={cx(
         'absolute outline-offset-8!',
-        dimmed && 'saturate-50',
+        dimmed && NODE_UNAVAILABLE_CLASS,
         isDragging && 'z-50',
       )}
       data-node-dimmed={dimmed || undefined}
       aria-describedby={dimmed ? dimmedDescriptionId : undefined}
       style={{
         ...(canReposition ? dragStyle : null),
+        // A dimmed node that can be neither tapped nor moved says so; one that
+        // can still be moved keeps the drag cursor.
+        ...(dimmed && !canReposition ? { cursor: 'not-allowed' } : null),
         left: `${position.x * 100}%`,
         top: `${position.y * 100}%`,
         // The independent `translate` property, not `transform`: the press

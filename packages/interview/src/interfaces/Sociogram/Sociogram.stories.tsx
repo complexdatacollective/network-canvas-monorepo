@@ -1133,3 +1133,95 @@ export const ReciprocalEdges: Story = {
     }
   },
 };
+
+// A shape drawn in greys, which has no colour for a desaturating filter to
+// take away.
+const GREY_HOUSE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 4 L96 42 L96 90 Q96 96 90 96 L10 96 Q4 96 4 90 L4 42 Z" fill="#444444" stroke="#111111" stroke-width="4"/><rect id="label-area" x="14" y="44" width="72" height="44" fill="#ffffff"/></svg>`;
+
+const buildDimmedShapes = (allowPositioning: boolean) => () => {
+  const si = new SyntheticInterview(21);
+  const person = si.addNodeType({ name: 'Person' });
+  const place = si.addNodeType({ name: 'Place', shape: { default: 'square' } });
+  const home = si.addNodeType({
+    name: 'Home',
+    shape: { default: 'custom:house' },
+  });
+  si.addAsset({
+    key: 'house-shape',
+    assetId: 'house-shape',
+    name: 'house.svg',
+    type: 'image',
+    url: `data:image/svg+xml,${encodeURIComponent(GREY_HOUSE_SVG)}`,
+    size: 0,
+  });
+  home.setCustomShapes({ house: { name: 'House', asset: 'house-shape' } });
+  const layoutVar = si.addLayout({ name: 'Sociogram_Layout' });
+  const closeVar = person.addVariable({ type: 'boolean', name: 'Close' });
+  si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
+  const stage = si.addStage('Sociogram', {
+    subject: { entity: 'node', types: [person.id, place.id, home.id] },
+    layout: layoutVar.id,
+    initialNodes: { count: { [person.id]: 1, [place.id]: 1, [home.id]: 1 } },
+  });
+  stage.addPrompt({
+    text: 'Tap the people you are close to.',
+    highlight: [{ type: person.id, variable: closeVar.id }],
+    allowPositioning,
+  });
+  nameNodes(si, [
+    { typeId: person.id, name: 'Alex' },
+    { typeId: place.id, name: 'Park' },
+    { typeId: home.id, name: 'Cottage' },
+  ]);
+  [0.2, 0.5, 0.8].forEach((x, index) => {
+    si.setNodeAttribute(index, layoutVar.id, { x, y: 0.5 });
+  });
+  si.addInformationStage({
+    title: 'Complete',
+    text: 'After the main stage.',
+  });
+  return si;
+};
+
+const buildDimmedShapesPositionable = buildDimmedShapes(true);
+const buildDimmedShapesFixed = buildDimmedShapes(false);
+
+const expectDimmedNodes = async (
+  canvasElement: HTMLElement,
+  dimmedCursor: string,
+) => {
+  const alex = await canvasButton(canvasElement, 'Alex');
+  const park = await canvasButton(canvasElement, 'Park');
+  const cottage = await canvasButton(canvasElement, 'Cottage');
+  await waitFor(() =>
+    expect(
+      cottage.querySelector('svg[data-node-shape-artwork]'),
+    ).not.toBeNull(),
+  );
+  await expect(alex).not.toHaveAttribute('data-node-dimmed');
+  await expect(getComputedStyle(alex).filter).toBe('none');
+  for (const dimmed of [park, cottage]) {
+    await expect(dimmed).toHaveAttribute('data-node-dimmed', 'true');
+    await expect(getComputedStyle(dimmed).filter).toBe('saturate(0.5)');
+    await expect(getComputedStyle(dimmed).opacity).toBe('1');
+    await expect(getComputedStyle(dimmed).cursor).toBe(dimmedCursor);
+  }
+};
+
+// A highlight task for people only, on a Sociogram that also shows places
+// (a built-in square) and homes (custom artwork with no colour). The places
+// and homes cannot be highlighted, so both are dimmed in the same way. People
+// can be positioned, so the dimmed nodes keep the drag cursor.
+export const DimmedNodesOfEveryShape: Story = {
+  render: () => (
+    <SociogramStoryWrapper buildFn={buildDimmedShapesPositionable} />
+  ),
+  play: ({ canvasElement }) => expectDimmedNodes(canvasElement, 'grab'),
+};
+
+// The same task with positioning off: a dimmed node can be neither tapped
+// nor moved, and its cursor says so.
+export const DimmedNodesThatCannotMove: Story = {
+  render: () => <SociogramStoryWrapper buildFn={buildDimmedShapesFixed} />,
+  play: ({ canvasElement }) => expectDimmedNodes(canvasElement, 'not-allowed'),
+};
