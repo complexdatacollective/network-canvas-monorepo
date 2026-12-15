@@ -139,7 +139,7 @@ const builtInWordingIssues = (
     : findBuiltInWordingProblems(protocol).map((problem) => ({
         code: BUILT_IN_WORDING_MISSING,
         path: [...problem.path, problem.locale],
-        message: `Network Canvas has no built-in wording in the protocol's default language (${problem.locale}), so this text must be written in it, or a language Network Canvas has wording in made the default.`,
+        message: `Network Canvas has no built-in wording in the protocol's default language (${problem.locale}), so this string must be written in that language, or a language that has built-in wording must be made the default.`,
       }));
 
 /**

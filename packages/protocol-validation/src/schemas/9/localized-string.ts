@@ -197,7 +197,7 @@ export const nonBlankText = () =>
     .string()
     .min(1)
     .refine((message) => message === '' || !isBlankMessage(message), {
-      message: 'Text cannot be blank.',
+      message: 'This string cannot be blank.',
     });
 
 /**
@@ -226,7 +226,7 @@ const localizedTranslations = (
         if (lines === 'single' && holdsLineBreak(message)) {
           ctx.addIssue({
             code: 'custom',
-            message: 'Text cannot contain a line break.',
+            message: 'This string cannot contain a line break.',
           });
         }
         const problem = findProblem(message);
@@ -322,8 +322,8 @@ const describeMissingPlacement = (
     .map(([name, key]) => `${name}: ${key}`)
     .join(', ');
   return scenario === ''
-    ? `This text must include ${shown}.`
-    : `This text must include ${shown} in the "${scenario}" scenario.`;
+    ? `This string must include ${shown}.`
+    : `This string must include ${shown} in the "${scenario}" scenario.`;
 };
 
 /**
