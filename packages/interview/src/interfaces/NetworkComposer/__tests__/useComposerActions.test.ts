@@ -936,6 +936,143 @@ describe('useComposerActions reversing a directed edge', () => {
     expect(undoStore.getState().past).toHaveLength(1);
   });
 
+  it('undoing two reversals leaves the original edge under its own id', async () => {
+    const store = makeStore(people(), [edgeFromAToB()], directedCodebook);
+    const undoStore = createUndoStore();
+    const { result } = renderHook(
+      () =>
+        useComposerActions({
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
+          automaticLayoutDefault: false,
+          currentStep: 0,
+          undoStore,
+          dispatch: store.dispatch,
+        }),
+      { wrapper: makeWrapper(store) },
+    );
+
+    let firstReversedId: string | undefined;
+    await act(async () => {
+      firstReversedId = await result.current.reverseEdge('e1');
+    });
+    await act(async () => {
+      await result.current.reverseEdge(firstReversedId ?? '');
+    });
+    expect(ends(store)).toEqual([
+      { from: 'a', to: 'b', attributes: { [STRENGTH_VAR]: 3 } },
+    ]);
+
+    await act(async () => {
+      await undoStore.getState().undo();
+    });
+    expect(
+      store
+        .getState()
+        .session.network.edges.map((edge) => edge[entityPrimaryKeyProperty]),
+    ).toEqual([firstReversedId]);
+
+    await act(async () => {
+      await undoStore.getState().undo();
+    });
+    expect(store.getState().session.network.edges).toEqual([edgeFromAToB()]);
+
+    await act(async () => {
+      await undoStore.getState().redo();
+      await undoStore.getState().redo();
+    });
+    expect(ends(store)).toEqual([
+      { from: 'a', to: 'b', attributes: { [STRENGTH_VAR]: 3 } },
+    ]);
+  });
+
+  it('an attribute edit made before a reversal is undone and redone on the same edge', async () => {
+    const store = makeStore(people(), [edgeFromAToB()], directedCodebook);
+    const undoStore = createUndoStore();
+    const { result } = renderHook(
+      () =>
+        useComposerActions({
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
+          automaticLayoutDefault: false,
+          currentStep: 0,
+          undoStore,
+          dispatch: store.dispatch,
+        }),
+      { wrapper: makeWrapper(store) },
+    );
+
+    await act(async () => {
+      await result.current.updateEdgeAttributes('e1', {
+        set: { [STRENGTH_VAR]: 5 },
+        unset: [],
+      });
+    });
+    let reversedId: string | undefined;
+    await act(async () => {
+      reversedId = await result.current.reverseEdge('e1');
+    });
+
+    await act(async () => {
+      await undoStore.getState().undo();
+      await undoStore.getState().undo();
+    });
+    expect(store.getState().session.network.edges).toEqual([edgeFromAToB()]);
+
+    await act(async () => {
+      await undoStore.getState().redo();
+    });
+    expect(store.getState().session.network.edges).toEqual([
+      { ...edgeFromAToB(), [entityAttributesProperty]: { [STRENGTH_VAR]: 5 } },
+    ]);
+
+    await act(async () => {
+      await undoStore.getState().redo();
+    });
+    expect(store.getState().session.network.edges).toEqual([
+      {
+        [entityPrimaryKeyProperty]: reversedId,
+        type: EDGE_TYPE,
+        from: 'b',
+        to: 'a',
+        [entityAttributesProperty]: { [STRENGTH_VAR]: 5 },
+      },
+    ]);
+  });
+
+  it('an attribute edit made before an edge was deleted is undone on the edge put back', async () => {
+    const store = makeStore(people(), [edgeFromAToB()], directedCodebook);
+    const undoStore = createUndoStore();
+    const { result } = renderHook(
+      () =>
+        useComposerActions({
+          nodeTypes: [NODE_TYPE],
+          layoutId: LAYOUT_VAR,
+          automaticLayoutDefault: false,
+          currentStep: 0,
+          undoStore,
+          dispatch: store.dispatch,
+        }),
+      { wrapper: makeWrapper(store) },
+    );
+
+    await act(async () => {
+      await result.current.updateEdgeAttributes('e1', {
+        set: { [STRENGTH_VAR]: 5 },
+        unset: [],
+      });
+    });
+    await act(async () => {
+      await result.current.deleteEdgeById('e1');
+    });
+
+    await act(async () => {
+      await undoStore.getState().undo();
+      await undoStore.getState().undo();
+    });
+    expect(store.getState().session.network.edges).toEqual([edgeFromAToB()]);
+  });
+
   it('reverseEdge changes nothing when the opposite edge exists', async () => {
     const opposite: NcEdge = {
       [entityPrimaryKeyProperty]: 'e2',

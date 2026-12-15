@@ -24,6 +24,7 @@ import {
   deleteEdge,
   deleteNode,
   type NodeAttributeSnapshot,
+  restoreNetwork,
   restoreNode,
   restoreNodeAttributes,
   updateEdge,
@@ -243,18 +244,36 @@ export function useComposerActions({
     );
   }
 
-  async function restoreEdges(edges: NcEdge[]): Promise<void> {
-    for (const edge of edges) {
-      await dispatch(
-        addEdge({
-          from: edge.from,
-          to: edge.to,
-          type: edge.type,
-          attributeData: edge[entityAttributesProperty],
-          currentStep,
+  function readEdge(id: string): NcEdge | undefined {
+    return readEdges().find((e) => e[entityPrimaryKeyProperty] === id);
+  }
+
+  // Edge undo and redo put captured edges back under their own ids, so the
+  // other steps of the history that name an edge still find it. `replacing`
+  // edges go in the same change, so there is never a moment with neither.
+  function restoreEdges(
+    edges: readonly NcEdge[],
+    replacing: readonly string[] = [],
+  ) {
+    dispatch((_, getState) => {
+      const { network, stageMetadata } = getState().session;
+      const removed = new Set([
+        ...replacing,
+        ...edges.map((edge) => edge[entityPrimaryKeyProperty]),
+      ]);
+      dispatch(
+        restoreNetwork({
+          nodes: network.nodes,
+          edges: [
+            ...network.edges.filter(
+              (edge) => !removed.has(edge[entityPrimaryKeyProperty]),
+            ),
+            ...edges,
+          ],
+          stageMetadata,
         }),
-      ).unwrap();
-    }
+      );
+    });
   }
 
   async function createNodeAt(
@@ -308,42 +327,31 @@ export function useComposerActions({
       addEdge({ from, to, type: edgeType, currentStep }),
     ).unwrap();
 
-    let liveEdgeId = edgeId;
+    const created = readEdge(edgeId);
+    invariant(created, 'The created edge is missing from the network');
 
     return {
       label: `Connect nodes`,
       undo: () => {
-        dispatch(deleteEdge(liveEdgeId));
+        dispatch(deleteEdge(edgeId));
       },
-      redo: async () => {
-        const { edgeId: newId } = await dispatch(
-          addEdge({ from, to, type: edgeType, currentStep }),
-        ).unwrap();
-        liveEdgeId = newId;
+      redo: () => {
+        restoreEdges([created]);
       },
     };
   }
 
   function removeEdge(edgeSnapshot: NcEdge): UndoCommand {
-    let liveEdgeId = edgeSnapshot[entityPrimaryKeyProperty];
-    dispatch(deleteEdge(liveEdgeId));
+    const edgeId = edgeSnapshot[entityPrimaryKeyProperty];
+    dispatch(deleteEdge(edgeId));
 
     return {
       label: `Delete edge`,
-      undo: async () => {
-        const { edgeId: newId } = await dispatch(
-          addEdge({
-            from: edgeSnapshot.from,
-            to: edgeSnapshot.to,
-            type: edgeSnapshot.type,
-            attributeData: edgeSnapshot[entityAttributesProperty],
-            currentStep,
-          }),
-        ).unwrap();
-        liveEdgeId = newId;
+      undo: () => {
+        restoreEdges([edgeSnapshot]);
       },
       redo: () => {
-        dispatch(deleteEdge(liveEdgeId));
+        dispatch(deleteEdge(edgeId));
       },
     };
   }
@@ -379,9 +387,9 @@ export function useComposerActions({
 
       return {
         label: `Delete node`,
-        undo: async () => {
+        undo: () => {
           dispatch(restoreNode(nodeSnapshot));
-          await restoreEdges(edgeSnapshots);
+          restoreEdges(edgeSnapshots);
         },
         redo: () => {
           dispatch(deleteNode(id));
@@ -406,11 +414,11 @@ export function useComposerActions({
 
       return {
         label: `Delete ${ids.length} nodes`,
-        undo: async () => {
+        undo: () => {
           for (const node of capturedNodes) {
             dispatch(restoreNode(node));
           }
-          await restoreEdges(capturedEdges);
+          restoreEdges(capturedEdges);
         },
         redo: () => {
           for (const node of capturedNodes) {
@@ -423,7 +431,7 @@ export function useComposerActions({
 
   async function deleteEdgeById(id: string): Promise<void> {
     await undoStore.getState().record(async () => {
-      const edge = readEdges().find((e) => e[entityPrimaryKeyProperty] === id);
+      const edge = readEdge(id);
       return edge ? removeEdge(edge) : null;
     });
   }
@@ -456,35 +464,28 @@ export function useComposerActions({
       );
       if (!allowed) return null;
 
-      const attributeData = original[entityAttributesProperty];
-      const add = async (ends: typeof reversed) =>
-        (
-          await dispatch(
-            addEdge({ ...ends, attributeData, currentStep }),
-          ).unwrap()
-        ).edgeId;
-
       // The reversed edge is added before the original goes, so there is
       // never a moment with neither.
-      let liveReversed = await add(reversed);
-      reversedId = liveReversed;
-      onReversed?.(liveReversed);
+      const { edgeId: addedId } = await dispatch(
+        addEdge({
+          ...reversed,
+          attributeData: original[entityAttributesProperty],
+          currentStep,
+        }),
+      ).unwrap();
+      const added = readEdge(addedId);
+      invariant(added, 'The reversed edge is missing from the network');
+      reversedId = addedId;
+      onReversed?.(addedId);
       dispatch(deleteEdge(id));
-      let liveOriginal = id;
 
       return {
         label: `Reverse edge`,
-        undo: async () => {
-          liveOriginal = await add({
-            from: original.from,
-            to: original.to,
-            type: original.type,
-          });
-          dispatch(deleteEdge(liveReversed));
+        undo: () => {
+          restoreEdges([original], [addedId]);
         },
-        redo: async () => {
-          liveReversed = await add(reversed);
-          dispatch(deleteEdge(liveOriginal));
+        redo: () => {
+          restoreEdges([added], [id]);
         },
       };
     });
