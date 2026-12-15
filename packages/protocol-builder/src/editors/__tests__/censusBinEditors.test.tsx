@@ -1060,6 +1060,11 @@ describe('the family’s editors, swept under es', () => {
       researcherWords(harness),
     );
 
+    // The fixture protocol may seed several prompts per stage (the One-to-Many
+    // stage has two), so the rows are counted rather than assumed to be one.
+    const promptRows = screen.getAllByRole('button', {
+      name: 'Edit pregunta',
+    }).length;
     await harness.user.click(
       screen.getByRole('button', { name: 'Crear nueva pregunta' }),
     );
@@ -1067,8 +1072,13 @@ describe('the family’s editors, swept under es', () => {
     expectNoLocaleLeaks(`${family}, adding a prompt`, researcherWords(harness));
     await closeDialog(harness);
 
+    // Closing the dialog of a new prompt must not have saved one.
+    expect(
+      screen.getAllByRole('button', { name: 'Edit pregunta' }),
+    ).toHaveLength(promptRows);
+
     await harness.user.click(
-      screen.getByRole('button', { name: 'Edit pregunta' }),
+      screen.getAllByRole('button', { name: 'Edit pregunta' })[0]!,
     );
     await screen.findByRole('dialog');
     expectNoLocaleLeaks(
@@ -1083,7 +1093,7 @@ describe('the family’s editors, swept under es', () => {
     await closeDialog(harness);
 
     await harness.user.click(
-      screen.getByRole('button', { name: 'Delete pregunta' }),
+      screen.getAllByRole('button', { name: 'Delete pregunta' })[0]!,
     );
     await screen.findByRole('dialog');
     expectNoLocaleLeaks(
