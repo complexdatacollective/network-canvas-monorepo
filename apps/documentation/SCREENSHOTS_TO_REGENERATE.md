@@ -85,8 +85,8 @@ images predate that work:
 
 | Image                                                     | Page                                                                                                                   | What changed                                                                                                                                                                                                                                                                                                                             |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `interface-documentation/information/architect-items.png` | `design-protocols/interface-documentation/information.en.mdx`                                                          | ✅ Recaptured for forms as rich text on 2 December 2026, with the image block selected so that its resize handle and settings show.                                                                                                                                                                                                      |
-| `architect/localization/editor-missing-translation.png`   | `design-protocols/tutorials/translating-your-protocol.en.mdx`, `design-protocols/tutorials/building-a-protocol.en.mdx` | ✅ Recaptured for forms as rich text on 2 December 2026: the Welcome stage's **Rich Text** field with Spanish chosen, and a toolbar that includes **Logic** and **Logic block**. The image's description names that field on both pages, in English, Spanish and French.                                                                 |
+| `interface-documentation/information/architect-items.png` | `design-protocols/interface-documentation/information.en.mdx`                                                          | ✅ Recaptured on 15 December 2026, with the image block selected and its settings open, because the image settings became a compact popup.                                                                                                                                                                                               |
+| `architect/localization/editor-missing-translation.png`   | `design-protocols/tutorials/translating-your-protocol.en.mdx`, `design-protocols/tutorials/building-a-protocol.en.mdx` | ✅ Recaptured on 15 December 2026, because the note under the field now ends with "English wording": the Welcome stage's **Rich Text** field with Spanish chosen, and a toolbar that includes **Logic** and **Logic block**. The image's description names that field on both pages, in English, Spanish and French.                     |
 | `architect-guide/information-interface.png`               | `design-protocols/tutorials/building-a-protocol.en.mdx`                                                                | Shows the removed **Page heading** field and list of items. Recapture the Information stage editor as it opens: the **Content** section with its empty **Rich Text** editor.                                                                                                                                                             |
 | `architect-guide/edit-item.png`                           | `design-protocols/tutorials/building-a-protocol.en.mdx`                                                                | Shows the removed **Create item** dialog, so the tutorial now shows this capture only to Architect Classic readers. Recapture the **Content** section with "Welcome to the Sample Protocol" as a heading and an image block selected so that its settings show, then show it in the `current` block of "Adding images, video and audio". |
 
@@ -203,15 +203,15 @@ screenshot in the article.
 | `node-type-shape.png` (Web-only)        | ✅ Recaptured for 8.3.0                                 |
 | `edit-prompt.png`                       | ✅ Recaptured for forms as rich text on 2 December 2026 |
 | `side-panel.png`                        | ✅ Recaptured for forms as rich text on 2 December 2026 |
-| `form-fields.png`                       | ✅ Recaptured for forms as rich text on 2 December 2026 |
-| `input-control.png` (Web-only)          | ✅ Recaptured for forms as rich text on 2 December 2026 |
-| `validation.png`                        | ✅ Recaptured for forms as rich text on 2 December 2026 |
+| `form-fields.png`                       | ✅ Recaptured on 15 December 2026                       |
+| `input-control.png` (Web-only)          | ✅ Recaptured on 15 December 2026                       |
+| `validation.png`                        | ✅ Recaptured on 15 December 2026                       |
 | `fields-inputs-prompts.png`             | ✅ Recaptured for forms as rich text on 2 December 2026 |
-| `adding-roster.png`                     | ✅ Recaptured for forms as rich text on 2 December 2026 |
+| `adding-roster.png`                     | ✅ Recaptured on 15 December 2026                       |
 | `roster-sort.png`                       | ✅ Recaptured for forms as rich text on 2 December 2026 |
 | `roster-search.png`                     | ✅ Recaptured for forms as rich text on 2 December 2026 |
-| `ego-form.png`                          | ✅ Recaptured for forms as rich text on 2 December 2026 |
-| `ego-form-fields.png`                   | ✅ Recaptured for forms as rich text on 2 December 2026 |
+| `ego-form.png`                          | ✅ Recaptured on 15 December 2026                       |
+| `ego-form-fields.png`                   | ✅ Recaptured on 15 December 2026                       |
 | `per-alter-form.png`                    | ✅ Recaptured for 8.3.0                                 |
 | `sociogram-background.png`              | ✅ Recaptured for 8.3.0                                 |
 | `sociogram-layout.png`                  | ✅ Recaptured for 8.3.0                                 |
@@ -407,6 +407,49 @@ outstanding: `architect-guide/information-interface.png` and
 and the Spanish and French descriptions listed at the end of the next
 section.
 
+### Retaken on 15 December 2026
+
+The editor has changed again since 2 December:
+
+- A field is a framed block that always shows its attribute. Its settings and
+  delete buttons are beside the attribute.
+- A field's settings open in a popup beside the field. The popup shows the
+  validation rules as a list of checkboxes, and the **Show validation hints**
+  and **Show the question beside the answer** switches.
+- The input control opens in its own **Input control** popup.
+- The settings of an image block open in a smaller popup, and the settings
+  button of a logic block has moved.
+- The **Logic** button has a new icon, and the **Attribute** button has an
+  arrow.
+- The **Data file columns** section of a roster stage shows a **Type** control
+  beside an attribute whose type nothing else in the protocol depends on.
+- The Attribute list shows a node's Label in its own group, above the
+  attributes.
+
+These captures were retaken on 15 December 2026 from Architect driving the
+Sample Protocol and the "Interface Documentation" protocol. Each keeps its
+size, framing and example content:
+
+- Forms: `key-concepts/forms/form.png` and `field.png`.
+- Building a protocol: `form-fields.png`, `input-control.png`,
+  `validation.png`, `adding-roster.png` (which now shows the **Type** control
+  for `first_language`), `ego-form.png` and `ego-form-fields.png`.
+- Interface documentation: `ego-form/architect-ego-form.png`,
+  `per-alter-form/architect-form.png`, `per-edge-form/architect-form.png` and
+  `information/architect-items.png`.
+- Piped Text: `insert-menu.png`, `value-in-question.png`, `pair-prompt.png`,
+  `dynamic-attribute.png` and `logic-block.png`.
+- Translating your protocol: `architect/localization/editor-missing-translation.png`.
+
+The other captures in the 2 December list above, such as
+`fields-inputs-prompts.png`, `roster-sort.png`, `roster-search.png`,
+`dyad-skip.png`, both `side-panel.png` captures, `dyad-prompt.png` and
+`catbin-prompt.png`, were compared with the current editor and still match
+it. The English descriptions of `field.png` and
+`insert-menu.png` were rewritten. Their Spanish and French descriptions still
+describe the earlier captures: `forms.es.mdx`, `forms.fr.mdx`,
+`piped-text.es.mdx` and `piped-text.fr.mdx`.
+
 ## Node labels and dynamic attributes (schema 9)
 
 Every node type now has a Label, and dynamic attributes belong to node types,
@@ -415,12 +458,12 @@ entity. The four Piped Text captures that show the Attribute list, a prompt or
 a dynamic attribute were recaptured in December 2026 from Architect driving the
 Sample Protocol, and their English descriptions were rewritten.
 
-| Image                                          | Status        |
-| ---------------------------------------------- | ------------- |
-| `/assets/img/piped-text/insert-menu.png`       | ✅ Recaptured |
-| `/assets/img/piped-text/value-in-question.png` | ✅ Recaptured |
-| `/assets/img/piped-text/pair-prompt.png`       | ✅ Recaptured |
-| `/assets/img/piped-text/dynamic-attribute.png` | ✅ Recaptured |
+| Image                                          | Status                            |
+| ---------------------------------------------- | --------------------------------- |
+| `/assets/img/piped-text/insert-menu.png`       | ✅ Recaptured on 15 December 2026 |
+| `/assets/img/piped-text/value-in-question.png` | ✅ Recaptured on 15 December 2026 |
+| `/assets/img/piped-text/pair-prompt.png`       | ✅ Recaptured on 15 December 2026 |
+| `/assets/img/piped-text/dynamic-attribute.png` | ✅ Recaptured on 15 December 2026 |
 
 Outstanding: the Spanish and French descriptions of these images still
 describe the earlier captures. They are updated with the other translations of
