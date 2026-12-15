@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
 import { readMessage } from '../../testing/i18n.ts';
 import {

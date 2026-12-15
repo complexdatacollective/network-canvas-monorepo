@@ -12,8 +12,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import Section from '@codaco/fresco-ui/Section';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { VariableType } from '@codaco/protocol-validation';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 import { withAnimationsEnabled } from '@codaco/vitest-config/modern/with-animations-enabled';
 
 import { useCreateCodebookVariable } from '../../codebook/useCodebookVariableEdits.ts';

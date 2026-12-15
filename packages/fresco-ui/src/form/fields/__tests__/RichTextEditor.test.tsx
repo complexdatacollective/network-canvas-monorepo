@@ -3107,18 +3107,18 @@ describe('a RichTextEditorField with tokens', () => {
     const button = screen.getByRole('button', { name: 'Insert a value' });
     expect(button).toHaveAttribute('data-missing', 'true');
     expect(button).toHaveAccessibleDescription(
-      'Something this text requires is not in it yet',
+      'Something that this string requires is missing',
     );
     // The field's own line is in no version.
     expect(places.at(-1)).toEqual([]);
     await field.user.click(button);
 
     const name = await screen.findByRole('option', {
-      name: 'Name, A person, Required in this text',
+      name: 'Name, A person, Required in this string',
     });
     expect(name).toHaveAttribute('data-required', 'true');
     expect(name.querySelector('[data-required-marker]')).toHaveTextContent(
-      'Required in this text',
+      'Required in this string',
     );
     const number = screen.getByRole('option', { name: 'Number' });
     expect(number).not.toHaveAttribute('data-required');

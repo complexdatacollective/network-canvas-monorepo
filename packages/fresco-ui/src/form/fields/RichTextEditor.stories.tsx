@@ -1586,9 +1586,9 @@ const containsToken = (content: JSONContent | undefined, id: string): boolean =>
 /**
  * An item can be `required`: the consumer says, for the version being
  * edited, whether the text must include it and does not yet. The item is
- * marked "Required in this text" in the menu, and the menu's button carries a
- * dot and says that something the text requires is not in it yet. Both marks
- * go once the item is in the text.
+ * marked "Required in this string" in the menu, and the menu's button
+ * carries a dot and says that something that the string requires is
+ * missing. Both marks go once the item is in the text.
  */
 export const InsertMenuWithARequiredItem: Story = {
   render: () => (
@@ -1612,11 +1612,11 @@ export const InsertMenuWithARequiredItem: Story = {
 
     const button = canvas.getByRole('button', { name: INSERT_LABEL });
     await expect(button).toHaveAccessibleDescription(
-      'Something this text requires is not in it yet',
+      'Something that this string requires is missing',
     );
     await userEvent.click(button);
     const age = await body.findByRole('option', {
-      name: 'Age, Number, Required in this text',
+      name: 'Age, Number, Required in this string',
     });
     await expect(age).toHaveAttribute('data-required', 'true');
     await expect(

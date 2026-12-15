@@ -34,7 +34,7 @@ const messages = defineMessages({
   aboutHint: {
     id: 'protocolBuilder.conditionDialog.aboutHint',
     defaultMessage:
-      'This text is shown alongside two nodes. Node rules and edge rules are checked against the node you choose here.',
+      'This string refers to two nodes. Node rules and edge rules are checked against the node that you choose here.',
     description:
       'Guidance under the control where a researcher chooses which node the rules of an “If” are asked of.',
   },
@@ -46,7 +46,7 @@ const messages = defineMessages({
   },
   rulesHint: {
     id: 'protocolBuilder.conditionDialog.rulesHint',
-    defaultMessage: 'The text shows this version when the rules are met.',
+    defaultMessage: 'This wording is shown when the rules are met.',
     description:
       'Guidance under the rule builder in the dialog where a researcher sets when an “If” in a piece of text applies.',
   },

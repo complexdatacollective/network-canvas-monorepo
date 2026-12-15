@@ -22,8 +22,7 @@ function HostResponsibilities() {
       <Paragraph>
         Every procedure the <code>@codaco/protocol-builder-core</code> contract
         declares. The in-memory host in <code>src/testing/host/</code> serves
-        all of them; Studio serves them over its transport, and Architect
-        in-process.
+        all of them, and Architect serves them in-process.
       </Paragraph>
       <dl className="flex flex-col gap-4">
         {hostResponsibilities().map(({ tag, responsibility }) => (

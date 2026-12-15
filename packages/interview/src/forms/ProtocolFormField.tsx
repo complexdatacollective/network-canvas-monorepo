@@ -1,7 +1,7 @@
 'use client';
 
 import { Pencil } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
@@ -20,6 +20,7 @@ import ProtocolField, {
   shownHint,
   shownLabel,
 } from './ProtocolField';
+import type { ValidationNetwork } from './useValidationNetwork';
 
 type ProtocolFormFieldProps = {
   field: ProtocolFieldDefinition;
@@ -32,7 +33,10 @@ type ProtocolFormFieldProps = {
   locked?: LockedAnswer;
   initialValue?: FieldValue;
   autoFocus?: boolean;
-  validationContext?: ValidationContext;
+  /** Everything but the network, which `validationNetwork` gives. */
+  validationContext?: Omit<ValidationContext, keyof ValidationNetwork>;
+  /** The network this question's rules compare with. */
+  validationNetwork?: ValidationNetwork;
 };
 
 /**
@@ -164,9 +168,19 @@ export default function ProtocolFormField({
   locked,
   initialValue,
   autoFocus,
-  validationContext,
+  validationContext: formValidationContext,
+  validationNetwork,
 }: ProtocolFormFieldProps) {
   const [replacing, setReplacing] = useState(false);
+  // A new context re-registers the field, so it keeps its identity while
+  // the form's context and this question's network do.
+  const validationContext = useMemo(
+    () =>
+      formValidationContext === undefined || validationNetwork === undefined
+        ? undefined
+        : { ...formValidationContext, ...validationNetwork },
+    [formValidationContext, validationNetwork],
+  );
   const resolve = useResolveLocalizedString();
   const authoredHint =
     field.hint === undefined ? undefined : resolve(field.hint);

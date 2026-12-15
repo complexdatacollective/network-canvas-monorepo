@@ -212,11 +212,14 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
   );
   const baseValidationContext = useStageSelector(getValidationContext);
   // A new person, so the rules read only the others' stored answers.
-  const { context: quickAddValidationNetwork } = useValidationNetwork(
+  const { contextFor: quickAddValidationNetworkFor } = useValidationNetwork(
     baseValidationContext,
     baseValidationContext.stageSubject,
     [stage.quickAdd],
     undefined,
+  );
+  const quickAddValidationNetwork = quickAddValidationNetworkFor(
+    stage.quickAdd,
   );
   const quickAddValidationContext: ValidationContext | undefined =
     baseValidationContext.stageSubject

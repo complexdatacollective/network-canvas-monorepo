@@ -37,11 +37,10 @@ import zhHant from '../locales/wording/zh-Hant.json' with { type: 'json' };
 //
 // The catalogues are imported statically, so the wording is there before the
 // first screen and offline. They carry a `with { type: 'json' }` attribute
-// because Node's own loader runs this module as it is (Studio's server reads
-// the wording to store a protocol). The cost is the one `@codaco/app-i18n`
-// records beside its own catalogues: Storybook's Next.js builder cannot load
-// a module with the attribute, so no story of a Next.js app may reach this
-// one.
+// because Node's own loader can run this module as it is. The cost is the one
+// `@codaco/app-i18n` records beside its own catalogues: Storybook's Next.js
+// builder cannot load a module with the attribute, so no story of a Next.js app
+// may reach this one.
 
 /**
  * The interview's catalogue for each language Network Canvas supplies wording

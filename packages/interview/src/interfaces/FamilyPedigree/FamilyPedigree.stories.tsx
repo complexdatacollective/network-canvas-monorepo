@@ -448,8 +448,9 @@ type StoryArgs = {
 
 const meta: Meta<StoryArgs> = {
   title: 'Interfaces/FamilyPedigree',
-  // The interview builder is shared with the capture story.
-  excludeStories: ['buildInterview'],
+  // The interview builder is shared with the capture story, and the waits
+  // for the canvas with the canvas stories.
+  excludeStories: ['buildInterview', 'nextFrame', 'settled'],
   parameters: { layout: 'fullscreen' },
   // Protocol settings for the stage, each story starting from the ones that
   // suit its family.
@@ -551,6 +552,22 @@ const describedFamily: Family = {
   ],
 };
 
+export const nextFrame = () =>
+  new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+
+/** Waits for the canvas to stop moving: the same transform for five frames. */
+export async function settled(canvasElement: HTMLElement) {
+  const content = within(canvasElement).getByTestId('pedigree-canvas-content');
+  let last = '';
+  let steady = 0;
+  for (let frame = 0; frame < 300 && steady < 5; frame++) {
+    await nextFrame();
+    const now = getComputedStyle(content).transform;
+    steady = now === last ? steady + 1 : 0;
+    last = now;
+  }
+}
+
 /** Where each person's centre is on screen, by their id. */
 const positionsOf = (canvasElement: HTMLElement) =>
   new Map(
@@ -585,6 +602,23 @@ export const PanelCloseRestoresView: Story = {
       canvasElement.ownerDocument.querySelector(
         '[data-testid="pedigree-person-panel"]',
       );
+    // The view the stage opens on. The interview measures its rows of
+    // controls after the stage first renders, and the family is then framed
+    // again in the part of the stage they leave clear, so the view is read
+    // only once the bottom row has been measured and the canvas has stopped
+    // moving.
+    const bottomRow = await canvas.findByLabelText('Interview navigation');
+    const stage = canvas.getByTestId('pedigree-canvas');
+    await waitFor(() =>
+      expect(
+        Number.parseFloat(
+          getComputedStyle(stage).getPropertyValue(
+            '--interview-bottom-row-full',
+          ),
+        ),
+      ).toBeCloseTo(bottomRow.getBoundingClientRect().height, 0),
+    );
+    await settled(canvasElement);
     const before = positionsOf(canvasElement);
 
     await userEvent.click(father);

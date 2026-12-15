@@ -142,6 +142,38 @@ describe('ProtocolInfoCard', () => {
     expect(store.getState().activeProtocol.present?.name).toBe('Blur commit');
   });
 
+  // Schema 9 refuses them in a protocol's name. They are invisible, so they
+  // are removed as they arrive rather than explained.
+  it('removes characters that XML cannot store as the name is typed or pasted', () => {
+    const store = renderCard();
+    const name = screen.getByRole('textbox', { name: 'Protocol name' });
+    const bell = String.fromCharCode(0x7);
+    const nonCharacter = String.fromCharCode(0xffff);
+
+    fireEvent.change(name, {
+      target: { value: `Friend${bell}ship study${nonCharacter}` },
+    });
+    expect(name).toHaveValue('Friendship study');
+
+    fireEvent.blur(name);
+    expect(store.getState().activeProtocol.present?.name).toBe(
+      'Friendship study',
+    );
+  });
+
+  it('keeps the stored name when an edit contained only those characters', () => {
+    const store = renderCard();
+    const name = screen.getByRole('textbox', { name: 'Protocol name' });
+
+    fireEvent.change(name, { target: { value: String.fromCharCode(0x7) } });
+    fireEvent.blur(name);
+
+    expect(name).toHaveValue('Original protocol');
+    expect(store.getState().activeProtocol.present?.name).toBe(
+      'Original protocol',
+    );
+  });
+
   it('rolls a blank protocol name back to the stored value', () => {
     const store = renderCard();
     const name = screen.getByRole('textbox', {

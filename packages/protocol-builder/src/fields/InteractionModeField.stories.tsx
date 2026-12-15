@@ -4,7 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { binBehavioursMessages } from '../sections/bin-behaviours/binBehavioursMessages.ts';
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';

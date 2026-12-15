@@ -10,18 +10,21 @@ import type {
   StageCodebookSection,
 } from '@codaco/protocol-builder-core/contract/schemas';
 import { retirableAssetsInSections } from '@codaco/protocol-builder-core/retired-assets';
-import { type InterfaceTextUpdate } from '@codaco/protocol-validation';
-import { contentHash, type SectionDoc } from '@codaco/studio-sync/apply';
 import {
-  validateSection,
-  validateStageSectionIdentity,
-  type SectionIssue,
-} from '@codaco/studio-sync/section-validation';
+  contentHash,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
 import {
   parseSectionId,
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  validateSection,
+  validateStageSectionIdentity,
+  type SectionIssue,
+} from '@codaco/protocol-builder-core/sections/validation';
+import { type InterfaceTextUpdate } from '@codaco/protocol-validation';
 
 import { EventQueue } from './eventQueue.ts';
 import {
@@ -518,10 +521,10 @@ export class InMemoryProtocolStore {
    * Takes a lease back without telling anybody, as an expiry does.
    *
    * The one way a section stops being held that publishes no lock event.
-   * Studio renews a lease for as long as the tab is there, but a renewal that
-   * the storage answers "no such row" to is a lease that ran out
-   * (`apps/studio/api/src/protocol-builder/leases.ts`): an acquire that TOOK it
-   * publishes its own event, and an expiry nobody took has none to publish.
+   * A host that renews a lease for as long as the tab is open treats a renewal
+   * that the storage answers "no such row" to as a lease that ran out: an
+   * acquire that TOOK it publishes its own event, and an expiry nobody took has
+   * none to publish.
    * The holder learns of it from the refusal its next save comes back with.
    */
   expireLease(id: ProtocolSectionId): void {

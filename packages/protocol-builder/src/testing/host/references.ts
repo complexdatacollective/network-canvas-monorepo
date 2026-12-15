@@ -2,14 +2,14 @@ import type {
   CodebookSubject,
   SectionReference,
 } from '@codaco/protocol-builder-core/contract/schemas';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { assembleProtocolSections } from '@codaco/protocol-builder-core/sections/protocol-document';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   collectEntityAttributeReferences,
   collectEntityTypeReferences,
   collectStageReferences,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { assembleProtocolSections } from '@codaco/studio-sync/protocol-document';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 type Path = (string | number)[];
 

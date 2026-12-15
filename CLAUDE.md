@@ -168,29 +168,19 @@ edge.
   Interviewer and Fresco release notes for users with the
   `simplifying-release-notes` skill; the same job refuses a head whose
   bumped apps still carry generated notes.
-- **Separately gated products** are Documentation, networkcanvas.com, the
-  protocol review Worker, and Studio. Documentation and Website keep
+- **Separately gated products** are Documentation, networkcanvas.com, and
+  the protocol review Worker. Documentation and Website keep
   independent stable-semver release PRs, production deploys, and Git tags. The
   protocol review Worker (`@codaco/protocol-review-worker`, the service behind
   Architect's automated protocol review) does the same: merging its "Release
   Protocol Review Worker" PR deploys it to Cloudflare with Wrangler
   (`apps-release-protocol-review`) and tags the version. Nothing else deploys
   it, and its credentials live in the `protocol-review-worker` GitHub
-  environment; see `workers/protocol-review/README.md`, "Releasing". The Studio lane covers all four Studio
-  workspace packages (`@codaco/studio-web`, `@codaco/studio-api`,
-  `@codaco/studio-contract`, `@codaco/studio-sync`). Merging its release PR
-  publishes a release named by `@codaco/studio-api`'s version: signed images
-  with SBOMs on GHCR, a `studio@<version>` tag and a GitHub release carrying
-  `studio-release.json` (`apps-release-studio`; see the Studio README,
-  "Published releases"). A Studio release PR must move `@codaco/studio-api`
-  whenever it moves another Studio package. Studio has no automated
-  production deploy lane yet.
+  environment; see `workers/protocol-review/README.md`, "Releasing".
 - **One release lane per changeset.** A normal-lane changeset may combine
-  libraries, Architect, Background Creator, Interviewer, and Fresco. A Studio
-  changeset may combine the Studio packages. Never mix Documentation, Website,
-  the protocol review Worker, or Studio with the normal lane or with another
-  gated lane; the
-  `pnpm check:changesets` guard rejects it.
+  libraries, Architect, Background Creator, Interviewer, and Fresco. Never mix
+  Documentation, Website, or the protocol review Worker with the normal lane
+  or with another gated lane; the `pnpm check:changesets` guard rejects it.
 - See the `creating-a-changeset` skill.
 
 #### Hotfix releases for Architect, Interviewer and Fresco
@@ -288,9 +278,6 @@ Network Canvas uses a protocol-based system where:
 
 ### Schema versions and migration
 
-- **Studio supports only the current schema version**, including while that
-  version is unreleased. It does not migrate protocols or interview data. See
-  "Schema versions" in `apps/studio/README.md`.
 - **Stored interviews are never rewritten by a protocol migration**, in any
   app. Fresco and Interviewer do not upgrade stored protocols either.
 - **A protocol migration need not be deterministic.** Migrating one file twice
@@ -322,8 +309,12 @@ a README, in any app, package or website — invoke the
   plural numbers", not "Wording that agrees with a number".
 - Say the concrete thing. Write "during the interview", not "in the
   interview's own wording".
-- Call a string that can be translated a "translatable string" or a "localized
-  string". Never call it "a text", and do not use "text" as its name.
+- Do not make "the interview" the subject that acts. Write "the label that the
+  node would be given during the interview", not "the label the interview
+  would give the node".
+- Call a string a "string". Never call it "a text", and do not use "text" as
+  its name. Use "translatable string" or "localized string" only where the
+  sentence is about translation.
 - Do not use "holds" for "contains". Write "the protocol contains the wording",
   not "the protocol holds the wording".
 

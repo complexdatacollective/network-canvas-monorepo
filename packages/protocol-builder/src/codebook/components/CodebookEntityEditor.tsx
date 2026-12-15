@@ -30,6 +30,10 @@ import Surface from '@codaco/fresco-ui/layout/Surface';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import Section from '@codaco/fresco-ui/Section';
 import {
+  canonicalize,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
+import {
   type Codebook,
   EdgeColorSequence,
   findSiteMessageProblem,
@@ -42,7 +46,6 @@ import {
   normalizeCodebookName,
   normalizeForComparison,
 } from '@codaco/shared-consts';
-import { canonicalize, type SectionDoc } from '@codaco/studio-sync/apply';
 
 import type { NodeLabelDraft } from '../../fields/NodeLabelField.tsx';
 import NodeShapeField from '../../fields/NodeShapeField.tsx';
@@ -269,7 +272,7 @@ const codebookEntityMessages = defineMessages({
   dynamicLabelHint: {
     id: 'protocolBuilder.codebookEntity.dynamicLabelHint',
     defaultMessage:
-      'Define the label that nodes of this type should use. Use the syringe button to insert a dynamic attribute. Use the logic button to insert a group that conditionally renders different text. See our <docs>documentation article</docs> for more information.',
+      'Define the label that nodes of this type should use. Use the syringe button to insert a dynamic attribute. Use the logic button to insert alternative wordings, each shown when its rules are met. See our <docs>documentation article</docs> for more information.',
     description:
       'Hint under the Label field in the Dynamic label section of the node type editor. The syringe button is the toolbar button, drawn as a syringe, that opens the menu of values that can be inserted; a dynamic attribute is one of the node’s attributes, shown in the label as whatever value each node holds. The logic button is the toolbar button beside it; the group it inserts is a set of alternative wordings, of which the one whose rules are met is shown. The docs tag wraps the link text for the documentation article about node labels.',
   },

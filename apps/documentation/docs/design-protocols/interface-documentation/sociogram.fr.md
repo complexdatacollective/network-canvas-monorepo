@@ -1,7 +1,7 @@
 ---
 title: Sociogramme
 navOrder: 9
-translatedFrom: b8d1cf8eca3c5c236b0e15b8c4567c8303fc1fdb
+translatedFrom: cb17d042d524b7555791359b7dbe08fa5e2b2afb
 ---
 
 <InterfaceSummary type="Sociogram">
@@ -63,7 +63,7 @@ La création de liens et le basculement d’attribut sont les deux comportements
 
 ### Info-bulles de suspension et de reprise {#pause-and-resume-tooltips}
 
-Les info-bulles des boutons qui suspendent et reprennent la simulation de la disposition automatique font partie des [textes de l’entretien](/fr/design-protocols/tutorials/translating-your-protocol#interview-text), communs avec l’étape « Narration » : l’éditeur d’étape n’a donc pas de section pour elles. Elles se reformulent et se traduisent dans le tableau des traductions, sous **Boutons**, et un protocole ne les contient que tant qu’une étape utilise la disposition automatique.
+Les info-bulles des boutons qui suspendent et reprennent la simulation de la disposition automatique font partie de la [formulation de l’entretien](/fr/design-protocols/tutorials/translating-your-protocol#interview-text) et sont communes avec l’étape « Narration » : l’éditeur d’étape n’a donc pas de section pour elles. Elles se reformulent et se traduisent dans le tableau des traductions, sous **Boutons**, et un protocole ne les contient que tant qu’une étape utilise la disposition automatique.
 
 </AppOnly>
 

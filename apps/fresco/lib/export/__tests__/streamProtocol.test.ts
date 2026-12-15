@@ -107,13 +107,6 @@ describe('consumeBatchStream', () => {
   it('returns every kind of warning from the complete event', async () => {
     const warnings = [
       {
-        kind: 'xml-illegal-characters-in-protocol',
-        protocolName: 'Study',
-        text: 'node-type-name',
-        name: 'Person',
-        removed: ['U+0001'],
-      },
-      {
         kind: 'column-renamed',
         protocolName: 'Study',
         format: 'csv',

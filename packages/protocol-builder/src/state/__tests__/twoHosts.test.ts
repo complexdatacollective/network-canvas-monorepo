@@ -8,8 +8,8 @@ import {
   ResourceDescriptorSchema,
   type ProtocolEvent,
 } from '@codaco/protocol-builder-core/contract/schemas';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { committedSource } from '../../testing/host/__tests__/committedSource.ts';
 import {
@@ -77,7 +77,7 @@ afterEach(async () => {
 /**
  * The same contract served two ways. Every assertion below runs against both,
  * so a claim that holds in process and not across the socket protocol and
- * serialization Studio's editor uses — or the other way round — fails here
+ * serialization a remote host's editor uses — or the other way round — fails here
  * rather than in a host.
  */
 const hosts: readonly Readonly<{ name: string; serve(): Promise<Served> }>[] = [

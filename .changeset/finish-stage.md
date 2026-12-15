@@ -33,7 +33,7 @@ several, such as a separate ending for participants who are not eligible.
   `findTimelineStructureProblems` reports the same problems for a list of
   stages without validating the stages themselves.
 - The v8 to v9 migration appends a finish stage in `confirmation` mode, with
-  a UUID id, outcome `completed`, and the text the interview has always shown there, in English under the protocol's default
+  a UUID id, outcome `completed`, and the text that participants have always seen there, in English under the protocol's default
   language. Its notes say so.
 - A finish stage's name and text may have no translation at all while a
   protocol is being written, so a protocol in a language Network Canvas has no

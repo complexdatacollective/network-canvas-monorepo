@@ -2,7 +2,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schemas';
-import type { ProtocolSectionId } from '@codaco/studio-sync/taxonomy';
+import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { isRefusalOf } from './attempt.ts';
 import {

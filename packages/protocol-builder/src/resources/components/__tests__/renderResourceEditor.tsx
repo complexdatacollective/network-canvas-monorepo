@@ -2,7 +2,7 @@ import { render } from '@testing-library/react';
 import { useEffect, type ReactNode } from 'react';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
 import {
   useStageEditorForm,

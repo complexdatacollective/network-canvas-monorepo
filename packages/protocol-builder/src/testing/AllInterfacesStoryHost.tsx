@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button } from '@codaco/fresco-ui/Button';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import Heading from '@codaco/fresco-ui/typography/Heading';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { INTERFACE_NAMES } from '../interfaces/interfaceNames.ts';
 import { ProtocolBuilder } from '../ProtocolBuilder.tsx';

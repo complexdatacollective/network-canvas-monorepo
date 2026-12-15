@@ -30,9 +30,9 @@ shows. An attribute that a piped value shows cannot be deleted
 from the codebook, including while the stage that shows it is still unsaved.
 A problem with piped text names each value as the researcher knows it, by
 the attribute's name, and never by its id. A protocol whose text refers to an
-attribute that is no longer in the codebook is refused with "This text refers
+attribute that is no longer in the codebook is refused with "This string refers
 to an attribute that no longer exists.", and one whose text has a version for
-a deleted option with, for example, "This text chooses its wording by the
+a deleted option with, for example, "This string chooses its wording by the
 "Pets" attribute of the participant, but one of its versions is for an option
 that no longer exists." A protocol whose formatted text has a line break
 inside a version, or a value inside a link address, is refused too. When a stage

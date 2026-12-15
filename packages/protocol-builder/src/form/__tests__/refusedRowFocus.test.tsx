@@ -3,8 +3,8 @@ import { Effect } from 'effect';
 import { describe, expect, it } from 'vitest';
 
 import { InvalidShape } from '@codaco/protocol-builder-core/contract/errors';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { createProtocolObjectId } from '@codaco/protocol-validation';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { nameGeneratorQuickAddStageEditor } from '../../editors/name-generator-quick-add/NameGeneratorQuickAddStageEditor.ts';
 import { loadFixtureStage } from '../../testing/protocolFixture.ts';

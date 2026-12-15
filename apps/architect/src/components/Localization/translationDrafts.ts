@@ -87,16 +87,16 @@ const messages = defineMessages({
   interfaceTextWithoutDefaultLanguage: {
     id: 'architect.localization.translationTable.interfaceTextWithoutDefaultLanguage',
     defaultMessage:
-      'This text needs words in {language}, the protocol’s default language.',
+      'This string must be written in {language}, the protocol’s default language.',
     description:
-      'Shown in a cell of the translation table holding words the interview itself shows, such as a button’s label, when the cell is in the protocol’s default language and has been emptied: those words always need a translation in the default language. language is the default language.',
+      'Shown in a cell of the translation table that contains interface text shown to participants during the interview, such as a button’s label, when the cell is in the protocol’s default language and has been emptied: such a string must always be written in the default language. language is the default language.',
   },
   textNotUsable: {
     id: 'architect.localization.translationTable.textNotUsable',
     defaultMessage:
-      'The protocol cannot hold this text as it is written. Details: {details}',
+      'This string breaks one of the protocol’s rules, so it cannot be saved. Details: {details}',
     description:
-      'Shown in a cell of the translation table when its text breaks one of the protocol’s rules that Architect has no explanation of its own for. details is the technical description of the problem, in English, kept for support.',
+      'Shown in a cell of the translation table when the string in the cell breaks one of the protocol’s rules and Architect has no explanation of its own for that rule. details is the technical description of the problem, in English, kept for support.',
   },
   problemInPlace: {
     id: 'architect.localization.translationTable.problemInPlace',

@@ -21,12 +21,12 @@ import type {
   ResourceDescriptor,
 } from '@codaco/protocol-builder-core/contract/schemas';
 import { HostCaller } from '@codaco/protocol-builder-core/contract/session';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   parseSectionId,
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import {
   fixedHostSession,

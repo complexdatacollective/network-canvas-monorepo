@@ -7,8 +7,11 @@ import { describe, expect, it } from 'vitest';
 import { Button } from '@codaco/fresco-ui/Button';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { HostUnauthorized } from '@codaco/protocol-builder-core/contract/session';
+import {
+  parseSectionId,
+  sectionId,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import { parseSectionId, sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import type { ProtocolBuilderAdapter } from '../../state/context.ts';
@@ -416,9 +419,9 @@ describe('a codebook lock whose acquire answer is lost', () => {
     await waitFor(() => expect(answer).toHaveTextContent(/could not be sent/));
     expect(personVariableNames(host)).toEqual(before);
 
-    // And the section is free. Studio renews this tab's lease for as long as
-    // the tab is there, so a lock left behind by an unanswered acquire is one
-    // the collaborators of that section wait out until it closes.
+    // And the section is free. A host may renew this tab's lease for as long
+    // as the tab is open, so a lock left behind by an unanswered acquire is
+    // one the collaborators of that section wait out until it closes.
     const after = await collaborator.rpcCall('AcquireLock', {
       protocolId: host.protocolId,
       sectionId: PERSON,

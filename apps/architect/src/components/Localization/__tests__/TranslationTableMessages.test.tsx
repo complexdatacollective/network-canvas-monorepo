@@ -81,7 +81,7 @@ const save = async (user: ReturnType<typeof renderTable>['user']) => {
   await waitFor(() => expect(button).toBeEnabled());
 };
 
-const VERSIONS_BLANK = 'Write something in every version of this text.';
+const VERSIONS_BLANK = 'Write something for every scenario.';
 
 /** Leaves the cell for the stage name's English cell. */
 const leaveCell = async (
@@ -298,7 +298,7 @@ describe('TranslationTable: texts with versions', () => {
     await leaveCell(user, 'French');
 
     const missing =
-      'This text must include the attribute “Name” in the “About someone else” scenario.';
+      'This string must include the attribute “Name” in the “About someone else” scenario.';
     expect(await screen.findByText(missing)).toBeInTheDocument();
     expect(messageCell('French')).toHaveAttribute('aria-invalid', 'true');
 

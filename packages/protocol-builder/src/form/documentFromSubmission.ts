@@ -5,7 +5,7 @@ import {
   type ObjectPath,
   setValue,
 } from '@codaco/fresco-ui/form/utils/objectPath';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
 import { holdsStagedCodebook, type StageFormDraft } from '../stageDocument.ts';
 import {

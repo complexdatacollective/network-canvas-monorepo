@@ -51,12 +51,18 @@ import { coerceFormValues } from './coerceFormValues';
 import { formValuesToAttributePatch } from './formValuesToAttributePatch';
 import type { ProtocolFieldDefinition } from './ProtocolField';
 import ProtocolFormField from './ProtocolFormField';
-import { useValidationNetwork } from './useValidationNetwork';
+import {
+  useValidationNetwork,
+  type ValidationNetwork,
+} from './useValidationNetwork';
 
 const NO_VARIABLES: readonly string[] = [];
 
 const lockedAnswerOf = (locked: LockedAnswers, variable: string) =>
   Object.hasOwn(locked, variable) ? locked[variable] : undefined;
+
+/** A form's validation context, without the network its fields compare with. */
+type FormValidationContext = Omit<ValidationContext, keyof ValidationNetwork>;
 
 /**
  * Narrow a loosely-typed form Subject into a valid StageSubject for the
@@ -85,6 +91,7 @@ function ProtocolFormFields({
   autoFocus,
   entityId,
   validationContext,
+  validationNetworkFor,
 }: {
   fields: readonly (ProtocolFieldDefinition & { id: ProtocolObjectId })[];
   unavailableVariables: readonly string[];
@@ -93,8 +100,13 @@ function ProtocolFormFields({
   autoFocus: boolean;
   /** The entity the form describes, if it is stored. */
   entityId: string | undefined;
-  /** Everything but `variableLabels`, which is added here. */
-  validationContext: ValidationContext | null;
+  /**
+   * Everything but `variableLabels`, which is added here, and the network,
+   * which `validationNetworkFor` gives for each field.
+   */
+  validationContext: FormValidationContext | null;
+  /** The network the rules of the field for a variable compare with. */
+  validationNetworkFor: (variable: string) => ValidationNetwork;
 }) {
   /**
    * The participant-facing text for each variable this form asks about, for
@@ -160,6 +172,9 @@ function ProtocolFormFields({
             initialValue={initialValue}
             autoFocus={field.variable === focusTarget.variable}
             validationContext={fieldContext}
+            // A field waits for or fails from the network only when its own
+            // rules compare with a value stored encrypted.
+            validationNetwork={validationNetworkFor(field.variable)}
           />
         );
       })}
@@ -343,19 +358,21 @@ export default function useProtocolForm({
     storedValues,
   ]);
 
-  const { context: validationNetwork, passphraseNeeded } = useValidationNetwork(
-    stageValidationContext,
-    subjectToStageSubject(stableSubject) ?? stageValidationContext.stageSubject,
-    // A locked question is not checked, so its rules compare with nothing.
-    fieldsMetadata.flatMap((field) =>
-      lockedAnswerOf(lockedVariables, field.variable) === undefined
-        ? [field.variable]
-        : [],
-    ),
-    currentEntityId,
-  );
+  const { contextFor: validationNetworkFor, passphraseNeeded } =
+    useValidationNetwork(
+      stageValidationContext,
+      subjectToStageSubject(stableSubject) ??
+        stageValidationContext.stageSubject,
+      // A locked question is not checked, so its rules compare with nothing.
+      fieldsMetadata.flatMap((field) =>
+        lockedAnswerOf(lockedVariables, field.variable) === undefined
+          ? [field.variable]
+          : [],
+      ),
+      currentEntityId,
+    );
 
-  const validationContext = useMemo<ValidationContext | null>(() => {
+  const validationContext = useMemo<FormValidationContext | null>(() => {
     if (!baseValidationContext) return null;
 
     // Stages without a top-level subject (e.g. Information) leave
@@ -366,20 +383,18 @@ export default function useProtocolForm({
     const resolvedSubject = subjectToStageSubject(stableSubject);
     const stageSubject = resolvedSubject ?? baseValidationContext.stageSubject;
 
+    const {
+      network: _network,
+      resolveNetwork: _resolveNetwork,
+      ...formContext
+    } = baseValidationContext;
     return {
-      ...baseValidationContext,
-      ...validationNetwork,
+      ...formContext,
       stageSubject,
       ...(currentEntityId !== undefined ? { currentEntityId } : {}),
       ...(formValueAliases !== undefined ? { formValueAliases } : {}),
     };
-  }, [
-    baseValidationContext,
-    currentEntityId,
-    formValueAliases,
-    stableSubject,
-    validationNetwork,
-  ]);
+  }, [baseValidationContext, currentEntityId, formValueAliases, stableSubject]);
 
   // Names of fields whose codebook variable is a number, so the submit
   // boundary can coerce their raw string values back to real numbers.
@@ -461,6 +476,7 @@ export default function useProtocolForm({
       autoFocus={autoFocus}
       entityId={currentEntityId}
       validationContext={validationContext}
+      validationNetworkFor={validationNetworkFor}
     />
   );
 

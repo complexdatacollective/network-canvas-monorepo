@@ -66,7 +66,7 @@ Encrypted answers are now protected in a new way:
   screen on which every question is protected can be passed. When a
   question's rule compares its answer with a protected answer, the answer is
   shown as not valid until the passphrase is entered, unless the question is
-  left empty.
+  left empty. The other questions on the same form are checked as usual.
 - The passphrase prompt explains how to keep a passphrase safe only while a
   new one is being chosen. When a passphrase chosen earlier is entered, it
   says that some answers are protected by it.

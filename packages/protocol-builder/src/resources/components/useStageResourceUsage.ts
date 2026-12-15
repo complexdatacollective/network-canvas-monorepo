@@ -1,7 +1,7 @@
 import { useCallback, useContext } from 'react';
 
 import { getValue, setValue } from '@codaco/fresco-ui/form/utils/objectPath';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
 import {
   dormantFieldsOf,

@@ -24,21 +24,19 @@ keyboard operation is a separate requirement (2.1.1), and both apply.
 
 ## Scope
 
-- **Studio** (`apps/studio`) is held to the target.
-- **The interview runtime** (`@codaco/interview`) is the participant-facing
-  surface Studio hosts, and is named alongside Studio in the VPAT's scope.
-  Interfaces whose task cannot be done without a pointer or without sight get
-  accessible alternative tasks through #1316 and #1295; until those exist, those
-  interfaces are known gaps, not conformance claims.
+- **The interview runtime** (`@codaco/interview`), which participants use, is
+  held to the target and is named in the VPAT's scope. Interfaces whose task
+  cannot be done without a pointer or without sight get accessible alternative
+  tasks through #1316 and #1295; until those exist, those interfaces are known
+  gaps, not conformance claims.
 - **Architect and Interviewer** improve as they inherit shared
   `@codaco/fresco-ui` components, but are not independently held to the target.
 - **Architect Classic and Interviewer Classic** are out of scope.
 
 ## Rules that apply to every researcher-facing screen
 
-- **Keyboard parity.** Every researcher operation completes from the keyboard
-  alone, and produces the same server mutation as the pointer path. Each
-  workflow's end-to-end tests assert this.
+- **Keyboard parity.** Every researcher operation can be completed from the
+  keyboard alone, with the same result as the pointer path.
 - **Reorderable lists** use `useKeyboardReorder` and
   `useAccessibilityAnnouncements` from `@codaco/fresco-ui`. Arrow keys move the
   item, each move is announced with the item's new position, and focus stays on
@@ -52,10 +50,9 @@ keyboard operation is a separate requirement (2.1.1), and both apply.
   name.
 - **Validation problems** are controls that move focus to the field they
   describe, and a change in the number of problems is announced politely.
-- **Lock and presence state.** A change that affects what the researcher can do
-  (gaining or losing the edit lock, a section becoming read-only) is announced
-  politely, once per settled change. A list of who else is present can be
-  reached on demand but is not announced.
+- **Lock state.** A change that affects what the researcher can do (gaining
+  or losing the edit lock, a section becoming read-only) is announced politely,
+  once per settled change.
 - **Charts and other data visualisations** ship a table or text summary of the
   same data.
 - **Unavailable controls with an explanation.** A `disabled` control leaves the
