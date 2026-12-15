@@ -88,18 +88,6 @@ export const runtimeMessages = defineMessages({
     description:
       'Recovery instructions when an interview screen cannot be displayed, whether from a crash or a lost connection, written in markdown: a heading line starting with “# ” and three paragraphs separated by blank lines. Keep the markdown. The copy button is shown below this text.',
   },
-  hiddenByAnswers: {
-    id: 'interview.runtime.hiddenByAnswers',
-    defaultMessage: 'Hidden by answers',
-    description:
-      'Status on a screen unavailable because of answers given so far.',
-  },
-  outsideCurrentPath: {
-    id: 'interview.runtime.outsideCurrentPath',
-    defaultMessage: 'Outside current path',
-    description:
-      'Status on a screen outside the currently selected interview path.',
-  },
   noSearchMatch: {
     id: 'interview.runtime.noSearchMatch',
     defaultMessage: 'Nothing matched your search term.',

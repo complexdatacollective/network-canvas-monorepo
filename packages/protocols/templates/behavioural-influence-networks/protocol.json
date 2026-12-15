@@ -853,12 +853,6 @@
       "exitReviewDescription": {
         "en": "Changes made during this review will not be saved."
       },
-      "hiddenScreen": {
-        "en": "Hidden by answers"
-      },
-      "outsidePath": {
-        "en": "Outside current path"
-      },
       "showScreenTitle": {
         "en": "Show this screen?"
       },

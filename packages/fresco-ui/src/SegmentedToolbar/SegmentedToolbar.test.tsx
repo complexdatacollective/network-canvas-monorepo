@@ -59,7 +59,7 @@ describe('SegmentedToolbar — composition', () => {
     );
 
     const toolbar = screen.getByRole('toolbar', { name: 'Wide tools' });
-    expect(toolbar).toHaveClass('overflow-x-auto');
+    expect(toolbar).toHaveClass('data-overflowing:overflow-x-auto');
     expect(toolbar.parentElement?.parentElement).toHaveClass('max-w-full');
   });
 
@@ -630,7 +630,7 @@ describe('SegmentedToolbar — conditional motion', () => {
     );
 
     expect(screen.getByRole('toolbar', { name: 'Editing tools' })).toHaveClass(
-      'overflow-x-auto',
+      'data-overflowing:overflow-x-auto',
       'scrollbar-none',
       '[&::-webkit-scrollbar]:hidden',
     );
@@ -695,6 +695,19 @@ describe('SegmentedToolbar — overflowing lane', () => {
       </ToolbarGroup>
     </SegmentedToolbar>
   );
+
+  it('scrolls only while its segments do not fit', () => {
+    const { rerender } = render(toolbar('Download'));
+    const lane = screen.getByRole('toolbar', { name: 'Page actions' });
+
+    layOutLane(lane, CONTENT_WIDTH);
+    rerender(toolbar('Print'));
+    expect(lane).toHaveAttribute('data-overflowing');
+
+    layOutLane(lane, LANE_WIDTH);
+    rerender(toolbar('Download'));
+    expect(lane).not.toHaveAttribute('data-overflowing');
+  });
 
   it('rests at its trailing end when asked to, and fades the edge it hides', () => {
     const { rerender } = render(toolbar('Download', { restAt: 'end' }));

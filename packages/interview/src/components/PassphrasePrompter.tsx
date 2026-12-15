@@ -2,6 +2,7 @@
 
 import { KeyRound } from 'lucide-react';
 import {
+  type Ref,
   useCallback,
   useEffect,
   useId,
@@ -23,6 +24,7 @@ import {
 import { NoticeIcon } from '../toast/noticeIcons';
 import { useInterviewToast } from '../toast/useInterviewToast';
 import PassphraseOverlay from './PassphraseOverlay';
+import SessionControl from './SessionControl';
 
 const PASSPHRASE_TOAST_ID = 'passphrase-prompter';
 
@@ -139,7 +141,14 @@ type Prompter = ReturnType<typeof usePassphrasePrompter>;
  * The session control that asks for the passphrase once its toast has been
  * closed. Its dot says the screen still needs it.
  */
-export function PassphraseKeyButton({ prompter }: { prompter: Prompter }) {
+export function PassphraseKeyButton({
+  ref,
+  prompter,
+}: {
+  /** The shell's element, for `AnimatePresence`. */
+  ref?: Ref<HTMLDivElement>;
+  prompter: Prompter;
+}) {
   const { keyButtonTakesFocus, keyButtonFocused } = prompter;
   const focusOnMount = useCallback(
     (element: HTMLButtonElement | null) => {
@@ -151,10 +160,9 @@ export function PassphraseKeyButton({ prompter }: { prompter: Prompter }) {
   );
 
   return (
-    <div className="relative rounded-full">
+    <SessionControl ref={ref}>
       <IconButton
-        variant="glass"
-        className="border-current/20"
+        variant="text"
         icon={<KeyRound />}
         aria-label="Passphrase"
         aria-describedby={prompter.descriptionId}
@@ -165,8 +173,8 @@ export function PassphraseKeyButton({ prompter }: { prompter: Prompter }) {
       />
       <span
         aria-hidden
-        className="bg-warning ring-background pointer-events-none absolute inset-e-0 top-0 size-3 rounded-full ring-2"
+        className="bg-warning pointer-events-none absolute inset-e-0 top-0 size-3 rounded-full ring-2 ring-(--published-bg)"
       />
-    </div>
+    </SessionControl>
   );
 }

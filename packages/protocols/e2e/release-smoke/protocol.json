@@ -1131,14 +1131,6 @@
         "en-US": "Changes made during this review will not be saved.",
         "es": "Los cambios realizados durante esta revisión no se guardarán."
       },
-      "hiddenScreen": {
-        "en-US": "Hidden by answers",
-        "es": "Oculta por las respuestas"
-      },
-      "outsidePath": {
-        "en-US": "Outside current path",
-        "es": "Fuera del recorrido actual"
-      },
       "showScreenTitle": {
         "en-US": "Show this screen?",
         "es": "¿Mostrar esta pantalla?"

@@ -67,10 +67,6 @@ export const NAVIGATION_INTERFACE_TEXT = {
     ids: ['interview.navigation.language'],
     wording: 'interview.navigation.language',
   },
-  displayOptions: {
-    ids: ['interview.navigation.displayOptions'],
-    wording: 'interview.navigation.displayOptions',
-  },
 } as const satisfies Readonly<Record<string, InterfaceTextEntry>>;
 
 export const INTERVIEWER_INTERFACE_TEXT = {
@@ -85,14 +81,6 @@ export const INTERVIEWER_INTERFACE_TEXT = {
   exitReviewDescription: {
     ids: ['interview.navigation.exitReviewDescription'],
     wording: 'interview.navigation.exitReviewDescription',
-  },
-  hiddenScreen: {
-    ids: ['interview.runtime.hiddenByAnswers'],
-    wording: 'interview.runtime.hiddenByAnswers',
-  },
-  outsidePath: {
-    ids: ['interview.runtime.outsideCurrentPath'],
-    wording: 'interview.runtime.outsideCurrentPath',
   },
   showScreenTitle: {
     ids: ['interview.navigation.showTitle'],
