@@ -103,7 +103,7 @@ describe('the warnings shown after an export', () => {
       ],
       [
         'xml-illegal-characters-in-protocol',
-        'Some characters were removed from names in the protocol in the GraphML files',
+        'Some characters were removed from protocol text in the GraphML files',
       ],
       ['column-renamed', 'Some columns were given new names'],
     ]);

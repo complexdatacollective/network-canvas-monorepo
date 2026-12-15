@@ -39,7 +39,7 @@ export const stageWordingMessages = defineMessages({
     defaultMessage:
       'The wording you changed in this section goes back to Network Canvas’s wording, in every language.',
     description:
-      'Body of the dialog asking a researcher to confirm switching off a stage’s Wording section. Says what they lose: each text they changed returns to the wording Network Canvas supplies, in every one of the protocol’s languages.',
+      'Body of the dialog asking a researcher to confirm switching off a stage’s Wording section. Says what they lose: all of the wording that they changed returns to the wording Network Canvas supplies, in every one of the protocol’s languages.',
   },
   switchOffConfirm: {
     id: 'protocolBuilder.stageWording.switchOffConfirm',

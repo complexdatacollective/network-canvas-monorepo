@@ -124,7 +124,7 @@ describe('the warnings in the export dialog about renamed columns and protocol t
       'Some characters were removed from the GraphML files',
     );
     expect(alerts[1]).toHaveTextContent(
-      'Some characters were removed from names in the protocol in the GraphML files',
+      'Some characters were removed from protocol text in the GraphML files',
     );
     expect(
       within(alerts[1]!)

@@ -34,7 +34,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.stageWording.sharedNoteNoneHeld',
     defaultMessage: 'These words appear on every stage of this kind.',
     description:
-      'Note above the words, in a stage’s wording section, that every stage of the same type shows alike, such as the drawing tools of every Narrative stage. The protocol holds them once, so a change to one, saved with the stage being edited, changes it on all those stages.',
+      'Note above the words, in a stage’s wording section, that every stage of the same type shows alike, such as the drawing tools of every Narrative stage. The protocol contains them once, so a change to one, saved with the stage being edited, changes it on all those stages.',
   },
 });
 

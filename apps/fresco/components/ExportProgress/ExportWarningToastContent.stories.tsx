@@ -92,7 +92,7 @@ export const EveryKind: Story = {
 
     for (const name of [
       'Some characters were removed from the GraphML files',
-      'Some characters were removed from names in the protocol in the GraphML files',
+      'Some characters were removed from protocol text in the GraphML files',
       'Some columns were given new names',
     ]) {
       await expect(

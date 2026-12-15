@@ -221,7 +221,7 @@ Names that are already valid, such as `close_friend` or `género`, are written u
 XML, the format on which GraphML is built, can't store some invisible control characters, such as the null character. Tabs and line breaks are fine. These characters can end up in an answer when a participant pastes text copied from other software. The GraphML export removes them, and shows a warning (see [Export warnings](#export-warnings)):
 
 - When an answer contains one, the warning is titled "Some characters were removed from the GraphML files". It lists each affected interview by its case ID, or by its session ID if it has no case ID, with the variables whose answers lost characters. The list includes "Case ID" if the case ID itself contained such a character.
-- When the protocol's name, a node or edge type's name, or a column name such as a variable's name contains one, the warning is titled "Some characters were removed from names in the protocol in the GraphML files". Because these characters are invisible, it names each one by its Unicode code point, such as U+0007.
+- When the protocol's own text contains one, in the protocol's name, a node or edge type's name, or a column name such as a variable's name, the warning is titled "Some characters were removed from protocol text in the GraphML files". Because these characters are invisible, it names each one by its Unicode code point, such as U+0007.
 
 CSV files keep every answer exactly as it was entered, so use the CSV export if you need the original text.
 
@@ -291,11 +291,11 @@ Names that differ only in capitalization, such as `Age` and `age`, are not renam
 
 An export can finish with warnings about changes that it made to your data. The export still succeeds. There are three kinds of warning, each with its own title:
 
-| Warning                                                                        | What happened                                                                                                                                    |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| "Some characters were removed from the GraphML files"                          | Some answers contained characters that GraphML can't store. See [Characters removed from GraphML files](#characters-removed-from-graphml-files). |
-| "Some characters were removed from names in the protocol in the GraphML files" | A name in the protocol, such as the protocol's name or a node type's name, contained such characters.                                            |
-| "Some columns were given new names"                                            | Two columns in the same file would have had the same name. See [Column names that clash](#column-names-that-clash).                              |
+| Warning                                                                | What happened                                                                                                                                    |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| "Some characters were removed from the GraphML files"                  | Some answers contained characters that GraphML can't store. See [Characters removed from GraphML files](#characters-removed-from-graphml-files). |
+| "Some characters were removed from protocol text in the GraphML files" | The protocol's own text, such as its name or a node type's name, contained such characters.                                                      |
+| "Some columns were given new names"                                    | Two columns in the same file would have had the same name. See [Column names that clash](#column-names-that-clash).                              |
 
 Each warning lists exactly what was affected. Where you see the warnings depends on the app:
 
@@ -666,7 +666,7 @@ G.edges(data=True)   # edges with their attributes
 
 **Problem: A warning says characters were removed from the GraphML files**
 
-- **Cause:** Some answers, or names in the protocol, contained invisible control characters that GraphML can't store
+- **Cause:** Some answers, or the protocol's own text, contained invisible control characters that GraphML can't store
 - **Solution:** The CSV files keep those answers unchanged. See [Characters removed from GraphML files](#characters-removed-from-graphml-files)
 
 **Problem: A warning says some columns were given new names**

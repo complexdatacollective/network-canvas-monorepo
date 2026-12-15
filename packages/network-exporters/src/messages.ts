@@ -42,7 +42,7 @@ const exportWarningMessages = defineMessages({
     id: 'networkExporters.warning.xmlCharacters.title',
     defaultMessage: 'Some characters were removed from the GraphML files',
     description:
-      'Heading of the warning shown after an export when some answers held characters that GraphML files cannot store.',
+      'Heading of the warning shown after an export when some answers contained characters that GraphML files cannot store.',
   },
   xmlCharactersDescription: {
     id: 'networkExporters.warning.xmlCharacters.description',
@@ -66,9 +66,9 @@ const exportWarningMessages = defineMessages({
   protocolTextTitle: {
     id: 'networkExporters.warning.protocolText.title',
     defaultMessage:
-      'Some characters were removed from names in the protocol in the GraphML files',
+      'Some characters were removed from protocol text in the GraphML files',
     description:
-      'Heading of the warning shown after an export when names written in the protocol itself, such as its name or the name of a type, contained characters that GraphML files cannot store. The characters were left out of those names in the exported GraphML files; the protocol itself was not changed. GraphML is a network file format.',
+      'Heading of the warning shown after an export when text written in the protocol itself, such as its name or the name of a type, held characters that GraphML files cannot store. GraphML is a network file format.',
   },
   protocolTextDescription: {
     id: 'networkExporters.warning.protocolText.description',
@@ -109,7 +109,7 @@ const exportWarningMessages = defineMessages({
     defaultMessage:
       'In the {format, select, csv {CSV} other {GraphML}} files of {protocolName}, the {entity, select, ego {ego} other {{entityTypeName}}} column “{column}”, from the variable {variable}, was written as “{renamedTo}”.',
     description:
-      'One entry in the list of renamed columns, for a column that holds one part of a variable, such as one option of a multiple-choice question. {format} is the file format: CSV, a spreadsheet format, or GraphML, a network format. {protocolName} is the name of the protocol, the study design a researcher builds. {entity} is “ego” for the column of the interview’s participant, and otherwise the column belongs to {entityTypeName}, the name the researcher gave a kind of person, place, thing or relationship. {column} is the name the column would have had, {variable} the name of the variable it comes from, and {renamedTo} the numbered name it was written under.',
+      'One entry in the list of renamed columns, for a column that contains one part of a variable, such as one option of a multiple-choice question. {format} is the file format: CSV, a spreadsheet format, or GraphML, a network format. {protocolName} is the name of the protocol, the study design a researcher builds. {entity} is “ego” for the column of the interview’s participant, and otherwise the column belongs to {entityTypeName}, the name the researcher gave a kind of person, place, thing or relationship. {column} is the name the column would have had, {variable} the name of the variable it comes from, and {renamedTo} the numbered name it was written under.',
   },
 });
 

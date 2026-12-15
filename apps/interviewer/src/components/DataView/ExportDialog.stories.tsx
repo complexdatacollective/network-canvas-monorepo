@@ -249,7 +249,7 @@ export const ReadyWithRemovedCharacters: Story = {
     ).toBeInTheDocument();
     await expect(
       screen.getByText(
-        'Some characters were removed from names in the protocol in the GraphML files',
+        'Some characters were removed from protocol text in the GraphML files',
       ),
     ).toBeInTheDocument();
     await expect(
@@ -320,7 +320,7 @@ export const SavedWithWarnings: Story = {
     );
 
     const protocolTextTitle =
-      'Some characters were removed from names in the protocol in the GraphML files';
+      'Some characters were removed from protocol text in the GraphML files';
     const titles = [
       'Some characters were removed from the GraphML files',
       protocolTextTitle,
