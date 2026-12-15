@@ -552,12 +552,12 @@ describe('useInterviewNavigation Back at the interview start', () => {
     expect(result.current.disableMoveBackward).toBe(true);
   });
 
-  it('enables Back once the participant has attempted navigation on a handler stage', async () => {
+  it('enables Back once a handler stage has moved within itself', async () => {
     const { result } = renderStatefulNavigation(makeStages(2), 0);
 
     act(() => {
-      // Consumes the step internally, like a census moving to its next pair.
-      result.current.registerBeforeNext(() => false);
+      // Moves to its next pair, like a census.
+      result.current.registerBeforeNext(() => 'MOVED_WITHIN_STAGE');
     });
 
     await act(async () => {
@@ -565,6 +565,62 @@ describe('useInterviewNavigation Back at the interview start', () => {
     });
 
     expect(result.current.disableMoveBackward).toBe(false);
+  });
+
+  it('disables Back again once a handler stage has moved back to where it started', async () => {
+    const { result, onStepChange } = renderStatefulNavigation(makeStages(2), 0);
+    // A stage of slides, starting on the first, that leaves the stage when
+    // Back is pressed there.
+    let slide = 0;
+    act(() => {
+      result.current.registerBeforeNext((direction) => {
+        if (direction === 'forwards') {
+          slide += 1;
+          return 'MOVED_WITHIN_STAGE';
+        }
+        if (slide === 0) return true;
+        slide -= 1;
+        return 'MOVED_WITHIN_STAGE';
+      });
+    });
+
+    await act(async () => {
+      await result.current.moveForward();
+    });
+    await act(async () => {
+      await result.current.moveForward();
+    });
+    await act(async () => {
+      await result.current.moveBackward();
+    });
+    expect(slide).toBe(1);
+    expect(result.current.disableMoveBackward).toBe(false);
+
+    await act(async () => {
+      await result.current.moveBackward();
+    });
+
+    expect(slide).toBe(0);
+    expect(onStepChange).not.toHaveBeenCalled();
+    expect(result.current.disableMoveBackward).toBe(true);
+  });
+
+  it('keeps Back disabled when a handler stage refuses to move on', async () => {
+    const { result, onStepChange } = renderStatefulNavigation(makeStages(2), 0);
+    const handler = vi.fn(() => false);
+
+    act(() => {
+      // An answer is missing, so the stage stays where it is.
+      result.current.registerBeforeNext(handler);
+    });
+
+    await act(async () => {
+      await result.current.moveForward();
+    });
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(onStepChange).not.toHaveBeenCalled();
+    expect(result.current.disableMoveBackward).toBe(true);
   });
 
   it('keeps Back disabled on a handler stage when every earlier screen is off the active route', () => {

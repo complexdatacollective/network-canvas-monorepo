@@ -1959,6 +1959,24 @@ describe('Validation Functions', () => {
       }
     });
 
+    it('passes an unanswered field without resolving the network', async () => {
+      const resolveNetwork = vi.fn(() =>
+        Promise.reject(new Error('Could not decrypt')),
+      );
+      const validate = makeValidationFunction({
+        unique: 'testAttribute',
+        validationContext: createMockContext({
+          network: networkWith(['ciphertext']),
+          resolveNetwork,
+        }),
+      });
+
+      const result = await validate({}).safeParseAsync('  ');
+
+      expect(result.success).toBe(true);
+      expect(resolveNetwork).not.toHaveBeenCalled();
+    });
+
     it('fails with the reason it rejects with, when that is a message error', async () => {
       const reason = createMessageError({
         id: 'test.validation.networkLocked',

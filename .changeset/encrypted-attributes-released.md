@@ -54,6 +54,24 @@ Encrypted answers are now protected in a new way:
   up. Password managers are asked to stay out of it too, and it can't be
   closed while it checks a passphrase. It starts empty each time it opens,
   even when it is opened again as it closes.
+- Before the passphrase is entered, every form still opens, including the
+  forms for editing a person in a name generator, the Network Composer and a
+  family pedigree. Each protected answer is shown as a disabled password
+  field: it shows dots when the question has been answered, and is empty when
+  it has not. The participant can change the other answers, and saving the
+  form never changes or clears a protected answer. A form shown over the
+  screen offers the passphrase itself while it shows a protected answer.
+  Adding a person still waits for the passphrase.
+- Next and Back still work on a form that shows protected answers, and a
+  screen on which every question is protected can be passed. When a
+  question's rule compares its answer with a protected answer, the answer is
+  shown as not valid until the passphrase is entered, unless the question is
+  left empty.
+- The passphrase prompt explains how to keep a passphrase safe only while a
+  new one is being chosen. When a passphrase chosen earlier is entered, it
+  says that some answers are protected by it.
+- Back can't be pressed at the start of the interview, even after moving
+  forwards and back again within the first stage.
 - An answer that can't be read is shown as "Answer unavailable" rather than
   asking for the passphrase again. Saving a form keeps such an answer instead
   of clearing it, and the participant can replace it with a new one.

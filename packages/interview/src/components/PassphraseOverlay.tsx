@@ -59,7 +59,7 @@ const PassphraseDialog = ({
   finalFocus,
 }: PassphraseOverlayProps) => {
   const intl = useAppIntl();
-  const { submitPassphrase } = usePassphrase();
+  const { submitPassphrase, lockedNotice } = usePassphrase();
   // Closed mid-check and opened again, the dialog would offer a second
   // passphrase while the first is still being checked.
   const checking = useFormStore((state) => state.isSubmitting);
@@ -104,8 +104,13 @@ const PassphraseDialog = ({
       }
     >
       <div className="flex flex-col">
+        {/* The advice on keeping a passphrase safe is for the moment it is
+            chosen. One chosen earlier is asked for with the reason it is
+            needed. */}
         <p>
-          <AppMessage message={messages.choosePassphraseHelp} />
+          <AppMessage
+            message={choosing ? messages.choosePassphraseHelp : lockedNotice}
+          />
         </p>
         <FormWithoutProvider
           id={formId}

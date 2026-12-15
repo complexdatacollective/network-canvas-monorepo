@@ -546,8 +546,9 @@ export const PortraitAutoScroll: Story = {
 const PASSPHRASE = 'correct horse battery staple';
 
 /**
- * A person, Alice, whose nickname is protected. With `withBob`, a second
- * person whose nickname is protected too follows her.
+ * A person, Alice, whose nickname is protected, between a screen before the
+ * form and a screen after it. With `withBob`, a second person whose nickname
+ * is protected too follows her.
  */
 function buildProtectedInterview({ withBob = false } = {}) {
   const interview = new SyntheticInterview();
@@ -563,6 +564,12 @@ function buildProtectedInterview({ withBob = false } = {}) {
     name: 'age',
     type: 'number',
     component: 'Number',
+  });
+
+  // A stage before the form gives Back somewhere to go.
+  interview.addInformationStage({
+    title: 'Welcome',
+    text: 'Before the main stage.',
   });
 
   const stage = interview.addStage('AlterForm', {
@@ -600,39 +607,54 @@ function buildProtectedInterview({ withBob = false } = {}) {
   return { interview, encryptedVariableIds: [nickname.id] };
 }
 
+// The interview opens on the form, as when it is resumed there, so the
+// passphrase has not been entered.
 const renderProtectedInterview = () => (
   <EncryptedStoryInterviewShell
     build={buildProtectedInterview}
     passphrase={PASSPHRASE}
-    currentStep={0}
+    currentStep={1}
   />
 );
 
-const openLockedSlide = async (canvasElement: HTMLElement) => {
-  const canvas = within(canvasElement);
-  // The form's own notice: the passphrase banner above the stage repeats the
-  // same sentence.
-  const form = within(
-    await waitFor(
-      () => {
-        const element = canvasElement.querySelector<HTMLElement>(
-          '[data-stage-section="form"]',
-        );
-        if (!element) throw new Error('No form section');
-        return element;
-      },
-      { timeout: 10_000 },
-    ),
+const formSection = (canvasElement: HTMLElement) =>
+  waitFor(
+    () => {
+      const element = canvasElement.querySelector<HTMLElement>(
+        '[data-stage-section="form"]',
+      );
+      if (!element) throw new Error('No form section');
+      return element;
+    },
+    { timeout: 10_000 },
   );
+
+/**
+ * The form with the nickname locked: a disabled password field showing a
+ * stand-in for the stored answer. The age can still be changed, and the form
+ * shows no notice of its own; the passphrase prompter explains.
+ */
+const expectLockedSlide = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement);
+  const form = within(await formSection(canvasElement));
+  // A password field has no textbox role, so it is found by its label.
+  const nickname = await form.findByLabelText(
+    /What nickname do you use for this person/,
+    {},
+    { timeout: 10_000 },
+  );
+  await expect(nickname).toBeDisabled();
+  await expect(nickname).toHaveAttribute('type', 'password');
+  await expect(nickname).not.toHaveValue('');
+  await expect(nickname).not.toHaveValue('Ali');
+  const age = form.getByRole('spinbutton', { name: /How old are they/ });
+  await expect(age).toBeEnabled();
+  await expect(age).toHaveValue(34);
   await expect(
-    await form.findByText(
-      /Some answers here are protected by your passphrase/,
-      {},
-      { timeout: 10_000 },
-    ),
-  ).toBeInTheDocument();
-  await expect(canvas.queryByRole('textbox')).not.toBeInTheDocument();
-  await expect(canvas.queryByRole('spinbutton')).not.toBeInTheDocument();
+    form.queryByText(/Some answers here are protected/),
+  ).not.toBeInTheDocument();
+  await expect(form.queryByRole('status')).not.toBeInTheDocument();
+  await expect(form.queryByRole('alert')).not.toBeInTheDocument();
   await expect(
     await canvas.findByTestId('passphrase-banner'),
   ).toBeInTheDocument();
@@ -643,12 +665,34 @@ export const ProtectedAnswersLocked: Story = {
   parameters: {
     docs: {
       description: {
-        story: `The person's nickname is protected with a passphrase ("${PASSPHRASE}") that is not in memory, as after the interview is resumed. Their form stays closed, with the reason shown, until the passphrase is entered.`,
+        story: `The person's nickname is protected with a passphrase ("${PASSPHRASE}") that is not in memory, as after the interview is resumed. Until the passphrase is entered, the nickname is shown as a disabled password field, and the person's other answers can still be changed. Next and Back still move to the screens after and before the form.`,
       },
     },
   },
   play: async ({ canvasElement }) => {
-    await openLockedSlide(canvasElement);
+    const canvas = within(canvasElement);
+    await expectLockedSlide(canvasElement);
+
+    await userEvent.click(canvas.getByTestId('next-button'));
+    await expect(
+      await canvas.findByRole(
+        'heading',
+        { name: 'Complete' },
+        { timeout: 10_000 },
+      ),
+    ).toBeInTheDocument();
+
+    await userEvent.click(canvas.getByTestId('previous-button'));
+    await expectLockedSlide(canvasElement);
+
+    await userEvent.click(canvas.getByTestId('previous-button'));
+    await expect(
+      await canvas.findByRole(
+        'heading',
+        { name: 'Welcome' },
+        { timeout: 10_000 },
+      ),
+    ).toBeInTheDocument();
   },
 };
 
@@ -657,12 +701,12 @@ export const ProtectedAnswersUnlocked: Story = {
   parameters: {
     docs: {
       description: {
-        story: `As in Protected Answers Locked, until the passphrase ("${PASSPHRASE}") is entered through the prompter; the form then opens on the decrypted answers.`,
+        story: `As in Protected Answers Locked, until the passphrase ("${PASSPHRASE}") is entered through the prompter. The nickname is then shown decrypted and can be changed.`,
       },
     },
   },
   play: async ({ canvasElement }) => {
-    await openLockedSlide(canvasElement);
+    await expectLockedSlide(canvasElement);
     await enterPassphraseInPrompter(PASSPHRASE);
 
     const canvas = within(canvasElement);
@@ -691,7 +735,7 @@ export const ProtectedAnswerUnavailable: Story = {
     <EncryptedStoryInterviewShell
       build={buildUnavailableInterview}
       passphrase={PASSPHRASE}
-      currentStep={0}
+      currentStep={1}
     />
   ),
   parameters: {
@@ -702,7 +746,7 @@ export const ProtectedAnswerUnavailable: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    await openLockedSlide(canvasElement);
+    await expectLockedSlide(canvasElement);
     await enterPassphraseInPrompter(PASSPHRASE);
 
     const canvas = within(canvasElement);

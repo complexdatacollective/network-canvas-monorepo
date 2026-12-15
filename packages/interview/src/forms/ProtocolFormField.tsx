@@ -1,7 +1,7 @@
 'use client';
 
 import { Pencil } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
@@ -13,9 +13,11 @@ import { RenderMarkdown } from '@codaco/fresco-ui/RenderMarkdown';
 
 import { DynamicMarkdown } from '../dynamicValues/DynamicText';
 import { runtimeMessages } from '../i18n/runtimeMessages';
+import type { LockedAnswer } from '../interfaces/Anonymisation/useProtectedFormValues';
 import { useResolveLocalizedString } from '../localization/ProtocolLocalizationProvider';
 import ProtocolField, {
   type ProtocolFieldDefinition,
+  shownHint,
   shownLabel,
 } from './ProtocolField';
 
@@ -23,6 +25,11 @@ type ProtocolFormFieldProps = {
   field: ProtocolFieldDefinition;
   /** Whether this question's stored answer can never be shown. */
   unavailable: boolean;
+  /**
+   * Set while this question's stored answer cannot be shown or changed (see
+   * `useProtectedFormValues`): whether an answer is stored.
+   */
+  locked?: LockedAnswer;
   initialValue?: FieldValue;
   autoFocus?: boolean;
   validationContext?: ValidationContext;
@@ -42,6 +49,65 @@ function asReplacement(
       Object.entries(field.validation).filter(([rule]) => rule !== 'required'),
     ),
   };
+}
+
+/**
+ * Stands in for a locked answer. It is never derived from the answer, so it
+ * says nothing of the answer's length.
+ */
+const LOCKED_ANSWER_MASK = 'protected';
+
+/** Read by a screen reader only, so it stays English. */
+const LOCKED_ANSWER_DESCRIPTION =
+  'This answer is protected. Enter your passphrase to see or change it.';
+
+/**
+ * A question whose stored answer cannot be shown or changed until the
+ * passphrase is entered: a disabled password field, showing a stand-in for
+ * the answer when one is stored and nothing when it is not. It is not part of
+ * the form, so it is never checked, submitted or counted as changed. A
+ * disabled field is left out of the tab order, so its description tells a
+ * screen reader why it cannot be used; nothing is shown about it.
+ *
+ * Every form that can show a protected answer renders a locked question with
+ * this, including controls an interface draws itself rather than through
+ * `useProtocolForm`.
+ */
+export function LockedAnswerField({
+  name,
+  label,
+  hint,
+  answered,
+}: {
+  /** The question's variable. */
+  name: string;
+  label: ReactNode;
+  hint?: ReactNode;
+  answered: boolean;
+}) {
+  return (
+    <UnconnectedField
+      name={name}
+      label={label}
+      hint={
+        <>
+          {typeof hint === 'string' ? (
+            <RenderMarkdown>{hint}</RenderMarkdown>
+          ) : (
+            hint
+          )}
+          <span className="sr-only" lang="en">
+            {LOCKED_ANSWER_DESCRIPTION}
+          </span>
+        </>
+      }
+      component={InputField}
+      type="password"
+      disabled
+      autoComplete="off"
+      value={answered ? LOCKED_ANSWER_MASK : ''}
+    />
+  );
 }
 
 /**
@@ -82,10 +148,11 @@ function UnavailableAnswer({
 }
 
 /**
- * One question of a protocol form. While its stored answer can never be shown,
- * the question is shown read-only as "Answer unavailable" and that answer is
- * kept as it is stored; the participant may choose to enter a new one, which
- * replaces it once given.
+ * One question of a protocol form. While its stored answer is locked, the
+ * question is shown as a `LockedAnswerField`. While its stored answer can
+ * never be shown, the question is shown read-only as "Answer unavailable" and
+ * that answer is kept as it is stored; the participant may choose to enter a
+ * new one, which replaces it once given.
  *
  * Replacing renders the same field the question renders once its new answer
  * is readable, so a form that saves as the participant types keeps the field,
@@ -94,6 +161,7 @@ function UnavailableAnswer({
 export default function ProtocolFormField({
   field,
   unavailable,
+  locked,
   initialValue,
   autoFocus,
   validationContext,
@@ -102,6 +170,17 @@ export default function ProtocolFormField({
   const resolve = useResolveLocalizedString();
   const authoredHint =
     field.hint === undefined ? undefined : resolve(field.hint);
+
+  if (locked !== undefined) {
+    return (
+      <LockedAnswerField
+        name={field.variable}
+        label={shownLabel(resolve(field.label))}
+        hint={authoredHint === undefined ? undefined : shownHint(authoredHint)}
+        answered={locked === 'answered'}
+      />
+    );
+  }
 
   if (unavailable && !replacing) {
     return (

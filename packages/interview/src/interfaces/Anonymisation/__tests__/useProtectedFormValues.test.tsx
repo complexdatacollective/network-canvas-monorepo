@@ -68,18 +68,15 @@ async function renderValues() {
   const store = await lockedStore([person]);
   await unlockWith(store, 'pw');
   const rendered = renderValuesFor(store, person);
-  await waitFor(() => expect(rendered.result.current.status).toBe('ready'));
+  await waitFor(() => expect(rendered.result.current.locked).toEqual({}));
   return { ...rendered, person, store };
 }
 
 function readyValues(result: {
   current: ReturnType<typeof useProtectedFormValues>;
 }) {
-  const current = result.current;
-  if (current.status !== 'ready') {
-    throw new Error(`Expected ready values, got ${current.status}`);
-  }
-  return current.values;
+  expect(result.current.locked).toEqual({});
+  return result.current.values;
 }
 
 describe('useProtectedFormValues', () => {
@@ -124,14 +121,54 @@ describe('useProtectedFormValues', () => {
     expect(changed).toEqual({ [NAME_VARIABLE]: 'Alice', [AGE_VARIABLE]: 41 });
   });
 
-  it('is locked, and asks for the passphrase, while the key is not in memory', async () => {
+  it('locks only the protected question, and asks for the passphrase, while the key is not in memory', async () => {
     const person = await makeEncryptedPerson('n1', 'Alice', 'pw');
     const store = await lockedStore([person]);
 
     const { result } = renderValuesFor(store, person);
 
-    expect(result.current).toEqual({ status: 'locked' });
+    expect(result.current).toEqual({
+      values: { [AGE_VARIABLE]: 40 },
+      unavailable: [],
+      locked: { [NAME_VARIABLE]: 'answered' },
+      needsPassphrase: true,
+    });
     expect(store.getState().ui.showPassphrasePrompter).toBe(true);
+  });
+
+  it('locks a protected question that has not been answered, without showing an answer for it', async () => {
+    const person = await makeEncryptedPerson('n1', 'Alice', 'pw');
+    const unanswered: NcNode = {
+      ...person,
+      [entityAttributesProperty]: { [AGE_VARIABLE]: 40 },
+      [entitySecureAttributesMeta]: {},
+    };
+    const store = await lockedStore([unanswered]);
+
+    const { result } = renderValuesFor(store, unanswered);
+
+    expect(result.current.locked).toEqual({ [NAME_VARIABLE]: 'unanswered' });
+    expect(store.getState().ui.showPassphrasePrompter).toBe(true);
+  });
+
+  it('shows an answer still being decrypted as locked, without asking for the passphrase', async () => {
+    const person = await makeEncryptedPerson('n1', 'Alice', 'pw');
+    const store = await lockedStore([person]);
+    await unlockWith(store, 'pw');
+
+    const { result } = renderValuesFor(store, person);
+
+    // Decryption has only been asked for on the first render.
+    expect(result.current.locked).toEqual({ [NAME_VARIABLE]: 'answered' });
+    expect(result.current.values).toEqual({ [AGE_VARIABLE]: 40 });
+    expect(result.current.needsPassphrase).toBe(false);
+    expect(store.getState().ui.showPassphrasePrompter).toBe(false);
+
+    await waitFor(() => expect(result.current.locked).toEqual({}));
+    expect(result.current.values).toEqual({
+      [NAME_VARIABLE]: 'Alice',
+      [AGE_VARIABLE]: 40,
+    });
   });
 
   it('waits for the passphrase to show an answer stored encrypted under a question the codebook no longer protects', async () => {
@@ -140,15 +177,16 @@ describe('useProtectedFormValues', () => {
 
     const { result } = renderValuesFor(store, alice, unmarkedVariables);
 
-    expect(result.current).toEqual({ status: 'locked' });
+    expect(result.current.locked).toEqual({ [NAME_VARIABLE]: 'answered' });
     expect(store.getState().ui.showPassphrasePrompter).toBe(true);
 
     await act(() => unlockWith(store, 'pw'));
-    await waitFor(() => expect(result.current.status).toBe('ready'));
+    await waitFor(() => expect(result.current.locked).toEqual({}));
     expect(result.current).toEqual({
-      status: 'ready',
       values: { [NAME_VARIABLE]: 'Alice', [AGE_VARIABLE]: 40 },
       unavailable: [],
+      locked: {},
+      needsPassphrase: false,
     });
   });
 
@@ -160,12 +198,13 @@ describe('useProtectedFormValues', () => {
     await unlockWith(store, 'pw');
 
     const { result, captureException } = renderValuesFor(store, moved);
-    await waitFor(() => expect(result.current.status).toBe('ready'));
+    await waitFor(() => expect(result.current.locked).toEqual({}));
 
     expect(result.current).toEqual({
-      status: 'ready',
       values: { [AGE_VARIABLE]: 40 },
       unavailable: [NAME_VARIABLE],
+      locked: {},
+      needsPassphrase: false,
     });
     expect(store.getState().ui.showPassphrasePrompter).toBe(false);
     expect(captureException).toHaveBeenCalledTimes(1);
@@ -192,20 +231,65 @@ describe('useProtectedFormValues', () => {
     };
     const store = createEncryptionStore([legacy]);
     const { result, captureException } = renderValuesFor(store, legacy);
-    // Saving a new answer needs a key, so the form waits for a passphrase.
-    expect(result.current).toEqual({ status: 'locked' });
+    // Saving a new answer needs a key, so the question waits for a
+    // passphrase. The answer that can never be read is reported already.
+    expect(result.current).toEqual({
+      values: { [AGE_VARIABLE]: 40 },
+      unavailable: [],
+      locked: { [NAME_VARIABLE]: 'answered' },
+      needsPassphrase: true,
+    });
+    expect(captureException.mock.calls.map(([, props]) => props)).toEqual([
+      { feature: 'encrypted-attributes', reason: 'legacy-format' },
+    ]);
 
     await act(async () => {
       await unlockEncryption(store, 'a new passphrase');
     });
 
     expect(result.current).toEqual({
-      status: 'ready',
       values: { [AGE_VARIABLE]: 40 },
       unavailable: [NAME_VARIABLE],
+      locked: {},
+      needsPassphrase: false,
     });
     expect(captureException.mock.calls.map(([, props]) => props)).toEqual([
       { feature: 'encrypted-attributes', reason: 'legacy-format' },
+    ]);
+  });
+
+  it('leaves a question the codebook encrypts unlocked when it is not text, as its answer is stored as given', async () => {
+    const numberMarked: Record<string, Variable> = {
+      ...encryptedVariables,
+      [AGE_VARIABLE]: {
+        name: 'age',
+        type: 'number',
+        component: 'Number',
+        encrypted: true,
+      },
+    };
+    const person = await makeEncryptedPerson('n1', 'Alice', 'pw');
+    const store = await lockedStore([person], numberMarked);
+
+    const { result } = renderValuesFor(store, person, numberMarked);
+
+    expect(result.current.locked).toEqual({ [NAME_VARIABLE]: 'answered' });
+    expect(result.current.values).toEqual({ [AGE_VARIABLE]: 40 });
+  });
+
+  it('reports an answer stored without its encryption record while the key is not in memory', async () => {
+    const person = await makeEncryptedPerson('n1', 'Alice', 'pw');
+    const withoutRecord: NcNode = {
+      ...person,
+      [entitySecureAttributesMeta]: {},
+    };
+    const store = await lockedStore([withoutRecord]);
+
+    const { result, captureException } = renderValuesFor(store, withoutRecord);
+
+    expect(result.current.locked).toEqual({ [NAME_VARIABLE]: 'answered' });
+    expect(captureException.mock.calls.map(([, props]) => props)).toEqual([
+      { feature: 'encrypted-attributes', reason: 'missing-metadata' },
     ]);
   });
 });

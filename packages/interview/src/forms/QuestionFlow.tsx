@@ -36,20 +36,22 @@ const isShown = (field: Element) => field.getClientRects().length > 0;
 const isRequired = (field: Element) =>
   field.querySelector('[aria-required="true"], [id$="-required"]') !== null;
 
-/** Every option of the question is disabled, so it cannot be answered. */
+const isDisabled = (control: Element) =>
+  control.hasAttribute('disabled') ||
+  control.getAttribute('aria-disabled') === 'true' ||
+  control.hasAttribute('data-disabled');
+
+/**
+ * The question cannot be answered: every option of it is disabled, or, for a
+ * question without options, its text control is (as a locked answer's is).
+ */
 const isClosed = (field: Element) => {
   const options = [
     ...field.querySelectorAll('[role="radio"], [role="checkbox"]'),
   ];
-  return (
-    options.length > 0 &&
-    options.every(
-      (option) =>
-        option.hasAttribute('disabled') ||
-        option.getAttribute('aria-disabled') === 'true' ||
-        option.hasAttribute('data-disabled'),
-    )
-  );
+  if (options.length > 0) return options.every(isDisabled);
+  const text = field.querySelector(TEXT_SELECTOR);
+  return text !== null && isDisabled(text);
 };
 
 /** Reads a question's value from the form, by the path its field stamps. */

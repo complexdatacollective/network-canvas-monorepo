@@ -382,7 +382,6 @@ describe('useProtocolForm validating against encrypted values', () => {
     string,
     string | undefined,
   ][] = [
-    ['`unique` on the edited person’s own encrypted value', NAME_VAR, NODE_ID],
     ...VARIABLE_REFERENCE_VALIDATIONS.map(
       (rule): [string, string, undefined] => [
         `\`${rule}\` for a new person, though someone else’s value is encrypted`,
@@ -466,6 +465,23 @@ describe('useProtocolForm validating against encrypted values', () => {
       expect(store.getState().ui.showPassphrasePrompter).toBe(true);
     },
   );
+
+  it('locks the edited person’s own encrypted answer, without the host saying so, and checks nothing against it', async () => {
+    const store = await makeStore([await encryptedNode()], false);
+    const { result } = renderForm(store, NAME_VAR, NODE_ID);
+
+    expect(result.current.locked).toEqual({ [NAME_VAR]: 'answered' });
+    expect(result.current.lockedForPassphrase).toBe(true);
+    expect(result.current.passphraseNeeded).toBe(false);
+    await expect(
+      resolveValidatedNetwork(result.current.fieldComponents),
+    ).rejects.toThrow('Expected the validation to resolve its network');
+    expect(store.getState().ui.showPassphrasePrompter).toBe(true);
+
+    await act(() => unlockWith(store, PASSPHRASE));
+    await waitFor(() => expect(result.current.locked).toEqual({}));
+    expect(result.current.lockedForPassphrase).toBe(false);
+  });
 
   it('leaves a form that compares with no encrypted value on the stored network', async () => {
     const node = await encryptedNode();

@@ -158,13 +158,15 @@ export default function useInterviewNavigation(
   const [forceNavigationDisabled, setForceNavigationDisabled] = useState(false);
   const [beforeNextHandlerCount, setBeforeNextHandlerCount] = useState(0);
   const [reviewBoundaryReached, setReviewBoundaryReached] = useState(false);
-  // Whether any navigation has been attempted since the displayed stage
-  // mounted. A registered beforeNext handler only keeps Back enabled past the
-  // interview start once this is true: a freshly-mounted stage is at its
-  // internal starting position, so stage-internal Back has nothing to step
-  // back to yet.
-  const [hasAttemptedStageNavigation, setHasAttemptedStageNavigation] =
-    useState(false);
+  // How many steps the displayed stage has moved forwards within itself (to
+  // another pair, person or slide) since it mounted, less those it has moved
+  // back. Every stage moves within itself one step at a time. A registered
+  // beforeNext handler only keeps Back enabled past the interview start while
+  // this is above zero: a freshly-mounted stage is at its internal starting
+  // position, as is one that has moved back to it, so stage-internal Back has
+  // nothing to step back to, and a move the stage refused leaves it where it
+  // was.
+  const [stepsWithinStage, setStepsWithinStage] = useState(0);
 
   // `showStage` toggles the rendered stage in/out of the JSX entirely so that
   // AnimatePresence sees "no child" during a transition (rather than a child
@@ -283,7 +285,6 @@ export default function useInterviewNavigation(
     async (participantPressed: boolean) => {
       const fromStep = displayedStepRef.current;
       if (blocksForward || !isStillOnScreen(fromStep)) return;
-      setHasAttemptedStageNavigation(true);
       const moved = () => {
         if (participantPressed) playSound('tap-button');
       };
@@ -301,6 +302,7 @@ export default function useInterviewNavigation(
 
         if (stageAllowsNavigation === 'MOVED_WITHIN_STAGE') {
           setReviewBoundaryReached(false);
+          setStepsWithinStage((steps) => steps + 1);
           moved();
           return;
         }
@@ -364,7 +366,6 @@ export default function useInterviewNavigation(
     async (participantPressed: boolean) => {
       const fromStep = displayedStepRef.current;
       if (blocksBackward || !isStillOnScreen(fromStep)) return;
-      setHasAttemptedStageNavigation(true);
       const moved = () => {
         if (participantPressed) playSound('tap-button');
       };
@@ -382,6 +383,7 @@ export default function useInterviewNavigation(
 
         if (stageAllowsNavigation === 'MOVED_WITHIN_STAGE') {
           setReviewBoundaryReached(false);
+          setStepsWithinStage((steps) => Math.max(0, steps - 1));
           moved();
           return;
         }
@@ -456,7 +458,6 @@ export default function useInterviewNavigation(
       if (blocksForward && targetIndex > currentStep) return;
       if (blocksBackward && targetIndex < currentStep) return;
 
-      setHasAttemptedStageNavigation(true);
       const writesUnderWay = writesSettled();
 
       await whileNavigating(setForceNavigationDisabled, async () => {
@@ -562,7 +563,7 @@ export default function useInterviewNavigation(
     beforeNextHandlers.current.clear();
     setBeforeNextHandlerCount(0);
     setReviewBoundaryReached(false);
-    setHasAttemptedStageNavigation(false);
+    setStepsWithinStage(0);
   }, [commitDisplayedStep, dispatch]);
 
   // The current stage has left the active route and is not the one-stage
@@ -665,7 +666,7 @@ export default function useInterviewNavigation(
       forceNavigationDisabled ||
       isTransitioning ||
       ((!canMoveBackward || (isFirstPrompt && !hasPreviousAvailableStage)) &&
-        (beforeNextHandlerCount === 0 || !hasAttemptedStageNavigation)),
+        (beforeNextHandlerCount === 0 || stepsWithinStage === 0)),
     pulseNext:
       !blocksForward &&
       (!isAtReviewEnd ||

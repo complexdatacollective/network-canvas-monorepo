@@ -23,7 +23,7 @@ export const runtimeMessages = defineMessages({
     defaultMessage:
       'Some answers on this screen are protected by a passphrase. Keep it safe: you will need it to see or change these answers later, and it cannot be recovered if it is forgotten.',
     description:
-      'Instructions in the passphrase dialog and on the passphrase screen, whether the participant is choosing the interview passphrase or entering the one already chosen. It must not suggest that anyone can recover or reset a forgotten passphrase, because no one can.',
+      'Instructions in the passphrase dialog while the participant chooses the interview passphrase. It is not shown when the participant enters a passphrase that was chosen earlier. It must not suggest that anyone can recover or reset a forgotten passphrase, because no one can.',
   },
   unnamed: {
     id: 'interview.runtime.unnamed',
@@ -68,7 +68,7 @@ export const runtimeMessages = defineMessages({
     defaultMessage:
       'Some answers here are protected by your passphrase. Enter your passphrase to see and change them.',
     description:
-      'Shown in place of questions whose answers are protected by the interview passphrase, and as a brief notice when such an answer is asked for, until that passphrase is entered.',
+      'Shown until the interview passphrase is entered: in the banner that asks for the passphrase, in place of controls that need answers protected by it, and as a brief notice when such an answer is needed. Also shown in the passphrase dialog and on the passphrase screen when the participant enters the passphrase that was chosen earlier in the interview.',
   },
   protectedAnswersNotSaved: {
     id: 'interview.runtime.protectedAnswersNotSaved',

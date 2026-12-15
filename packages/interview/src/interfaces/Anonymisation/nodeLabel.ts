@@ -8,7 +8,8 @@ import {
   type StoredEncryptedAttribute,
 } from './decryptionScope';
 
-const LOCKED_LABEL = '🔒';
+/** The label of a node whose label is protected and cannot be shown yet. */
+export const LOCKED_LABEL = '🔒';
 
 /**
  * What a node is labelled with: the text of the attribute chosen as its label

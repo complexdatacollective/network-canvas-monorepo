@@ -6,7 +6,9 @@ const RELEASE_KEY_DERIVATION_EVENT = 'e2e:release-key-derivation';
 
 const SUCCESS_MESSAGE = 'Passphrase accepted! Click "Next" to continue.';
 
-const PROMPTER_BANNER_TEXT =
+// The banner that asks for the passphrase says this, and so does the
+// Anonymisation stage when it asks for a passphrase chosen earlier.
+const LOCKED_ANSWERS_TEXT =
   'Some answers here are protected by your passphrase. Enter your passphrase to see and change them.';
 
 /**
@@ -88,12 +90,15 @@ export class AnonymisationFixture {
 
   /**
    * The line the stage shows above the entering form when a passphrase was
-   * chosen earlier in this interview and has to be entered again.
+   * chosen earlier in this interview and has to be entered again. Looked for
+   * inside the stage's form, because the navigation gives the same sentence
+   * to screen readers, and the banner shows it when a screen needs the
+   * passphrase.
    */
   chosenEarlierNotice(): Locator {
-    return this.page.getByText(
-      'Some answers on this screen are protected by a passphrase. Keep it safe: you will need it to see or change these answers later, and it cannot be recovered if it is forgotten.',
-    );
+    return this.page
+      .locator('form', { has: this.form.field('passphrase') })
+      .getByText(LOCKED_ANSWERS_TEXT, { exact: true });
   }
 
   /** The live status line shown while an entered passphrase is checked. */
@@ -131,7 +136,7 @@ export class AnonymisationFixture {
    */
   prompterBanner(): Locator {
     return this.page.getByRole('button', {
-      name: PROMPTER_BANNER_TEXT,
+      name: LOCKED_ANSWERS_TEXT,
       exact: true,
     });
   }
