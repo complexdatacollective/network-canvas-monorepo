@@ -155,12 +155,12 @@ const SENTENCES_THAT_NAME_A_CONTROL: readonly Readonly<{
   // answer the scale does not give. It now sends the researcher to the piped
   // text menu, so it has to name that menu's entries as the menu does.
   {
-    sentence: 'protocolBuilder.censusPrompts.dyadGuidance',
+    sentence: 'protocolBuilder.censusPrompts.dyadQuestionGuidance',
     names: [FIRST_NODE_LABEL, SECOND_NODE_LABEL],
   },
   {
-    sentence: 'protocolBuilder.censusPrompts.oneToManyGuidance',
-    names: ['protocolBuilder.dynamicText.label'],
+    sentence: 'protocolBuilder.censusPrompts.dyadDirectedQuestionGuidance',
+    names: [FIRST_NODE_LABEL, SECOND_NODE_LABEL],
   },
   {
     sentence: 'protocolBuilder.censusPrompts.tieStrengthPromptTextHint',

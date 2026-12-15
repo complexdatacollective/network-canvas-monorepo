@@ -38,6 +38,7 @@ import { buildProtocolFieldErrors } from '../../forms/buildProtocolFieldErrors';
 import { submitRegisteredForm } from '../../forms/submitRegisteredForm';
 import useFormReadyToContinue from '../../forms/useFormReadyToContinue';
 import useProtocolForm from '../../forms/useProtocolForm';
+import { writeSubmissionResult } from '../../forms/writeSubmissionResult';
 import useBeforeNext from '../../hooks/useBeforeNext';
 import useReadyForNextStage from '../../hooks/useReadyForNextStage';
 import { useScrolledToBottom } from '../../hooks/useScrolledToBottom';
@@ -222,9 +223,12 @@ const EgoFormInner = (props: EgoFormProps) => {
         };
       }
 
-      await dispatch(updateEgo(patchResult.patch)).unwrap();
-      track('form_submitted', { form_kind: 'ego' });
-      return { success: true };
+      // A refused write keeps the form open; the interview reports it.
+      const saved = writeSubmissionResult(
+        await dispatch(updateEgo(patchResult.patch)),
+      );
+      if (saved.success) track('form_submitted', { form_kind: 'ego' });
+      return saved;
     },
     [dispatch, toAttributePatch, track],
   );

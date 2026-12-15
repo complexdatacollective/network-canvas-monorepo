@@ -3,10 +3,10 @@ import { z } from 'zod';
 import { withUniqueObjectIds } from '../../../utils/protocolObjectIds.ts';
 import {
   FormSchema,
-  NodeStageSubjectSchema,
   nameGeneratorPromptSchema,
   panelsSchema,
 } from '../common/index.ts';
+import { nodeStageSubjectFor } from '../common/subjects.ts';
 import { contextualBinding, EVERY_VERSION } from '../contextual-values.ts';
 import { builtInStageWording } from '../localized-string.ts';
 import { NODE_TYPE_BINDING } from '../stage-wording/subject.ts';
@@ -69,7 +69,7 @@ export const nameGeneratorStage = withUniqueObjectIds(
   baseStageSchema.extend({
     type: z.literal('NameGenerator'),
     form: FormSchema,
-    subject: NodeStageSubjectSchema,
+    subject: nodeStageSubjectFor('NameGenerator'),
     panels: panelsSchema,
     prompts: z.array(nameGeneratorPromptSchema).min(1),
     behaviours: nameGeneratorBehavioursSchema,

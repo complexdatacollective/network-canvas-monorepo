@@ -84,7 +84,7 @@ describe('creating a roster name generator', () => {
     const request = await harness.submit();
     expect(request?.stageDocument).toMatchObject({
       type: 'NameGeneratorRoster',
-      subject: { entity: 'node', type: fixtureTypeId('node', 'person') },
+      subject: { entity: 'node', types: [fixtureTypeId('node', 'person')] },
       dataSource: 'roster_data',
       // Mapped automatically once the file has been read: each column is
       // stored in the attribute of the same name, in the order of the file.

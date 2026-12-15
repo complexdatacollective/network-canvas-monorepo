@@ -65,7 +65,7 @@ const rosterStage = {
   label: 'Roster',
   type: 'NameGeneratorRoster',
   allAddedNotice: { en: 'There is nothing left to add from this list.' },
-  subject: { entity: 'node', type: PERSON },
+  subject: { entity: 'node', types: [PERSON] },
   dataSource: 'roster',
   // Only the Name column is mapped, so Age is not stored on the nodes.
   columnMapping: [{ column: 'Name', variable: VAR_NAME }],

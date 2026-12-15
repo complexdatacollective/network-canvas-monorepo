@@ -3,7 +3,6 @@ import { motion } from 'motion/react';
 import { memo, useMemo, useRef } from 'react';
 import { useSelector } from 'react-redux';
 
-import { useAppIntl } from '@codaco/app-i18n/react';
 import { exitTween, springs } from '@codaco/fresco-ui/motion';
 import { getMarkdownLabelText } from '@codaco/fresco-ui/RenderMarkdown';
 import { cx } from '@codaco/fresco-ui/utils/cva';
@@ -16,14 +15,13 @@ import BinLabel from '../../../components/BinLabel';
 import NodeList from '../../../components/NodeList';
 import { usePrompts } from '../../../components/Prompts/usePrompts';
 import { useCurrentStep } from '../../../contexts/CurrentStepContext';
-import { writeFailureMessage } from '../../../forms/writeSubmissionResult';
+import { writeSucceeded } from '../../../forms/writeSubmissionResult';
 import useMediaQuery from '../../../hooks/useMediaQuery';
 import useSortedNodeList from '../../../hooks/useSortedNodeList';
 import { useInteractionSound } from '../../../sounds/InteractionSounds';
 import { getCodebook } from '../../../store/modules/protocol';
 import { updateNode } from '../../../store/modules/session';
 import { useAppDispatch } from '../../../store/store';
-import { useInterviewToast } from '../../../toast/useInterviewToast';
 import { getEntityAttributes } from '../../../utils/networkEntities';
 import { NAMELESS_NODE_IN_SENTENCE } from '../../Anonymisation/nodeLabel';
 import { useNodeLabel } from '../../Anonymisation/useNodeLabel';
@@ -96,7 +94,6 @@ const getPromptColorClass = (color: OrdinalBinPrompt['color']) => {
 };
 
 const OrdinalBinItem = memo((props: OrdinalBinItemProps) => {
-  const intl = useAppIntl();
   const {
     bin,
     index,
@@ -110,7 +107,6 @@ const OrdinalBinItem = memo((props: OrdinalBinItemProps) => {
   } = props;
 
   const dispatch = useAppDispatch();
-  const { showToast } = useInterviewToast();
   const { currentStep } = useCurrentStep();
   const { prompt } = usePrompts<OrdinalBinPrompt>();
   const isPortrait = useMediaQuery('(orientation: portrait)');
@@ -136,8 +132,8 @@ const OrdinalBinItem = memo((props: OrdinalBinItemProps) => {
 
   /**
    * Gives the person this bin's value. Reports whether they already had it,
-   * or whether the write was refused, in which case the participant is told
-   * why and nothing is recorded.
+   * or whether the write was refused, in which case nothing is recorded (the
+   * interview reports the refusal).
    */
   const place = async (
     node: NcNode,
@@ -161,15 +157,7 @@ const OrdinalBinItem = memo((props: OrdinalBinItemProps) => {
         currentStep,
       }),
     );
-    const failure = writeFailureMessage(updateResult);
-    if (failure) {
-      showToast({
-        description: intl.formatMessage(failure),
-        variant: 'destructive',
-        anchor: 'forward',
-      });
-      return 'refused';
-    }
+    if (!writeSucceeded(updateResult)) return 'refused';
 
     // Heard once, whether dragged or selected: a drag through the bin's drop
     // sound, once the drop resolves that the placement was saved, and a

@@ -6,7 +6,7 @@ translatedFrom: f94e423071990e6b75868887099d51e88158dec2
 
 <InterfaceSummary type="CategoricalBin">
 
-<InterfaceMeta type="Intérprete de nombres" creates="Atributos categóricos" usesprompts="true">
+<InterfaceMeta type="Intérprete de nombres" creates="Atributos categóricos sobre un único tipo de nodo" usesprompts="true">
 
 </InterfaceMeta>
 
@@ -17,6 +17,12 @@ La interfaz «Clasificación por categorías» es una interfaz de tipo intérpre
 ## Configurar la etapa «Clasificación por categorías» {#configuring-categorical-bin}
 
 Una etapa «Clasificación por categorías» puede incluir varias [preguntas](/es/design-protocols/key-concepts/prompts), cada una de las cuales corresponde a una única variable categórica.
+
+<AppOnly app="current">
+
+En un protocolo del esquema 9, una etapa «Clasificación por categorías» usa un único tipo de nodo. Solo las etapas «Sociograma», «Narrativa» y «Compositor de redes», y las preguntas de las etapas de censo, pueden usar varios tipos de nodo.
+
+</AppOnly>
 
 <AppOnly app="current">
 

@@ -421,7 +421,7 @@ export const familyPedigreeMessages = defineMessages({
   sexAssignedAtBirthHint: {
     id: 'protocolBuilder.pedigree.sexAssignedAtBirthHint',
     defaultMessage:
-      'The interface uses this to name biological parents and donors, to work out who could have carried a pregnancy, to check that a child’s two biological parents are possible, to choose everyday kinship words when gender identity is not asked, and to limit a nomination question to one sex assigned at birth. The interface sets this attribute’s options, and they cannot be changed.',
+      'The interface uses this to choose the words for biological parents and donors, to work out who could have carried a pregnancy, to check that a child’s two biological parents are possible, to choose everyday kinship words when gender identity is not asked, and to limit a nomination question to one sex assigned at birth. The interface sets this attribute’s options, and they cannot be changed.',
     description:
       'Guidance under the sex assigned at birth attribute control, saying why the interface needs it. The options are a fixed list the interface owns. Kinship words are the family words (mother, brother, parent). A nomination question is one question asked of the whole family, such as who has had a condition.',
   },
@@ -475,6 +475,13 @@ export const familyPedigreeMessages = defineMessages({
     defaultMessage:
       'Every partnership and parent–child relationship the participant draws is recorded as an edge of this type.',
     description: 'Guidance under the relationship edge type control.',
+  },
+  relationshipTypeDirected: {
+    id: 'protocolBuilder.pedigree.relationshipTypeDirected',
+    defaultMessage:
+      'This edge type is directed. Family relationships have no direction, so a Family Pedigree stage needs an undirected edge type.',
+    description:
+      'Why an edge type cannot be chosen as the relationship edge type of a Family Pedigree stage. Shown in a tooltip over the faded edge type, and read by screen readers. Directed means that each edge goes from a source node to a target node; undirected means that its edges have no direction.',
   },
   kindLabel: {
     id: 'protocolBuilder.pedigree.kindLabel',
@@ -985,7 +992,7 @@ export const familyPedigreeMessages = defineMessages({
   nominationVariableGoneRefusal: {
     id: 'protocolBuilder.pedigree.nominationVariableGoneRefusal',
     defaultMessage:
-      'This attribute can no longer record a nomination prompt. Choose another one.',
+      'This attribute can no longer record the answers to a nomination prompt. Choose another one.',
     description:
       'Refusal shown when a researcher saves a nomination prompt whose attribute has been deleted from the codebook or is no longer a boolean attribute.',
   },

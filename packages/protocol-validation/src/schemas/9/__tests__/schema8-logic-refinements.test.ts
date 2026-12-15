@@ -15,11 +15,11 @@ import { stageSchema } from '../stages/index.ts';
 /**
  * Tests for the schema-conformance logic-validation refinements:
  * - Form fields must reference a variable with a renderable component
- *   (reject layout/location variables)
+ *   (reject location variables)
  * - quickAdd must reference an existing text variable on the subject node type
  * - CategoricalBin requires otherOptionLabel when otherVariable is set
- * - sociogram highlight.variable must reference a boolean variable
- * - sociogram layout.layoutVariable must reference a layout-typed variable
+ * - a sociogram highlight entry's variable must be a boolean variable
+ * - a sociogram's layout must be a layout of the codebook
  * - RelativeDatePicker before/after must be non-negative (independent offsets);
  *   anchor must be a valid ISO date
  * - ordinal options must be non-empty
@@ -27,7 +27,7 @@ import { stageSchema } from '../stages/index.ts';
  */
 describe('Protocol Schema V8 - logic-validation refinements', () => {
   describe('form field renderable component', () => {
-    it('rejects a form field referencing a layout variable', () => {
+    it('rejects a form field referencing a location variable', () => {
       const base = createBaseProtocol();
       const protocol = {
         ...base,
@@ -41,7 +41,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
                 ...base.codebook.node.person.variables,
                 position: {
                   name: 'Position',
-                  type: 'layout',
+                  type: 'location',
                 },
               },
             },
@@ -52,7 +52,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
             id: 'alterForm1',
             type: 'AlterForm',
             label: localized('Alter Form'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             form: formOf([
               {
                 id: 'field-1',
@@ -110,7 +110,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
             id: 'alterForm1',
             type: 'AlterForm',
             label: localized('Alter Form'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             form: formOf([
               {
                 id: 'field-1',
@@ -148,7 +148,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
             type: 'NameGeneratorQuickAdd',
             addNamePlaceholder: localized('Type a name, then press Enter'),
             label: localized('Quick Add'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             quickAdd: 'doesNotExist',
             prompts: [{ id: 'p1', text: localized('Add someone') }],
           },
@@ -175,7 +175,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
             type: 'NameGeneratorQuickAdd',
             addNamePlaceholder: localized('Type a name, then press Enter'),
             label: localized('Quick Add'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             quickAdd: 'age',
             prompts: [{ id: 'p1', text: localized('Add someone') }],
           },
@@ -202,7 +202,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
             type: 'NameGeneratorQuickAdd',
             addNamePlaceholder: localized('Type a name, then press Enter'),
             label: localized('Quick Add'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             quickAdd: 'name',
             prompts: [{ id: 'p1', text: localized('Add someone') }],
           },
@@ -224,7 +224,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
             id: 'catBin1',
             type: 'CategoricalBin',
             label: localized('Categorise'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             prompts: [
               {
                 id: 'p1',
@@ -256,7 +256,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
             id: 'catBin1',
             type: 'CategoricalBin',
             label: localized('Categorise'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             prompts: [
               {
                 id: 'p1',
@@ -275,8 +275,8 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
       expect(result.success).toBe(true);
     });
   });
-  describe('sociogram highlight.variable type', () => {
-    it('rejects highlight.variable referencing a non-boolean variable', () => {
+  describe('sociogram highlight entry variable type', () => {
+    it('rejects a highlight entry naming a non-boolean variable', () => {
       const base = createBaseProtocol();
       const protocol = {
         ...base,
@@ -285,34 +285,18 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
             id: 'sociogram1',
             type: 'Sociogram',
             label: localized('Sociogram'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
+            layout: 'layoutPosition',
             background: { concentricCircles: 4 },
             prompts: [
               {
                 id: 'p1',
                 text: localized('Highlight'),
-                layout: { layoutVariable: 'layoutPos' },
-                highlight: { allowHighlighting: true, variable: 'age' },
+                highlight: [{ id: 'h1', type: 'person', variable: 'age' }],
               },
             ],
           },
         ],
-        codebook: {
-          ...base.codebook,
-          node: {
-            ...base.codebook.node,
-            person: {
-              ...base.codebook.node.person,
-              variables: {
-                ...base.codebook.node.person.variables,
-                layoutPos: {
-                  name: 'LayoutPos',
-                  type: 'layout',
-                },
-              },
-            },
-          },
-        },
       };
 
       const result = ProtocolSchemaV9.safeParse(withFinishStage(protocol));
@@ -325,7 +309,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
       }
     });
 
-    it('accepts highlight.variable referencing a boolean variable', () => {
+    it('accepts a highlight entry naming a boolean variable', () => {
       const base = createBaseProtocol();
       const protocol = {
         ...base,
@@ -337,10 +321,6 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
               ...base.codebook.node.person,
               variables: {
                 ...base.codebook.node.person.variables,
-                layoutPos: {
-                  name: 'LayoutPos',
-                  type: 'layout',
-                },
                 flagged: {
                   name: 'Flagged',
                   type: 'boolean',
@@ -355,14 +335,14 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
             id: 'sociogram1',
             type: 'Sociogram',
             label: localized('Sociogram'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
+            layout: 'layoutPosition',
             background: { concentricCircles: 4 },
             prompts: [
               {
                 id: 'p1',
                 text: localized('Highlight'),
-                layout: { layoutVariable: 'layoutPos' },
-                highlight: { allowHighlighting: true, variable: 'flagged' },
+                highlight: [{ id: 'h1', type: 'person', variable: 'flagged' }],
               },
             ],
           },
@@ -374,78 +354,42 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
     });
   });
 
-  describe('sociogram layout.layoutVariable type', () => {
-    it('rejects layoutVariable referencing a non-layout variable', () => {
+  describe('sociogram layout', () => {
+    const sociogramWithLayout = (layout: string) => {
       const base = createBaseProtocol();
-      const protocol = {
+      return {
         ...base,
         stages: [
           {
             id: 'sociogram1',
             type: 'Sociogram',
             label: localized('Sociogram'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
+            layout,
             background: { concentricCircles: 4 },
-            prompts: [
-              {
-                id: 'p1',
-                text: localized('Position'),
-                layout: { layoutVariable: 'age' },
-              },
-            ],
+            prompts: [{ id: 'p1', text: localized('Position') }],
           },
         ],
       };
+    };
 
-      const result = ProtocolSchemaV9.safeParse(withFinishStage(protocol));
+    it('rejects a layout naming a node variable', () => {
+      const result = ProtocolSchemaV9.safeParse(
+        withFinishStage(sociogramWithLayout('age')),
+      );
       expect(result.success).toBe(false);
-      if (!result.success) {
-        const issue = result.error.issues.find((i) =>
-          i.path.includes('layoutVariable'),
-        );
-        expect(issue).toBeDefined();
-      }
+      expect(result.error?.issues).toContainEqual(
+        expect.objectContaining({
+          path: ['stages', 0, 'layout'],
+          message: expect.stringMatching(/^Layout ".+" is not defined/),
+        }),
+      );
     });
 
-    it('accepts layoutVariable referencing a layout variable', () => {
-      const base = createBaseProtocol();
-      const protocol = {
-        ...base,
-        codebook: {
-          ...base.codebook,
-          node: {
-            ...base.codebook.node,
-            person: {
-              ...base.codebook.node.person,
-              variables: {
-                ...base.codebook.node.person.variables,
-                layoutPos: {
-                  name: 'LayoutPos',
-                  type: 'layout',
-                },
-              },
-            },
-          },
-        },
-        stages: [
-          {
-            id: 'sociogram1',
-            type: 'Sociogram',
-            label: localized('Sociogram'),
-            subject: { entity: 'node', type: 'person' },
-            background: { concentricCircles: 4 },
-            prompts: [
-              {
-                id: 'p1',
-                text: localized('Position'),
-                layout: { layoutVariable: 'layoutPos' },
-              },
-            ],
-          },
-        ],
-      };
-
-      const result = ProtocolSchemaV9.safeParse(withFinishStage(protocol));
+    it('accepts a layout of the codebook', () => {
+      const result = ProtocolSchemaV9.safeParse(
+        withFinishStage(sociogramWithLayout('layoutPosition')),
+      );
       expect(result.success).toBe(true);
     });
   });
@@ -744,7 +688,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
       id: 'nameGen1',
       type: 'NameGenerator',
       label: localized('Generate'),
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       form: {
         title: localized('Add person'),
         ...formOf([
@@ -785,7 +729,7 @@ describe('Protocol Schema V8 - logic-validation refinements', () => {
           type: 'NameGeneratorQuickAdd',
           addNamePlaceholder: localized('Type a name, then press Enter'),
           label: localized('Generate'),
-          subject: { entity: 'node', type: 'person' },
+          subject: { entity: 'node', types: ['person'] },
           quickAdd: 'name',
           prompts: [{ id: 'p1', text: localized('Who?') }],
           panels: [panelReadingAFileWithAnEdgeRule],

@@ -212,6 +212,17 @@ const dropUnmappedSettings = (
 };
 
 /**
+ * Whether a schema 8 attribute is a layout, which becomes a layout of the
+ * codebook rather than an attribute (`moveLayoutVariablesToLayouts`). A
+ * column named after it is not mapped: the interview reads a layout's
+ * positions from a data file by the layout's name, or by a name the node type
+ * gives it in `rosterLayoutNames`, and a filter rule about it still reads
+ * those positions.
+ */
+const isLayoutVariable = (variable: unknown): boolean =>
+  isRecord(variable) && variable.type === 'layout';
+
+/**
  * The attributes of the node type `type` that the node rules of a side
  * panel's filter name, each with the id that the rule names it by.
  */
@@ -274,10 +285,18 @@ const dropUnmappedFilterRules = (
 ) => {
   const { filter } = panel;
   if (!isRecord(filter) || !Array.isArray(filter.rules)) return;
+  const variables = isRecord(definition.variables) ? definition.variables : {};
   const unmapped = new Set(
     filterRuleAttributes(panel, type, definition).flatMap(
       ({ rule, attribute, name }) =>
-        name !== undefined && !mapped.has(attribute) ? [rule] : [],
+        name !== undefined &&
+        !mapped.has(attribute) &&
+        !(
+          Object.hasOwn(variables, attribute) &&
+          isLayoutVariable(variables[attribute])
+        )
+          ? [rule]
+          : [],
     ),
   );
   if (unmapped.size === 0) return;
@@ -350,7 +369,8 @@ const newVariableName = (
  * A column matches an attribute as `matchColumnsToVariables` matches them: by
  * the attribute's id, or else by its name. A column that matches an encrypted
  * attribute is left unmapped, because a data file is stored without
- * encryption. Every other column that matches nothing gets a new attribute
+ * encryption, and so is a column that matches a layout (`isLayoutVariable`).
+ * Every other column that matches nothing gets a new attribute
  * named after its heading (`newVariableName`), of the type inferred from the
  * column's values (`typeOf`, text for a column that the file does not have),
  * whose id names the file, the node type and the column, so a second stage
@@ -376,7 +396,10 @@ const mapColumns = (
     const match = Object.hasOwn(matched, column) ? matched[column] : undefined;
     if (match !== undefined) {
       const variable = variables[match];
-      if (!(isRecord(variable) && variable.encrypted === true)) {
+      if (
+        !(isRecord(variable) && variable.encrypted === true) &&
+        !isLayoutVariable(variable)
+      ) {
         mapping.push({ column, variable: match });
       }
       continue;

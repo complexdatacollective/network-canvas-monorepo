@@ -2578,7 +2578,7 @@ describe('a fixed value the greedy draw can only complete by breaking a rule', (
     id: 'stage-asks-later',
     type: 'AlterForm',
     label: 'About each person',
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     form: {
       fields: [
         { id: 'field-retired', variable: 'retired', prompt: 'Retired' },
@@ -2601,7 +2601,7 @@ describe('a fixed value the greedy draw can only complete by breaking a rule', (
       type: 'NameGeneratorRoster',
       allAddedNotice: { en: 'There is nothing left to add from this list.' },
       label: 'People',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [{ id: 'p1', text: 'Pick people' }],
       behaviours: { minNodes: nodes, maxNodes: nodes },
     } as unknown as Stage;

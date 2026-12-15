@@ -43,12 +43,6 @@ const configMessages = defineMessages({
     description:
       'Name of the date attribute (codebook variable) type, shown in the attribute type picker and read aloud in icon alt text.',
   },
-  layout: {
-    id: 'architect.config.variables.config.layout',
-    defaultMessage: 'Layout',
-    description:
-      'Name of the layout attribute (codebook variable) type, shown in the attribute type picker and read aloud in icon alt text.',
-  },
   location: {
     id: 'architect.config.variables.config.location',
     defaultMessage: 'Location',
@@ -92,10 +86,6 @@ export const VARIABLE_TYPES = {
   datetime: {
     label: configMessages.date,
     value: 'datetime',
-  },
-  layout: {
-    label: configMessages.layout,
-    value: 'layout',
   },
   location: {
     label: configMessages.location,

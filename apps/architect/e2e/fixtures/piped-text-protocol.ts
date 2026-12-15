@@ -412,7 +412,6 @@ export function protocolWithCensus(): CurrentProtocol {
         id: CENSUS_STAGE_ID,
         type: 'DyadCensus',
         label: { en: 'Who knows whom' },
-        subject: { entity: 'node', type: PERSON_TYPE_ID },
         prompts: [
           {
             id: objectId('census-prompt'),
@@ -420,6 +419,7 @@ export function protocolWithCensus(): CurrentProtocol {
               en: `Do {${label('dyadSource')}} and {${label('dyadTarget')}} know each other?`,
             },
             createEdge: KNOWS_TYPE_ID,
+            nodeTypes: [PERSON_TYPE_ID],
           },
         ],
       },

@@ -53,7 +53,7 @@ function useCompletePlacement({
               direction: 'forwards',
               isMet: allPlaced,
               kind: 'unplaced_nodes',
-              toast: {
+              hint: {
                 description: notice
                   ? resolve(notice, {
                       subject,
@@ -61,7 +61,6 @@ function useCompletePlacement({
                       .text
                   : undefined,
                 variant: 'destructive',
-                anchor: 'forward',
                 timeout: 4000,
               },
             },

@@ -39,9 +39,9 @@ const RELATIONSHIP = fixtureVariableId(
 );
 const AGE = fixtureVariableId({ entity: 'node', typeName: 'person' }, 'age');
 // An attribute of a type that no input control collects.
-const LAYOUT = fixtureVariableId(
+const LOCATION = fixtureVariableId(
   { entity: 'node', typeName: 'person' },
-  'layout',
+  'location',
 );
 
 const FIXTURE = loadFixtureStage('alter-form-1');
@@ -425,7 +425,7 @@ describe('a field block with a problem', () => {
           TWO_FIELDS[0],
           {
             id: AGE_FIELD,
-            variable: LAYOUT,
+            variable: LOCATION,
             prompt: { 'en-US': 'Where are they?' },
           },
         ],

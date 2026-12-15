@@ -147,6 +147,30 @@ const nameMessages = defineMessages({
     description:
       'Name of a contextual attribute: the number of a node among the nodes of its type, in the order in which they were added.',
   },
+  sourceNodeLabel: {
+    id: 'protocolBuilder.contextualValues.sourceNodeLabel',
+    defaultMessage: 'Label of the source node',
+    description:
+      'Name of a contextual attribute: the label of the node that a directed edge starts at. One line of a Network Composer shows two nodes and the edges between them.',
+  },
+  targetNodeLabel: {
+    id: 'protocolBuilder.contextualValues.targetNodeLabel',
+    defaultMessage: 'Label of the target node',
+    description:
+      'Name of a contextual attribute: the label of the node that a directed edge points to. One line of a Network Composer shows two nodes and the edges between them.',
+  },
+  firstNodeLabel: {
+    id: 'protocolBuilder.contextualValues.firstNodeLabel',
+    defaultMessage: 'Label of the first node',
+    description:
+      'Name of a contextual attribute: the label of the first of the two nodes that one line of a Network Composer shows.',
+  },
+  secondNodeLabel: {
+    id: 'protocolBuilder.contextualValues.secondNodeLabel',
+    defaultMessage: 'Label of the second node',
+    description:
+      'Name of a contextual attribute: the label of the second of the two nodes that one line of a Network Composer shows.',
+  },
   personIsParticipant: {
     id: 'protocolBuilder.contextualValues.personIsParticipant',
     defaultMessage: 'The person is the participant',

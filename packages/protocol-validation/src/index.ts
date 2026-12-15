@@ -5,6 +5,7 @@ import {
   collectEntityAttributeReferences,
   collectEntityTypeReferences,
   collectEntityTypeReferencesFromSchema,
+  collectLayoutReferences,
   collectStageReferences,
   declaredStageReferenceSites,
 } from './utils/collectEntityAttributeReferences.ts';
@@ -319,6 +320,7 @@ export {
   type DynamicValueWithholding,
   dynamicValueArgumentsAt,
   dynamicValueCaseOf,
+  dynamicValueLabelOnlyRolesAt,
   dynamicValueNameFor,
   dynamicValueParticipantRolesAt,
   dynamicValueReferencesIn,
@@ -678,6 +680,29 @@ export {
   readDataFileColumns,
 } from './utils/dataFileColumns.ts';
 export {
+  findRulesNamingLayout,
+  findUnreachableLayoutReads,
+  firstPromptStartsWithUnplacedNodes,
+  getLayoutsOfNodeType,
+  getLayoutUsage,
+  getNodeTypesWithLayout,
+  getStageLayoutUses,
+} from './utils/layoutUsage.ts';
+export {
+  findStagesWithoutEligibleWork,
+  findUnworkableOneToManyTypes,
+} from './utils/edgeTypeStageWork.ts';
+export {
+  getCensusPromptNodeTypes,
+  getSingleStageNodeType,
+  getStageNodeTypes,
+  nodeTypeCapabilityOf,
+} from './schemas/9/stage-capabilities.ts';
+export {
+  type ResolvedSubject,
+  resolveSubjectValue,
+} from './schemas/9/common/subjects.ts';
+export {
   findRosterCharacterProblems,
   type RosterCharacterProblem,
   type RosterCharacterReport,
@@ -698,6 +723,7 @@ export {
   collectEntityAttributeReferences,
   collectEntityTypeReferences,
   collectEntityTypeReferencesFromSchema,
+  collectLayoutReferences,
   collectStageReferences,
   createNetcanvasReader,
   declaredStageReferenceSites,

@@ -156,7 +156,7 @@ const nameGenerator = (
     id: testId('name-generator'),
     label: en('Name generator'),
     type: 'NameGenerator',
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
     form: {
       title: en('Add a person'),
       content: en(printContentDocument(content)),
@@ -175,7 +175,7 @@ const alterForm = (
     id: testId('alter-form'),
     label: en('About each person'),
     type: 'AlterForm',
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
     form: { content, fields: variables.map(formField) },
     ...extra,
   }) as unknown as Stage;
@@ -184,12 +184,12 @@ const dyadCensus: Stage = {
   id: testId('dyad-census'),
   label: en('Who knows whom'),
   type: 'DyadCensus',
-  subject: { entity: 'node', type: PERSON },
   prompts: [
     {
       id: testId('dyad-census-prompt'),
       text: en('Do they know each other?'),
       createEdge: KNOWS,
+      nodeTypes: [PERSON],
     },
   ],
 } as unknown as Stage;

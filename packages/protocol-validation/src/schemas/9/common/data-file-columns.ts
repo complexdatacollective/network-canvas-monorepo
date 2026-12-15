@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
+import { resolveSubjectValue } from './subjects.ts';
 
 type Path = (string | number)[];
 
@@ -110,14 +111,8 @@ const variablesOfStageSubject = (
   codebook: unknown,
   stage: Record<string, unknown>,
 ): Record<string, unknown> | undefined => {
-  const subject = stage.subject;
-  if (
-    !isRecord(subject) ||
-    subject.entity !== 'node' ||
-    typeof subject.type !== 'string'
-  ) {
-    return undefined;
-  }
+  const subject = resolveSubjectValue(stage.subject);
+  if (subject?.entity !== 'node') return undefined;
   const nodeTypes = isRecord(codebook)
     ? ownRecord(codebook, 'node')
     : undefined;
@@ -160,13 +155,9 @@ type DataFileColumnMapping = Readonly<{
  */
 const stageColumnMappings = (stage: unknown): DataFileColumnMapping[] => {
   if (!isRecord(stage)) return [];
-  const subject = stage.subject;
-  const nodeType =
-    isRecord(subject) &&
-    subject.entity === 'node' &&
-    typeof subject.type === 'string'
-      ? subject.type
-      : undefined;
+  // A stage that creates nodes from a data file has one node type.
+  const subject = resolveSubjectValue(stage.subject);
+  const nodeType = subject?.entity === 'node' ? subject.type : undefined;
   const mappings: DataFileColumnMapping[] = [];
   if (Array.isArray(stage.columnMapping)) {
     mappings.push({

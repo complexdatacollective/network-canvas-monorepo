@@ -222,7 +222,7 @@ function buildStage(otherVariable = OTHER_VARIABLE): CategoricalBinStage {
     id: STAGE_ID,
     type: 'CategoricalBin',
     label: { en: 'Categorise people' },
-    subject: { entity: 'node', type: NODE_TYPE },
+    subject: { entity: 'node', types: [NODE_TYPE] },
     prompts: [
       {
         id: PROMPT_ID,
@@ -633,17 +633,22 @@ describe('CategoricalBin other-input honours codebook validation', () => {
     expect(track).not.toHaveBeenCalled();
   });
 
-  it('keeps the Other answer open with the error, and commits nothing, when the node update is rejected', async () => {
+  it('keeps the Other answer open, and commits nothing, when the node update is rejected', async () => {
     const { store, getDndStore } = renderCategoricalBin(undefined, false, true);
 
     await dropNodeIntoOtherBin(getDndStore);
     fireEvent.change(await screen.findByRole('textbox'), {
       target: { value: 'kept for a retry' },
     });
-    fireEvent.click(screen.getByTestId('dialog-submit'));
+    const submit = screen.getByTestId('dialog-submit');
+    fireEvent.click(submit);
+    expect(submit).toHaveAttribute('aria-busy', 'true');
 
-    expect(await screen.findByText('An error occurred.')).toBeVisible();
+    // The interview reports the refused write (RefusedWriteDialog); the
+    // question stays open with the answer as typed, and no error of its own.
+    await waitFor(() => expect(submit).toHaveAttribute('aria-busy', 'false'));
     expect(screen.getByRole('textbox')).toHaveValue('kept for a retry');
+    expect(screen.queryByText('An error occurred.')).toBeNull();
     expect(getOtherAttribute(store)).toBeUndefined();
 
     await act(async () => {

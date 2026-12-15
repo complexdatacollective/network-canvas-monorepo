@@ -7,7 +7,7 @@
     - button "Dee"
     - button "Eve"
   - status:
-    - heading "Place people in the circles based on how close you are to them." [level=4]
+    - heading "Link people who know each other." [level=4]
   - button "Hide instructions" [expanded]
   - button "Pause automatic layout"
   - progressbar "Progress indicator": x
@@ -15,7 +15,7 @@
   - navigation "Interview navigation":
     - toolbar "Interview controls":
       - group "Move through the interview":
-        - button "Previous Step" [disabled]
+        - button "Previous Step"
         - button "Next Step"
     - status
   - region "Interview notifications"

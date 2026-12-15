@@ -24,6 +24,7 @@ import type {
 } from '@codaco/network-exporters/input';
 import {
   CURRENT_SCHEMA_VERSION,
+  getLayoutUsage,
   hashProtocol,
 } from '@codaco/protocol-validation';
 
@@ -269,6 +270,12 @@ async function exportVersion(
       hash,
       name: protocol.name ?? payload.name,
       codebook,
+      layoutNodeTypes: Object.fromEntries(
+        Object.entries(getLayoutUsage(protocol)).map(([layoutId, usage]) => [
+          layoutId,
+          usage.nodeTypes,
+        ]),
+      ),
       localization: protocol.localization,
       ...(protocol.interfaceText !== undefined && {
         interfaceText: protocol.interfaceText,

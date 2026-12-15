@@ -82,6 +82,28 @@ La forma predeterminada también se usa cuando el atributo seleccionado no se ha
 
 ![La asignación de formas de is_person asigna Círculo a Verdadero y deja Falso sin asignar para que use la forma predeterminada](/assets/img/architect/node-shape-variable-mapping.jpg)
 
+<AppOnly app="current">
+
+### Tipos de vínculo dirigidos {#directed-edge-types}
+
+En un protocolo del esquema 9, un tipo de vínculo puede ser **Dirigido**. Lo estableces en la sección **Dirección y conexiones** del editor del tipo de vínculo. Un vínculo de un tipo dirigido va de un nodo, su origen, a otro, su destino, como «da consejos a». Dos vínculos del mismo tipo dirigido pueden unir los mismos dos nodos en direcciones opuestas, y cada uno es un vínculo distinto, con sus propios atributos. Un vínculo de un tipo no dirigido, como «tiene amistad con», no tiene dirección, y dos nodos solo pueden estar unidos por un único vínculo de ese tipo. Los tipos de vínculo son no dirigidos salvo que los conviertas en dirigidos, y todos los tipos de vínculo de un protocolo actualizado desde una versión anterior del esquema son no dirigidos.
+
+Las etapas que crean vínculos preguntan por separado por cada dirección de un tipo dirigido, y los lienzos dibujan un vínculo dirigido con una punta de flecha en su destino. Consulta las páginas de las interfaces [«Sociograma»](/es/design-protocols/interface-documentation/sociogram), [«Censo de díadas»](/es/design-protocols/interface-documentation/dyad-census) y [«Censo de díadas de uno a muchos»](/es/design-protocols/interface-documentation/one-to-many-dyad-census) para más detalles.
+
+Si alguna etapa usa el tipo de vínculo, Architect te pide que confirmes el cambio, con **Convertir en dirigido** o **Convertir en no dirigido**, y enumera las etapas a las que afecta. Cuando conviertes un tipo de vínculo en no dirigido, las conexiones permitidas que nombran los mismos dos tipos de nodo en orden inverso se fusionan en una sola, y el ajuste **Vínculos creados por esta pregunta** se elimina de las preguntas de todas las etapas [«Censo de díadas de uno a muchos»](/es/design-protocols/interface-documentation/one-to-many-dyad-census) que crean vínculos de ese tipo. Una pregunta que tenía el valor **De los nodos de la lista al nodo focal** pasa entonces a crear vínculos sin dirección. Una etapa [«Genealogía familiar»](/es/design-protocols/interface-documentation/family-pedigree) necesita un tipo de vínculo no dirigido, así que Architect no te deja convertir un tipo de vínculo en dirigido mientras lo usa una etapa «Genealogía familiar».
+
+Antes de recoger datos, decide si cada tipo de vínculo es dirigido, y no lo cambies después. Las entrevistas que se realizaron antes del cambio conservan sus vínculos tal como se registraron.
+
+### Conexiones permitidas {#allowed-connections}
+
+En un protocolo del esquema 9, un tipo de vínculo puede indicar, en **Conexiones permitidas**, los pares de tipos de nodo que sus vínculos pueden conectar. Añade un par con **Añadir conexión**. En un tipo de vínculo dirigido, cada par nombra el tipo de nodo del origen, en **Desde**, y el tipo de nodo del destino, en **Hacia**. En un tipo de vínculo no dirigido, cada par se escribe **Entre** un tipo de nodo **y** otro, y el orden no importa. Un par puede nombrar dos veces el mismo tipo de nodo, lo que permite vínculos entre dos nodos de ese tipo.
+
+Un tipo de vínculo sin conexiones permitidas, que se muestra como **Cualquier par de tipos de nodo**, puede conectar nodos de cualquier tipo. Ningún tipo de vínculo de un protocolo actualizado desde una versión anterior del esquema tiene conexiones permitidas.
+
+Las etapas que crean vínculos usan las conexiones permitidas para decidir qué nodos se pueden conectar, y Architect rechaza una etapa que crea vínculos de un tipo que no permite ningún par de los tipos de nodo de la etapa. Del mismo modo, Architect no guarda las conexiones permitidas si dejan a una etapa que crea vínculos de ese tipo sin ningún par de nodos que pueda conectar. No se puede eliminar un tipo de nodo que un tipo de vínculo incluye en sus conexiones permitidas. Architect muestra «Este tipo de nodo se usa en las conexiones permitidas del tipo de vínculo» y el nombre del tipo de vínculo. Quita primero el tipo de nodo de esas conexiones.
+
+</AppOnly>
+
 ## Atributos {#variables}
 
 Cada atributo muestra su nombre, su tipo, su [control de entrada](/es/design-protocols/key-concepts/input-controls) y dónde se usa. Igual que con los tipos de entidad, puedes ir a cualquiera de las etapas en las que se usa un atributo haciendo clic en el nombre de esa etapa, en el apartado «Se utiliza en».
@@ -95,6 +117,27 @@ En Architect, los cambios que haces en el libro de códigos desde el editor de u
 Si un atributo está definido pero deja de usarse, aparece en el libro de códigos marcado como **sin usar**. Solo se pueden eliminar del libro de códigos los atributos que no se usan. Los tipos de entidad tampoco se pueden eliminar a menos que no se usen en el protocolo.
 
 ![En la vista del libro de códigos se pueden eliminar los atributos marcados como «sin usar» y los tipos de entidad que no se usan.](/assets/img/key-concepts/codebook/unused-variables.png)
+
+<AppOnly app="current">
+
+## Disposiciones {#layouts}
+
+En un protocolo del esquema 9, las posiciones de los nodos se guardan en **disposiciones**. Una disposición es un conjunto de posiciones de nodos que tiene un nombre. Una etapa «Sociograma» o «Compositor de redes» coloca los nodos en la disposición que nombra, y una etapa «Sociograma» o «Compositor de redes» posterior, o una vista predefinida de una etapa «Narrativa», que nombre la misma disposición muestra los nodos donde se colocaron. Un nodo puede tener posiciones en varias disposiciones. Para crear una disposición, escribe un nombre nuevo en el selector de disposición de una etapa «Sociograma» o «Compositor de redes». Cada disposición necesita un nombre que no tenga ninguna otra disposición ni ningún atributo de nodo. En los datos exportados, los nombres de las columnas se forman a partir del nombre de cada disposición, como `<name>_x` y `<name>_y`, así que Architect también rechaza un nombre de disposición que daría a una de estas columnas el mismo nombre que una columna de otra disposición o de un atributo de nodo.
+
+La sección **Disposiciones** del libro de códigos muestra cada disposición con:
+
+- **Se crea en**: las etapas «Sociograma» y «Compositor de redes» que colocan nodos en ella;
+- **Se muestra en**: las etapas que muestran sus posiciones, como las vistas predefinidas de una etapa «Narrativa»;
+- **Se aplica a**: los tipos de nodo que tienen posiciones en ella;
+- **Etapas con reglas que la mencionan**: las etapas con un filtro, lógica de salto o una condición que nombra la disposición. Estas reglas proceden de protocolos actualizados desde una versión anterior del esquema. Consulta [Filtrado de la red](/es/design-protocols/key-concepts/network-filtering#filters-on-stages-with-several-node-types).
+
+Una disposición que ninguna etapa ni ninguna regla usa se marca como **sin usar** y se puede eliminar con **Eliminar disposición**. Cada tipo de nodo también muestra las disposiciones que tienen posiciones para ese tipo.
+
+Si una etapa muestra posiciones de una disposición en la que ninguna etapa coloca nodos de alguno de sus tipos de nodo, Architect muestra en la línea de tiempo la advertencia «Hay nodos que ninguna etapa coloca en una disposición». Esos nodos solo se muestran si una lista predefinida les da posiciones en la disposición.
+
+Cuando un protocolo se actualiza al esquema 9, cada atributo de disposición pasa a ser una disposición con el mismo nombre, y los atributos de disposición de varios tipos de nodo que comparten un mismo id pasan a ser una sola disposición. Si ese nombre coincide con el nombre de otra disposición o de un atributo de nodo, o con alguna de las columnas de exportación de estos, se le añade el nombre del tipo de nodo, seguido de un número si ese nombre también está ocupado. Las columnas de exportación de esa disposición cambian de nombre en consecuencia. En los datos exportados, cada disposición aparece como dos columnas con su nombre y los sufijos `_x` y `_y` (consulta [Disposición](/es/analyze-data/data-dictionary#layout)).
+
+</AppOnly>
 
 ## Recursos de red {#network-assets}
 

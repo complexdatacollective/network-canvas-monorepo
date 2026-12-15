@@ -25,6 +25,7 @@ import {
 import type { RootState } from '~/ducks/store';
 import { getAllVariablesByUUID, getType } from '~/selectors/codebook';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
+import { getLayoutEntries } from '~/selectors/codebook/layouts';
 import {
   getEntityTypeUsageHitsById,
   getVariableUsageHits,
@@ -73,6 +74,12 @@ const extraMessages = defineMessages({
     defaultMessage: 'Used in the participant’s dynamic attribute "{name}"',
     description:
       "Entry in the Used In cell of a codebook attribute: a dynamic attribute of the participant (the person being interviewed) shows the attribute, or uses it to choose between versions of its wording. A dynamic attribute is a value, such as a greeting, that the codebook defines for the participant. name is the dynamic attribute's name.",
+  },
+  endpointRule: {
+    id: 'architect.codebook.usage.endpointRule',
+    defaultMessage: 'Used in the allowed connections of "{name}"',
+    description:
+      "Entry in the Used In cell of a codebook node type: an edge type lists this node type in its allowed connections (the pairs of node types that edges of that type may connect). name is that edge type's name. Read by the researcher.",
   },
   elsewhere: {
     id: 'architect.codebook.usage.elsewhere',
@@ -192,6 +199,13 @@ const definitionsReading = (
   );
 };
 
+/** The parts of an entity type's definition that are its own text. */
+const isCodebookTextPart = (part: unknown): boolean =>
+  part === 'label' ||
+  part === 'dynamicAttributes' ||
+  part === 'conditions' ||
+  part === 'functions';
+
 /**
  * Describes where a set of reference hits sit, as the rows of the Codebook's
  * "Used In" cell (with duplicates removed). The printable summary's "Used In"
@@ -238,6 +252,7 @@ export const getUsageAsStageMeta = (
   // By entity, type and definition key, so one Label or dynamic attribute
   // that reads an attribute in several places is named once.
   const codebookTextUses = new Map<string, string>();
+  const ruleEdgeTypeNames = new Set<string>();
   const stagesByIndex = new Map<number, StageMeta>();
   let hasUndescribableHit = false;
 
@@ -338,6 +353,17 @@ export const getUsageAsStageMeta = (
         }
         continue;
       }
+
+      // Apart from its own text (its dynamic attributes, conditions and
+      // functions, described above), an edge type names a node type only in
+      // its allowed connections.
+      if (entity === 'edge' && !isCodebookTextPart(part)) {
+        const edgeTypeName = entryOf(entityDefinition, 'name');
+        ruleEdgeTypeNames.add(
+          typeof edgeTypeName === 'string' ? edgeTypeName : unknown(),
+        );
+        continue;
+      }
     }
 
     hasUndescribableHit = true;
@@ -359,12 +385,19 @@ export const getUsageAsStageMeta = (
     ...new Set(codebookTextUses.values()),
   ].map((label) => ({ label }));
 
+  const endpointRulesWithMeta: UsageMeta[] = [...ruleEdgeTypeNames].map(
+    (name) => ({
+      label: intl.formatMessage(extraMessages.endpointRule, { name }),
+    }),
+  );
+
   const fallbackWithMeta: UsageMeta[] =
     hasUndescribableHit &&
     stageVariablesWithMeta.length === 0 &&
     codebookVariablesWithMeta.length === 0 &&
     shapeMappingsWithMeta.length === 0 &&
-    codebookTextWithMeta.length === 0
+    codebookTextWithMeta.length === 0 &&
+    endpointRulesWithMeta.length === 0
       ? [{ label: intl.formatMessage(extraMessages.elsewhere) }]
       : [];
 
@@ -373,6 +406,7 @@ export const getUsageAsStageMeta = (
     ...codebookVariablesWithMeta,
     ...shapeMappingsWithMeta,
     ...codebookTextWithMeta,
+    ...endpointRulesWithMeta,
     ...fallbackWithMeta,
   ];
 };
@@ -436,6 +470,65 @@ export const makeGetEntityWithUsage = <
           usage,
         };
       };
+    },
+  );
+
+export type LayoutWithUsage = {
+  id: string;
+  name: string;
+  setBy: UsageMeta[];
+  readBy: UsageMeta[];
+  namedByRules: UsageMeta[];
+  nodeTypes: { id: string; name: string }[];
+  inUse: boolean;
+};
+
+/**
+ * Creates a selector for the codebook's layouts, each with the stages that
+ * set it, read it or name it in a rule, described as "Used In" rows are.
+ */
+export const makeGetLayoutsWithUsage = (intl: IntlShape = defaultIntl) =>
+  createSelector(
+    [
+      getLayoutEntries,
+      getProtocol,
+      getStageMetaByIndex,
+      getVariableMetaByIndex,
+      getCodebook,
+    ],
+    (
+      layouts,
+      protocol,
+      stageMetaByIndex,
+      variableMetaByIndex,
+      codebook,
+    ): LayoutWithUsage[] => {
+      const stageIndex = new Map<string, number>(
+        (protocol?.stages ?? []).map((stage, index) => [stage.id, index]),
+      );
+      const describe = (stageIds: string[]) =>
+        getUsageAsStageMeta(
+          stageMetaByIndex,
+          variableMetaByIndex,
+          stageIds.flatMap((stageId) => {
+            const index = stageIndex.get(stageId);
+            return index === undefined ? [] : [{ path: ['stages', index] }];
+          }),
+          codebook ?? undefined,
+          intl,
+        );
+      return layouts.map((layout) => ({
+        id: layout.id,
+        name: layout.name,
+        setBy: describe(layout.setBy),
+        readBy: describe(layout.readBy),
+        namedByRules: describe(layout.namedByRules),
+        nodeTypes: layout.nodeTypes.map((id) => ({
+          id,
+          name: codebook?.node?.[id]?.name ?? id,
+        })),
+        inUse: layout.inUse,
+      }));
     },
   );
 

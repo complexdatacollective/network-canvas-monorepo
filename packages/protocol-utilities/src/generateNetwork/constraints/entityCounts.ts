@@ -1,4 +1,5 @@
 import type { Stage } from '@codaco/protocol-validation';
+import { edgeTypeAllowsAnyPair } from '@codaco/protocol-validation/edge-type-rules';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
@@ -13,7 +14,11 @@ import {
   type NodeCreationStage,
   requiredNodeCount,
 } from '../nodes.ts';
-import { getSubjectType } from '../subject.ts';
+import {
+  censusPromptNodeTypes,
+  getSingleStageNodeType,
+  getStageNodeTypes,
+} from '../subject.ts';
 import { ruleBrokenByFixedValues } from './brokenRules.ts';
 import {
   declaresNodeCollection,
@@ -123,6 +128,9 @@ export type NodeConstraintsFor = (
 /** What `writtenAfter` gives: the variables that the forms after a stage ask. */
 type AskedAfter = ReturnType<typeof writtenAfter>;
 
+/** The parts of a codebook the edge type rules read. */
+type EdgeRulesCodebook = Parameters<typeof edgeTypeAllowsAnyPair>[0];
+
 /**
  * The values that a roster with no rows gives every person that the
  * generator makes up for it, through any of its prompts (`NodeCreation.given`).
@@ -159,14 +167,17 @@ function intersectionOf(
 /**
  * What a name generator asks of every person that it adds, whichever prompt
  * adds them: the fields that its form always shows, or every variable where
- * no prompt declares a collection (`declaresNodeCollection`).
+ * no prompt declares a collection (`declaresNodeCollection`). A Network
+ * Composer asks the quick-add field and form of the node entry of `nodeType`.
  */
 function askedOfEveryPerson(
   stage: NodeCreationStage,
   protocol: ReturnType<typeof protocolWrites>,
+  nodeType: string,
 ): ReadonlySet<string> | 'all' {
   if (stage.type === 'NetworkComposer') {
-    return nodeVariablesAskedOnCreation(stage, protocol).always;
+    return nodeVariablesAskedOnCreation(stage, protocol, false, nodeType)
+      .always;
   }
   if (stage.type === 'NameGeneratorRoster') return new Set();
   // A prompt that declares no collection asks every variable, so it asks
@@ -668,6 +679,10 @@ function createsEdges(probability: { min: number; max: number }): boolean {
  * It is read from `stages` unless a caller that counts only the first stages of
  * a protocol gives the one read from the whole protocol, since a form after the
  * counted stages still lets the participant change a row's value.
+ *
+ * `codebook` supplies each edge type's endpoint rules: a stage creates no
+ * edge of a type whose rules allow no pair of the node types that it pairs.
+ * Without a codebook every edge type is read as unrestricted.
  */
 export function requiredEntityCounts(
   stages: Stage[],
@@ -675,6 +690,7 @@ export function requiredEntityCounts(
   externalData?: Record<string, NcNode[]>,
   nodeConstraints?: NodeConstraintsFor,
   respectSkipLogicAndFiltering = false,
+  codebook?: EdgeRulesCodebook,
   askedAfter: AskedAfter = writtenAfter(stages, new Set(stages)),
 ): RequiredCounts {
   const node: NodeCounts = new Map();
@@ -707,58 +723,74 @@ export function requiredEntityCounts(
     );
   };
 
+  /** Whether an edge of `edgeType` may join any pair of `nodeTypes`. */
+  const mayCreate = (edgeType: string, nodeTypes: readonly string[]) =>
+    nodeTypes.length > 0 &&
+    (codebook === undefined ||
+      edgeTypeAllowsAnyPair(codebook, edgeType, nodeTypes));
+
   const protocol = protocolWrites(stages);
   for (let stageIndex = 0; stageIndex < stages.length; stageIndex++) {
     const stage = stages[stageIndex]!;
     if (isNodeCreationStage(stage)) {
-      const nodeType = getSubjectType(stage.subject, 'node');
-      if (nodeType === undefined) continue;
-
-      const tally = tallyFor(node, nodeType);
+      // A Network Composer adds people of each of its node entries' types.
+      const nodeTypes =
+        stage.type === 'NetworkComposer'
+          ? (getStageNodeTypes(stage) ?? [])
+          : [getSingleStageNodeType(stage)].filter(
+              (type): type is string => type !== undefined,
+            );
       // A stage adds at most its ceiling, so it must add no more than that.
       const required = Math.min(
         requiredNodeCount(stage, respectSkipLogicAndFiltering),
         getNodeCountBounds(stage, config).maxNodes,
       );
-      // A stage without a prompt adds nobody.
+      // A stage without a prompt adds nobody. A Network Composer requires
+      // nobody (`requiredNodeCount`), of any of its node entries' types.
       const count =
         stage.type !== 'NetworkComposer' && stage.prompts.length === 0
           ? 0
           : required;
-      // Only a roster stage is held to its rows. Every other node-creation
-      // stage may fabricate, so a roster it also draws from lowers nothing. Of
-      // those rows, only the ones the rules admit bound it — a pool none of
-      // them can be drawn from ends the stage exactly as an exhausted one does.
-      const pool =
-        stage.type === 'NameGeneratorRoster'
-          ? drawableRosterPool(
-              stage,
-              stageIndex,
-              nodeType,
-              externalData?.[stage.id],
-            )
-          : undefined;
 
-      if (pool === undefined) {
-        const writes = askedOfEveryPerson(stage, protocol);
-        tally.fabricated.push({
-          count,
-          stageIndex,
-          writes,
-          askedThroughForm:
-            writes === 'all' || stage.type === 'NameGeneratorRoster'
-              ? writes
-              : nodeVariablesAskedOnCreation(stage, protocol, true).always,
-          ...(stage.type === 'NameGeneratorRoster'
-            ? { given: madeUpRosterValues(stage) }
-            : {}),
-        });
-      } else {
-        tally.rosterStages.push({
-          stageIndex,
-          drawn: Math.min(count, pool.length),
-          pool,
-        });
+      for (const nodeType of nodeTypes) {
+        const tally = tallyFor(node, nodeType);
+        // Only a roster stage is held to its rows. Every other node-creation
+        // stage may fabricate, so a roster it also draws from lowers nothing.
+        // Of those rows, only the ones the rules admit bound it — a pool none
+        // of them can be drawn from ends the stage exactly as an exhausted one
+        // does.
+        const pool =
+          stage.type === 'NameGeneratorRoster'
+            ? drawableRosterPool(
+                stage,
+                stageIndex,
+                nodeType,
+                externalData?.[stage.id],
+              )
+            : undefined;
+
+        if (pool === undefined) {
+          const writes = askedOfEveryPerson(stage, protocol, nodeType);
+          tally.fabricated.push({
+            count,
+            stageIndex,
+            writes,
+            askedThroughForm:
+              writes === 'all' || stage.type === 'NameGeneratorRoster'
+                ? writes
+                : nodeVariablesAskedOnCreation(stage, protocol, true, nodeType)
+                    .always,
+            ...(stage.type === 'NameGeneratorRoster'
+              ? { given: madeUpRosterValues(stage) }
+              : {}),
+          });
+        } else {
+          tally.rosterStages.push({
+            stageIndex,
+            drawn: Math.min(count, pool.length),
+            pool,
+          });
+        }
       }
 
       if (
@@ -768,7 +800,9 @@ export function requiredEntityCounts(
         // Mirrors `handleNetworkComposer`'s read exactly (no `entity` check).
         for (const edgeDef of stage.edges ?? []) {
           const edgeType = edgeDef.subject?.type;
-          if (edgeType !== undefined) edge.add(edgeType);
+          if (edgeType !== undefined && mayCreate(edgeType, nodeTypes)) {
+            edge.add(edgeType);
+          }
         }
       }
       continue;
@@ -782,17 +816,22 @@ export function requiredEntityCounts(
       // A census whose configured probability cannot rise above zero creates
       // nothing at all.
       if (!createsEdges(config.censusEdgeProbability)) continue;
+      // Each prompt pairs the nodes of its own node types.
       for (const prompt of stage.prompts) {
-        if (prompt.createEdge) edge.add(prompt.createEdge);
+        const edgeType = prompt.createEdge;
+        if (edgeType && mayCreate(edgeType, censusPromptNodeTypes(prompt))) {
+          edge.add(edgeType);
+        }
       }
       continue;
     }
 
     if (stage.type === 'Sociogram') {
       if (!createsEdges(config.sociogramEdgeProbability)) continue;
+      const nodeTypes = getStageNodeTypes(stage) ?? [];
       for (const prompt of stage.prompts) {
         const edgeType = prompt.edges?.create;
-        if (edgeType) edge.add(edgeType);
+        if (edgeType && mayCreate(edgeType, nodeTypes)) edge.add(edgeType);
       }
     }
   }

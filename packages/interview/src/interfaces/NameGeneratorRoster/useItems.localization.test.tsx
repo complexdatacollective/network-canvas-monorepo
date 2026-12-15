@@ -73,7 +73,7 @@ function RosterLabels() {
       allAddedNotice: { en: 'There is nothing left to add from this list.' },
       panelTitle: { en: 'Available to add' },
       label: { en: 'Authored stage' },
-      subject: { entity: 'node', type: PERSON_TYPE },
+      subject: { entity: 'node', types: [PERSON_TYPE] },
       dataSource: 'source',
       columnMapping: [
         { column: 'name', variable: asEntityAttributeReference(NAME_VAR) },

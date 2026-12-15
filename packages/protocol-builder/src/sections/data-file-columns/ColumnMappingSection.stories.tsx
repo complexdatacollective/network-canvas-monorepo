@@ -172,7 +172,10 @@ export const MappedAutomatically: Story = {
 export const CreatingAnAttribute: Story = {
   args: {
     stage: rosterStage({
-      subject: { entity: 'node', type: fixtureTypeId('node', 'family member') },
+      subject: {
+        entity: 'node',
+        types: [fixtureTypeId('node', 'family member')],
+      },
     }),
   },
   play: async ({ canvasElement }) => {

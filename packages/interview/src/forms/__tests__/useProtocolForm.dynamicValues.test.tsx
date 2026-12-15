@@ -97,7 +97,7 @@ const stageShowing = (prompt: string) =>
     id: 'stage',
     type: 'NameGenerator',
     label: { en: 'People' },
-    subject: { entity: 'node', type: NODE_TYPE },
+    subject: { entity: 'node', types: [NODE_TYPE] },
     form: formOf([
       {
         id: testId('field-L97'),
@@ -615,7 +615,7 @@ describe('useProtocolForm dynamic values on a form whose logic hides a field', (
       id: 'stage',
       type: 'NameGenerator',
       label: { en: 'People' },
-      subject: { entity: 'node', type: NODE_TYPE },
+      subject: { entity: 'node', types: [NODE_TYPE] },
       form,
       prompts: [{ id: 'prompt', text: { en: 'Who?' } }],
       ...stageLogic,

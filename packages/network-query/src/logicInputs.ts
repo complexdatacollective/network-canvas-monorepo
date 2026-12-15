@@ -1,12 +1,12 @@
-import {
-  type Condition,
-  type FunctionUse,
-  type LocaleTag,
-  type LogicInputs,
-  type LogicValue,
-  type ParsedDynamicValuePath,
-  parseDynamicValueName,
+import type {
+  Condition,
+  FunctionUse,
+  LocaleTag,
+  LogicInputs,
+  LogicValue,
+  ParsedDynamicValuePath,
 } from '@codaco/protocol-validation';
+import { parseDynamicValueName } from '@codaco/protocol-validation/label-reading';
 import { isUnanswered, readOwnProperty } from '@codaco/shared-consts';
 
 import { conditionHoldsWith } from './conditions.ts';

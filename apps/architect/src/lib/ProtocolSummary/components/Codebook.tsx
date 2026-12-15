@@ -2,6 +2,7 @@ import { toPairs } from 'es-toolkit/compat';
 import { useContext } from 'react';
 
 import Entity from './Entity';
+import Layouts from './Layouts';
 import SummaryContext from './SummaryContext';
 
 /**
@@ -43,6 +44,7 @@ const Codebook = () => {
           definition={edge}
         />
       ))}
+      <Layouts />
     </div>
   );
 };

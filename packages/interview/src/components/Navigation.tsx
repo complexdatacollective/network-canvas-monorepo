@@ -3,8 +3,7 @@
 import { useDirection } from '@base-ui/react/direction-provider';
 import { Drawer } from '@base-ui/react/drawer';
 import { ChevronLeft, ChevronRight, List, LogOut } from 'lucide-react';
-import { AnimatePresence, LayoutGroup } from 'motion/react';
-import { type Ref, useCallback, useId, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 
 import { commonMessages } from '@codaco/app-i18n/common';
 import { AppMessage } from '@codaco/app-i18n/react';
@@ -30,9 +29,9 @@ import { cx } from '@codaco/fresco-ui/utils/cva';
 import { navigationMessages as messages } from '../i18n/navigationMessages';
 import type { UnavailableStage } from '../selectors/skip-logic';
 import { useSyncFlush } from '../store/SyncFlushContext';
+import { NavigationHint } from '../toast/NavigationHint';
 import DisplayOptionsButton, { useDisplayOptions } from './DisplayOptions';
 import {
-  PassphraseBanner,
   PassphraseKeyButton,
   usePassphrasePrompter,
 } from './PassphrasePrompter';
@@ -106,8 +105,6 @@ type NavigationProps = {
   // once for each screen.
   screenId: string;
   progress: number;
-  forwardButtonRef?: Ref<HTMLButtonElement>;
-  backButtonRef?: Ref<HTMLButtonElement>;
   onExit?: () => void;
   reviewMode?: boolean;
   allowStageNavigation?: boolean;
@@ -142,8 +139,7 @@ type NavigationProps = {
  *
  * - a progress strip along the top edge;
  * - at the top start, the session controls: Exit, Display options (text size
- *   and language), and the passphrase key once its banner is dismissed;
- * - at the top centre, the banner that asks for the passphrase;
+ *   and language), and the passphrase key once its toast is closed;
  * - along the bottom, a row with the stage's controls at its start
  *   (`bottomStart`), one stage-level item at its centre (`bottomCentre`), and
  *   the navigation cluster at its end: the stage's own segments, then Back,
@@ -159,8 +155,6 @@ const Navigation = ({
   pulseNext,
   screenId,
   progress,
-  forwardButtonRef,
-  backButtonRef,
   onExit,
   reviewMode,
   allowStageNavigation,
@@ -197,7 +191,20 @@ const Navigation = ({
   const hasClusterAction = useChromeZone('clusterAction').length > 0;
   const topRowRef = useHeightReporter(onTopRowHeightChange);
   const sessionControlsRef = useWidthReporter(onSessionControlsWidthChange);
-  const clusterRef = useHeightReporter(onClusterHeightChange);
+  const reportClusterHeight = useHeightReporter(onClusterHeightChange);
+  // A hint on Back or Next keeps clear of the whole cluster.
+  const clusterElementRef = useRef<HTMLDivElement | null>(null);
+  const clusterRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      clusterElementRef.current = element;
+      const stopReporting = reportClusterHeight(element);
+      return () => {
+        clusterElementRef.current = null;
+        stopReporting?.();
+      };
+    },
+    [reportClusterHeight],
+  );
   const bottomRowRef = useHeightReporter(onBottomRowHeightChange);
 
   const matchedTextScaleIndex = TEXT_SCALE_OPTIONS.findIndex(
@@ -211,6 +218,9 @@ const Navigation = ({
       : matchedTextScaleIndex;
   const shownTextScale = TEXT_SCALE_OPTIONS[textScaleIndex] ?? 1;
   const readyDescriptionId = useId();
+  // What a hint on Back or Next points at.
+  const backButtonRef = useRef<HTMLButtonElement>(null);
+  const forwardButtonRef = useRef<HTMLButtonElement>(null);
 
   const { confirm } = useDialog();
   const portalContainer = usePortalContainer();
@@ -398,54 +408,40 @@ const Navigation = ({
           className="size-full rounded-none *:*:rounded-e-full"
         />
       </div>
-      {/* The banner shrinks into the key button when it is dismissed. */}
-      <LayoutGroup id="interview-session-controls">
-        <div
-          ref={topRowRef}
-          className="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start gap-2 p-4 pt-[calc(--spacing(4)+env(safe-area-inset-top))] *:pointer-events-auto"
-        >
-          <div ref={sessionControlsRef} className="flex items-start gap-2">
-            {onExit && (
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <IconButton
-                      variant="glass"
-                      className="border-current/20"
-                      onClick={() => void handleExit()}
-                      icon={<LogOut />}
-                      // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
-                      aria-label={reviewMode ? 'Exit review' : 'Exit interview'}
-                      lang="en"
-                      data-testid="exit-button"
-                    />
+      <div
+        ref={topRowRef}
+        className="pointer-events-none absolute inset-x-0 top-0 z-40 flex items-start gap-2 p-4 pt-[calc(--spacing(4)+env(safe-area-inset-top))] *:pointer-events-auto"
+      >
+        <div ref={sessionControlsRef} className="flex items-start gap-2">
+          {onExit && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <IconButton
+                    variant="glass"
+                    className="border-current/20"
+                    onClick={() => void handleExit()}
+                    icon={<LogOut />}
+                    // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+                    aria-label={reviewMode ? 'Exit review' : 'Exit interview'}
+                    lang="en"
+                    data-testid="exit-button"
+                  />
+                }
+              />
+              <TooltipContent>
+                <AppMessage
+                  message={
+                    reviewMode ? messages.exitReview : messages.exitInterview
                   }
                 />
-                <TooltipContent>
-                  <AppMessage
-                    message={
-                      reviewMode ? messages.exitReview : messages.exitInterview
-                    }
-                  />
-                </TooltipContent>
-              </Tooltip>
-            )}
-            {displayOptionsButton}
-            <AnimatePresence initial={false}>
-              {passphrase.keyShown && (
-                <PassphraseKeyButton key="key" prompter={passphrase} />
-              )}
-            </AnimatePresence>
-          </div>
+              </TooltipContent>
+            </Tooltip>
+          )}
+          {displayOptionsButton}
+          {passphrase.keyShown && <PassphraseKeyButton prompter={passphrase} />}
         </div>
-        <div className="pointer-events-none absolute inset-x-0 top-[calc(--spacing(4)+env(safe-area-inset-top))] z-40 flex justify-center px-32">
-          <AnimatePresence initial={false}>
-            {passphrase.bannerShown && (
-              <PassphraseBanner key="banner" prompter={passphrase} />
-            )}
-          </AnimatePresence>
-        </div>
-      </LayoutGroup>
+      </div>
       <StageChromeBottomRow
         ref={bottomRowRef}
         // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
@@ -454,7 +450,7 @@ const Navigation = ({
         animate={{ opacity: 1, y: 0 }}
         transition={springs.glide}
       >
-        <div ref={clusterRef} className="min-w-0" data-interview-toolbar>
+        <div ref={clusterRef} className="min-w-0">
           <ClusterDynamicValues>
             <SegmentedToolbar
               // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
@@ -489,6 +485,10 @@ const Navigation = ({
           />
         </div>
       </StageChromeBottomRow>
+      <NavigationHint
+        anchors={{ backward: backButtonRef, forward: forwardButtonRef }}
+        clearOf={clusterElementRef}
+      />
       {displayOptions.popover}
       {passphrase.overlay}
       {stageNavigationEnabled && (

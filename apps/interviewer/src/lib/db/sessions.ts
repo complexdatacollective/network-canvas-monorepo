@@ -496,14 +496,14 @@ export function markSessionFinished(
 }
 
 /**
- * Reopen a finished session at its last available stage of `stages`, the
- * stages of its protocol. Only a session of this app's own schema: where a
+ * Reopen a finished session at its last available stage of `protocol`, the
+ * session's protocol. Only a session of this app's own schema: where a
  * schema 8 interview resumes is Interviewer 8's to work out, so its session is
  * refused, unchanged.
  */
 export function markSessionUnfinished(
   id: string,
-  stages: CurrentProtocol['stages'],
+  protocol: Pick<CurrentProtocol, 'stages' | 'codebook'>,
 ): Promise<void> {
   return enqueueSessionMutation(id, async () => {
     const existingRow = await db.sessions.get(id);
@@ -520,11 +520,11 @@ export function markSessionUnfinished(
 
     const existing = await decryptSession(existingRow);
     const lastAvailableStage = getLastAvailableAuthoredStageIndex(
-      stages,
+      protocol,
       existing.network,
     );
     const currentStep = lastAvailableStage ?? 0;
-    const { progress } = getInterviewProgress(stages, currentStep);
+    const { progress } = getInterviewProgress(protocol.stages, currentStep);
 
     await db.transaction('rw', db.sessions, async () => {
       const latest = await db.sessions.get(id);
@@ -539,7 +539,9 @@ export function markSessionUnfinished(
         currentStep,
         progress,
         resumeStageOverrideIndex:
-          lastAvailableStage === undefined && stages.length > 0 ? 0 : undefined,
+          lastAvailableStage === undefined && protocol.stages.length > 0
+            ? 0
+            : undefined,
         lastUpdatedAt: now,
       });
     });

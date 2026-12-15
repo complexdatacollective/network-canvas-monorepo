@@ -8,7 +8,7 @@ import {
 } from '../../../testing/attributePicker.ts';
 import {
   fixtureTypeId,
-  fixtureVariableId,
+  fixtureLayoutId,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
@@ -19,10 +19,7 @@ import {
 import { addPreset, narrativeEditor, presetsOf } from './narrativeFixtures.tsx';
 
 const PERSON = fixtureTypeId('node', 'person');
-const LAYOUT = fixtureVariableId(
-  { entity: 'node', typeName: 'person' },
-  'layout',
-);
+const LAYOUT = fixtureLayoutId('layout');
 
 const openFixture = () =>
   renderStageEditor({ stageId: 'narrative-1', editor: narrativeEditor });
@@ -86,18 +83,14 @@ describe('the narrative stage editor', () => {
     const name = await screen.findByRole('textbox', { name: 'Stage name' });
     await harness.user.clear(name);
     await harness.user.type(name, 'Story');
-    await harness.user.click(screen.getByRole('radio', { name: 'person' }));
+    await harness.user.click(screen.getByRole('checkbox', { name: 'person' }));
 
     const preset = await addPreset(harness);
     await harness.user.type(
       preset.getByRole('textbox', { name: 'Preset label' }),
       'All',
     );
-    await chooseAttributeById(
-      harness.user,
-      attributeField('Layout attribute'),
-      LAYOUT,
-    );
+    await chooseAttributeById(harness.user, attributeField('Layout'), LAYOUT);
     await harness.user.click(preset.getByRole('button', { name: 'Add' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
@@ -109,7 +102,7 @@ describe('the narrative stage editor', () => {
     const saved = await harness.submit();
     expect(saved?.stageDocument).toMatchObject({
       label: { 'en-US': 'Story' },
-      subject: { entity: 'node', type: PERSON },
+      subject: { entity: 'node', types: [PERSON] },
       background: { concentricCircles: 4 },
     });
     expect(presetsOf(saved?.stageDocument ?? {})).toHaveLength(1);
@@ -189,13 +182,13 @@ describe('the narrative stage editor', () => {
         type: 'Narrative',
         fields: {
           label: { 'en-US': 'Story' },
-          subject: { entity: 'node', type: PERSON },
+          subject: { entity: 'node', types: [PERSON] },
           behaviours: { automaticLayout: true },
           presets: [
             {
               id: testId('preset-1'),
               label: { 'en-US': 'Default' },
-              layoutVariable: LAYOUT,
+              layout: LAYOUT,
             },
           ],
         },

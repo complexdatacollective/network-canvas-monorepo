@@ -155,7 +155,6 @@ const codebook = {
           component: 'Boolean',
           validation: { unique: true },
         },
-        [LAYOUT]: { name: 'layout', type: 'layout' },
       },
     },
   },
@@ -193,6 +192,7 @@ const codebook = {
       },
     },
   },
+  layouts: { [LAYOUT]: { name: 'layout' } },
 } as unknown as Codebook;
 
 const field = (variable: string, prefix = '') =>
@@ -280,7 +280,7 @@ const nameGenerator = (
     id: testId(id),
     label: en('Name generator'),
     type: 'NameGenerator',
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
     form: { title: en('Add a person'), ...form(content, `${id}-`) },
     prompts: [
       {
@@ -308,7 +308,7 @@ const roster = (
     id: testId(id),
     label: en('Roster'),
     type: 'NameGeneratorRoster',
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
     dataSource: 'roster-asset',
     prompts: [
       {
@@ -342,7 +342,7 @@ const alterForm = (id: string, content: ContentNodes): Stage =>
     id: testId(id),
     label: en('About each person'),
     type: 'AlterForm',
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
     form: form(content, `${id}-`),
   }) as unknown as Stage;
 
@@ -351,9 +351,13 @@ const dyadCensus = (id: string): Stage =>
     id: testId(id),
     label: en('Who knows whom'),
     type: 'DyadCensus',
-    subject: { entity: 'node', type: PERSON },
     prompts: [
-      { id: testId(`${id}-prompt`), text: en('Know?'), createEdge: KNOWS },
+      {
+        id: testId(`${id}-prompt`),
+        text: en('Know?'),
+        createEdge: KNOWS,
+        nodeTypes: [PERSON],
+      },
     ],
   }) as unknown as Stage;
 
@@ -362,12 +366,12 @@ const tieStrengthCensus = (id: string, edgeVariable: string): Stage =>
     id: testId(id),
     label: en('How close'),
     type: 'TieStrengthCensus',
-    subject: { entity: 'node', type: PERSON },
     prompts: [
       {
         id: testId(`${id}-prompt`),
         text: en('How close?'),
         createEdge: KNOWS,
+        nodeTypes: [PERSON],
         edgeVariable,
         negativeLabel: en('Not at all'),
       },
@@ -388,9 +392,15 @@ const networkComposer = (id: string, edgeFields: string[]): Stage =>
     id: testId(id),
     label: en('Compose'),
     type: 'NetworkComposer',
-    subject: { entity: 'node', type: PERSON },
-    quickAdd: NAME,
-    layoutVariable: LAYOUT,
+    nodes: [
+      {
+        id: testId(`${id}-person`),
+        subject: { entity: 'node', type: PERSON },
+        label: en('Person'),
+        quickAdd: NAME,
+      },
+    ],
+    layout: LAYOUT,
     background: { circles: true },
     behaviours: { minNodes: 3, maxNodes: 3 },
     edges: [
@@ -414,14 +424,16 @@ const sociogram = (id: string): Stage =>
     id: testId(id),
     label: en('Sociogram'),
     type: 'Sociogram',
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
+    layout: LAYOUT,
     background: { concentricCircles: 3 },
     prompts: [
       {
         id: testId(`${id}-prompt`),
         text: en('Tap the people you trust'),
-        layout: { layoutVariable: LAYOUT },
-        highlight: { allowHighlighting: true, variable: HIGHLIGHT },
+        highlight: [
+          { id: testId(`${id}-highlight`), type: PERSON, variable: HIGHLIGHT },
+        ],
       },
     ],
   }) as unknown as Stage;
@@ -1101,7 +1113,7 @@ describe('a unique answer held equal to a value that the prompt gives', () => {
       id: testId('qa'),
       label: en('Quick add'),
       type: 'NameGeneratorQuickAdd',
-      subject: { entity: 'node', type: PERSON },
+      subject: { entity: 'node', types: [PERSON] },
       quickAdd: SAME_AS_K1,
       prompts: [
         {

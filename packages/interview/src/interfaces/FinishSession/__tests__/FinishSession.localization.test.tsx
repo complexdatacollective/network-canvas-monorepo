@@ -1,4 +1,3 @@
-import { Toast } from '@base-ui/react/toast';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
@@ -16,8 +15,6 @@ import { InterfaceTextOverlay } from '../../../localization/InterfaceTextOverlay
 import { ProtocolLocalizationProvider } from '../../../localization/ProtocolLocalizationProvider';
 import { store as createStore } from '../../../store/store';
 import { SyncFlushProvider } from '../../../store/SyncFlushContext';
-import { InterviewToastViewport } from '../../../toast/InterviewToast';
-import { interviewToastManager } from '../../../toast/interviewToastManager';
 import { suppliedInterfaceText } from '../../__tests__/TestProtocolLocalization';
 import FinishSession from '../FinishSession';
 
@@ -127,9 +124,6 @@ function makeView(
                         moveBackward: () => undefined,
                       })}
                     />
-                    <Toast.Provider toastManager={interviewToastManager}>
-                      <InterviewToastViewport />
-                    </Toast.Provider>
                   </DialogProvider>
                 </SyncFlushProvider>
               </ContractProvider>
@@ -143,7 +137,7 @@ function makeView(
 
 describe('FinishSession localized recoverable failures', () => {
   it.each(['flush', 'refused', 'finish'] as const)(
-    'returns a %s failure to the closing screen with a toast in the protocol language, and retries in order',
+    'returns a %s failure to the closing screen with an error dialog in the protocol language, and retries in order',
     async (failure) => {
       const order: string[] = [];
       const abortStatesAtFinish: boolean[] = [];
@@ -179,9 +173,9 @@ describe('FinishSession localized recoverable failures', () => {
           name: 'Finish',
         }),
       );
-      expect(
-        await screen.findByText(english, { exact: true }),
-      ).toBeInTheDocument();
+      const error = await screen.findByRole('dialog', {
+        description: english,
+      });
       await waitFor(() => expect(dialog).not.toBeInTheDocument());
       expect(screen.queryByText(diagnostic)).not.toBeInTheDocument();
       expect(order).toEqual(
@@ -201,6 +195,8 @@ describe('FinishSession localized recoverable failures', () => {
         ),
       ).toBeInTheDocument();
       rerender(view('es'));
+      await user.click(within(error).getByTestId('dialog-primary'));
+      await waitFor(() => expect(error).not.toBeInTheDocument());
       await user.click(screen.getByRole('button', { name: 'Finalizar' }));
       const again = await screen.findByRole('dialog', {
         name: '¿Seguro que quieres finalizar la entrevista?',
@@ -276,10 +272,9 @@ describe('FinishSession localized recoverable failures', () => {
     });
 
     await user.click(confirmFinish);
-    expect(
-      await screen.findByText(english, { exact: true }),
-    ).toBeInTheDocument();
+    const error = await screen.findByRole('dialog', { description: english });
     expect(finish).not.toHaveBeenCalled();
+    await user.click(within(error).getByRole('button', { name: 'Continue' }));
 
     await user.click(screen.getByRole('button', { name: 'Finish' }));
     const again = await screen.findByRole('dialog', {

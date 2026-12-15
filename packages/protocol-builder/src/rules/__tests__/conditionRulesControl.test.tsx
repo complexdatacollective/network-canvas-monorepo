@@ -497,3 +497,66 @@ describe('a rule that compares the result of a function', () => {
     ).toBeNull();
   });
 });
+
+/**
+ * A census asks its rules of the two nodes of a pair. Where the stage shows
+ * several node types, a node of the pair can be of any of them, so its rules
+ * ask about its edges and never compare its attributes.
+ */
+describe('the rules of a condition asked of a census pair', () => {
+  const VENUE = testTypeId('venue');
+  const KNOWS = testTypeId('knows');
+  const AGE = testVariableId('age');
+  const NODE_RULE = 'Node - compare one of the attributes of the node.';
+  const censusCodebook = {
+    node: {
+      [PERSON]: {
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        label: 'default',
+        variables: { [AGE]: { name: 'Age', type: 'number' } },
+      },
+      [VENUE]: {
+        name: 'Venue',
+        color: 'node-color-seq-2',
+        shape: { default: 'square' },
+        label: 'default',
+        variables: {},
+      },
+    },
+    edge: { [KNOWS]: { name: 'Knows', color: 'edge-color-seq-1' } },
+  } satisfies ConditionScope['codebook'];
+
+  const openRuleTypes = async (subject: ConditionScope['subject']) => {
+    const user = userEvent.setup();
+    renderControl({
+      aboutChoices: ['dyadSource', 'dyadTarget'],
+      codebook: censusCodebook,
+      subject,
+      allowEgoRules: false,
+    });
+    await user.click(
+      await screen.findByRole('button', { name: 'Add new rule' }),
+    );
+    return screen.findByRole('dialog', { name: RULE_EDITOR });
+  };
+
+  it('offers no node rule for census roles with two types', async () => {
+    const dialog = await openRuleTypes({
+      entity: 'node',
+      types: [PERSON, VENUE],
+    });
+    expect(
+      await within(dialog).findByRole('radio', { name: /^Edges - / }),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByRole('radio', { name: NODE_RULE })).toBeNull();
+  });
+
+  it('offers a node rule for census roles with one type', async () => {
+    const dialog = await openRuleTypes({ entity: 'node', type: PERSON });
+    expect(
+      await within(dialog).findByRole('radio', { name: NODE_RULE }),
+    ).toBeInTheDocument();
+  });
+});

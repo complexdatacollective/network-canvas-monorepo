@@ -1,6 +1,6 @@
 import { Toast } from '@base-ui/react/toast';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { Button } from '@codaco/fresco-ui/Button';
@@ -31,7 +31,6 @@ function OpenDialog() {
               showToast({
                 description: MESSAGE,
                 variant: 'destructive',
-                anchor: 'forward',
                 timeout: 0,
               })
             }
@@ -48,21 +47,15 @@ function OpenDialog() {
   );
 }
 
-/** The interview's navigation, which its messages point to, under a dialog. */
+/** The interview's navigation under a dialog that raises a message. */
 function ToastOverDialogDemo() {
   const [toastManager] = useState(() => Toast.createToastManager());
-  const forwardButtonRef = useRef<HTMLButtonElement>(null);
-  const backButtonRef = useRef<HTMLButtonElement>(null);
   return (
     <div className="flex min-h-96 items-end justify-between p-8">
-      <InterviewToastProvider
-        toastManager={toastManager}
-        forwardButtonRef={forwardButtonRef}
-        backButtonRef={backButtonRef}
-      >
-        <Button ref={backButtonRef}>Back</Button>
+      <InterviewToastProvider toastManager={toastManager}>
+        <Button>Back</Button>
         <OpenDialog />
-        <Button ref={forwardButtonRef}>Next</Button>
+        <Button>Next</Button>
       </InterviewToastProvider>
       <Toast.Provider toastManager={toastManager}>
         <InterviewToastViewport />

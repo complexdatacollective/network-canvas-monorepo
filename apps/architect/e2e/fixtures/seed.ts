@@ -1,11 +1,13 @@
 import type { Page } from '@playwright/test';
 
+import { testTypeId } from '@codaco/protocol-builder/testing/testId';
 import {
   createDefaultFinishSessionStage,
   type CurrentProtocol,
   type Protocol,
   createProtocolObjectId,
 } from '@codaco/protocol-validation';
+import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
 
 import {
   LEGACY_LIBRARIES,
@@ -296,5 +298,26 @@ export function emptyProtocol(
         localization,
       }),
     ],
+  };
+}
+
+/**
+ * `emptyProtocol()` with one node type, called `name`, in its codebook. A
+ * census stage chooses the node types of each prompt from the codebook, so a
+ * spec that builds one from scratch seeds the type that it asks about.
+ */
+export function protocolWithNodeType(name: string): CurrentProtocol {
+  const base = emptyProtocol();
+  return {
+    ...base,
+    codebook: {
+      node: {
+        [testTypeId(name)]: nodeTypeFixture({
+          name,
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+        }),
+      },
+    },
   };
 }

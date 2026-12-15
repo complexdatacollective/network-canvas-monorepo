@@ -13,13 +13,18 @@ import { VariablePill } from '@codaco/protocol-builder/fields/VariablePill';
 import {
   codebookDefinitionValueContext,
   codebookTextOf,
+  getLayoutsOfNodeType,
   isDefaultNodeLabel,
   type Variable,
 } from '@codaco/protocol-validation';
+import { edgeTypeConnections } from '~/components/Codebook/edgeTypeConnections';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
+import DualLink from './DualLink';
 import EntityBadge from './EntityBadge';
+import LayoutName from './LayoutName';
 import MiniTable from './MiniTable';
+import PrintedPage from './PrintedPage';
 import SummaryContext from './SummaryContext';
 import { SummaryDynamicValuesContext, SummaryMarkdown } from './SummaryText';
 import Variables from './Variables';
@@ -36,6 +41,12 @@ const messages = defineMessages({
     description:
       'Heading of the table of a node type’s, edge type’s or the participant’s dynamic attributes in the printable protocol summary: values, such as a name or a short phrase, that the codebook defines and that can be shown in the text of any stage.',
   },
+  layouts: {
+    id: 'architect.protocolSummary.entity.layouts',
+    defaultMessage: 'Layouts',
+    description:
+      'Row label on the page for one node type in the printable protocol summary of Architect, read by the researcher and by anyone they share the printed summary with. The row lists the layouts (named sets of node positions) in which a stage places nodes of this type; each links to the page of the summary that describes the layout.',
+  },
 });
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -50,10 +61,12 @@ type EntityProps = {
 };
 
 /**
- * One codebook entity type: its name, its Label (node types), its dynamic
- * attributes, and its attributes. The Label and the dynamic attributes are
- * read as the editor shows them: each language's text, with its inline
- * logic as labelled versions and its values as pills.
+ * One codebook entity type: its name, its Label (node types), the layouts
+ * that a stage places its nodes in (node types), its direction and allowed
+ * connections (edge types), its dynamic attributes, and its attributes. The
+ * Label and the dynamic attributes are read as the editor shows them: each
+ * language's text, with its inline logic as labelled versions and its values
+ * as pills.
  */
 const Entity = ({ type, entity, variables, definition }: EntityProps) => {
   const intl = useAppIntl();
@@ -89,12 +102,58 @@ const Entity = ({ type, entity, variables, definition }: EntityProps) => {
         : undefined,
     );
 
+  const layouts =
+    entity === 'node' && type ? getLayoutsOfNodeType(protocol, type) : [];
+  const connections =
+    entity === 'edge' && type
+      ? edgeTypeConnections(codebook, type, intl)
+      : undefined;
+  const rows = [
+    ...(entity === 'node' && label !== undefined
+      ? [
+          [
+            intl.formatMessage(summaryMessages.label),
+            isDefaultNodeLabel(definition) ? (
+              <div key="label" className="flex flex-col items-start gap-2">
+                <Badge tone="success" appearance="outline" size="sm">
+                  {intl.formatMessage(defaultLabelMessages.defaultLabel)}
+                </Badge>
+                <Paragraph margin="none">
+                  {intl.formatMessage(defaultLabelMessages.defaultExplanation)}
+                </Paragraph>
+              </div>
+            ) : (
+              <SummaryMarkdown key="label" value={codebookTextOf(label)} />
+            ),
+          ],
+        ]
+      : []),
+    ...(layouts.length > 0
+      ? [
+          [
+            intl.formatMessage(messages.layouts),
+            layouts.map((layoutId) => (
+              <div key={layoutId}>
+                <DualLink to={`#layout-${layoutId}`}>
+                  <span className="wrap-anywhere">
+                    <LayoutName id={layoutId} />
+                  </span>
+                </DualLink>
+              </div>
+            )),
+          ],
+        ]
+      : []),
+    ...(connections
+      ? [
+          [connections.directionLabel, connections.direction],
+          [connections.connectionsLabel, connections.connections],
+        ]
+      : []),
+  ];
+
   return (
-    <div
-      // oxlint-disable-next-line tailwindcss/no-unknown-classes -- print stylesheet + e2e selector hook
-      className="page-break-marker flex break-before-page flex-col gap-6"
-      id={entity === 'ego' ? 'ego' : `entity-${type ?? ''}`}
-    >
+    <PrintedPage id={entity === 'ego' ? 'ego' : `entity-${type ?? ''}`}>
       {entity !== 'ego' && type && (
         <EntityBadge type={type} entity={entity} iconSize="tiny" />
       )}
@@ -104,32 +163,8 @@ const Entity = ({ type, entity, variables, definition }: EntityProps) => {
       )}
 
       <SummaryDynamicValuesContext value={site}>
-        {entity === 'node' && label !== undefined && (
-          <MiniTable
-            rotated
-            narrowLabels
-            wide
-            className="m-0"
-            rows={[
-              [
-                intl.formatMessage(summaryMessages.label),
-                isDefaultNodeLabel(definition) ? (
-                  <div key="label" className="flex flex-col items-start gap-2">
-                    <Badge tone="success" appearance="outline" size="sm">
-                      {intl.formatMessage(defaultLabelMessages.defaultLabel)}
-                    </Badge>
-                    <Paragraph margin="none">
-                      {intl.formatMessage(
-                        defaultLabelMessages.defaultExplanation,
-                      )}
-                    </Paragraph>
-                  </div>
-                ) : (
-                  <SummaryMarkdown key="label" value={codebookTextOf(label)} />
-                ),
-              ],
-            ]}
-          />
+        {rows.length > 0 && (
+          <MiniTable rotated narrowLabels wide className="m-0" rows={rows} />
         )}
 
         {dynamicAttributes.length > 0 && (
@@ -164,7 +199,7 @@ const Entity = ({ type, entity, variables, definition }: EntityProps) => {
       </SummaryDynamicValuesContext>
 
       <Variables variables={variables} />
-    </div>
+    </PrintedPage>
   );
 };
 export default Entity;

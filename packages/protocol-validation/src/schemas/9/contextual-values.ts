@@ -121,6 +121,13 @@ export const CONTEXTUAL_VALUES = {
   nodeLabel: text('the label of the node'),
   nodeNumber: number('the number of the node'),
 
+  // The two edges in opposite directions that one line of a Network Composer
+  // shows.
+  sourceNodeLabel: text('the label of the node that the edge starts at'),
+  targetNodeLabel: text('the label of the node that the edge points to'),
+  firstNodeLabel: text('the label of one of the two nodes'),
+  secondNodeLabel: text('the label of the other node'),
+
   // The Family Pedigree.
   personIsParticipant: participant('the person'),
   firstIsParticipant: participant('the first person'),

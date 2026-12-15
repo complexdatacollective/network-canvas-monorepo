@@ -273,7 +273,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
       conditions: EVERY_STAGE.conditions,
       functions: EVERY_STAGE.functions,
       filter: nodeFilter('stage'),
-      subject: { entity: 'node', type: PERSON },
+      subject: { entity: 'node', types: [PERSON] },
       form: formOf(
         [
           {
@@ -326,7 +326,7 @@ const MAXIMAL_STAGES: MaximalStage[] = [
       skipLogic,
       conditions: EVERY_STAGE.conditions,
       functions: EVERY_STAGE.functions,
-      subject: { entity: 'node', type: PERSON },
+      subject: { entity: 'node', types: [PERSON] },
       form: {
         title: { 'en-US': 'Add a person' },
         ...formOf(
@@ -466,18 +466,26 @@ const FIXTURE_MAXIMAL_STAGES: MaximalStage[] = [
     stageId: fixtureStageId('network-composer-1'),
     fields: fixtureMaximal('network-composer-1', {
       ...EVERY_STAGE,
-      nodeForm: {
-        fields: [
-          {
-            id: testId('composer-field-1'),
-            variable: personVariable('relationship_to_ego'),
-            component: 'Text',
-            label: { 'en-US': 'How you know them' },
-            hint: { 'en-US': 'In a word or two.' },
-            showValidationHints: true,
+      nodes: [
+        {
+          id: testId('composer-node-1'),
+          subject: { entity: 'node', type: PERSON },
+          label: { 'en-US': 'Person' },
+          quickAdd: personVariable('composerName'),
+          form: {
+            fields: [
+              {
+                id: testId('composer-field-1'),
+                variable: personVariable('relationship_to_ego'),
+                component: 'Text',
+                label: { 'en-US': 'How you know them' },
+                hint: { 'en-US': 'In a word or two.' },
+                showValidationHints: true,
+              },
+            ],
           },
-        ],
-      },
+        },
+      ],
       convexHullVariable: personVariable('contactType'),
       behaviours: { automaticLayout: true },
       edges: [

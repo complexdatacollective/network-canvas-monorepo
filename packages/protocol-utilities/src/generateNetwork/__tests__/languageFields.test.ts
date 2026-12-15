@@ -102,7 +102,7 @@ const nameGenerator = (english: ContentNodes, spanish: ContentNodes): Stage =>
     id: testId('name-generator'),
     label: en('Name generator'),
     type: 'NameGenerator',
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
     form: { title: en('Add a person'), ...form(english, spanish) },
     prompts: [{ id: testId('name-generator-prompt'), text: en('Who?') }],
     behaviours: { minNodes: 2, maxNodes: 2 },
@@ -113,7 +113,7 @@ const alterForm = (english: ContentNodes, spanish: ContentNodes): Stage =>
     id: testId('alter-form'),
     label: en('About each person'),
     type: 'AlterForm',
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
     form: form(english, spanish),
   }) as unknown as Stage;
 

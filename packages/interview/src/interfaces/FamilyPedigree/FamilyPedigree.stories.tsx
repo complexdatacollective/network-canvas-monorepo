@@ -171,7 +171,7 @@ export function buildInterview({
   si.addInformationStage({ title: 'Welcome', text: 'Before the pedigree.' });
   const people = si.addNodeType({ name: 'Person' });
   const stage = si.addStage('FamilyPedigree', {
-    subject: { entity: 'node', type: people.id },
+    subject: { entity: 'node', types: [people.id] },
     prompt: PROMPT,
     completeness,
     framing,
@@ -267,7 +267,7 @@ export function buildInterview({
 
   if (followedByNameForm) {
     si.addStage('AlterForm', {
-      subject: { entity: 'node', type: people.id },
+      subject: { entity: 'node', types: [people.id] },
     }).addFormField({
       component: 'Text',
       variable: stage.name,
@@ -276,7 +276,7 @@ export function buildInterview({
   }
   if (followedByPeopleList) {
     si.addStage('OrdinalBin', {
-      subject: { entity: 'node', type: people.id },
+      subject: { entity: 'node', types: [people.id] },
     }).addPrompt({ text: PEOPLE_PROMPT });
   }
   si.addInformationStage({ title: 'Complete', text: 'After the pedigree.' });
@@ -3943,7 +3943,7 @@ export const EncryptedNames: Story = {
 
     // Without the passphrase, the family waits for it, and says so.
     const notice = await canvas.findByTestId('passphrase-banner');
-    await expect(notice).toHaveTextContent(
+    await expect(notice).toHaveAccessibleName(
       'Some answers here are protected by your passphrase. Enter your passphrase to see and change them.',
     );
     await expect(canvas.getByTestId('pedigree-tool-connect')).toHaveAttribute(
@@ -4033,7 +4033,7 @@ export const EncryptedFormField: Story = {
     const body = within(canvasElement.ownerDocument.body);
 
     const notice = await canvas.findByTestId('passphrase-banner');
-    await expect(notice).toHaveTextContent(
+    await expect(notice).toHaveAccessibleName(
       'Some answers here are protected by your passphrase. Enter your passphrase to see and change them.',
     );
     await choosePassphraseInPrompter(PASSPHRASE);
@@ -4166,7 +4166,7 @@ export const WrongPassphrase: Story = {
     const lockedNotice =
       'Some answers here are protected by your passphrase. Enter your passphrase to see and change them.';
 
-    await expect(await notice()).toHaveTextContent(lockedNotice);
+    await expect(await notice()).toHaveAccessibleName(lockedNotice);
 
     // The passphrase was chosen earlier, so it is asked for once, without
     // confirmation, and a different one is turned away in the dialog.
@@ -4186,11 +4186,13 @@ export const WrongPassphrase: Story = {
       ),
     );
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
+    await waitFor(() =>
+      expect(body.queryByRole('dialog', { name: 'Passphrase' })).toBeNull(),
+    );
 
     // Nothing was unlocked: the family still waits for the passphrase, and
     // nobody can be added or connected.
-    await expect(await notice()).toHaveTextContent(lockedNotice);
+    await expect(await notice()).toHaveAccessibleName(lockedNotice);
     await expect(canvas.getByTestId('pedigree-tool-connect')).toHaveAttribute(
       'aria-disabled',
       'true',
@@ -4218,7 +4220,9 @@ export const WrongPassphrase: Story = {
     await userEvent.click(canvas.getByTestId('next-button'));
     await body.findByRole('dialog', { name: 'Passphrase' });
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
+    await waitFor(() =>
+      expect(body.queryByRole('dialog', { name: 'Passphrase' })).toBeNull(),
+    );
     await expect(canvas.getByTestId('pedigree-canvas')).toBeVisible();
     await expect(canvas.queryByText(PEOPLE_PROMPT)).toBeNull();
     await expect(storedAsText('Father')).toBe(false);

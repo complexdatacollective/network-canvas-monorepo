@@ -120,6 +120,7 @@ const repositories = Layer.mergeAll(
           hash: 'protocol-1',
           name: 'Protocol',
           codebook,
+          layoutNodeTypes: {},
           ...currentProtocolWording,
         },
       }),

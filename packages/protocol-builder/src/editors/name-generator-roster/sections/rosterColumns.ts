@@ -110,7 +110,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  */
 const mappedAttributes = (
   mapping: unknown,
-  variables: Readonly<Record<string, Readonly<{ name: string; type: string }>>>,
+  variables: Readonly<Record<string, Readonly<{ name: string }>>>,
 ): readonly SortableProperty[] => {
   if (!Array.isArray(mapping)) return NO_ATTRIBUTES;
   const seen = new Set<string>();
@@ -128,11 +128,7 @@ const mappedAttributes = (
     seen.add(variable);
     const definition = variables[variable];
     if (definition === undefined) continue;
-    attributes.push({
-      value: variable,
-      label: definition.name,
-      type: definition.type,
-    });
+    attributes.push({ value: variable, label: definition.name });
   }
   return attributes;
 };
@@ -395,11 +391,11 @@ function useOrphanedColumnNames(
     // caller does not know the attributes yet" guard, and its skipping of the
     // source-order sentinel, none of which differ here. `undefined` is handed
     // straight through, because it means the same thing on both sides. Every
-    // mapped attribute counts as offered, whatever its type: here the
-    // question is only whether a column is mapped to it.
+    // mapped attribute counts as offered: here the question is only whether a
+    // column is mapped to it.
     const found = unusableSortProperties(
       named?.map((attribute) => ({ property: attribute })),
-      attributes?.map(({ value, label }) => ({ value, label })),
+      attributes,
       intl,
     ).map(({ option }) => option.value);
     return found.length === 0 ? NO_NAMES : found;

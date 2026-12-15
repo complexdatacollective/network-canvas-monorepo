@@ -58,7 +58,7 @@ export const dateResolutionMessages = defineMessages({
  * for one of that entity's variables. Neither is translated: both come out of
  * the protocol's codebook.
  */
-export const ruleSubjectMessages = defineMessages({
+const ruleSubjectMessages = defineMessages({
   alterAttribute: {
     id: 'protocolBuilder.ruleDescription.subjectAlterAttribute',
     defaultMessage: '{entity} where {attribute}',
@@ -83,7 +83,65 @@ export const ruleSubjectMessages = defineMessages({
     description:
       'The same subject as subjectEgoAttribute, for a broken rule that never said what it is about, so there is no entity to name. attribute is the codebook name of the ego variable the rule asks about. A comparison follows.',
   },
+  alterPlacedInLayout: {
+    id: 'protocolBuilder.ruleDescription.subjectAlterPlacedInLayout',
+    defaultMessage: '{entity} placed in the {attribute} layout',
+    description:
+      'The whole of a sentence reading a rule back to a researcher, for a rule that matches the nodes of a type that the participant has placed on a canvas that uses a layout. A layout is a named set of node positions. entity is the codebook name of the node type; attribute is the codebook name of the layout. Nothing follows.',
+  },
+  alterNotPlacedInLayout: {
+    id: 'protocolBuilder.ruleDescription.subjectAlterNotPlacedInLayout',
+    defaultMessage: '{entity} not placed in the {attribute} layout',
+    description:
+      'The whole of a sentence reading a rule back to a researcher, for a rule that matches the nodes of a type that the participant has not placed on a canvas that uses a layout. A layout is a named set of node positions. entity is the codebook name of the node type; attribute is the codebook name of the layout. Nothing follows.',
+  },
 });
+
+/**
+ * Whether a rule asks only whether a node has been placed in a layout: a node
+ * rule whose attribute is a layout of the codebook, compared by whether it has
+ * an answer. Its answer is the node's position, so the subject says the whole
+ * rule ("Person placed in the Home layout") and no comparison follows.
+ */
+export const isLayoutPlacementRule = (
+  rule: Readonly<{
+    isEgo: boolean;
+    hasEntity: boolean;
+    attributeType: string | undefined;
+    operatorId: string | undefined;
+  }>,
+): boolean =>
+  !rule.isEgo &&
+  rule.hasEntity &&
+  rule.attributeType === 'layout' &&
+  (rule.operatorId === 'EXISTS' || rule.operatorId === 'NOT_EXISTS');
+
+/**
+ * The subject of a rule sentence that names an attribute, chosen once for the
+ * plain sentence (`ruleDescription.ts`) and the markup (`RulePreview.tsx`).
+ */
+export const ruleSubjectMessage = (
+  rule: Readonly<{
+    isEgo: boolean;
+    hasEntity: boolean;
+    attributeType: string | undefined;
+    operatorId: string | undefined;
+  }>,
+): MessageDescriptor => {
+  if (isLayoutPlacementRule(rule)) {
+    return rule.operatorId === 'EXISTS'
+      ? ruleSubjectMessages.alterPlacedInLayout
+      : ruleSubjectMessages.alterNotPlacedInLayout;
+  }
+  if (!rule.hasEntity) {
+    return rule.isEgo
+      ? ruleSubjectMessages.egoAttributeUnknownEntity
+      : ruleSubjectMessages.alterAttributeUnknownEntity;
+  }
+  return rule.isEgo
+    ? ruleSubjectMessages.egoAttribute
+    : ruleSubjectMessages.alterAttribute;
+};
 
 /**
  * What an unanswered control inside the rule editor says.

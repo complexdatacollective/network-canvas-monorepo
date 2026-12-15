@@ -39,7 +39,10 @@ export default defineConfig({
       external: [
         /^@codaco\/app-i18n(?:\/|$)/,
         '@codaco/network-query',
+        '@codaco/network-query/label-reading',
         '@codaco/protocol-validation',
+        '@codaco/protocol-validation/edge-type-rules',
+        '@codaco/protocol-validation/label-reading',
         '@codaco/shared-consts',
         '@xmldom/xmldom',
         'effect',

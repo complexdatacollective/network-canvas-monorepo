@@ -115,8 +115,8 @@ const pipeOf = (schema: z.ZodType): z.ZodPipe | undefined => {
 describe('a refined shape narrowed to variants', () => {
   const declared = declaredSchemasIn(ProtocolSchemaV9);
 
-  it('is found in the schema: the sociogram highlight and the Categorical Bin prompt', () => {
-    expect(declared.length).toBeGreaterThanOrEqual(2);
+  it('is found in the schema: the Categorical Bin prompt', () => {
+    expect(declared.length).toBeGreaterThanOrEqual(1);
   });
 
   it('tags the text of each variant as its loose shape does, at the same paths', () => {

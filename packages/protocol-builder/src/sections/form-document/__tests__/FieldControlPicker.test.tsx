@@ -73,7 +73,7 @@ const person = (name: string) =>
   fixtureVariableId({ entity: 'node', typeName: 'person' }, name);
 const RELATIONSHIP = person('relationship_to_ego');
 const AGE = person('age');
-const LAYOUT = person('layout');
+const LOCATION = person('location');
 const FLAGGED = person('flagged');
 const CONTACT_FREQ = person('contactFreq');
 const BIRTH = testId('variable/birth');
@@ -84,7 +84,7 @@ const RELATIONSHIP_FIELD = testId('field/relationship');
 const AGE_FIELD = testId('field/age');
 const NEW_FIELD = testId('field/new');
 const GONE_FIELD = testId('field/gone');
-const LAYOUT_FIELD = testId('field/layout');
+const LOCATION_FIELD = testId('field/location');
 const FLAGGED_FIELD = testId('field/flagged');
 const BIRTH_FIELD = testId('field/birth');
 const FEELING_FIELD = testId('field/feeling');
@@ -569,10 +569,10 @@ describe('the input control popup of a field with an attribute', () => {
 
   it('cannot be chosen for an attribute of a type that no input control collects', async () => {
     const { editor } = await openForm([
-      { id: LAYOUT_FIELD, variable: LAYOUT, prompt: { 'en-US': 'Where?' } },
+      { id: LOCATION_FIELD, variable: LOCATION, prompt: { 'en-US': 'Where?' } },
     ]);
     expect(
-      blockFor(editor, LAYOUT_FIELD).querySelector(
+      blockFor(editor, LOCATION_FIELD).querySelector(
         '[data-field-control-trigger]',
       ),
     ).toBeNull();

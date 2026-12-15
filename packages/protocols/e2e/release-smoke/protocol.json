@@ -25,10 +25,6 @@
               "required": true
             }
           },
-          "160bee45-a7be-5011-bd76-05d7a6271344": {
-            "name": "layout",
-            "type": "layout"
-          },
           "117edc34-6e53-544f-ad47-9fe23b055c68": {
             "name": "context",
             "type": "categorical",
@@ -361,6 +357,11 @@
           ]
         }
       }
+    },
+    "layouts": {
+      "160bee45-a7be-5011-bd76-05d7a6271344": {
+        "name": "layout"
+      }
     }
   },
   "stages": [
@@ -487,7 +488,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "7c6af45e-c013-5fc8-882f-59fa434c4800"
+        "types": ["7c6af45e-c013-5fc8-882f-59fa434c4800"]
       },
       "quickAdd": "215b0acf-25b4-5048-95cb-ac62a49c23ec",
       "behaviours": {
@@ -517,7 +518,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "7c6af45e-c013-5fc8-882f-59fa434c4800"
+        "types": ["7c6af45e-c013-5fc8-882f-59fa434c4800"]
       },
       "background": {
         "concentricCircles": 4,
@@ -525,20 +526,25 @@
       },
       "prompts": [
         {
+          "id": "fcd73dee-7a82-45e8-b6bd-9ef90ce0778d",
+          "text": {
+            "en-US": "Drag to place everyone.",
+            "es": "Arrastra para ubicar a todos; une a las personas que se conocen entre sí."
+          }
+        },
+        {
           "id": "eb12f0dc-37a4-5f0e-81c9-a60f43784cfb",
           "text": {
-            "en-US": "Drag to place everyone; link people who know each other.",
+            "en-US": "Link people who know each other.",
             "es": "Arrastra para ubicar a todos; une a las personas que se conocen entre sí."
-          },
-          "layout": {
-            "layoutVariable": "160bee45-a7be-5011-bd76-05d7a6271344"
           },
           "edges": {
             "create": "9565afd7-9888-54fb-8e32-7c627cb2f740",
             "display": ["9565afd7-9888-54fb-8e32-7c627cb2f740"]
           }
         }
-      ]
+      ],
+      "layout": "160bee45-a7be-5011-bd76-05d7a6271344"
     },
     {
       "id": "863b2c2e-6148-502d-ab6e-45c18705fa51",
@@ -559,10 +565,6 @@
         "en-US": "Friendships",
         "es": "Amistades"
       },
-      "subject": {
-        "entity": "node",
-        "type": "7c6af45e-c013-5fc8-882f-59fa434c4800"
-      },
       "prompts": [
         {
           "id": "ad584752-caa8-57d3-94cc-ac099ff3931a",
@@ -570,7 +572,8 @@
             "en-US": "Are {dyadSource_label} and {dyadTarget_label} friends?",
             "es": "¿{dyadSource_label} y {dyadTarget_label} son amigos?"
           },
-          "createEdge": "5807e8b2-f412-541e-a3a5-f048bdfc8608"
+          "createEdge": "5807e8b2-f412-541e-a3a5-f048bdfc8608",
+          "nodeTypes": ["7c6af45e-c013-5fc8-882f-59fa434c4800"]
         }
       ]
     },
@@ -583,7 +586,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "7c6af45e-c013-5fc8-882f-59fa434c4800"
+        "types": ["7c6af45e-c013-5fc8-882f-59fa434c4800"]
       },
       "behaviours": {
         "requireCompletePlacement": true
@@ -612,7 +615,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "7c6af45e-c013-5fc8-882f-59fa434c4800"
+        "types": ["7c6af45e-c013-5fc8-882f-59fa434c4800"]
       },
       "filter": {
         "rules": [
@@ -654,7 +657,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "7c6af45e-c013-5fc8-882f-59fa434c4800"
+        "types": ["7c6af45e-c013-5fc8-882f-59fa434c4800"]
       },
       "behaviours": {
         "interactionMode": "select"
@@ -974,7 +977,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "0122d363-ac28-541e-8362-04c33d8e1c63"
+        "types": ["0122d363-ac28-541e-8362-04c33d8e1c63"]
       },
       "prompt": {
         "en-US": "Who is in your family?",

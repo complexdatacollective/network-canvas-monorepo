@@ -113,6 +113,7 @@ describe('an export of sessions that ended in different ways', () => {
         hash: 'protocol-1',
         name: 'Outcome',
         codebook,
+        layoutNodeTypes: {},
         ...currentProtocolWording,
       },
     );

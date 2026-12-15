@@ -7,7 +7,7 @@ import { useSelector } from 'react-redux';
 import type {
   ColumnMapping,
   Panel,
-  StageSubject,
+  ResolvedSubject,
 } from '@codaco/protocol-validation';
 import { ensureError } from '@codaco/shared-consts';
 
@@ -43,7 +43,7 @@ const READY: ExternalDataStatus = { state: 'ready' };
  */
 const useExternalData = (
   dataSource: Panel['dataSource'],
-  subject: StageSubject | null,
+  subject: ResolvedSubject | null,
   columnMapping: ColumnMapping | undefined,
 ) => {
   const assetManifest = useSelector(getAssetManifest);

@@ -210,9 +210,11 @@ const placesOneNodeAtATime = (stage: DynamicValueStage): boolean =>
 
 /**
  * What a form field's form describes: its entity, and whether that is the
- * stage's own subject. Only then can text name the entity's attributes: a
- * Network Composer edge type's form describes an edge type of its own, which
- * no stage text can name unambiguously.
+ * stage's own subject. A node form always describes the node its fields are
+ * about: the stage's node, or the node a Network Composer node entry adds,
+ * whose type the entry names. An edge form describes the edge itself only as
+ * the stage's subject: a Network Composer edge type's form describes an edge
+ * type of its own, which no stage text can name unambiguously.
  */
 export type DynamicValueForm = Readonly<{
   entity: StageSubject['entity'];
@@ -228,8 +230,9 @@ export type DynamicValueForm = Readonly<{
  * interview's network. A stage's prompts add the entities its interface is
  * on while the prompt shows: a Dyad Census's pair, a one-to-many census's
  * focal node, the node a Geospatial stage is placing. A form field adds the
- * entity its form describes, when that is the stage's own subject, and an
- * edge form adds the two nodes its edge joins, by label. An interface that
+ * node its form describes (the stage's node, or a Network Composer node
+ * entry's), the edge its form describes when that is the stage's own
+ * subject, and an edge form adds the two nodes its edge joins, by label. An interface that
  * shows many nodes at once exposes none of theirs, except a bin stage in
  * select mode, whose prompt is shown about the one node it is placing.
  */
@@ -255,7 +258,7 @@ export const dynamicValueRolesAt = (
     if (placesOneNodeAtATime(stage)) roles.add('node');
   }
   if (site === 'formField' && form !== undefined) {
-    if (form.entity === 'node' && form.isStageSubject) roles.add('node');
+    if (form.entity === 'node') roles.add('node');
     if (form.entity === 'edge') {
       if (form.isStageSubject) roles.add('edge');
       roles.add('edgeFrom');
@@ -263,6 +266,29 @@ export const dynamicValueRolesAt = (
     }
   }
   return roles;
+};
+
+/** The roles of the nodes a census prompt is shown about. */
+const CENSUS_NODE_ROLES: readonly DynamicValueRole[] = [
+  'dyadSource',
+  'dyadTarget',
+  'focal',
+];
+
+/**
+ * The roles at a site whose node can be of several node types, so text there
+ * names only its label: the nodes a census prompt is about, when the prompt
+ * asks about several node types (`nodeTypeCount`). For a One-to-Many Dyad
+ * Census prompt, these are its focal types.
+ */
+export const dynamicValueLabelOnlyRolesAt = (
+  stage: DynamicValueStage,
+  site: DynamicValueSite,
+  nodeTypeCount: number,
+): ReadonlySet<DynamicValueRole> => {
+  if (nodeTypeCount < 2) return new Set<DynamicValueRole>();
+  const roles = dynamicValueRolesAt(stage, site, undefined);
+  return new Set(CENSUS_NODE_ROLES.filter((role) => roles.has(role)));
 };
 
 /**
@@ -522,6 +548,12 @@ export type DynamicValueSiteContext = Readonly<{
    * (`dynamicValueParticipantRolesAt`); absent, none is.
    */
   participantRoles?: ReadonlySet<DynamicValueRole>;
+  /**
+   * The roles among `roles` whose node can be of any of several node types
+   * (`dynamicValueLabelOnlyRolesAt`), so text shows only its Label; absent,
+   * none is.
+   */
+  labelOnlyRoles?: ReadonlySet<DynamicValueRole>;
   /**
    * Set for the definitions of a codebook entity type
    * (`codebookDefinitionValueContext`): the entity that they are about.
@@ -915,6 +947,19 @@ const functionReadProblem = (
 };
 
 /**
+ * The problem of a value of a node that can be of any of several node types
+ * (`labelOnlyRoles`): only its Label, which every node type has, can be shown.
+ */
+const labelOnlyUnavailable = (
+  description: string,
+  role: DynamicValueRole,
+  context: DynamicValueSiteContext,
+): DynamicValueStatus => ({
+  status: 'unavailable',
+  problem: `cannot use ${description}, because this prompt asks about several node types, so only the label of ${roleName(role, context)} can be shown`,
+});
+
+/**
  * How a name reads at a site (see `DynamicValueStatus`), given what it
  * stands for (`parseDynamicValueName`, undefined when nothing) and the case
  * keys the message gives a version for in its selects on it. `name` is the
@@ -1091,6 +1136,9 @@ export const dynamicValueStatus = (
     if (!context.roles.has(parsed.role)) {
       return roleUnavailable(description, parsed.role, context);
     }
+    if (context.labelOnlyRoles?.has(parsed.role) === true) {
+      return labelOnlyUnavailable(description, parsed.role, context);
+    }
     if (roleDynamicAttributeOf(context, parsed.role, parsed.id) === undefined) {
       return {
         status: 'unknown',
@@ -1123,6 +1171,9 @@ export const dynamicValueStatus = (
         optional: context.absentRoles?.has(parsed.role) ?? false,
       },
     };
+  }
+  if (context.labelOnlyRoles?.has(parsed.role) === true) {
+    return labelOnlyUnavailable(description, parsed.role, context);
   }
   const variable = variableOf(context, parsed.role, parsed.variableId);
   if (variable === undefined) {

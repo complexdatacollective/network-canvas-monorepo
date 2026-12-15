@@ -10,7 +10,10 @@ import {
   useState,
 } from 'react';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
+import {
+  defineMessages,
+  type MessageDescriptor,
+} from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import Surface from '@codaco/fresco-ui/layout/Surface';
@@ -24,7 +27,6 @@ import {
 } from '@codaco/fresco-ui/styles/controlVariants';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import { fuzzyMatchScore } from '@codaco/fresco-ui/utils/fuzzyMatch';
-import type { VariableType } from '@codaco/protocol-validation';
 import {
   normalizeCodebookName,
   normalizeForComparison,
@@ -32,7 +34,7 @@ import {
 
 import { variableTypeLabel } from '../codebook/variableTypeLabels.ts';
 import { protocolAuthoringLinks } from '../interfaces/documentation.ts';
-import { isVariableType } from '../rules/operators.ts';
+import { isVariableType, type RuleAttributeType } from '../rules/operators.ts';
 import {
   variableNameRefusal,
   type VariableNameScope,
@@ -133,6 +135,14 @@ export type VariablePickerListProps = Readonly<{
   'onCreateOption'?: (variableName: string) => Promise<CreateOptionOutcome>;
   'nameScope'?: VariableNameScope;
   'newVariableType'?: string;
+  /** See `VariablePickerField`'s prop of the same name. */
+  'nameRefusal'?: (typedName: string) => string | undefined;
+  /**
+   * The sentences the list says, where the thing it chooses is not an
+   * attribute (a layout). Module-level, so the list is not re-rendered for a
+   * new object every time its caller is.
+   */
+  'wording'?: PickerListWording;
   /** Said when there are no attributes at all and none may be created. */
   'emptyMessage'?: string;
   /**
@@ -272,6 +282,14 @@ const messages = defineMessages({
 export const emptyAttributeListMessage = messages.emptyState;
 
 /**
+ * Replacement sentences for a list of something other than attributes, each
+ * taking the same values as the sentence it replaces.
+ */
+export type PickerListWording = Partial<
+  Record<keyof typeof messages, MessageDescriptor>
+>;
+
+/**
  * The value of the create row. No attribute id can be it: a protocol mints ids
  * from printable characters, and this one starts with a NUL.
  */
@@ -321,11 +339,15 @@ const firstAttributeTags = {
   ),
 };
 
-/** What a screen reader is told about the kind of answer an attribute records. */
-export const typeDescriptionFor = (type: VariableType | undefined) =>
-  type === undefined
-    ? undefined
-    : `Attribute type: ${variableKindEnglishName(type)}`;
+/**
+ * What a screen reader is told about the kind of answer an attribute records,
+ * or that a row is a layout.
+ */
+export const typeDescriptionFor = (type: RuleAttributeType | undefined) => {
+  if (type === undefined) return undefined;
+  if (type === 'layout') return 'Layout';
+  return `Attribute type: ${variableKindEnglishName(type)}`;
+};
 
 /** The pill of an option, wherever the picker draws one. */
 export const optionPillProps = (
@@ -398,6 +420,8 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     onCreateOption,
     nameScope,
     newVariableType,
+    nameRefusal,
+    wording,
     emptyMessage,
     fillsHeight = false,
     trigger,
@@ -412,6 +436,10 @@ export default function VariablePickerList(props: VariablePickerListProps) {
   const inPlace = unavailableDisplay === 'inPlace';
 
   const intl = useAppIntl();
+  const words = useMemo(
+    () => (wording === undefined ? messages : { ...messages, ...wording }),
+    [wording],
+  );
   const portalContainer = usePortalContainer();
   const scopeId = useId();
   const listId = `${scopeId}-list`;
@@ -555,13 +583,17 @@ export default function VariablePickerList(props: VariablePickerListProps) {
   const invalidName = useMemo(
     () =>
       offersCreate
-        ? variableNameRefusal(typedName, {
-            intl,
-            ...(nameScope === undefined ? {} : { scope: nameScope }),
-            ...(newVariableType === undefined ? {} : { type: newVariableType }),
-          })
+        ? nameRefusal === undefined
+          ? variableNameRefusal(typedName, {
+              intl,
+              ...(nameScope === undefined ? {} : { scope: nameScope }),
+              ...(newVariableType === undefined
+                ? {}
+                : { type: newVariableType }),
+            })
+          : nameRefusal(typedName)
         : undefined,
-    [intl, nameScope, newVariableType, offersCreate, typedName],
+    [intl, nameRefusal, nameScope, newVariableType, offersCreate, typedName],
   );
 
   const handleOpenChange = useCallback(
@@ -582,7 +614,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     const variableName = typedName;
     setCreate({ kind: 'busy', name: variableName });
     setAnnouncement(
-      intl.formatMessage(messages.createRowBusy, {
+      intl.formatMessage(words.createRowBusy, {
         attributeName: variableName,
       }),
     );
@@ -611,7 +643,15 @@ export default function VariablePickerList(props: VariablePickerListProps) {
     setAnnouncement('');
     setCreate(undefined);
     onOpenChange?.(false);
-  }, [busy, intl, invalidName, onCreateOption, onOpenChange, typedName]);
+  }, [
+    busy,
+    intl,
+    invalidName,
+    onCreateOption,
+    onOpenChange,
+    typedName,
+    words.createRowBusy,
+  ]);
 
   const handleValueChange = (
     next: string | null,
@@ -770,7 +810,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
           />
           <span className="flex min-w-0 flex-col gap-1">
             <span id={createTitleId} className="font-semibold break-words">
-              {intl.formatMessage(messages.createRowInvalidName, {
+              {intl.formatMessage(words.createRowInvalidName, {
                 attributeName: typedName,
               })}
             </span>
@@ -811,10 +851,9 @@ export default function VariablePickerList(props: VariablePickerListProps) {
         </span>
         <span className="flex min-w-0 flex-col gap-1">
           <span id={createTitleId} className="font-semibold break-words">
-            {intl.formatMessage(
-              busy ? messages.createRowBusy : messages.createRow,
-              { attributeName: typedName },
-            )}
+            {intl.formatMessage(busy ? words.createRowBusy : words.createRow, {
+              attributeName: typedName,
+            })}
           </span>
           {refusal === undefined ? (
             <span
@@ -826,8 +865,8 @@ export default function VariablePickerList(props: VariablePickerListProps) {
                   <VariableKindMark kind={newVariableType} />
                 )}
               {typeName === undefined
-                ? intl.formatMessage(messages.createRowUntyped)
-                : intl.formatMessage(messages.createRowType, {
+                ? intl.formatMessage(words.createRowUntyped)
+                : intl.formatMessage(words.createRowType, {
                     typeName: intl.formatMessage(typeName),
                   })}
             </span>
@@ -858,23 +897,23 @@ export default function VariablePickerList(props: VariablePickerListProps) {
         if (inPlace) {
           return intl.formatMessage(
             onCreateOption === undefined
-              ? messages.noneAvailableInPlace
-              : messages.noneAvailableCreateInPlace,
+              ? words.noneAvailableInPlace
+              : words.noneAvailableCreateInPlace,
           );
         }
         return intl.formatMessage(
           onCreateOption === undefined
-            ? messages.noneAvailable
-            : messages.noneAvailableCreate,
+            ? words.noneAvailable
+            : words.noneAvailableCreate,
         );
       }
       if (onCreateOption !== undefined) {
-        return intl.formatMessage(messages.firstAttribute, firstAttributeTags);
+        return intl.formatMessage(words.firstAttribute, firstAttributeTags);
       }
-      return emptyMessage ?? intl.formatMessage(messages.emptyState);
+      return emptyMessage ?? intl.formatMessage(words.emptyState);
     }
     if (matching.length === 0 && !offersCreate) {
-      return intl.formatMessage(messages.noMatches, { query: query.trim() });
+      return intl.formatMessage(words.noMatches, { query: query.trim() });
     }
     return undefined;
   })();
@@ -1018,8 +1057,8 @@ export default function VariablePickerList(props: VariablePickerListProps) {
             searchPlaceholder ??
             intl.formatMessage(
               onCreateOption === undefined
-                ? messages.searchOnlyPlaceholder
-                : messages.searchPlaceholder,
+                ? words.searchOnlyPlaceholder
+                : words.searchPlaceholder,
             )
           }
           readOnly={busy}
@@ -1076,7 +1115,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
                 )}
               >
                 <Combobox.GroupLabel className="px-4 py-1.5 text-sm font-semibold text-current/70">
-                  {intl.formatMessage(messages.unavailableHeading)}
+                  {intl.formatMessage(words.unavailableHeading)}
                 </Combobox.GroupLabel>
                 {gathered.map(attributeRow)}
               </Combobox.Group>
@@ -1088,7 +1127,7 @@ export default function VariablePickerList(props: VariablePickerListProps) {
         <p className="border-outline flex items-center gap-2 border-t px-4 py-2.5 text-sm text-current/70">
           <Plus aria-hidden className="size-4 shrink-0" />
           <span className="min-w-0">
-            {intl.formatMessage(messages.createHint)}
+            {intl.formatMessage(words.createHint)}
           </span>
         </p>
       )}

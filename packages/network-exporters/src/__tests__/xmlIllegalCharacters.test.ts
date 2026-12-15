@@ -212,6 +212,7 @@ const runExport = (
     hash: 'protocol-1',
     name: `Protocol${control}`,
     codebook,
+    layoutNodeTypes: {},
     ...currentProtocolWording,
   });
 

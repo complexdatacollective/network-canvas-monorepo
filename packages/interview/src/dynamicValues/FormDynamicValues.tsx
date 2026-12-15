@@ -14,7 +14,8 @@ import {
 } from '@codaco/network-query';
 import type {
   DynamicValueRole,
-  StageSubject,
+  ResolvedSubject,
+  Variable,
 } from '@codaco/protocol-validation';
 import {
   edgeSourceProperty,
@@ -31,6 +32,7 @@ import {
 
 import { useNodeLabel } from '../interfaces/Anonymisation/useNodeLabel';
 import { getNetworkIndex } from '../selectors/networkIndex';
+import { getCodebook } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
 import {
   DynamicValueEntity,
@@ -39,6 +41,7 @@ import {
 } from './DynamicValueScope';
 
 const NO_ATTRIBUTES: Readonly<Record<string, unknown>> = {};
+const NO_VARIABLES: Readonly<Record<string, Variable>> = {};
 
 /**
  * The answers as a node stores them: every value a node attribute can hold.
@@ -66,7 +69,7 @@ const nodeWithId = (state: RootState, id: string | undefined) =>
         (node) => node[entityPrimaryKeyProperty] === id,
       );
 
-const ROLES: Readonly<Record<StageSubject['entity'], DynamicValueRole>> = {
+const ROLES: Readonly<Record<ResolvedSubject['entity'], DynamicValueRole>> = {
   ego: 'ego',
   node: 'node',
   edge: 'edge',
@@ -94,10 +97,10 @@ export type LabelNode = (
  * screen by its label, which follows those answers too, as the node will
  * show it, and by its type, whose dynamic attributes its text can show.
  *
- * Only a form about the stage's own subject puts its entity on screen.
- * Validation lets a field show a value of the form's entity only then, and a
- * form about another type (a Network Composer edge type's form) gets only
- * what follows. A form about a stored edge puts the two nodes it joins on
+ * Only a form about the stage's own subject, or a Network Composer node
+ * entry's form (`describesOwnNode`), puts its entity on screen. Validation
+ * lets a field show a value of the form's entity only then, and a form about
+ * another type (a Network Composer edge type's form) gets only what follows. A form about a stored edge puts the two nodes it joins on
  * screen by their labels.
  *
  * An interface that shows the node by a label of its own passes `labelNode`,
@@ -126,11 +129,12 @@ export function FormDynamicValues({
   labelNode,
   isParticipant,
   document,
+  describesOwnNode = false,
   children,
 }: {
-  formSubject: StageSubject | null | undefined;
+  formSubject: ResolvedSubject | null | undefined;
   /** Absent where the form is not on a stage. */
-  stageSubject: StageSubject | null | undefined;
+  stageSubject: ResolvedSubject | null | undefined;
   /** The node or edge the form edits, when it edits a stored one. */
   entityId: string | undefined;
   initialValues: Readonly<Record<string, FieldValue>> | undefined;
@@ -165,15 +169,40 @@ export function FormDynamicValues({
    * field that it places, for a form whose fields its logic shows.
    */
   document?: FormDocumentReading;
+  /**
+   * Whether a node form describes its own node although that node is not of
+   * the stage's subject: a Network Composer node entry's form, whose fields
+   * can show the node's label and its own type's attributes.
+   */
+  describesOwnNode?: boolean;
   children: ReactNode;
 }) {
+  const ownNodeType =
+    describesOwnNode && formSubject?.entity === 'node'
+      ? formSubject.type
+      : undefined;
   const describesStageSubject =
-    formSubject != null &&
-    stageSubject != null &&
-    formSubject.entity === stageSubject.entity &&
-    (formSubject.entity === 'ego' ||
-      (stageSubject.entity !== 'ego' &&
-        formSubject.type === stageSubject.type));
+    ownNodeType !== undefined ||
+    (formSubject != null &&
+      stageSubject != null &&
+      formSubject.entity === stageSubject.entity &&
+      (formSubject.entity === 'ego' ||
+        (stageSubject.entity !== 'ego' &&
+          formSubject.type === stageSubject.type)));
+  const ownNodeVariables = useSelector((state: RootState) =>
+    ownNodeType === undefined
+      ? undefined
+      : getCodebook(state)?.node?.[ownNodeType]?.variables,
+  );
+  // The node's own type and its variables, which its text and logic read in
+  // place of the stage subject's.
+  const ownNode = useMemo(
+    () =>
+      ownNodeType === undefined
+        ? undefined
+        : { type: ownNodeType, variables: ownNodeVariables ?? NO_VARIABLES },
+    [ownNodeType, ownNodeVariables],
+  );
 
   const storedNode = useSelector((state: RootState) =>
     formSubject?.entity === 'node' ? nodeWithId(state, entityId) : undefined,
@@ -348,6 +377,7 @@ export function FormDynamicValues({
         types,
         nodeNumbers,
         participants,
+        node: ownNode,
       }),
       role,
     );
@@ -361,6 +391,7 @@ export function FormDynamicValues({
     types,
     nodeNumbers,
     participants,
+    ownNode,
   ]);
   const shownAttributes = shown?.attributes ?? liveAttributes;
   // A question that logic hides has no answer, whatever is stored or was
@@ -426,6 +457,7 @@ export function FormDynamicValues({
         ...(toLabel !== undefined && { edgeTo: toLabel }),
       },
       participants,
+      node: ownNode,
     }),
     [
       shownAttributes,
@@ -438,6 +470,7 @@ export function FormDynamicValues({
       fromLabel,
       toLabel,
       participants,
+      ownNode,
     ],
   );
 

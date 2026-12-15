@@ -1,14 +1,16 @@
+import type {
+  DynamicValueRole,
+  FindAttributeSearch,
+  FunctionParameterValue,
+  Functions,
+  FunctionUse,
+  FunctionValueType,
+} from '@codaco/protocol-validation';
 import {
-  type DynamicValueRole,
-  type FindAttributeSearch,
   findAttributeCandidates,
   functionInputs,
-  type FunctionParameterValue,
-  type Functions,
-  type FunctionUse,
-  type FunctionValueType,
   parseDynamicValueName,
-} from '@codaco/protocol-validation';
+} from '@codaco/protocol-validation/label-reading';
 import { isUnanswered, readOwnProperty } from '@codaco/shared-consts';
 
 import {

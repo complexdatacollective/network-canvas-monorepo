@@ -12,6 +12,7 @@ import {
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
 import { testId } from '../../testing/testId.ts';
 
+const PERSON = fixtureTypeId('node', 'person');
 const KNOWS = fixtureTypeId('edge', 'knows');
 
 /** A use of a function, the first node's number, and text that shows it. */
@@ -43,6 +44,7 @@ const openCensus = (prompt: string) => {
             id: testId('dyad-census-prompt-1'),
             text: { 'en-US': prompt },
             createEdge: KNOWS,
+            nodeTypes: [PERSON],
           },
         ],
       },

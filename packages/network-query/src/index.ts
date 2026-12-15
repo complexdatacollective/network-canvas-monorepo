@@ -53,6 +53,8 @@ export {
   resolveSkipLogicDestinationIndex,
 } from './skipLogic.ts';
 export {
+  type CensusPrompt,
+  censusShownNodeTypes,
   type LogicEntities,
   type StageLogicSources,
   stageLogicSources,

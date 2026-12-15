@@ -39,7 +39,7 @@ From the extracted JSON, build a **stage map** — for each stage (by index), ex
 
 - `type` — stage type (e.g., `NameGeneratorQuickAdd`, `EgoForm`, `Sociogram`)
 - `label` — display label
-- `subject` — `{ entity, type }` pointing to codebook entry (null for Information/Anonymisation)
+- `subject` — the codebook entry the stage is about: `{ entity: 'node', types: [typeId] }` on a node stage (one type on every stage type at present), `{ entity: 'edge', type }` on an edge stage (null for Information/Anonymisation)
 - `form.content` — the form's text in each language (a schema 9 form is a document): headings and
   paragraphs, with each question placed as a field block `![](field:<field id>)` in the order in
   which the participant sees it. A field inside a logic block (a `select` standing alone in the
@@ -56,7 +56,7 @@ From the extracted JSON, build a **stage map** — for each stage (by index), ex
 
 For each form field, resolve the variable UUID against the codebook:
 
-- Look up `codebook.[entity].[type].variables.[variableId]`
+- Look up `codebook.[entity].[type].variables.[variableId]`, where `[type]` is the one entry of `subject.types` on a node stage and `subject.type` on an edge stage
 - Extract: `name`, `type`, `component`, `validation`, `options`
 
 This gives you the field name (UUID), display name, input component type, validation rules, and available options for each form field.

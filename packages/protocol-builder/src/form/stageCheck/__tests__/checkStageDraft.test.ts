@@ -341,11 +341,11 @@ describe('a rule only the whole protocol states refuses the open stage', () => {
       (p: Json) => {
         put(
           p,
-          stage(SOCIOGRAM, 'prompts', 1, 'highlight', 'variable'),
+          stage(SOCIOGRAM, 'prompts', 1, 'highlight', 0, 'variable'),
           RELATIONSHIP,
         );
       },
-      'prompts.1.highlight.variable',
+      'prompts.1.highlight.0.variable',
     ],
     [
       'a quick-add attribute of the wrong type',
@@ -433,7 +433,7 @@ describe('a rule only the whole protocol states refuses the open stage', () => {
 const withBinOverGender = (p: Json) => {
   put(p, stage(CATEGORICAL_BIN, 'subject'), {
     entity: 'node',
-    type: FAMILY_MEMBER,
+    types: [FAMILY_MEMBER],
   });
   put(p, stage(CATEGORICAL_BIN, 'prompts', 0, 'variable'), GENDER_IDENTITY);
 };

@@ -12,7 +12,8 @@ const AGE = testVariableId('age');
 const SCORE = testVariableId('score');
 const STUDENT = testVariableId('student');
 const BORN = testVariableId('born');
-const SPOT = testVariableId('spot');
+// A layout, whose positions are stored under its id.
+const SPOT = testId('spot');
 const PET = testVariableId('pet');
 
 const variables: NonNullable<
@@ -23,7 +24,6 @@ const variables: NonNullable<
   [SCORE]: { name: 'score', type: 'scalar' },
   [STUDENT]: { name: 'student', type: 'boolean' },
   [BORN]: { name: 'born', type: 'datetime' },
-  [SPOT]: { name: 'spot', type: 'layout' },
   [PET]: {
     name: 'pet',
     type: 'categorical',
@@ -34,6 +34,10 @@ const variables: NonNullable<
   },
 };
 
+const layouts: NonNullable<Codebook['layouts']> = {
+  [SPOT]: { name: 'spot' },
+};
+
 const node = (attributes: NcNode[typeof entityAttributesProperty]): NcNode => ({
   _uid: 'row',
   type: PERSON,
@@ -41,7 +45,7 @@ const node = (attributes: NcNode[typeof entityAttributesProperty]): NcNode => ({
 });
 
 const typed = (file: string, attributes: NcNode['attributes']) =>
-  withCodebookTypes(file, [node(attributes)], variables)[0]![
+  withCodebookTypes(file, [node(attributes)], variables, layouts)[0]![
     entityAttributesProperty
   ];
 

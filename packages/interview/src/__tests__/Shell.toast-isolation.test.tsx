@@ -32,13 +32,13 @@ import {
 } from '@codaco/shared-consts';
 
 import type { InterviewPayload, SyncHandler } from '../contract/types';
-import useStageValidation from '../hooks/useStageValidation';
 import Shell from '../Shell';
 import {
   InterviewToastProvider,
   InterviewToastViewport,
 } from '../toast/InterviewToast';
 import { interviewToastManager } from '../toast/interviewToastManager';
+import { useInterviewToast } from '../toast/useInterviewToast';
 import { testId, testTypeId, testVariableId } from './testIds';
 
 const PERSON = testTypeId('person');
@@ -163,7 +163,7 @@ function makePayload(id: string): InterviewPayload {
           },
           addNamePlaceholder: { en: 'Type a name, then press Enter' },
           label: { en: `Original_${id}` },
-          subject: { entity: 'node', type: PERSON },
+          subject: { entity: 'node', types: [PERSON] },
           quickAdd: asEntityAttributeReference(NAME),
           prompts: [
             {
@@ -208,7 +208,7 @@ const taskCompleteDescription =
   'You have completed this task. Click the next arrow to continue.';
 
 function StandaloneToast() {
-  const { showToast, closeToast } = useStageValidation({ constraints: [] });
+  const { showToast, closeToast } = useInterviewToast();
   const id = useRef<string | null>(null);
   return (
     <>
@@ -217,7 +217,6 @@ function StandaloneToast() {
           id.current = showToast({
             description: taskCompleteDescription,
             variant: 'success',
-            anchor: 'forward',
             timeout: 0,
           });
         }}
@@ -241,14 +240,8 @@ function ScopedToast({
 }: {
   manager: ReturnType<typeof Toast.createToastManager>;
 }) {
-  const forwardButtonRef = useRef<HTMLButtonElement>(null);
-  const backButtonRef = useRef<HTMLButtonElement>(null);
   return (
-    <InterviewToastProvider
-      toastManager={manager}
-      forwardButtonRef={forwardButtonRef}
-      backButtonRef={backButtonRef}
-    >
+    <InterviewToastProvider toastManager={manager}>
       <Toast.Provider toastManager={manager}>
         <StandaloneToast />
         <button>Return to answer</button>
@@ -371,18 +364,18 @@ describe('Shell toast ownership', () => {
     expect(firstPayload).toEqual(originalFirst);
     expect(secondPayload).toEqual(originalSecond);
 
-    // Move through a control inside the actual toast before reopening Quick
-    // Add, so the toast's focus/blur close path is positively exercised.
-    const closeButton = within(notification).getByRole('button', {
-      name: 'Close',
-    });
-    act(() => closeButton.focus());
-    expect(closeButton).toHaveFocus();
-    await user.click(within(first).getByTestId('quick-add-toggle'));
+    // The hint points at Next, and closing it hands focus back to Next.
+    await user.click(
+      within(notification).getByRole('button', { name: 'Close' }),
+    );
     await waitFor(() =>
       expect(within(first).queryByRole('dialog')).not.toBeInTheDocument(),
     );
+    expect(
+      within(first).getByRole('button', { name: 'Next Step' }),
+    ).toHaveFocus();
     expect(within(second).queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(within(first).getByTestId('quick-add-toggle'));
 
     // Positive control: the same real form and sync handlers can save an
     // answer. The earlier no-write checks therefore cannot pass on an inert
@@ -480,25 +473,34 @@ describe('Shell toast ownership', () => {
     );
   });
 
-  it('dismisses a persistent notification through its rendering manager when focus leaves it', async () => {
+  it('leaves focus where it is when a notification appears, and keeps the notification when focus leaves it', async () => {
     const manager = Toast.createToastManager();
     render(<ScopedToast manager={manager} />, { wrapper: WithoutMotion });
     const user = userEvent.setup();
-    await user.click(
-      screen.getByRole('button', { name: 'Show standalone notification' }),
-    );
+    const show = screen.getByRole('button', {
+      name: 'Show standalone notification',
+    });
+    await user.click(show);
     const notification = await screen.findByRole('dialog');
     expect(notification).toHaveTextContent(
       'You have completed this task. Click the next arrow to continue.',
     );
+    expect(show).toHaveFocus();
+
     const closeButton = within(notification).getByRole('button', {
       name: 'Close',
     });
     act(() => closeButton.focus());
     expect(closeButton).toHaveFocus();
-    // This control emits no manager command. The actual toast blur handler
-    // must dismiss it; timeout: 0 prevents expiry from satisfying the oracle.
+    // Closing marks the toast as ending at once, before it is removed, so the
+    // toast would carry the mark by now if leaving it had closed it.
+    // timeout: 0 keeps expiry out of it.
     await user.click(screen.getByRole('button', { name: 'Return to answer' }));
+    expect(notification).toBeInTheDocument();
+    expect(notification).not.toHaveAttribute('data-ending-style');
+
+    // The participant closes it with its close button.
+    await user.click(closeButton);
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );

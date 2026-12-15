@@ -168,7 +168,7 @@ function renderPersonForm(
   const stage = {
     id: 'pedigree',
     type: 'FamilyPedigree',
-    subject: { entity: 'node', type: config.personType },
+    subject: { entity: 'node', types: [config.personType] },
     ...(form === undefined ? {} : { form }),
     ...(conditions === undefined ? {} : { conditions }),
   } as unknown as Stage;

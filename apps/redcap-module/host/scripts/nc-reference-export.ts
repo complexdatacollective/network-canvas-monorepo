@@ -20,7 +20,7 @@ import { unzipSync } from 'fflate';
 
 import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 import { runPipelineWithData } from '@codaco/interviewer/src/lib/export/exportPipelineRunner.ts';
-import { hashProtocol } from '@codaco/protocol-validation';
+import { getLayoutUsage, hashProtocol } from '@codaco/protocol-validation';
 
 import { prepareProtocol } from '../src/prepareProtocol.ts';
 import {
@@ -78,6 +78,12 @@ const run = await runPipelineWithData({
         hash,
         name: protocol.name ?? name,
         codebook: protocol.codebook,
+        layoutNodeTypes: Object.fromEntries(
+          Object.entries(getLayoutUsage(protocol)).map(([layoutId, usage]) => [
+            layoutId,
+            usage.nodeTypes,
+          ]),
+        ),
         // GraphML labels each node with its type's Label, in the protocol's
         // default language, as Interviewer's export does.
         localization: protocol.localization,

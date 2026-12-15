@@ -1,26 +1,28 @@
+import type {
+  CodebookDynamicAttribute,
+  Conditions,
+  DynamicValueReference,
+  DynamicValueRole,
+  DynamicValueState,
+  Functions,
+  Label,
+  LabelledDynamicValueRole,
+  LocaleTag,
+  LocalizedString,
+  ParsedDynamicValuePath,
+  Variable,
+} from '@codaco/protocol-validation';
 import {
-  type CodebookDynamicAttribute,
-  type Conditions,
-  type DynamicValueReference,
   dynamicValueReferencesIn,
-  type DynamicValueRole,
-  type DynamicValueState,
   dynamicMessageParts,
   dynamicValueCaseOf,
   dynamicValueNameFor,
-  type Functions,
   inlineMarkdownText,
   INTRINSIC_DYNAMIC_VALUES,
   isSameOptionValue,
-  type Label,
-  type LabelledDynamicValueRole,
-  type LocaleTag,
-  type LocalizedString,
   nodeLabelDefinition,
-  type ParsedDynamicValuePath,
   parseDynamicValueName,
-  type Variable,
-} from '@codaco/protocol-validation';
+} from '@codaco/protocol-validation/label-reading';
 import { boundedCache, readOwnProperty } from '@codaco/shared-consts';
 
 import { functionResult, nodeNumberOf } from './functions.ts';

@@ -153,10 +153,11 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
     });
     const stage = roster(migrated);
     const subject = recordAt(stage, ['subject']);
+    const [nodeType] = Array.isArray(subject.types) ? subject.types : [];
     const variables = recordAt(migrated, [
       'codebook',
       'node',
-      String(subject.type),
+      String(nodeType),
       'variables',
     ]);
     const mapped = (stage.columnMapping as { variable: string }[]).map(

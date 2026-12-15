@@ -17,7 +17,6 @@ import { useSelector, useStore } from 'react-redux';
 import { v4 as uuid } from 'uuid';
 
 import { commonMessages } from '@codaco/app-i18n/common';
-import type { MessageDescriptor } from '@codaco/app-i18n/messages';
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
 import { Button } from '@codaco/fresco-ui/Button';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
@@ -42,7 +41,6 @@ import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   isFamilyPedigreeStageMetadata,
-  type NcEdge,
   type NcNode,
   type VariableValue,
   VariableValueSchema,
@@ -65,8 +63,8 @@ import type { DynamicText } from '../../dynamicValues/resolveDynamicText';
 import { settleLockedLogic } from '../../forms/lockedLogic';
 import { useFormDocument } from '../../forms/useFormDocument';
 import {
-  writeFailureMessage,
   writeSubmissionResult,
+  writeSucceeded,
 } from '../../forms/writeSubmissionResult';
 import useBeforeNext from '../../hooks/useBeforeNext';
 import { useCustomShapeSvgs } from '../../hooks/useCustomShapeSvgs';
@@ -99,7 +97,6 @@ import {
   updateStageMetadata,
 } from '../../store/modules/session';
 import { type RootState, useAppDispatch } from '../../store/store';
-import { useInterviewToast } from '../../toast/useInterviewToast';
 import type { Direction, StageProps } from '../../types';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
 import { isLockedWithoutKey } from '../Anonymisation/useProtectedFormValues';
@@ -198,7 +195,12 @@ import { ownedOptionLabels } from './options';
 import PedigreeLayout from './pedigree-layout/components/PedigreeLayout';
 import { FAMILY_PEDIGREE_GAPS } from './pedigree-layout/layoutDimensions';
 import type { PedigreeLink } from './pedigree-layout/types';
-import { pedigreeLinksOf } from './pedigreeLinks';
+import {
+  edgesDrawnForAddition,
+  linkAttributesFor,
+  pedigreeLinksOf,
+  twinAttributesFor,
+} from './pedigreeLinks';
 import {
   completenessWordingFrom,
   PedigreeWordsProvider,
@@ -265,23 +267,6 @@ const menuItemsOf = (symbol: HTMLElement) => {
     ]);
 };
 
-/** The attributes recording a link. Whether a parent carried the
- * pregnancy is left unrecorded while not known, told apart from "No". */
-const linkAttributesFor = (config: PedigreeConfig, link: PlannedLink) => ({
-  [config.kindAttribute]: [link.kind],
-  ...(link.kind === 'partner'
-    ? { [config.currentPartnerAttribute]: link.isCurrentPartner ?? true }
-    : link.isGestationalCarrier === undefined
-      ? {}
-      : { [config.gestationalCarrierAttribute]: link.isGestationalCarrier }),
-});
-
-/** The attributes recording twins: their zygosity, as the relationship
- * kind. */
-const twinAttributesFor = (config: PedigreeConfig, twin: PlannedTwin) => ({
-  [config.kindAttribute]: [TWIN_KIND_BY_ZYGOSITY[twin.zygosity]],
-});
-
 /** Everything to create to add a relative, under the panel's ids. */
 const planAddition = (
   family: Family,
@@ -318,7 +303,6 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   const { currentStep, displayedStep } = useCurrentStep();
   const store = useStore<RootState>();
   const { confirm } = useDialog();
-  const { showToast } = useInterviewToast();
   const formId = useId();
 
   const config = useMemo(() => pedigreeConfigFromStage(stage), [stage]);
@@ -594,11 +578,8 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
         type: config.personType,
         [entityAttributesProperty]: person.details,
       }));
-    // A stand-in whose place the addition fills gives way, one whose sex
-    // at birth follows from it changes, and identical twins whose genetic
-    // parents it makes differ are not known to be identical, as they will be
-    // once it is recorded.
-    const removedLinks = new Set(plan.removedLinkIds ?? []);
+    // A stand-in whose place the addition fills gives way, and one whose sex
+    // at birth follows from it changes, as they will once it is recorded.
     const removedPeople = new Set(plan.removedPersonIds ?? []);
     const updated = new Map(
       (plan.updatedPeople ?? []).map((person) => [person.id, person]),
@@ -617,77 +598,10 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
         }
         return { ...node, [entityAttributesProperty]: attributes };
       });
-    const changedTwins = new Map(
-      (plan.changedTwins ?? []).map((twin) => [twin.linkId, twin.zygosity]),
-    );
-    // The twins a new sibling joins were carried by whoever carried them; a
-    // new parent who carried the anchor replaces whoever was recorded as
-    // having, and a biological parent a new genetic parent takes the place
-    // of is the kind of parent the participant said instead.
-    const recarried = new Map(
-      (plan.carrierUpdates ?? []).map((update) => [update.linkId, update]),
-    );
-    const keptEdges = edges
-      .filter((edge) => !removedLinks.has(edge[entityPrimaryKeyProperty]))
-      .map((edge) => {
-        const linkId = edge[entityPrimaryKeyProperty];
-        const update = recarried.get(linkId);
-        if (update) {
-          const {
-            [config.gestationalCarrierAttribute]: _recorded,
-            ...attributes
-          } = edge[entityAttributesProperty];
-          const carries = update.isGestationalCarrier;
-          return {
-            ...edge,
-            [entityAttributesProperty]: {
-              ...attributes,
-              [config.kindAttribute]: [update.kind],
-              ...(carries === undefined
-                ? {}
-                : { [config.gestationalCarrierAttribute]: carries }),
-            },
-          };
-        }
-        const zygosity = changedTwins.get(linkId);
-        return zygosity
-          ? {
-              ...edge,
-              [entityAttributesProperty]: {
-                ...edge[entityAttributesProperty],
-                [config.kindAttribute]: [TWIN_KIND_BY_ZYGOSITY[zygosity]],
-              },
-            }
-          : edge;
-      });
-    const draftEdges: NcEdge[] = plan.links
-      .filter(
-        (link) =>
-          !edges.some(
-            (existing) =>
-              existing.type === config.relationshipType &&
-              existing.from === link.source &&
-              existing.to === link.target,
-          ),
-      )
-      .map((link, index) => ({
-        [entityPrimaryKeyProperty]: `draft-${index}`,
-        type: config.relationshipType,
-        from: link.source,
-        to: link.target,
-        [entityAttributesProperty]: linkAttributesFor(config, link),
-      }));
-    const draftTwinEdges: NcEdge[] = (plan.twins ?? []).map((twin, index) => ({
-      [entityPrimaryKeyProperty]: `draft-twin-${index}`,
-      type: config.relationshipType,
-      from: twin.source,
-      to: twin.target,
-      [entityAttributesProperty]: twinAttributesFor(config, twin),
-    }));
     return participantsFamily(
       readFamily(
         [...keptNodes, ...draftNodes],
-        [...keptEdges, ...draftEdges, ...draftTwinEdges],
+        edgesDrawnForAddition(plan, edges, config),
         config,
         generatedLabels,
         decryptedNames,
@@ -1659,7 +1573,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     for (const [personId, stored] of held) {
       record.set(personId, nameFingerprint(stored));
     }
-    let refused: MessageDescriptor | undefined;
+    let refused = false;
     for (const [personId, label] of toWrite) {
       const result = await dispatch(
         updateNode({
@@ -1671,7 +1585,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
           currentStep,
         }),
       );
-      refused = writeFailureMessage(result);
+      refused = !writeSucceeded(result);
       if (refused) break;
       // The value as stored, which encryption may have turned to ciphertext.
       const written = updateNode.fulfilled.match(result)
@@ -1683,15 +1597,9 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
       if (written !== undefined) record.set(personId, nameFingerprint(written));
     }
     writeSharedRecord({ generatedLabels: Object.fromEntries(record) });
-    if (refused) {
-      showToast({
-        description: intl.formatMessage(refused),
-        variant: 'destructive',
-        anchor: direction === 'backwards' ? 'backward' : 'forward',
-      });
-      return false;
-    }
-    return true;
+    // A refused write, reported by the interview, keeps the participant on
+    // the stage.
+    return !refused;
   };
 
   // The stage is not left while an answer it requires is missing: the
@@ -2197,7 +2105,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
           currentStep,
         }),
       );
-      if (writeFailureMessage(added)) return added;
+      if (!writeSucceeded(added)) return added;
       recordStandIns(standIns.map((person) => person.id));
     }
     for (const person of updatedPeople) {
@@ -2208,7 +2116,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
           currentStep,
         }),
       );
-      if (writeFailureMessage(updated)) return updated;
+      if (!writeSucceeded(updated)) return updated;
     }
     for (const { linkId, zygosity } of changedTwins) {
       const redescribed = await dispatch(
@@ -2220,27 +2128,12 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
           },
         }),
       );
-      if (writeFailureMessage(redescribed)) return redescribed;
+      if (!writeSucceeded(redescribed)) return redescribed;
     }
     for (const linkId of removedLinkIds) dispatch(deleteEdge(linkId));
     for (const personId of removedPersonIds) dispatch(deleteNode(personId));
     recordStandIns();
     return undefined;
-  };
-
-  // A stand-in the session refused to write after a change made on the
-  // canvas (no panel is open to keep): the participant is told why, and the
-  // rule is kept again after their next change.
-  const reportRefusedStandIn = (
-    refused: Awaited<ReturnType<typeof keepStandInRule>>,
-  ) => {
-    const message = refused ? writeFailureMessage(refused) : undefined;
-    if (!message) return;
-    showToast({
-      description: intl.formatMessage(message),
-      variant: 'destructive',
-      anchor: 'forward',
-    });
   };
 
   // A family read on opening the stage that does not keep the stand-in rule
@@ -2258,7 +2151,9 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
       undefined,
     );
     if (!changesAnything(changes)) return;
-    reportRefusedStandIn(await applyStandIns(changes));
+    // A stand-in that the session refused to write is reported by the
+    // interview, and the rule is kept again after the next change.
+    await applyStandIns(changes);
   });
   useEffect(() => {
     if (!family.egoId || standInsChecked.current) return;
@@ -2337,7 +2232,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
           currentStep,
         }),
       );
-      if (writeFailureMessage(updated)) return writeSubmissionResult(updated);
+      if (!writeSucceeded(updated)) return writeSubmissionResult(updated);
       // A genetic parent beside them recorded with the sex at birth they
       // were just given has theirs cleared, to be answered again: the newest
       // answer wins (`sexAnswerGivesWay`). Nobody whose sex at birth is not
@@ -2350,7 +2245,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
             currentStep,
           }),
         );
-        if (writeFailureMessage(cleared)) {
+        if (!writeSucceeded(cleared)) {
           return writeSubmissionResult(cleared);
         }
       }
@@ -2391,7 +2286,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
       const relinkedIds: string[] = [];
       for (const update of result.linkUpdates ?? []) {
         const relinked = await writeLinkUpdate(update);
-        if (writeFailureMessage(relinked)) {
+        if (!writeSucceeded(relinked)) {
           await restoreLinks(relinkedIds);
           return writeSubmissionResult(relinked);
         }
@@ -2405,7 +2300,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
         const added = await dispatch(
           addEdge({ ...linkEdge(link), currentStep }),
         );
-        if (writeFailureMessage(added)) {
+        if (!writeSucceeded(added)) {
           for (const edgeId of addedParentEdgeIds) dispatch(deleteEdge(edgeId));
           await restoreLinks(relinkedIds);
           return writeSubmissionResult(added);
@@ -2423,7 +2318,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
           const twinned = await dispatch(
             addEdge({ ...twinEdge(twin), currentStep }),
           );
-          if (writeFailureMessage(twinned)) {
+          if (!writeSucceeded(twinned)) {
             await restoreLinks(relinkedIds);
             return writeSubmissionResult(twinned);
           }
@@ -2440,7 +2335,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
               },
             }),
           );
-          if (writeFailureMessage(redescribed)) {
+          if (!writeSucceeded(redescribed)) {
             await restoreLinks(relinkedIds);
             return writeSubmissionResult(redescribed);
           }
@@ -2530,7 +2425,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
         currentStep,
       }),
     );
-    if (writeFailureMessage(added)) return writeSubmissionResult(added);
+    if (!writeSucceeded(added)) return writeSubmissionResult(added);
     recordStandIns(plan.standInIds);
     // A stand-in whose place the addition fills gives way, and identical
     // twins whose genetic parents it makes differ are not known to be
@@ -2548,7 +2443,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     const recarriedLinkIds: string[] = [];
     for (const update of refusedGiveWay ? [] : (plan.carrierUpdates ?? [])) {
       const recarried = await writeLinkUpdate(update);
-      if (writeFailureMessage(recarried)) {
+      if (!writeSucceeded(recarried)) {
         refusedCarrier = recarried;
         break;
       }
@@ -2785,15 +2680,14 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
       const relinkedIds: string[] = [];
       for (const update of updates) {
         const relinked = await writeLinkUpdate(update);
-        if (writeFailureMessage(relinked)) {
+        if (!writeSucceeded(relinked)) {
           await restoreLinks(relinkedIds);
-          reportRefusedStandIn(relinked);
           return;
         }
         relinkedIds.push(update.linkId);
       }
       await addLink(link);
-      reportRefusedStandIn(await keepStandInRule());
+      await keepStandInRule();
       await withdrawContradictedAnswers();
     });
     setJustConnected(connection);
@@ -2818,7 +2712,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
         for (const linkId of linksBetween(firstId, secondId)) {
           dispatch(deleteEdge(linkId));
         }
-        reportRefusedStandIn(await keepStandInRule());
+        await keepStandInRule();
       });
       setAnnouncement(
         args.firstIsYou
@@ -2890,7 +2784,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
       // Removing a parent who tells half siblings apart leaves an unnamed
       // stand-in in their place, so the half-sibling answer is never lost
       // (ruling 22).
-      reportRefusedStandIn(await keepStandInRule());
+      await keepStandInRule();
     });
   };
 

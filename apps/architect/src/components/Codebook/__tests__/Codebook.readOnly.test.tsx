@@ -77,15 +77,21 @@ describe('Codebook while another tab owns the protocol', () => {
     const labelRows = screen.getAllByRole('button', {
       name: /^Edit the Label of /,
     });
+    // Every layout that nothing uses carries one.
+    const deleteLayoutButtons = screen.getAllByRole('button', {
+      name: 'Delete layout',
+    });
     expect(editButtons.length).toBeGreaterThan(1);
     expect(deleteButtons.length).toBeGreaterThan(1);
     expect(addAttributeButtons.length).toBeGreaterThan(2);
     expect(labelRows.length).toBeGreaterThan(1);
+    expect(deleteLayoutButtons.length).toBeGreaterThan(0);
     for (const button of [
       ...editButtons,
       ...deleteButtons,
       ...addAttributeButtons,
       ...labelRows,
+      ...deleteLayoutButtons,
     ]) {
       expect(button).toBeDisabled();
     }
@@ -95,6 +101,7 @@ describe('Codebook while another tab owns the protocol', () => {
       createEdge,
       ...editButtons,
       ...labelRows,
+      ...deleteLayoutButtons,
     ]) {
       fireEvent.click(button);
     }

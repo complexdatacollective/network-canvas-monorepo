@@ -386,6 +386,8 @@ En los casos en que la tabla anterior incluye los valores del nodo o del víncul
 
 En un formulario de vínculos, los dos nodos que une el vínculo se ofrecen como **Primer nodo** y **Segundo nodo**, con sus Etiquetas y las funciones **Número de nodo**, **Buscar atributo**, **Primeras letras** e **Iniciales**. En estos nodos, **Primeras letras** e **Iniciales** pueden leer la Etiqueta o el resultado de **Buscar atributo**. Los atributos y los demás atributos dinámicos de estos nodos no se ofrecen, porque los nodos de cada extremo de un vínculo pueden ser de cualquier tipo.
 
+En una etapa «Censo de díadas», «Censo de fuerza de vínculos» o «Censo de díadas de uno a muchos» que muestra más de un tipo de nodo, solo se ofrecen las etiquetas de los nodos sobre los que trata la pregunta, y no sus demás atributos, porque cada nodo puede ser de cualquiera de esos tipos. Del mismo modo, una condición de la [lógica](#logic) sobre esos nodos puede contener reglas sobre vínculos y sobre la persona participante, pero ninguna regla sobre los propios nodos. Lo mismo se aplica a los campos de nodos de una etapa «Compositor de redes» cuando la etapa puede añadir más de un tipo de nodo. El seguimiento de esta limitación se hace en el [issue #2727](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2727).
+
 Algunas cadenas traducibles nunca admiten valores dinámicos:
 
 - los nombres de las etapas

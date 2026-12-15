@@ -1,6 +1,6 @@
 import { DOMImplementation, type DocumentFragment } from '@xmldom/xmldom';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   edgeExportIDProperty,
   edgeSourceProperty,
@@ -14,7 +14,11 @@ import {
   nodeExportIDProperty,
 } from '@codaco/shared-consts';
 
-import type { EdgeWithResequencedID, NodeWithResequencedID } from '../../input';
+import type {
+  EdgeWithResequencedID,
+  NodeWithResequencedID,
+  ExportCodebook,
+} from '../../input';
 import type { ExportOptions } from '../../options';
 import { getOwn } from '../../utils/general';
 import { createDataElement, createDocumentFragment } from './helpers';
@@ -29,7 +33,7 @@ export type NodeLabeller = (node: NodeWithResequencedID) => string | undefined;
  * entity. Each node is labelled by `labelNode` (see `nodeLabeller`).
  */
 export default function getDataElementGenerator(
-  codebook: Codebook,
+  codebook: ExportCodebook,
   exportOptions: ExportOptions,
   keyIds: GraphMLKeyIds,
   labelNode: NodeLabeller,
@@ -70,7 +74,7 @@ export default function getDataElementGenerator(
 
 function generateDataElementsForEntity(
   entity: NodeWithResequencedID | EdgeWithResequencedID | NcEgo,
-  codebook: Codebook,
+  codebook: ExportCodebook,
   exportOptions: ExportOptions,
   keyIds: GraphMLKeyIds,
   labelNode: NodeLabeller,
@@ -111,6 +115,10 @@ function generateDataElementsForEntity(
     );
     domElement.setAttribute('source', edge[edgeSourceProperty]);
     domElement.setAttribute('target', edge[edgeTargetProperty]);
+    // The graph is declared undirected; each edge of a directed type says so.
+    if (isDirectedEdgeType(codebook, edge.type)) {
+      domElement.setAttribute('directed', 'true');
+    }
     domElement.appendChild(
       createDataElement({ key: ncSourceUUID }, edge[ncSourceUUID]),
     );

@@ -71,7 +71,7 @@ function rosterStage(overrides?: Record<string, unknown>) {
     label: 'Roster',
     type: 'NameGeneratorRoster',
     allAddedNotice: { en: 'There is nothing left to add from this list.' },
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
     dataSource: 'roster',
     columnMapping: [
       { column: 'Name', variable: NAME },

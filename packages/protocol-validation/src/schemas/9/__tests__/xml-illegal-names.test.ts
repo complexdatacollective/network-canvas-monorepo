@@ -47,6 +47,9 @@ const codebookNames = ({ codebook }: ReturnType<typeof migrate>) => ({
     variableNames(type),
   ]),
   ego: variableNames(codebook.ego),
+  layouts: Object.values(codebook.layouts ?? {}).map(
+    (layout: Named) => layout.name,
+  ),
 });
 
 const refusalOf = (document: unknown): unknown => {
@@ -108,22 +111,14 @@ describe('the migration from schema 8 to schema 9', () => {
         protocol.codebook.edge.knows.name = `Kno${bell}ws`;
         protocol.codebook.edge.knows.variables.duration.name = `Dura${control}tion`;
         protocol.codebook.ego.variables.egoAge.name = `Ego${bell}Age`;
+        protocol.codebook.layouts.layoutPosition.name = `Layout${control}_Position`;
       }),
     );
 
     expect(migrated.name).toBe('Friendship study');
     expect(codebookNames(migrated)).toEqual({
       node: [
-        [
-          'Person',
-          [
-            'Name',
-            'Age',
-            'Category',
-            'Relationship_Strength',
-            'Layout_Position',
-          ],
-        ],
+        ['Person', ['Name', 'Age', 'Category', 'Relationship_Strength']],
         ['Colleague', ['Name', 'Department']],
       ],
       edge: [
@@ -131,6 +126,7 @@ describe('the migration from schema 8 to schema 9', () => {
         ['Collaborates', ['Frequency']],
       ],
       ego: ['EgoName', 'EgoAge'],
+      layouts: ['Layout_Position'],
     });
   });
 
@@ -235,10 +231,7 @@ describe('the migration from schema 8 to schema 9', () => {
     );
 
     expect(codebookNames(migrated).node).toEqual([
-      [
-        'Person',
-        ['Name', 'Age', 'Category', 'Relationship_Strength', 'Layout_Position'],
-      ],
+      ['Person', ['Name', 'Age', 'Category', 'Relationship_Strength']],
       ['Colleague', ['Name', 'Age']],
     ]);
   });

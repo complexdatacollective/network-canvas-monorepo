@@ -54,7 +54,7 @@ describe('stage-linear node writes', () => {
         en: 'You have completed this task. Click the next arrow to continue.',
       },
       label: 'People',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'first-prompt',
@@ -143,7 +143,7 @@ describe('stage-linear node writes', () => {
         en: 'You have completed this task. Click the next arrow to continue.',
       },
       label: 'People',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [{ id: 'people', text: 'Name people' }],
       behaviours: { minNodes: 2, maxNodes: 2 },
       form: {
@@ -160,12 +160,14 @@ describe('stage-linear node writes', () => {
       id: 'stage-highlight',
       type: 'Sociogram',
       label: 'Highlight people',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
+      layout: 'map',
       prompts: [
+        { id: 'place', text: 'Place people' },
         {
           id: 'highlight',
           text: 'Highlight people',
-          highlight: { allowHighlighting: true, variable: 'highlighted' },
+          highlight: [{ id: 'entry', type: 'person', variable: 'highlighted' }],
         },
       ],
     } as unknown as Stage;
@@ -182,6 +184,8 @@ describe('stage-linear node writes', () => {
 
       expect(network.nodes).toHaveLength(2);
       for (const node of network.nodes) {
+        // Every node is placed, so the Sociogram's highlight write reached it.
+        expect(node[entityAttributesProperty].map).toBeDefined();
         expect(node[entityAttributesProperty].highlighted).toBe(true);
         echoes.add(node[entityAttributesProperty].highlightEcho);
       }
@@ -233,23 +237,32 @@ describe('stage-linear node writes', () => {
       nodes: [person('close', true), person('not-close', false)],
       edges: [],
       stageMetadata: {},
+      sociogramWrites: new Map(),
     };
 
     handleSociogram(ctx, draft, {
       id: 'stage-highlight',
       type: 'Sociogram',
       label: 'Highlight people',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
+      layout: 'map',
       prompts: [
         {
           id: 'highlight',
           text: 'Highlight people',
-          highlight: { allowHighlighting: true, variable: 'highlighted' },
+          highlight: [{ id: 'entry', type: 'person', variable: 'highlighted' }],
         },
       ],
     } as unknown as StageOfType<'Sociogram'>);
 
-    expect(draft.nodes.map((node) => node[entityAttributesProperty])).toEqual([
+    expect(
+      draft.nodes.map(
+        ({ [entityAttributesProperty]: { close, highlighted } }) => ({
+          close,
+          highlighted,
+        }),
+      ),
+    ).toEqual([
       { close: true, highlighted: true },
       { close: false, highlighted: true },
     ]);
@@ -321,6 +334,7 @@ describe('stage-linear node writes', () => {
         },
       ],
       stageMetadata: {},
+      sociogramWrites: new Map(),
     };
 
     handleTieStrengthCensus(
@@ -330,11 +344,11 @@ describe('stage-linear node writes', () => {
         id: 'stage-strength',
         type: 'TieStrengthCensus',
         label: 'Tie strength',
-        subject: { entity: 'node', type: 'person' },
         prompts: [
           {
             id: 'strength',
             text: 'How strong is the tie?',
+            nodeTypes: ['person'],
             createEdge: 'knows',
             edgeVariable: 'strength',
             negativeLabel: 'No tie',

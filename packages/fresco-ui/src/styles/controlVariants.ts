@@ -540,3 +540,13 @@ export const nativeSelectVariants = cva({
     'pe-[1.5em]', // Inline-end padding keeps text clear of the dropdown arrow
   ),
 });
+
+// The width of the border of a floating surface, such as a toolbar, a popover
+// or a dialog. Surface's `floating` variant uses it, and so do the interview's
+// notices, so that a notice and the toolbar beside it always have a border of
+// the same width. Each sets its own border colour. The width is also given as
+// `--floating-border-width`, for anything drawn against the border, such as a
+// popup's arrow.
+export const floatingBorderVariants = cva({
+  base: 'border-(length:--floating-border-width) [--floating-border-width:2px]',
+});

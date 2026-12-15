@@ -3,10 +3,8 @@ import { z } from 'zod';
 import { withUniqueObjectIds } from '../../../utils/protocolObjectIds.ts';
 import { assetReference } from '../asset-reference.ts';
 import { ColumnMappingSchema } from '../common/data-file-columns.ts';
-import {
-  NodeStageSubjectSchema,
-  nameGeneratorPromptSchema,
-} from '../common/index.ts';
+import { nameGeneratorPromptSchema } from '../common/index.ts';
+import { nodeStageSubjectFor } from '../common/subjects.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
 import { RosterSortOrderSchema } from '../filters/index.ts';
 import {
@@ -47,7 +45,7 @@ const rosterWording = {
 export const nameGeneratorRosterStage = withUniqueObjectIds(
   baseStageSchema.extend({
     type: z.literal('NameGeneratorRoster'),
-    subject: NodeStageSubjectSchema,
+    subject: nodeStageSubjectFor('NameGeneratorRoster'),
     dataSource: assetReference(),
     // The columns of the data file that are stored on the nodes it creates,
     // and the attribute of the stage's node type that each is stored in.

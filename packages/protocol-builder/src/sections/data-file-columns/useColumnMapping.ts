@@ -818,6 +818,7 @@ export function useSetColumnAttributeType(
 ) => Promise<ColumnAttributeOutcome> {
   const write = useCodebookSectionWrite();
   const intl = useAppIntl();
+  const protocolContext = useProtocolContext();
   return useCallback(
     async (variableId, type, column) => {
       if (subject === undefined) {
@@ -830,6 +831,7 @@ export function useSetColumnAttributeType(
         documentWithUpdatedVariable({
           subject,
           authoritativeDocument,
+          layouts: protocolContext.codebook.layouts,
           variableId,
           draft: attributeShape(type, column),
           replaceProperties: [
@@ -845,6 +847,6 @@ export function useSetColumnAttributeType(
         ? { status: 'done', variableId }
         : { status: 'refused', message: outcome.message };
     },
-    [intl, subject, write],
+    [intl, protocolContext, subject, write],
   );
 }

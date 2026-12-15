@@ -1,7 +1,7 @@
 - main:
   - application "Placement area":
-    - img
     - button "Alice"
+    - button "Park"
   - button "Previous preset" [disabled]
   - heading "bleakly custody" [level=4]
   - button "Next preset" [disabled]
@@ -12,9 +12,6 @@
     - radiogroup:
       - radio "CloseFriend" [checked]
       - text: CloseFriend
-  - heading "Groups" [level=3]:
-    - button "Groups" [expanded]
-  - region "Groups": Family Work
   - progressbar "Progress indicator": x
   - button "Display options"
   - navigation "Interview navigation":

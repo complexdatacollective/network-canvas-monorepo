@@ -13,13 +13,21 @@
   ],
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./label-reading": "./src/labelReading.ts"
   },
   "publishConfig": {
     "main": "./dist/index.js",
     "types": "./dist/index.d.ts",
     "exports": {
-      ".": "./dist/index.js"
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./label-reading": {
+        "types": "./dist/label-reading.d.ts",
+        "import": "./dist/label-reading.js"
+      }
     },
     "access": "public"
   },

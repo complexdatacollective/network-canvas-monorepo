@@ -408,13 +408,11 @@ describe('a row of a stage editor list, opened in its dialog', () => {
   });
 
   /**
-   * A row whose fields are ONE topic writes no heading below the dialog title
-   * at all: the title names the row and the dialog's description says what the
-   * fields decide, so a group around the whole body would only restate the
-   * title it was opened under (Josh, follow-up 2). Dyad Census is that shape —
-   * a question and the connection an affirmative answer records.
+   * A Dyad Census prompt is two topics: the question itself, and the edge
+   * type that a yes creates, with the pairs of nodes that it decides. Each is
+   * a group of its own under the dialog title.
    */
-  it('leaves a single-topic row dialog with only its title', async () => {
+  it('heads the two groups of a Dyad Census prompt under its title', async () => {
     const harness = renderStageEditor({
       stageId: fixtureStageId('dyad-census-1'),
       registry: dyadCensusStageEditor,
@@ -425,10 +423,11 @@ describe('a row of a stage editor list, opened in its dialog', () => {
     );
 
     const dialog = await screen.findByRole('dialog');
-    expect(headingLadder(dialog)).toEqual(['h2: Edit prompt']);
-    expect(dialog).toHaveAccessibleDescription(
-      'Write the participant prompt and select the edge type created by an affirmative response.',
-    );
-    await expectHeadingOrder(1);
+    expect(headingLadder(dialog)).toEqual([
+      'h2: Edit prompt',
+      'h3: Participant prompt',
+      'h3: Edges created by this prompt',
+    ]);
+    await expectHeadingOrder(3);
   });
 });

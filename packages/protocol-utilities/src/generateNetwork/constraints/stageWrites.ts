@@ -16,7 +16,12 @@ import {
   askedFieldsOf,
   readAskedForm,
 } from '../formAnswers.ts';
-import { getSubjectType } from '../subject.ts';
+import {
+  getComposerNodeEntries,
+  getEdgeSubjectType,
+  getSingleStageNodeType,
+  getStageNodeTypes,
+} from '../subject.ts';
 import type { StageWrite } from './presence.ts';
 
 function setOf(values: readonly (string | undefined)[]): Set<string> {
@@ -77,18 +82,47 @@ function addsPeopleFromDataFile(stage: Stage): boolean {
 }
 
 /**
+ * A Network Composer's node entries, of `nodeType` when given: each entry
+ * adds the nodes of its own type, with its own quick-add field and form.
+ */
+function composerEntriesOf(
+  stage: StageOfType<'NetworkComposer'>,
+  nodeType: string | undefined,
+): StageOfType<'NetworkComposer'>['nodes'] {
+  return getComposerNodeEntries(stage).filter(
+    (entry) => nodeType === undefined || entry.subject.type === nodeType,
+  );
+}
+
+/**
  * The form that a creating stage asks about each node it creates, read as the
  * interview's language reads it (`readAskedForm`). With `writes`, a field
  * inside a logic block that every interview shows is read as always shown
- * (`alwaysMissingOn`).
+ * (`alwaysMissingOn`). A Network Composer asks the form of each node entry of
+ * `nodeType` (of every entry, without one).
  */
-function creationFormFields(stage: Stage, writes?: ProtocolWrites) {
-  const alwaysMissing = alwaysMissingOn(writes, nodeTypeOf(stage));
+function creationFormFields(
+  stage: Stage,
+  writes?: ProtocolWrites,
+  nodeType?: string,
+) {
   if (stage.type === 'NameGenerator') {
-    return askedFieldsOf(readAskedForm(stage.form), alwaysMissing);
+    return askedFieldsOf(
+      readAskedForm(stage.form),
+      alwaysMissingOn(writes, getSingleStageNodeType(stage)),
+    );
   }
   if (stage.type === 'NetworkComposer') {
-    return askedFieldsOf(readAskedForm(stage.nodeForm), alwaysMissing);
+    const asked = composerEntriesOf(stage, nodeType).map((entry) =>
+      askedFieldsOf(
+        readAskedForm(entry.form),
+        alwaysMissingOn(writes, entry.subject.type),
+      ),
+    );
+    return {
+      always: new Set(asked.flatMap(({ always }) => [...always])),
+      whenShown: new Set(asked.flatMap(({ whenShown }) => [...whenShown])),
+    };
   }
   return undefined;
 }
@@ -121,10 +155,14 @@ function rosterMappedVariables(
  * rows. A person added from a row, by a roster or from a panel that lists the
  * rows of a data file, has only the row's values for the mapped attributes
  * and the prompt's values (`createNodesForStage`).
+ *
+ * A Network Composer's node entries each draw their own, so with `nodeType`
+ * only those of the entries of that type are read.
  */
 export function nodeVariablesDrawnOnCreation(
   stage: Stage,
   prompt?: CreationPrompt,
+  nodeType?: string,
 ): Set<string> {
   switch (stage.type) {
     case 'NameGenerator':
@@ -141,10 +179,9 @@ export function nodeVariablesDrawnOnCreation(
       ]);
     case 'NetworkComposer':
       return setOf([
-        stage.quickAdd,
-        stage.layoutVariable,
         stage.convexHullVariable,
-        ...(creationFormFields(stage)?.always ?? []),
+        ...composerEntriesOf(stage, nodeType).map((entry) => entry.quickAdd),
+        ...(creationFormFields(stage, undefined, nodeType)?.always ?? []),
       ]);
     case 'AlterEdgeForm':
     case 'AlterForm':
@@ -183,41 +220,56 @@ export function nodeVariablesDrawnOnCreation(
 export function declaresNodeCollection(
   stage: Stage,
   prompt?: CreationPrompt,
+  nodeType?: string,
 ): boolean {
   if (stage.type === 'NameGeneratorRoster') return true;
   return (
-    nodeVariablesDrawnOnCreation(stage, prompt).size > 0 ||
-    (creationFormFields(stage)?.whenShown.size ?? 0) > 0
+    nodeVariablesDrawnOnCreation(stage, prompt, nodeType).size > 0 ||
+    (creationFormFields(stage, undefined, nodeType)?.whenShown.size ?? 0) > 0
   );
 }
 
 const NO_VARIABLES: ReadonlySet<string> = new Set();
 
 /**
- * What a stage writes onto nodes that existed before it ran (`StageWrite`):
- * an Alter Form asks the fields of its form, and a Sociogram, a bin or a map
- * gives the value that the participant places, without a form.
+ * What a stage writes onto nodes that existed before it ran (`StageWrite`),
+ * with the node type it writes on: an Alter Form asks the fields of its form,
+ * and a Sociogram, a bin or a map gives the value that the participant
+ * places, without a form. A Sociogram highlight entry names its own type, so
+ * a Sociogram that shows several types gives each variable on the nodes of
+ * one of them.
  */
 function nodeWritesOnExisting(
   stage: Stage,
   writes?: ProtocolWrites,
-): StageWrite | undefined {
+): { type: string; written: StageWrite }[] {
+  // Only a stage that describes nodes writes onto them, so a stage of a type
+  // that this module does not know is left to the run to refuse.
+  if (getStageNodeTypes(stage) === undefined) return [];
+  const onSingleType = (written: StageWrite) => {
+    const type = getSingleStageNodeType(stage);
+    return type === undefined ? [] : [{ type, written }];
+  };
   switch (stage.type) {
-    case 'Sociogram': {
-      const given = setOf(
-        stage.prompts.flatMap((prompt) => [
-          prompt.layout?.layoutVariable,
-          prompt.highlight?.allowHighlighting === true && !prompt.edges?.create
-            ? prompt.highlight.variable
-            : undefined,
-        ]),
-      );
-      return { asked: NO_VARIABLES, askedWhenShown: NO_VARIABLES, given };
-    }
+    case 'Sociogram':
+      return (getStageNodeTypes(stage) ?? []).map((type) => ({
+        type,
+        written: {
+          asked: NO_VARIABLES,
+          askedWhenShown: NO_VARIABLES,
+          given: setOf(
+            stage.prompts.flatMap((prompt) =>
+              (prompt.highlight ?? []).flatMap((entry) =>
+                entry.type === type ? [entry.variable] : [],
+              ),
+            ),
+          ),
+        },
+      }));
     case 'CategoricalBin':
       // The bin's value is given, and the field of a prompt's other variable
       // is shown only for a person placed in the bin for other answers.
-      return {
+      return onSingleType({
         asked: NO_VARIABLES,
         askedWhenShown: setOf(
           stage.prompts.map((prompt) =>
@@ -225,26 +277,26 @@ function nodeWritesOnExisting(
           ),
         ),
         given: setOf(stage.prompts.map((prompt) => prompt.variable)),
-      };
+      });
     case 'OrdinalBin':
     case 'Geospatial':
-      return {
+      return onSingleType({
         asked: NO_VARIABLES,
         askedWhenShown: NO_VARIABLES,
         given: setOf(stage.prompts.map((prompt) => prompt.variable)),
-      };
+      });
     case 'AlterForm': {
       // A field inside a logic block is answered only where the block shows
       // it, so it is not written onto every node (`answerForm`).
       const asked = askedFieldsOf(
         readAskedForm(stage.form),
-        alwaysMissingOn(writes, nodeTypeOf(stage)),
+        alwaysMissingOn(writes, getSingleStageNodeType(stage)),
       );
-      return {
+      return onSingleType({
         asked: asked.always,
         askedWhenShown: asked.whenShown,
         given: NO_VARIABLES,
-      };
+      });
     }
     case 'AlterEdgeForm':
     case 'Anonymisation':
@@ -262,19 +314,12 @@ function nodeWritesOnExisting(
     case 'NetworkComposer':
     case 'OneToManyDyadCensus':
     case 'TieStrengthCensus':
-      return undefined;
+      return [];
     default: {
       const unhandled: never = stage;
       throw new Error('Unhandled stage type', { cause: unhandled });
     }
   }
-}
-
-function nodeTypeOf(stage: Stage): string | undefined {
-  if ('subject' in stage && stage.subject?.entity === 'node') {
-    return stage.subject.type;
-  }
-  return undefined;
 }
 
 /**
@@ -303,17 +348,18 @@ export function lastExistingAskerByType(
     ) {
       continue;
     }
-    const type = nodeTypeOf(stage);
-    if (type === undefined) continue;
-    const write = nodeWritesOnExisting(stage, writes);
-    if (write === undefined || write.asked === 'remaining') continue;
-    if (write.asked.size === 0) continue;
+    for (const { type, written } of nodeWritesOnExisting(stage, writes)) {
+      if (written.asked === 'remaining' || written.asked.size === 0) continue;
 
-    const forType = byType.get(type) ?? new Map<string, number>();
-    for (const variable of write.asked) {
-      forType.set(variable, Math.max(forType.get(variable) ?? -1, stageIndex));
+      const forType = byType.get(type) ?? new Map<string, number>();
+      for (const variable of written.asked) {
+        forType.set(
+          variable,
+          Math.max(forType.get(variable) ?? -1, stageIndex),
+        );
+      }
+      byType.set(type, forType);
     }
-    byType.set(type, forType);
   }
 
   return byType;
@@ -331,20 +377,26 @@ export function lastExistingAskerByType(
  * field are read, and they are asked the fields as on any other stage. The
  * generator asks these of the people that it makes up rather than takes from
  * a row.
+ *
+ * A Network Composer's node entries each ask their own quick-add field and
+ * form, so with `nodeType` only those of the entries of that type are read.
  */
 export function nodeVariablesAskedOnCreation(
   stage: Stage,
   writes?: ProtocolWrites,
   throughForm = false,
+  nodeType?: string,
 ): Readonly<{
   always: ReadonlySet<string>;
   whenShown: ReadonlySet<string>;
 }> {
-  const fields = creationFormFields(stage, writes);
+  const fields = creationFormFields(stage, writes, nodeType);
   const quickAdd =
-    stage.type === 'NameGeneratorQuickAdd' || stage.type === 'NetworkComposer'
+    stage.type === 'NameGeneratorQuickAdd'
       ? [stage.quickAdd]
-      : [];
+      : stage.type === 'NetworkComposer'
+        ? composerEntriesOf(stage, nodeType).map((entry) => entry.quickAdd)
+        : [];
   const always = setOf([...quickAdd, ...(fields?.always ?? [])]);
   const whenShown = fields?.whenShown ?? NO_VARIABLES;
   if (!throughForm && addsPeopleFromDataFile(stage)) {
@@ -359,29 +411,36 @@ export function nodeVariablesAskedOnCreation(
 /**
  * What a creating stage writes on each node it creates, for each of its
  * prompts (`StageWrite`): it asks the fields of its form and its quick-add
- * field, and gives the values of the prompt and the composer's layout. A
+ * field, and gives the values of the prompt and the composer's groups. A
  * roster asks nothing and gives the attributes of its column mapping and the
  * values of its prompt: each person is a row of its data file, or a person
  * that the generator makes up when it has none, with values that no form
  * checks. A hand-built stage that declares no collection writes every
  * variable (`declaresNodeCollection`), as `createNodesForStage` does, and is
- * read as asking every variable that the prompt does not give.
+ * read as asking every variable that the prompt does not give. A Network
+ * Composer writes on the nodes of each of its node entries' types what that
+ * entry asks and gives.
  */
 function nodeWritesOnCreation(
   stage: Stage,
   writes?: ProtocolWrites,
   throughForm = false,
 ): { type: string; written: StageWrite }[] {
-  const type = nodeTypeOf(stage);
-  if (type === undefined) return [];
-
-  const writtenFor = (prompt?: CreationPrompt): StageWrite => {
+  const writtenFor = (
+    prompt?: CreationPrompt,
+    nodeType?: string,
+  ): StageWrite => {
     const given = setOf(promptFixedVariables(stage, prompt));
-    if (!declaresNodeCollection(stage, prompt)) {
+    if (!declaresNodeCollection(stage, prompt, nodeType)) {
       return { asked: 'remaining', askedWhenShown: NO_VARIABLES, given };
     }
-    const asked = nodeVariablesAskedOnCreation(stage, writes, throughForm);
-    for (const id of nodeVariablesDrawnOnCreation(stage, prompt)) {
+    const asked = nodeVariablesAskedOnCreation(
+      stage,
+      writes,
+      throughForm,
+      nodeType,
+    );
+    for (const id of nodeVariablesDrawnOnCreation(stage, prompt, nodeType)) {
       if (!asked.always.has(id)) given.add(id);
     }
     return { asked: asked.always, askedWhenShown: asked.whenShown, given };
@@ -392,13 +451,18 @@ function nodeWritesOnCreation(
     stage.type === 'NameGeneratorQuickAdd' ||
     stage.type === 'NameGeneratorRoster'
   ) {
+    const type = getSingleStageNodeType(stage);
+    if (type === undefined) return [];
     return stage.prompts.map((prompt) => ({
       type,
       written: writtenFor(prompt),
     }));
   }
   if (stage.type === 'NetworkComposer') {
-    return [{ type, written: writtenFor() }];
+    return (getStageNodeTypes(stage) ?? []).map((type) => ({
+      type,
+      written: writtenFor(undefined, type),
+    }));
   }
   return [];
 }
@@ -507,19 +571,14 @@ function writesOnExisting(
   stage: Stage,
   protocol?: ProtocolWrites,
 ): { ref: WriteScope; written: StageWrite }[] {
-  const writes: { ref: WriteScope; written: StageWrite }[] = [];
-  const nodeType = nodeTypeOf(stage);
-  const nodeWrite =
-    nodeType === undefined ? undefined : nodeWritesOnExisting(stage, protocol);
+  const writes: { ref: WriteScope; written: StageWrite }[] =
+    nodeWritesOnExisting(stage, protocol).map(({ type, written }) => ({
+      ref: { entity: 'node', type },
+      written,
+    }));
   // An Ego Form or an Alter Edge Form describes no node, so only the
   // participant's values can be always missing on it.
   const egoAlwaysMissing = alwaysMissingOn(protocol, undefined);
-  if (nodeType !== undefined && nodeWrite !== undefined) {
-    writes.push({
-      ref: { entity: 'node', type: nodeType },
-      written: nodeWrite,
-    });
-  }
 
   if (stage.type === 'EgoForm') {
     const asked = askedFieldsOf(readAskedForm(stage.form), egoAlwaysMissing);
@@ -532,7 +591,7 @@ function writesOnExisting(
       },
     });
   } else if (stage.type === 'AlterEdgeForm') {
-    const type = getSubjectType(stage.subject, 'edge');
+    const type = getEdgeSubjectType(stage);
     const asked = askedFieldsOf(readAskedForm(stage.form), egoAlwaysMissing);
     if (type !== undefined) {
       writes.push({
@@ -833,7 +892,7 @@ type VariablesByType = Map<string, ReadonlySet<string>>;
 /**
  * The variables of each node and edge type that no form of the protocol
  * asks, not even inside a logic block (`StageWrite`): those that only a
- * prompt, a roster, a bin, a layout, a highlight or a Tie Strength Census
+ * prompt, a roster, a bin, a map, a highlight or a Tie Strength Census
  * gives, and those that no stage writes. The interview never checks their
  * rules, so the values that a stage gives them are given without their
  * rules, and feasibility does not analyse them. A variable that no stage

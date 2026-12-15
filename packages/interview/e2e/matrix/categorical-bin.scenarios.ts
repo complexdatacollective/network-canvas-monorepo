@@ -4,6 +4,7 @@ import { SyntheticInterview } from '@codaco/protocol-utilities';
 import { entityAttributesProperty } from '@codaco/shared-consts';
 
 import { expect } from '../fixtures/matrix-test.js';
+import { titledDialog } from '../helpers/dialogs.js';
 import type { InterfaceScenarios, ScenarioDefinition } from './types.js';
 
 const LONG_CATEGORY_LABEL =
@@ -123,7 +124,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
           const stage = synth.addStage('CategoricalBin', {
             label: 'Categorise People',
             interviewScript: 'Author note, never shown',
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 3 },
           });
           stage.addPrompt({ variable: categoryVar.id });
@@ -227,7 +228,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
         const stage = synth.addStage('CategoricalBin', {
           label: 'Categorise People',
-          subject: { entity: 'node', type: personType.id },
+          subject: { entity: 'node', types: [personType.id] },
           initialNodes: { count: 3 },
         });
         stage.addPrompt({ variable: categoryVar.id });
@@ -309,7 +310,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           const stage = synth.addStage('CategoricalBin', {
             label: 'Sort people',
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 2 },
           });
           stage.addPrompt({ variable: varA.id, text: 'Sort **these** people' });
@@ -391,7 +392,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           const stage = synth.addStage('CategoricalBin', {
             label: 'Categorise',
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 1 },
           });
           stage.addPrompt({ variable: categoryVar.id });
@@ -469,7 +470,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           const stage = synth.addStage('CategoricalBin', {
             label: 'Categorise',
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 3 },
           });
           stage.addPrompt({
@@ -514,7 +515,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
             stage.categoricalBin.getNodeInDrawer('Alice'),
             isOtherBin,
           );
-          const dialog = page.getByRole('dialog');
+          const dialog = titledDialog(page);
           await expect(dialog.getByText('Please specify:')).toBeVisible();
           await dialog.getByRole('textbox').fill('Gym buddy');
           await page.getByTestId('dialog-submit').click();
@@ -539,7 +540,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
             stage.categoricalBin.getNodeInDrawer('Bob'),
             isOtherBin,
           );
-          const cancelDialog = page.getByRole('dialog');
+          const cancelDialog = titledDialog(page);
           await expect(cancelDialog).toBeVisible();
           await page.getByTestId('dialog-cancel').click();
           await expect(cancelDialog).not.toBeVisible();
@@ -609,7 +610,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           const stage = synth.addStage('CategoricalBin', {
             label: 'Categorise',
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 1 },
           });
           stage.addPrompt({
@@ -631,7 +632,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
             stage.categoricalBin.getNodeInDrawer('Alice'),
             (a) => a.includes('Category: Other'),
           );
-          const dialog = page.getByRole('dialog');
+          const dialog = titledDialog(page);
           await expect(dialog.getByText('Please specify:')).toBeVisible();
 
           // Submit with nothing typed: accepted because the codebook variable
@@ -693,7 +694,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           const stage = synth.addStage('CategoricalBin', {
             label: 'Categorise',
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 1 },
           });
           stage.addPrompt({
@@ -715,7 +716,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
             stage.categoricalBin.getNodeInDrawer('Alice'),
             (a) => a.includes('Category: Other'),
           );
-          const dialog = page.getByRole('dialog');
+          const dialog = titledDialog(page);
           await expect(dialog.getByText('Please specify:')).toBeVisible();
 
           // A codebook `required` rule on otherVariable is still honoured:
@@ -770,7 +771,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
         const stage = synth.addStage('CategoricalBin', {
           label: 'Categorise',
-          subject: { entity: 'node', type: personType.id },
+          subject: { entity: 'node', types: [personType.id] },
           initialNodes: { count: 3 },
         });
         // Two prompts on the SAME variable: prompt 1 sorts the drawer by name
@@ -841,7 +842,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
         const stage = synth.addStage('CategoricalBin', {
           label: 'Categorise',
-          subject: { entity: 'node', type: personType.id },
+          subject: { entity: 'node', types: [personType.id] },
           initialNodes: { count: 3 },
         });
         stage.addPrompt({
@@ -900,7 +901,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           const stage = synth.addStage('CategoricalBin', {
             label: 'Categorise',
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 3 },
           });
           stage.addPrompt({ variable: categoryVar.id });
@@ -989,7 +990,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           const stage = synth.addStage('CategoricalBin', {
             label: 'Categorise',
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 2 },
           });
           // Second prompt so "next" changes the prompt, not the stage.
@@ -1091,7 +1092,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           const stage = synth.addStage('CategoricalBin', {
             label: 'Categorise',
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 1 },
           });
           stage.addPrompt({ variable: friendVar.id });
@@ -1151,7 +1152,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
           ],
         });
         const stage = synth.addStage('CategoricalBin', {
-          subject: { entity: 'node', type: personType.id },
+          subject: { entity: 'node', types: [personType.id] },
           initialNodes: { count: 2 },
           behaviours: { requireCompletePlacement: true },
         });
@@ -1218,7 +1219,7 @@ export const categoricalBinScenarios: InterfaceScenarios = {
           categoryVarId = categoryVar.id;
 
           const stage = synth.addStage('CategoricalBin', {
-            subject: { entity: 'node', type: personType.id },
+            subject: { entity: 'node', types: [personType.id] },
             initialNodes: { count: 2 },
             behaviours: { interactionMode: 'select' },
           });

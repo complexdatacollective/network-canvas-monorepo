@@ -140,7 +140,7 @@ Si tu estudio cifra el atributo de nombre, a la persona participante se le pide 
 
 #### Sexo asignado al nacer {#sex-assigned-at-birth}
 
-La interfaz usa el sexo asignado al nacer para nombrar a los progenitores biológicos y a los donantes, para saber quién pudo llevar un embarazo, para comprobar que los dos progenitores biológicos de un hijo o hija son posibles, para elegir las palabras de parentesco habituales cuando no se pregunta por la identidad de género y para limitar una pregunta de nominación a un sexo asignado al nacer. Se pregunta por separado de la identidad de género.
+La interfaz usa el sexo asignado al nacer para elegir las palabras con las que se designa a los progenitores biológicos y a los donantes, para saber quién pudo llevar un embarazo, para comprobar que los dos progenitores biológicos de un hijo o hija son posibles, para elegir las palabras de parentesco habituales cuando no se pregunta por la identidad de género y para limitar una pregunta de nominación a un sexo asignado al nacer. Se pregunta por separado de la identidad de género.
 
 Las respuestas entre las que elige la persona participante son las opciones del atributo de sexo asignado al nacer, con las etiquetas que les da el libro de códigos, y lo mismo ocurre con los tipos de progenitor entre los que elige, que son las opciones del atributo de [tipo de relación](#relationships). Al crear cualquiera de los dos atributos, Architect completa las etiquetas en cada uno de los idiomas de tu protocolo para los que Network Canvas tiene redacción. Al añadir un idioma, Architect añade la etiqueta de Network Canvas a cada respuesta que no tenga ninguna en ese idioma, aunque la hayas reformulado en tus otros idiomas; y al cambiar el idioma en el que están registradas tus cadenas traducibles, una etiqueta que todavía es la de Network Canvas pasa a ser su etiqueta en el idioma que elegiste o, cuando Network Canvas no tiene ninguna en ese idioma, se elimina para que la escribas tú. Un idioma predeterminado para el que Network Canvas no tiene redacción recibe las etiquetas en inglés, que puedes traducir. Puedes reformularlas y traducirlas como cualquier otra cadena traducible, pero ninguna se puede dejar en blanco. Cuando la persona participante conecta a dos personas y puede indicar que el progenitor llevó el embarazo, ve tu etiqueta para ese tipo de progenitor seguida de «(llevó el embarazo)».
 
@@ -232,6 +232,8 @@ La elección solo cambia el libro de códigos al guardar la etapa, y se descarta
 ### Relaciones {#relationships}
 
 Elige el **Tipo de vínculo de las relaciones**: el tipo de conexión con el que se guardan todas las relaciones de pareja y de filiación. Cambiarlo borra de la etapa los atributos que se indican a continuación, porque pertenecen al tipo; los propios atributos permanecen en el libro de códigos. Los hermanos no se registran directamente: dos personas son hermanas cuando comparten un progenitor.
+
+En un protocolo del esquema 9, el tipo de vínculo de las relaciones debe ser no dirigido, y una etapa «Genealogía familiar» tiene exactamente un tipo de nodo. Si el tipo de vínculo tiene [conexiones permitidas](/es/design-protocols/key-concepts/codebook#allowed-connections), estas deben permitir que el tipo de nodo de la etapa se conecte consigo mismo. Architect rechaza una etapa cuyo tipo de vínculo no cumple estas reglas.
 
 Después, elige los atributos que la interfaz escribe en cada relación.
 

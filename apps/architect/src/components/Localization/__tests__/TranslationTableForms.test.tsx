@@ -670,7 +670,7 @@ const nameGeneratorProtocol = (() => {
         id: 'people',
         type: 'NameGenerator',
         label: { en: 'People', es: 'Personas' },
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [{ id: 'prompt', text: { en: 'Who?', es: '¿Quién?' } }],
         form: {
           ...stage.form,

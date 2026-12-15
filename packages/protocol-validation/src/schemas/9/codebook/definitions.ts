@@ -15,7 +15,9 @@ import {
   LabelSchema,
 } from '../dynamic-attributes.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
+import { entityTypeReference } from '../entity-type-reference.ts';
 import { FunctionsSchema } from '../functions.ts';
+import { layoutReference } from '../layout-reference.ts';
 import {
   EdgeVariablesSchema,
   EgoVariablesSchema,
@@ -189,18 +191,69 @@ const NodeDefinitionSchema = z.strictObject({
    */
   label: LabelSchema,
   ...entityDefinitions,
+  /**
+   * Names that a roster file of this node type may use for a layout, each
+   * with the id of the layout it names, read before the layouts' own names.
+   * The migration from schema 8 writes one for each layout variable of the
+   * type that became a layout with another name, so a roster file written
+   * for the schema 8 protocol still names the layout of its own node type.
+   */
+  rosterLayoutNames: z.record(z.string().min(1), layoutReference()).optional(),
 });
 
 export { NodeDefinitionSchema };
 export type NodeDefinition = z.infer<typeof NodeDefinitionSchema>;
 
+/**
+ * A node type definition, as the codebook or a host's section stores it,
+ * without the roster names that it gives the layout `layoutId`, which go with
+ * the layout. The definition itself when it gives the layout none.
+ */
+export const withoutRosterLayoutNamesOf = <
+  T extends Readonly<Record<string, unknown>>,
+>(
+  definition: T,
+  layoutId: string,
+): T | Omit<T, 'rosterLayoutNames'> => {
+  const { rosterLayoutNames, ...rest } = definition;
+  if (
+    typeof rosterLayoutNames !== 'object' ||
+    rosterLayoutNames === null ||
+    Array.isArray(rosterLayoutNames)
+  ) {
+    return definition;
+  }
+  const names = Object.entries(rosterLayoutNames);
+  const kept = names.filter(([, id]) => id !== layoutId);
+  if (kept.length === names.length) return definition;
+  return kept.length === 0
+    ? rest
+    : { ...rest, rosterLayoutNames: Object.fromEntries(kept) };
+};
+
 export type EdgeColor = EdgeColorReference;
+
+/**
+ * A pair of node types an edge type may connect: source then target for a
+ * directed type, an unordered pair for an undirected one. The same type on
+ * both ends allows two different nodes of that type.
+ */
+const EndpointRuleSchema = z.strictObject({
+  sourceType: entityTypeReference({ entity: 'node' }),
+  targetType: entityTypeReference({ entity: 'node' }),
+});
+
+export type EndpointRule = z.infer<typeof EndpointRuleSchema>;
 
 const EdgeDefinitionSchema = z.strictObject({
   name: CodebookNameSchema,
   color: EdgeColorReferenceSchema.optional(),
   variables: EdgeVariablesSchema.optional(),
   ...entityDefinitions,
+  // Stored only when true: an undirected type carries no `directed` key.
+  directed: z.literal(true).optional(),
+  // Absent means any two nodes may connect.
+  endpointRules: z.array(EndpointRuleSchema).min(1).optional(),
 });
 
 export { EdgeDefinitionSchema };

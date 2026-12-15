@@ -52,6 +52,7 @@ export const store = (
     middleware: writesInFlightMiddleware,
     writesSettled,
     trackWrite,
+    onWriteRefused,
   } = createWritesInFlightMiddleware();
   // A write still protecting its answers is stored before they are handed to
   // the host, and the result says whether every write under way was stored,
@@ -109,7 +110,7 @@ export const store = (
         protocol: protocolPayload,
       },
     }),
-    { flushSync, writesSettled, trackWrite },
+    { flushSync, writesSettled, trackWrite, onWriteRefused },
   );
 };
 

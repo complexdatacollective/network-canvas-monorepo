@@ -218,7 +218,6 @@ const variables = {
     validation: { sameAs: LEVEL },
   },
   [K]: { name: 'k', type: 'boolean', component: 'Boolean' },
-  [LAYOUT]: { name: 'layout', type: 'layout' },
   [ONLY_ONE]: {
     name: 'only_one',
     type: 'boolean',
@@ -533,6 +532,7 @@ const codebook = {
       },
     },
   },
+  layouts: { [LAYOUT]: { name: 'layout' } },
 } as unknown as Codebook;
 
 /**
@@ -594,7 +594,7 @@ const nameGenerator = (
     id: testId(id),
     label: en('Name generator'),
     type: 'NameGenerator',
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
     form: {
       title: en('Add a person'),
       ...form(content, asked, id === 'name-generator' ? '' : `${id}-`),
@@ -641,7 +641,7 @@ const alterForm = (
     id: testId(id),
     label: en('About each person'),
     type: 'AlterForm',
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
     form: form(content, asked, prefix),
   }) as unknown as Stage;
 
@@ -649,12 +649,12 @@ const dyadCensus = {
   id: testId('dyad-census'),
   label: en('Who knows whom'),
   type: 'DyadCensus',
-  subject: { entity: 'node', type: PERSON },
   prompts: [
     {
       id: testId('dyad-census-prompt'),
       text: en('Do they know each other?'),
       createEdge: KNOWS,
+      nodeTypes: [PERSON],
     },
   ],
 } as unknown as Stage;
@@ -898,11 +898,17 @@ describe('a stage gives no answer that it does not ask', () => {
       id: testId('network-composer'),
       label: en('Your network'),
       type: 'NetworkComposer',
-      subject: { entity: 'node', type: PERSON },
-      quickAdd: NAME,
-      layoutVariable: LAYOUT,
+      nodes: [
+        {
+          id: testId('network-composer-person'),
+          subject: { entity: 'node', type: PERSON },
+          label: en('Person'),
+          quickAdd: NAME,
+          form: { fields: [{ id: testId('field-b'), variable: B }] },
+        },
+      ],
+      layout: LAYOUT,
       background: { concentricCircles: 4 },
-      nodeForm: { fields: [{ id: testId('field-b'), variable: B }] },
       edges: [],
     } as unknown as Stage;
     const nodes: Record<string, VariableValue>[] = [];
@@ -931,14 +937,20 @@ describe('a stage gives no answer that it does not ask', () => {
       id: testId('sociogram'),
       label: en('Your network'),
       type: 'Sociogram',
-      subject: { entity: 'node', type: PERSON },
+      subject: { entity: 'node', types: [PERSON] },
+      layout: LAYOUT,
       background: { concentricCircles: 4 },
       prompts: [
         {
           id: testId('sociogram-prompt'),
           text: en('Who is close?'),
-          layout: { layoutVariable: LAYOUT },
-          highlight: { allowHighlighting: true, variable: GIVEN },
+          highlight: [
+            {
+              id: testId('sociogram-highlight'),
+              type: PERSON,
+              variable: GIVEN,
+            },
+          ],
         },
       ],
     } as unknown as Stage;
@@ -1097,7 +1109,7 @@ const rosterStage = (people: number, withSlot = false): Stage =>
     id: testId('roster'),
     label: en('Roster'),
     type: 'NameGeneratorRoster',
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
     dataSource: 'roster-asset',
     columnMapping: [
       { column: 'name', variable: NAME },

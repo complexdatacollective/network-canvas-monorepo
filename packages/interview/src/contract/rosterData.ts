@@ -1,9 +1,10 @@
 import { filter as customFilter } from '@codaco/network-query';
-import type {
-  Codebook,
-  Filter,
-  Stage,
-  StageSubject,
+import {
+  type Codebook,
+  type Filter,
+  type ResolvedSubject,
+  resolveSubjectValue,
+  type Stage,
 } from '@codaco/protocol-validation';
 import {
   EntityAttributesSchema,
@@ -18,7 +19,7 @@ import loadExternalData, {
   type ColumnMappingEntries,
 } from '../utils/loadExternalData';
 
-type NodeSubject = Extract<StageSubject, { entity: 'node' }>;
+type NodeSubject = Extract<ResolvedSubject, { entity: 'node' }>;
 
 /**
  * A roster/panel asset resolved by the host: a fetchable URL, the filename
@@ -48,8 +49,10 @@ export type ResolveRosterAsset = (
  *
  * `columnMapping` is the stage's (or the panel's) mapping of the file's
  * columns to attributes of the subject's node type. A column it does not name
- * is not stored on the nodes, so every node carries only attributes that the
- * codebook declares. A stage without a mapping stores no columns.
+ * is not stored on the nodes, unless its heading names a layout of the
+ * codebook, whose positions it gives (`applyColumnMapping`), so every node
+ * carries only attributes and positions that the codebook declares. A stage
+ * without a mapping stores no columns other than positions.
  *
  * `subject` accepts any non-ego stage subject (node or edge) because the
  * hook this backs (`useExternalData`) is typed against the shared
@@ -67,17 +70,28 @@ export async function parseExternalNetworkAsset({
   sourceFileName: string;
   url: string;
   codebook: Codebook;
-  subject: Exclude<StageSubject, { entity: 'ego' }>;
+  subject: Exclude<ResolvedSubject, { entity: 'ego' }>;
   columnMapping: ColumnMappingEntries | undefined;
 }): Promise<NcNode[]> {
   const { nodes } = await loadExternalData(sourceFileName, url);
   const mapped = nodes.map(
-    applyColumnMapping(columnMapping ?? [], subject.type),
+    applyColumnMapping(
+      columnMapping ?? [],
+      subject.type,
+      // Only a node has a position.
+      subject.entity === 'node'
+        ? {
+            layouts: codebook.layouts,
+            rosterLayoutNames: codebook.node?.[subject.type]?.rosterLayoutNames,
+          }
+        : {},
+    ),
   );
   const typedData = withCodebookTypes(
     sourceFileName,
     mapped,
     codebook[subject.entity]?.[subject.type]?.variables,
+    subject.entity === 'node' ? codebook.layouts : undefined,
   );
 
   return typedData.map((node) => ({
@@ -156,12 +170,11 @@ function getRosterStage(stage: Stage): RosterStage | null {
 
   if (sources.length === 0) return null;
 
-  const subject: { entity?: string; type?: string } | undefined = stage.subject;
-  if (subject?.entity !== 'node' || typeof subject.type !== 'string') {
-    return null;
-  }
+  const subject =
+    'subject' in stage ? resolveSubjectValue(stage.subject) : undefined;
+  if (subject?.entity !== 'node') return null;
 
-  return { stageId: stage.id, subject: stage.subject, sources };
+  return { stageId: stage.id, subject, sources };
 }
 
 /**

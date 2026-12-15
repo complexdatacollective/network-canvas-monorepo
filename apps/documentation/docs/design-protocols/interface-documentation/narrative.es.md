@@ -20,14 +20,20 @@ Como no recopila nada, la interfaz «Narrativa» está pensada para el trabajo c
 
 Todo lo que configuras en una etapa «Narrativa» se guarda en una o varias **vistas predefinidas** (configuraciones de visualización de la red que defines en una etapa «Narrativa»). Una vista predefinida es una vista guardada de la red que combina hasta cuatro elementos:
 
-| Elemento                      | Qué hace                                                                                                                                                                                                                                                                 |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Disposición** (obligatoria) | Un atributo de disposición que coloca los nodos. Solo aparecen los álteres que ya tienen un valor en este atributo, así que elige uno que haya rellenado una etapa anterior; por ejemplo, el atributo de disposición que rellenó una pregunta de una etapa «Sociograma». |
-| **Grupos** (opcional)         | Un atributo categórico que se dibuja como envolventes convexas de color y semitransparentes detrás de los nodos que comparten cada valor. Un nodo con varios valores aparece dentro de varias envolventes superpuestas.                                                  |
-| **Vínculos** (opcional)       | Uno o varios tipos de vínculo que se dibujan entre los nodos.                                                                                                                                                                                                            |
-| **Atributos** (opcional)      | Uno o varios atributos booleanos. Los nodos cuyo valor es verdadero se resaltan mientras la vista predefinida está activa.                                                                                                                                               |
+| Elemento                      | Qué hace                                                                                                                                                                                                                                            |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Disposición** (obligatoria) | La disposición cuyas posiciones colocan los nodos. Solo aparecen los álteres que ya tienen una posición en esta disposición, así que elige una que haya rellenado una etapa anterior, como la disposición de una etapa «Sociograma».                |
+| **Grupos** (opcional)         | Un atributo categórico que se dibuja como envolventes convexas de color y semitransparentes detrás de los nodos que comparten cada valor. Un nodo con varios valores aparece dentro de varias envolventes superpuestas.                             |
+| **Vínculos** (opcional)       | Uno o varios tipos de vínculo que se dibujan entre los nodos.                                                                                                                                                                                       |
+| **Resaltados** (opcional)     | Uno o varios resaltados. Cada resaltado usa un atributo booleano o, en un protocolo del esquema 9, un atributo booleano por cada tipo de nodo al que se aplica. Mientras un resaltado está activado, se resaltan los nodos cuyo valor es verdadero. |
 
-Cada vista predefinida tiene una etiqueta que la identifica en la interfaz. Durante la entrevista, un selector flotante de vistas predefinidas permite a quien investiga o a la persona participante pasar de una vista predefinida a otra y mostrar u ocultar los grupos, los vínculos y los atributos resaltados. Cuando una vista predefinida incluye varios atributos para resaltar, se elige cuál se muestra en cada momento en una lista que muestra la etiqueta que has dado a cada atributo. Los tipos de vínculo que dibuja una vista predefinida también se enumeran con las etiquetas que les has dado. Nada de lo que se hace aquí se guarda en los datos: la interfaz «Narrativa» se limita a leerlos.
+<AppOnly app="current">
+
+En un protocolo del esquema 9, la disposición de una vista predefinida es una [disposición](/es/design-protocols/key-concepts/codebook#layouts) del libro de códigos y no un atributo de disposición, y sus resaltados son entradas que etiquetas tú. La [configuración que se describe más abajo](#configuring-presets-in-architect) explica ambas cosas.
+
+</AppOnly>
+
+Cada vista predefinida tiene una etiqueta que la identifica en la interfaz. Durante la entrevista, un selector flotante de vistas predefinidas permite a quien investiga o a la persona participante pasar de una vista predefinida a otra y mostrar u ocultar los grupos, los vínculos y los resaltados. Cuando una vista predefinida tiene varios resaltados, quien investiga o la persona participante elige cuál se muestra en cada momento en una lista que muestra la etiqueta que has dado a cada resaltado. Los tipos de vínculo que dibuja una vista predefinida también se enumeran con las etiquetas que les has dado. Nada de lo que se hace aquí se guarda en los datos: la interfaz «Narrativa» se limita a leerlos.
 
 <AppOnly app="current">
 
@@ -39,13 +45,33 @@ Una vista predefinida también puede tener un **filtro**: reglas que eligen qué
 
 ## Configurar las vistas predefinidas en Architect {#configuring-presets-in-architect}
 
+<AppOnly app="current">
+
+En un protocolo del esquema 9, una etapa «Narrativa» puede mostrar nodos de más de un tipo, como personas y los lugares donde se reúnen. Un nodo solo aparece en una vista predefinida si tiene una posición en la disposición de esa vista predefinida.
+
+Una etapa «Narrativa» necesita al menos una vista predefinida. En cada vista predefinida se definen:
+
+- **Etiqueta de la vista predefinida**: un nombre corto, visible para quienes participan, que se muestra en el selector de vistas predefinidas.
+- **Disposición**: la disposición del libro de códigos que se usa para colocar los nodos en esta vista predefinida. Elige una disposición en la que una etapa «Sociograma» o «Compositor de redes» anterior haya colocado nodos.
+- **Atributo de agrupación** (opcional): un atributo categórico que se usa para dibujar envolventes convexas alrededor de los nodos que comparten cada valor. Esta opción solo se ofrece cuando la etapa tiene un solo tipo de nodo.
+- **Vínculos mostrados** (opcional): uno o varios tipos de vínculo que se dibujan. Cada tipo de vínculo que eliges también necesita una etiqueta, que quienes participan ven en el selector de vistas predefinidas. La etiqueta es inicialmente el nombre del tipo de vínculo, y puedes traducirla como cualquier otra cadena traducible. Un vínculo dirigido se dibuja con una punta de flecha en su destino y, cuando hay vínculos en ambas direcciones entre dos nodos, se dibuja una sola línea con una punta de flecha en cada extremo.
+- **Resaltados** (opcional): uno o varios resaltados, que se añaden con **Añadir un resaltado**. Cada resaltado tiene una **Etiqueta del resaltado**, que quienes participan ven en el selector de vistas predefinidas, y un atributo booleano por cada tipo de nodo al que se aplica. Al activar el resaltado, se resaltan los nodos de cada uno de esos tipos cuyo atributo es verdadero. Puedes traducir la etiqueta como cualquier otra cadena traducible (consulta [Traducir tu protocolo](/es/design-protocols/tutorials/translating-your-protocol#labels-in-a-narrative-stages-legend)).
+
+Mover un nodo durante la entrevista no cambia su posición en la disposición.
+
+</AppOnly>
+
+<AppOnly app="classic">
+
 Una etapa «Narrativa» necesita al menos una vista predefinida. En cada vista predefinida se definen:
 
 - **Etiqueta de la vista predefinida**: un nombre corto, visible para quienes participan, que se muestra en el selector de vistas predefinidas.
 - **Atributo de disposición**: el atributo que se usa para colocar los nodos en esta vista predefinida.
 - **Atributo de agrupación** (opcional): un atributo categórico que se usa para dibujar envolventes convexas alrededor de los nodos que comparten cada valor.
-- **Vínculos mostrados** (opcional): uno o varios tipos de vínculo que se dibujan. Cada tipo de vínculo que eliges también necesita una etiqueta, que quienes participan ven en el selector de vistas predefinidas. Inicialmente es el nombre del tipo de vínculo, y puedes traducirla como cualquier otra cadena traducible.
+- **Vínculos mostrados** (opcional): uno o varios tipos de vínculo que se dibujan. Cada tipo de vínculo que eliges también necesita una etiqueta, que quienes participan ven en el selector de vistas predefinidas. La etiqueta es inicialmente el nombre del tipo de vínculo, y puedes traducirla como cualquier otra cadena traducible.
 - **Resaltado de nodos** (opcional): uno o varios atributos booleanos; los nodos cuyo valor es verdadero se resaltan mientras la vista predefinida está activa. Cada atributo que eliges también necesita una etiqueta, que quienes participan ven en el selector de vistas predefinidas. Inicialmente, la etiqueta es el nombre del atributo, y puedes traducirla como cualquier otra cadena traducible (consulta [Traducir tu protocolo](/es/design-protocols/tutorials/translating-your-protocol#labels-in-a-narrative-stages-legend)).
+
+</AppOnly>
 
 Las opciones de grupos, vínculos y resaltado se eligen entre los atributos que ya hay en tu libro de códigos, así que define los atributos que necesita una vista predefinida antes de crearla.
 
@@ -55,7 +81,7 @@ Las opciones de grupos, vínculos y resaltado se eligen entre los atributos que 
 
 Activa **Filtro de la vista predefinida** en una vista predefinida para limitarla a una parte de la red. El filtro se crea con reglas, igual que un [filtro de red](/es/design-protocols/key-concepts/network-filtering) en cualquier otra etapa: cada regla comprueba un atributo de un nodo, o si un nodo tiene un vínculo de un tipo determinado, y tú eliges si un nodo debe cumplir todas las reglas o basta con que cumpla alguna. Una vista predefinida con filtro dibuja solo los nodos que cumplen las reglas, y solo los vínculos entre ellos.
 
-Una vista predefinida sin filtro muestra a todas las personas que tienen una posición en su atributo de disposición. La etapa «Narrativa» no tiene un filtro propio, así que, para mostrar la misma parte de la red en toda la etapa, pon el mismo filtro en cada vista predefinida.
+Una vista predefinida sin filtro muestra a todas las personas que tienen una posición en su disposición. La etapa «Narrativa» no tiene un filtro propio, así que, para mostrar la misma parte de la red en toda la etapa, pon el mismo filtro en cada vista predefinida.
 
 Al cambiar de vista predefinida durante la entrevista, también cambia el filtro. Los nodos que la nueva vista predefinida excluye desaparecen del lienzo, y aparecen los que incluye.
 
@@ -77,7 +103,7 @@ Como en una etapa «Sociograma», el fondo de una etapa «Narrativa» puede ser 
 
 Tres comportamientos de la etapa cambian la forma en que quienes participan pueden interactuar con el lienzo:
 
-- **Disposición automática** aplica una disposición dirigida por fuerzas que ajusta ligeramente las posiciones guardadas de los nodos y acerca los nodos agrupados hasta reunirlos en sus envolventes. Si está desactivada, se muestran las posiciones del atributo de disposición tal como se dispusieron.
+- **Disposición automática** aplica una disposición dirigida por fuerzas que ajusta ligeramente las posiciones guardadas de los nodos y acerca los nodos agrupados hasta reunirlos en sus envolventes. Si está desactivada, se muestran las posiciones de la disposición de la vista predefinida tal como se dispusieron.
 - **Permitir cambiar la posición** permite a la persona participante arrastrar los nodos por el lienzo.
 - **Dibujo libre** activa las herramientas de anotación, para que la persona participante o quien investiga pueda dibujar a mano alzada sobre la red con el ratón, con un dedo o con un lápiz óptico.
 
@@ -103,11 +129,25 @@ Da a cada vista predefinida un único enfoque que corresponda a una pregunta, y 
 
 </GoodPractice>
 
+<AppOnly app="classic">
+
 <GoodPractice>
 
-Como la interfaz «Narrativa» solo muestra los álteres que tienen un valor en el atributo de disposición de la vista predefinida, reutiliza el atributo de disposición que quienes participan rellenaron en una etapa [«Sociograma»](/es/design-protocols/interface-documentation/sociogram) anterior. Así se reproduce la disposición de la red que hizo la propia persona participante, en lugar de empezar con un lienzo vacío.
+Reutiliza la disposición que quienes participan rellenaron en una etapa [«Sociograma»](/es/design-protocols/interface-documentation/sociogram) anterior, porque la interfaz «Narrativa» solo muestra los álteres que tienen una posición en la disposición de la vista predefinida. Así se reproduce la colocación de la red que hizo cada participante, en lugar de empezar con un lienzo vacío.
 
 </GoodPractice>
+
+</AppOnly>
+
+<AppOnly app="current">
+
+<GoodPractice>
+
+Elige la disposición en la que quienes participan colocaron nodos en una etapa [«Sociograma»](/es/design-protocols/interface-documentation/sociogram) anterior, porque la interfaz «Narrativa» solo muestra los nodos que tienen una posición en la disposición de la vista predefinida. Así se reproduce la colocación de la red que hizo cada participante, en lugar de empezar con un lienzo vacío.
+
+</GoodPractice>
+
+</AppOnly>
 
 <AppOnly app="current">
 

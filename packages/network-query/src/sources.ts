@@ -103,6 +103,12 @@ export type LogicSources = ConditionSubjects &
     /** The codebook, whose entity types' dynamic attributes text shows. */
     codebook?: Codebook | undefined;
     /**
+     * The roles whose node text shows only by its label, so their attributes
+     * read as missing: the nodes a census prompt is about, on a prompt about
+     * several node types (`dynamicValueLabelOnlyRolesAt`).
+     */
+    labelOnlyRoles?: ReadonlySet<DynamicValueRole> | undefined;
+    /**
      * How the host reads an attribute, for one that may be stored
      * encrypted. Absent, an attribute is the value that `attributes` gives.
      * It is asked only about an attribute that `attributes` stores an answer
@@ -157,6 +163,8 @@ export const readAttributeOf = (
   role: DynamicValueRole,
   variableId: string,
 ): DynamicValueReading => {
+  // A node whose text shows only its label has no attributes to read.
+  if (sources.labelOnlyRoles?.has(role) === true) return MISSING;
   // An entity's attributes can be keyed by a roster column's heading as
   // well as by variable ids, so only an own value counts.
   const attributes = sources.attributes[role];

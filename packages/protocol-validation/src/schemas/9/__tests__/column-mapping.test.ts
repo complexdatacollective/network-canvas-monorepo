@@ -35,7 +35,7 @@ const codebook = {
   },
 };
 
-const subject = { entity: 'node', type: 'person' };
+const subject = { entity: 'node', types: ['person'] };
 
 type Stage = Record<string, unknown>;
 
@@ -459,7 +459,10 @@ describe('findColumnMappingProblems', () => {
         (each) => each.dataSource !== 'existing',
       );
       const target = panels[panelIndex];
-      const nodeType = 'subject' in stage ? stage.subject?.type : undefined;
+      const nodeType =
+        'subject' in stage && 'types' in stage.subject
+          ? stage.subject.types[0]
+          : undefined;
       const nodeTypes: Record<
         string,
         { variables?: Record<string, FixtureVariable> }

@@ -75,7 +75,7 @@ const rosterWith = (fields: SectionDoc) => ({
   type: 'NameGeneratorRoster' as const,
   fields: {
     label: { 'en-US': 'Name Generator Roster' },
-    subject: { entity: 'node', type: fixtureTypeId('node', 'person') },
+    subject: { entity: 'node', types: [fixtureTypeId('node', 'person')] },
     panelTitle: { 'en-US': 'Available to add' },
     allAddedNotice: {
       'en-US': 'There is nothing left to add from this list.',
@@ -577,7 +577,7 @@ describe("a roster stage's data file", () => {
     const request = await harness.submit();
     expect(request?.stageDocument.subject).toEqual({
       entity: 'node',
-      type: FAMILY_MEMBER,
+      types: [FAMILY_MEMBER],
     });
     expect(request?.stageDocument.dataSource).toBe('roster_data');
     expect(request?.stageDocument.columnMapping).toEqual([

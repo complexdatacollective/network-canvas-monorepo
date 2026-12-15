@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { titledDialog } from '../helpers/dialogs.js';
+
 /**
  * Read the current DnD accessibility announcement from the live region.
  * The DnD system appends a div[role="status"][aria-live="polite"] to document.body
@@ -383,7 +385,7 @@ class NameGeneratorFixture {
   async openAddForm(): Promise<void> {
     const addButton = this.page.getByRole('button', { name: 'Add a person' });
     await addButton.click();
-    await this.page.getByRole('dialog').waitFor({ state: 'visible' });
+    await titledDialog(this.page).waitFor({ state: 'visible' });
   }
 
   /**
@@ -395,7 +397,7 @@ class NameGeneratorFixture {
       exact: true,
     });
     await submitButton.click();
-    await this.page.getByRole('dialog').waitFor({ state: 'hidden' });
+    await titledDialog(this.page).waitFor({ state: 'hidden' });
   }
 }
 
@@ -498,7 +500,7 @@ class SociogramFixture {
 
   /**
    * Toggle highlighting on a node by clicking it.
-   * Use in highlighting mode (prompt with highlight.allowHighlighting = true).
+   * Use in a highlight task.
    */
   async toggleHighlight(label: string): Promise<void> {
     await this.clickNode(label);

@@ -16,12 +16,14 @@ import type { RedcapPlan } from './perTypeInstruments';
  *   rows a hashed ID; the prototype's build patches it to keep the ID of a
  *   row that names its node type in PREVIOUS_WAVE_ROW, when the roster is
  *   read for that type: host/rosterIds.ts.)
- * - Text variables (names) are carried into the same variables, so the
+ * - Text variables (names) are carried in a column named by the variable's
+ *   ID, which the stage maps to the same variable (`columnMapping`), so the
  *   person keeps their name.
- * - Every other variable is offered as a roster column, `previous_<name>`,
- *   which a stage can show on the card. It is not a codebook variable, so the
- *   question is asked again and the new answer is stored for this wave; the
- *   column is kept with the node in the network file.
+ * - Every other variable is offered as a roster column, `previous_<name>`.
+ *   A stage that maps it to an attribute of its own can show it on the card.
+ *   That attribute is not the variable the question stores, so the question
+ *   is asked again and the new answer is stored for this wave. A column that
+ *   the stage does not map is not stored.
  */
 import type { RebuiltNetwork } from './rowsToNetwork';
 
@@ -48,9 +50,18 @@ export function isPreviousWaveAsset(asset: AssetLike | undefined): boolean {
 type StageLike = {
   type?: string;
   dataSource?: string;
-  subject?: { entity?: string; type?: string };
+  subject?: { entity?: string; types?: readonly string[] };
   panels?: readonly { dataSource?: string }[];
 };
+
+/**
+ * The node type whose rows a stage's data file lists: the stage's one node
+ * type. A stage that lists rows from a data file has one node type.
+ */
+function rosterNodeType(stage: StageLike): string | undefined {
+  const types = stage.subject?.entity === 'node' ? stage.subject.types : [];
+  return types?.length === 1 ? types[0] : undefined;
+}
 
 /** The node types of the stages that use this resource as their roster. */
 function rosterNodeTypes(
@@ -64,8 +75,8 @@ function rosterNodeTypes(
     const uses =
       stage.dataSource === assetId ||
       (stage.panels ?? []).some((p) => p.dataSource === assetId);
-    if (uses && stage.subject?.entity === 'node' && stage.subject.type)
-      types.add(stage.subject.type);
+    const type = rosterNodeType(stage);
+    if (uses && type) types.add(type);
   }
   return [...types];
 }
@@ -101,8 +112,8 @@ export function perTypePreviousWaveRosters<
   return {
     ...protocol,
     stages: protocol.stages.map((stage) => {
-      if (stage.subject?.entity !== 'node') return stage;
-      const type = stage.subject.type;
+      const type = rosterNodeType(stage);
+      if (type === undefined) return stage;
       return {
         ...stage,
         ...(stage.dataSource !== undefined && {

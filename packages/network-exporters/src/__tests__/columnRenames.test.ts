@@ -179,6 +179,7 @@ describe('an export whose columns would share a name', () => {
         hash: 'protocol-1',
         name: 'Renames',
         codebook,
+        layoutNodeTypes: {},
         ...currentProtocolWording,
       },
     );

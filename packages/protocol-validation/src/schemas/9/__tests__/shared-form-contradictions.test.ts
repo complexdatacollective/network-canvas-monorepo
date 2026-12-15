@@ -155,7 +155,7 @@ const familyPedigreeProtocol = () => ({
       type: 'FamilyPedigree',
       wording: familyPedigreeWordingIn(),
       label: localized('Family'),
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompt: localized('Build your family'),
       nodeConfiguration: {
         nameAttribute: 'label',
@@ -205,7 +205,7 @@ describe('shared form stage-effective validation contradictions', () => {
             id: 'alter',
             type: 'AlterForm',
             label: localized('Alter'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             form: formOf(formFields),
           },
         ],
@@ -237,7 +237,7 @@ describe('shared form stage-effective validation contradictions', () => {
             id: 'names',
             type: 'NameGenerator',
             label: localized('Names'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             form: {
               title: localized('Add person'),
               ...formOf(formFields),
@@ -281,7 +281,7 @@ describe('shared form stage-effective validation contradictions', () => {
           id: 'alter',
           type: 'AlterForm',
           label: localized('Alter'),
-          subject: { entity: 'node', type: 'person' },
+          subject: { entity: 'node', types: ['person'] },
           form: formOf([
             { id: 'field-1', variable: 'name', prompt: localized('Name?') },
           ]),
@@ -303,7 +303,7 @@ describe('shared form stage-effective validation contradictions', () => {
           id: 'alter',
           type: 'AlterForm',
           label: localized('Alter'),
-          subject: { entity: 'node', type: 'person' },
+          subject: { entity: 'node', types: ['person'] },
           form: formOf([
             { id: 'field-1', variable: 'boolA', prompt: localized('First?') },
           ]),
@@ -312,20 +312,26 @@ describe('shared form stage-effective validation contradictions', () => {
           id: 'composer',
           type: 'NetworkComposer',
           label: localized('Composer'),
-          subject: { entity: 'node', type: 'person' },
-          quickAdd: 'name',
-          layoutVariable: 'layoutPosition',
-          background: { concentricCircles: 4 },
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'boolB',
-                component: 'Toggle',
-                label: localized('Second?'),
+          nodes: [
+            {
+              id: 'personEntry',
+              subject: { entity: 'node' as const, type: 'person' },
+              label: localized('Person'),
+              quickAdd: 'name',
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'boolB',
+                    component: 'Toggle',
+                    label: localized('Second?'),
+                  },
+                ],
               },
-            ],
-          },
+            },
+          ],
+          layout: 'layoutPosition',
+          background: { concentricCircles: 4 },
         },
       ],
     };
@@ -344,27 +350,33 @@ describe('shared form stage-effective validation contradictions', () => {
           id: 'alter',
           type: 'AlterForm',
           label: localized('Alter'),
-          subject: { entity: 'node', type: 'person' },
+          subject: { entity: 'node', types: ['person'] },
           form: formOf(formFields),
         },
         {
           id: 'composer',
           type: 'NetworkComposer',
           label: localized('Composer'),
-          subject: { entity: 'node', type: 'person' },
-          quickAdd: 'name',
-          layoutVariable: 'layoutPosition',
-          background: { concentricCircles: 4 },
-          nodeForm: {
-            fields: [
-              {
-                id: 'field-1',
-                variable: 'boolB',
-                component: 'Toggle',
-                label: localized('Second?'),
+          nodes: [
+            {
+              id: 'personEntry',
+              subject: { entity: 'node' as const, type: 'person' },
+              label: localized('Person'),
+              quickAdd: 'name',
+              form: {
+                fields: [
+                  {
+                    id: 'field-1',
+                    variable: 'boolB',
+                    component: 'Toggle',
+                    label: localized('Second?'),
+                  },
+                ],
               },
-            ],
-          },
+            },
+          ],
+          layout: 'layoutPosition',
+          background: { concentricCircles: 4 },
         },
       ],
     };
@@ -420,7 +432,7 @@ describe('shared form stage-effective validation contradictions', () => {
           id: 'alter',
           type: 'AlterForm',
           label: localized('Alter'),
-          subject: { entity: 'node', type: 'person' },
+          subject: { entity: 'node', types: ['person'] },
           form: formOf(formFields),
         },
       ],
@@ -457,7 +469,7 @@ describe('shared form stage-effective validation contradictions', () => {
           id: 'alter',
           type: 'AlterForm',
           label: localized('Alter'),
-          subject: { entity: 'node', type: 'person' },
+          subject: { entity: 'node', types: ['person'] },
           form: formOf([
             { id: 'field-1', variable: 'age', prompt: localized('Age?') },
           ]),
@@ -485,7 +497,7 @@ describe('shared form stage-effective validation contradictions', () => {
         type: 'NameGeneratorQuickAdd',
         addNamePlaceholder: localized('Type a name, then press Enter'),
         label: localized('Quick add'),
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         quickAdd: 'name',
         prompts: [{ id: 'prompt', text: localized('Who do you know?') }],
       },
@@ -500,7 +512,7 @@ describe('shared form stage-effective validation contradictions', () => {
           'There is nothing left to add from this list.',
         ),
         label: localized('Roster'),
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         dataSource: 'roster',
         columnMapping: [],
         panelTitle: localized('Available to add'),

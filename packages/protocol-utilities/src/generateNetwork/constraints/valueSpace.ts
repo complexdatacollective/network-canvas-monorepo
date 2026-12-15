@@ -762,7 +762,6 @@ export function valueSpaceSize(
       return format.kind === 'drawable' ? cap(format.count) : 0;
     }
 
-    case 'layout':
     case 'location':
     default:
       return 'unbounded';

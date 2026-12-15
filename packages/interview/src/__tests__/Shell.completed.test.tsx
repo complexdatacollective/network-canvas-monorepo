@@ -287,7 +287,7 @@ describe('Shell completed state', () => {
     await waitFor(() => expect(text.closest('[tabindex="-1"]')).toHaveFocus());
   });
 
-  it('returns to the closing screen with a toast when the host could not record the finish', async () => {
+  it('returns to the closing screen with an error dialog when the host could not record the finish', async () => {
     const onFinish = vi.fn<FinishHandler>(() =>
       Promise.reject(new Error('offline')),
     );
@@ -298,10 +298,12 @@ describe('Shell completed state', () => {
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Finish' }));
 
-    expect(
-      await screen.findByText(/The interview could not be finished/),
-    ).toBeInTheDocument();
+    const error = await screen.findByRole('dialog', {
+      description: /The interview could not be finished/,
+    });
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    await user.click(within(error).getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(error).not.toBeInTheDocument());
     expect(
       screen.getByRole('heading', { name: 'All done' }),
     ).toBeInTheDocument();
@@ -417,12 +419,12 @@ describe('Shell completed state', () => {
         onFinish,
       });
 
-      expect(
-        await screen.findByText(/The interview could not be finished/),
-      ).toBeInTheDocument();
-      await userEvent
-        .setup()
-        .click(await screen.findByRole('button', { name: 'Finish' }));
+      const user = userEvent.setup();
+      const error = await screen.findByRole('dialog', {
+        description: /The interview could not be finished/,
+      });
+      await user.click(within(error).getByRole('button', { name: 'Continue' }));
+      await user.click(await screen.findByRole('button', { name: 'Finish' }));
 
       await expectCompletedState();
       expect(onFinish).toHaveBeenCalledTimes(2);

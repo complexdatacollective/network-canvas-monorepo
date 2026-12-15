@@ -114,8 +114,11 @@ is absent from every row. Ego CSV headers similarly include every declared ego
 variable. When a session has zero nodes or zero edges, the header-only file
 uses all node or edge definitions in the codebook.
 
-Categorical variables expand to one column per declared option, and layout
-variables expand to coordinate columns. An absent value produces empty cells.
+Categorical variables expand to one column per declared option. Each layout in
+the codebook expands to two coordinate columns, named after the layout (`map_x`
+and `map_y` for a layout named `map`), for the node types that a stage places
+in it, and for any node type that has a node with a position in it. An absent
+value produces empty cells.
 A defined empty categorical array produces explicit `false` option cells, so it
 remains distinguishable from an unanswered categorical variable. Present
 external attributes add data-driven columns using their attribute IDs.
@@ -162,6 +165,24 @@ or to one that casts its input to the type.
 
 A schema 8 protocol has no Labels. Pass it with `schemaVersion: 8`, and its
 nodes are labelled from the codebook alone, as they were before schema 9.
+
+### Directed edge types
+
+An edge type can be directed in the codebook. Each edge of a directed type is
+exported from its source node to its target node.
+
+- **Edge list CSV**: each edge has its own row, with the source node in the
+  `from` column and the target node in the `to` column. No column is added for
+  direction, so a pair of nodes connected in both directions has two rows.
+- **GraphML**: the `<graph>` element keeps `edgedefault="undirected"`, and each
+  edge of a directed type has a `directed="true"` attribute.
+- **Adjacency matrix** (registered, but not written by the pipeline): rows are
+  sources and columns are targets. An edge of a directed type sets only the
+  cell for its source row and target column, so the matrix need not be
+  symmetric. An edge of an undirected type sets both cells.
+
+The endpoint rules of an edge type, which limit the node types that it
+connects, are not written to any export file.
 
 ### How an interview ended
 
@@ -253,6 +274,7 @@ import { SUPPLIED_WORDING } from '@codaco/interview/supplied-wording';
 import { DatabaseError } from '@codaco/network-exporters/errors';
 import type { ProtocolExportInput } from '@codaco/network-exporters/input';
 import { ProtocolRepository } from '@codaco/network-exporters/services/ProtocolRepository';
+import { getLayoutUsage } from '@codaco/protocol-validation';
 
 export const PrismaProtocolRepository = Layer.succeed(ProtocolRepository, {
   getProtocols: (hashes) =>
@@ -277,6 +299,11 @@ export const PrismaProtocolRepository = Layer.succeed(ProtocolRepository, {
             interfaceText: row.interfaceText,
           }),
           suppliedWording: SUPPLIED_WORDING,
+          layoutNodeTypes: Object.fromEntries(
+            Object.entries(
+              getLayoutUsage({ codebook: row.codebook, stages: row.stages }),
+            ).map(([layoutId, usage]) => [layoutId, usage.nodeTypes]),
+          ),
         };
       }
       return map;
@@ -284,7 +311,20 @@ export const PrismaProtocolRepository = Layer.succeed(ProtocolRepository, {
 });
 ```
 
-A schema 8 protocol is passed as `{ hash, name, codebook, schemaVersion: 8 }`.
+`layoutNodeTypes` lists, for each layout in the codebook, the node types that
+the protocol's stages place in it. The exporter needs the stages for this
+because a layout belongs to the codebook and not to a node type. Build it with
+`getLayoutUsage` from `@codaco/protocol-validation`, as in the example above.
+
+A schema 8 protocol is passed as
+`{ hash, name, codebook, layoutNodeTypes, schemaVersion: 8 }`, after three
+changes to its codebook. First, move each node layout variable (a variable of
+type `layout`) out of the variables of its node types and into
+`codebook.layouts`, with the variable's name as the layout's name. In
+`layoutNodeTypes`, list the node types that declared the variable. Second,
+remove the layout variables of ego and of edge types. Third, remove `directed`
+and `endpointRules` from every edge type, because a schema 8 edge type is
+undirected. Interviewer's `schema8ExportInput` makes these changes.
 
 The pipeline calls `getProtocols` once per run with the deduplicated hash set extracted from the session list. Hashes the host doesn't return are treated as missing — sessions referencing them are routed to `failedExports` with `kind: "protocol-missing"` rather than aborting the run.
 

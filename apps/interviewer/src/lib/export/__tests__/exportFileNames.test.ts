@@ -79,6 +79,7 @@ describe('runPipelineWithData with entity types whose names collide as file name
             hash: 'hash-1',
             name: 'Protocol',
             codebook,
+            layoutNodeTypes: {},
             localization: { defaultLocale: 'en', locales: ['en'] },
             suppliedWording: SUPPLIED_WORDING,
           },

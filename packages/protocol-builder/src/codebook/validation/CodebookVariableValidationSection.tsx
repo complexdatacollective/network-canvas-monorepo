@@ -11,6 +11,7 @@ import Section from '@codaco/fresco-ui/Section';
 
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
 import {
+  type ProtocolBuilderProtocolContext,
   variablesForSubject,
   type CodebookSubject,
 } from '../../protocol-context.ts';
@@ -74,6 +75,11 @@ export type CodebookVariableValidationSectionProps = Readonly<{
    * them has at most one other Validation section, which this names apart.
    */
   accessibleName?: string;
+  /**
+   * Said in place of the default title, where a stage shows several of these
+   * sections and each needs a name of its own.
+   */
+  title?: string;
   /** Whether the field above this section is itself unavailable. */
   disabled?: boolean;
   /**
@@ -135,6 +141,7 @@ export default function CodebookVariableValidationSection({
   subject,
   variableId,
   description,
+  title,
   disabled = false,
   stageRendering,
   unavailableRules,
@@ -166,7 +173,10 @@ export default function CodebookVariableValidationSection({
       subject={subject}
       variableId={variableId}
       variables={variables}
-      title={intl.formatMessage(validationSectionMessages.sectionTitle)}
+      layouts={protocolContext.codebook.layouts}
+      title={
+        title ?? intl.formatMessage(validationSectionMessages.sectionTitle)
+      }
       {...(accessibleName !== undefined && { accessibleName })}
       {...(description !== undefined && {
         description: intl.formatMessage(description),
@@ -209,6 +219,7 @@ function VariableValidationSection({
   subject,
   variableId,
   variables,
+  layouts,
   title,
   accessibleName,
   description,
@@ -221,6 +232,7 @@ function VariableValidationSection({
   subject: CodebookSubject;
   variableId: string;
   variables: Readonly<Record<string, unknown>>;
+  layouts: ProtocolBuilderProtocolContext['codebook']['layouts'];
   title: string;
   accessibleName?: string;
   description?: string;
@@ -306,6 +318,7 @@ function VariableValidationSection({
         subject,
         authoritativeDocument: document,
         variableId,
+        layouts,
         // An empty map REMOVES the key rather than storing `{}`: absence is
         // how the protocol schema spells "no rules", and a stored empty
         // object would go on saying something about an attribute nothing
@@ -345,6 +358,7 @@ function VariableValidationSection({
       parameterShapeFor(variableType, propertyOf(variable, 'component')) ===
         'datePicker',
     subject,
+    layouts,
     variableId,
     variables,
     variable,
@@ -415,6 +429,7 @@ type BoundRefusal = Readonly<{ bound: 'min' | 'max'; message: string }>;
 function useOwnDateBounds({
   enabled,
   subject,
+  layouts,
   variableId,
   variables,
   variable,
@@ -424,6 +439,7 @@ function useOwnDateBounds({
 }: Readonly<{
   enabled: boolean;
   subject: CodebookSubject;
+  layouts: ProtocolBuilderProtocolContext['codebook']['layouts'];
   variableId: string;
   variables: Readonly<Record<string, unknown>>;
   variable: unknown;
@@ -495,6 +511,7 @@ function useOwnDateBounds({
       documentWithUpdatedVariable({
         subject,
         authoritativeDocument: document,
+        layouts,
         variableId,
         // Absent rather than empty when nothing is set, for the reason an
         // empty rule map is absent.

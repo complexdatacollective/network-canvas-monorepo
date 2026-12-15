@@ -11,10 +11,14 @@ import {
   type ReactNode,
   useCallback,
   useId,
+  useMemo,
   useState,
 } from 'react';
 
-import { defineMessages } from '@codaco/app-i18n/messages';
+import {
+  defineMessages,
+  type MessageDescriptor,
+} from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
@@ -24,16 +28,18 @@ import { useComboboxTriggerEscape } from '@codaco/fresco-ui/hooks/useComboboxTri
 import { springs } from '@codaco/fresco-ui/motion';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { cx } from '@codaco/fresco-ui/utils/cva';
-import type { VariableType } from '@codaco/protocol-validation';
 
 import { createVariableRefused } from '../codebook/useCodebookVariableEdits.ts';
+import type { RuleAttributeType } from '../rules/operators.ts';
 import type { VariableNameScope } from './variableNameRules.ts';
 import VariablePickerList, {
   allPickerOptions,
   emptyAttributeListMessage,
   optionPillProps,
+  type PickerListWording,
   typeDescriptionFor,
   VARIABLE_PICKER_POPUP_MARKER,
+  type VariablePickerGroup,
   type VariablePickerListProps,
 } from './VariablePickerList.tsx';
 import { VariablePill } from './VariablePill.tsx';
@@ -41,7 +47,8 @@ import { VariablePill } from './VariablePill.tsx';
 export type VariablePickerOption = Readonly<{
   value: string;
   label: string;
-  type?: VariableType;
+  /** The kind of answer an attribute records, or `'layout'` for a layout. */
+  type?: RuleAttributeType;
   /**
    * Why this attribute cannot be chosen here, as a whole sentence in the
    * reader's language. Absent means it can be chosen.
@@ -80,6 +87,14 @@ export type VariablePickerOption = Readonly<{
    * where the name alone does not say (the Label: "Text shown on the node").
    */
   description?: string;
+  /**
+   * The heading that the option is listed under in `VariablePickerField`, for
+   * a list whose attributes belong to several node types and can share a
+   * name. Options without a group are listed first; each group is listed
+   * under its own heading in the order in which it first appears, before the
+   * field's `groups`.
+   */
+  group?: Readonly<{ id: string; label: string }>;
 }>;
 
 export type VariablePickerFieldProps = CreateFormFieldProps<
@@ -110,7 +125,7 @@ export type VariablePickerFieldProps = CreateFormFieldProps<
     /**
      * The kind of answer the attribute this creates will record, where the
      * caller already knows it. Named on the create row, and judged against the
-     * export's columns: a layout attribute exports several, named after it.
+     * export's columns.
      */
     newVariableType?: string;
     /**
@@ -146,8 +161,28 @@ export type VariablePickerFieldProps = CreateFormFieldProps<
     unavailableDisplay?: VariablePickerListProps['unavailableDisplay'];
     /** See `VariablePickerList`; also draws the held attribute. */
     optionPill?: VariablePickerListProps['optionPill'];
+    /**
+     * Why a name typed in the search box cannot be created, in place of the
+     * rule for an attribute's name: for a picker whose create row adds
+     * something other than an attribute.
+     */
+    nameRefusal?: (typedName: string) => string | undefined;
+    /**
+     * The sentences this control says, where the thing it chooses is not an
+     * attribute. Module-level, so the control is not re-rendered for a new
+     * object every time its caller is.
+     */
+    wording?: PickerWording;
+    /**
+     * What a screen reader calls the search box and the list (and the popup,
+     * when nothing labels it), which stay English in every language, for a
+     * picker of something other than attributes.
+     */
+    accessibleNames?: AccessibleNames;
   }
 >;
+
+type AccessibleNames = Readonly<{ create: string; only: string; list: string }>;
 
 const messages = defineMessages({
   placeholder: {
@@ -212,6 +247,50 @@ const messages = defineMessages({
  * `AttributeCodebookControls` and by the form-field row's own save.
  */
 export const createdUnassigned = messages.createdUnassigned;
+
+/**
+ * Replacement sentences for a picker of something other than attributes, each
+ * taking the same values as the sentence it replaces: the field's own, and
+ * those of the list that it opens.
+ */
+export type PickerWording = Partial<
+  Record<keyof typeof messages, MessageDescriptor>
+> &
+  PickerListWording;
+
+/**
+ * The options that name a group, gathered under their groups' headings, in
+ * the order in which each group first appears, before the caller's own
+ * groups; the rest stay ungrouped.
+ */
+const splitOptionGroups = (
+  options: readonly VariablePickerOption[],
+  groups: readonly VariablePickerGroup[] | undefined,
+): Readonly<{
+  options: readonly VariablePickerOption[];
+  groups: readonly VariablePickerGroup[] | undefined;
+}> => {
+  if (options.every((option) => option.group === undefined)) {
+    return { options, groups };
+  }
+  const grouped = new Map<
+    string,
+    { id: string; label: string; options: VariablePickerOption[] }
+  >();
+  for (const option of options) {
+    if (option.group === undefined) continue;
+    const group = grouped.get(option.group.id) ?? {
+      ...option.group,
+      options: [],
+    };
+    group.options.push(option);
+    grouped.set(option.group.id, group);
+  }
+  return {
+    options: options.filter((option) => option.group === undefined),
+    groups: [...grouped.values(), ...(groups ?? [])],
+  };
+};
 
 /**
  * What became of a create the researcher asked for.
@@ -393,6 +472,9 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
     newVariableType,
     onCreateOption,
     onSelectExisting,
+    nameRefusal,
+    wording,
+    accessibleNames,
     disabled = false,
     readOnly = false,
     className,
@@ -401,6 +483,14 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
     'aria-labelledby': ariaLabelledBy,
   } = props;
   const intl = useAppIntl();
+  const words = useMemo(
+    () => (wording === undefined ? messages : { ...messages, ...wording }),
+    [wording],
+  );
+  const listed = useMemo(
+    () => splitOptionGroups(options, groups),
+    [groups, options],
+  );
   const scopeId = useId();
   const valueId = `${scopeId}-value`;
   const typeId = `${scopeId}-type`;
@@ -574,7 +664,7 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
         <VariablePill
           missing
           size="md"
-          name={intl.formatMessage(messages.missingOptionLabel, {
+          name={intl.formatMessage(words.missingOptionLabel, {
             attributeId: value,
           })}
         />
@@ -627,7 +717,7 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
               arrives={false}
             >
               <span className="text-input-contrast/70 truncate italic">
-                {intl.formatMessage(messages.placeholder)}
+                {intl.formatMessage(words.placeholder)}
               </span>
             </TriggerValue>
           ) : (
@@ -677,7 +767,10 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
           aria-describedby={ariaDescribedBy}
           className="w-full py-6 text-center text-sm text-current/70 italic"
         >
-          {emptyMessage ?? intl.formatMessage(emptyAttributeListMessage)}
+          {emptyMessage ??
+            intl.formatMessage(
+              wording?.emptyState ?? emptyAttributeListMessage,
+            )}
         </p>
       ) : (
         <>
@@ -685,8 +778,8 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
             trigger={trigger}
             open={open}
             onOpenChange={handleOpenChange}
-            options={options}
-            {...(groups === undefined ? {} : { groups })}
+            options={listed.options}
+            {...(listed.groups === undefined ? {} : { groups: listed.groups })}
             {...(unavailableDisplay === undefined
               ? {}
               : { unavailableDisplay })}
@@ -699,6 +792,17 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
             {...(nameScope === undefined ? {} : { nameScope })}
             {...(newVariableType === undefined ? {} : { newVariableType })}
             {...(emptyMessage === undefined ? {} : { emptyMessage })}
+            {...(nameRefusal === undefined ? {} : { nameRefusal })}
+            {...(wording === undefined ? {} : { wording })}
+            {...(accessibleNames === undefined
+              ? {}
+              : {
+                  'searchLabel':
+                    onCreateOption === undefined
+                      ? accessibleNames.only
+                      : accessibleNames.create,
+                  'aria-label': accessibleNames.list,
+                })}
             {...(ariaLabelledBy === undefined
               ? {}
               : { 'aria-labelledby': ariaLabelledBy })}
@@ -712,7 +816,7 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
             (everyOption.length > 0 || emptyMessage !== undefined) && (
               <p className="text-sm text-current/70">
                 {everyOption.length > 0
-                  ? intl.formatMessage(messages.noneAvailableField)
+                  ? intl.formatMessage(words.noneAvailableField)
                   : emptyMessage}
               </p>
             )}
@@ -723,7 +827,7 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
           )}
           {isMissing && (
             <p id={reasonId} className="text-destructive-ink text-sm">
-              {intl.formatMessage(messages.missingAttribute)}
+              {intl.formatMessage(words.missingAttribute)}
             </p>
           )}
           {heldReason !== undefined && (
@@ -744,7 +848,7 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
             {notice?.kind === 'unassigned' && (
               <Alert variant="info" role="presentation">
                 <AlertDescription>
-                  {intl.formatMessage(messages.createdUnassigned, {
+                  {intl.formatMessage(words.createdUnassigned, {
                     variableName: notice.variableName,
                   })}
                 </AlertDescription>

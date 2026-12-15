@@ -160,7 +160,7 @@ const schema8WithBlankPrompt = () => ({
       id: 'stage-1',
       type: 'NameGeneratorQuickAdd',
       label: 'Friends',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       quickAdd: BLANK_PROMPT_SECRET,
       prompts: [{ id: 'prompt-1', text: '   ' }],
     },
@@ -248,7 +248,9 @@ const mappedColumns = (
     (candidate) => candidate.type === 'NameGeneratorRoster',
   );
   if (stage?.type !== 'NameGeneratorRoster') return [];
-  const variables = protocol.codebook.node?.[stage.subject.type]?.variables;
+  const [type] = stage.subject.types;
+  const variables =
+    type === undefined ? undefined : protocol.codebook.node?.[type]?.variables;
   return (stage.columnMapping ?? []).map(({ column, variable }) => [
     column,
     variables?.[variable]?.name,

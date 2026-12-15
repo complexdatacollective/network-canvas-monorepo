@@ -15,7 +15,7 @@ import type { InterfaceScenarios } from './types.js';
  * DyadCensus configuration matrix.
  *
  * Notes on deviations from the plan, pinned to observed behaviour:
- * - Every scenario that relies on subject nodes sets `seedNetwork: true`. The
+ * - Every scenario that relies on seeded nodes sets `seedNetwork: true`. The
  *   synthetic-payload adapter strips `network.nodes`/`edges` unless
  *   `seedNetwork` is set (synthetic-payload.ts:147-149), so `initialNodes`
  *   /`addManualNode` only materialise when the network is seeded. Without it a
@@ -47,12 +47,11 @@ export const dyadCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const nodeType = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         synth
           .addStage('DyadCensus', {
             label: 'DYAD SENTINEL',
             interviewScript: 'SCRIPT SENTINEL',
-            subject: { entity: 'node', type: nodeType.id },
             initialNodes: { count: 3 },
           })
           .addPrompt({ text: 'Do they **know** each other?' });
@@ -95,11 +94,10 @@ export const dyadCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const nodeType = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friend = synth.addEdgeType({ name: 'Friend' });
         synth
           .addStage('DyadCensus', {
-            subject: { entity: 'node', type: nodeType.id },
             initialNodes: { count: 2 },
           })
           .addPrompt({
@@ -112,7 +110,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         const dc = new DyadCensusFixture(page);
         await dc.waitForFirstPair();
 
-        // Forward with no answer: blocked, toast surfaced, still on the pair.
+        // Forward with no answer: blocked, a hint on Next, still on the pair.
         await page.getByTestId('next-button').click();
         await expect(
           page.getByText('You must answer this question before continuing.'),
@@ -145,12 +143,11 @@ export const dyadCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const nodeType = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const friend = synth.addEdgeType({ name: 'Friend' });
         synth.addInformationStage({ title: 'Before the stage' });
         synth
           .addStage('DyadCensus', {
-            subject: { entity: 'node', type: nodeType.id },
             initialNodes: { count: 3 },
           })
           .addPrompt({
@@ -217,11 +214,10 @@ export const dyadCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const nodeType = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         synth.addInformationStage({ title: 'Before the stage' });
         synth
           .addStage('DyadCensus', {
-            subject: { entity: 'node', type: nodeType.id },
             initialNodes: { count: 4 },
           })
           .addPrompt({ text: 'Do they know each other?' });
@@ -232,7 +228,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         const dc = new DyadCensusFixture(page);
         await dc.waitForFirstPair();
 
-        // 4 subject nodes -> 4*3/2 = 6 unordered pairs.
+        // 4 nodes -> 4*3/2 = 6 unordered pairs.
         for (let i = 0; i < 6; i++) {
           const labels = await dc.getPairLabels();
           await dc.selectNo();
@@ -256,7 +252,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
 
     {
       id: 'subject-type-restriction',
-      covers: ['subject.type'],
+      covers: ['prompts[].nodeTypes'],
       // Multiple sequential auto-advances under parallel matrix load; triple
       // the timeout for headroom.
       slow: true,
@@ -267,11 +263,13 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         const personName = person.addVariable({ type: 'text', name: 'name' });
         const place = synth.addNodeType({ name: 'Place' });
         const placeName = place.addVariable({ type: 'text', name: 'name' });
-        const stage = synth.addStage('DyadCensus', {
-          subject: { entity: 'node', type: person.id },
+        const stage = synth.addStage('DyadCensus');
+        stage.addPrompt({
+          text: 'Do they know each other?',
+          nodeTypes: [person.id],
         });
-        stage.addPrompt({ text: 'Do they know each other?' });
-        // Both node types coexist in the shared graph; only Person is the subject.
+        // Both node types coexist in the shared graph; the prompt asks only
+        // about Person nodes.
         synth.addManualNode(stage.id, person.id, 'person-alpha', {
           [personName.id]: 'Alpha',
         });
@@ -327,7 +325,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const nodeType = synth.addNodeType({
+        synth.addNodeType({
           name: 'Person',
           color: 'node-color-seq-2',
         });
@@ -340,7 +338,6 @@ export const dyadCensusScenarios: InterfaceScenarios = {
           color: 'edge-color-seq-5',
         });
         const stage = synth.addStage('DyadCensus', {
-          subject: { entity: 'node', type: nodeType.id },
           initialNodes: { count: 3 },
         });
         stage.addPrompt({
@@ -423,10 +420,9 @@ export const dyadCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const nodeType = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         const knows = synth.addEdgeType({ name: 'Knows' });
         const stage = synth.addStage('DyadCensus', {
-          subject: { entity: 'node', type: nodeType.id },
           initialNodes: { count: 3 },
         });
         // Both prompts share the same createEdge type.
@@ -484,18 +480,17 @@ export const dyadCensusScenarios: InterfaceScenarios = {
       seedNetwork: true,
       build: () => {
         const synth = new SyntheticInterview();
-        const nodeType = synth.addNodeType({ name: 'Person' });
+        synth.addNodeType({ name: 'Person' });
         synth.addInformationStage({ title: 'Before the stage' });
         synth
           .addStage('DyadCensus', {
-            subject: { entity: 'node', type: nodeType.id },
             initialNodes: { count: 1 },
           })
           .addPrompt({ text: 'Do they know each other?' });
         synth.addInformationStage({ title: 'After the stage' });
         return synth;
       },
-      // A single subject node yields zero unordered pairs, so navigation
+      // A single node yields zero unordered pairs, so navigation
       // passes the census (step 1) in both directions without ever rendering
       // a pair or a radio.
       run: async ({ page, interview }) => {
@@ -523,9 +518,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         const synth = new SyntheticInterview();
         const nodeType = synth.addNodeType({ name: 'Person' });
         const personName = nodeType.addVariable({ name: 'name', type: 'text' });
-        const stage = synth.addStage('DyadCensus', {
-          subject: { entity: 'node', type: nodeType.id },
-        });
+        const stage = synth.addStage('DyadCensus');
         const first = dynamicValueNameFor({
           kind: 'attribute',
           role: 'dyadSource',
@@ -569,9 +562,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         const synth = new SyntheticInterview();
         const nodeType = synth.addNodeType({ name: 'Person' });
         const personName = nodeType.addVariable({ name: 'name', type: 'text' });
-        const stage = synth.addStage('DyadCensus', {
-          subject: { entity: 'node', type: nodeType.id },
-        });
+        const stage = synth.addStage('DyadCensus');
         // One "If" about the second person's answer, one about how many
         // edges the first person has.
         const secondIsSam = createConditionId();
@@ -640,9 +631,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         const synth = new SyntheticInterview();
         const nodeType = synth.addNodeType({ name: 'Person' });
         const personName = nodeType.addVariable({ name: 'name', type: 'text' });
-        const stage = synth.addStage('DyadCensus', {
-          subject: { entity: 'node', type: nodeType.id },
-        });
+        const stage = synth.addStage('DyadCensus');
         // Node number on each node of the pair, and how many people the
         // network has: uses of functions that the stage's text shows.
         const firstNumber = createFunctionId();
@@ -660,6 +649,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
           text: {
             'en-US': `Do ${name({ kind: 'label', role: 'dyadSource' })} and ${name({ kind: 'label', role: 'dyadTarget' })} know each other? Person ${name({ kind: 'function', id: firstNumber })} and person ${name({ kind: 'function', id: secondNumber })} of ${name({ kind: 'function', id: people })}.`,
           },
+          nodeTypes: [nodeType.id],
         });
         synth.addManualNode(stage.id, nodeType.id, 'n0', {
           [personName.id]: 'Alex',
@@ -740,13 +730,12 @@ export const dyadCensusScenarios: InterfaceScenarios = {
             [initials]: { function: 'initials', from: { value: nodeName } },
           },
         });
-        const stage = synth.addStage('DyadCensus', {
-          subject: { entity: 'node', type: nodeType.id },
-        });
+        const stage = synth.addStage('DyadCensus');
         stage.addPrompt({
           text: {
             'en-US': `Do {${dynamicValueNameFor({ kind: 'label', role: 'dyadSource' })}} and {${dynamicValueNameFor({ kind: 'label', role: 'dyadTarget' })}} know each other?`,
           },
+          nodeTypes: [nodeType.id],
         });
         synth.addManualNode(stage.id, nodeType.id, 'n0', {
           [personName.id]: 'Alex Kim',
@@ -769,6 +758,111 @@ export const dyadCensusScenarios: InterfaceScenarios = {
           page.getByText(/^Do ⭐ Alex Kim.*and SR.*know each other\?$/),
         ).toBeVisible();
         expect(await census.getPairLabels()).toEqual(['⭐ Alex Kim', 'SR']);
+      },
+    },
+
+    {
+      id: 'directed-two-step',
+      covers: ['directed-two-step'],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const person = synth.addNodeType({ name: 'Person' });
+        const name = person.addVariable({ type: 'text', name: 'name' });
+        const admires = synth.addEdgeType({ name: 'Admires', directed: true });
+        const stage = synth.addStage('DyadCensus');
+        stage.addPrompt({
+          text: 'Does the first person admire the second?',
+          createEdge: admires.id,
+        });
+        synth.addManualNode(stage.id, person.id, 'p-ada', {
+          [name.id]: 'Ada',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-grace', {
+          [name.id]: 'Grace',
+        });
+        synth.addInformationStage({ title: 'After the stage' });
+        return synth;
+      },
+      run: async ({ page, interview, protocol }) => {
+        const dc = new DyadCensusFixture(page);
+        await dc.waitForFirstPair();
+
+        // One pair, asked once in each direction, back to back. Until a
+        // step is answered "Yes" no connection is drawn, so neither step
+        // shows an arrowhead.
+        await dc.waitForStep(['Ada', 'Grace']);
+        await expect(dc.arrowhead).toHaveCount(0);
+        await dc.selectYes();
+        await dc.waitForStep(['Grace', 'Ada']);
+        await expect(dc.arrowhead).toHaveCount(0);
+        await dc.selectNo();
+
+        await expect(
+          page.getByRole('heading', { name: 'After the stage' }),
+        ).toBeVisible();
+        expect(await dc.getStageMetadata(0)).toEqual([
+          [0, 'p-ada', 'p-grace', true],
+          [0, 'p-grace', 'p-ada', false],
+        ]);
+        const network = await protocol.getNetworkState(interview.interviewId);
+        expect(network?.edges.map(({ from, to }) => [from, to])).toEqual([
+          ['p-ada', 'p-grace'],
+        ]);
+      },
+    },
+
+    {
+      id: 'endpoint-rule-pairs',
+      covers: ['endpoint-rule-pairs'],
+      seedNetwork: true,
+      build: () => {
+        const synth = new SyntheticInterview();
+        const person = synth.addNodeType({ name: 'Person' });
+        const personName = person.addVariable({ type: 'text', name: 'name' });
+        const place = synth.addNodeType({ name: 'Place' });
+        const placeName = place.addVariable({ type: 'text', name: 'name' });
+        const visits = synth.addEdgeType({
+          name: 'Visits',
+          directed: true,
+          endpointRules: [{ sourceType: person.id, targetType: place.id }],
+        });
+        const stage = synth.addStage('DyadCensus');
+        stage.addPrompt({
+          text: 'Does this person visit this place?',
+          createEdge: visits.id,
+          nodeTypes: [person.id, place.id],
+        });
+        synth.addManualNode(stage.id, person.id, 'p-ada', {
+          [personName.id]: 'Ada',
+        });
+        synth.addManualNode(stage.id, person.id, 'p-grace', {
+          [personName.id]: 'Grace',
+        });
+        synth.addManualNode(stage.id, place.id, 'pl-cafe', {
+          [placeName.id]: 'Cafe',
+        });
+        synth.addInformationStage({ title: 'After the stage' });
+        return synth;
+      },
+      run: async ({ page }) => {
+        const dc = new DyadCensusFixture(page);
+        await dc.waitForFirstPair();
+
+        // Only a person may visit a place: two people are never asked about,
+        // and the place is never the first of a pair.
+        await dc.waitForStep(['Ada', 'Cafe']);
+        await dc.selectNo();
+        await dc.waitForStep(['Grace', 'Cafe']);
+        await dc.selectNo();
+
+        await expect(
+          page.getByRole('heading', { name: 'After the stage' }),
+        ).toBeVisible();
+        expect(await dc.getStageMetadata(0)).toEqual([
+          [0, 'p-ada', 'pl-cafe', false],
+          [0, 'p-grace', 'pl-cafe', false],
+        ]);
       },
     },
   ],

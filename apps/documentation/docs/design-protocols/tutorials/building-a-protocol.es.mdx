@@ -537,9 +537,21 @@ En este ejemplo, elegiremos el modo manual.
 
 Añadiremos una pregunta para la etapa con el texto «Please position the people you have named amongst the concentric circles. Place people who know each other together, and put people you are closer to towards the center of the circles.» (coloca a las personas que has nombrado entre los círculos concéntricos. Pon juntas a las personas que se conocen entre sí y sitúa más cerca del centro de los círculos a las personas con las que tienes más relación).
 
+<AppOnly app="current">
+
+Establece la **Tarea** de la pregunta en **Colocar nodos**, para que la persona participante pueda arrastrar los nodos al lienzo.
+
+La etapa guarda las coordenadas X/Y de los nodos en una [disposición](/es/design-protocols/key-concepts/codebook#layouts), que eliges en la sección **Disposición** del editor de la etapa. Todas las preguntas de la etapa usan la misma disposición, así que, de una pregunta a la siguiente, los nodos se quedan donde los puso la persona participante. Las etapas posteriores que usan la misma disposición muestran los nodos en las mismas posiciones. En este ejemplo, escribe «sociogram_layout» en el selector de disposición para crear una disposición nueva para esta etapa.
+
+</AppOnly>
+
+<AppOnly app="classic">
+
 Verás que, al crear una pregunta en el sociograma, tienes la opción de definir una variable de disposición.
 
 La variable de disposición se usará para guardar las coordenadas X/Y de los nodos cuando la persona participante los coloca en la pantalla. Si tienes varias preguntas en tu sociograma, quizá quieras usar la misma variable de disposición en todas (con lo que los nodos se mantienen en la posición en la que los colocó inicialmente la persona participante) o crear una nueva variable de disposición para cada pregunta (lo que obligaría a la persona participante a volver a colocar los nodos cada vez). En este ejemplo, crearemos una variable «sociogram_layout» para esta etapa.
+
+</AppOnly>
 
 <Screenshot axis="architect" name="sociogram-layout"></Screenshot>
 
@@ -558,19 +570,39 @@ Si el fondo define cuadrantes, ejes u otras regiones, consulta [Fondos SVG
 adaptables](/es/design-protocols/tutorials/responsive-svg-backgrounds).
 La guía explica cómo hacer que las regiones se adapten a pantallas en vertical y en horizontal,
 y cómo deducir la región de un nodo a partir de las coordenadas normalizadas que se guardan
-en su variable de disposición.
+en su <AppOnly app="current">disposición</AppOnly><AppOnly app="classic">variable de disposición</AppOnly>.
 
 </TipBox>
 
+<AppOnly app="current">
+
+En la sección **Disposición**, escribe «quadrant_layout» en el selector de disposición para crear una disposición nueva para esta etapa, de modo que no se sustituyan las posiciones del primer sociograma. Añadimos una pregunta con el texto «Please position the people you have named in the boxes according to which group you feel they most belong to.» (coloca a las personas que has nombrado en los recuadros según el grupo al que creas que pertenece más cada una) y establecemos su **Tarea** en **Colocar nodos**. Guardamos la etapa y pasamos a la siguiente.
+
+</AppOnly>
+
+<AppOnly app="classic">
+
 Como antes, introduciremos una pregunta y no asignaremos ninguna tarea a la etapa. El texto de la pregunta es «Please position the people you have named in the boxes according to which group you feel they most belong to.» (coloca a las personas que has nombrado en los recuadros según el grupo al que creas que pertenece más cada una). Guardamos la etapa y pasamos a la siguiente.
+
+</AppOnly>
 
 ## Creación de vínculos {#edge-creation}
 
 Crearemos otra etapa «Sociograma» para probar la creación de vínculos. En esta etapa usaremos el tipo de nodo «Person» y el fondo de círculos concéntricos con 3 círculos y el centro proporcionalmente más grande.
 
+<AppOnly app="current">
+
+En la sección **Disposición**, elegimos la disposición «sociogram_layout» que ya creamos, para que los nodos aparezcan donde los colocó la persona participante en el primer sociograma. Creamos nuestra primera pregunta, «Please connect any two people who might spend time together without you being there» (conecta a dos personas cualesquiera que puedan pasar tiempo juntas sin que tú estés presente), y establecemos su **Tarea** en **Conectar nodos**.
+
+</AppOnly>
+
+<AppOnly app="classic">
+
 Creamos nuestra primera pregunta, «Please connect any two people who might spend time together without you being there» (conecta a dos personas cualesquiera que puedan pasar tiempo juntas sin que tú estés presente), y usamos la variable sociogram_layout que ya creamos.
 
-Ahora activaremos la creación de vínculos en una pregunta del sociograma: activamos el interruptor «Interacción con nodos» y, en «Tipo de interacción», seleccionamos «Creación de vínculos»<AppOnly app="classic"> —en Architect Classic: el interruptor «Interaction Behavior» (comportamiento de interacción) y la opción «Edge Creation» (creación de vínculos), en la sección «Edge Display and Creation» (visualización y creación de vínculos)—</AppOnly>.
+Ahora activaremos la creación de vínculos en una pregunta del sociograma: activamos el interruptor «Interaction Behavior» (comportamiento de interacción) y seleccionamos la opción «Edge Creation» (creación de vínculos), en la sección «Edge Display and Creation» (visualización y creación de vínculos).
+
+</AppOnly>
 
 El sociograma es el lugar principal de la entrevista en el que se crean vínculos. Una pregunta del sociograma solo puede crear un tipo de vínculo a la vez, pero ten en cuenta que puede mostrar varios.
 
@@ -580,11 +612,17 @@ Puedes plantearte usar esta función para construir una red de forma progresiva,
 
 En el siguiente cuadro, crearemos un tipo de vínculo nuevo o seleccionaremos uno existente. Como todavía no hemos creado ningún tipo de vínculo, crearemos un tipo nuevo llamado «know» (se conocen) que se corresponde con la pregunta.
 
+<AppOnly app="current">
+
+Conocerse es algo mutuo, así que «know» es un tipo de vínculo no dirigido, que es la opción predeterminada. Para una relación que tiene dirección, como «asks for advice from» (pide consejo a), puedes hacer que el tipo de vínculo sea [dirigido](/es/design-protocols/key-concepts/codebook#directed-edge-types) en el libro de códigos. En ese caso, la persona participante conecta a dos personas tocando primero a quien pide consejo y después a quien se le pide.
+
+</AppOnly>
+
 Hacemos clic en <AppOnly app="current">**Añadir**</AppOnly><AppOnly app="classic">«Save and Close» (guardar y cerrar)</AppOnly> para volver al editor del sociograma.
 
 <Screenshot axis="architect" name="edge-creation"></Screenshot>
 
-A continuación, añadimos otra pregunta, «Please connect any two people who have conflict, or who don't get on well with each other» (conecta a dos personas cualesquiera que tengan algún conflicto o que no se lleven bien entre sí), y usamos la misma variable sociogram_layout.
+A continuación, añadimos otra pregunta, «Please connect any two people who have conflict, or who don't get on well with each other» (conecta a dos personas cualesquiera que tengan algún conflicto o que no se lleven bien entre sí)<AppOnly app="classic"> y usamos la misma variable sociogram_layout</AppOnly>.
 
 También elegimos la creación de vínculos como tarea de la etapa, pero creamos un nuevo tipo de vínculo «conflict» (conflicto), ya que ahora vamos a recoger vínculos conflictivos entre álteres.
 
@@ -592,7 +630,19 @@ También elegimos la creación de vínculos como tarea de la etapa, pero creamos
 
 A estas alturas ya deberías tener una idea del proceso de configuración de una etapa en Architect. Seguiremos añadiendo a nuestra entrevista una etapa «Censo de díadas», que se basa en muchos de los conceptos que ya hemos visto.
 
-En la vista general de la línea de tiempo, haz clic en el botón «Añadir nueva etapa» y selecciona la interfaz «Censo de díadas». De nuevo, damos un nombre a la etapa y esta vez seleccionamos el tipo de nodo «Classmate».
+En la vista general de la línea de tiempo, haz clic en el botón «Añadir nueva etapa» y selecciona la interfaz «Censo de díadas».
+
+<AppOnly app="classic">
+
+De nuevo, damos un nombre a la etapa y esta vez seleccionamos el tipo de nodo «Classmate».
+
+</AppOnly>
+
+<AppOnly app="current">
+
+De nuevo, damos un nombre a la etapa. Una etapa «Censo de díadas» no tiene un tipo de nodo propio. En su lugar, cada pregunta tiene sus propios tipos de nodo, así que seleccionaremos «Classmate» cuando definamos la pregunta.
+
+</AppOnly>
 
 A continuación, aplicaremos lógica de salto para que la etapa solo se muestre a quienes nombren al menos a dos personas de la clase en la etapa de la lista de la clase que configuramos antes. Para ello, activamos el interruptor de la lógica de salto de la etapa, seleccionamos «Omitir esta etapa si» y, después, definimos una regla de álter haciendo clic en el botón «Añadir regla de álter» para definir la condición.
 
@@ -619,6 +669,8 @@ Antes creamos dos tipos de vínculo en el sociograma, que aparecen disponibles p
 
 <AppOnly app="current">
 
+En **Tipos de nodo**, selecciona «Classmate», para que la pregunta trate sobre pares de compañeros y compañeras de clase.
+
 Como en la etapa «Formulario por álter», el texto dinámico puede hacer que esta pregunta nombre a las dos personas de la clase a las que se refiere. Escribe «To the best of your knowledge, do », haz clic en **Atributo** y elige **Etiqueta** en el grupo **Primer nodo**. La Etiqueta aparece en el texto como una píldora llamada **Primer nodo: Etiqueta**. Escribe « and », elige **Etiqueta** en el grupo **Segundo nodo** y termina con « spend time together outside of class?». Para cada par, la persona participante lee entonces una pregunta como «To the best of your knowledge, do Corbett and Rebecka spend time together outside of class?», con los nombres que se muestran en los dos nodos.
 
 ![El texto de la pregunta de la etapa «Censo de díadas»: «To the best of your knowledge, do [First node: Label] and [Second node: Label] spend time together outside of class?» (que tú sepas, ¿[First node: Label] y [Second node: Label] comparten tiempo fuera de clase?)](/assets/img/piped-text/pair-prompt.png)
@@ -631,7 +683,7 @@ En nuestra última etapa «Sociograma» de este protocolo, aplicaremos la altern
 
 Una vez más, creamos la etapa, le damos un nombre, seleccionamos el tipo de nodo «Person» y usamos el fondo de círculos concéntricos con 3 círculos y el centro proporcionalmente más grande.
 
-A continuación, creamos una nueva pregunta con el texto «Please select anyone who you have asked for advice within the previous 6 months» (selecciona a las personas a las que hayas pedido consejo en los últimos 6 meses). Reutiliza la variable de disposición («sociogram_layout») que creamos antes.
+A continuación, creamos una nueva pregunta con el texto «Please select anyone who you have asked for advice within the previous 6 months» (selecciona a las personas a las que hayas pedido consejo en los últimos 6 meses). <AppOnly app="current">Elige, en la sección **Disposición** de la etapa, la disposición «sociogram_layout» que creamos antes.</AppOnly><AppOnly app="classic">Reutiliza la variable de disposición («sociogram_layout») que creamos antes.</AppOnly>
 
 No queremos activar la creación de vínculos en esta pregunta, porque desactivaría la función de alternar atributos (los dos modos son mutuamente excluyentes). Sin embargo, sí podemos mostrar vínculos para ayudar a la persona participante a localizar los nodos.
 
@@ -639,8 +691,17 @@ Para ello, selecciona «Know» y «Conflict» en «Mostrar vínculos de los sigu
 
 <Screenshot axis="architect" name="variable-toggling"></Screenshot>
 
-Para configurar la pregunta del sociograma de modo que permita alternar atributos hay que seguir tres pasos: (1) activar
-«Interacción con nodos», (2) seleccionar «Alternar atributo» en «Tipo de interacción»<AppOnly app="classic"> —en Architect Classic: activar «Interaction Behavior» (comportamiento de interacción) y seleccionar «Attribute Toggling» (alternar atributo)—</AppOnly> y (3) crear (o seleccionar) una variable booleana que se asignará en el cuadro que aparece debajo.
+<AppOnly app="current">
+
+Para que la pregunta active o desactive un atributo, establece su **Tipo de tarea** en **Nominar nodos**. Después, en la sección **Configuración de la nominación**, crea (o selecciona) la variable booleana que registra la nominación. Si la etapa mostrara varios tipos de nodo, activarías cada tipo que las personas participantes puedan nominar y elegirías una variable para cada uno.
+
+</AppOnly>
+
+<AppOnly app="classic">
+
+Para configurar la pregunta del sociograma de modo que permita alternar atributos hay que seguir tres pasos: (1) activar «Interaction Behavior» (comportamiento de interacción), (2) seleccionar «Attribute Toggling» (alternar atributo) y (3) crear (o seleccionar) una variable booleana que se asignará en el cuadro que aparece debajo.
+
+</AppOnly>
 
 En el caso de esta pregunta, con las técnicas que ya hemos visto, crea una variable llamada «provides_advice» y pulsa <AppOnly app="current">**Añadir**</AppOnly><AppOnly app="classic">«Save and Close» (guardar y cerrar)</AppOnly>.
 
@@ -780,7 +841,17 @@ Las vistas predefinidas (configuraciones de visualización de la red que defines
 
 Ahora vamos a configurar las vistas predefinidas de nuestro protocolo de entrevista de ejemplo. Ve a la sección del editor de la etapa «Narrativa» titulada «Vistas predefinidas» y pulsa el botón «Crear nueva vista predefinida». Daremos a la vista predefinida la etiqueta «Sample Preset» (vista predefinida de ejemplo). Esta etiqueta aparecerá en la parte superior del menú que ve la persona participante en esta etapa.
 
+<AppOnly app="current">
+
+A continuación, elegiremos en el campo **Disposición** la disposición que coloca los nodos de esta vista predefinida. En este caso, usaremos la disposición «sociogram_layout» que creamos antes.
+
+</AppOnly>
+
+<AppOnly app="classic">
+
 A continuación, en la sección «Atributo de disposición», seleccionaremos una variable para colocar los nodos de esta vista predefinida. Podemos crear una nueva variable de disposición para esta pantalla o usar una existente. En este caso, usaremos la variable «sociogram_layout» que creamos antes.
+
+</AppOnly>
 
 Si hemos recogido datos de una variable categórica y la persona participante ha asignado ese atributo a al menos dos nodos, podemos visualizar esta agrupación en la interfaz «Narrativa». La sección «Atributo de agrupación» mostrará todas las variables categóricas disponibles en nuestro protocolo. En este ejemplo, elegimos la variable «group».
 
@@ -789,7 +860,17 @@ Si hemos recogido datos de una variable categórica y la persona participante ha
 
 En «Mostrar vínculos», veremos todos los tipos de vínculo definidos en nuestro protocolo. Marcaremos la casilla junto a los vínculos que queremos mostrar («know» y «conflict»).
 
-El último paso en el editor de vistas predefinidas es seleccionar las variables booleanas que queremos resaltar en la red de la persona participante. Todas las variables booleanas disponibles aparecerán en la sección «Atributos para resaltar», y podemos elegir cuáles queremos incluir en la vista predefinida. Marcaremos las casillas junto a «provides_advice» y «provides_material_support». Para guardar nuestro trabajo, hacemos clic en <AppOnly app="current">**Añadir**.</AppOnly><AppOnly app="classic">«Save and Close» (guardar y cerrar).</AppOnly>
+<AppOnly app="current">
+
+El último paso en el editor de vistas predefinidas es añadir los resaltados que queremos mostrar en la red de la persona participante. En la sección **Resaltados**, hacemos clic en **Añadir un resaltado**, le damos la **Etiqueta del resaltado** «Gives advice» (da consejos) y elegimos la variable «provides_advice» para el tipo de nodo «Person». Añadimos un segundo resaltado, «Gives material support» (da apoyo material), para la variable «provides_material_support». Para guardar nuestro trabajo, hacemos clic en **Añadir**.
+
+</AppOnly>
+
+<AppOnly app="classic">
+
+El último paso en el editor de vistas predefinidas es seleccionar las variables booleanas que queremos resaltar en la red de la persona participante. Todas las variables booleanas disponibles aparecerán en la sección «Highlight Node Attributes» (resaltar atributos de nodos), y podemos elegir cuáles queremos incluir en la vista predefinida. Marcaremos las casillas junto a «provides_advice» y «provides_material_support». Para guardar nuestro trabajo, hacemos clic en «Save and Close» (guardar y cerrar).
+
+</AppOnly>
 
 De vuelta en la pantalla de edición de nuestra interfaz «Narrativa», vemos la vista predefinida de ejemplo que acabamos de crear. Bajaremos a la sección «Comportamientos de la narrativa» y activaremos tanto «Dibujo libre» como «Permitir cambiar la posición». (Este último ya debería estar activado de forma predeterminada).
 

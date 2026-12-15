@@ -29,7 +29,6 @@ import {
   type Functions,
   type FunctionUse,
   parseDynamicValueName,
-  type VariableType,
 } from '@codaco/protocol-validation';
 
 import type { FunctionRuleSource } from '../fields/dynamicText/editorEnvironment.ts';
@@ -54,7 +53,11 @@ import { useHasProtocolBuilderHost } from '../state/context.ts';
 import { useLatest } from '../state/useLatest.ts';
 import { withUnmappedAttributesUnavailable } from './dataFileRuleAttributes.ts';
 import { formAnswerGroups, useFormAnswerScope } from './formAnswerScope.ts';
-import type { RuleOperatorOption, RuleOperatorSubject } from './operators.ts';
+import type {
+  RuleAttributeType,
+  RuleOperatorOption,
+  RuleOperatorSubject,
+} from './operators.ts';
 import {
   incompleteRulePart,
   isEdgeCountComparison,
@@ -80,12 +83,13 @@ import {
   type RuleVariableOption,
   ruleOperatorOptions,
   ruleOperatorSubject,
+  ruleAttributeType,
   ruleEntityTypeOptions,
   ruleVariableChoices,
   ruleVariableDateParameters,
+  ruleLayoutOptions,
   ruleVariableOptions,
   ruleVariables,
-  ruleVariableType,
 } from './ruleCodebook.ts';
 import {
   FunctionRulesProvider,
@@ -96,6 +100,7 @@ import {
   useOffersEdgeCountRules,
   useOffersParticipantRules,
   useRuleCodebook,
+  useRuleStages,
 } from './ruleCodebookSource.ts';
 import {
   describeRule,
@@ -1378,7 +1383,7 @@ type BranchProps = Readonly<{
   variableOptions: readonly RuleVariableOption[];
   operatorOptions: readonly RuleOperatorOption[];
   operatorSubject: RuleOperatorSubject;
-  variableType: VariableType | undefined;
+  variableType: RuleAttributeType | undefined;
   variableChoices: readonly RuleChoiceOption[] | undefined;
   dateParameters: RuleDateParameters;
 }>;
@@ -1721,6 +1726,7 @@ function RuleEditorFields({
   description: ReactNode;
 }>) {
   const codebook = useRuleCodebook();
+  const stages = useRuleStages();
   // A codebook given for these rules holds the only types they may be
   // about, so the type is chosen from it and not from the protocol's.
   const givenCodebook = useHasGivenRuleCodebook();
@@ -1747,20 +1753,39 @@ function RuleEditorFields({
   const derived = useMemo(() => {
     const variables =
       target === undefined ? {} : ruleVariables(codebook, target, entityTypeId);
-    const variableType = ruleVariableType(variables, attributeId);
+    const variableType = ruleAttributeType(
+      codebook,
+      target,
+      entityTypeId,
+      attributeId,
+    );
     return {
       // An attribute that the rows of a data file do not carry is listed as
       // not available, with the reason, where the rules read those rows.
       variableOptions: withUnmappedAttributesUnavailable(
-        ruleVariableOptions(variables, intl),
+        [
+          ...ruleVariableOptions(variables, intl),
+          ...(target === 'node'
+            ? ruleLayoutOptions(
+                codebook,
+                stages,
+                entityTypeId,
+                attributeId,
+                intl,
+              )
+            : []),
+        ],
         dataFileRows,
         target,
         entityTypeId,
         intl,
       ),
-      operatorSubject: ruleOperatorSubject(variables, attributeId, {
-        allowEncryptedAttributes,
-      }),
+      operatorSubject:
+        variableType === 'layout'
+          ? variableType
+          : ruleOperatorSubject(variables, attributeId, {
+              allowEncryptedAttributes,
+            }),
       variableType,
       variableChoices: ruleVariableChoices(
         variables,
@@ -1777,6 +1802,7 @@ function RuleEditorFields({
     entityTypeId,
     intl,
     localize,
+    stages,
     target,
   ]);
 

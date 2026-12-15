@@ -9,6 +9,7 @@ import {
 } from '../../localization/contentDocument.ts';
 import { logicReads, logicVersions } from '../../localization/logic.ts';
 import { textPlaceOf } from '../../utils/textPlace.ts';
+import { resolveSubjectValue } from './common/subjects.ts';
 import { parseDynamicValueName } from './dynamic-value-names.ts';
 import { functionsContextOf } from './dynamic-values.ts';
 import { attributesReadByFunction, type Functions } from './functions.ts';
@@ -141,13 +142,14 @@ const formVariablesOf = (
   stage: unknown,
   role: FormRole,
 ): Readonly<Record<string, FormVariable>> => {
+  const subject = isRecord(stage)
+    ? resolveSubjectValue(stage.subject)
+    : undefined;
   const path =
     role === 'ego'
       ? ['ego', 'variables']
-      : isRecord(stage) &&
-          isRecord(stage.subject) &&
-          typeof stage.subject.type === 'string'
-        ? [role, stage.subject.type, 'variables']
+      : subject !== undefined && subject.entity === role
+        ? [role, subject.type, 'variables']
         : undefined;
   const variables =
     path === undefined ? undefined : valueAtPath(codebook, path);

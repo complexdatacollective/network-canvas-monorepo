@@ -48,10 +48,7 @@ import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { DynamicTextParts } from '../../dynamicValues/DynamicText';
-import {
-  writeFailureMessage,
-  writeSucceeded,
-} from '../../forms/writeSubmissionResult';
+import { writeSucceeded } from '../../forms/writeSubmissionResult';
 import { useCustomShapeSvgs } from '../../hooks/useCustomShapeSvgs';
 import useMediaQuery from '../../hooks/useMediaQuery';
 import useNodeLimits from '../../hooks/useNodeLimits';
@@ -80,7 +77,7 @@ import {
 import type { DropSound } from '../../sounds/InteractionSounds';
 import { addNode, deleteNode } from '../../store/modules/session';
 import { useAppDispatch } from '../../store/store';
-import { useInterviewToast } from '../../toast/useInterviewToast';
+import { requireSingleStageNodeType } from '../../utils/stageNodeType';
 import { interfaceMessages } from '../messages';
 import { promptListDropSound } from '../promptListDrop';
 import { buildRosterSortConfig } from './buildRosterSortConfig';
@@ -150,8 +147,6 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   const loadingStatus = 'Loading…';
 
   const { isLastPrompt } = usePrompts();
-
-  const { showToast } = useInterviewToast();
 
   const interfaceRef = useRef(null);
   const isPortrait = useMediaQuery('(max-aspect-ratio: 3/4)');
@@ -272,7 +267,7 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
 
     const result = await dispatch(
       addNode({
-        type: stage.subject.type,
+        type: requireSingleStageNodeType(stage),
         modelData: {
           [entityPrimaryKeyProperty]: id,
         },
@@ -286,14 +281,6 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
       addingRef.current.delete(id);
       setAdding(new Set(addingRef.current));
     });
-    const failure = writeFailureMessage(result);
-    if (failure) {
-      showToast({
-        description: intl.formatMessage(failure),
-        variant: 'destructive',
-        anchor: 'forward',
-      });
-    }
     return writeSucceeded(result);
   };
 

@@ -27,6 +27,7 @@ import {
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
 import { testId } from '../../testing/testId.ts';
 
+const PERSON = fixtureTypeId('node', 'person');
 const KNOWS = fixtureTypeId('edge', 'knows');
 const CONTACT_FREQ = fixtureVariableId(
   { entity: 'node', typeName: 'person' },
@@ -60,6 +61,7 @@ const openCensus = () => {
             id: testId('dyad-census-prompt-1'),
             text: { 'en-US': 'Who do you know?' },
             createEdge: KNOWS,
+            nodeTypes: [PERSON],
           },
         ],
       },
@@ -196,6 +198,7 @@ describe('conditions and functions edited in a row dialog', () => {
               id: testId('dyad-census-prompt-1'),
               text: { 'en-US': 'Who do you know?' },
               createEdge: KNOWS,
+              nodeTypes: [PERSON],
             },
           ],
         },
@@ -270,11 +273,13 @@ describe('a deleted row', () => {
               id: testId('dated'),
               text: { 'en-US': USES_NUMBER },
               createEdge: KNOWS,
+              nodeTypes: [PERSON],
             },
             {
               id: testId('plain'),
               text: { 'en-US': 'Who do you know?' },
               createEdge: KNOWS,
+              nodeTypes: [PERSON],
             },
           ],
         },
@@ -350,6 +355,7 @@ describe("a census prompt's preview", () => {
               id: testId('dated'),
               text: { 'en-US': 'Who did you see on {now}?' },
               createEdge: KNOWS,
+              nodeTypes: [PERSON],
             },
           ],
         },
@@ -547,6 +553,7 @@ describe('a value inserted in default-language text that is translated', () => {
                 'fr': 'Qui connaissez-vous ?',
               },
               createEdge: KNOWS,
+              nodeTypes: [PERSON],
             },
           ],
         },

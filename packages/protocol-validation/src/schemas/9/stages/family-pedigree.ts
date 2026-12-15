@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 import { withUniqueObjectIds } from '../../../utils/protocolObjectIds.ts';
-import { PanelFormSchema, NodeStageSubjectSchema } from '../common/index.ts';
+import { PanelFormSchema } from '../common/index.ts';
+import { nodeStageSubjectFor } from '../common/subjects.ts';
 import {
   type BoundWording,
   type ContextualBinding,
@@ -831,7 +832,7 @@ export const isCompleteFamilyPedigreeWording = (
 export const familyPedigreeStage = withUniqueObjectIds(
   baseStageSchema.extend({
     type: z.literal('FamilyPedigree'),
-    subject: NodeStageSubjectSchema,
+    subject: nodeStageSubjectFor('FamilyPedigree'),
     prompt: localizedString(
       nonBlankText(),
       { format: 'markdown', lines: 'single' },

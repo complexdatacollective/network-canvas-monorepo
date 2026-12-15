@@ -51,10 +51,6 @@ function codebookWith(options: {
             type: 'text',
             component: 'Text',
           },
-          layout: {
-            name: 'Layout',
-            type: 'layout',
-          },
           born: {
             name: 'Born',
             type: 'datetime',
@@ -115,19 +111,25 @@ function composerStage(options: {
     id: testId(stageId),
     type: 'NetworkComposer',
     label: { 'en-US': 'Compose' },
-    subject: { entity: 'node', type: 'person' },
-    quickAdd: asEntityAttributeReference('name'),
-    layoutVariable: asEntityAttributeReference('layout'),
+    nodes: [
+      {
+        id: testId(`${stageId}/node-entry-1`),
+        subject: { entity: 'node', type: 'person' },
+        label: { 'en-US': 'Person' },
+        quickAdd: asEntityAttributeReference('name'),
+        ...(options.nodeFields !== undefined
+          ? {
+              form: {
+                fields: options.nodeFields.map((field) =>
+                  referencedField(field, stageId),
+                ),
+              },
+            }
+          : {}),
+      },
+    ],
+    layout: 'layout',
     background: { concentricCircles: 1 },
-    ...(options.nodeFields !== undefined
-      ? {
-          nodeForm: {
-            fields: options.nodeFields.map((field) =>
-              referencedField(field, stageId),
-            ),
-          },
-        }
-      : {}),
     edges: [
       {
         id: testId(`${stageId}/edge-def-1`),
@@ -154,7 +156,7 @@ function alterFormStage(
     id: testId('ordinary-form'),
     type: 'AlterForm',
     label: { 'en-US': 'Edit person' },
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     form: {
       content: {
         'en-US': fieldBlockMarkdown(testId('ordinary-form/field-1')),

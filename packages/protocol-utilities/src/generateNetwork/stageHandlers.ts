@@ -7,7 +7,8 @@ import {
   stageLogicSources,
   withLogicEntities,
 } from '@codaco/network-query';
-import type { Stage } from '@codaco/protocol-validation';
+import { getStageLayoutUses, type Stage } from '@codaco/protocol-validation';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   type DyadCensusMetadataItem,
   entityAttributesProperty,
@@ -24,13 +25,23 @@ import { valueKey } from './constraints/uniqueRegistry.ts';
 import type {
   GenerationContext,
   NetworkDraft,
+  SociogramWrites,
   StageOfType,
 } from './context.ts';
 import { createEdgesForPairs } from './edges.ts';
 import { getStageFilteredEdges, getStageFilteredNodes } from './filtering.ts';
 import { answerForm, readForm } from './formAnswers.ts';
-import { createNodesForStage, type RosterDraw } from './nodes.ts';
-import { getSubjectType } from './subject.ts';
+import {
+  createNodesForStage,
+  getNodeCountBounds,
+  type RosterDraw,
+} from './nodes.ts';
+import {
+  censusPromptNodeTypes,
+  getEdgeSubjectType,
+  getSingleStageNodeType,
+  getStageNodeTypes,
+} from './subject.ts';
 import {
   answerClaims,
   release,
@@ -61,7 +72,7 @@ export function handleNameGenerators(
       ? readForm(stage.form, ctx.formLanguage, ctx.formLocalization)
       : undefined;
   // A stage without a node type creates no nodes.
-  const nodeType = getSubjectType(stage.subject, 'node');
+  const nodeType = getSingleStageNodeType(stage);
   const settleAttributes =
     reading === undefined || nodeType === undefined
       ? undefined
@@ -130,24 +141,72 @@ export function handleNameGenerators(
   }
 }
 
+/**
+ * Places each node at a random position in `layoutId`. A stage being edited
+ * in an Architect preview may not name its layout yet, so none is written.
+ */
+function writeLayoutPositions(
+  ctx: GenerationContext,
+  nodes: readonly NcNode[],
+  layoutId: string | undefined,
+): void {
+  if (typeof layoutId !== 'string' || layoutId === '') return;
+  for (const node of nodes) {
+    node[entityAttributesProperty][layoutId] = {
+      x: ctx.valueGen.randomFloat(
+        ctx.config.sociogramLayoutRange.min,
+        ctx.config.sociogramLayoutRange.max,
+      ),
+      y: ctx.valueGen.randomFloat(
+        ctx.config.sociogramLayoutRange.min,
+        ctx.config.sociogramLayoutRange.max,
+      ),
+    };
+  }
+}
+
 export function handleSociogram(
   ctx: GenerationContext,
   draft: NetworkDraft,
   stage: StageOfType<'Sociogram'>,
 ): void {
-  const subjectType = getSubjectType(stage.subject, 'node');
-  if (subjectType === undefined) return;
+  // Nodes are placed only on a stage that lays them out: a prompt that lets
+  // participants position nodes, or the automatic layout. Otherwise the stage
+  // shows the positions an earlier stage gave them.
+  const laysOutNodes = getStageLayoutUses(stage).some(
+    ({ access }) => access === 'sets',
+  );
+  if (laysOutNodes) {
+    for (const type of getStageNodeTypes(stage) ?? []) {
+      writeLayoutPositions(
+        ctx,
+        getStageFilteredNodes(ctx, draft, stage, type),
+        stage.layout,
+      );
+    }
+  }
 
-  const subjectNodes = getStageFilteredNodes(ctx, draft, stage, subjectType);
-  const scope: EntityScopeRef = { entity: 'node', type: subjectType };
+  // Only placed nodes can be tapped, so highlighting and connecting act on
+  // the nodes that have a position in the layout.
+  const isPlaced = (node: NcNode) =>
+    node[entityAttributesProperty][stage.layout] != null;
+
+  // Nodes of every type the stage shows, in subject order; the edge type's
+  // rules decide which of them may be joined.
+  const subjectNodes = (getStageNodeTypes(stage) ?? []).flatMap((type) =>
+    getStageFilteredNodes(ctx, draft, stage, type).filter(isPlaced),
+  );
+
+  const writes: SociogramWrites = { edges: [], attributes: new Map() };
+  draft.sociogramWrites.set(stage.id, writes);
 
   for (const prompt of stage.prompts) {
-    const createEdge = prompt.edges?.create;
-    if (createEdge) {
+    const createdEdgeType = prompt.edges?.create;
+    if (createdEdgeType !== undefined) {
       const { created } = createEdgesForPairs(
         ctx,
         subjectNodes,
-        createEdge,
+        createdEdgeType,
         ctx.valueGen.randomFloat(
           ctx.config.sociogramEdgeProbability.min,
           ctx.config.sociogramEdgeProbability.max,
@@ -156,50 +215,100 @@ export function handleSociogram(
       );
       // Reused pairs need nothing written: `toggleEdge` only adds or deletes,
       // and the Sociogram collects no variable of its own on an edge.
-      draft.edges.push(...created.map(({ edge }) => edge));
+      const createdEdges = created.map(({ edge }) => edge);
+      draft.edges.push(...createdEdges);
+      writes.edges.push(...createdEdges);
     }
-
-    const layoutVariable = prompt.layout?.layoutVariable;
-    if (layoutVariable) {
-      for (const node of subjectNodes) {
-        node[entityAttributesProperty][layoutVariable] = {
-          x: ctx.valueGen.randomFloat(
-            ctx.config.sociogramLayoutRange.min,
-            ctx.config.sociogramLayoutRange.max,
-          ),
-          y: ctx.valueGen.randomFloat(
-            ctx.config.sociogramLayoutRange.min,
-            ctx.config.sociogramLayoutRange.max,
-          ),
-        };
-      }
-    }
-
-    // Tapping a node toggles the prompt's highlight variable, so the synthetic
-    // walk must settle it here now that node creation no longer fills unrelated
-    // variables. Gate it exactly as the interface does: highlighting is the
-    // alternative to edge creation and only runs when explicitly enabled. No
-    // form shows the highlight, so the interview checks none of its rules,
-    // and any person may be highlighted (`StageWrite`).
-    const highlightVariable =
-      prompt.highlight?.allowHighlighting === true && !createEdge
-        ? prompt.highlight.variable
-        : undefined;
-    if (highlightVariable) {
-      const uniqueSlot = uniqueSlotFor(ctx, scope, highlightVariable);
-      for (const node of subjectNodes) {
+    // Tapping a node toggles the attribute its type's highlight entry names,
+    // so the synthetic walk settles each entry's attribute on the nodes of
+    // that entry's type. No form shows the highlight, so the interview checks
+    // none of its rules, and any person may be highlighted (`StageWrite`).
+    for (const entry of prompt.highlight ?? []) {
+      const nodes = getStageFilteredNodes(ctx, draft, stage, entry.type).filter(
+        isPlaced,
+      );
+      const scope: EntityScopeRef = { entity: 'node', type: entry.type };
+      const uniqueSlot = uniqueSlotFor(ctx, scope, entry.variable);
+      for (const node of nodes) {
+        const before = { ...node[entityAttributesProperty] };
         assignGivenValue(
           ctx,
           node,
           scope,
-          highlightVariable,
+          entry.variable,
           ctx.valueGen.randomFloat(0, 1) <
             ctx.config.sociogramHighlightProbability,
           uniqueSlot,
         );
+        recordAttributeWrites(writes, node, before);
       }
     }
   }
+}
+
+/** Records each attribute `node` no longer has as it was in `before`. */
+function recordAttributeWrites(
+  writes: SociogramWrites,
+  node: NcNode,
+  before: Record<string, VariableValue>,
+): void {
+  const after = node[entityAttributesProperty];
+  let recorded = writes.attributes.get(node);
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (before[key] === after[key]) continue;
+    if (recorded === undefined) {
+      recorded = new Map();
+      writes.attributes.set(node, recorded);
+    }
+    const earlier = recorded.get(key);
+    recorded.set(key, {
+      before: earlier === undefined ? before[key] : earlier.before,
+      written: after[key],
+    });
+  }
+}
+
+/**
+ * The nodes a census prompt pairs: those of every type the prompt asks about,
+ * in the prompt's order of types (see `censusPromptNodeTypes`). The edge
+ * type's rules decide which of them may be joined, and in which direction;
+ * `createEdgesForPairs` walks each pair they allow, both directions of a
+ * directed type, so each metadata tuple keeps the source before the target. A
+ * One-to-Many prompt walks only the pairs that it asks about: see
+ * `oneToManyAsksAbout`.
+ */
+function censusNodes(
+  ctx: GenerationContext,
+  draft: NetworkDraft,
+  stage: StageOfType<
+    'DyadCensus' | 'OneToManyDyadCensus' | 'TieStrengthCensus'
+  >,
+  prompt: object,
+): NcNode[] {
+  return censusPromptNodeTypes(prompt).flatMap((type) =>
+    getStageFilteredNodes(ctx, draft, stage, type),
+  );
+}
+
+/**
+ * Whether a One-to-Many prompt asks about an edge from `source` to `target`:
+ * one end is of a focal type and the other of a listed type, the focal node
+ * being at the end the prompt's `focalRole` names. An undirected edge has no
+ * ends, so either node may be the focal one.
+ */
+function oneToManyAsksAbout(
+  ctx: GenerationContext,
+  prompt: StageOfType<'OneToManyDyadCensus'>['prompts'][number],
+): (source: NcNode, target: NcNode) => boolean {
+  const asks = (focal: NcNode, listed: NcNode) =>
+    prompt.focalTypes.includes(focal.type) &&
+    prompt.listedTypes.includes(listed.type);
+  if (!isDirectedEdgeType(ctx.codebook, prompt.createEdge)) {
+    return (source, target) => asks(source, target) || asks(target, source);
+  }
+  return prompt.focalRole === 'target'
+    ? (source, target) => asks(target, source)
+    : (source, target) => asks(source, target);
 }
 
 export function handleDyadCensus(
@@ -208,11 +317,6 @@ export function handleDyadCensus(
   stage: StageOfType<'DyadCensus' | 'OneToManyDyadCensus'>,
   stageIndex: number,
 ): void {
-  const subjectType = getSubjectType(stage.subject, 'node');
-  if (subjectType === undefined) return;
-
-  const subjectNodes = getStageFilteredNodes(ctx, draft, stage, subjectType);
-
   // Both answers, as DyadCensus records them: a "yes" writes
   // `[promptIndex, a, b, true]` alongside the edge it may or may not have had
   // to create, and a "no" writes the same tuple with `false`. A pair reusing a
@@ -226,8 +330,10 @@ export function handleDyadCensus(
   // edges.
   const responses: DyadCensusMetadataItem[] = [];
   for (let promptIndex = 0; promptIndex < stage.prompts.length; promptIndex++) {
-    const createEdgeType = stage.prompts[promptIndex]!.createEdge;
+    const prompt = stage.prompts[promptIndex]!;
+    const createEdgeType = prompt.createEdge;
     if (!createEdgeType) continue;
+    const subjectNodes = censusNodes(ctx, draft, stage, prompt);
 
     const probability = ctx.valueGen.randomFloat(
       ctx.config.censusEdgeProbability.min,
@@ -239,6 +345,9 @@ export function handleDyadCensus(
       createEdgeType,
       probability,
       draft.edges,
+      stage.type === 'OneToManyDyadCensus'
+        ? { asksAbout: oneToManyAsksAbout(ctx, stage.prompts[promptIndex]!) }
+        : {},
     );
     draft.edges.push(...created.map(({ edge }) => edge));
 
@@ -273,11 +382,6 @@ export function handleTieStrengthCensus(
   stage: StageOfType<'TieStrengthCensus'>,
   stageIndex: number,
 ): void {
-  const subjectType = getSubjectType(stage.subject, 'node');
-  if (subjectType === undefined) return;
-
-  const subjectNodes = getStageFilteredNodes(ctx, draft, stage, subjectType);
-
   // Negatives only, unlike DyadCensus: TieStrengthCensus records an ordinal
   // answer as the value on the edge and *removes* any metadata entry for the
   // pair, so its metadata never holds a positive tuple. A reused pair is an
@@ -288,6 +392,7 @@ export function handleTieStrengthCensus(
     const createEdgeType = prompt.createEdge;
     const edgeVariable = prompt.edgeVariable;
     if (!createEdgeType) continue;
+    const subjectNodes = censusNodes(ctx, draft, stage, prompt);
 
     const probability = ctx.valueGen.randomFloat(
       ctx.config.censusEdgeProbability.min,
@@ -390,7 +495,7 @@ export function handleOrdinalBin(
   draft: NetworkDraft,
   stage: StageOfType<'OrdinalBin'>,
 ): void {
-  const subjectType = getSubjectType(stage.subject, 'node');
+  const subjectType = getSingleStageNodeType(stage);
   if (subjectType === undefined) return;
 
   const subjectNodes = getStageFilteredNodes(ctx, draft, stage, subjectType);
@@ -425,7 +530,7 @@ export function handleCategoricalBin(
   draft: NetworkDraft,
   stage: StageOfType<'CategoricalBin'>,
 ): void {
-  const subjectType = getSubjectType(stage.subject, 'node');
+  const subjectType = getSingleStageNodeType(stage);
   if (subjectType === undefined) return;
 
   const subjectNodes = getStageFilteredNodes(ctx, draft, stage, subjectType);
@@ -507,6 +612,7 @@ const connectivityOf = (draft: NetworkDraft): ConnectivityIndex => {
   return {
     edgesOf: (nodeId) => built().edgesOf(nodeId),
     degree: (nodeId, edgeType) => built().degree(nodeId, edgeType),
+    typeOf: (nodeId) => built().typeOf(nodeId),
     extremes: (nodeType, edgeType) => built().extremes(nodeType, edgeType),
   };
 };
@@ -566,7 +672,7 @@ export function handleAlterForm(
   const form = stage.form;
   if (!form) return;
 
-  const subjectType = getSubjectType(stage.subject, 'node');
+  const subjectType = getSingleStageNodeType(stage);
   if (subjectType === undefined) return;
 
   const subjectNodes = getStageFilteredNodes(ctx, draft, stage, subjectType);
@@ -620,7 +726,7 @@ export function handleAlterEdgeForm(
   const form = stage.form;
   if (!form) return;
 
-  const subjectType = getSubjectType(stage.subject, 'edge');
+  const subjectType = getEdgeSubjectType(stage);
   if (subjectType === undefined) return;
 
   const subjectEdges = getStageFilteredEdges(ctx, draft, stage, subjectType);
@@ -693,7 +799,7 @@ export function handleGeospatial(
   draft: NetworkDraft,
   stage: StageOfType<'Geospatial'>,
 ): void {
-  const subjectType = getSubjectType(stage.subject, 'node');
+  const subjectType = getSingleStageNodeType(stage);
   if (subjectType === undefined) return;
 
   const subjectNodes = getStageFilteredNodes(ctx, draft, stage, subjectType);
@@ -713,26 +819,66 @@ export function handleGeospatial(
   }
 }
 
+/**
+ * How many nodes each of a Network Composer's `entryCount` node entries
+ * creates: one total drawn from the stage's bounds, with one node for each
+ * entry while the total allows and the rest given to entries at random.
+ * Undefined for a stage with one entry, which draws its own count.
+ */
+function composerNodeShares(
+  ctx: GenerationContext,
+  stage: StageOfType<'NetworkComposer'>,
+  entryCount: number,
+): number[] | undefined {
+  if (entryCount < 2) return undefined;
+  const { minNodes, maxNodes } = getNodeCountBounds(stage, ctx.config);
+  // At least one node of each entry's type wherever the ceiling allows, so
+  // the network shows every entry.
+  const total = ctx.valueGen.randomInt(
+    Math.max(minNodes, Math.min(entryCount, maxNodes)),
+    maxNodes,
+  );
+  const shares = Array.from({ length: entryCount }, (_, index): number =>
+    index < total ? 1 : 0,
+  );
+  for (let left = total - entryCount; left > 0; left -= 1) {
+    const index = ctx.valueGen.randomInt(0, entryCount - 1);
+    shares[index] = (shares[index] ?? 0) + 1;
+  }
+  return shares;
+}
+
 export function handleNetworkComposer(
   ctx: GenerationContext,
   draft: NetworkDraft,
   stage: StageOfType<'NetworkComposer'>,
 ): void {
-  const subjectType = getSubjectType(stage.subject, 'node');
-  if (subjectType === undefined) return;
-
-  // Network Composer builds the network from scratch: create nodes of the
-  // subject type (populating their codebook attributes) and draw edges of each
-  // configured edge type among them. It is promptless, so a synthetic prompt id
-  // seeds creation, and it never draws from a roster.
-  const newNodes = createNodesForStage(
-    ctx,
-    stage,
-    { id: stage.id },
-    draft.nodes.length,
-    0,
-    { used: ctx.usedRosterUids, allowFabrication: true },
-  );
+  // Network Composer builds the network from scratch: create nodes of each
+  // node entry's type (populating the variables that the entry asks) and draw
+  // edges of each configured edge type among them, across entries wherever
+  // the edge type allows the pair. It is promptless, so a synthetic prompt id
+  // seeds creation, and it never draws from a roster. The entries share the
+  // stage's node bounds, so each is told how many nodes the entries before it
+  // created.
+  const newNodes: NcNode[] = [];
+  const nodeTypes = getStageNodeTypes(stage) ?? [];
+  const shares = composerNodeShares(ctx, stage, nodeTypes.length);
+  nodeTypes.forEach((nodeType, index) => {
+    newNodes.push(
+      ...createNodesForStage(
+        ctx,
+        stage,
+        { id: stage.id },
+        draft.nodes.length + newNodes.length,
+        newNodes.length,
+        { used: ctx.usedRosterUids, allowFabrication: true },
+        undefined,
+        nodeType,
+        shares?.[index],
+      ),
+    );
+  });
+  writeLayoutPositions(ctx, newNodes, stage.layout);
   draft.nodes.push(...newNodes);
 
   const drawnOnEdges = edgeVariablesDrawnOnCreation(stage);
@@ -752,7 +898,7 @@ export function handleNetworkComposer(
       ),
       draft.edges,
       // The fields that the definition's edge form asks on each edge.
-      drawnOnEdges[index],
+      { drawn: drawnOnEdges[index] },
     );
     // Pushed inside the loop so two edge definitions naming one type see each
     // other's edges, the way the composer's own canvas would.

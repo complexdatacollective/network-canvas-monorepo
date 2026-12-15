@@ -23,7 +23,7 @@ import type {
   RuleDescriptionEntity,
   RuleDescriptionOperand,
 } from './ruleDescription.ts';
-import { ruleSubjectMessages } from './ruleMessages.ts';
+import { ruleSubjectMessage } from './ruleMessages.ts';
 
 type ProtocolIconStyle = CSSProperties & {
   '--icon-tone-primary'?: string;
@@ -229,16 +229,17 @@ export default function RulePreview({
   // markup with the word between them, a translator could not move it. A
   // rule about whether the attribute has an answer reads the same way, with
   // its comparison after the attribute: "Person where Age has an answer".
+  // A rule about whether a node has been placed in a layout is said whole by
+  // its subject: "Person placed in the Home layout".
   const subject =
     attribute !== undefined ? (
       intl.formatMessage(
-        entity === undefined
-          ? isEgo
-            ? ruleSubjectMessages.egoAttributeUnknownEntity
-            : ruleSubjectMessages.alterAttributeUnknownEntity
-          : isEgo
-            ? ruleSubjectMessages.egoAttribute
-            : ruleSubjectMessages.alterAttribute,
+        ruleSubjectMessage({
+          isEgo,
+          hasEntity: entity !== undefined && entity.label !== '',
+          attributeType: attribute.type,
+          operatorId: operator.id,
+        }),
         {
           ...(entity === undefined
             ? {}

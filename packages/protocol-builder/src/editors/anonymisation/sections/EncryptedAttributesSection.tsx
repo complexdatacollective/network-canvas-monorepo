@@ -19,6 +19,7 @@ import {
   type DynamicValueRole,
   type FilterRule,
   type Functions,
+  getStageNodeTypes,
   type NodeDefinition,
   type Stage,
   stageMapsColumnTo,
@@ -89,19 +90,16 @@ type Variables = Readonly<Record<string, Variable>>;
 
 /**
  * The variables of the node type `typeId` that a node of `role` on `stage`
- * may have, for a function that the stage's rules compare: the stage
- * subject's node roles are nodes of its type, and the two ends of an edge
- * are nodes of any type, as the schema reads them.
+ * may have, for a function that the stage's rules compare: the stage's node
+ * roles are nodes of one of the stage's node types, and the two ends of an
+ * edge are nodes of any type, as the schema reads them.
  */
 const typeVariablesFor =
   (stage: Readonly<Stage>, typeId: string, variables: Variables) =>
   (role: DynamicValueRole): readonly Variables[] => {
     if (role === 'ego' || role === 'edge') return [];
     if (role === 'edgeFrom' || role === 'edgeTo') return [variables];
-    const subject = 'subject' in stage ? stage.subject : undefined;
-    return subject?.entity === 'node' && subject.type === typeId
-      ? [variables]
-      : [];
+    return getStageNodeTypes(stage).includes(typeId) ? [variables] : [];
   };
 
 /**
@@ -456,6 +454,7 @@ export default function EncryptedAttributesSection() {
         subject,
         authoritativeDocument: authoritative,
         variableId,
+        layouts: protocolContext.codebook.layouts,
         // Switching encryption off REMOVES the property rather than storing
         // `false`: absence is how the protocol schema spells "not
         // encrypted", and a stored `false` would go on saying something
@@ -505,6 +504,7 @@ export default function EncryptedAttributesSection() {
             subject,
             authoritativeDocument: document,
             variableId,
+            layouts: protocolContext.codebook.layouts,
             draft: {},
             replaceProperties: ['encrypted'],
           }),

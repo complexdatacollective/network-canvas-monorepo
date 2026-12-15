@@ -168,6 +168,22 @@ describe('getUsageAsStageMeta() with codebook validation references', () => {
   });
 });
 
+describe('getUsageAsStageMeta() with endpoint rule references', () => {
+  it('names the edge type whose allowed connections name a node type', () => {
+    expect(
+      getUsageAsStageMeta(
+        [],
+        {},
+        [at('codebook', 'edge', 'worksAt', 'endpointRules', 0, 'targetType')],
+        {
+          node: {},
+          edge: { worksAt: { name: 'Works at', color: 'edge-color-seq-1' } },
+        },
+      ),
+    ).toEqual([{ label: 'Used in the allowed connections of "Works at"' }]);
+  });
+});
+
 // A hit sitting somewhere this function has no wording for must still produce
 // an entry. The same reference walk simultaneously drives `getIsUsed` — so a
 // dropped hit is a row that says "In use — cannot be deleted" beside a blank
@@ -464,7 +480,7 @@ describe('Used In names the Label or dynamic attribute that uses an attribute', 
             id: STAGE,
             type: 'NameGenerator',
             label: { en: 'Names' },
-            subject: { entity: 'node', type: PERSON },
+            subject: { entity: 'node', types: [PERSON] },
             form: { title: { en: 'Add' }, fields: [] },
             prompts: [
               {

@@ -6,7 +6,6 @@ import {
   type EdgeCountComparison,
   type FilterOperator,
   type LocaleTag,
-  type VariableType,
   resolveNodeShapeReference,
   type ResolvedNodeShape,
 } from '@codaco/protocol-validation';
@@ -24,6 +23,7 @@ import {
   operatorsWithOptionCount,
   operatorsWithRegExp,
   type PresenceOperator,
+  type RuleAttributeType,
 } from './operators.ts';
 import {
   isCompleteRule,
@@ -50,10 +50,15 @@ import {
   type RuleTargetType,
   ruleVariable,
   ruleVariableChoices,
+  ruleLayout,
   ruleVariables,
   ruleVariableType,
 } from './ruleCodebook.ts';
-import { dateResolutionMessages, ruleSubjectMessages } from './ruleMessages.ts';
+import {
+  dateResolutionMessages,
+  isLayoutPlacementRule,
+  ruleSubjectMessage,
+} from './ruleMessages.ts';
 
 /**
  * The formatter used when a caller has none of its own.
@@ -95,8 +100,11 @@ export type RuleDescriptionAttribute = Readonly<{
   id: string;
   /** The researcher's name for it, or its id when the codebook has neither. */
   label: string;
-  /** Absent when the codebook does not describe this attribute. */
-  type: VariableType | undefined;
+  /**
+   * Absent when the codebook does not describe this attribute; `'layout'`
+   * when it is a layout of the codebook rather than a variable.
+   */
+  type: RuleAttributeType | undefined;
   missing: boolean;
 }>;
 
@@ -218,7 +226,8 @@ export type RuleDescription = Readonly<{
    * Whether the sentence has separable parts: a subject that names an
    * attribute, a comparison, and the value it compares against, if the
    * comparison takes one. A rule about a type alone ("Person exists") reads
-   * as one unbroken phrase.
+   * as one unbroken phrase, as does a rule about whether a node has been
+   * placed in a layout ("Person placed in the Home layout").
    */
   columns: boolean;
   /** The whole sentence as plain text. */
@@ -1156,16 +1165,20 @@ export function describeRule({
   const variables =
     target === undefined ? {} : ruleVariables(codebook, target, entityTypeId);
   const definition = ruleVariable(variables, attributeId);
-  const attributeType = ruleVariableType(variables, attributeId);
+  // A node rule may name a layout of the codebook, which every node type
+  // shares, in place of a variable of its node type.
+  const layout = ruleLayout(codebook, target, entityTypeId, attributeId);
+  const attributeType =
+    layout === undefined ? ruleVariableType(variables, attributeId) : 'layout';
 
   const attribute: RuleDescriptionAttribute | undefined =
     attributeId === undefined
       ? undefined
       : Object.freeze({
           id: attributeId,
-          label: codebookLabel(definition?.name, attributeId),
+          label: codebookLabel(definition?.name ?? layout?.name, attributeId),
           type: attributeType,
-          missing: definition === undefined,
+          missing: definition === undefined && layout === undefined,
         });
 
   if (attribute?.missing === true) {
@@ -1198,9 +1211,22 @@ export function describeRule({
   // A presence rule's operator is the whole predicate ("Person exists"), so it
   // reads differently from the same operator inside an attribute rule.
   const isPresenceRule = !isEgo && !hasAttributeKey;
+  // A rule that asks only whether a node has been placed in a layout is said
+  // whole by its subject ("Person placed in the Home layout"), so it has no
+  // comparison to read after it.
+  const placementRule = isLayoutPlacementRule({
+    isEgo,
+    // As `sentence` and `RulePreview` read it: an entity with no name to show
+    // is read as no entity.
+    hasEntity: entity !== undefined && entity.label !== '',
+    attributeType,
+    operatorId,
+  });
   const operator: RuleDescriptionOperator = Object.freeze({
     id: operatorId,
-    text: operatorText(operatorId, { isEgo, isPresenceRule }, intl),
+    text: placementRule
+      ? ''
+      : operatorText(operatorId, { isEgo, isPresenceRule }, intl),
   });
 
   const choices = ruleVariableChoices(
@@ -1411,7 +1437,7 @@ export function describeRule({
     });
   }
 
-  const columns = attribute !== undefined;
+  const columns = attribute !== undefined && !placementRule;
 
   return Object.freeze({
     target,
@@ -1526,19 +1552,15 @@ function sentence(
   const subject =
     attribute === undefined
       ? entity
-      : entity === ''
-        ? intl.formatMessage(
-            parts.isEgo
-              ? ruleSubjectMessages.egoAttributeUnknownEntity
-              : ruleSubjectMessages.alterAttributeUnknownEntity,
-            { attribute },
-          )
-        : intl.formatMessage(
-            parts.isEgo
-              ? ruleSubjectMessages.egoAttribute
-              : ruleSubjectMessages.alterAttribute,
-            { entity, attribute },
-          );
+      : intl.formatMessage(
+          ruleSubjectMessage({
+            isEgo: parts.isEgo,
+            hasEntity: entity !== '',
+            attributeType: parts.attribute?.type,
+            operatorId: parts.operator.id,
+          }),
+          entity === '' ? { attribute } : { entity, attribute },
+        );
 
   const sentenceParts = [
     subject,

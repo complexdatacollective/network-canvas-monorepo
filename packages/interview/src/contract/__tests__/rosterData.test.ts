@@ -5,6 +5,7 @@ import {
   type Codebook,
   type Filter,
   type FormField,
+  migrateProtocol,
   type NodeDefinition,
   type Panel,
   type Stage,
@@ -35,7 +36,7 @@ const CLOSENESS = testVariableId('closeness');
 const DOTTED = testVariableId('dotted');
 const NAME = testVariableId('name');
 const PLACE_NAME = testVariableId('place-name');
-const POSITION = testVariableId('position');
+const ROLE = testVariableId('role');
 const PROTO = testVariableId('proto');
 
 /** A stage's own words, in the protocol's only language. */
@@ -55,9 +56,12 @@ const codebook: Codebook = {
       variables: {
         [NAME]: { name: 'Name', type: 'text' },
         [AGE]: { name: 'Age', type: 'number' },
-        [POSITION]: {
-          name: 'Position',
-          type: 'layout',
+        [ROLE]: {
+          name: 'Role',
+          type: 'categorical',
+          options: [
+            { id: testId('lead'), label: { en: 'Lead' }, value: 'lead' },
+          ],
         },
       },
     }),
@@ -100,7 +104,7 @@ function rosterStage(
     type: 'NameGeneratorRoster',
     allAddedNotice: { en: 'There is nothing left to add from this list.' },
     panelTitle: { en: 'Available to add' },
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
     dataSource,
     columnMapping,
     prompts: [{ id: testId(`${id}-p1`), text: { en: 'Pick people' } }],
@@ -117,7 +121,7 @@ function nameGeneratorStage(
     label: { en: 'Name Generator' },
     type: 'NameGenerator',
     form: { title: { en: 'Add people' }, ...formOf([nameField]) },
-    subject: { entity: 'node', type: subjectType },
+    subject: { entity: 'node', types: [subjectType] },
     panels,
     prompts: [{ id: testId(`${id}-p1`), text: { en: 'Add people' } }],
   };
@@ -218,6 +222,88 @@ describe('parseExternalNetworkAsset', () => {
     });
   });
 
+  // An exported file names a layout's columns `<layout name>_x` and
+  // `<layout name>_y`; read back, they are one position in that layout.
+  it('reads the two columns of a layout as one position in it', async () => {
+    const MAP = testVariableId('map');
+
+    const [node] = await parse(
+      'Name,map_x,map_y\nAda,0.25,0.75\n',
+      [{ column: 'Name', variable: NAME }],
+      { ...codebook, layouts: { [MAP]: { name: 'map' } } },
+    );
+
+    expect(node?.[entityAttributesProperty]).toEqual({
+      [NAME]: 'Ada',
+      [MAP]: { x: 0.25, y: 0.75 },
+    });
+  });
+
+  // A schema 8 JSON roster gives a position as one attribute named after the
+  // layout variable, which the schema 9 migration moves into the layouts.
+  it('reads a JSON attribute named after a layout as a position in it', async () => {
+    const MAP = testVariableId('map');
+    stubFetch({
+      'stub://roster': JSON.stringify({
+        nodes: [
+          {
+            [entityAttributesProperty]: {
+              Name: 'Ada',
+              map: { x: 0.2, y: 0.3 },
+            },
+          },
+        ],
+      }),
+    });
+
+    const [node] = await parseExternalNetworkAsset({
+      sourceFileName: 'roster.json',
+      url: 'stub://roster',
+      codebook: { ...codebook, layouts: { [MAP]: { name: 'map' } } },
+      subject: { entity: 'node', type: PERSON },
+      columnMapping: [{ column: 'Name', variable: NAME }],
+    });
+
+    expect(node?.[entityAttributesProperty]).toEqual({
+      [NAME]: 'Ada',
+      [MAP]: { x: 0.2, y: 0.3 },
+    });
+  });
+
+  it('keeps a column named like a position column for the attribute it is mapped to', async () => {
+    const MAP = testVariableId('map');
+    const MAP_X = testVariableId('map-x');
+    const person = codebook.node?.[PERSON];
+    if (person === undefined) throw new Error('The codebook has no person');
+
+    const [node] = await parse(
+      'Name,map_x,map_y\nAda,0.25,0.75\n',
+      [
+        { column: 'Name', variable: NAME },
+        { column: 'map_x', variable: MAP_X },
+      ],
+      {
+        ...codebook,
+        layouts: { [MAP]: { name: 'map' } },
+        node: {
+          ...codebook.node,
+          [PERSON]: {
+            ...person,
+            variables: {
+              ...person.variables,
+              [MAP_X]: { name: 'map_x', type: 'text' },
+            },
+          },
+        },
+      },
+    );
+
+    expect(node?.[entityAttributesProperty]).toEqual({
+      [NAME]: 'Ada',
+      [MAP_X]: '0.25',
+    });
+  });
+
   it('stores no column that the mapping does not name, even one named after an attribute', async () => {
     const [node] = await parse('Name,Age,Nickname\nAda,36,Countess\n', [
       { column: 'Name', variable: NAME },
@@ -240,13 +326,27 @@ describe('parseExternalNetworkAsset', () => {
     expect(node?.[entityAttributesProperty]).toEqual({ [NAME]: 'Ada' });
   });
 
-  it('leaves out an arbitrary object in a column mapped to a layout attribute, and keeps a position', async () => {
+  it('leaves out an arbitrary object in a column mapped to a categorical attribute, and keeps an option', async () => {
     const nodes = await parse(
-      'Name,Position\nAda,"{""unexpected"":true}"\nGrace,"{""x"":0.5,""y"":0.25}"\n',
+      'Name,Role\nAda,"{""unexpected"":true}"\nGrace,lead\n',
       [
         { column: 'Name', variable: NAME },
-        { column: 'Position', variable: POSITION },
+        { column: 'Role', variable: ROLE },
       ],
+    );
+
+    expect(nodes.map((node) => node[entityAttributesProperty])).toEqual([
+      { [NAME]: 'Ada' },
+      { [NAME]: 'Grace', [ROLE]: 'lead' },
+    ]);
+  });
+
+  it('leaves out an arbitrary object in a column that gives a position, and keeps a position', async () => {
+    const POSITION = testVariableId('position');
+    const nodes = await parse(
+      'Name,Position\nAda,"{""unexpected"":true}"\nGrace,"{""x"":0.5,""y"":0.25}"\n',
+      [{ column: 'Name', variable: NAME }],
+      { ...codebook, layouts: { [POSITION]: { name: 'Position' } } },
     );
 
     expect(nodes.map((node) => node[entityAttributesProperty])).toEqual([
@@ -374,6 +474,150 @@ describe('parseExternalNetworkAsset', () => {
   });
 });
 
+// Two node types of a schema 8 protocol each had a layout variable called
+// `Position`. Schema 9 layout names are unique, so the migration renames the
+// second layout `Position_Place`, and a roster file written for the schema 8
+// protocol still names it `Position`.
+describe('a roster written for a schema 8 protocol', () => {
+  const PERSON_SPOT = testVariableId('person-spot');
+  const PLACE_SPOT = testVariableId('place-spot');
+  const nodeType = (
+    name: string,
+    nameId: string,
+    spotId: string,
+    color: string,
+  ) => ({
+    name,
+    color,
+    shape: { default: 'circle' },
+    variables: {
+      [nameId]: { name: 'Name', type: 'text', component: 'Text' },
+      [spotId]: { name: 'Position', type: 'layout' },
+    },
+  });
+  const stages = (type: string, spot: string) => [
+    {
+      id: testId(`${type} names`),
+      type: 'NameGenerator',
+      label: 'Names',
+      subject: { entity: 'node', type },
+      form: {
+        title: 'Add',
+        fields: [
+          {
+            id: testId(`${type} name field`),
+            variable: type === PERSON ? NAME : PLACE_NAME,
+            prompt: 'Name',
+          },
+        ],
+      },
+      prompts: [{ id: testId(`${type} names prompt`), text: 'Who?' }],
+    },
+    {
+      id: testId(`${type} map`),
+      type: 'Sociogram',
+      label: 'Map',
+      subject: { entity: 'node', type },
+      background: { concentricCircles: 4 },
+      prompts: [
+        {
+          id: testId(`${type} map prompt`),
+          text: 'Place them',
+          layout: { layoutVariable: spot },
+        },
+      ],
+    },
+  ];
+  const migrated = migrateProtocol(
+    {
+      name: 'Places',
+      schemaVersion: 8,
+      codebook: {
+        node: {
+          [PERSON]: nodeType('Person', NAME, PERSON_SPOT, 'node-color-seq-1'),
+          [PLACE]: nodeType(
+            'Place',
+            PLACE_NAME,
+            PLACE_SPOT,
+            'node-color-seq-2',
+          ),
+        },
+        edge: {},
+        ego: { variables: {} },
+      },
+      assetManifest: {},
+      stages: [...stages(PERSON, PERSON_SPOT), ...stages(PLACE, PLACE_SPOT)],
+    },
+    9,
+  );
+
+  // The Name column is mapped; a layout's columns are read by its name.
+  const parse = (sourceFileName: string, type: string) =>
+    parseExternalNetworkAsset({
+      sourceFileName,
+      url: 'stub://roster',
+      codebook: migrated.codebook,
+      subject: { entity: 'node', type },
+      columnMapping: [
+        { column: 'Name', variable: type === PERSON ? NAME : PLACE_NAME },
+      ],
+    });
+
+  it('migrates to two layouts, the second renamed', () => {
+    expect(migrated.codebook.layouts).toEqual({
+      [PERSON_SPOT]: { name: 'Position' },
+      [PLACE_SPOT]: { name: 'Position_Place' },
+    });
+  });
+
+  it.each([
+    ['the first node type', PERSON, NAME, PERSON_SPOT],
+    ['the second node type', PLACE, PLACE_NAME, PLACE_SPOT],
+  ])(
+    'reads the Position_x and Position_y columns of a CSV roster for %s as a position in its own layout',
+    async (_label, type, nameId, spotId) => {
+      stubFetch({
+        'stub://roster': 'Name,Position_x,Position_y\nAda,0.25,0.75\n',
+      });
+
+      const [node] = await parse('roster.csv', type);
+
+      expect(node?.[entityAttributesProperty]).toEqual({
+        [nameId]: 'Ada',
+        [spotId]: { x: 0.25, y: 0.75 },
+      });
+    },
+  );
+
+  it.each([
+    ['the first node type', PERSON, NAME, PERSON_SPOT],
+    ['the second node type', PLACE, PLACE_NAME, PLACE_SPOT],
+  ])(
+    'reads the Position attribute of a JSON roster for %s as a position in its own layout',
+    async (_label, type, nameId, spotId) => {
+      stubFetch({
+        'stub://roster': JSON.stringify({
+          nodes: [
+            {
+              [entityAttributesProperty]: {
+                Name: 'Ada',
+                Position: { x: 0.2, y: 0.3 },
+              },
+            },
+          ],
+        }),
+      });
+
+      const [node] = await parse('roster.json', type);
+
+      expect(node?.[entityAttributesProperty]).toEqual({
+        [nameId]: 'Ada',
+        [spotId]: { x: 0.2, y: 0.3 },
+      });
+    },
+  );
+});
+
 describe('collectRosterExternalData', () => {
   it('parses a CSV roster into nodes of the stage subject type', async () => {
     stubFetch({ 'stub://roster': PEOPLE_CSV });
@@ -394,6 +638,42 @@ describe('collectRosterExternalData', () => {
     expect(first![entityAttributesProperty][NAME]).toBe('Ada');
     // cleanup runs after a successful parse too, not only on failure.
     expect(cleanup).toHaveBeenCalledTimes(1);
+  });
+
+  // A stage's column mapping names only the columns that it stores in
+  // attributes. The columns that give positions are read by the name that the
+  // node type gives a layout for its data files (`rosterLayoutNames`), or else
+  // by the layout's own name, whatever the mapping names.
+  it("places the stage's nodes from a row's layout columns while the stage maps other columns", async () => {
+    const SPOT = testVariableId('spot');
+    const MAP = testVariableId('map');
+    const person = codebook.node?.[PERSON];
+    if (person === undefined) throw new Error('The codebook has no person');
+    stubFetch({
+      'stub://roster':
+        'Name,Age,Position_x,Position_y,map_x,map_y\nAda,36,0.25,0.75,0.1,0.9\n',
+    });
+
+    const result = await collectRosterExternalData({
+      stages: [rosterStage('stage-ngr', 'roster')],
+      codebook: {
+        ...codebook,
+        layouts: { [SPOT]: { name: 'Spot' }, [MAP]: { name: 'map' } },
+        node: {
+          ...codebook.node,
+          [PERSON]: { ...person, rosterLayoutNames: { Position: SPOT } },
+        },
+      },
+      resolveAsset: vi.fn().mockResolvedValue(resolved('roster')),
+    });
+
+    const [ada] = result[testId('stage-ngr')] ?? [];
+    expect(ada?.[entityAttributesProperty]).toEqual({
+      [NAME]: 'Ada',
+      [AGE]: 36,
+      [SPOT]: { x: 0.25, y: 0.75 },
+      [MAP]: { x: 0.1, y: 0.9 },
+    });
   });
 
   it('offers only the rows a filtered panel would show', async () => {
@@ -482,7 +762,7 @@ describe('collectRosterExternalData', () => {
             en: 'There is nothing left to add from this list.',
           },
           panelTitle: { en: 'Available to add' },
-          subject: { entity: 'node', type: PLACE },
+          subject: { entity: 'node', types: [PLACE] },
           dataSource: 'roster',
           columnMapping: PLACES_MAPPING,
           prompts: [{ id: testId('p1'), text: { en: 'Pick places' } }],
@@ -644,7 +924,7 @@ describe('collectRosterExternalData', () => {
       label: 'Roster',
       type: 'NameGeneratorRoster',
       allAddedNotice: localized('There is nothing left to add from this list.'),
-      subject: { entity: 'node', type: PERSON },
+      subject: { entity: 'node', types: [PERSON] },
       prompts: [{ id: testId('p1'), text: 'Pick people' }],
     } as unknown as Stage;
 
@@ -666,6 +946,52 @@ describe('collectRosterExternalData', () => {
     expect(resolveAsset).not.toHaveBeenCalledWith('draft-roster');
     expect(resolveAsset).toHaveBeenCalledWith('roster');
   });
+
+  it.each([
+    ['undefined', undefined],
+    ['null', null],
+    ['a node subject with no types', { entity: 'node' }],
+    [
+      'a node subject whose types is a string',
+      { entity: 'node', types: PERSON },
+    ],
+    ['a node subject listing a number', { entity: 'node', types: [1] }],
+    [
+      'a node subject listing two types',
+      { entity: 'node', types: [PERSON, PERSON] },
+    ],
+  ])(
+    'drops a draft roster stage whose subject is %s, leaving siblings intact',
+    async (_, subject) => {
+      stubFetch({ 'stub://roster': PEOPLE_CSV });
+      const resolveAsset: ResolveRosterAsset = vi.fn((assetId: string) =>
+        Promise.resolve(assetId === 'roster' ? resolved('roster') : null),
+      );
+      const draft = {
+        id: testId('draft-subject'),
+        label: 'Roster',
+        type: 'NameGeneratorRoster',
+        allAddedNotice: localized(
+          'There is nothing left to add from this list.',
+        ),
+        unnamedLabel: localized('Unnamed {count}'),
+        dataSource: 'draft-roster',
+        subject,
+        prompts: [{ id: testId('p1'), text: 'Pick people' }],
+      } as unknown as Stage;
+
+      // A throw would reject this await and fail the test.
+      const result = await collectRosterExternalData({
+        stages: [draft, rosterStage('ok', 'roster')],
+        codebook,
+        resolveAsset,
+      });
+
+      expect(result[testId('ok')]).toHaveLength(3);
+      expect(result[testId('draft-subject')]).toBeUndefined();
+      expect(resolveAsset).not.toHaveBeenCalledWith('draft-roster');
+    },
+  );
 
   it('collapses byte-identical rows from two panels to one entry per content hash', async () => {
     stubFetch({

@@ -158,7 +158,7 @@ export const conditionProblem = (
       ...(condition.join !== undefined && { join: condition.join }),
     },
     conditionCodebook(codebook, subject, about, allowEgoRules),
-    conditionTargets(about, allowEgoRules),
+    conditionTargets(subject, about, allowEgoRules),
     {
       intl,
       ...(functionRules !== undefined && {
@@ -230,8 +230,8 @@ export function ConditionRulesControl({
     [codebook, subject, about, allowEgoRules],
   );
   const targets = useMemo(
-    () => conditionTargets(about, allowEgoRules),
-    [about, allowEgoRules],
+    () => conditionTargets(subject, about, allowEgoRules),
+    [subject, about, allowEgoRules],
   );
   return (
     // Each field is spaced by its own margin, and the rules as a whole by

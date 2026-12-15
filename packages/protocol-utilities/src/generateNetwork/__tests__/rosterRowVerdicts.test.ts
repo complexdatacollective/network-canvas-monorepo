@@ -76,7 +76,7 @@ function rosterStage(count: number): Stage {
     type: 'NameGeneratorRoster',
     allAddedNotice: { en: 'There is nothing left to add from this list.' },
     label: 'Roster',
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     prompts: [{ id: 'p1', text: 'Pick people' }],
     behaviours: { minNodes: count, maxNodes: count },
   } as unknown as Stage;
@@ -87,7 +87,7 @@ const asksRetired = {
   id: 'stage-asks-retired',
   type: 'AlterForm',
   label: 'About each person',
-  subject: { entity: 'node', type: 'person' },
+  subject: { entity: 'node', types: ['person'] },
   form: {
     fields: [{ id: 'field-retired', variable: 'retired', prompt: 'Retired' }],
   },

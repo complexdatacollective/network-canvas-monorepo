@@ -14,6 +14,7 @@ import {
 } from '@codaco/shared-consts';
 
 import { ENGLISH_FORMS } from '../../../__tests__/englishForms.ts';
+import { testId } from '../../../__tests__/testId.ts';
 import { generateNetwork } from '../../../generateNetwork.ts';
 import { resolveGenerationConfig } from '../../config.ts';
 import { buildEntityConstraints } from '../buildConstraints.ts';
@@ -21,6 +22,7 @@ import {
   nodeCountFor,
   type NodeConstraintsFor,
   requiredEntityCounts,
+  stageAsksMadeUpPeople,
 } from '../entityCounts.ts';
 import { SyntheticDataConstraintError } from '../error.ts';
 
@@ -33,7 +35,7 @@ function nameGenerator(overrides: Record<string, unknown> = {}): Stage {
     id: 'stage-1',
     type: 'NameGenerator',
     label: en('Name generator'),
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     prompts: [{ id: 'p1', text: en('Name people') }],
     ...overrides,
   } as Stage;
@@ -44,7 +46,7 @@ function nodeAlterForm(nodeType: string, ...variables: string[]): Stage {
     id: 'stage-alter-form',
     type: 'AlterForm',
     label: 'About this person',
-    subject: { entity: 'node', type: nodeType },
+    subject: { entity: 'node', types: [nodeType] },
     form: {
       fields: variables.map((variable) => ({
         variable,
@@ -165,9 +167,15 @@ function networkComposer(overrides: Record<string, unknown> = {}): Stage {
     id: 'stage-composer',
     type: 'NetworkComposer',
     label: 'Compose',
-    subject: { entity: 'node', type: 'person' },
-    quickAdd: 'name',
-    layoutVariable: 'layout',
+    nodes: [
+      {
+        id: 'n1',
+        subject: { entity: 'node', type: 'person' },
+        label: { en: 'Person' },
+        quickAdd: 'name',
+      },
+    ],
+    layout: 'layout',
     background: { circles: true },
     edges: [
       {
@@ -349,9 +357,13 @@ describe('requiredEntityCounts', () => {
       id: 'stage-census',
       type: 'DyadCensus',
       label: 'Census',
-      subject: { entity: 'node', type: 'person' },
       prompts: [
-        { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+        {
+          id: 'p1',
+          text: 'Do they know each other?',
+          createEdge: 'knows',
+          nodeTypes: ['person'],
+        },
       ],
     } as unknown as Stage;
     const counts = requiredEntityCounts(
@@ -373,14 +385,142 @@ describe('requiredEntityCounts', () => {
     expect([...counts.edge].toSorted()).toEqual(['knows', 'likes']);
   });
 
-  it('counts nothing for a composer whose subject names no node type', () => {
-    // `handleNetworkComposer` returns before building anything, so neither its
-    // people nor its edges exist.
+  it('counts nothing for a draft composer whose node entry names no node type', () => {
+    // `handleNetworkComposer` creates no nodes, so no edges can join them.
     const counts = requiredEntityCounts(
-      [networkComposer({ subject: { entity: 'edge', type: 'knows' } })],
+      [
+        networkComposer({
+          nodes: [{ id: 'n1', label: { en: 'Person' }, quickAdd: 'name' }],
+        }),
+      ],
       config,
     );
     expect(counts.edge.size).toBe(0);
+  });
+
+  describe('the edge types that a stage over several node types may create', () => {
+    type EndpointRule = { sourceType: string; targetType: string };
+    const prompt = {
+      id: testId('prompt-pairs'),
+      text: en('Do they know each other?'),
+    };
+    const pairing: Record<string, Stage> = {
+      DyadCensus: {
+        id: testId('stage-census'),
+        type: 'DyadCensus',
+        label: en('Census'),
+        prompts: [
+          { ...prompt, createEdge: 'knows', nodeTypes: ['person', 'place'] },
+        ],
+      } as unknown as Stage,
+      OneToManyDyadCensus: {
+        id: testId('stage-census'),
+        type: 'OneToManyDyadCensus',
+        label: en('Census'),
+        prompts: [
+          {
+            ...prompt,
+            createEdge: 'knows',
+            focalTypes: ['person'],
+            listedTypes: ['place'],
+          },
+        ],
+      } as unknown as Stage,
+      Sociogram: {
+        id: testId('stage-sociogram'),
+        type: 'Sociogram',
+        label: en('Link them'),
+        subject: { entity: 'node', types: ['person', 'place'] },
+        layout: 'layout',
+        background: { concentricCircles: 3 },
+        prompts: [{ ...prompt, edges: { create: 'knows' } }],
+      } as unknown as Stage,
+    };
+    const edgeTypesFor = (stage: Stage, endpointRules: EndpointRule[]) =>
+      requiredEntityCounts(
+        [
+          nameGenerator({ behaviours: { minNodes: 3, maxNodes: 3 } }),
+          nameGenerator({
+            id: 'stage-2',
+            subject: { entity: 'node', types: ['place'] },
+            behaviours: { minNodes: 2, maxNodes: 2 },
+          }),
+          stage,
+        ],
+        config,
+        undefined,
+        undefined,
+        false,
+        { node: { person: {}, place: {} }, edge: { knows: { endpointRules } } },
+      ).edge;
+
+    it.each(Object.keys(pairing))(
+      'records the edge type of a %s whose rules allow a pair of its types, and not one whose rules allow none',
+      (type) => {
+        const stage = pairing[type]!;
+        expect(
+          edgeTypesFor(stage, [{ sourceType: 'person', targetType: 'place' }]),
+        ).toEqual(new Set(['knows']));
+        expect(
+          edgeTypesFor(stage, [
+            { sourceType: 'organization', targetType: 'organization' },
+          ]),
+        ).toEqual(new Set());
+      },
+    );
+  });
+
+  it('reads what each node entry of a composer asks of the people of its type', () => {
+    const composer = networkComposer({
+      nodes: [
+        {
+          id: 'n1',
+          subject: { entity: 'node', type: 'person' },
+          label: { en: 'Person' },
+          quickAdd: 'name',
+        },
+        {
+          id: 'n2',
+          subject: { entity: 'node', type: 'place' },
+          label: { en: 'Place' },
+          quickAdd: 'placeName',
+        },
+      ],
+    });
+    const counts = requiredEntityCounts([composer], config);
+
+    // A Network Composer requires nobody, of any of its entries' types.
+    expect(nodeCountFor(counts.node, 'person', ['name'])).toBe(0);
+    expect(nodeCountFor(counts.node, 'place', ['placeName'])).toBe(0);
+    // Each entry asks its own quick-add field of the people of its own type.
+    expect(stageAsksMadeUpPeople(counts.node, 'person', ['name'], 0)).toBe(
+      true,
+    );
+    expect(stageAsksMadeUpPeople(counts.node, 'person', ['placeName'], 0)).toBe(
+      false,
+    );
+    expect(stageAsksMadeUpPeople(counts.node, 'place', ['placeName'], 0)).toBe(
+      true,
+    );
+  });
+
+  it('records no composer edge of a type whose endpoint rules allow no pair of its entries', () => {
+    const counts = requiredEntityCounts(
+      [networkComposer()],
+      config,
+      undefined,
+      undefined,
+      false,
+      {
+        node: { person: {} },
+        edge: {
+          knows: {
+            endpointRules: [{ sourceType: 'place', targetType: 'place' }],
+          },
+        },
+      },
+    );
+    expect(counts.edge.has('knows')).toBe(false);
   });
 
   it('returns empty maps for a protocol with no entity-producing stages', () => {
@@ -406,7 +546,7 @@ function rosterStage(overrides: Record<string, unknown> = {}): Stage {
       en: 'You have completed this task. Click the next arrow to continue.',
     },
     label: 'Roster',
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     dataSource: 'roster-asset',
     prompts: [{ id: 'p1', text: 'Pick people' }],
     behaviours: { minNodes: 3, maxNodes: 3 },
@@ -759,9 +899,13 @@ describe('requiredEntityCounts with roster rows the rules reject', () => {
     id: 'stage-census',
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', type: 'person' },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 
@@ -1032,7 +1176,7 @@ describe('requiredEntityCounts with roster rows the rules reject', () => {
           }),
           rosterStage({
             id: 'roster-org',
-            subject: { entity: 'node', type: 'organization' },
+            subject: { entity: 'node', types: ['organization'] },
             behaviours: { minNodes: 3, maxNodes: 3 },
           }),
         ],
@@ -1484,9 +1628,13 @@ describe('generateNetwork with a unique variable on a composer edge type', () =>
       id: 'stage-census',
       type: 'DyadCensus',
       label: 'Census',
-      subject: { entity: 'node', type: 'person' },
       prompts: [
-        { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+        {
+          id: 'p1',
+          text: 'Do they know each other?',
+          createEdge: 'knows',
+          nodeTypes: ['person'],
+        },
       ],
     } as unknown as Stage;
 
@@ -1530,7 +1678,6 @@ describe('generateNetwork with a filtered pair-edge stage', () => {
     id: 'stage-census',
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', type: 'person' },
     filter: {
       rules: [
         {
@@ -1546,7 +1693,12 @@ describe('generateNetwork with a filtered pair-edge stage', () => {
       ],
     },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 
@@ -1654,9 +1806,13 @@ describe('generateNetwork with stage order deciding what a stage can reach', () 
     id: 'stage-census',
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', type: 'person' },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 
@@ -1736,9 +1892,13 @@ describe('generateNetwork with a census configured to create no edges', () => {
     id: 'stage-census',
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', type: 'person' },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 
@@ -1803,7 +1963,7 @@ describe('generateNetwork with a census configured to create no edges', () => {
 
 /**
  * The interview reuses the pair's edge when two prompts name one edge type —
- * `edgeExists({ from, to, type })` on the shared graph — and the generator now
+ * `findEdge` on the shared graph — and the generator now
  * does the same: `createEdgesForPairs` looks the pair up on `draft.edges`
  * before drawing, so a second prompt over the same people leaves the first
  * prompt's edge alone. These pin that, and the count in `requiredEntityCounts`
@@ -1841,10 +2001,19 @@ describe('generateNetwork with two prompts sharing one edge type', () => {
     id: 'stage-census',
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', type: 'person' },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
-      { id: 'p2', text: 'Are they close?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
+      {
+        id: 'p2',
+        text: 'Are they close?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 
@@ -1959,7 +2128,7 @@ describe('requiredEntityCounts with roster rows shared across node types', () =>
   function orgRoster(overrides: Record<string, unknown> = {}): Stage {
     return rosterStage({
       id: 'roster-org',
-      subject: { entity: 'node', type: 'organization' },
+      subject: { entity: 'node', types: ['organization'] },
       behaviours: { minNodes: 3, maxNodes: 3 },
       ...overrides,
     });

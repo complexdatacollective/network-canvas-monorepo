@@ -72,7 +72,7 @@ const nameGeneratorWith = (configured: SectionDoc[]) => ({
   type: 'NameGenerator' as const,
   fields: {
     label: en('Name Generator'),
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
     form: {
       title: en('Add a person'),
       content: en(fieldBlockMarkdown(testId('field-1'))),

@@ -1,35 +1,67 @@
 'use client';
 
-import { ChevronRight, KeyRound } from 'lucide-react';
-import { motion } from 'motion/react';
-import { useCallback, useId, useState } from 'react';
+import { KeyRound } from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 
 import { AppMessage } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
-import CloseButton from '@codaco/fresco-ui/CloseButton';
-import { springs } from '@codaco/fresco-ui/motion';
-import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 
 import { runtimeMessages as messages } from '../i18n/runtimeMessages';
 import { usePassphrase } from '../interfaces/Anonymisation/usePassphrase';
+import {
+  dismissPassphrasePrompter,
+  passphrasePrompterDismissed,
+} from '../store/modules/ui';
+import { NoticeIcon } from '../toast/noticeIcons';
+import { useInterviewToast } from '../toast/useInterviewToast';
 import PassphraseOverlay from './PassphraseOverlay';
 
+const PASSPHRASE_TOAST_ID = 'passphrase-prompter';
+
+/** The passphrase toast's icon: a key that turns in its lock and back. */
+export function PassphraseNoticeIcon() {
+  return (
+    <NoticeIcon
+      icon={KeyRound}
+      animate={{ rotate: [0, -50, -50, 0] }}
+      transition={{
+        duration: 1.1,
+        times: [0, 0.35, 0.65, 1],
+        ease: 'easeInOut',
+      }}
+    />
+  );
+}
+
 /**
- * The state of the interview's passphrase prompter: whether the screen needs
- * the passphrase, whether the participant has dismissed the banner that asks
- * for it, how to open the dialog that takes it, and the dialog itself.
+ * The interview's passphrase prompter. While the screen needs the
+ * passphrase, a toast asks for it, and clicking the toast opens the dialog
+ * that takes it. Once the participant closes the toast, the key button beside
+ * Exit does the same. The toast comes back only when the participant tries to
+ * give an answer that needs the passphrase (`requirePassphrase` with
+ * `remind`).
  */
 export function usePassphrasePrompter() {
+  const dispatch = useDispatch();
   const { showPassphrasePrompter, passphraseChosen } = usePassphrase();
+  const dismissed = useSelector(passphrasePrompterDismissed);
+  const { showToast, closeToast } = useInterviewToast();
   // Whether the open dialog chooses the interview's passphrase or asks for
   // it, fixed when it opens so that it does not change while it closes.
   const [overlay, setOverlay] = useState({ show: false, choosing: false });
-  const [bannerDismissed, setBannerDismissed] = useState(false);
   const descriptionId = useId();
 
-  // Dismissing the banner unmounts its focused close button, so focus moves
-  // to the key button that replaces it, once: not when the key button
-  // appears again on a later screen.
+  // Closing the toast takes its focused close button away, so focus moves to
+  // the key button that replaces it, once: not when the key button appears
+  // again on a later screen.
   const [keyButtonTakesFocus, setKeyButtonTakesFocus] = useState(false);
   const keyButtonFocused = useCallback(() => setKeyButtonTakesFocus(false), []);
 
@@ -42,22 +74,51 @@ export function usePassphrasePrompter() {
     [],
   );
 
+  // The toast is added once each time it is shown, so its click reads the
+  // current `open`.
+  const openRef = useRef(open);
+  useLayoutEffect(() => {
+    openRef.current = open;
+  });
+
+  const toastShown = showPassphrasePrompter && !dismissed;
+
+  useEffect(() => {
+    if (!toastShown) return undefined;
+    // The Shell's toast stack starts listening in an effect of its own, which
+    // runs after this one when both mount together, so the toast is added a
+    // moment later.
+    const timeout = setTimeout(() => {
+      showToast({
+        id: PASSPHRASE_TOAST_ID,
+        variant: 'warning',
+        icon: PassphraseNoticeIcon,
+        description: <AppMessage message={messages.protectedAnswersLocked} />,
+        timeout: 0,
+        onClick: () => openRef.current(),
+        onClose: () => {
+          setKeyButtonTakesFocus(true);
+          dispatch(dismissPassphrasePrompter());
+        },
+        testId: 'passphrase-banner',
+      });
+    }, 0);
+    return () => {
+      clearTimeout(timeout);
+      closeToast(PASSPHRASE_TOAST_ID);
+    };
+  }, [toastShown, showToast, closeToast, dispatch]);
+
   return {
     shown: showPassphrasePrompter,
-    bannerShown: showPassphrasePrompter && !bannerDismissed,
-    keyShown: showPassphrasePrompter && bannerDismissed,
-    dismissBanner: () => {
-      setKeyButtonTakesFocus(true);
-      setBannerDismissed(true);
-    },
+    keyShown: showPassphrasePrompter && dismissed,
     keyButtonTakesFocus,
     keyButtonFocused,
     open,
     descriptionId,
     overlay: (
       <>
-        {/* The tooltip opens only on hover or focus, so screen readers get
-            the same explanation as the button's description. */}
+        {/* The key button's description, for screen readers. */}
         <span id={descriptionId} hidden>
           <AppMessage message={messages.protectedAnswersLocked} />
         </span>
@@ -75,44 +136,10 @@ export function usePassphrasePrompter() {
 type Prompter = ReturnType<typeof usePassphrasePrompter>;
 
 /**
- * Floats at the top centre while the screen needs the interview's passphrase,
- * over the prompt heading without moving it. Selecting anywhere on it asks for
- * the passphrase; dismissing it leaves the key button beside Exit.
- */
-export function PassphraseBanner({ prompter }: { prompter: Prompter }) {
-  const reduceMotion = usePrefersReducedMotion() ?? false;
-
-  return (
-    <motion.div
-      layoutId="passphrase-prompter"
-      transition={reduceMotion ? { duration: 0 } : springs.snap}
-      className="control-glass border-warning pointer-events-auto flex max-w-2xl items-center gap-2 rounded-full py-1 ps-1 pe-1"
-    >
-      <button
-        type="button"
-        onClick={prompter.open}
-        className="focusable flex min-w-0 flex-1 items-center gap-4 rounded-full py-1 ps-1 pe-2 text-start text-sm"
-        data-testid="passphrase-banner"
-      >
-        <span className="bg-warning text-warning-contrast grid size-10 shrink-0 place-items-center rounded-full">
-          <KeyRound aria-hidden className="motion-safe:animate-shake size-5" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <AppMessage message={messages.protectedAnswersLocked} />
-        </span>
-        <ChevronRight aria-hidden className="size-5 shrink-0 rtl:rotate-180" />
-      </button>
-      <CloseButton size="sm" onClick={prompter.dismissBanner} />
-    </motion.div>
-  );
-}
-
-/**
- * The session control that asks for the passphrase once its banner has been
- * dismissed. Its dot says the screen still needs it.
+ * The session control that asks for the passphrase once its toast has been
+ * closed. Its dot says the screen still needs it.
  */
 export function PassphraseKeyButton({ prompter }: { prompter: Prompter }) {
-  const reduceMotion = usePrefersReducedMotion() ?? false;
   const { keyButtonTakesFocus, keyButtonFocused } = prompter;
   const focusOnMount = useCallback(
     (element: HTMLButtonElement | null) => {
@@ -124,11 +151,7 @@ export function PassphraseKeyButton({ prompter }: { prompter: Prompter }) {
   );
 
   return (
-    <motion.div
-      layoutId="passphrase-prompter"
-      transition={reduceMotion ? { duration: 0 } : springs.snap}
-      className="relative rounded-full"
-    >
+    <div className="relative rounded-full">
       <IconButton
         variant="glass"
         className="border-current/20"
@@ -144,6 +167,6 @@ export function PassphraseKeyButton({ prompter }: { prompter: Prompter }) {
         aria-hidden
         className="bg-warning ring-background pointer-events-none absolute inset-e-0 top-0 size-3 rounded-full ring-2"
       />
-    </motion.div>
+    </div>
   );
 }

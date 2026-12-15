@@ -594,12 +594,12 @@ describe('the attribute list of a new field', () => {
     await harness.user.click(taken);
     await waitFor(() => expect(taken).toHaveTextContent(reason));
 
-    const layout = await attributeRow('layout');
-    expect(layout).toHaveAttribute('aria-disabled', 'true');
-    await harness.user.click(layout);
+    const locationRow = await attributeRow('location');
+    expect(locationRow).toHaveAttribute('aria-disabled', 'true');
+    await harness.user.click(locationRow);
     await waitFor(() =>
-      expect(layout).toHaveTextContent(
-        'A form cannot collect Layout attributes.',
+      expect(locationRow).toHaveTextContent(
+        'A form cannot collect Location attributes.',
       ),
     );
     const age = await attributeRow('age');
@@ -1074,9 +1074,9 @@ describe('the attribute list of a field whose input control was chosen first', (
     { entity: 'node', typeName: 'person' },
     'name',
   );
-  const LAYOUT = fixtureVariableId(
+  const LOCATION = fixtureVariableId(
     { entity: 'node', typeName: 'person' },
-    'layout',
+    'location',
   );
 
   /** A form with a field that has an input control and no attribute. */
@@ -1149,8 +1149,8 @@ describe('the attribute list of a field whose input control was chosen first', (
     expect(await reasonIn(harness, picker, NAME)).toBe(
       'Number Input collects only Number attributes.',
     );
-    expect(await reasonIn(harness, picker, LAYOUT)).toBe(
-      'A form cannot collect Layout attributes.',
+    expect(await reasonIn(harness, picker, LOCATION)).toBe(
+      'A form cannot collect Location attributes.',
     );
   });
 

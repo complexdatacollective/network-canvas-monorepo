@@ -371,7 +371,7 @@ describe('a problem the draft causes in another stage', () => {
       id: CATEGORICAL_BIN.id,
       type: CATEGORICAL_BIN.type,
       ...CATEGORICAL_BIN.fields,
-      subject: { entity: 'node', type: FAMILY_MEMBER },
+      subject: { entity: 'node', types: [FAMILY_MEMBER] },
       prompts: prompts.map((prompt) => ({
         ...prompt,
         variable: GENDER_IDENTITY,

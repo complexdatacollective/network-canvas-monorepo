@@ -51,6 +51,12 @@ The operators available for an attribute rule depend on the variable's type, jus
 
 For any attribute, a rule can also use **exists** or **does not exist** to check whether the attribute has been answered. A number equal to 0, or a Boolean answer of no, counts as an answer. A text answer that is empty or contains only spaces, and a categorical answer with no options selected, count as not answered. This is the same check that decides whether a required question has been answered.
 
+<AppOnly app="current">
+
+In a schema 9 protocol, an edge rule ignores the direction of a [directed](/en/design-protocols/key-concepts/codebook#directed-edge-types) edge type: it tests whether an edge of the type exists or what its attributes are, but cannot test which node is its source. Changes to this are tracked in [issue #2725](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2725).
+
+</AppOnly>
+
 ## The join operator
 
 Rules are chained together (or 'joined') using either `AND` or `OR` logic, which is set in the skip logic configuration section using the **Rule Matching** options **All rules must match** and **Any rule can match** respectively. The joining operators govern how multiple rules are evaluated together to determine the overall boolean value that the query returns.

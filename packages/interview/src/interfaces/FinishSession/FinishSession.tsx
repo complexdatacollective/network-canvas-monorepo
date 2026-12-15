@@ -30,13 +30,13 @@ import {
 } from '../../contract/context';
 import type { CompletedAction } from '../../contract/types';
 import { DynamicTextParts } from '../../dynamicValues/DynamicText';
+import useUnexpectedErrorDialog from '../../hooks/useUnexpectedErrorDialog';
 import { useLocalizedString } from '../../localization/ProtocolLocalizationProvider';
 import { useStageWording } from '../../localization/useStageWording';
 import { getInterviewId } from '../../selectors/session';
 import { useInteractionSound } from '../../sounds/InteractionSounds';
 import { getStages } from '../../store/modules/protocol';
 import { useSyncFlush } from '../../store/SyncFlushContext';
-import { useInterviewToast } from '../../toast/useInterviewToast';
 import type { StageProps } from '../../types';
 
 type FinishSessionText = Pick<
@@ -111,7 +111,7 @@ type FinishState = 'idle' | 'finishing';
  * interview ends as soon as the stage is shown, with no closing screen,
  * button or question. Either way, once the host has recorded the finish the
  * interview shows its finished screen (`CompletedInterview`, rendered by the
- * Shell). If the finish fails the participant is told so in a toast, and can
+ * Shell). If the finish fails the participant is told so in a dialog, and can
  * try again: from the closing screen in confirmation mode, or with the Finish
  * button that then appears in automatic mode.
  *
@@ -130,7 +130,7 @@ const FinishSession = ({ stage }: StageProps<'FinishSession'>) => {
   const flushSync = useSyncFlush();
   const { complete } = useInterviewCompletion();
   const { confirm } = useDialog();
-  const { showToast } = useInterviewToast();
+  const showError = useUnexpectedErrorDialog();
   const track = useTrack();
   const stageCount = useSelector(getStages).length;
   const [state, setState] = useState<FinishState>('idle');
@@ -188,13 +188,8 @@ const FinishSession = ({ stage }: StageProps<'FinishSession'>) => {
 
   const reportFailure = useCallback(() => {
     setFailed(true);
-    showToast({
-      description: <StageText value={finishFailed} />,
-      variant: 'destructive',
-      anchor: 'forward',
-      timeout: 8000,
-    });
-  }, [showToast, finishFailed]);
+    void showError(<StageText value={finishFailed} />);
+  }, [showError, finishFailed]);
 
   // Finishing without asking: automatic mode, and the retry after it failed.
   const finishNow = useCallback(async () => {
@@ -221,8 +216,8 @@ const FinishSession = ({ stage }: StageProps<'FinishSession'>) => {
       confirmLabel: <StageText value={finishLabel} />,
       onConfirm: async (signal: AbortSignal) => {
         // A failure closes the question and returns to the closing screen,
-        // where the toast says what happened, rather than keeping the
-        // question open over it.
+        // where a dialog of its own says what happened, rather than keeping
+        // the question open with the error in it.
         try {
           if (await finishInterview(signal)) attempt.outcome = 'finished';
         } catch {

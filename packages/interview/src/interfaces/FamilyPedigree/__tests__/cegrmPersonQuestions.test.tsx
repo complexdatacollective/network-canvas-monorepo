@@ -85,7 +85,7 @@ type PedigreeStage = TemplateStage & {
     sexAssignedAtBirthAttribute: string;
     egoAttribute: string;
   };
-  subject: { type: string };
+  subject: { types: [string] };
   edgeConfiguration: {
     type: string;
     kindAttribute: string;
@@ -125,7 +125,7 @@ const person = (
 ): NcNetwork['nodes'][number] =>
   ({
     [entityPrimaryKeyProperty]: id,
-    type: pedigree.subject.type,
+    type: pedigree.subject.types[0],
     stageId: pedigree.id,
     promptIDs: [],
     [entityAttributesProperty]: attributes,

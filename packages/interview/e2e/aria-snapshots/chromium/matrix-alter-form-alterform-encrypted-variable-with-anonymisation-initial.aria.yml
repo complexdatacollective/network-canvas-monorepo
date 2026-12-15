@@ -4,12 +4,14 @@
   - textbox "Secret" [disabled]: protected
   - progressbar "Progress indicator": x
   - button "Display options"
-  - button "Some answers here are protected by your passphrase. Enter your passphrase to see and change them."
-  - button "Close"
   - navigation "Interview navigation":
     - toolbar "Interview controls":
       - group "Move through the interview":
         - button "Previous Step"
         - button "Next Step"
     - status: You can continue to the next step.
-  - region "Interview notifications"
+  - region "Interview notifications":
+    - dialog "Some answers here are protected by your passphrase. Enter your passphrase to see and change them.":
+      - paragraph: Some answers here are protected by your passphrase. Enter your passphrase to see and change them.
+      - button "Some answers here are protected by your passphrase. Enter your passphrase to see and change them."
+      - button "Close"

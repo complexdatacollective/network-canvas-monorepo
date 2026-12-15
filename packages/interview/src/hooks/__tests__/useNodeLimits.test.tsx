@@ -22,10 +22,10 @@ import type { BeforeNextFunction, RegisterBeforeNext } from '../../types';
 import { suppliedStageText } from '../../wording/suppliedWording';
 import useNodeLimits from '../useNodeLimits';
 
-const showToast = vi.fn((_toast: { description: unknown }) => 'toast');
+const showHint = vi.fn((_hint: { description: unknown }) => 'hint');
 
-vi.mock('../../toast/useInterviewToast', () => ({
-  useInterviewToast: () => ({ showToast, closeToast: vi.fn() }),
+vi.mock('../../toast/useNavigationHints', () => ({
+  useNavigationHints: () => ({ showHint, closeHint: vi.fn() }),
 }));
 
 vi.mock('../useReadyForNextStage', () => ({
@@ -122,7 +122,7 @@ const noticeShown = (minNodesNotice: LocalizedString, minNodes: number) => {
     { wrapper },
   );
   expect(registered.handler?.('forwards', 'step')).toBe(false);
-  return showToast.mock.calls.at(-1)?.[0].description;
+  return showHint.mock.calls.at(-1)?.[0].description;
 };
 
 describe('useNodeLimits', () => {

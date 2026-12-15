@@ -8,6 +8,10 @@ import {
 type Variables = NonNullable<
   NonNullable<Codebook['node']>[string]['variables']
 >;
+type Layouts = NonNullable<Codebook['layouts']>;
+
+/** What a layout stores on a node: a position, `{ x, y }`. */
+const LAYOUT_TARGET = { type: 'layout' } as const;
 
 /**
  * Attribute keys here are variable ids taken from a column mapping, so they
@@ -35,7 +39,7 @@ type AttributeValue = NcNode[EntityAttributesProperty][string];
  * categorical or ordinal attribute.
  */
 const storedValue = (
-  variable: NonNullable<ReturnType<typeof getCodebookVariable>>,
+  variable: Parameters<typeof dataFileAnswer>[0],
   value: AttributeValue,
   kind: 'csv' | 'json',
 ): AttributeValue | undefined =>
@@ -50,20 +54,28 @@ const fileExtension = (fileName: string) => fileName.split('.').pop();
  * cannot store is left out, so one bad cell never stops the roster from
  * loading.
  *
- * A value stored under an id that names no attribute of the node type (a
- * mapping that names a deleted attribute) is left out, because a node may
- * carry only attributes that the codebook declares.
+ * A position is stored on a node under the id of a layout in the codebook's
+ * `layouts`, beside its variables, so a value stored under a layout's id is
+ * read as a position. A value stored under an id that names neither an
+ * attribute of the node type nor a layout (a mapping that names a deleted
+ * attribute) is left out, because a node may carry only attributes that the
+ * codebook declares.
  */
 export const withCodebookTypes = (
   sourceFile: string,
   nodes: NcNode[],
   variables: Variables | undefined,
+  layouts?: Layouts,
 ): NcNode[] => {
   const kind = fileExtension(sourceFile) === 'csv' ? 'csv' : 'json';
   return nodes.map((node) => {
     const attributes = Object.fromEntries(
       Object.entries(node[entityAttributesProperty]).flatMap(([key, value]) => {
-        const variable = getCodebookVariable(variables, key);
+        const variable =
+          getCodebookVariable(variables, key) ??
+          (layouts !== undefined && Object.hasOwn(layouts, key)
+            ? LAYOUT_TARGET
+            : undefined);
         if (variable === undefined) return [];
         const typed = storedValue(variable, value, kind);
         return typed === undefined ? [] : [[key, typed]];

@@ -17,5 +17,8 @@ The package also contains the section model (`./sections/*`). A host stores a
 protocol as section documents and the editors write commands against them, so
 both sides need the same apply engine (`./sections/apply`), section IDs
 (`./sections/taxonomy`), shape validation (`./sections/validation`), reference
-checks (`./sections/references`) and protocol assembly
-(`./sections/protocol-document`).
+checks (`./sections/references`), protocol assembly
+(`./sections/protocol-document`) and the plan for changing the direction of an
+edge type (`./sections/edge-type-direction`). That plan contains the edits that the
+change makes to the stages that use the edge type, or the reason why the change
+is refused.

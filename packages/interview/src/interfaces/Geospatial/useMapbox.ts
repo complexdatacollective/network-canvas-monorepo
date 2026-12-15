@@ -175,6 +175,8 @@ type UseMapboxProps = {
   dataSourceAssetId: string | null | undefined;
   dataSourceUrl: string | null;
   initialSelectionValue?: string;
+  /** While true, choosing on the map does nothing; it can still be moved. */
+  selectionDisabled?: boolean;
   onSelectionChange: (value: string) => void;
 };
 
@@ -185,6 +187,7 @@ export const useMapbox = ({
   dataSourceAssetId,
   dataSourceUrl,
   initialSelectionValue,
+  selectionDisabled = false,
   onSelectionChange,
 }: UseMapboxProps) => {
   // Map labels follow the protocol language the participant is reading, else
@@ -623,7 +626,7 @@ export const useMapbox = ({
 
   // handle selections
   useEffect(() => {
-    if (!isMapLoaded) return undefined;
+    if (!isMapLoaded || selectionDisabled) return undefined;
 
     const mapInstance = mapRef.current;
     if (!mapInstance) return undefined;
@@ -696,7 +699,13 @@ export const useMapbox = ({
       mapInstance.off('mousemove', 'layerToSelect', handleMouseMove);
       mapInstance.off('mouseleave', 'layerToSelect', handleMouseLeave);
     };
-  }, [isMapLoaded, mapRef, onSelectionChange, targetFeatureProperty]);
+  }, [
+    isMapLoaded,
+    selectionDisabled,
+    mapRef,
+    onSelectionChange,
+    targetFeatureProperty,
+  ]);
 
   return {
     mapContainerRef,

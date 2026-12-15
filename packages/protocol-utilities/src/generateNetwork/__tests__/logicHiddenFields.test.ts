@@ -135,7 +135,6 @@ const codebook = (
               }
             : {}),
           [NEVER_ASKED]: { name: 'never_asked', type: 'boolean' },
-          [LAYOUT]: { name: 'layout', type: 'layout' },
         },
       },
     },
@@ -160,6 +159,7 @@ const codebook = (
         },
       },
     },
+    layouts: { [LAYOUT]: { name: 'layout' } },
   }) as unknown as Codebook;
 
 const nameGenerator = (
@@ -173,7 +173,7 @@ const nameGenerator = (
     id: testId(id),
     label: en('Name generator'),
     type: 'NameGenerator',
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
     form: { title: en('Add a person'), ...form(content, variables) },
     prompts: [
       {
@@ -190,7 +190,7 @@ const alterForm = (content: ContentNodes, variables: string[]): Stage =>
     id: testId('alter-form'),
     label: en('About each person'),
     type: 'AlterForm',
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
     form: form(content, variables),
   }) as unknown as Stage;
 
@@ -206,12 +206,12 @@ const dyadCensus = {
   id: testId('dyad-census'),
   label: en('Who knows whom'),
   type: 'DyadCensus',
-  subject: { entity: 'node', type: PERSON },
   prompts: [
     {
       id: testId('dyad-census-prompt'),
       text: en('Do they know each other?'),
       createEdge: KNOWS,
+      nodeTypes: [PERSON],
     },
   ],
 } as unknown as Stage;
@@ -239,9 +239,15 @@ const networkComposer = (variables: string[]): Stage =>
     id: testId('network-composer'),
     label: en('Your network'),
     type: 'NetworkComposer',
-    subject: { entity: 'node', type: PERSON },
-    quickAdd: NAME,
-    layoutVariable: LAYOUT,
+    nodes: [
+      {
+        id: testId('network-composer-person'),
+        subject: { entity: 'node', type: PERSON },
+        label: en('Person'),
+        quickAdd: NAME,
+      },
+    ],
+    layout: LAYOUT,
     background: { circles: true },
     edges: [
       {
@@ -619,12 +625,12 @@ describe('an edge variable that a form asks inside a logic block, and another st
       id: testId('tie-strength-census'),
       label: en('How close are they?'),
       type: 'TieStrengthCensus',
-      subject: { entity: 'node', type: PERSON },
       prompts: [
         {
           id: testId('tie-strength-census-prompt'),
           text: en('How close are they?'),
           createEdge: KNOWS,
+          nodeTypes: [PERSON],
           edgeVariable: EDGE_NUMBER,
         },
       ],
@@ -723,7 +729,7 @@ describe('an answer that a binning stage wrote, which a form hides', () => {
     id: testId('bin'),
     label: en('Sort into bands'),
     type: 'OrdinalBin',
-    subject: { entity: 'node', type: PERSON },
+    subject: { entity: 'node', types: [PERSON] },
     prompts: [{ id: testId('bin-prompt'), text: en('Sort'), variable: BAND }],
   } as unknown as Stage;
 

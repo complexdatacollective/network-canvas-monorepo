@@ -22,7 +22,7 @@ const nameGenerator = {
     en: 'You have completed this task. Click the next arrow to continue.',
   },
   label: 'People',
-  subject: { entity: 'node', type: 'person' },
+  subject: { entity: 'node', types: ['person'] },
   prompts: [{ id: 'p1', text: 'Name people' }],
   form: {
     title: 'About this person',
@@ -35,7 +35,7 @@ const ordinalBin = {
   id: 'stage-bin',
   type: 'OrdinalBin',
   label: 'Sort people',
-  subject: { entity: 'node', type: 'person' },
+  subject: { entity: 'node', types: ['person'] },
   prompts: [{ id: 'p2', text: 'Sort', variable: 'rank' }],
 } as unknown as Stage;
 
@@ -74,13 +74,13 @@ const narrativeDisplayingRank = {
   id: 'stage-narrative',
   type: 'Narrative',
   label: 'Review people',
-  subject: { entity: 'node', type: 'person' },
+  subject: { entity: 'node', types: ['person'] },
   presets: [
     {
       id: 'preset-1',
       label: 'Review',
-      layoutVariable: 'layout',
-      highlight: [{ variable: 'rank', label: { en: 'Rank' } }],
+      layout: 'layout',
+      groupVariable: 'rank',
     },
   ],
 } as unknown as Stage;
@@ -140,7 +140,7 @@ describe('a unique variable used only by a binning stage', () => {
       id: 'stage-form',
       type: 'AlterForm',
       label: 'About each person',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       form: {
         fields: [{ id: 'field-1', variable: 'rank', prompt: 'Rank' }],
       },
@@ -183,7 +183,6 @@ describe('variablesNoFormAsks', () => {
     otherContext: { name: 'Other context', type: 'text' },
     given: { name: 'Given', type: 'boolean' },
     trusted: { name: 'Trusted', type: 'boolean' },
-    layout: { name: 'Layout', type: 'layout' },
   };
   const edgeVariables = {
     strength: { name: 'Strength', type: 'ordinal' },
@@ -202,13 +201,13 @@ describe('variablesNoFormAsks', () => {
       id: 'stage-sociogram',
       type: 'Sociogram',
       label: 'Sociogram',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
+      layout: 'layout-1',
       prompts: [
         {
           id: 'p4',
           text: 'Tap',
-          layout: { layoutVariable: 'layout' },
-          highlight: { allowHighlighting: true, variable: 'trusted' },
+          highlight: [{ id: 'entry', type: 'person', variable: 'trusted' }],
         },
       ],
     } as unknown as Stage;
@@ -224,14 +223,7 @@ describe('variablesNoFormAsks', () => {
     } as unknown as Stage;
 
     expect(nodesOf([giving, ordinalBin, sociogram])).toEqual(
-      new Set([
-        'rank',
-        'contexts',
-        'otherContext',
-        'given',
-        'trusted',
-        'layout',
-      ]),
+      new Set(['rank', 'contexts', 'otherContext', 'given', 'trusted']),
     );
   });
 
@@ -247,6 +239,18 @@ describe('variablesNoFormAsks', () => {
     );
   });
 
+  it('names a variable that two binning stages give', () => {
+    const categoricalBin = {
+      id: 'stage-categorical-bin',
+      type: 'CategoricalBin',
+      label: 'Sort people again',
+      subject: { entity: 'node', types: ['person'] },
+      prompts: [{ id: 'p3', text: 'Sort', variable: 'rank' }],
+    } as unknown as Stage;
+
+    expect(nodesOf([people, ordinalBin, categoricalBin])).toContain('rank');
+  });
+
   // CategoricalBin's `otherVariable` is the one value a binning stage does
   // collect in a `Field`, so its rules are checked like any other field's.
   it("leaves out a categorical bin prompt's other variable", () => {
@@ -254,7 +258,7 @@ describe('variablesNoFormAsks', () => {
       id: 'stage-categorical-bin',
       type: 'CategoricalBin',
       label: 'Sort people',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p3',
@@ -276,11 +280,11 @@ describe('variablesNoFormAsks', () => {
       id: 'stage-tie-strength',
       type: 'TieStrengthCensus',
       label: 'How close',
-      subject: { entity: 'node', type: 'person' },
       prompts: [
         {
           id: 'p5',
           text: 'How close?',
+          nodeTypes: ['person'],
           createEdge: 'knows',
           edgeVariable: 'strength',
         },
@@ -306,7 +310,7 @@ describe('variablesNoFormAsks', () => {
       id: 'stage-pedigree',
       type: 'FamilyPedigree',
       label: 'Family',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
     } as unknown as Stage;
 
     expect(nodesOf([people, ordinalBin, pedigree])).toBeUndefined();

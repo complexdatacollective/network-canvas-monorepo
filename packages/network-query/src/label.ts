@@ -1,15 +1,17 @@
+import type {
+  Codebook,
+  Conditions,
+  Functions,
+  Label,
+  LocaleTag,
+  TextRead,
+  Variable,
+} from '@codaco/protocol-validation';
 import {
-  type Codebook,
-  type Conditions,
   dynamicValueNameFor,
   findAttributeCandidates,
-  type Functions,
-  type Label,
-  type LocaleTag,
-  type TextRead,
   textReads,
-  type Variable,
-} from '@codaco/protocol-validation';
+} from '@codaco/protocol-validation/label-reading';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,

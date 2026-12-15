@@ -25,13 +25,13 @@ describe('Cross-reference conformance', () => {
             id: 'narrative1',
             type: 'Narrative',
             label: localized('Narrative'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             background: { image },
             presets: [
               {
                 id: 'preset1',
                 label: localized('Overview'),
-                layoutVariable: 'layoutPosition',
+                layout: 'layoutPosition',
               },
             ],
           },
@@ -122,7 +122,7 @@ describe('Cross-reference conformance', () => {
               'There is nothing left to add from this list.',
             ),
             label: localized('Roster'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             dataSource,
             columnMapping: [{ column: 'name', variable: 'name' }],
             panelTitle: localized('Available to add'),
@@ -227,7 +227,7 @@ describe('Cross-reference conformance', () => {
             type: 'Geospatial',
             outsideAreasLabel: localized('Outside Selectable Areas'),
             label: localized('Map'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             mapOptions: {
               tokenAssetId: overrides.tokenAssetId ?? 'tokenAsset',
               style: 'mapbox://styles/mapbox/standard',
@@ -335,7 +335,7 @@ describe('Cross-reference conformance', () => {
             id: 'ob1',
             type: 'OrdinalBin',
             label: localized('Ordinal'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             prompts: [
               {
                 id: 'p1',
@@ -360,7 +360,7 @@ describe('Cross-reference conformance', () => {
             id: 'ob1',
             type: 'OrdinalBin',
             label: localized('Ordinal'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             prompts: [
               {
                 id: 'p1',
@@ -390,7 +390,7 @@ describe('Cross-reference conformance', () => {
             id: 'cb1',
             type: 'CategoricalBin',
             label: localized('Categorical'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             prompts: [
               { id: 'p1', text: localized('group'), variable: 'category' },
             ],
@@ -410,7 +410,7 @@ describe('Cross-reference conformance', () => {
             id: 'cb1',
             type: 'CategoricalBin',
             label: localized('Categorical'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             prompts: [
               { id: 'p1', text: localized('group'), variable: 'strength' },
             ],
@@ -467,7 +467,7 @@ describe('Cross-reference conformance', () => {
             id: 'panelStage',
             type: 'NameGenerator',
             label: localized('Panels'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             form: {
               title: localized('Add person'),
               fields: [
@@ -531,7 +531,8 @@ describe('Cross-reference conformance', () => {
             id: 'sociogram1',
             type: 'Sociogram',
             label: localized('Sociogram'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
+            layout: 'layoutPosition',
             background: { concentricCircles: 4 },
             filter: {
               join: 'OR' as const,
@@ -551,7 +552,6 @@ describe('Cross-reference conformance', () => {
               {
                 id: 'socPrompt1',
                 text: localized('Position nodes'),
-                layout: { layoutVariable: 'layoutPosition' },
               },
             ],
           },

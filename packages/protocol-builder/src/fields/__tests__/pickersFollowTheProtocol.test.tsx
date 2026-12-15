@@ -158,10 +158,27 @@ describe('the entity type picker', () => {
   });
 
   it('saves the type the researcher picked, as the subject the schema stores', async () => {
-    // A census names no attribute of the people it asks about, so it is still
-    // a stage the protocol accepts when they are family members instead.
+    // A Name Generator whose form asks only a family member's attribute, so
+    // the stage is one the protocol accepts once its nodes are family members.
+    const { id, type, fields } = loadFixtureStage('name-generator-1');
+    const form = fields.form as Readonly<{
+      fields: readonly Readonly<Record<string, unknown>>[];
+    }>;
     const harness = renderStageEditor({
-      stageId: fixtureStageId('dyad-census-1'),
+      stage: {
+        id,
+        type,
+        fields: {
+          ...fields,
+          form: {
+            ...form,
+            fields: form.fields.map((field) => ({
+              ...field,
+              variable: FM_NAME,
+            })),
+          },
+        },
+      },
       sections: subjectPicker,
     });
 
@@ -172,7 +189,7 @@ describe('the entity type picker', () => {
 
     expect(saved?.stageDocument.subject).toEqual({
       entity: 'node',
-      type: FAMILY_MEMBER,
+      types: [FAMILY_MEMBER],
     });
   });
 

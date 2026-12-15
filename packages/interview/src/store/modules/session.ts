@@ -1,9 +1,9 @@
 import { createAction, createReducer, createSelector } from '@reduxjs/toolkit';
 import { invariant } from 'es-toolkit';
-import { find, get } from 'es-toolkit/compat';
+import { find } from 'es-toolkit/compat';
 import { v4 as uuid } from 'uuid';
 
-import type { Codebook } from '@codaco/protocol-validation';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   type EntityPrimaryKey,
   entityAttributesProperty,
@@ -16,6 +16,7 @@ import {
   type StageMetadata,
   type VariableValue,
 } from '@codaco/shared-consts';
+import { toggleEdge as planEdgeToggle } from '@codaco/shared-consts/edge-identity';
 
 import {
   type DecryptionScope,
@@ -29,6 +30,7 @@ import {
 import {
   makeGetCodebookVariablesForEdgeType,
   makeGetCodebookVariablesForNodeType,
+  makeGetWritableAttributeKeysForNodeType,
 } from '../../selectors/protocol';
 import {
   getCurrentStageId,
@@ -43,45 +45,14 @@ import {
   validateAttributePatch,
 } from '../entityAttributePatch';
 import type { RootState } from '../store';
+import { getCodebook } from './protocol';
 
 // reducer helpers:
-function flipEdge(edge: Partial<NcEdge>) {
-  return { from: edge.to, to: edge.from, type: edge.type };
-}
-
 function withLastUpdated<T>(state: T) {
   return {
     ...state,
     lastUpdated: new Date().toISOString(),
   };
-}
-
-/**
- * Check if an edge exists in the network
- * @param {Array} edges - Array of edges
- * @param {string} from - UID of the source node
- * @param {string} to - UID of the target node
- * @param {string} type - Type of edge
- * @returns {string|boolean} - Returns the UID of the edge if it exists, otherwise false
- * @example
- * const edgeExists = edgeExists(edges, 'a', 'b', 'friend');
- *
- */
-export function edgeExists(
-  edges: NcEdge[],
-  from: NcEdge['from'],
-  to: NcEdge['to'],
-  type: NcEdge['type'],
-): NcEdge[EntityPrimaryKey] | false {
-  const forwardsEdge = find(edges, { from, to, type });
-  const reverseEdge = find(edges, flipEdge({ from, to, type }));
-
-  if (forwardsEdge ?? reverseEdge) {
-    const foundEdge = (forwardsEdge ?? reverseEdge)!;
-    return get(foundEdge, entityPrimaryKeyProperty) ?? false;
-  }
-
-  return false;
 }
 
 type StageMetadataEntry = StageMetadata[string];
@@ -197,10 +168,11 @@ async function prepareNode(args: AddNodeArgs, getState: () => RootState) {
 
   // Every attribute of a new node is one that the codebook declares, nodes
   // made from a data file included: a column mapping stores only the
-  // columns it names, each under an attribute of the node type.
+  // columns it names, each under an attribute of the node type, and the
+  // columns that give positions store them under the ids of layouts.
   const validation = validateAttributePatch(
     { set: initialAttributes, unset: [] },
-    new Set(Object.keys(variablesForType)),
+    makeGetWritableAttributeKeysForNodeType(state)(type),
   );
 
   invariant(
@@ -267,6 +239,7 @@ type AddEdgeArgs = {
  */
 function prepareEdge(props: AddEdgeArgs, state: RootState) {
   const { from, to, type, attributeData, currentStep } = props;
+  invariant(from !== to, 'An edge cannot connect a node to itself');
   const sessionMeta = getSessionMeta(state, currentStep);
 
   const getCodebookVariablesForEdgeType =
@@ -361,7 +334,7 @@ export const updateNode = createAppAsyncThunk(
 
     const validation = validateAttributePatch(
       attributePatch,
-      new Set(Object.keys(variablesForType)),
+      makeGetWritableAttributeKeysForNodeType(state)(node.type),
     );
 
     invariant(
@@ -477,7 +450,7 @@ export const updateEgo = createAppAsyncThunk(
   actionTypes.updateEgo,
   (attributePatch: AttributePatch, { getState }) => {
     const state = getState();
-    const codebook = state.protocol.codebook as Codebook; // Needed because schema 7 doesn't have strongly typed codebook
+    const codebook = getCodebook(state);
     const egoVariables = codebook.ego?.variables;
 
     invariant(egoVariables, 'Ego variables not defined in protocol codebook');
@@ -513,15 +486,19 @@ export const toggleEdge = createAppAsyncThunk(
     const { from, to, type, attributeData, currentStep } = props;
     const state = getState();
 
-    const existingEdge = edgeExists(
+    const plan = planEdgeToggle(
       state.session.network.edges,
-      from,
-      to,
-      type,
+      { from, to, type },
+      isDirectedEdgeType(getCodebook(state), type),
     );
 
-    if (existingEdge) {
-      return dispatch(deleteEdge(existingEdge));
+    invariant(
+      plan.action !== 'refuse',
+      'An edge cannot connect a node to itself',
+    );
+
+    if (plan.action === 'remove') {
+      return dispatch(deleteEdge(plan.edge[entityPrimaryKeyProperty]));
     }
 
     return dispatch(addEdge({ from, to, type, attributeData, currentStep }));
@@ -573,12 +550,9 @@ export const toggleNodeAttributes = createAppAsyncThunk(
 
     invariant(node, 'Node not found');
 
-    const variablesForType = makeGetCodebookVariablesForNodeType(state)(
-      node.type,
-    );
     const validation = validateAttributePatch(
       attributePatch,
-      new Set(Object.keys(variablesForType)),
+      makeGetWritableAttributeKeysForNodeType(state)(node.type),
     );
 
     invariant(

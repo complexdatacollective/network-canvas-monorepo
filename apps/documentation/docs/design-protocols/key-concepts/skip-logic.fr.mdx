@@ -53,6 +53,12 @@ Les opérateurs disponibles pour une règle d’attribut dépendent du type de l
 
 Pour tout attribut, une règle peut aussi utiliser **existe** ou **n’existe pas** pour vérifier si l’attribut a reçu une réponse. Un nombre égal à 0, ou une réponse booléenne « non », compte comme une réponse. Une réponse textuelle vide ou qui ne contient que des espaces compte comme une absence de réponse, de même qu’une réponse catégorielle sans aucune option sélectionnée. C’est la même vérification que celle qui détermine si une question obligatoire a reçu une réponse.
 
+<AppOnly app="current">
+
+Dans un protocole de schéma 9, une règle sur les liens ne tient pas compte de l’orientation d’un type de lien [orienté](/fr/design-protocols/key-concepts/codebook#directed-edge-types) : elle vérifie si un lien de ce type existe ou quels sont ses attributs, mais ne peut pas vérifier quel nœud est sa source. Les évolutions prévues sur ce point sont suivies dans le [ticket n° 2725](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2725).
+
+</AppOnly>
+
 ## L’opérateur de jonction {#the-join-operator}
 
 Les règles sont enchaînées (ou « jointes ») à l’aide d’une logique `AND` ou `OR`, que vous choisissez dans la section de configuration de la logique de saut, sous **Correspondance des règles** : **Toutes les règles doivent être satisfaites** pour `AND`, **Au moins une règle doit être satisfaite** pour `OR`. Les opérateurs de jonction déterminent comment plusieurs règles sont évaluées ensemble pour obtenir la valeur booléenne globale que renvoie la requête.

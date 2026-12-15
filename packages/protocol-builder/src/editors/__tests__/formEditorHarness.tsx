@@ -165,6 +165,7 @@ const variablesOf = (codebook: Codebook, subject: SectionRef) => {
     case 'codebookEdge':
       return asRecord(codebook.edge?.[subject.typeId]?.variables);
     case 'assets':
+    case 'codebookLayout':
     case 'settings':
     case 'stage':
     case 'stageOrder':
@@ -240,6 +241,7 @@ const patchReplacing = (
     case 'codebookEdge':
       return { edge: { [subject.typeId]: definition } };
     case 'assets':
+    case 'codebookLayout':
     case 'settings':
     case 'stage':
     case 'stageOrder':

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { cva, cx } from '@codaco/fresco-ui/utils/cva';
 import type { VariableType } from '@codaco/protocol-validation';
 
-import { isVariableType } from '../rules/operators.ts';
+import { isVariableType, type RuleAttributeType } from '../rules/operators.ts';
 
 /**
  * One attribute, drawn as its name beside the colour and mark of the kind of
@@ -26,8 +26,12 @@ import { isVariableType } from '../rules/operators.ts';
  * row's accessible name has to be the attribute's own name, so the kind is
  * said in words by whoever renders the pill (the picker describes each row
  * with it), or, where nothing else says it, by `describeKind`.
+ *
+ * A layout of the codebook is not an attribute, but the layout picker and a
+ * rule about a node's position name one with the same pill, in a mark of its
+ * own (`'layout'`).
  */
-export type VariablePillKind = VariableType | 'dynamic' | 'function';
+export type VariablePillKind = RuleAttributeType | 'dynamic' | 'function';
 
 /**
  * `inline` sits in a line of text and keeps its baseline; `sm` is for a field
@@ -192,6 +196,7 @@ const variablePillKindDescription = ({
   }
   if (missing) return '(attribute is no longer in the codebook)';
   if (kind === undefined) return undefined;
+  if (kind === 'layout') return '(layout)';
   if (kind === 'dynamic') return '(dynamic attribute)';
   if (kind === 'function') return '(function)';
   return `(attribute type: ${ENGLISH_KIND_NAMES[kind]})`;

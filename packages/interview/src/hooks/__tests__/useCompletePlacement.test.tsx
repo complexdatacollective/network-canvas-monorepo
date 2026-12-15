@@ -6,12 +6,12 @@ import { StageMetadataContext } from '../../contexts/StageMetadataContext';
 import type { BeforeNextFunction, RegisterBeforeNext } from '../../types';
 import useCompletePlacement from '../useCompletePlacement';
 
-const showToast = vi.fn(() => 'toast');
+const showHint = vi.fn(() => 'hint');
 const updateReady = vi.fn();
 const track = vi.fn();
 
-vi.mock('../../toast/useInterviewToast', () => ({
-  useInterviewToast: () => ({ showToast, closeToast: vi.fn() }),
+vi.mock('../../toast/useNavigationHints', () => ({
+  useNavigationHints: () => ({ showHint, closeHint: vi.fn() }),
 }));
 
 vi.mock('../useReadyForNextStage', () => ({
@@ -64,11 +64,11 @@ describe('useCompletePlacement', () => {
     const next = renderGate({ unplacedCount: 2, required: true });
 
     expect(next('forwards')).toBe(false);
-    expect(showToast).toHaveBeenCalledWith(
+    expect(showHint).toHaveBeenCalledWith(
       expect.objectContaining({
         description: 'Place everyone first.',
         variant: 'destructive',
-        anchor: 'forward',
+        target: 'forward',
       }),
     );
     expect(track).toHaveBeenCalledWith('stage_validation_failed', {
@@ -81,7 +81,7 @@ describe('useCompletePlacement', () => {
     const next = renderGate({ unplacedCount: 2, required: true });
 
     expect(next('backwards')).toBe(true);
-    expect(showToast).not.toHaveBeenCalled();
+    expect(showHint).not.toHaveBeenCalled();
   });
 
   it('lets the participant continue once every node is placed', () => {

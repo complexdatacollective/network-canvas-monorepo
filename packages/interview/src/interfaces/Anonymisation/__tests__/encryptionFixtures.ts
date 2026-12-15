@@ -118,7 +118,7 @@ const nameGeneratorStages: Stages = [
     id: testId('stage-1'),
     type: 'NameGenerator',
     label: { en: 'Name generator' },
-    subject: { entity: 'node', type: NODE_TYPE },
+    subject: { entity: 'node', types: [NODE_TYPE] },
     form: {
       title: { en: 'Add a person' },
       ...formOf([
@@ -168,7 +168,7 @@ export const encryptedOnlyInSpanishNameGeneratorStages: Stages = [
     id: testId('stage-1'),
     type: 'NameGenerator',
     label: { en: 'Name generator' },
-    subject: { entity: 'node', type: NODE_TYPE },
+    subject: { entity: 'node', types: [NODE_TYPE] },
     form: { title: { en: 'Add a person' }, ...encryptedOnlyInSpanishForm },
     prompts: [{ id: testId('prompt-1'), text: { en: 'Name people' } }],
   },
@@ -180,7 +180,7 @@ export const encryptedOnlyInSpanishAlterFormStages: Stages = [
     id: testId('alter-form'),
     type: 'AlterForm',
     label: { en: 'Alter form' },
-    subject: { entity: 'node', type: NODE_TYPE },
+    subject: { entity: 'node', types: [NODE_TYPE] },
     form: encryptedOnlyInSpanishForm,
   },
   {
@@ -197,7 +197,7 @@ export const alterFormStages: Stages = [
     id: testId('alter-form'),
     type: 'AlterForm',
     label: { en: 'Alter form' },
-    subject: { entity: 'node', type: NODE_TYPE },
+    subject: { entity: 'node', types: [NODE_TYPE] },
     form: formOf([
       {
         id: testId('field-1'),
@@ -273,6 +273,14 @@ export function createEncryptionStore(
           [NODE_TYPE]: { ...personDefinition, variables, ...personType },
         },
         ...(edgeTypes ? { edge: edgeTypes } : {}),
+        // Each layout a stage places nodes in.
+        layouts: Object.fromEntries(
+          stages.flatMap((stage) =>
+            stage.type === 'Sociogram' || stage.type === 'NetworkComposer'
+              ? [[stage.layout, { name: `layout_${stage.id}` }]]
+              : [],
+          ),
+        ),
       },
       stages,
     },

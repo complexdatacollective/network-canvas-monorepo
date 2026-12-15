@@ -198,6 +198,7 @@ describe.each([
       hash: 'protocol-1',
       name: 'Secure protocol',
       codebook,
+      layoutNodeTypes: {},
       ...currentProtocolWording,
     });
     files = run.files;
@@ -415,6 +416,7 @@ describe('an export of values whose storage, not the codebook, says they are enc
       hash: 'protocol-1',
       name: 'Secure protocol',
       codebook: recordedCodebook,
+      layoutNodeTypes: {},
       ...currentProtocolWording,
     });
     files = run.files;

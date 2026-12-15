@@ -15,6 +15,7 @@ import { useResolveLocalizedString } from '../../localization/ProtocolLocalizati
 import { getStageCardOptions } from '../../selectors/name-generator';
 import { getNetworkNodes } from '../../selectors/session';
 import { getEntityAttributes } from '../../utils/networkEntities';
+import { requireSingleStageNodeType } from '../../utils/stageNodeType';
 import type { OutcomeOf } from '../Anonymisation/decryptionScope';
 import { useNodeLabeller } from '../Anonymisation/useNodeLabel';
 import type { DataCardDetail } from './DataCard';
@@ -59,9 +60,14 @@ const NO_OUTCOMES: OutcomeOf = () => undefined;
 // Returns all nodes associated with external data
 const useItems = (props: NameGeneratorRosterProps) => {
   const resolve = useResolveLocalizedString();
+  const nodeType = requireSingleStageNodeType(props.stage);
+  const stageSubject = useMemo(
+    () => ({ entity: 'node' as const, type: nodeType }),
+    [nodeType],
+  );
   const { externalData, status } = useExternalData(
     props.stage.dataSource,
-    props.stage.subject,
+    stageSubject,
     props.stage.columnMapping,
   );
   const networkNodes = useStageSelector(getNetworkNodes);

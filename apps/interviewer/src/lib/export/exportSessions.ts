@@ -5,16 +5,18 @@ import type {
   ProtocolExportInput,
 } from '@codaco/network-exporters/input';
 import type { ExportOptions } from '@codaco/network-exporters/options';
+import { getLayoutUsage } from '@codaco/protocol-validation';
 
 import { APP_VERSION } from '../appVersion';
 import { getProtocolsByHashes, getSessionsForExport } from '../db/api';
-import { isSchema8Protocol, type StoredProtocol } from '../db/types';
+import type { StoredProtocol } from '../db/types';
 import {
   type ExportPipelineData,
   type ExportRun,
   runPipelineWithData,
 } from './exportPipelineRunner';
 import type { ExportWorkerMessage, ExportWorkerStart } from './exportWorker';
+import { schema8ExportInput } from './schema8ExportInput';
 
 export type ExportInvocation = {
   options: ExportOptions;
@@ -59,46 +61,32 @@ async function fetchExportInputs(
 }
 
 /**
- * The protocol the exporter reads. GraphML labels each node of a schema 9
- * protocol with its type's Label, in the protocol's default language, as the
- * protocol words it, so a schema 9 protocol hands over its languages, its own
- * wording of Network Canvas's text and Network Canvas's wording, which words
- * the default Label; the wording as catalogues rather than a function, because
- * the input is posted to the export worker. A schema 8 protocol has no Labels:
- * the exporter labels its nodes as they were labelled before schema 9, from
- * the codebook alone.
+ * The protocol the exporter reads. A schema 8 protocol is exported as it was
+ * collected (`schema8ExportInput`): it has no Labels, so the exporter labels
+ * its nodes as they were labelled before schema 9, from the codebook alone.
+ * GraphML labels each node of a current protocol with its type's Label, in
+ * the protocol's default language, as the protocol words it, so a current
+ * protocol hands over its languages, its own wording of Network Canvas's text
+ * and Network Canvas's wording, which words the default Label; the wording as
+ * catalogues rather than a function, because the input is posted to the
+ * export worker. Its stages say which node types have each layout.
  */
 function exportedProtocol(protocol: StoredProtocol): ProtocolExportInput {
-  const identity = {
+  if (protocol.schemaVersion === 8) return schema8ExportInput(protocol);
+  const { localization, interfaceText, stages } = protocol.protocol;
+  return {
     hash: protocol.hash,
     name: protocol.name,
-    codebook: exportedCodebook(protocol),
-  };
-  if (isSchema8Protocol(protocol)) return { ...identity, schemaVersion: 8 };
-  const { localization, interfaceText } = protocol.protocol;
-  return {
-    ...identity,
+    codebook: protocol.codebook,
+    layoutNodeTypes: Object.fromEntries(
+      Object.entries(
+        getLayoutUsage({ codebook: protocol.codebook, stages }),
+      ).map(([layoutId, usage]) => [layoutId, usage.nodeTypes]),
+    ),
     localization,
     ...(interfaceText !== undefined && { interfaceText }),
     suppliedWording: SUPPLIED_WORDING,
   };
-}
-
-/**
- * The codebook the exporter reads. A schema 8 protocol is exported as it was
- * collected, never converted to schema 9: its codebook is handed over as it
- * is, typed as the exporter's input. The exporter reads only what the two
- * schemas share (entity types, variable names, types and options), and its
- * own handling of each variable type covers schema 8's.
- */
-function exportedCodebook(
-  protocol: StoredProtocol,
-): ProtocolExportInput['codebook'] {
-  if (!isSchema8Protocol(protocol)) return protocol.codebook;
-  // The two codebook types differ only in fields the exporter never reads.
-  const codebook: unknown = protocol.codebook;
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the schema 8 and current codebook types differ only in fields the exporter never reads
-  return codebook as ProtocolExportInput['codebook'];
 }
 
 function runOnWorker({

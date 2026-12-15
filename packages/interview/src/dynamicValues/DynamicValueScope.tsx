@@ -12,15 +12,19 @@ import { useSelector, useStore } from 'react-redux';
 import { useFieldValueFormat } from '@codaco/fresco-ui/form/ContentLocale';
 import {
   type AttributeReading,
+  type CensusPrompt,
+  censusShownNodeTypes,
   EMPTY_CONNECTIVITY,
   stageLogicSources,
   stageNetworkReads,
   withLogicEntities,
 } from '@codaco/network-query';
-import type {
-  DynamicValueRole,
-  IntrinsicDynamicValue,
-  Stage,
+import {
+  type DynamicValueRole,
+  dynamicValueLabelOnlyRolesAt,
+  type IntrinsicDynamicValue,
+  type Stage,
+  type Variable,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -380,6 +384,11 @@ export function RestoreDynamicValueScope({
 
 type RoleValues<T> = Readonly<Partial<Record<DynamicValueRole, T | undefined>>>;
 
+type CensusStage = Extract<
+  Stage,
+  { type: 'DyadCensus' | 'TieStrengthCensus' | 'OneToManyDyadCensus' }
+>;
+
 /**
  * The entities on screen for text, as `DynamicValueEntity` puts them there:
  * each role's attributes, entity type and id, and each node role's label.
@@ -416,6 +425,20 @@ export type DynamicValueEntities = Readonly<{
    * text and logic read it; codebook text never does.
    */
   participants?: RoleValues<boolean>;
+  /**
+   * The type of the nodes on screen and their codebook variables, where they
+   * are not of the stage's subject (a Network Composer node entry's, or the
+   * one node type of a census prompt).
+   */
+  node?: Readonly<{
+    type: string;
+    variables: Readonly<Record<string, Variable>>;
+  }>;
+  /**
+   * The roles whose node text shows only by its label, where they differ
+   * from the stage's (a census prompt's own, see `useCensusPromptValues`).
+   */
+  labelOnlyRoles?: ReadonlySet<DynamicValueRole>;
 }>;
 
 /**
@@ -445,6 +468,8 @@ export function DynamicValueEntity({
   types,
   nodeNumbers,
   participants,
+  node,
+  labelOnlyRoles,
   children,
 }: DynamicValueEntities & { children: ReactNode }) {
   const parent = useContext(DynamicValueScopeContext);
@@ -459,8 +484,20 @@ export function DynamicValueEntity({
             types,
             nodeNumbers,
             participants,
+            node,
+            labelOnlyRoles,
           }),
-    [parent, attributes, labels, ids, types, nodeNumbers, participants],
+    [
+      parent,
+      attributes,
+      labels,
+      ids,
+      types,
+      nodeNumbers,
+      participants,
+      node,
+      labelOnlyRoles,
+    ],
   );
 
   return (
@@ -468,4 +505,36 @@ export function DynamicValueEntity({
       {children}
     </DynamicValueScopeContext.Provider>
   );
+}
+
+/**
+ * What the text of a census prompt can show about the nodes the prompt is
+ * about: the attributes of its node type when it is about one (for a
+ * One-to-Many Dyad Census prompt, one focal type), or only their labels when
+ * it is about several. Pass the result to the `DynamicValueEntity` that puts
+ * the prompt's nodes on screen.
+ */
+export function useCensusPromptValues(
+  stage: CensusStage,
+  prompt: CensusPrompt,
+): Pick<DynamicValueEntities, 'node' | 'labelOnlyRoles'> {
+  const codebook = useSelector(getCodebook);
+  return useMemo(() => {
+    const nodeTypes = censusShownNodeTypes([prompt]);
+    const [only, ...others] = nodeTypes;
+    return {
+      labelOnlyRoles: dynamicValueLabelOnlyRolesAt(
+        stage,
+        'prompt',
+        nodeTypes.length,
+      ),
+      ...(only !== undefined &&
+        others.length === 0 && {
+          node: {
+            type: only,
+            variables: codebook?.node?.[only]?.variables ?? {},
+          },
+        }),
+    };
+  }, [codebook, stage, prompt]);
 }

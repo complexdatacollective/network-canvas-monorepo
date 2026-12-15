@@ -164,8 +164,8 @@ test('creates a valid NameGeneratorRoster stage from scratch', async ({
     throw new Error(`expected NameGeneratorRoster stage, got ${stage?.type}`);
   }
   expect(stage.dataSource).toBe('roster_data');
-  const variables =
-    protocol.codebook.node?.[stage.subject.type]?.variables ?? {};
+  const [typeId] = stage.subject.types;
+  const variables = protocol.codebook.node?.[typeId ?? '']?.variables ?? {};
   const idOf = (name: string) =>
     Object.entries(variables).find(
       ([, variable]) => variable.name === name,

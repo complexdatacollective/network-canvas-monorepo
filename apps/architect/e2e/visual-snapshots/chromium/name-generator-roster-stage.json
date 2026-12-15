@@ -57,7 +57,7 @@
   },
   "subject": {
     "entity": "node",
-    "type": "id-8"
+    "types": ["id-8"]
   },
   "type": "NameGeneratorRoster"
 }

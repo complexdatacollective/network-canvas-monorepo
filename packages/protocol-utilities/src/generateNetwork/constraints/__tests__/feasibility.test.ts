@@ -38,7 +38,7 @@ const nameGenerator = {
     en: 'You have completed this task. Click the next arrow to continue.',
   },
   label: 'Name generator',
-  subject: { entity: 'node', type: 'person' },
+  subject: { entity: 'node', types: ['person'] },
   prompts: [{ id: 'p1', text: 'Name people' }],
   behaviours: { maxNodes: 8 },
 } as unknown as Stage;
@@ -81,7 +81,7 @@ const alterFormAsking = (...variables: string[]): Stage =>
     id: 'stage-alter-form',
     type: 'AlterForm',
     label: 'About each person',
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     form: {
       fields: variables.map((variable) => ({
         id: `field-${variable}`,
@@ -1198,7 +1198,7 @@ describe('analyseFeasibility', () => {
     // carries no entity, and is not analysed at all.
     const generator = {
       ...nameGenerator,
-      subject: { entity: 'node', type: key },
+      subject: { entity: 'node', types: [key] },
     } as unknown as Stage;
 
     const conflicts = analyseFeasibility(codebook, [generator], config);
@@ -1245,7 +1245,7 @@ describe('a unique group whose members a roster populates unevenly', () => {
       en: 'You have completed this task. Click the next arrow to continue.',
     },
     label: 'Roster',
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     dataSource: 'roster-asset',
     prompts: [{ id: 'p1', text: 'Pick people' }],
     behaviours: { minNodes: 3, maxNodes: 3 },
@@ -1327,7 +1327,7 @@ describe('roster values that a later stage asks on the people that it adds', () 
         en: 'You have completed this task. Click the next arrow to continue.',
       },
       label: 'Roster',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       dataSource: 'roster-asset',
       columnMapping,
       prompts: [{ id: 'p1', text: 'Pick people' }],
@@ -1340,7 +1340,7 @@ describe('roster values that a later stage asks on the people that it adds', () 
     id: 'stage-asks-rank',
     type: 'NameGenerator',
     label: 'Name generator',
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     form: { fields: [{ id: 'field-rank', variable: 'rank', prompt: 'Rank' }] },
     prompts: [{ id: 'p2', text: 'Name people' }],
     behaviours: { minNodes: 3, maxNodes: 3 },
@@ -1481,7 +1481,7 @@ describe('values a prompt fixes', () => {
       type: 'NameGenerator',
       ...askedIn(asked),
       label: 'Name generator',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: `${id}-p1`,
@@ -1761,7 +1761,7 @@ describe('a value a prompt fixes and a roster row carries', () => {
       en: 'You have completed this task. Click the next arrow to continue.',
     },
     label: 'Roster',
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     prompts: [{ id: 'r-p1', text: 'Pick people' }],
     behaviours: { minNodes: 1, maxNodes: 1 },
   } as unknown as Stage;
@@ -1778,7 +1778,7 @@ describe('a value a prompt fixes and a roster row carries', () => {
         en: 'You have completed this task. Click the next arrow to continue.',
       },
       label: 'Panel',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p-p1',
@@ -1895,7 +1895,7 @@ describe('a value a prompt fixes and a roster row carries', () => {
         en: 'You have completed this task. Click the next arrow to continue.',
       },
       label: 'Carrying panel',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [{ id: 'c-p1', text: 'Name people' }],
       behaviours: { minNodes: 1, maxNodes: 1 },
     } as unknown as Stage;
@@ -2168,7 +2168,7 @@ describe('a value a prompt fixes and a roster row carries', () => {
           en: 'You have completed this task. Click the next arrow to continue.',
         },
         label: 'Carrying panel',
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [{ id: 'c-p1', text: 'Name people' }],
         behaviours: { minNodes: 1, maxNodes: 1 },
       } as unknown as Stage;
@@ -2210,7 +2210,7 @@ describe('a rule between two values one prompt fixes', () => {
       id: 'stage-pin',
       type,
       label: 'Name generator',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p1',
@@ -2328,7 +2328,7 @@ describe('a value one prompt fixes against its own rules', () => {
       id: 'stage-pin',
       type,
       label: 'Name generator',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
         {
           id: 'p1',
@@ -2458,7 +2458,7 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
       type,
       ...askedIn(asked),
       label: 'Name generator',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: values.map((set, index) => ({
         id: `p${index + 1}`,
         text: 'Name people',
@@ -2611,7 +2611,7 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
           en: 'You have completed this task. Click the next arrow to continue.',
         },
         label: 'Name generator',
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [
           {
             id: 'p1',
@@ -2760,13 +2760,13 @@ describe('a value one prompt fixes that the draw cannot complete', () => {
       id: 'stage-ts',
       type: 'TieStrengthCensus',
       label: 'Tie strength',
-      subject: { entity: 'node', type: 'person' },
       createEdge: 'friend',
       prompts: [
         {
           id: 'p1',
           text: 'How close?',
           createEdge: 'friend',
+          nodeTypes: ['person'],
           edgeVariable: 'closeness',
           negativeLabel: 'Not close',
         },
@@ -2892,7 +2892,7 @@ describe('a codebook scope no stage names', () => {
       id: 'stage-af',
       type: 'AlterForm',
       label: 'Alter form',
-      subject: { entity: 'node', type: 'artefact' },
+      subject: { entity: 'node', types: ['artefact'] },
       form: { fields: [{ id: 'field-1', variable: 'code', prompt: 'Code' }] },
     } as unknown as Stage;
   }
@@ -2940,7 +2940,7 @@ describe('a codebook scope no stage names', () => {
         {
           ...nameGenerator,
           id: 'stage-ng-artefact',
-          subject: { entity: 'node', type: 'artefact' },
+          subject: { entity: 'node', types: ['artefact'] },
         } as unknown as Stage,
         artefactForm(),
       ],
@@ -2960,7 +2960,7 @@ describe('a codebook scope no stage names', () => {
       id: 'stage-socio',
       type: 'Sociogram',
       label: 'Place them',
-      subject: { entity: 'node', type: 'artefact' },
+      subject: { entity: 'node', types: ['artefact'] },
       prompts: [{ id: 'p1', text: 'Place them' }],
     } as unknown as Stage;
 
@@ -3068,12 +3068,12 @@ describe('a codebook scope only a content stage names', () => {
       id: 'stage-nr',
       type: 'Narrative',
       label: 'Narrative',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       presets: [
         {
           id: 'preset-1',
           label: 'Ties',
-          layoutVariable: 'layout',
+          layout: 'layout',
           ...(displayed ? { edges: { display: displayed } } : {}),
         },
       ],
@@ -3112,7 +3112,7 @@ describe('a codebook scope only a content stage names', () => {
         id: `stage-${type}`,
         type,
         label: type,
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [{ id: 'p1', text: 'Read this' }],
       } as unknown as Stage;
 
@@ -3193,17 +3193,27 @@ describe('a codebook scope only a content stage names', () => {
       id: 'stage-sg',
       type: 'Sociogram',
       label: 'Sociogram',
-      subject: { entity: 'node', type: 'person' },
-      prompts: [{ id: 'p1', text: 'Draw ties', edges: { create: 'kin' } }],
+      subject: { entity: 'node', types: ['person'] },
+      prompts: [
+        {
+          id: 'p1',
+          text: 'Draw ties',
+          edges: { create: 'kin' },
+        },
+      ],
     } as unknown as Stage;
 
     const dyadCensus = {
       id: 'stage-dc',
       type: 'DyadCensus',
       label: 'Dyad census',
-      subject: { entity: 'node', type: 'person' },
       prompts: [
-        { id: 'p1', text: 'Do these two know each other?', createEdge: 'kin' },
+        {
+          id: 'p1',
+          text: 'Do these two know each other?',
+          createEdge: 'kin',
+          nodeTypes: ['person'],
+        },
       ],
     } as unknown as Stage;
 
@@ -3211,7 +3221,14 @@ describe('a codebook scope only a content stage names', () => {
       id: 'stage-nc',
       type: 'NetworkComposer',
       label: 'Composer',
-      subject: { entity: 'node', type: 'person' },
+      nodes: [
+        {
+          id: 'n1',
+          subject: { entity: 'node', type: 'person' },
+          label: { en: 'Add a person' },
+          quickAdd: 'name',
+        },
+      ],
       edges: [{ subject: { entity: 'edge', type: 'kin' } }],
     } as unknown as Stage;
 
@@ -3326,8 +3343,14 @@ describe('a text length beyond what a generated value can hold', () => {
       id: 'stage-dc',
       type: 'DyadCensus',
       label: 'Related?',
-      subject: { entity: 'node', type: 'person' },
-      prompts: [{ id: 'p1', text: 'Are they related?', createEdge: 'kin' }],
+      prompts: [
+        {
+          id: 'p1',
+          text: 'Are they related?',
+          createEdge: 'kin',
+          nodeTypes: ['person'],
+        },
+      ],
     } as unknown as Stage;
 
     const edgeForm = {
@@ -3443,7 +3466,7 @@ describe('roster rows whose values a later form asks, at the seam the counts fee
       en: 'You have completed this task. Click the next arrow to continue.',
     },
     label: 'Roster',
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     dataSource: 'roster-asset',
     prompts: [{ id: 'p1', text: 'Pick people' }],
     behaviours: { minNodes: 3, maxNodes: 3 },
@@ -3453,9 +3476,13 @@ describe('roster rows whose values a later form asks, at the seam the counts fee
     id: 'stage-census',
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', type: 'person' },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 
@@ -3640,7 +3667,7 @@ describe('email addresses and text patterns', () => {
     id: 'stage-blank',
     type: 'NameGenerator',
     label: { en: 'Name generator' },
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     form: {
       title: { en: 'Add' },
       content: {
@@ -3984,7 +4011,7 @@ describe('email addresses and text patterns', () => {
         id: 'stage-email',
         type: 'NameGenerator',
         label: { en: 'Name generator' },
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         form: {
           title: { en: 'Add' },
           content: {

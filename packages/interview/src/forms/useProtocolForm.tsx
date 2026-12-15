@@ -24,7 +24,7 @@ import {
   type FormField,
   type LocalizedString,
   type ProtocolObjectId,
-  type StageSubject,
+  type ResolvedSubject,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -55,7 +55,6 @@ import {
 import {
   getCodebookVariablesForProvidedSubject,
   getValidationContext,
-  type Subject,
   selectFieldMetadataFromVariables,
   selectFieldMetadataWithSubject,
 } from '../selectors/forms';
@@ -81,18 +80,6 @@ const lockedAnswerOf = (locked: LockedAnswers, variable: string) =>
 
 /** A form's validation context, without the network its fields compare with. */
 type FormValidationContext = Omit<ValidationContext, keyof ValidationNetwork>;
-
-/**
- * Narrow a loosely-typed form Subject into a valid StageSubject for the
- * validation context. Returns null when the subject is absent or a node/edge
- * subject lacks a type (which can't identify a codebook entity).
- */
-function subjectToStageSubject(subject?: Subject): StageSubject | null {
-  if (!subject) return null;
-  if (subject.entity === 'ego') return { entity: 'ego' };
-  if (subject.type === undefined) return null;
-  return { entity: subject.entity, type: subject.type };
-}
 
 type FieldDefinition = ProtocolFieldDefinition & { id: ProtocolObjectId };
 
@@ -394,6 +381,9 @@ function ProtocolFormDocument({
  *                    participant, where the interface draws the participant
  *                    among its nodes (Family Pedigree's person form), so the
  *                    fields' text can choose its wording by it.
+ * @param describesOwnNode - Whether a node form's fields can show its own node
+ *                    although that node is not of the stage's subject (a
+ *                    Network Composer node entry's form).
  */
 export default function useProtocolForm({
   form,
@@ -409,6 +399,7 @@ export default function useProtocolForm({
   newEntityAttributes,
   labelNode,
   isParticipant,
+  describesOwnNode,
 }: (
   | {
       /**
@@ -432,7 +423,7 @@ export default function useProtocolForm({
 ) & {
   autoFocus?: boolean;
   initialValues?: Record<string, FieldValue>;
-  subject?: Subject;
+  subject?: ResolvedSubject;
   namespace?: string;
   currentEntityId?: string;
   formValueAliases?: Readonly<Record<string, string>>;
@@ -443,11 +434,9 @@ export default function useProtocolForm({
   >;
   labelNode?: LabelNode;
   isParticipant?: boolean;
+  describesOwnNode?: boolean;
 }) {
   const stageValidationContext = useStageSelector(getValidationContext);
-  const baseValidationContext =
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stage without a subject (Information) has a null stageSubject, which ValidationContext does not allow; the form's own subject replaces it below whenever fields name one
-    stageValidationContext as ValidationContext | null;
 
   // Callers routinely pass `subject` as an inline literal, so key on its
   // VALUES rather than its identity. A per-render subject identity would give
@@ -456,17 +445,14 @@ export default function useProtocolForm({
   // subscribed to the form store (e.g. the FamilyPedigree wizard steps), each
   // re-registration re-renders that ancestor, looping infinitely.
   const subjectEntity = subject?.entity;
-  const subjectType = subject?.type;
-  const stableSubject = useMemo<Subject | undefined>(
-    () =>
-      subjectEntity !== undefined
-        ? {
-            entity: subjectEntity,
-            ...(subjectType !== undefined ? { type: subjectType } : {}),
-          }
-        : undefined,
-    [subjectEntity, subjectType],
-  );
+  const subjectType = subject?.entity === 'ego' ? undefined : subject?.type;
+  const stableSubject = useMemo<ResolvedSubject | undefined>(() => {
+    if (subjectEntity === undefined) return undefined;
+    if (subjectEntity === 'ego') return { entity: 'ego' };
+    return subjectType === undefined
+      ? undefined
+      : { entity: subjectEntity, type: subjectType };
+  }, [subjectEntity, subjectType]);
 
   // The fields the form asks in the language the participant reads, and
   // what its logic is read against: its document, and the variable each of
@@ -520,8 +506,7 @@ export default function useProtocolForm({
   // it is locked too (`settleLockedLogic`). Every reader of the form's logic
   // reads this document.
   const dynamicValueSources = useDynamicValueSources();
-  const formSubject =
-    subjectToStageSubject(stableSubject) ?? stageValidationContext.stageSubject;
+  const formSubject = stableSubject ?? stageValidationContext.stageSubject;
   const formRole = formSubject?.entity;
   const stageConditions = dynamicValueSources?.conditions;
   const stageFunctions = dynamicValueSources?.functions;
@@ -638,8 +623,7 @@ export default function useProtocolForm({
   const { contextFor: validationNetworkFor, passphraseNeeded } =
     useValidationNetwork(
       stageValidationContext,
-      subjectToStageSubject(stableSubject) ??
-        stageValidationContext.stageSubject,
+      stableSubject ?? stageValidationContext.stageSubject,
       // A locked question is not checked, so its rules compare with nothing.
       fieldsMetadata.flatMap((field) =>
         lockedAnswerOf(locked, field.variable) === undefined
@@ -650,21 +634,16 @@ export default function useProtocolForm({
     );
 
   const validationContext = useMemo<FormValidationContext | null>(() => {
-    if (!baseValidationContext) return null;
-
     // Stages without a top-level subject (e.g. Information) leave
     // stageSubject null, which the context-dependent validators
     // (unique/sameAs/differentFrom/greaterThanVariable) dereference. When the
     // caller supplies a concrete subject for the rendered fields, use it as the
-    // stageSubject so those validators resolve against the right entity type.
-    const resolvedSubject = subjectToStageSubject(stableSubject);
-    const stageSubject = resolvedSubject ?? baseValidationContext.stageSubject;
+    // stageSubject so those validators resolve against the right entity type;
+    // with neither there is nothing to validate against.
+    const stageSubject = stableSubject ?? stageValidationContext.stageSubject;
+    if (!stageSubject) return null;
 
-    const {
-      network: _network,
-      resolveNetwork: _resolveNetwork,
-      ...formContext
-    } = baseValidationContext;
+    const { network: _network, ...formContext } = stageValidationContext;
     return {
       ...formContext,
       stageSubject,
@@ -678,7 +657,7 @@ export default function useProtocolForm({
       ...(formValueAliases !== undefined ? { formValueAliases } : {}),
     };
   }, [
-    baseValidationContext,
+    stageValidationContext,
     currentEntityId,
     newEntityAttributes,
     formValueAliases,
@@ -833,10 +812,7 @@ export default function useProtocolForm({
   const inFormScope = (children: ReactNode): ReactNode => {
     const scoped = showsDynamicValues ? (
       <FormDynamicValues
-        formSubject={
-          subjectToStageSubject(stableSubject) ??
-          stageValidationContext.stageSubject
-        }
+        formSubject={formSubject}
         stageSubject={stageValidationContext.stageSubject}
         entityId={currentEntityId}
         initialValues={formInitialValues}
@@ -847,6 +823,7 @@ export default function useProtocolForm({
         {...(settledDocument !== undefined && {
           document: settledDocument.reading,
         })}
+        {...(describesOwnNode !== undefined && { describesOwnNode })}
         coerce={coerceValues}
       >
         {children}

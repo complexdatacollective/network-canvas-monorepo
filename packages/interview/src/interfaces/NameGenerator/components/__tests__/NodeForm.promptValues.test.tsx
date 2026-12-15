@@ -70,7 +70,7 @@ const stage: StageProps<'NameGenerator'>['stage'] = {
   id: testId('name-generator-stage'),
   type: 'NameGenerator',
   label: { en: 'Add people' },
-  subject: { entity: 'node', type: NODE_TYPE },
+  subject: { entity: 'node', types: [NODE_TYPE] },
   form,
   prompts: [
     {

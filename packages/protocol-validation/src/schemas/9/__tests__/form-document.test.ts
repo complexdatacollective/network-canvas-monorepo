@@ -530,7 +530,7 @@ describe('logic blocks that read a field through a function', () => {
     id: testId('alter-form'),
     type: 'AlterForm',
     label: localized('About them'),
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     form: {
       content: { en: content },
       fields: [

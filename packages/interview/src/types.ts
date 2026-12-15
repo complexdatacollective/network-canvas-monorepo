@@ -10,7 +10,9 @@ export type NavigationIntent = 'step' | 'jump';
  * - `'FORCE'`: it moves to the next (or previous) stage, past any further
  *   prompts.
  * - `'MOVED_WITHIN_STAGE'`: the stage has moved within itself, to another
- *   pair, person or slide, and the interview stays on this prompt.
+ *   pair, person or slide, and the interview stays on this prompt. A census
+ *   that passes prompts with nothing to ask sets the prompt itself and
+ *   answers this too.
  * - `false`: the interview stays where it is, because the stage refused the
  *   move (an answer is missing, or a write was refused) or had nothing to
  *   move to.

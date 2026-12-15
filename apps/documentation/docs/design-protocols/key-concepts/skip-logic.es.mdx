@@ -53,6 +53,12 @@ Los operadores disponibles para una regla de atributo dependen del tipo de la va
 
 Para cualquier atributo, una regla también puede usar **existe** o **no existe** para comprobar si el atributo tiene respuesta. Un número igual a 0, o una respuesta booleana que sea «no», cuenta como respuesta. Una respuesta de texto vacía o que solo contiene espacios, y una respuesta categórica sin ninguna opción seleccionada, no cuentan como respuesta. Esta es la misma comprobación que determina si se ha respondido una pregunta obligatoria.
 
+<AppOnly app="current">
+
+En un protocolo del esquema 9, una regla de vínculo no tiene en cuenta la dirección de un tipo de vínculo [dirigido](/es/design-protocols/key-concepts/codebook#directed-edge-types): comprueba si existe un vínculo de ese tipo o cuáles son sus atributos, pero no puede comprobar qué nodo es su origen. El seguimiento de los cambios en este comportamiento se hace en el [issue #2725](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2725).
+
+</AppOnly>
+
 ## El operador de unión {#the-join-operator}
 
 Las reglas se encadenan (o se «unen») mediante lógica `AND` u `OR`, que se establece en la sección de configuración de la lógica de salto, en las opciones de **Cumplimiento de reglas**: **Deben cumplirse todas las reglas** (`AND`) o **Basta con que se cumpla alguna regla** (`OR`). Los operadores de unión determinan cómo se evalúan conjuntamente varias reglas para obtener el valor booleano general que devuelve la consulta.

@@ -388,6 +388,8 @@ Là où le tableau ci-dessus répertorie les valeurs du nœud ou du lien sur leq
 
 Dans un formulaire de lien, les deux nœuds que relie le lien sont proposés sous la forme **Premier nœud** et **Second nœud**, avec leurs Libellés et les fonctions **Numéro du nœud**, **Trouver un attribut**, **Premières lettres** et **Initiales**. Pour ces nœuds, **Premières lettres** et **Initiales** peuvent lire le Libellé ou le résultat de **Trouver un attribut**. Les attributs et les autres attributs dynamiques de ces nœuds ne sont pas proposés, car les nœuds situés à chaque extrémité d’un lien peuvent être de n’importe quel type.
 
+Dans une étape « Recensement des dyades », « Recensement de la force des liens » ou « Recensement des dyades (un à plusieurs) » qui affiche plusieurs types de nœuds, seuls les libellés des nœuds sur lesquels porte la question sont proposés, et non leurs autres attributs, car chaque nœud peut être de n’importe lequel de ces types. De même, une condition (voir [Logique](#logic)) portant sur ces nœuds peut contenir des règles sur les liens et sur la personne participante, mais aucune règle sur les nœuds eux-mêmes. Il en va de même pour les champs des nœuds d’une étape « Compositeur de réseau » lorsque l’étape peut ajouter plusieurs types de nœuds. Cette limite est suivie dans le [ticket n° 2727](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2727).
+
 Certaines chaînes traduisibles n’acceptent jamais de valeurs dynamiques :
 
 - les noms des étapes

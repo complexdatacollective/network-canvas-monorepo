@@ -7,7 +7,6 @@ import { useCallback, useContext, useEffect, useRef } from 'react';
 import { commonMessages } from '@codaco/app-i18n/common';
 import { createMessageError } from '@codaco/app-i18n/messages';
 import { useAppIntl, AppMessage } from '@codaco/app-i18n/react';
-import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import PasswordField from '@codaco/fresco-ui/form/fields/PasswordField';
 import { FormWithoutProvider } from '@codaco/fresco-ui/form/Form';
@@ -31,9 +30,9 @@ import EncryptionBackground from '../../components/EncryptedBackground';
 import { ContentDocument } from '../../content/ContentDocument';
 import { submitRegisteredForm } from '../../forms/submitRegisteredForm';
 import useBeforeNext from '../../hooks/useBeforeNext';
-import { useCelebrate } from '../../hooks/useCelebrate';
 import useReadyForNextStage from '../../hooks/useReadyForNextStage';
 import { runtimeMessages } from '../../i18n/runtimeMessages';
+import { useInterviewToast } from '../../toast/useInterviewToast';
 import type { StageProps } from '../../types';
 import { interfaceMessages } from '../messages';
 import PassphraseCheckStatus from './PassphraseCheckStatus';
@@ -42,10 +41,12 @@ import { usePassphrase } from './usePassphrase';
 
 type AnonymisationProps = StageProps<'Anonymisation'>;
 
+const PASSPHRASE_ACCEPTED_TOAST_ID = 'passphrase-accepted';
+
 function AnonymisationInner(props: AnonymisationProps) {
   const intl = useAppIntl();
   const formRef = useRef<HTMLFormElement>(null);
-  const alertRef = useRef<HTMLDivElement>(null);
+  const surfaceRef = useRef<HTMLDivElement>(null);
   const { updateReady } = useReadyForNextStage();
   const {
     stage: { explanationText, validation },
@@ -56,17 +57,26 @@ function AnonymisationInner(props: AnonymisationProps) {
   // the length rules do not apply to it.
   const choosing = !passphraseChosen;
   const lengthRules = choosing ? passphraseLengthRules(validation) : {};
-  const celebrate = useCelebrate(alertRef);
   const checking = useRef<Promise<FormSubmissionResult> | null>(null);
+  // Whether Next is waiting for the check, to leave the stage once the
+  // passphrase is accepted.
+  const leaving = useRef(false);
+  // A check can finish after the participant has gone back from the stage.
+  const mounted = useRef(true);
+  const { showToast, closeToast } = useInterviewToast();
+
+  // The message that the passphrase was accepted tells the participant to
+  // press Next, so it belongs to this stage, and goes when the stage goes.
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      closeToast(PASSPHRASE_ACCEPTED_TOAST_ID);
+    };
+  }, [closeToast]);
 
   const validateForm = useFormStore((state) => state.validateForm);
   const formStore = useContext(FormStoreContext);
-
-  useEffect(() => {
-    if (unlocked) {
-      celebrate();
-    }
-  }, [unlocked, celebrate]);
 
   // From an effect rather than after the check, so that a check still under
   // way when the participant leaves cannot mark the next stage ready.
@@ -99,7 +109,12 @@ function AnonymisationInner(props: AnonymisationProps) {
     // Leaving waits for the passphrase to be checked, so a rejected one keeps
     // the participant here with the error rather than moving on without it.
     // The form shows the check under way as it does for its own submit.
-    return submitRegisteredForm(formStore, { showSubmitting: true });
+    leaving.current = true;
+    try {
+      return await submitRegisteredForm(formStore, { showSubmitting: true });
+    } finally {
+      leaving.current = false;
+    }
   });
 
   const checkPassphrase = useCallback(
@@ -122,9 +137,25 @@ function AnonymisationInner(props: AnonymisationProps) {
           },
         };
       }
+      // Said once, when the passphrase is accepted here, unless Next is
+      // already taking the participant on, or they have left the stage.
+      if (mounted.current && !leaving.current) {
+        // The form goes, so focus moves from it to the stage rather than to
+        // the page.
+        if (formRef.current?.contains(document.activeElement)) {
+          surfaceRef.current?.focus({ preventScroll: true });
+        }
+        showToast({
+          id: PASSPHRASE_ACCEPTED_TOAST_ID,
+          variant: 'success',
+          description: (
+            <AppMessage message={interfaceMessages.passphraseAccepted} />
+          ),
+        });
+      }
       return { success: true };
     },
-    [unlock],
+    [unlock, showToast],
   );
 
   // The form's submit and the Next button can both ask for the check; while
@@ -152,10 +183,13 @@ function AnonymisationInner(props: AnonymisationProps) {
         {/* oxlint-disable-next-line tailwindcss/no-conflicting-classes -- min-h-full deliberately overrides the interface utility's min-h-0, so the stage fills the scroll area */}
         <div className="interface mx-auto min-h-full max-w-[80ch] py-(--interview-bottom-row)">
           <MotionSurface
+            ref={surfaceRef}
+            // Takes focus from the form when the passphrase is accepted.
+            tabIndex={-1}
             noContainer
             spacing="lg"
             shadow="lg"
-            className="bg-surface/80 max-w-2xl backdrop-blur-xs"
+            className="bg-surface/80 max-w-2xl backdrop-blur-xs outline-none"
             initial={{
               scale: 0.8,
               opacity: 0,
@@ -176,23 +210,10 @@ function AnonymisationInner(props: AnonymisationProps) {
               allowedElements={ALLOWED_MARKDOWN_SECTION_TAGS}
             />
 
-            <AnimatePresence mode="popLayout">
-              {unlocked ? (
-                <motion.div
-                  key="success"
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={springs.settle}
-                >
-                  <Alert ref={alertRef} variant="success">
-                    <AlertDescription>
-                      <AppMessage
-                        message={interfaceMessages.passphraseAccepted}
-                      />
-                    </AlertDescription>
-                  </Alert>
-                </motion.div>
-              ) : (
+            {/* Once the passphrase is accepted, the form goes, and a toast
+                says that it was accepted. */}
+            <AnimatePresence>
+              {!unlocked && (
                 <motion.div
                   key="form"
                   initial={{ opacity: 1 }}

@@ -32,7 +32,7 @@ import {
 import type { EntityConstraints } from './constraints/types.ts';
 import { valueKey } from './constraints/uniqueRegistry.ts';
 import type { GenerationContext, StageOfType } from './context.ts';
-import { getSubjectType } from './subject.ts';
+import { getSingleStageNodeType } from './subject.ts';
 
 /**
  * Node-subject stages that fabricate nodes: the three name-generator variants
@@ -168,7 +168,7 @@ export function countPromptFixedValues(
   for (const stage of stages) {
     if (!isPromptedNodeStage(stage)) continue;
 
-    const nodeType = getSubjectType(stage.subject, 'node');
+    const nodeType = getSingleStageNodeType(stage);
     if (nodeType === undefined) continue;
 
     const bounds = getNodeCountBounds(stage, config);
@@ -264,7 +264,7 @@ export function collectPromptFixedAssignments(
       continue;
     }
 
-    const nodeType = getSubjectType(stage.subject, 'node');
+    const nodeType = getSingleStageNodeType(stage);
     if (nodeType === undefined) continue;
 
     const bounds = getNodeCountBounds(stage, config);
@@ -305,7 +305,7 @@ function applyStageRosterHold(
   const rows = ctx.externalData?.[stage.id];
   if (rows === undefined || rows.length === 0) return;
 
-  const nodeType = getSubjectType(stage.subject, 'node');
+  const nodeType = getSingleStageNodeType(stage);
   if (nodeType === undefined) return;
 
   apply(ctx, { entity: 'node', type: nodeType }, rows);
@@ -494,8 +494,13 @@ export function createNodesForStage(
       shown: ReadonlySet<string>,
     ) => ReadonlySet<string>,
   ) => void,
+  // A Network Composer creates nodes of each of its node entries' types.
+  nodeType: string | undefined = getSingleStageNodeType(stage),
+  // How many to create, where the caller has drawn it from the stage's bounds
+  // itself: a Network Composer's entries share them, and each entry is called
+  // with the nodes that the entries before it created as `stageNodeCount`.
+  drawnCount?: number,
 ): NcNode[] {
-  const nodeType = getSubjectType(stage.subject, 'node');
   if (nodeType === undefined) return [];
 
   const nodeTypeDef = ctx.codebook.node?.[nodeType];
@@ -518,7 +523,7 @@ export function createNodesForStage(
     : [];
 
   const requested = Math.min(
-    ctx.valueGen.randomInt(minNodes, maxNodes),
+    drawnCount ?? ctx.valueGen.randomInt(minNodes, maxNodes),
     remaining,
   );
   const available =
@@ -559,8 +564,8 @@ export function createNodesForStage(
   // person that it makes up is drawn those and no others. An incomplete
   // fixture with no declared collection surface keeps the conservative
   // whole-type fallback.
-  const stageWrites = declaresNodeCollection(stage, prompt)
-    ? nodeVariablesDrawnOnCreation(stage, prompt)
+  const stageWrites = declaresNodeCollection(stage, prompt, nodeType)
+    ? nodeVariablesDrawnOnCreation(stage, prompt, nodeType)
     : new Set(variableIds);
   // A person added from a row, by a roster or from a panel, has the row's
   // values for the mapped attributes and the prompt's values, and nothing

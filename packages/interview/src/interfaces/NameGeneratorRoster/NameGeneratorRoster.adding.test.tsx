@@ -11,7 +11,6 @@ import {
 } from 'vitest';
 
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
-import { formMessages } from '@codaco/fresco-ui/form/hooks/useForm';
 import {
   asEntityAttributeReference,
   type Variable,
@@ -120,7 +119,7 @@ const stage: StageProps<'NameGeneratorRoster'>['stage'] = {
   allAddedNotice: { en: 'There is nothing left to add from this list.' },
   panelTitle: { en: 'Available to add' },
   label: { en: 'Roster' },
-  subject: { entity: 'node', type: NODE_TYPE },
+  subject: { entity: 'node', types: [NODE_TYPE] },
   dataSource: 'roster-data',
   columnMapping: [
     { column: 'name', variable: asEntityAttributeReference(NAME_VARIABLE) },
@@ -239,9 +238,11 @@ describe('NameGeneratorRoster while a dropped person is being added', () => {
     expect(toast).not.toHaveBeenCalled();
   });
 
-  it('puts them back in the roster, and says why, when they could not be added', async () => {
+  it('puts them back in the roster, and leaves the interview to report it, when they could not be added', async () => {
     const toast = vi.spyOn(interviewToastManager, 'add');
     const { store, startDroppingAlice } = renderRoster();
+    const refused = vi.fn();
+    const stopListening = store.onWriteRefused(refused);
     const [alice] = roster.items;
     if (!alice) throw new Error('The roster lists Alice');
     // An answer that the codebook does not declare cannot be saved.
@@ -258,10 +259,10 @@ describe('NameGeneratorRoster while a dropped person is being added', () => {
       expect(roster.items.map((item) => item.id)).toEqual([alice.id]),
     );
     expect(store.getState().session.network.nodes).toEqual([]);
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        description: formMessages.submitFailed.defaultMessage,
-      }),
-    );
+    // The interview's own report of the refusal (RefusedWriteDialog) hears
+    // of it; the stage shows nothing of its own.
+    expect(refused).toHaveBeenCalledTimes(1);
+    expect(toast).not.toHaveBeenCalled();
+    stopListening();
   });
 });

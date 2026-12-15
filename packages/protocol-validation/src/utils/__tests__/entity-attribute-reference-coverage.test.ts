@@ -53,8 +53,23 @@ const countTagged = (
 // each an attribute that a column is mapped to, plus the column mapping's
 // `variable` (ColumnMappingSchema, shared by NameGeneratorRoster stages and
 // data-file panels, so counted once).
+// It counts the Sociogram prompt highlight's per-type entry `variable`
+// (`highlightAttributeSchema`, the boolean a tap writes for that node type).
+// The per-prompt Sociogram highlight it replaced is no longer counted: that
+// was one tag instance, the `variable` of `sociogramHighlightSchema`'s loose
+// input shape (`highlightVariableReference`; the two narrowed union branches
+// behind its transform reused the same instance and were never counted), so
+// the total is unchanged.
+// The Sociogram, Narrative preset and Network Composer layout fields name a
+// layout (`layoutReference`), not an attribute, so they are not counted.
+// It counts the typed sort rule `property` (NodeTypeSortRuleSchema, a sort
+// key of the node type its rule names), reached by Sociogram prompts; the
+// shared sort rule stays in use by the bins.
+// A Narrative highlight entry's per-type `variable` (`highlightAttributeSchema`
+// without the writer usage, since a Narrative only shows it) replaced the
+// preset highlight's single `variable`, so the total is unchanged.
 // The value is verified against the runtime count computed below.
-const EXPECTED_TAGGED_FIELD_COUNT = 43;
+const EXPECTED_TAGGED_FIELD_COUNT = 41;
 
 // Every slot an interface owns outright, and every slot whose OPTION SET it
 // owns, and every slot whose option LIST a stage manages. All drive
@@ -144,8 +159,11 @@ describe('entity-attribute reference coverage', () => {
     const unchecked = collectDescriptors(CurrentProtocolSchema).filter(
       (descriptor) => descriptor.existence === 'unchecked',
     );
-    // The shared sort rule `property`, which admits the magic key `'*'`.
+    // The typed sort rule `property` and the shared sort rule `property`.
+    // Only these admit a magic key: `'*'` everywhere, and the node type key
+    // only in the typed sort rule of a stage showing several types.
     expect(unchecked.map((descriptor) => descriptor.ignoreValues)).toEqual([
+      ['*', '@type'],
       ['*'],
     ]);
   });

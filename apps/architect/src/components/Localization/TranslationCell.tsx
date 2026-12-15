@@ -70,6 +70,8 @@ import {
   type LocaleTag,
   type LocalizedString,
   type LocalizedStringFormat,
+  getStageNodeTypes,
+  type Stage,
 } from '@codaco/protocol-validation';
 import { isRecord, lineBreaksAsSpaces } from '@codaco/shared-consts';
 import { LineInParagraph } from '~/components/LineInParagraph';
@@ -1216,6 +1218,27 @@ const codebookWithDefinitions = (
 };
 
 /**
+ * What a stage's conditions are asked of, as the stage's check asks them:
+ * the node types it shows (a Network Composer's node entries' included), or
+ * the edge type it is about.
+ */
+type ConditionSubject = NonNullable<
+  DynamicMessageSite['conditions']
+>['subject'];
+
+const conditionSubjectOf = (stage: Stage): ConditionSubject => {
+  const types = getStageNodeTypes(stage);
+  const [only] = types;
+  if (types.length === 1 && only !== undefined) {
+    return { entity: 'node', type: only };
+  }
+  if (types.length > 1) return { entity: 'node', types };
+  return 'subject' in stage && stage.subject.entity === 'edge'
+    ? stage.subject
+    : undefined;
+};
+
+/**
  * What text at `path` can show: the roles on screen where it sits and their
  * attributes, and the conditions and uses of functions that its stage
  * declares, as the table holds them. The text of a codebook entity type's
@@ -1291,8 +1314,6 @@ const useDynamicSite = (
         },
       };
     }
-    const subject: unknown =
-      isRecord(stage) && 'subject' in stage ? stage.subject : undefined;
     const drafted =
       isRecord(stage) && held !== undefined ? { ...stage, ...held } : stage;
     const context = dynamicValueContextFor({
@@ -1307,12 +1328,7 @@ const useDynamicSite = (
         values: conditionValues,
         ...setConditions,
         codebook,
-        subject:
-          isRecord(subject) &&
-          (subject.entity === 'node' || subject.entity === 'edge') &&
-          typeof subject.type === 'string'
-            ? { entity: subject.entity, type: subject.type }
-            : undefined,
+        subject: stage === undefined ? undefined : conditionSubjectOf(stage),
         allowEgoRules: true,
       },
     };

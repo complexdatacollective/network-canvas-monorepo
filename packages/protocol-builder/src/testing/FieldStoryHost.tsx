@@ -89,6 +89,11 @@ export type FieldStoryHostProps = Readonly<{
    * story cannot hold still; the tests beside these stories drive that.
    */
   seedEdit?: (host: InMemoryHost) => void;
+  /**
+   * The bytes of assets that `seedEdit` adds to the protocol, keyed by the
+   * `source` filename of the asset entry that names them.
+   */
+  assetContent?: Readonly<Record<string, Blob>>;
 }>;
 
 /**
@@ -113,11 +118,15 @@ export function FieldStoryHost({
   readOnly = false,
   creating = false,
   seedEdit,
+  assetContent,
 }: FieldStoryHostProps) {
   const [saved, setSaved] = useState<SectionDoc | null>(null);
   const stage = sectionId({ kind: 'stage', stageId });
   const [host] = useState(() => {
-    const built = createInMemoryHost({ sections: fixtureProtocolSections() });
+    const built = createInMemoryHost({
+      sections: fixtureProtocolSections(),
+      ...(assetContent === undefined ? {} : { assetContent }),
+    });
     seedEdit?.(built);
     if (readOnly) built.store.acquire(stage, COLLABORATOR);
     return built;

@@ -1,36 +1,40 @@
+import type {
+  DynamicValueFormatters,
+  ValueFormat,
+} from '@codaco/network-query';
 import {
   buildConnectivityIndex,
   createNetworkIndex,
-  type DynamicValueFormatters,
   evaluateNodeLabel,
-  type ValueFormat,
-} from '@codaco/network-query';
+} from '@codaco/network-query/label-reading';
+import type {
+  InterfaceText,
+  LocaleTag,
+  LocalizationDeclaration,
+  LocalizedString,
+  SuppliedWordingCatalogues,
+} from '@codaco/protocol-validation';
 import {
-  type Codebook,
   defaultNodeLabelMessage,
-  type InterfaceText,
   inlineMarkdownText,
   isDefaultNodeLabel,
-  type LocaleTag,
-  type LocalizationDeclaration,
-  type LocalizedString,
   resolveLocalizedString,
-  type SuppliedWordingCatalogues,
-} from '@codaco/protocol-validation';
+} from '@codaco/protocol-validation/label-reading';
 import { entityAttributesProperty, type NcNode } from '@codaco/shared-consts';
 
-import type { EdgeWithResequencedID } from '../../input';
+import type { EdgeWithResequencedID, ExportCodebook } from '../../input';
 import { interviewEdge } from '../../session/resequenceIds';
 import { isEncryptedAttribute } from '../../utils/encryptedAttribute';
 import { getOwn } from '../../utils/general';
 import { ENCRYPTED_LABEL, schema8NodeLabel } from './schema8NodeLabel';
 
 /**
- * What of a protocol a node's GraphML label is read from: its codebook, and
- * for a current protocol its languages and wording (`ProtocolExportInput`).
+ * What of a protocol a node's GraphML label is read from: its codebook (with
+ * each layout's node types, for the layout columns), and for a current
+ * protocol its languages and wording (`ProtocolExportInput`).
  */
 export type LabelledProtocol = Readonly<{
-  codebook: Codebook;
+  codebook: ExportCodebook;
   localization?: LocalizationDeclaration;
   interfaceText?: InterfaceText;
   suppliedWording?: SuppliedWordingCatalogues;

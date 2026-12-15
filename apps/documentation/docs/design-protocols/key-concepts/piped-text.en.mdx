@@ -385,6 +385,8 @@ Where the table above lists the values of the node or edge that a form asks abou
 
 On an edge form, the two nodes that the edge joins are offered as **First node** and **Second node**, with their Labels and the functions **Node number**, **Find attribute**, **First letters** and **Initials**. On these nodes, **First letters** and **Initials** can read the Label or the result of **Find attribute**. The attributes and the other dynamic attributes of these nodes are not offered, because the nodes at either end of an edge can be of any type.
 
+On a Dyad Census, Tie-Strength Census or One-to-Many Dyad Census stage that shows more than one node type, only the labels of the nodes in the question are offered, and not their other attributes, because each node can be of any of those types. In the same way, a condition in [logic](#logic) about those nodes can contain rules about edges and the participant, but no rules about the nodes themselves. The same applies to a Network Composer's fields for nodes when the stage can add more than one node type. This limit is tracked in [issue #2727](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2727).
+
 Some translatable strings never accept piped values:
 
 - stage names

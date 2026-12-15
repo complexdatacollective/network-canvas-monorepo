@@ -7,7 +7,7 @@ import {
   createMessageError,
   formatMessageError,
 } from '@codaco/app-i18n/messages';
-import type { NodeDefinition, StageSubject } from '@codaco/protocol-validation';
+import type { NodeDefinition } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
 import {
   entityAttributesProperty,
@@ -26,7 +26,7 @@ describe('Validation Functions', () => {
   const createMockContext = (
     overrides: Partial<ValidationContext> = {},
   ): ValidationContext => ({
-    stageSubject: { entity: 'node', type: 'person' } as StageSubject,
+    stageSubject: { entity: 'node', type: 'person' },
     codebook: {
       node: {
         person: withDefaultNodeLabel<Omit<NodeDefinition, 'label'>>({
@@ -930,7 +930,7 @@ describe('Validation Functions', () => {
 
     it('should throw error for ego entities', () => {
       const context = createMockContext({
-        stageSubject: { entity: 'ego' } as StageSubject,
+        stageSubject: { entity: 'ego' },
       });
 
       expect(() => {
@@ -1641,7 +1641,7 @@ describe('Validation Functions', () => {
       const validator = validations.sameAs(
         'testAttribute',
         createMockContext({
-          stageSubject: { entity: 'ego' } as StageSubject,
+          stageSubject: { entity: 'ego' },
           network: egoNetwork,
           codebook: {
             ego: {

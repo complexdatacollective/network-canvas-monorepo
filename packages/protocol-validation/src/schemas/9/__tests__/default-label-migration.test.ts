@@ -44,7 +44,7 @@ describe('the default Label, in the 8 to 9 migration', () => {
     const pedigree = (migrated.stages as unknown[]).find(
       (stage) => isRecord(stage) && stage.type === 'FamilyPedigree',
     );
-    const type = valueAt(pedigree, ['subject', 'type']);
+    const type = valueAt(pedigree, ['subject', 'types', 0]);
 
     expect(typeof type).toBe('string');
     expect(

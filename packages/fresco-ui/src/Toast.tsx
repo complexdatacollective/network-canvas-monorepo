@@ -40,7 +40,7 @@ const messages = defineMessages({
 // back, not by anything the toast itself renders.
 const DESCRIPTION_MAX_HEIGHT = 'max-h-[40dvh]';
 
-export const toastVariants = cva({
+const toastVariants = cva({
   base: 'publish-colors border bg-clip-padding',
   variants: {
     variant: {
@@ -60,7 +60,7 @@ export type ToastVariant = NonNullable<
   VariantProps<typeof toastVariants>['variant']
 >;
 
-export const variantIcons: Record<ToastVariant, LucideIcon | null> = {
+const variantIcons: Record<ToastVariant, LucideIcon | null> = {
   default: null,
   info: Info,
   success: PartyPopper,

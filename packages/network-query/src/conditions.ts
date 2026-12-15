@@ -1,11 +1,11 @@
-import {
-  type Condition,
-  type ConditionRule,
-  type DynamicValueRole,
-  type EdgeCountRule,
-  type Functions,
-  isEdgeCountRule,
+import type {
+  Condition,
+  ConditionRule,
+  DynamicValueRole,
+  EdgeCountRule,
+  Functions,
 } from '@codaco/protocol-validation';
+import { isEdgeCountRule } from '@codaco/protocol-validation/label-reading';
 import {
   entityAttributesProperty,
   readOwnProperty,
@@ -119,11 +119,16 @@ const ruleHolds = (
     const edgeType = rule.options.type;
     // A node not saved yet has no edges.
     const own = id === undefined ? 0 : connectivity.degree(id, edgeType);
-    return compareCount(rule, own, () =>
-      sources.nodeType === undefined
+    return compareCount(rule, own, () => {
+      // On a stage of several node types the node is compared with the
+      // nodes of its own type.
+      const nodeType =
+        (id === undefined ? undefined : connectivity.typeOf(id)) ??
+        sources.nodeType;
+      return nodeType === undefined
         ? { min: 0, max: 0 }
-        : connectivity.extremes(sources.nodeType, edgeType),
-    );
+        : connectivity.extremes(nodeType, edgeType);
+    });
   }
 
   const { options } = rule;
