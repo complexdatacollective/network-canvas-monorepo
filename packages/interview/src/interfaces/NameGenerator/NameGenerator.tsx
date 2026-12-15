@@ -30,6 +30,7 @@ import { useStageWording } from '../../localization/useStageWording';
 import { getCodebookVariablesForSubjectType } from '../../selectors/protocol';
 import {
   getNetworkNodesForPrompt,
+  getNetworkNodesForType,
   getPromptAdditionalAttributes,
   getStageNodeCount,
 } from '../../selectors/session';
@@ -234,16 +235,32 @@ const NameGenerator = (props: NameGeneratorProps) => {
       return false;
     }
 
+    const stagePromptIds = new Set<string>(
+      stage.prompts.map((prompt) => prompt.id),
+    );
+    // Whether the person already counts toward the stage, as
+    // `getStageNodeCount` counts: on any of its prompts.
+    const countsTowardStage = (id: NcNode[EntityPrimaryKey]) =>
+      getNetworkNodesForType(store.getState(), displayedStep).some(
+        (networkNode) =>
+          networkNode[entityPrimaryKeyProperty] === id &&
+          (networkNode.promptIDs ?? []).some((promptId) =>
+            stagePromptIds.has(promptId),
+          ),
+      );
+
     let added = false;
     for (const node of nodes) {
-      // Read from the store rather than the render, so the people this drop
-      // has already added, and those still being added, count.
+      // Only someone the stage does not count yet can take it past its
+      // maximum. Read from the store rather than the render, so the people
+      // this drop has already added, and those still being added, count.
       if (
+        !countsTowardStage(node[entityPrimaryKeyProperty]) &&
         getStageNodeCount(store.getState(), displayedStep) +
           addingRef.current >=
-        maxNodes
+          maxNodes
       ) {
-        break;
+        continue;
       }
       if (isNetworkNode(node)) {
         added =

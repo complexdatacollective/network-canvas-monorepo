@@ -16,6 +16,8 @@ import {
 import { testId, testTypeId, testVariableId } from '../../../__tests__/testIds';
 import type { DropTargetProp } from '../../../components/dragAndDropProps';
 import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
+import { getStageNodeCount } from '../../../selectors/session';
+import { updatePrompt } from '../../../store/modules/session';
 import type { StageProps } from '../../../types';
 import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import {
@@ -115,11 +117,13 @@ const externalNode: NcNode = {
 async function makeStore({
   unlocked,
   stageToRender = stage,
+  nodes = [],
 }: {
   unlocked: boolean;
   stageToRender?: StageProps<'NameGenerator'>['stage'];
+  nodes?: NcNode[];
 }) {
-  const store = createEncryptionStore([], [stageToRender], variables);
+  const store = createEncryptionStore(nodes, [stageToRender], variables);
   if (unlocked) await unlockWith(store, PASSPHRASE);
   return store;
 }
@@ -302,5 +306,56 @@ describe('NameGenerator with a maximum, while an add is under way', () => {
     expect(taken).toBe(true);
     await store.writesSettled();
     expect(addedIds(store)).toEqual(['roster-row-1']);
+  });
+});
+
+describe('NameGenerator with a maximum, on a stage with several prompts', () => {
+  const promptA = testId('p1');
+  const promptB = testId('p2');
+  const stageOfTwo: StageProps<'NameGenerator'>['stage'] = {
+    ...stage,
+    behaviours: { maxNodes: 2 },
+    prompts: [
+      { id: promptA, text: { en: 'Name the people you know' } },
+      { id: promptB, text: { en: 'Name the people you trust' } },
+    ],
+  };
+  const namedOnPromptA: NcNode = {
+    [entityPrimaryKeyProperty]: 'already-named',
+    type: NODE_TYPE,
+    promptIDs: [promptA],
+    [entityAttributesProperty]: { [NICKNAME_VAR]: 'Cy' },
+  };
+
+  it('still takes someone already named on this stage once the maximum is reached, refusing only the new people past it', async () => {
+    const store = await makeStore({
+      unlocked: true,
+      stageToRender: stageOfTwo,
+      nodes: [namedOnPromptA],
+    });
+    store.dispatch(updatePrompt(1));
+    const drop = renderStage(store, stageOfTwo);
+
+    let taken: Awaited<ReturnType<DropOnList>> = undefined;
+    await act(async () => {
+      taken = await drop([
+        externalNode,
+        { ...externalNode, [entityPrimaryKeyProperty]: 'roster-row-2' },
+        namedOnPromptA,
+      ]);
+    });
+    await store.writesSettled();
+
+    expect(taken).toBe(true);
+    const nodes = store.getState().session.network.nodes;
+    expect(nodes.map((node) => node[entityPrimaryKeyProperty])).toEqual([
+      'already-named',
+      'roster-row-1',
+    ]);
+    expect(
+      nodes.find((node) => node[entityPrimaryKeyProperty] === 'already-named')
+        ?.promptIDs,
+    ).toEqual([promptA, promptB]);
+    expect(getStageNodeCount(store.getState(), 0)).toBe(2);
   });
 });
