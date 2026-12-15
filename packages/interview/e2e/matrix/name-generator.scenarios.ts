@@ -667,11 +667,11 @@ export const nameGeneratorScenarios: InterfaceScenarios = {
         return synth;
       },
       run: async ({ page, stage, interview }) => {
-        // 0 nodes: forward navigation blocked with a destructive toast.
+        // 0 nodes: forward navigation blocked with a hint on Next.
         await interview.nextButton.click();
-        const toast = page.getByText(/must create at least/i);
-        await expect(toast).toBeVisible();
-        await expect(toast).toContainText('2');
+        const hint = page.getByText(/must create at least/i);
+        await expect(hint).toBeVisible();
+        await expect(hint).toContainText('2');
         expect(page.url()).toContain('step=0');
         await expect(page.getByTestId('node-list')).toBeVisible();
 
@@ -729,20 +729,19 @@ export const nameGeneratorScenarios: InterfaceScenarios = {
           /saturate-0/,
         );
 
-        // Completion toast and the next button enters its ready (pulse) state.
+        // Completion hint and the next button enters its ready (pulse) state.
         const completedMessage = page.getByText(
           /You have completed this task/i,
         );
         await expect(completedMessage).toBeVisible();
         await interview.expectReadyToContinue();
 
-        // The toast opens above the next button and can cover the add
+        // The hint opens above the next button and can cover the add
         // control, so close it before clicking there.
         await page
           .getByRole('dialog')
           .filter({ has: completedMessage })
-          // The close button is hidden from the accessibility tree.
-          .locator('button')
+          .getByRole('button', { name: 'Close', exact: true })
           .click();
         await expect(completedMessage).toHaveCount(0);
 

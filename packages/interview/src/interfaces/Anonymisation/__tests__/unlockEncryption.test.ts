@@ -215,6 +215,7 @@ describe('unlocking an interview', () => {
       FORM_IS_READY: false,
       encryptionKeyId: expect.any(String),
       showPassphrasePrompter: false,
+      passphrasePrompterDismissed: false,
       localePreference: null,
     });
 

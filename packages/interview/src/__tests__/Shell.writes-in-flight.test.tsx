@@ -278,11 +278,21 @@ describe('Shell closing the interview with a write under way', () => {
     });
 
     await exitInterview();
+    vi.spyOn(console, 'error').mockImplementation(vi.fn());
     act(() => {
       store.dispatch(updateEgo.rejected(new Error('refused'), 'w1', declined));
     });
+    // The refused write is reported by the interview, over the exit
+    // confirmation, which stays open with its own error.
+    const error = await screen.findByRole('dialog', {
+      name: 'An error occurred.',
+    });
+    await userEvent
+      .setup()
+      .click(within(error).getByRole('button', { name: 'Continue' }));
     expect(await screen.findByText(exitFailure)).toBeVisible();
     expect(onExit).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
 
     await retryExit();
     await waitFor(() => expect(onExit).toHaveBeenCalledTimes(1));

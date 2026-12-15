@@ -1,9 +1,9 @@
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 /**
- * Play-function steps for the passphrase prompter: the banner at the top
- * centre (or the key button beside Exit, once the banner is dismissed) and
- * the dialog it opens.
+ * Play-function steps for the passphrase prompter: the toast at the top
+ * centre (or the key button beside Exit, once the toast is closed) and the
+ * dialog it opens.
  */
 
 // Deriving the key takes a moment, and longer under a loaded test run.

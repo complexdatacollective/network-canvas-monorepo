@@ -40,7 +40,6 @@ import { useAutoLayout } from '../../canvas/useAutoLayout';
 import { createCanvasStore } from '../../canvas/useCanvasStore';
 import EdgeSheet from '../../components/EdgeSheet';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
-import { rejectedWriteMessage } from '../../forms/writeSubmissionResult';
 import { useNodeMeasurement } from '../../hooks/useNodeMeasurement';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import { runtimeMessages } from '../../i18n/runtimeMessages';
@@ -52,7 +51,6 @@ import {
 } from '../../selectors/session';
 import { getCodebook } from '../../store/modules/protocol';
 import { useAppDispatch } from '../../store/store';
-import { useInterviewToast } from '../../toast/useInterviewToast';
 import type { StageProps } from '../../types';
 import { LOCKED_LABEL } from '../Anonymisation/nodeLabel';
 import { useNodeLabel } from '../Anonymisation/useNodeLabel';
@@ -235,7 +233,6 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
     form: entry.form,
     locked: quickAddEncrypted(entry) && !unlocked,
   }));
-  const { showToast } = useInterviewToast();
 
   useEffect(() => {
     if (writesEncrypted) requirePassphrase();
@@ -443,16 +440,12 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
           nextGridPosition,
         );
         return true;
-      } catch (error) {
-        showToast({
-          description: intl.formatMessage(rejectedWriteMessage(error)),
-          variant: 'destructive',
-          anchor: 'forward',
-        });
+      } catch {
+        // The interview reports the refused write.
         return false;
       }
     },
-    [actions, showToast, intl, stage.nodes, nodeVariablesOf],
+    [actions, stage.nodes, nodeVariablesOf],
   );
 
   const handleBackgroundTap = useCallback(() => {

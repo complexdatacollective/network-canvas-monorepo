@@ -87,6 +87,7 @@ const mockSession = {
 const mockUiState = {
   encryptionKeyId: null,
   showPassphrasePrompter: false,
+  passphrasePrompterDismissed: false,
 };
 
 const createMockStore = (nodes: NcNode[] = []) => {

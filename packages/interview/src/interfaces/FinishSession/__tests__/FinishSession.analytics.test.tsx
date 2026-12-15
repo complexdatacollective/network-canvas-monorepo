@@ -151,10 +151,14 @@ describe('FinishSession analytics', () => {
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Finish' }));
 
-    // The question closes, back to the closing screen, where a toast says
+    // The question closes, back to the closing screen, where a dialog says
     // the interview could not be finished.
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
-    expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled();
+    const error = await screen.findByRole('dialog', {
+      description: 'The interview could not be finished.',
+    });
+    await user.click(within(error).getByRole('button', { name: 'Continue' }));
+    expect(await screen.findByRole('button', { name: 'Finish' })).toBeEnabled();
     expect(finishedCalls(tracker)).toEqual([]);
   });
 });

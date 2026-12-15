@@ -50,7 +50,7 @@ import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { useContractFlags } from '../../contract/context';
 import { DynamicValueEntity } from '../../dynamicValues/DynamicValueScope';
 import { useValuesUntilExit } from '../../dynamicValues/useValuesUntilExit';
-import { writeFailureMessage } from '../../forms/writeSubmissionResult';
+import { writeSucceeded } from '../../forms/writeSubmissionResult';
 import { useAssetUrl } from '../../hooks/useAssetUrl';
 import useBeforeNext from '../../hooks/useBeforeNext';
 import useReadyForNextStage from '../../hooks/useReadyForNextStage';
@@ -63,7 +63,6 @@ import { getNetworkNodesForType } from '../../selectors/session';
 import type { AttributePatch } from '../../store/entityAttributePatch';
 import { updateNode as updateNodeAction } from '../../store/modules/session';
 import type { RootState } from '../../store/store';
-import { useInterviewToast } from '../../toast/useInterviewToast';
 import type {
   BeforeNextResult,
   Direction,
@@ -71,7 +70,7 @@ import type {
   StageProps,
 } from '../../types';
 import { useNodeLabel } from '../Anonymisation/useNodeLabel';
-import { usePassphrase } from '../Anonymisation/usePassphrase';
+import { usePlacementLocked } from '../Anonymisation/usePlacementLocked';
 import { useProtectedFormValues } from '../Anonymisation/useProtectedFormValues';
 import { interfaceMessages } from '../messages';
 import { isMapboxStubBrowser } from './isMapboxStubBrowser';
@@ -258,13 +257,21 @@ export default function GeospatialInterface({
   );
 
   const track = useTrack();
-  const { showToast } = useInterviewToast();
   const variables = useStageSelector(getCodebookVariablesForSubjectType);
-  const { unlocked, requirePassphrase, lockedNotice } = usePassphrase();
   const promptVariable = currentPrompt.variable;
-  // A location this prompt would encrypt is only taken once it could be saved.
-  const locationLocked =
-    !!promptVariable && !!variables[promptVariable]?.encrypted && !unlocked;
+  const nodeBeingPlaced = stageNodes[navState.activeIndex];
+  const activeNodes = useMemo(
+    () => (nodeBeingPlaced ? [nodeBeingPlaced] : []),
+    [nodeBeingPlaced],
+  );
+  // Nobody is placed while the passphrase is needed for the name of the
+  // person being placed, or for the location itself: the map takes no
+  // choice until it is entered.
+  const { namesLocked, answerLocked } = usePlacementLocked(
+    activeNodes,
+    promptVariable,
+  );
+  const locationLocked = namesLocked || answerLocked;
 
   const saveLocationValue = useCallback(
     async (value: string | null, selectionKind: 'search' | 'pin') => {
@@ -274,15 +281,7 @@ export default function GeospatialInterface({
       if (!activeNode) return true;
       const nodeId = activeNode[entityPrimaryKeyProperty];
 
-      if (value !== null && locationLocked) {
-        requirePassphrase();
-        showToast({
-          description: intl.formatMessage(lockedNotice),
-          variant: 'info',
-          anchor: 'forward',
-        });
-        return false;
-      }
+      if (locationLocked) return false;
 
       if (value !== null) {
         track('geospatial_location_selected', {
@@ -294,15 +293,7 @@ export default function GeospatialInterface({
         nodeId,
         attributePatch: locationValueToAttributePatch(variable, value),
       });
-      const failure = writeFailureMessage(result);
-      if (failure) {
-        showToast({
-          description: intl.formatMessage(failure),
-          variant: 'destructive',
-          anchor: 'forward',
-        });
-      }
-      return !failure;
+      return writeSucceeded(result);
     },
     [
       updateNode,
@@ -310,15 +301,11 @@ export default function GeospatialInterface({
       navState.activeIndex,
       currentPrompt.variable,
       locationLocked,
-      requirePassphrase,
-      lockedNotice,
-      showToast,
-      intl,
       track,
     ],
   );
 
-  // Every outcome of the save, including a refusal, is reported inside it.
+  // A refused save is reported by the interview itself.
   const saveLocationInOrder = useSavesInOrder(saveLocationValue, isStored);
   const setLocationValue = useCallback(
     (value: string | null, selectionKind: 'search' | 'pin' = 'pin') => {
@@ -364,6 +351,7 @@ export default function GeospatialInterface({
     dataSourceAssetId: mapOptions.dataSourceAssetId,
     dataSourceUrl,
     initialSelectionValue,
+    selectionDisabled: locationLocked,
     onSelectionChange: (value: string) => {
       if (currentPrompt && stageNodes[navState.activeIndex]) {
         setLocationValue(value, 'search');
@@ -567,7 +555,7 @@ export default function GeospatialInterface({
             aria-label="Stubbed map (click to select test feature)"
             lang="en"
             onClick={handleStubMapClick}
-            disabled={!stubReady}
+            disabled={!stubReady || locationLocked}
             data-testid="geospatial-stub-click-area"
             className="bg-accent/10 absolute inset-0 cursor-crosshair"
           />
@@ -605,6 +593,7 @@ export default function GeospatialInterface({
                 aria-label="Deselect"
                 lang="en"
                 icon={<X />}
+                disabled={locationLocked}
                 data-testid="deselect-outside-area-button"
               />
             </div>
@@ -706,7 +695,10 @@ export default function GeospatialInterface({
                 className="w-full"
                 icon={<MapPinOff />}
                 onClick={handleOutsideSelectableAreas}
-                disabled={initialSelectionValue === 'outside-selectable-areas'}
+                disabled={
+                  locationLocked ||
+                  initialSelectionValue === 'outside-selectable-areas'
+                }
                 lang={outsideAreasLocale}
                 data-testid="outside-selectable-areas-button"
               >

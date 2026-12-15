@@ -23,14 +23,6 @@ export class PassphraseRequiredError extends Error {
 }
 
 /**
- * Recognises a PassphraseRequiredError after Redux Toolkit has serialised it
- * into a rejected thunk action, where only its name survives.
- */
-export const isPassphraseRequiredError = (
-  error: { name?: string } | undefined,
-) => error?.name === PASSPHRASE_REQUIRED;
-
-/**
  * Whether storing these attribute values encrypts any of them, by the rule
  * `generateSecureAttributes` applies: a string value of a variable the
  * codebook marks encrypted.

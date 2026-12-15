@@ -20,14 +20,14 @@ const patch = { set: { [testVariableId('agrees')]: true }, unset: [] };
 const unchanged: Reducer<number> = (state = 0) => state;
 
 function makeStore(reducer = unchanged) {
-  const { middleware, writesSettled, trackWrite } =
+  const { middleware, writesSettled, trackWrite, onWriteRefused } =
     createWritesInFlightMiddleware();
   const store = configureStore({
     reducer: { session: reducer },
     middleware: (getDefault) =>
       getDefault({ serializableCheck: false }).concat(middleware),
   });
-  return { store, writesSettled, trackWrite };
+  return { store, writesSettled, trackWrite, onWriteRefused };
 }
 
 // Whether `promise` has settled once everything already queued has run.
@@ -174,5 +174,50 @@ describe('writes in flight', () => {
     await write;
     await expect(settling).resolves.toBe(true);
     expect(interview.writesSettled()).toBeUndefined();
+  });
+
+  describe('refused writes', () => {
+    it('tells a listener of each refused write, with its error', () => {
+      const { store, onWriteRefused } = makeStore();
+      const refused: unknown[] = [];
+      onWriteRefused((error) => refused.push(error));
+
+      store.dispatch(updateEgo.pending('w1', patch));
+      store.dispatch(updateEgo.fulfilled(patch, 'w1', patch));
+      expect(refused).toEqual([]);
+
+      store.dispatch(updateEgo.pending('w2', patch));
+      store.dispatch(updateEgo.rejected(new Error('refused'), 'w2', patch));
+      expect(refused).toEqual([
+        expect.objectContaining({ message: 'refused' }),
+      ]);
+    });
+
+    it('tells a listener of a write whose outcome the store throws on', () => {
+      const throwsOnStore: Reducer<number> = (state = 0, action) => {
+        if (updateEgo.fulfilled.match(action)) throw new Error('duplicate');
+        return state;
+      };
+      const { store, onWriteRefused } = makeStore(throwsOnStore);
+      const refused: unknown[] = [];
+      onWriteRefused((error) => refused.push(error));
+
+      store.dispatch(updateEgo.pending('w1', patch));
+      expect(() =>
+        store.dispatch(updateEgo.fulfilled(patch, 'w1', patch)),
+      ).toThrow('duplicate');
+      expect(refused).toEqual([new Error('duplicate')]);
+    });
+
+    it('stops telling a listener once it is removed', () => {
+      const { store, onWriteRefused } = makeStore();
+      const refused: unknown[] = [];
+      const stop = onWriteRefused((error) => refused.push(error));
+      stop();
+
+      store.dispatch(updateEgo.pending('w1', patch));
+      store.dispatch(updateEgo.rejected(new Error('refused'), 'w1', patch));
+      expect(refused).toEqual([]);
+    });
   });
 });

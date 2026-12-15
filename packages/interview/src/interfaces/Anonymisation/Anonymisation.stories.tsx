@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { SuperJSON } from 'superjson';
 
 import { SyntheticInterview } from '@codaco/protocol-utilities';
@@ -94,28 +94,38 @@ const findPassphraseField = (canvas: ReturnType<typeof within>) =>
 
 const CONFIRM_LABEL = /^Confirm Passphrase/;
 
-// One message covers choosing, entering again, and returning to the stage.
+// One message covers choosing a passphrase and entering it again. A toast
+// shows it, in a portal outside the story's own element.
 const PASSPHRASE_ACCEPTED = 'Passphrase accepted! Click "Next" to continue.';
 const ANY_SUCCESS = /Passphrase accepted/;
 
 /**
  * Submits the passphrase form and waits for the check to show as under way
- * and then to finish with `successMessage`.
+ * and then to finish with a success toast that says the passphrase was
+ * accepted. The toast does not take focus.
  */
-async function submitAndWaitForAcceptance(
-  canvas: ReturnType<typeof within>,
-  successMessage: string,
-) {
+async function submitAndWaitForAcceptance(canvas: ReturnType<typeof within>) {
   await userEvent.click(canvas.getByRole('button', { name: 'Submit' }));
   await expect(
     await canvas.findByText('Checking your passphrase…'),
   ).toBeInTheDocument();
-  await expect(
-    await canvas.findByText(successMessage, {}, { timeout: 10_000 }),
-  ).toBeInTheDocument();
-  await expect(
-    canvas.queryByText('Checking your passphrase…'),
-  ).not.toBeInTheDocument();
+  const toast = await screen.findByRole(
+    'dialog',
+    { name: PASSPHRASE_ACCEPTED },
+    { timeout: 10_000 },
+  );
+  await expect(toast).not.toContainElement(
+    toast.ownerDocument.activeElement as HTMLElement | null,
+  );
+  // The form has gone, and the toast is the only place that says so.
+  await waitFor(() =>
+    expect(
+      canvas.queryByRole('button', { name: 'Submit' }),
+    ).not.toBeInTheDocument(),
+  );
+  for (const message of screen.getAllByText(ANY_SUCCESS)) {
+    await expect(toast).toContainElement(message);
+  }
 }
 
 export const Default: Story = {
@@ -213,7 +223,7 @@ export const ChoosesAPassphrase: Story = {
     await userEvent.type(passphrase, PASSPHRASE);
     await userEvent.clear(confirm);
     await userEvent.type(confirm, PASSPHRASE);
-    await submitAndWaitForAcceptance(canvas, PASSPHRASE_ACCEPTED);
+    await submitAndWaitForAcceptance(canvas);
   },
 };
 
@@ -245,7 +255,7 @@ export const ShorterMinimumLength: Story = {
 
     await userEvent.type(passphrase, 'd');
     await userEvent.type(confirm, 'd');
-    await submitAndWaitForAcceptance(canvas, PASSPHRASE_ACCEPTED);
+    await submitAndWaitForAcceptance(canvas);
   },
 };
 
@@ -255,7 +265,7 @@ export const ReturnsToTheStage: Story = {
     docs: {
       description: {
         story:
-          'The participant chooses a passphrase, moves on, and comes back. The passphrase is still in force, so the stage asks for nothing and says it was entered already.',
+          'The participant chooses a passphrase, moves on, and comes back. The passphrase is still in force, so the stage shows only its explanation. The toast that said the passphrase was accepted closed when the participant left the stage, and it is not shown again.',
       },
     },
   },
@@ -267,17 +277,33 @@ export const ReturnsToTheStage: Story = {
       canvas.getByLabelText(CONFIRM_LABEL, { selector: 'input' }),
       PASSPHRASE,
     );
-    await submitAndWaitForAcceptance(canvas, PASSPHRASE_ACCEPTED);
+    await submitAndWaitForAcceptance(canvas);
 
     await userEvent.click(canvas.getByTestId('next-button'));
     await expect(
       await canvas.findByRole('heading', { name: 'Complete' }),
     ).toBeInTheDocument();
+    // The toast went with the stage.
+    await waitFor(() =>
+      expect(screen.queryByText(ANY_SUCCESS)).not.toBeInTheDocument(),
+    );
     await userEvent.click(canvas.getByTestId('previous-button'));
 
     await expect(
-      await canvas.findByText(PASSPHRASE_ACCEPTED, {}, { timeout: 10_000 }),
+      await canvas.findByRole(
+        'heading',
+        { name: 'Data Anonymisation' },
+        { timeout: 10_000 },
+      ),
     ).toBeInTheDocument();
+    // Once the stage has marked itself ready, as it does when it mounts with
+    // the passphrase in force, it has had its chance to show the toast.
+    await waitFor(() =>
+      expect(canvas.getByTestId('next-button')).toHaveAccessibleDescription(
+        'You can continue to the next step.',
+      ),
+    );
+    await expect(screen.queryByText(ANY_SUCCESS)).not.toBeInTheDocument();
     await expect(
       canvas.queryByRole('button', { name: 'Submit' }),
     ).not.toBeInTheDocument();
@@ -369,10 +395,10 @@ export const ResumedWithProtectedAnswers: Story = {
     await expect(
       canvas.queryByText('Checking your passphrase…'),
     ).not.toBeInTheDocument();
-    await expect(canvas.queryByText(ANY_SUCCESS)).not.toBeInTheDocument();
+    await expect(screen.queryByText(ANY_SUCCESS)).not.toBeInTheDocument();
 
     await userEvent.clear(passphrase);
     await userEvent.type(passphrase, PASSPHRASE);
-    await submitAndWaitForAcceptance(canvas, PASSPHRASE_ACCEPTED);
+    await submitAndWaitForAcceptance(canvas);
   },
 };

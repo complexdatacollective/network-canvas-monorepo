@@ -35,13 +35,13 @@ import type {
 import type { entityAttributesProperty, NcNode } from '@codaco/shared-consts';
 
 import useProtocolForm from '../../forms/useProtocolForm';
-import { rejectedWriteMessage } from '../../forms/writeSubmissionResult';
 import useBeforeNext from '../../hooks/useBeforeNext';
 import useSavesInOrder from '../../hooks/useSavesInOrder';
 import type { AttributePatch } from '../../store/entityAttributePatch';
 import discardChangesDialog, {
   failedCheckReason,
 } from '../discardChangesDialog';
+import { interfaceMessages } from '../messages';
 import type { LeaveGuard } from './useComposerStore';
 
 type Attributes = NcNode[typeof entityAttributesProperty];
@@ -377,11 +377,13 @@ function AttributeFormInner({
 
       try {
         await onSave(entityId, buildPatch);
-      } catch (error) {
+      } catch {
         ownWritesRef.current = ownWritesRef.current.filter(
           (pending) => pending !== ownWrite,
         );
-        return showSaveFailure(rejectedWriteMessage(error));
+        // The interview reports the refused write, so the form shows no
+        // error of its own; leaving asks whether to discard the edit.
+        return interfaceMessages.discardChangesDescription;
       }
       if (failure) return showSaveFailure(failure);
       if (ownWrite) ownWrite.done = true;

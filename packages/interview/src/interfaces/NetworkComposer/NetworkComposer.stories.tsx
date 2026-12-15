@@ -534,12 +534,13 @@ export const EncryptedNames: Story = {
     const addNode = await canvas.findByRole('button', { name: 'Person' });
 
     await userEvent.click(addNode);
-    // The interview's passphrase banner, and its key button's hidden
-    // description, say the same, so only the notice in the tool is looked for.
+    // The toast that asks for the interview's passphrase, and its key
+    // button's hidden description, say the same, so only the notice in the
+    // tool is looked for.
     await expect(
       await screen.findByText(/enter your passphrase to see and change/i, {
         ignore:
-          '[hidden], script, style, [data-testid="passphrase-banner"], [data-testid="passphrase-banner"] *',
+          '[hidden], script, style, [role="dialog"]:has([data-testid="passphrase-banner"]) *',
       }),
     ).toBeInTheDocument();
     await expect(

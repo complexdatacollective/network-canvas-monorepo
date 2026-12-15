@@ -1,4 +1,4 @@
-import { KeyRound, Lock } from 'lucide-react';
+import { KeyRound, Lock, PartyPopper, X } from 'lucide-react';
 
 import { backOut, segment } from '@codaco/art/illustration/motion';
 
@@ -29,7 +29,7 @@ const TEXT = {
   passphrase: 'Passphrase',
   confirm: 'Confirm Passphrase',
   continue: 'Continue',
-  accepted: ['Passphrase accepted!', 'Click "Next" to continue.'],
+  accepted: 'Passphrase accepted! Click "Next" to continue.',
   tooShort: 'Enter at least 8 characters.',
   incorrect: [
     'This passphrase does not match the one used',
@@ -180,8 +180,83 @@ const SECOND_FIELD_Y = SCREEN.y + 168;
 const FIRST_FIELD: Point = [FIELD_X + 80, FIRST_FIELD_Y + 21];
 const SECOND_FIELD: Point = [FIELD_X + 80, SECOND_FIELD_Y + 21];
 const CONTINUE: Point = [SCREEN.x + SCREEN.width - 90, SCREEN.y + 236];
+/** How far the card moves down, once accepted, to clear the toast above it. */
+const ACCEPTED_DROP = 56;
 
-/** The stage's screen: the explanation, then the form or, once accepted, the success message. */
+const ACCEPTED_TOAST = {
+  height: 48,
+  size: 15,
+  y: STAGE.y + 10,
+} as const;
+
+/**
+ * The interview's toast at the top centre of the screen that says the
+ * passphrase was accepted: a pill tinted and outlined in the success colour,
+ * with a party popper in a round chip, the words and a close button. It drops
+ * in from above.
+ */
+function AcceptedToast({ k }: { k: number }) {
+  if (k <= 0) return null;
+  const { height, size, y } = ACCEPTED_TOAST;
+  const chip = height / 2 - 6;
+  const words = TEXT.accepted.length * size * 0.56;
+  const width = 6 + chip * 2 + 14 + words + 44;
+  const left = STAGE_CENTER_X - width / 2;
+  const middle = y + height / 2;
+  return (
+    <g
+      opacity={Math.min(1, k * 2)}
+      transform={`translate(0 ${String(lerp(-height - 16, 0, k))})`}
+    >
+      <rect
+        x={left}
+        y={y}
+        width={width}
+        height={height}
+        rx={height / 2}
+        className="fill-cyber-grape stroke-success"
+        strokeWidth={2.5}
+      />
+      <circle
+        cx={left + 6 + chip}
+        cy={middle}
+        r={chip}
+        className="fill-success"
+      />
+      <PartyPopper
+        x={left + 6 + chip - 10}
+        y={middle - 10}
+        width={20}
+        height={20}
+        strokeWidth={2.4}
+        className="text-white"
+      />
+      <text
+        x={left + 6 + chip * 2 + 14}
+        y={middle + size * 0.35}
+        fontSize={size}
+        fontWeight={700}
+        className="fill-white"
+      >
+        {TEXT.accepted}
+      </text>
+      <X
+        x={left + width - 30}
+        y={middle - 8}
+        width={16}
+        height={16}
+        strokeWidth={2.6}
+        className="text-white/80"
+      />
+    </g>
+  );
+}
+
+/**
+ * The stage's screen: the explanation, then the form. Once the passphrase is
+ * accepted the form goes, leaving the explanation, and a toast at the top
+ * centre of the screen says that it was accepted.
+ */
 function PassphraseScreen({
   first,
   second,
@@ -195,72 +270,52 @@ function PassphraseScreen({
   focus?: 'first' | 'second';
   press?: number;
   errors?: Readonly<{ first?: boolean; second?: boolean }>;
-  /** 0 to 1, the form giving way to the success message. */
+  /** 0 to 1, the form giving way and the toast arriving. */
   accepted?: number;
 }) {
   const form = 1 - smooth(accepted);
-  const height = lerp(SCREEN.height, 184, smooth(accepted));
-  const success = backOut(segment(accepted, 0.4, 0.6));
+  const height = lerp(SCREEN.height, 92, smooth(accepted));
+  const drop = lerp(0, ACCEPTED_DROP, smooth(accepted));
+  const toast = backOut(segment(accepted, 0.4, 0.6));
   return (
     <>
-      <Card x={SCREEN.x} y={SCREEN.y} width={SCREEN.width} height={height} />
-      <text
-        x={SCREEN.x + 30}
-        y={SCREEN.y + 38}
-        fontSize={24}
-        fontWeight={900}
-        className="fill-white"
-      >
-        {TEXT.heading}
-      </text>
-      <TextBar x={SCREEN.x + 30} y={SCREEN.y + 60} width={300} />
-      {form > 0 ? (
-        <g opacity={form}>
-          <PassphraseField
-            x={FIELD_X}
-            y={FIRST_FIELD_Y}
-            width={FIELD_WIDTH}
-            label={TEXT.passphrase}
-            value={first}
-            caret={focus === 'first'}
-            error={errors.first === true ? [TEXT.tooShort] : []}
-          />
-          <PassphraseField
-            x={FIELD_X}
-            y={SECOND_FIELD_Y}
-            width={FIELD_WIDTH}
-            label={TEXT.confirm}
-            value={second}
-            caret={focus === 'second'}
-            error={errors.second === true ? [TEXT.tooShort] : []}
-          />
-          <ContinueButton x={CONTINUE[0]} y={CONTINUE[1]} press={press} />
-        </g>
-      ) : null}
-      {success > 0 ? (
-        <g transform={pivot(STAGE_CENTER_X, SCREEN.y + 130, success)}>
-          <rect
-            x={FIELD_X}
-            y={SCREEN.y + 96}
-            width={FIELD_WIDTH}
-            height={68}
-            rx={12}
-            className="fill-success"
-          />
-          {TEXT.accepted.map((line, i) => (
-            <text
-              key={line}
-              x={FIELD_X + 20}
-              y={SCREEN.y + 124 + i * 22}
-              fontSize={16}
-              fontWeight={i === 0 ? 900 : 700}
-              className="fill-white"
-            >
-              {line}
-            </text>
-          ))}
-        </g>
-      ) : null}
+      <g transform={`translate(0 ${String(drop)})`}>
+        <Card x={SCREEN.x} y={SCREEN.y} width={SCREEN.width} height={height} />
+        <text
+          x={SCREEN.x + 30}
+          y={SCREEN.y + 38}
+          fontSize={24}
+          fontWeight={900}
+          className="fill-white"
+        >
+          {TEXT.heading}
+        </text>
+        <TextBar x={SCREEN.x + 30} y={SCREEN.y + 60} width={300} />
+        {form > 0 ? (
+          <g opacity={form}>
+            <PassphraseField
+              x={FIELD_X}
+              y={FIRST_FIELD_Y}
+              width={FIELD_WIDTH}
+              label={TEXT.passphrase}
+              value={first}
+              caret={focus === 'first'}
+              error={errors.first === true ? [TEXT.tooShort] : []}
+            />
+            <PassphraseField
+              x={FIELD_X}
+              y={SECOND_FIELD_Y}
+              width={FIELD_WIDTH}
+              label={TEXT.confirm}
+              value={second}
+              caret={focus === 'second'}
+              error={errors.second === true ? [TEXT.tooShort] : []}
+            />
+            <ContinueButton x={CONTINUE[0]} y={CONTINUE[1]} press={press} />
+          </g>
+        ) : null}
+      </g>
+      <AcceptedToast k={toast} />
     </>
   );
 }
@@ -269,8 +324,9 @@ function PassphraseScreen({
 
 /**
  * Shows an anonymisation stage where the participant types a passphrase, types
- * it again to confirm it, and presses Continue, and once the passphrase is
- * accepted the Next button is highlighted.
+ * it again to confirm it, and presses Continue. Once the passphrase is
+ * accepted, the form goes, a toast at the top of the screen says so, and the
+ * Next button is highlighted.
  */
 export const AnonymisationIntroScene = defineScene(6.2, ({ t }) => {
   const accepted = segment(t, 4.0, 0.7);

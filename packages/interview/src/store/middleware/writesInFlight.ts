@@ -32,6 +32,12 @@ const isSessionWrite = isAsyncThunkAction(
 // turn by a symbol of its own.
 type WriteKey = string | symbol;
 
+/**
+ * Called with the error of a session write that was refused: rejected by its
+ * thunk, or not stored because a reducer threw on its outcome.
+ */
+export type WriteRefusedListener = (error: unknown) => void;
+
 type Waiting = {
   writes: Set<WriteKey>;
   refused: boolean;
@@ -53,9 +59,13 @@ export function createWritesInFlightMiddleware(): {
   // Counts a write asked for but still waiting its turn to be dispatched as
   // under way until `stored` settles, refused unless it resolves true.
   trackWrite: (stored: Promise<boolean>) => void;
+  // Calls `listener` with the error of every session write refused from now
+  // on, until the function it returns is called.
+  onWriteRefused: (listener: WriteRefusedListener) => () => void;
 } {
   const inFlight = new Set<WriteKey>();
   let waiting: Waiting[] = [];
+  const refusedListeners = new Set<WriteRefusedListener>();
 
   const settle = (key: WriteKey, stored: boolean) => {
     inFlight.delete(key);
@@ -79,12 +89,19 @@ export function createWritesInFlightMiddleware(): {
     // A reducer that throws on a write's outcome has not stored it, and must
     // not leave it under way for good, or everything waiting would hang.
     let stored = false;
+    let error: unknown = 'error' in action ? action.error : undefined;
     try {
       const result = next(action);
       stored = requestStatus === 'fulfilled';
       return result;
+    } catch (thrown) {
+      error = thrown;
+      throw thrown;
     } finally {
       settle(requestId, stored);
+      if (!stored) {
+        for (const listener of refusedListeners) listener(error);
+      }
     }
   };
 
@@ -105,5 +122,12 @@ export function createWritesInFlightMiddleware(): {
     );
   };
 
-  return { middleware, writesSettled, trackWrite };
+  const onWriteRefused = (listener: WriteRefusedListener) => {
+    refusedListeners.add(listener);
+    return () => {
+      refusedListeners.delete(listener);
+    };
+  };
+
+  return { middleware, writesSettled, trackWrite, onWriteRefused };
 }

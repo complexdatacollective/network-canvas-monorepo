@@ -1,18 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { createMessageError } from '@codaco/app-i18n/messages';
-
-import { runtimeMessages } from '../../i18n/runtimeMessages';
 import {
   createEncryptionStore,
   NAME_VARIABLE,
   NODE_TYPE,
 } from '../../interfaces/Anonymisation/__tests__/encryptionFixtures';
 import { addNode } from '../../store/modules/session';
-import {
-  rejectedWriteMessage,
-  writeSubmissionResult,
-} from '../writeSubmissionResult';
+import { writeSubmissionResult } from '../writeSubmissionResult';
 
 const addProtectedPerson = (store: ReturnType<typeof createEncryptionStore>) =>
   store.dispatch(
@@ -24,20 +18,28 @@ const addProtectedPerson = (store: ReturnType<typeof createEncryptionStore>) =>
     }),
   );
 
-describe('the reason a protected answer was not saved', () => {
-  it('asks for the passphrase while one could still be entered', async () => {
+describe('a form submission for a protected answer that was not saved', () => {
+  // The interview reports the refused write itself (RefusedWriteDialog), so
+  // the form only stays open, with no error of its own.
+  it('keeps the form open without an error of its own', async () => {
     const store = createEncryptionStore([]);
 
     expect(writeSubmissionResult(await addProtectedPerson(store))).toEqual({
       success: false,
-      formErrors: [
-        createMessageError(runtimeMessages.protectedAnswersNotSaved),
-      ],
     });
-    await expect(addProtectedPerson(store).unwrap()).rejects.toSatisfy(
-      (error) =>
-        rejectedWriteMessage(error) ===
-        runtimeMessages.protectedAnswersNotSaved,
+  });
+
+  it('reports success once the answer is saved', async () => {
+    const store = createEncryptionStore([]);
+    const added = await store.dispatch(
+      addNode({
+        type: NODE_TYPE,
+        attributeData: { [NAME_VARIABLE]: 'Alice' },
+        useEncryption: false,
+        currentStep: 0,
+      }),
     );
+
+    expect(writeSubmissionResult(added)).toEqual({ success: true });
   });
 });
