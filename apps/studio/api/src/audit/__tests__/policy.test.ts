@@ -293,6 +293,7 @@ describe('audit mutation policy', () => {
       'Delete',
       'RefactorDeleteVariable',
       'RefactorDeleteEntityType',
+      'RefactorSetEdgeTypeDirection',
     ] as const) {
       expect(RPC_MUTATION_AUDIT_POLICIES[tag], tag).toEqual({
         kind: 'required',
