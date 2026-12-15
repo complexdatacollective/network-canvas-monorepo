@@ -48,9 +48,16 @@ import useProtocolForm from '../useProtocolForm';
 const NODE_TYPE = testTypeId('person');
 const NAME = testVariableId('name');
 const NOTE = testVariableId('note');
+const SHOWS_NAME = testVariableId('shows name');
+const OTHER_NAME = testVariableId('other name');
+const OTHER_NOTE = testVariableId('other note');
 const NAME_FIELD = testId('field name');
 const NOTE_FIELD = testId('field note');
+const SHOWS_NAME_FIELD = testId('field shows name');
+const OTHER_NAME_FIELD = testId('field other name');
+const OTHER_NOTE_FIELD = testId('field other note');
 const HAS_NAME = testId('has name');
+const NAME_SHOWN = testId('name shown');
 const NODE_ID = 'node-1';
 const PASSPHRASE = 'locked logic passphrase';
 
@@ -63,6 +70,20 @@ const variables: Record<string, Variable> = {
     type: 'text',
     component: 'Text',
     validation: { required: true },
+  },
+  // Answered to show the name's question (`NAME_SHOWN`).
+  [SHOWS_NAME]: { name: 'shows_name', type: 'text', component: 'Text' },
+  [OTHER_NAME]: {
+    name: 'other_name',
+    type: 'text',
+    component: 'Text',
+    validation: { differentFrom: asEntityAttributeReference(NAME) },
+  },
+  [OTHER_NOTE]: {
+    name: 'other_note',
+    type: 'text',
+    component: 'Text',
+    validation: { differentFrom: asEntityAttributeReference(NOTE) },
   },
 };
 
@@ -100,6 +121,57 @@ const formShowingNote = (when: 'met' | 'notMet') =>
     ],
   }) as unknown as ReturnType<typeof formOf<FormField>>;
 
+const namesShown = dynamicValueNameFor({
+  kind: 'condition',
+  conditionId: NAME_SHOWN,
+});
+
+const fieldOf = (id: string, variable: string, prompt: string) => ({
+  id,
+  variable: asEntityAttributeReference(variable),
+  prompt: { en: prompt },
+});
+
+/**
+ * The question that shows the name's, then the name's question, shown only
+ * while that one is answered: logic that reads an answer in the clear, so it
+ * is decided while the name is locked. Then a question whose rule names the
+ * name.
+ */
+const formShowingName = () =>
+  ({
+    content: {
+      en: [
+        fieldBlockMarkdown(SHOWS_NAME_FIELD),
+        `{${namesShown}, select, true {${fieldBlockMarkdown(NAME_FIELD)}} other {}}`,
+        fieldBlockMarkdown(OTHER_NAME_FIELD),
+      ].join('\n\n'),
+    },
+    fields: [
+      fieldOf(SHOWS_NAME_FIELD, SHOWS_NAME, 'Shows name'),
+      fieldOf(NAME_FIELD, NAME, 'Name'),
+      fieldOf(OTHER_NAME_FIELD, OTHER_NAME, 'Other name'),
+    ],
+  }) as unknown as ReturnType<typeof formOf<FormField>>;
+
+/**
+ * `formShowingNote('met')`, then a question whose rule names the note: the
+ * note is locked while it is shown, as the logic around it reads the locked
+ * name.
+ */
+const formComparingNote = () => {
+  const form = formShowingNote('met');
+  return {
+    content: {
+      en: [form.content.en, fieldBlockMarkdown(OTHER_NOTE_FIELD)].join('\n\n'),
+    },
+    fields: [
+      ...form.fields,
+      fieldOf(OTHER_NOTE_FIELD, OTHER_NOTE, 'Other note'),
+    ],
+  } as unknown as ReturnType<typeof formOf<FormField>>;
+};
+
 const stageWith = (form: ReturnType<typeof formOf<FormField>>) =>
   ({
     id: 'stage',
@@ -121,6 +193,22 @@ const stageWith = (form: ReturnType<typeof formOf<FormField>>) =>
             options: {
               type: NODE_TYPE,
               attribute: NAME,
+              operator: 'EXISTS',
+            },
+          },
+        ],
+      },
+      // "Show if" the question that shows the name has an answer.
+      [NAME_SHOWN]: {
+        about: 'node',
+        join: 'AND',
+        rules: [
+          {
+            type: 'node',
+            id: testId('name shown rule'),
+            options: {
+              type: NODE_TYPE,
+              attribute: SHOWS_NAME,
               operator: 'EXISTS',
             },
           },
@@ -159,12 +247,13 @@ async function renderPersonForm({
   unlocked = false,
   note = 'Kept note',
   showNoteWhen = 'met',
+  form = formShowingNote(showNoteWhen),
 }: {
   unlocked?: boolean;
   note?: string | null;
   showNoteWhen?: 'met' | 'notMet';
+  form?: ReturnType<typeof formOf<FormField>>;
 } = {}) {
-  const form = formShowingNote(showNoteWhen);
   const stage = stageWith(form);
   const name = 'Alice';
   const sessionState: SessionState = {
@@ -214,10 +303,11 @@ async function renderPersonForm({
 
   const patches: AttributePatch[] = [];
   function PersonForm() {
-    const { formContent, toAttributePatch, locked } = useProtocolForm({
-      form,
-      currentEntityId: NODE_ID,
-    });
+    const { formContent, toAttributePatch, locked, passphraseNeeded } =
+      useProtocolForm({
+        form,
+        currentEntityId: NODE_ID,
+      });
     return (
       <Form
         aria-label="Person"
@@ -228,6 +318,9 @@ async function renderPersonForm({
         }}
       >
         <output data-testid="locked">{JSON.stringify(locked)}</output>
+        <output data-testid="passphrase-needed">
+          {String(passphraseNeeded)}
+        </output>
         {formContent}
       </Form>
     );
@@ -360,5 +453,80 @@ describe('a form whose logic reads a locked answer', () => {
       [NAME]: 'answered',
       [NOTE]: 'unanswered',
     });
+  });
+});
+
+describe('a rule naming a question that the form asks', () => {
+  const PASSPHRASE_ERROR = /Enter your passphrase, then try again/;
+  const DIFFERENT_ERROR = /must be different/;
+
+  const passphraseNeeded = () =>
+    screen.getByTestId('passphrase-needed').textContent;
+
+  it('compares with no answer, and needs no passphrase, while logic hides that question, though its stored answer is locked', async () => {
+    const { patches, submit } = await renderPersonForm({
+      form: formShowingName(),
+    });
+    expect(screen.queryByLabelText('Name')).toBeNull();
+    expect(lockedAnswers()).toEqual({ [NAME]: 'answered' });
+    const other = screen.getByLabelText('Other name');
+    fireEvent.change(other, { target: { value: 'Al' } });
+
+    submit();
+
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(patches[0]?.set).toEqual({ [OTHER_NAME]: 'Al' });
+    expect(other).not.toHaveAccessibleDescription(PASSPHRASE_ERROR);
+    expect(passphraseNeeded()).toBe('false');
+  });
+
+  it('asks for the passphrase while that question is shown locked, and not once logic hides it again', async () => {
+    const { patches, submit } = await renderPersonForm({
+      form: formShowingName(),
+    });
+    const showsName = screen.getByLabelText('Shows name');
+    fireEvent.change(showsName, { target: { value: 'yes' } });
+    await waitFor(() => expect(screen.getByLabelText('Name')).toBeDisabled());
+    const other = screen.getByLabelText('Other name');
+    fireEvent.change(other, { target: { value: 'Al' } });
+
+    submit();
+
+    await waitFor(() =>
+      expect(other).toHaveAccessibleDescription(PASSPHRASE_ERROR),
+    );
+    expect(patches).toHaveLength(0);
+    expect(passphraseNeeded()).toBe('true');
+
+    fireEvent.change(showsName, { target: { value: '' } });
+    await waitFor(() => expect(screen.queryByLabelText('Name')).toBeNull());
+
+    submit();
+
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(patches[0]?.set).toEqual({ [OTHER_NAME]: 'Al' });
+    expect(passphraseNeeded()).toBe('false');
+  });
+
+  it('compares with the stored answer to that question while it is shown locked', async () => {
+    const { patches, submit } = await renderPersonForm({
+      form: formComparingNote(),
+    });
+    expect(screen.getByLabelText(NOTE_LABEL)).toBeDisabled();
+    const other = screen.getByLabelText('Other note');
+    fireEvent.change(other, { target: { value: 'Kept note' } });
+
+    submit();
+
+    await waitFor(() =>
+      expect(other).toHaveAccessibleDescription(DIFFERENT_ERROR),
+    );
+    expect(patches).toHaveLength(0);
+
+    fireEvent.change(other, { target: { value: 'Another note' } });
+    submit();
+
+    await waitFor(() => expect(patches).toHaveLength(1));
+    expect(patches[0]?.set).toEqual({ [OTHER_NOTE]: 'Another note' });
   });
 });

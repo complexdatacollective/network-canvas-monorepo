@@ -74,6 +74,7 @@ import {
 } from './useValidationNetwork';
 
 const NO_VARIABLES: readonly string[] = [];
+const NO_FIELDS: ReadonlySet<string> = new Set();
 
 const lockedAnswerOf = (locked: LockedAnswers, variable: string) =>
   Object.hasOwn(locked, variable) ? locked[variable] : undefined;
@@ -203,15 +204,21 @@ function ProtocolFormFields({
 
 /**
  * Records, for as long as a field is on screen, that it is: a field in a
- * version of a logic block that is not shown is not mounted.
+ * version of a logic block that is not shown is not mounted. While the field
+ * is locked too, it says so through `showLocked`, which returns what undoes
+ * that.
  */
 function ShownField({
   fieldId,
   shown,
+  locked,
+  showLocked,
   children,
 }: {
   fieldId: string;
   shown: RefObject<Set<string>>;
+  locked: boolean;
+  showLocked: (fieldId: string) => () => void;
   children: ReactNode;
 }) {
   useLayoutEffect(() => {
@@ -221,6 +228,10 @@ function ShownField({
       fields.delete(fieldId);
     };
   }, [fieldId, shown]);
+  useLayoutEffect(
+    () => (locked ? showLocked(fieldId) : undefined),
+    [fieldId, locked, showLocked],
+  );
   return children;
 }
 
@@ -234,6 +245,7 @@ function ProtocolFormDocument({
   nodes,
   fields,
   shown,
+  showLocked,
   unavailableVariables,
   lockedVariables,
   initialValues,
@@ -251,6 +263,8 @@ function ProtocolFormDocument({
   /** The fields the document places, in the language shown. */
   fields: readonly FieldDefinition[];
   shown: RefObject<Set<string>>;
+  /** Records that a locked field is on screen (see `ShownField`). */
+  showLocked: (fieldId: string) => () => void;
   autoFocus: boolean;
   onEmptyChange: (empty: boolean) => void;
 }) {
@@ -267,12 +281,18 @@ function ProtocolFormDocument({
     (fieldId: string, { first }: Readonly<{ first: boolean }>) => {
       const field = byId.get(fieldId);
       if (field === undefined) return null;
+      const locked = lockedAnswerOf(lockedVariables, field.variable);
       return (
-        <ShownField fieldId={fieldId} shown={shown}>
+        <ShownField
+          fieldId={fieldId}
+          shown={shown}
+          locked={locked !== undefined}
+          showLocked={showLocked}
+        >
           <ProtocolFormField
             field={field}
             unavailable={unavailableVariables.includes(field.variable)}
-            locked={lockedAnswerOf(lockedVariables, field.variable)}
+            locked={locked}
             initialValue={initialValueOf(initialValues, field.variable)}
             autoFocus={autoFocus && first}
             validationContext={fieldContext}
@@ -286,6 +306,7 @@ function ProtocolFormDocument({
     [
       byId,
       shown,
+      showLocked,
       unavailableVariables,
       lockedVariables,
       initialValues,
@@ -565,9 +586,7 @@ export default function useProtocolForm({
   // shown, whether or not logic shows them now, and those of the controls its
   // interface asks before them. While the form is on screen their answers are
   // the form's alone: one that logic hides has none, whatever is stored. The
-  // form's text, logic and labels read them so (`FormDynamicValues`), and so
-  // do its validation rules, which never compare with a stored answer to one
-  // of them (`formVariables` in the validation context).
+  // form's text, logic and labels read them so (`FormDynamicValues`).
   const formVariables = useMemo(
     () => [
       ...precedingVariables,
@@ -575,6 +594,42 @@ export default function useProtocolForm({
     ],
     [precedingVariables, fieldsMetadata],
   );
+
+  // The locked fields on screen, by id (see `ShownField`). A form without
+  // text shows every field.
+  const [shownLockedFields, setShownLockedFields] =
+    useState<ReadonlySet<string>>(NO_FIELDS);
+  const showLocked = useCallback((fieldId: string) => {
+    const record = (shown: boolean) =>
+      setShownLockedFields((current) => {
+        if (current.has(fieldId) === shown) return current;
+        const next = new Set(current);
+        if (shown) next.add(fieldId);
+        else next.delete(fieldId);
+        return next;
+      });
+    record(true);
+    return () => record(false);
+  }, []);
+
+  // The variables whose answer, for the form's validation rules, is the one
+  // on the form: `formVariables`, except a question shown locked, whose
+  // stored answer is its answer and is kept when the form is saved. A rule
+  // naming one of these never compares with its stored answer
+  // (`getComparisonValue`), so it never waits for that answer to be
+  // decrypted, nor fails for want of the passphrase
+  // (`useValidationNetwork`): both are given this one list.
+  const answeredOnForm = useMemo(() => {
+    const shownLocked = new Set(
+      fieldsMetadata.flatMap((field) =>
+        lockedAnswerOf(locked, field.variable) !== undefined &&
+        (form === undefined || shownLockedFields.has(field.id))
+          ? [field.variable]
+          : [],
+      ),
+    );
+    return formVariables.filter((variable) => !shownLocked.has(variable));
+  }, [form, fieldsMetadata, locked, shownLockedFields, formVariables]);
 
   // The form starts from the host's values, or from the entity's stored
   // answers to its questions when the host gives none. Whichever it is, a
@@ -631,6 +686,7 @@ export default function useProtocolForm({
           : [],
       ),
       currentEntityId,
+      answeredOnForm,
     );
 
   const validationContext = useMemo<FormValidationContext | null>(() => {
@@ -647,7 +703,7 @@ export default function useProtocolForm({
     return {
       ...formContext,
       stageSubject,
-      formVariables,
+      formVariables: answeredOnForm,
       ...(currentEntityId !== undefined ? { currentEntityId } : {}),
       // A new entity is created with these values, so the rules of the
       // fields compare with them while it is being created.
@@ -661,7 +717,7 @@ export default function useProtocolForm({
     currentEntityId,
     newEntityAttributes,
     formValueAliases,
-    formVariables,
+    answeredOnForm,
     stableSubject,
   ]);
 
@@ -794,6 +850,7 @@ export default function useProtocolForm({
         })}
         fields={fieldsMetadata}
         shown={shownFieldIds}
+        showLocked={showLocked}
         unavailableVariables={unavailableVariables}
         lockedVariables={locked}
         initialValues={formInitialValues}
