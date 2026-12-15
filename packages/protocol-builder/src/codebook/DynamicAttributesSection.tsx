@@ -32,7 +32,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.dynamicAttributesSection.title',
     defaultMessage: 'Dynamic attributes',
     description:
-      'Heading of the section of the node type, edge type or participant editor that lists its dynamic attributes: values, such as a name or a short phrase, that the codebook defines and that text in any stage can show.',
+      'Heading of the section of the node type, edge type or participant editor that lists its dynamic attributes: values, such as a name or a short phrase, that the codebook defines and that can be shown in the text of any stage.',
   },
   description: {
     id: 'protocolBuilder.dynamicAttributesSection.description',
@@ -57,7 +57,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.dynamicAttributesSection.edit',
     defaultMessage: 'Edit',
     description:
-      'Button beside one dynamic attribute in the list, which opens its name and value.',
+      'Button beside one dynamic attribute in the list, which opens a dialog where its name and value can be changed.',
   },
   delete: {
     id: 'protocolBuilder.dynamicAttributesSection.delete',

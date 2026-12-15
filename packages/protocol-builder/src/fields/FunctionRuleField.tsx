@@ -56,7 +56,7 @@ const messages = defineMessages({
     defaultMessage:
       'There is no function whose result a rule can compare here.',
     description:
-      'Shown in place of the list of functions in the rule editor when none can be compared where the rule is.',
+      'Shown in place of the list of functions in the rule editor when no function can be compared where the rule is used.',
   },
 });
 

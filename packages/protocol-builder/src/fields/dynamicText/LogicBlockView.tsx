@@ -47,7 +47,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.logicBlock.addNumberForms',
     defaultMessage: 'Add a version for each number form of {language}',
     description:
-      'Button at the foot of a logic block that has a version for singular or plural numbers, shown when the block lacks versions for some of the number forms of the language being edited, as a block copied from another language can. It adds the missing versions, empty. language is the name of the language being edited, such as “Arabic”.',
+      'Button at the foot of a logic block that has a version for singular or plural numbers, shown when the block lacks versions for some of the number forms of the language being edited, which can happen when the block was copied from another language. It adds the missing versions, empty. language is the name of the language being edited, such as “Arabic”.',
   },
 });
 

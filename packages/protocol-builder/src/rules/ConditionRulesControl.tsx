@@ -27,14 +27,14 @@ const messages = defineMessages({
     id: 'protocolBuilder.conditionRules.aboutLabel',
     defaultMessage: 'Check rules against',
     description:
-      'Label of the control where a researcher chooses which of the nodes that a text refers to the rules of an “If” are asked of, for text that refers to more than one (a pair of nodes).',
+      'Label of the control where a researcher chooses which node the rules of an “If” are checked against. It is shown when the wording refers to more than one node, such as a pair of nodes.',
   },
   aboutHint: {
     id: 'protocolBuilder.conditionRules.aboutHint',
     defaultMessage:
       'This wording refers to two nodes. Node rules and edge rules are checked against the node that you choose here.',
     description:
-      'Guidance under the control where a researcher chooses which node the rules of an “If” are asked of.',
+      'Guidance under the “Check rules against” control, where a researcher chooses which node the rules of an “If” are checked against.',
   },
   match: {
     id: 'protocolBuilder.conditionRules.match',
@@ -47,7 +47,7 @@ const messages = defineMessages({
     defaultMessage:
       'A rule can ask whether a node is the participant only in the fields of a Family Pedigree stage’s person form. Remove this rule.',
     description:
-      'Problem shown under the rules of an “If” that has a rule asking whether a node is the participant (the person being interviewed), where the rule cannot be used. The rule can be used only in the fields of a Family Pedigree stage’s person form (a form about one person in the participant’s family): in their text, their inline logic and their logic blocks. It cannot be used anywhere else, including a node type’s Label and every dynamic attribute.',
+      'Problem shown under the rules of an “If” that has a rule asking whether a node is the participant (the person being interviewed), where the rule cannot be used. The rule can be used only in the fields of a Family Pedigree stage’s person form (a form about one person in the participant’s family): in their wording, their inline logic and their logic blocks. It cannot be used anywhere else, including a node type’s Label and every dynamic attribute.',
   },
   noRules: {
     id: 'protocolBuilder.conditionRules.noRules',
@@ -62,31 +62,31 @@ const ABOUT_LABELS = defineMessages({
     id: 'protocolBuilder.conditionRules.aboutNode',
     defaultMessage: 'The node',
     description:
-      'Choice of what the rules of an “If” are asked of: the one node (network member) that the text refers to.',
+      'Choice in the “Check rules against” control: the one node (network member) that the wording refers to.',
   },
   edge: {
     id: 'protocolBuilder.conditionRules.aboutEdge',
     defaultMessage: 'The edge',
     description:
-      'Choice of what the rules of an “If” are asked of: the one edge (relationship) that the text refers to.',
+      'Choice in the “Check rules against” control: the one edge (relationship) that the wording refers to.',
   },
   dyadSource: {
     id: 'protocolBuilder.conditionRules.aboutFirstNode',
     defaultMessage: 'The first node of the pair',
     description:
-      'Choice of what the rules of an “If” are asked of, for text that refers to a pair of nodes: the first of the two.',
+      'Choice in the “Check rules against” control, for wording that refers to a pair of nodes: the first node of the two.',
   },
   dyadTarget: {
     id: 'protocolBuilder.conditionRules.aboutSecondNode',
     defaultMessage: 'The second node of the pair',
     description:
-      'Choice of what the rules of an “If” are asked of, for text that refers to a pair of nodes: the second of the two.',
+      'Choice in the “Check rules against” control, for wording that refers to a pair of nodes: the second node of the two.',
   },
   focal: {
     id: 'protocolBuilder.conditionRules.aboutFocalNode',
     defaultMessage: 'The node being asked about',
     description:
-      'Choice of what the rules of an “If” are asked of, for text shown while the participant is asked about one node in particular.',
+      'Choice in the “Check rules against” control, for wording that is shown while the participant is asked about one particular node: that node.',
   },
 }) satisfies Record<ConditionRole, MessageDescriptor>;
 

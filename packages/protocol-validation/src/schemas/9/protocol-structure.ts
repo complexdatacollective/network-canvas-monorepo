@@ -73,7 +73,7 @@ const protocolStructureShape = z.strictObject({
           ctx.addIssue({
             code: 'custom' as const,
             message:
-              'This stage comes after a finish stage, so no participant can reach it.',
+              'This stage comes after a Finish Screen stage, so no participant can reach it.',
             path: [problem.stageIndex],
           });
           break;

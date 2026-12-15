@@ -568,7 +568,7 @@ const parameterProblemMessages = defineMessages({
     id: 'protocolBuilder.functions.countInvalid',
     defaultMessage: 'Enter a whole number from {min} to {max}.',
     description:
-      'Shown under how many letters the function First letters keeps, when what is entered is not a whole number in the range that the protocol allows. min and max are the smallest and largest numbers allowed, such as 1 and 100.',
+      'Shown under the field for the number of letters that the function First letters keeps, when what is entered is not a whole number in the range that the protocol allows. min and max are the smallest and largest numbers allowed, such as 1 and 100.',
   },
   valueRequired: {
     id: 'protocolBuilder.functions.valueRequired',

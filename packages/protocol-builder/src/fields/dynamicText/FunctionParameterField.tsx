@@ -57,9 +57,9 @@ const messages = defineMessages({
   findAttributeDescription: {
     id: 'protocolBuilder.functions.findAttributeDescription',
     defaultMessage:
-      'Shows the answer to the first of the node’s text attributes whose name contains the text to look for, or matches it as a regular expression, and that has an answer. An attribute whose whole name matches is tried first, then the others in codebook order.',
+      'Shows the answer to the first of the node’s text attributes whose name contains the text to look for, or matches it as a regular expression, and that has an answer. An attribute whose whole name matches is tried first, then the others in the order in which the codebook lists them.',
     description:
-      'Explains the function Find attribute above its parameters. A regular expression is a pattern of text written in a standard notation. The codebook is where the protocol defines its node types and their attributes; codebook order is the order in which the attributes are listed there.',
+      'Explains the function Find attribute above its parameters. A regular expression is a pattern of text written in a standard notation. The codebook is where the protocol defines its node types and their attributes.',
   },
   nodeNumberDescription: {
     id: 'protocolBuilder.functions.nodeNumberDescription',
@@ -157,9 +157,9 @@ const messages = defineMessages({
   valueSearch: {
     id: 'protocolBuilder.functions.valueSearch',
     defaultMessage:
-      'Looks for the answer to {value} among the names of the text attributes of {nodeType} nodes, so it can find any of them.',
+      'Looks for the answer to {value} among the names of the text attributes of {nodeType} nodes. The answer is known only during the interview, so any of these attributes could be found.',
     description:
-      'Shown under the parameter of the function Find attribute when the text that it looks for is the answer to another value. value is the name of that value, such as “nickname”; nodeType is the name of the node type, such as “Person”.',
+      'Shown under the parameter of the function Find attribute, in place of the list of attributes that it finds, when the text that it looks for is the answer to another value. value is the name of that value, such as “nickname”; nodeType is the name of the node type, such as “Person”.',
   },
   exampleName: {
     id: 'protocolBuilder.functions.exampleName',

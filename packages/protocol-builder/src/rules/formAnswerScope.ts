@@ -12,14 +12,14 @@ const messages = defineMessages({
   insideBlock: {
     id: 'protocolBuilder.formAnswers.insideBlock',
     defaultMessage:
-      'A field inside this logic block collects this attribute, so it cannot decide which content the block shows.',
+      'A field inside this logic block collects this attribute, so it cannot be used to choose which version of the block is shown.',
     description:
-      'Why an attribute cannot be chosen for a rule of a logic block in a form: the question that collects it is inside the same logic block, so it is shown only after the block has decided what to show.',
+      'Why an attribute cannot be chosen for a rule of a logic block in a form: the question that collects it is inside the same logic block, so that question is shown only when the block shows the version that contains it.',
   },
   otherVersion: {
     id: 'protocolBuilder.formAnswers.otherVersion',
     defaultMessage:
-      'This attribute is collected only by fields in another version of a logic block that contains this block, so those fields are never shown with this logic block.',
+      'This attribute is collected only by fields in another version of a logic block that contains this block, so those fields are never shown together with this logic block.',
     description:
       'Why an attribute cannot be chosen for a rule of a logic block in a form: the logic block is inside one version of a larger logic block, and the only question that collects the attribute is in a different version of that larger block. The participant sees only one version, so that question is never shown together with this logic block. A version is one of the alternative contents of a logic block.',
   },

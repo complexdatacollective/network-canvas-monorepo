@@ -108,7 +108,7 @@ const messages = defineMessages({
   fieldLeftOut: {
     id: 'architect.localization.translationTable.fieldLeftOut',
     defaultMessage:
-      '{count, plural, one {The form no longer contains the field that collects {attributes} in any language. Put the field back, or remove it in the stage editor.} other {The form no longer contains the fields that collect {attributes} in any language. Put the fields back, or remove them in the stage editor.}}',
+      '{count, plural, one {The field that collects {attributes} is no longer in the form in any language. Put the field back, or remove it in the stage editor.} other {The fields that collect {attributes} are no longer in the form in any language. Put the fields back, or remove them in the stage editor.}}',
     description:
       'Shown in a cell of the translation table that contains the text of a form, when a field was taken out of the text and no other language’s text of the form contains it. A field can be removed from a form only in the stage editor. attributes is a list of the names of the attributes that those fields collect. count is how many fields there are.',
   },

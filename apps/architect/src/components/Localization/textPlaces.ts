@@ -59,7 +59,7 @@ const messages = defineMessages({
     id: 'architect.localization.textPlaces.interface',
     defaultMessage: 'Interview wording',
     description:
-      'Heading of the group of rows in the translation table that contains the wording the interview itself shows, such as its buttons and messages, rather than wording written for a stage or codebook entry.',
+      'Heading of the group of rows in the translation table that contains the built-in wording that is shown during the interview, such as its buttons and messages, rather than wording written for a stage or codebook entry.',
   },
   unnamed: {
     id: 'architect.localization.textPlaces.unnamed',

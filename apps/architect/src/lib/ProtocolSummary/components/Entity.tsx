@@ -34,7 +34,7 @@ const messages = defineMessages({
     id: 'architect.protocolSummary.entity.dynamicAttributes',
     defaultMessage: 'Dynamic attributes',
     description:
-      'Heading of the table of a node type’s, edge type’s or the participant’s dynamic attributes in the printable protocol summary: values, such as a name or a short phrase, that the codebook defines and that text in any stage can show.',
+      'Heading of the table of a node type’s, edge type’s or the participant’s dynamic attributes in the printable protocol summary: values, such as a name or a short phrase, that the codebook defines and that can be shown in the text of any stage.',
   },
 });
 

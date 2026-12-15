@@ -254,7 +254,7 @@ describe('the settings of a field', () => {
       name: 'Show validation hints',
     });
     expect(toggle).toHaveAccessibleDescription(
-      'Shows the rules under the question before the participant answers.',
+      'When this is on, the rules that the answer must follow are shown under the question before the participant answers.',
     );
     await harness.user.click(toggle);
 

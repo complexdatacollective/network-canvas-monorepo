@@ -37,7 +37,7 @@
   },
   "networkExporters.warning.nodeLabelUnworded.item": {
     "defaultMessage": "The node type “{nodeTypeName}” in {protocolName}",
-    "description": "One entry in the list of node types whose nodes have no label in the GraphML files. {nodeTypeName} is the name the researcher gave the node type, a kind of person, place or thing. {protocolName} is the name of the protocol, the study design a researcher builds."
+    "description": "One entry in the list of node types whose nodes have no label in the GraphML files. {nodeTypeName} is the name that the researcher gave to the node type, a kind of person, place or thing. {protocolName} is the name of the protocol, the study design that a researcher builds."
   },
   "networkExporters.warning.nodeLabelUnworded.title": {
     "defaultMessage": "Some nodes have no label in the GraphML files",

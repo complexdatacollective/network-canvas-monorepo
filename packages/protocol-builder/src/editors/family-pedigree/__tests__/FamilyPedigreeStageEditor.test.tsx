@@ -402,7 +402,7 @@ describe('the attribute slots', () => {
     if (required === undefined) throw new Error('no Required answer rule');
     expect(required).toHaveAttribute('aria-disabled', 'true');
     expect(required).toHaveAccessibleDescription(
-      'Not available for this stage. Every family member always has a name: the one the participant types, or a label generated from their relationship to the participant.',
+      'Not available for this stage. Every family member always has a name: the one that the participant types, or a label based on their relationship to the participant.',
     );
   });
 

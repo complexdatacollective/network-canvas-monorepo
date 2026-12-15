@@ -14,7 +14,7 @@
 
 The form is one rich text document. Participants read it from top to bottom, and each question in it is a **field**: a block that shows the question, its hint and its input control as participants will see them.
 
-To add a field, place the cursor where it should go and choose **Field** in the toolbar, or press Ctrl+Shift+F (⌘+Shift+F on a Mac). A list of attributes opens from the new field's **Choose an attribute** label. Choose the attribute to which the answers are saved. To create a new attribute, type its name in the search box, choose **Create**, and then choose the type of answer that it records. Then type the question in the field, and add a hint below it if participants need more guidance.
+To add a field, place the cursor where it should go and choose **Field** in the toolbar, or press Ctrl+Shift+F (⌘+Shift+F on a Mac). A list of attributes opens from the new field's **Choose an attribute** label. Choose the attribute to which the answers are saved. To create a new attribute, type its name in the search box, choose **Create “…”**, and then choose the type of answer that it records. Then type the question in the field, and add a hint below it if participants need more guidance.
 
 Every form must contain at least one field.
 
@@ -31,7 +31,7 @@ To show the settings button and the delete button of a field, hold the pointer o
 
 The input control, options and validation belong to the attribute, so a change to them applies to every form that uses the attribute. The one exception is the input control in the attribute forms of a Network Composer stage: each of their fields has its own input control, which is chosen on that stage.
 
-When the protocol has more than one language, each language has its own form, and the forms in different languages can contain different fields. A field has the same settings in every language that contains it.
+When the protocol has more than one language, each language has its own form, and the forms in different languages can contain different fields. A field that is in the forms of several languages has the same settings in each of them.
 
 ## Show questions only in some cases
 

@@ -314,7 +314,7 @@ export const functionMessages = {
       id: 'protocolValidation.functions.findAttribute.name',
       defaultMessage: 'Find attribute',
       description:
-        'Name of a function that researchers insert into wording in Architect. It shows the answer to the first text attribute of a node whose name contains the text that it looks for.',
+        'Name of a function that researchers insert into wording in Architect. It shows the answer to the first of a node’s text attributes whose name contains the text that it looks for.',
     }),
     parameters: {
       search: {

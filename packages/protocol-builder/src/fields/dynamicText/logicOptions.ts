@@ -106,9 +106,10 @@ export const logicMessages = defineMessages({
   },
   noRulesUnavailable: {
     id: 'protocolBuilder.logic.noRulesUnavailable',
-    defaultMessage: 'There is nothing here that rules can be about.',
+    defaultMessage:
+      'Rules cannot be used here, because there is no participant, node or edge for them to test.',
     description:
-      'Why the “If … else” logic cannot be chosen for a piece of text: the text is shown where there is no participant or node that a rule could ask about.',
+      'Why the “If … else” logic cannot be chosen for a piece of text: the text is shown where there is no participant, node or edge that a rule could test.',
   },
   noAnswersUnavailable: {
     id: 'protocolBuilder.logic.noAnswersOrCasesUnavailable',
@@ -127,7 +128,7 @@ export const logicMessages = defineMessages({
     id: 'protocolBuilder.logicBlock.emptyBranch',
     defaultMessage: 'Nothing is shown.',
     description:
-      'Shown in a branch of a logic block that has no content: in that case, the participant sees nothing in its place.',
+      'Shown in a version of a logic block that has no content: in that case, the participant sees nothing in its place.',
   },
 });
 

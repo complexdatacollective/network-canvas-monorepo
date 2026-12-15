@@ -62,7 +62,7 @@ Use this stage when you want to collect a small amount of information about each
 <!-- field: form.title -->
 <!-- scene: name-generator-form -->
 
-The form contains the questions the participant answers each time they add a node. The **Dialog title** is the heading of the dialog in which the participant fills in the form, such as _Add a person_. Each field in the form records one attribute of the node.
+The form contains the questions that the participant answers each time they add a node. The **Dialog title** is the heading of the dialog in which the participant fills in the form, such as _Add a person_. Each field in the form records one attribute of the node.
 
 > Do: Include a field for an attribute called `name`, so that the node type's default [Label](https://documentation.networkcanvas.com/design-protocols/key-concepts/node-labelling) shows each node's name everywhere else in the interview.
 

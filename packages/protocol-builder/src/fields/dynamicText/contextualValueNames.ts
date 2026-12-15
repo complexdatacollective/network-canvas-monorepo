@@ -109,7 +109,7 @@ const nameMessages = defineMessages({
     id: 'protocolBuilder.contextualValues.otherQuestionHasLabel',
     defaultMessage: 'The other question has a label',
     description:
-      'Name of a contextual attribute that is true or false: whether the question that an answer is compared with has a label. Wording can be different in each case.',
+      'Name of a Boolean contextual attribute: whether the question that an answer is compared with has a label. Wording can be different in each case.',
   },
   otherQuestionLabel: {
     id: 'protocolBuilder.contextualValues.otherQuestionLabel',
@@ -121,7 +121,7 @@ const nameMessages = defineMessages({
     id: 'protocolBuilder.contextualValues.nodeHasName',
     defaultMessage: 'The node has a name',
     description:
-      'Name of a contextual attribute that is true or false: whether a node has an answer for an attribute called “name”. Wording can be different in each case.',
+      'Name of a Boolean contextual attribute: whether a node has an answer for an attribute called “name”. Wording can be different in each case.',
   },
   nodeName: {
     id: 'protocolBuilder.contextualValues.nodeName',
@@ -133,7 +133,7 @@ const nameMessages = defineMessages({
     id: 'protocolBuilder.contextualValues.nodeHasLabel',
     defaultMessage: 'The node has a label',
     description:
-      'Name of a contextual attribute that is true or false: whether a node has an answer for an attribute called “label”. Wording can be different in each case.',
+      'Name of a Boolean contextual attribute: whether a node has an answer for an attribute called “label”. Wording can be different in each case.',
   },
   nodeLabel: {
     id: 'protocolBuilder.contextualValues.nodeLabel',
@@ -151,73 +151,73 @@ const nameMessages = defineMessages({
     id: 'protocolBuilder.contextualValues.personIsParticipant',
     defaultMessage: 'The person is the participant',
     description:
-      'Name of a contextual attribute that is true or false: whether the family member that a piece of wording is about is the participant. Wording can be different in each case.',
+      'Name of a Boolean contextual attribute: whether the family member that a piece of wording is about is the participant. Wording can be different in each case.',
   },
   firstIsParticipant: {
     id: 'protocolBuilder.contextualValues.firstIsParticipant',
     defaultMessage: 'The first person is the participant',
     description:
-      'Name of a contextual attribute that is true or false: whether the first of two family members that a piece of wording is about is the participant.',
+      'Name of a Boolean contextual attribute: whether the first of two family members that a piece of wording is about is the participant.',
   },
   parentIsParticipant: {
     id: 'protocolBuilder.contextualValues.parentIsParticipant',
     defaultMessage: 'The parent is the participant',
     description:
-      'Name of a contextual attribute that is true or false: whether the parent that a piece of wording is about is the participant.',
+      'Name of a Boolean contextual attribute: whether the parent that a piece of wording is about is the participant.',
   },
   childIsParticipant: {
     id: 'protocolBuilder.contextualValues.childIsParticipant',
     defaultMessage: 'The child is the participant',
     description:
-      'Name of a contextual attribute that is true or false: whether the child that a piece of wording is about is the participant.',
+      'Name of a Boolean contextual attribute: whether the child that a piece of wording is about is the participant.',
   },
   partnerIsParticipant: {
     id: 'protocolBuilder.contextualValues.partnerIsParticipant',
     defaultMessage: 'The partner is the participant',
     description:
-      'Name of a contextual attribute that is true or false: whether the partner that a piece of wording is about is the participant.',
+      'Name of a Boolean contextual attribute: whether the partner that a piece of wording is about is the participant.',
   },
   anchorIsParticipant: {
     id: 'protocolBuilder.contextualValues.anchorIsParticipant',
     defaultMessage: 'The person they are added to is the participant',
     description:
-      'Name of a contextual attribute that is true or false: whether the family member to whom a new relative is added is the participant.',
+      'Name of a Boolean contextual attribute: whether the family member to whom a new relative is added is the participant.',
   },
   otherParentIsParticipant: {
     id: 'protocolBuilder.contextualValues.otherParentIsParticipant',
     defaultMessage: 'The other parent is the participant',
     description:
-      'Name of a contextual attribute that is true or false: whether the other parent of a child is the participant.',
+      'Name of a Boolean contextual attribute: whether the other parent of a child is the participant.',
   },
   aboutOnePerson: {
     id: 'protocolBuilder.contextualValues.aboutOnePerson',
     defaultMessage: 'Asking about one person',
     description:
-      'Name of a contextual attribute that is true or false: whether a question is about one family member or about several.',
+      'Name of a Boolean contextual attribute: whether a question is about one family member or about several.',
   },
   partnershipIsCurrent: {
     id: 'protocolBuilder.contextualValues.partnershipIsCurrent',
     defaultMessage: 'The partnership is current',
     description:
-      'Name of a contextual attribute that is true or false: whether a partnership between two family members is current or has ended.',
+      'Name of a Boolean contextual attribute: whether a partnership between two family members is current or has ended.',
   },
   personHasName: {
     id: 'protocolBuilder.contextualValues.personHasName',
     defaultMessage: 'The person has a name',
     description:
-      'Name of a contextual attribute that is true or false: whether the family member that a piece of wording is about has a name yet.',
+      'Name of a Boolean contextual attribute: whether the family member that a piece of wording is about has a name yet.',
   },
   othersWouldBeRemoved: {
     id: 'protocolBuilder.contextualValues.othersWouldBeRemoved',
     defaultMessage: 'Other people would be removed too',
     description:
-      'Name of a contextual attribute that is true or false: whether removing a family member would also remove other family members.',
+      'Name of a Boolean contextual attribute: whether removing a family member would also remove other family members.',
   },
   surrogateRecorded: {
     id: 'protocolBuilder.contextualValues.surrogateRecorded',
     defaultMessage: 'A surrogate is recorded',
     description:
-      'Name of a contextual attribute that is true or false: whether the family tree records a surrogate who carried the pregnancy.',
+      'Name of a Boolean contextual attribute: whether the family tree records a surrogate who carried the pregnancy.',
   },
   whoIsParticipant: {
     id: 'protocolBuilder.contextualValues.whoIsParticipant',
@@ -233,7 +233,7 @@ const nameMessages = defineMessages({
   },
   sharedParents: {
     id: 'protocolBuilder.contextualValues.sharedParents',
-    defaultMessage: 'Parents the siblings share',
+    defaultMessage: 'Parents that the siblings share',
     description:
       'Name of a contextual attribute with several cases: which parents two siblings have in common.',
   },
@@ -341,9 +341,9 @@ const nameMessages = defineMessages({
   },
   ownerName: {
     id: 'protocolBuilder.contextualValues.ownerName',
-    defaultMessage: 'Name of the person they belong to',
+    defaultMessage: 'Name of the person whose relative they are',
     description:
-      'Name of a contextual attribute: the name of the family member whose relative a generated label describes, as in “Ana’s mother”.',
+      'Name of a contextual attribute: the name of the family member whose relative is described by a generated label, as in “Ana’s mother”. “They” is the relative that the label describes.',
   },
   standInLabel: {
     id: 'protocolBuilder.contextualValues.standInLabel',
@@ -665,9 +665,9 @@ const caseMessages = defineMessages({
   },
   caseRelationOwner: {
     id: 'protocolBuilder.localizedMessage.caseRelationOwner',
-    defaultMessage: 'When the person belongs to a named person',
+    defaultMessage: 'When the label names the person whose relative this is',
     description:
-      'Heading over the version of a generated label used when it names the family member whose relative it describes, as in “Ana’s mother”.',
+      'Heading over the version of a generated label used when it names the family member whose relative it describes, as in “Ana’s mother”. “This” is the relative that the label describes.',
   },
   caseRelationChild: {
     id: 'protocolBuilder.localizedMessage.caseRelationChild',

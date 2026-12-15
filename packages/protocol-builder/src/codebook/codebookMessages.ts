@@ -109,7 +109,7 @@ export const validationSectionMessages = defineMessages({
   patternHintHint: {
     id: 'protocolBuilder.variableValidation.patternHintHint',
     defaultMessage:
-      'Describes the expected answer to the participant. It is shown with the other validation hints.',
+      'Tells the participant what kind of answer is expected. It is shown with the other validation hints.',
     description:
       'Guidance under the hint of the "Text pattern" validation rule. Validation hints are shown under a question before the participant answers.',
   },

@@ -36,7 +36,7 @@ export const attributeGroupMessages = defineMessages({
     id: 'protocolBuilder.attributeGroups.dynamic',
     defaultMessage: 'Dynamic attributes',
     description:
-      'Heading in the list of what can be inserted into text, above the Label and the other dynamic attributes of one node, edge or the participant. A dynamic attribute is wording that the codebook defines for a type, such as a nickname or a short description, and that can be shown wherever an attribute can be shown.',
+      'Heading in the list of what can be inserted into text, above the dynamic attributes of one node, edge or the participant. A node’s Label is not listed here: it is listed first, in a group of its own. A dynamic attribute is a value that the codebook defines for a node type, an edge type or the participant, such as a nickname or a short description, and that can be shown wherever an attribute can be shown.',
   },
 });
 
@@ -92,19 +92,19 @@ export const entityGroupMessages = defineMessages({
     id: 'protocolBuilder.entityGroups.attributes',
     defaultMessage: 'Attributes',
     description:
-      'Heading in the list of what can be inserted into text, above the attributes of one node, edge or the participant. An attribute is a value that the codebook defines and the interview records.',
+      'Heading in the list of what can be inserted into text, above the attributes of one node, edge or the participant. An attribute is a value that the codebook defines and that is recorded during the interview.',
   },
   functions: {
     id: 'protocolBuilder.entityGroups.functions',
     defaultMessage: 'Functions',
     description:
-      'Heading in the list of what can be inserted into text, used in two places: above the functions that are read on one node, edge or the participant, and above the functions that are about no one in particular, such as Today’s date. A function is a calculation that Network Canvas provides.',
+      'Heading in the list of what can be inserted into text, used in two places: above the functions that apply to one node, edge or the participant, and above the functions that are about no one in particular, such as Today’s date. A function is a calculation that Network Canvas provides.',
   },
   interview: {
     id: 'protocolBuilder.entityGroups.interview',
     defaultMessage: 'Interview',
     description:
-      'Heading in the list of what can be inserted into text, above the facts about the interview itself that text can show, such as the interview ID and the protocol name.',
+      'Heading in the list of what can be inserted into text, above the facts about the interview itself that can be shown in text, such as the interview ID and the protocol name.',
   },
 });
 

@@ -26,9 +26,9 @@ const conditionVersionsMessages = defineMessages({
   },
   rulesForElseIf: {
     id: 'protocolBuilder.conditionRows.rulesForElseIf',
-    defaultMessage: 'Rules for “Else if” {number}',
+    defaultMessage: 'Rules for “Else if” {number, number}',
     description:
-      'Heading of the rules of one “Else if” of a dynamic attribute or a logic block. number counts the “Else if” rows from 1.',
+      'Heading of the rules of one “Else if” of a dynamic attribute or a logic block. {number} is the position of this “Else if” among the “Else if” rows, counted from 1.',
   },
   addElseIf: {
     id: 'protocolBuilder.dynamicText.addElseIf',

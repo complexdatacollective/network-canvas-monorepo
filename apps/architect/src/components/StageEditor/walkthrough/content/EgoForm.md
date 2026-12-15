@@ -53,9 +53,9 @@ Use this stage to ask the participant a few questions about themselves.
 <!-- section: form-fields -->
 <!-- scene: ego-form-intro -->
 
-The form contains questions the participant answers about themselves. Each field records one attribute of the participant.
+The form contains questions that the participant answers about themselves. Each field records one attribute of the participant.
 
-Start the form with a heading and a short introduction, so the participant knows what the questions are for before they start. To make a line a heading, choose a heading in the toolbar's list of text styles.
+Start the form with a heading and a short introduction, so that the participant knows what the questions are for before they start. To make a line a heading, choose a heading from the list of text styles in the toolbar.
 
 <!-- include: form-document -->
 

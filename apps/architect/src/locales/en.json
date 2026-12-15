@@ -425,7 +425,7 @@
   },
   "architect.codebook.egoType.editDynamicAttributes": {
     "defaultMessage": "Edit dynamic attributes",
-    "description": "Button in the Ego attributes section of the Codebook page that opens a window for creating, editing and deleting the participant’s dynamic attributes: values, such as a nickname, that the codebook defines for the participant and that text in any stage can show."
+    "description": "Button in the Ego attributes section of the Codebook page that opens a window for creating, editing and deleting the participant’s dynamic attributes: values, such as a nickname, that the codebook defines for the participant and that can be shown in the text of any stage."
   },
   "architect.codebook.egoType.noEgoAttributesMatchTheCurrent": {
     "defaultMessage": "No ego attributes match the current filter.",
@@ -541,11 +541,11 @@
   },
   "architect.codebook.usage.dynamicAttribute": {
     "defaultMessage": "Used in the dynamic attribute \"{name}\" of \"{type}\"",
-    "description": "Entry in the Used In cell of a codebook attribute: a dynamic attribute of a node type or edge type shows the attribute, or chooses its wording by it. A dynamic attribute is a value, such as a nickname, that the codebook defines for a type. name is the dynamic attribute's name; type is the name of the node type or edge type."
+    "description": "Entry in the Used In cell of a codebook attribute: a dynamic attribute of a node type or edge type shows the attribute, or uses it to choose between versions of its wording. A dynamic attribute is a value, such as a nickname, that the codebook defines for a type. name is the dynamic attribute's name; type is the name of the node type or edge type."
   },
   "architect.codebook.usage.egoDynamicAttribute": {
     "defaultMessage": "Used in the participant’s dynamic attribute \"{name}\"",
-    "description": "Entry in the Used In cell of a codebook attribute: a dynamic attribute of the participant (the person being interviewed) shows the attribute, or chooses its wording by it. A dynamic attribute is a value, such as a greeting, that the codebook defines for the participant. name is the dynamic attribute's name."
+    "description": "Entry in the Used In cell of a codebook attribute: a dynamic attribute of the participant (the person being interviewed) shows the attribute, or uses it to choose between versions of its wording. A dynamic attribute is a value, such as a greeting, that the codebook defines for the participant. name is the dynamic attribute's name."
   },
   "architect.codebook.usage.elsewhere": {
     "defaultMessage": "Used elsewhere in this protocol",
@@ -553,7 +553,7 @@
   },
   "architect.codebook.usage.label": {
     "defaultMessage": "Used in the Label of \"{type}\"",
-    "description": "Entry in the Used In cell of a codebook attribute: the Label of a node type shows the attribute, or chooses its wording by it. The Label is the dynamic attribute that labels each node of the type. type is the node type's name."
+    "description": "Entry in the Used In cell of a codebook attribute: the Label of a node type shows the attribute, or uses it to choose between versions of its wording. The Label is the dynamic attribute that labels each node of the type. type is the node type's name."
   },
   "architect.codebook.usage.shape": {
     "defaultMessage": "Used in shape settings for \"{name}\"",
@@ -1517,7 +1517,7 @@
   },
   "architect.localization.languageActions.quotedAttribute": {
     "defaultMessage": "“{attribute}”",
-    "description": "The name of an attribute in quotation marks, in the list of attributes whose fields removing a language deletes. attribute is the name of the attribute."
+    "description": "The name of an attribute in quotation marks, in the list of attributes whose fields are deleted when a language is removed. attribute is the name of the attribute."
   },
   "architect.localization.languageActions.removeConfirm": {
     "defaultMessage": "Remove language",
@@ -1661,7 +1661,7 @@
   },
   "architect.localization.textPlaces.interface": {
     "defaultMessage": "Interview wording",
-    "description": "Heading of the group of rows in the translation table that contains the wording the interview itself shows, such as its buttons and messages, rather than wording written for a stage or codebook entry."
+    "description": "Heading of the group of rows in the translation table that contains the built-in wording that is shown during the interview, such as its buttons and messages, rather than wording written for a stage or codebook entry."
   },
   "architect.localization.textPlaces.nodeType": {
     "defaultMessage": "Node type",
@@ -1740,7 +1740,7 @@
     "description": "Shown in a cell of the translation table holding the label of one of an attribute’s answer options (including the two answers of a yes-or-no attribute), when participants reading the cell’s language would see the same label for another option of the same attribute, either because it is written the same or because one of them has no translation and shows another language’s text instead. language is the cell’s language."
   },
   "architect.localization.translationTable.fieldLeftOut": {
-    "defaultMessage": "{count, plural, one {The form no longer contains the field that collects {attributes} in any language. Put the field back, or remove it in the stage editor.} other {The form no longer contains the fields that collect {attributes} in any language. Put the fields back, or remove them in the stage editor.}}",
+    "defaultMessage": "{count, plural, one {The field that collects {attributes} is no longer in the form in any language. Put the field back, or remove it in the stage editor.} other {The fields that collect {attributes} are no longer in the form in any language. Put the fields back, or remove them in the stage editor.}}",
     "description": "Shown in a cell of the translation table that contains the text of a form, when a field was taken out of the text and no other language’s text of the form contains it. A field can be removed from a form only in the stage editor. attributes is a list of the names of the attributes that those fields collect. count is how many fields there are."
   },
   "architect.localization.translationTable.formFieldTextsInRows": {
@@ -1849,7 +1849,7 @@
   },
   "architect.localization.translationTable.suppliedWording": {
     "defaultMessage": "Wording supplied by Network Canvas",
-    "description": "Tag under a cell of the translation table that contains the wording Network Canvas itself supplies in the cell’s language for the default label of nodes, which participants see until the protocol words it its own way."
+    "description": "Tag under a cell of the translation table that contains the wording supplied by Network Canvas, in the cell’s language, for the default label of nodes. Participants see this wording until the protocol has its own wording for this cell."
   },
   "architect.localization.translationTable.textColumn": {
     "defaultMessage": "Location",
@@ -3125,7 +3125,7 @@
   },
   "architect.protocolSummary.entity.dynamicAttributes": {
     "defaultMessage": "Dynamic attributes",
-    "description": "Heading of the table of a node type’s, edge type’s or the participant’s dynamic attributes in the printable protocol summary: values, such as a name or a short phrase, that the codebook defines and that text in any stage can show."
+    "description": "Heading of the table of a node type’s, edge type’s or the participant’s dynamic attributes in the printable protocol summary: values, such as a name or a short phrase, that the codebook defines and that can be shown in the text of any stage."
   },
   "architect.protocolSummary.entity.ego": {
     "defaultMessage": "Ego",

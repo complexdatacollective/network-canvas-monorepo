@@ -170,12 +170,12 @@ describe('timeline structure', () => {
       {
         path: ['stages', 2],
         message:
-          'This stage comes after a finish stage, so no participant can reach it.',
+          'This stage comes after a Finish Screen stage, so no participant can reach it.',
       },
       {
         path: ['stages', 3],
         message:
-          'This stage comes after a finish stage, so no participant can reach it.',
+          'This stage comes after a Finish Screen stage, so no participant can reach it.',
       },
     ]);
   });
@@ -198,7 +198,7 @@ describe('timeline structure', () => {
       {
         path: ['stages', 2],
         message:
-          'This stage comes after a finish stage, so no participant can reach it.',
+          'This stage comes after a Finish Screen stage, so no participant can reach it.',
       },
     ]);
   });
@@ -595,7 +595,7 @@ describe('closing text missing in the default language', () => {
       objectId: testId('end'),
       path: ['stages', 0, setting, 'ja'],
       message:
-        "Network Canvas has no built-in wording in the protocol's default language (ja), so write this wording in that language, or make a language that Network Canvas has wording in the default.",
+        "Network Canvas has no built-in wording in the protocol's default language (ja), so write this wording in that language, or choose a default language in which Network Canvas has built-in wording.",
     });
     const found = result.error?.issues ?? [];
     // The interface text has no Japanese wording either: each entry is

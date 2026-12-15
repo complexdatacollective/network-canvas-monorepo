@@ -17,7 +17,7 @@ const PLACEMENT_PROBLEMS = {
   notInParagraph:
     'A file in this document is written inside a heading, a link, a quotation or formatted words, where it cannot be shown. Write it in a paragraph or a list item.',
   byReference:
-    'A file in this document is named through a reference, which cannot be shown. Write its address in the image itself.',
+    'A file in this document is written as a reference-style image, which cannot be shown. Write its address in the image itself.',
   holdsValue:
     'A file in this document has a value in its description or its address, where one cannot be shown.',
 } as const;

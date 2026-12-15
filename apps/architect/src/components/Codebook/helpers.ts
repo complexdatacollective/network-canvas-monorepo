@@ -60,19 +60,19 @@ const extraMessages = defineMessages({
     id: 'architect.codebook.usage.label',
     defaultMessage: 'Used in the Label of "{type}"',
     description:
-      "Entry in the Used In cell of a codebook attribute: the Label of a node type shows the attribute, or chooses its wording by it. The Label is the dynamic attribute that labels each node of the type. type is the node type's name.",
+      "Entry in the Used In cell of a codebook attribute: the Label of a node type shows the attribute, or uses it to choose between versions of its wording. The Label is the dynamic attribute that labels each node of the type. type is the node type's name.",
   },
   dynamicAttribute: {
     id: 'architect.codebook.usage.dynamicAttribute',
     defaultMessage: 'Used in the dynamic attribute "{name}" of "{type}"',
     description:
-      "Entry in the Used In cell of a codebook attribute: a dynamic attribute of a node type or edge type shows the attribute, or chooses its wording by it. A dynamic attribute is a value, such as a nickname, that the codebook defines for a type. name is the dynamic attribute's name; type is the name of the node type or edge type.",
+      "Entry in the Used In cell of a codebook attribute: a dynamic attribute of a node type or edge type shows the attribute, or uses it to choose between versions of its wording. A dynamic attribute is a value, such as a nickname, that the codebook defines for a type. name is the dynamic attribute's name; type is the name of the node type or edge type.",
   },
   egoDynamicAttribute: {
     id: 'architect.codebook.usage.egoDynamicAttribute',
     defaultMessage: 'Used in the participant’s dynamic attribute "{name}"',
     description:
-      "Entry in the Used In cell of a codebook attribute: a dynamic attribute of the participant (the person being interviewed) shows the attribute, or chooses its wording by it. A dynamic attribute is a value, such as a greeting, that the codebook defines for the participant. name is the dynamic attribute's name.",
+      "Entry in the Used In cell of a codebook attribute: a dynamic attribute of the participant (the person being interviewed) shows the attribute, or uses it to choose between versions of its wording. A dynamic attribute is a value, such as a greeting, that the codebook defines for the participant. name is the dynamic attribute's name.",
   },
   elsewhere: {
     id: 'architect.codebook.usage.elsewhere',

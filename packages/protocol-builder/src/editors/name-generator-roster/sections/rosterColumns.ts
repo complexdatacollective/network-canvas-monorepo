@@ -38,28 +38,28 @@ const messages = defineMessages({
     defaultMessage:
       '{attribute} — no column of the data file is mapped to this attribute',
     description:
-      'Label of the only choice left for a roster setting that names an attribute to which no column of the data file is mapped, so the people in the roster have no value for it. attribute is the attribute’s name in the codebook, or its stored ID if the attribute has been deleted; it is the researcher’s own word and is never translated. Rendered inside a plain dropdown option, which can carry no styling, so the explanation is part of the label.',
+      'Label of the only choice left for a roster setting that refers to an attribute to which no column of the data file is mapped, so the people in the roster have no value for it. attribute is the attribute’s name in the codebook, or its stored ID if the attribute has been deleted; it is the researcher’s own word and is never translated. Rendered inside a plain dropdown option, which can carry no styling, so the explanation is part of the label.',
   },
   unmappedAttributeRefusal: {
     id: 'protocolBuilder.rosterColumns.unmappedAttributeRefusal',
     defaultMessage:
       'No column of the data file is mapped to the attribute in this row. Choose another attribute or delete the row.',
     description:
-      'Shown above a roster list when one of its rows names an attribute to which no column of the chosen data file is mapped. Names both ways out, because the row looks complete and is not.',
+      'Shown above a roster list when one of its rows refers to an attribute to which no column of the chosen data file is mapped. Tells the researcher both ways to fix it, because the row looks complete and is not.',
   },
   unmappedSearchAttributeRefusal: {
     id: 'protocolBuilder.rosterColumns.unmappedSearchAttributeRefusal',
     defaultMessage:
-      'This search matches an attribute to which no column of the data file is mapped. Uncheck it and choose another.',
+      'One of the checked attributes has no column of the data file mapped to it. Uncheck that attribute and choose another.',
     description:
-      'Shown above the roster-search checkboxes when a checked attribute has no column of the chosen data file mapped to it. Names the one way out — unchecking — because a checkbox has no row to delete and no cell to repoint.',
+      'Shown above the roster-search checkboxes when a checked attribute has no column of the chosen data file mapped to it. Tells the researcher to uncheck the attribute, because a checkbox has no row to delete and no cell in which to choose another attribute.',
   },
   unreadableDescription: {
     id: 'protocolBuilder.rosterColumns.unreadableDescription',
     defaultMessage:
       'The chosen data file could not be read, so there is nothing to choose from. The settings that this stage already has are kept.',
     description:
-      'Shown in place of a roster section’s description when the chosen data file could not be read, so its attributes are not known. Says both why the section offers nothing and that what the stage holds is not lost, because the section is showing empty controls over settings that are still there. The reason the file could not be read is shown by the roster-source section, in the host’s own words.',
+      'Shown in place of a roster section’s description when the chosen data file could not be read, so its attributes are not known. Says both why the section offers nothing and that the settings already in the stage are not lost, because the section is showing empty controls over settings that are still there. The reason the file could not be read is shown by the roster-source section, in the host’s own words.',
   },
 });
 

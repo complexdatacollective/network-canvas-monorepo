@@ -73,7 +73,7 @@ const egoMessages = defineMessages({
     id: 'protocolBuilder.entitySelect.egoEditLabel',
     defaultMessage: 'Edit the participant',
     description:
-      'Title of the dialog that edits what the codebook defines for the participant (the person being interviewed) besides their attributes: their dynamic attributes.',
+      'Title of the dialog in which the researcher edits the dynamic attributes that the codebook defines for the participant (the person being interviewed).',
   },
 });
 

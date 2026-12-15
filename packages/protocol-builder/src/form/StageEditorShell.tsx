@@ -1229,7 +1229,7 @@ const messages = defineMessages({
   elsewhereLead: {
     id: 'protocolBuilder.shell.elsewhereLead',
     defaultMessage:
-      '{count, plural, one {Your changes to this stage cause the following problem in another part of the protocol, so the stage was not saved.} other {Your changes to this stage cause the following problems in other parts of the protocol, so the stage was not saved.}}',
+      '{count, plural, one {Your changes to this stage would cause the following problem in another part of the protocol, so the stage was not saved.} other {Your changes to this stage would cause the following problems in other parts of the protocol, so the stage was not saved.}}',
     description:
       'Shown above a stage editor’s fields when the save was not attempted because the unsaved changes to the stage would cause problems outside it. It comes just before those problems, which are listed one per item, each after the name of the part of the protocol that it is in. count is how many there are. A stage is one step of an interview.',
   },

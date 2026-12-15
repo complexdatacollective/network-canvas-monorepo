@@ -19,7 +19,7 @@ const messages = defineMessages({
     id: 'architect.codebook.egoType.editDynamicAttributes',
     defaultMessage: 'Edit dynamic attributes',
     description:
-      'Button in the Ego attributes section of the Codebook page that opens a window for creating, editing and deleting the participant’s dynamic attributes: values, such as a nickname, that the codebook defines for the participant and that text in any stage can show.',
+      'Button in the Ego attributes section of the Codebook page that opens a window for creating, editing and deleting the participant’s dynamic attributes: values, such as a nickname, that the codebook defines for the participant and that can be shown in the text of any stage.',
   },
   addAttribute: {
     id: 'architect.codebook.egoType.addAttribute',

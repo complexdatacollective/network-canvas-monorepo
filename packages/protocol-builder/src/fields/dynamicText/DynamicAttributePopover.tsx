@@ -43,14 +43,14 @@ const codebookDefinitionPopoverMessages = defineMessages({
     defaultMessage:
       'Your changes are saved to the codebook when you save this stage.',
     description:
-      'Note in the settings of a node type’s label or a dynamic attribute, opened from its pill in the text of a stage. The codebook is where the protocol defines its node types, edge types and the participant.',
+      'Note in the settings of a node type’s label or a dynamic attribute, opened from its pill in a text editor inside a stage editor. The codebook is where the protocol defines its node types, edge types and the participant.',
   },
   savedOnClose: {
     id: 'protocolBuilder.codebookDefinitionPopover.savedOnClose',
     defaultMessage:
       'Your changes are saved to the codebook when you close these settings.',
     description:
-      'Note in the settings of a node type’s label or a dynamic attribute, opened from its pill in text outside a stage editor.',
+      'Note in the settings of a node type’s label or a dynamic attribute, opened from its pill in a text editor outside a stage editor.',
   },
 });
 

@@ -1981,7 +1981,7 @@ describe('how a participant searches a roster', () => {
     expect(await harness.submit()).toBeNull();
     expect(
       screen.getByText(
-        'This search matches an attribute to which no column of the data file is mapped. Uncheck it and choose another.',
+        'One of the checked attributes has no column of the data file mapped to it. Uncheck that attribute and choose another.',
       ),
     ).toBeInTheDocument();
   });

@@ -96,7 +96,7 @@ export const todayMessages = defineMessages({
     id: 'protocolBuilder.dynamicText.today',
     defaultMessage: 'Today’s date',
     description:
-      'A value a researcher can insert into text a participant reads: the date on the day the participant reads it. Presented as a function, a calculation that Network Canvas provides.',
+      'A value that a researcher can insert into text that a participant reads: the date of the day on which the participant reads it. Presented as a function, a calculation that Network Canvas provides.',
   },
 });
 

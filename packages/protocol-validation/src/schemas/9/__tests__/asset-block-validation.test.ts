@@ -223,7 +223,7 @@ describe('files shown as blocks in an Information page', () => {
     expect(issues).toEqual([
       {
         path: ['stages', index, 'content', 'en'],
-        message: expect.stringContaining('named through a reference'),
+        message: expect.stringContaining('written as a reference-style image'),
       },
     ]);
   });

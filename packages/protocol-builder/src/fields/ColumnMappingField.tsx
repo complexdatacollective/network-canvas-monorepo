@@ -130,7 +130,7 @@ const columnMappingMessages = defineMessages({
     id: 'protocolBuilder.columnMapping.typeLabel',
     defaultMessage: 'Type',
     description:
-      'Label of the control beside an attribute that a column of a data file is stored in and whose type nothing else in the protocol depends on, which chooses what kind of answer the attribute records.',
+      'Label of the control that chooses the type of an attribute, which is the kind of answer that the attribute records. Shown beside an attribute that stores a column of a data file, when nothing else in the protocol depends on the type of that attribute.',
   },
   matchedByName: {
     id: 'protocolBuilder.columnMapping.matchedByName',

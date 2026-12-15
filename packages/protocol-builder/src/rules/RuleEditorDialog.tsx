@@ -223,7 +223,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.ruleEditor.targetFunction',
     defaultMessage: 'Function - compare the result of a function.',
     description:
-      'Choice offered when a researcher starts a rule for an “If” in a piece of text: the rule will compare the result of a function, a calculation that Network Canvas provides. It names no function, because which functions are offered depends on where the text is.',
+      'Choice offered when a researcher starts a rule for an “If” in a dynamic attribute, inline logic or a logic block: the rule will compare the result of a function, a calculation that Network Canvas provides. It names no function, because the functions that are offered depend on where the rule is used.',
   },
   functionSection: {
     id: 'protocolBuilder.ruleEditor.functionSection',
@@ -249,7 +249,7 @@ const messages = defineMessages({
     defaultMessage:
       'Choose how the result of the function is compared. A function has no answer when it finds nothing.',
     description:
-      'Guidance under the comparison control, for a rule that compares the result of a function, a calculation that Network Canvas provides. It names no function, because which functions are offered depends on where the text is.',
+      'Guidance under the comparison control, for a rule that compares the result of a function, a calculation that Network Canvas provides. It names no function, because the functions that are offered depend on where the rule is used.',
   },
   refuseMissingFunction: {
     id: 'protocolBuilder.ruleEditor.refuseMissingFunction',
@@ -261,7 +261,7 @@ const messages = defineMessages({
   refuseFunctionNotOffered: {
     id: 'protocolBuilder.ruleEditor.refuseFunctionNotOffered',
     defaultMessage:
-      'These rules cannot compare the result of a function. Choose what else the rule is about, or delete the rule.',
+      'These rules cannot compare the result of a function. Choose another target, or delete the rule.',
     description:
       'Refusal shown on the target control of the rule editor when the rule compares the result of a function in a set of rules that cannot compare one, such as skip logic or a filter.',
   },
@@ -783,7 +783,7 @@ const RULE_TARGET_NOT_OFFERED_LABELS = defineMessages({
     id: 'protocolBuilder.ruleEditor.targetNotOfferedEgoLabel',
     defaultMessage: 'Participant (not offered in this rule set)',
     description:
-      'The choice shown, and disabled, when a stored rule is about the ego — the interview participant themselves — and this rule set does not build ego rules.',
+      'The choice shown, and disabled, when a stored rule is about the ego — the interview participant themselves — and this rule set cannot contain rules about the participant.',
   },
 }) satisfies Record<RuleTargetType, MessageDescriptor>;
 

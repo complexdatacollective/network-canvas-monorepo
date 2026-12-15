@@ -20,7 +20,7 @@ export const logicBlockMessages = defineMessages({
     id: 'protocolBuilder.logicBlock.title',
     defaultMessage: 'Logic block',
     description:
-      'Name of a logic block: content in a text that is shown only in some cases. Heading of the block in the text, and of the popover where its settings are edited.',
+      'Name of a logic block: content in a string that is shown only in some cases. Heading of the block in the text editor, and of the popover where its settings are edited.',
   },
   remove: {
     id: 'protocolBuilder.logicBlock.remove',

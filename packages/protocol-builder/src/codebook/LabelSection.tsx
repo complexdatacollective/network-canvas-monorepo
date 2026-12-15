@@ -40,9 +40,9 @@ const messages = defineMessages({
   description: {
     id: 'protocolBuilder.labelSection.description',
     defaultMessage:
-      'Every node of this type shows a label: on the node, in lists of nodes, and in the text of any stage that shows the node’s Label. While this section is switched off, nodes of this type show the default label, which is the answer to a text attribute whose name contains “name” or “label”, or else the node’s number, such as “Node 3”. Switch this section on to write a label of your own. For more information, see the <docs>documentation article about node labels</docs>.',
+      'Every node of this type shows a label: on the node, in lists of nodes, and wherever the wording of a stage includes the node’s Label. While this section is switched off, nodes of this type show the default label, which is the answer to a text attribute whose name contains “name” or “label”, or else the node’s number, such as “Node 3”. Switch this section on to write a label of your own. For more information, see the <docs>documentation article about node labels</docs>.',
     description:
-      'Explains the “Custom label” section of the node type editor, which is switched on and off. A node is a member of the interview network; a stage is one screen of the interview. “Label” with a capital L is the name of the value that text can show. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated. “Node 3” is an example of what the default label shows for a node with no such answer; translate “Node” as Network Canvas’s default label does in your language. The docs tag wraps the link text that opens the documentation article about node labels in a new tab.',
+      'Explains the “Custom label” section of the node type editor, which is switched on and off. A node is a member of the interview network; a stage is one screen of the interview. “Label” with a capital L is the name of the dynamic attribute that can be inserted into the wording of a stage. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated. “Node 3” is an example of what the default label shows for a node with no such answer; translate “Node” as Network Canvas’s default label does in your language. The docs tag wraps the link text that opens the documentation article about node labels in a new tab.',
   },
   logicHint: {
     id: 'protocolBuilder.labelSection.logicHint',
@@ -61,7 +61,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.labelSection.useDefault',
     defaultMessage: 'Use the default label',
     description:
-      'Button in the settings of a node type’s label, opened from a Label pill in the text of a stage, that replaces the node type’s own label with the label that Network Canvas provides. Disabled while the node type already uses it. Also the confirm button of the question asked before the replacement.',
+      'Button that replaces the node type’s own label with the label that Network Canvas provides. It is in the settings of a node type’s label, which open when the researcher selects a Label pill in a text editor. Disabled while the node type already uses it. Also the confirm button of the question asked before the replacement.',
   },
   confirmTitle: {
     id: 'protocolBuilder.labelSection.confirmTitle',

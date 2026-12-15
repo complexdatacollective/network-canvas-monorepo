@@ -196,14 +196,14 @@ const CONTROL_DESCRIPTIONS = defineMessages({
   DatePicker: {
     id: 'protocolBuilder.formFields.controlDatePickerDescription',
     defaultMessage:
-      'A field in which the participant enters a date, a month or a year.',
+      'A control in which the participant enters a date, a month or a year.',
     description:
       'Description of the input control named “Date Picker”, shown under its name in the list from which a researcher chooses how the participant answers a field of a form. Says what the participant sees and does with the control.',
   },
   RelativeDatePicker: {
     id: 'protocolBuilder.formFields.controlRelativeDatePickerDescription',
     defaultMessage:
-      'A field for a date within a set number of days of another date, such as the date of the interview.',
+      'A control in which the participant enters a date within a set number of days of another date, such as the date of the interview.',
     description:
       'Description of the input control named “Relative Date Picker”, shown under its name in the list from which a researcher chooses how the participant answers a field of a form. Says what the participant sees and does with the control.',
   },
@@ -218,7 +218,7 @@ export const inputControlLabel = defineMessages({
     id: 'protocolBuilder.inputControl.label',
     defaultMessage: 'Input control',
     description:
-      'Label of the select in which the researcher chooses how the participant answers a field of a form: a text box, a slider, a set of buttons.',
+      'Label of the drop-down list in which the researcher chooses how the participant answers a field of a form: a text box, a slider, a set of buttons.',
   },
 }).label;
 

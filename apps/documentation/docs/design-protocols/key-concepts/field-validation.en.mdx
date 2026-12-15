@@ -22,7 +22,7 @@ Validation rules belong to the attribute in the codebook, and they are enforced 
 - the name attribute of a [Family Pedigree](/en/design-protocols/interface-documentation/family-pedigree), for the names that participants type. A name can always be left blank there, even when the attribute is required, because the interface saves a label as the name of anyone left unnamed
 - the follow-up "other" attribute of a [Categorical Bin](/en/design-protocols/interface-documentation/categorical-bin) prompt
 
-Each of these has a **Validation** section below the attribute picker, which shows the attribute's current rules, each with a checkbox. To add a rule, check it. To remove a rule, uncheck it. Changes made there are saved to the codebook with the stage, when you save it, and they are discarded if you cancel your changes to the stage.
+Each of these has a **Validation** section below the attribute picker, which lists the rules that the attribute can use, each with a checkbox. The attribute's current rules are checked. To add a rule, check it. To remove a rule, uncheck it. Changes made there are saved to the codebook when you save the stage, and they are discarded if you cancel your changes to the stage.
 
 In the attribute forms of a [Network Composer](/en/design-protocols/interface-documentation/network-composer) stage, each field is edited in a dialog. When a field there creates a new attribute, you can set the new attribute's rules in the same dialog, and they are saved with the field.
 
@@ -72,7 +72,7 @@ Maximum length validation limits the text response to a specified number of char
 
 <AppOnly app="current">
 
-**Email address** requires the answer to be an email address, such as name@example.com. An email address has at least six characters, so a **Maximum text length** below six leaves no answer that the rule accepts.
+**Email address** requires the answer to be an email address, such as name@example.com. An email address has at least six characters, so if **Maximum text length** is set below six, no answer can satisfy both rules.
 
 **Text pattern** requires the answer to match a regular expression, which you write under **Regular expression**. The answer must contain a match for the expression. To match the whole answer, start the expression with `^` and end it with `$`. For example, `^[A-Z]{2}\d{4}$` accepts two capital letters followed by four digits, such as AB1234. Under **Hint**, describe the expected answer to the participant: the hint is shown with the other validation hints. Under **Error message**, write the message that the participant sees when the answer does not match.
 
@@ -192,7 +192,7 @@ This approach reduces burden by only validating fields that are relevant to each
 
 <AppOnly app="current">
 
-Network Canvas supplies a message for each validation rule except **Text pattern**, such as "You must answer this question before continuing." for a required answer, or "Enter at least 3 characters." for a minimum length. The messages are part of your protocol's [interview wording](/en/design-protocols/tutorials/translating-your-protocol#interview-text), so each is shown in the language of the interview, and you can reword and translate them in the translation table.
+Except for **Text pattern**, Network Canvas supplies a message for each validation rule, such as "You must answer this question before continuing." for a required answer, or "Enter at least 3 characters." for a minimum length. The messages are part of your protocol's [interview wording](/en/design-protocols/tutorials/translating-your-protocol#interview-text), so each is shown in the language of the interview, and you can reword and translate them in the translation table.
 
 There is one wording for each rule, shared by every question that uses the rule, and a message can show the limit that the rule sets, such as the minimum length. Your protocol contains only the messages for the rules that it uses, so you only translate the messages that a participant could see. When you add a rule to a question, Architect adds its message, and when no question uses a rule any more, Architect removes it.
 

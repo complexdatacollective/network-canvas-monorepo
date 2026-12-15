@@ -49,7 +49,7 @@ const dynamicAttributeMessages = defineMessages({
     id: 'protocolBuilder.dynamicAttributeDialog.createTitle',
     defaultMessage: 'Create a dynamic attribute',
     description:
-      'Title of the dialog that creates a dynamic attribute: a value, such as a name or a short phrase, that the codebook defines for a node type, an edge type or the participant, and that text in any stage can show.',
+      'Title of the dialog that creates a dynamic attribute: a value, such as a name or a short phrase, that the codebook defines for a node type, an edge type or the participant, and that can be shown in the text of any stage.',
   },
   editTitle: {
     id: 'protocolBuilder.dynamicAttributeDialog.editTitle',
@@ -68,7 +68,7 @@ const dynamicAttributeMessages = defineMessages({
     id: 'protocolBuilder.dynamicAttributeDialog.nameLabel',
     defaultMessage: 'Name',
     description:
-      'Label of the field for the name of a dynamic attribute, which its pill in text shows.',
+      'Label of the field for the name of a dynamic attribute. The name is shown on the pill that stands for the dynamic attribute in a text editor.',
   },
   valueLabel: {
     id: 'protocolBuilder.dynamicAttributeDialog.valueLabel',
@@ -81,7 +81,7 @@ const dynamicAttributeMessages = defineMessages({
     defaultMessage:
       'Use a dynamic attribute for a value that stands on its own, such as a name or a short phrase. If the wording of a sentence depends on an answer, add logic to the sentence instead.',
     description:
-      'Guidance under the value of a dynamic attribute. Logic is the Logic tool of a text editor, which chooses wording by the participant’s answers.',
+      'Guidance under the value of a dynamic attribute. Logic is the Logic tool of a text editor, which chooses between versions of the wording according to the participant’s answers.',
   },
   valuePlaceholder: {
     id: 'protocolBuilder.dynamicAttributeDialog.valuePlaceholder',

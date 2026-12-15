@@ -36,13 +36,13 @@ const requiredMessages = defineMessages({
     id: 'protocolBuilder.localizedMessage.required',
     defaultMessage: 'Required in this wording',
     description:
-      'Note under an entry in the Attribute menu of wording that Network Canvas supplies, such as the name of the person, when the version of the wording being written must include it and does not include it yet.',
+      'Note under an entry in the Attribute menu, such as the name of the person, while the researcher edits wording supplied by Network Canvas. Shown when the version of the wording being written must include the entry and does not include it yet.',
   },
   requiredMissing: {
     id: 'protocolBuilder.localizedMessage.requiredMissing',
-    defaultMessage: 'This wording is missing something it requires',
+    defaultMessage: 'This wording is missing something that it requires',
     description:
-      'Read by a screen reader as the description of the Attribute button of the toolbar, above wording that Network Canvas supplies, while the version of the wording being written lacks something it must include, such as the name of the person. The button shows a dot for sighted users.',
+      'Read by a screen reader as the description of the Attribute button of the toolbar, above wording supplied by Network Canvas, while the version of the wording being written lacks something that it must include, such as the name of the person. The button shows a dot for sighted users.',
   },
 });
 

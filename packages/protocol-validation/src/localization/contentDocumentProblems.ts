@@ -36,7 +36,7 @@ export const CONTENT_DOCUMENT_PROBLEMS: Readonly<
   fieldNotStandard:
     'A field in this form is not written in the standard way. Write it as ![](field:<id>), where <id> is the id of the field, with nothing else inside the parentheses.',
   fieldByReference:
-    'A field in this form is named through a reference. Write the field’s address in the image itself.',
+    'A field in this form is written as a reference-style image. Write the field’s address in the image itself.',
   fieldNotAllowedHere:
     'This wording cannot contain fields. Only a form can contain fields.',
 };

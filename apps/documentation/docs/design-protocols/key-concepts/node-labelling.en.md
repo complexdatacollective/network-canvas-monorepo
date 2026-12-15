@@ -17,7 +17,7 @@ A new node type uses the default label. It needs no setting up, and it never nee
 2. otherwise, the answer to a text attribute whose name contains "label", found in the same way;
 3. otherwise, "Node" followed by the node's number, such as "Node 3". The number is the node's position among the nodes of its type, in the order in which they were added. When a node is deleted, the nodes after it are numbered again. A card in a roster that has not been added yet uses its position in the roster's list.
 
-The default label is built with two [functions](/en/design-protocols/key-concepts/piped-text#functions), **Find attribute** and **Node number**, and [inline logic](/en/design-protocols/key-concepts/piped-text#inline-logic). It names no attribute of its own, so it does not need to change when you create, rename or delete attributes. A node type with no attributes shows "Node 1", "Node 2" and so on, and it shows names as soon as it has an attribute such as `name`. Renaming an attribute can change what the default label finds.
+The default label is built with two [functions](/en/design-protocols/key-concepts/piped-text#functions), **Find attribute** and **Node number**, and [inline logic](/en/design-protocols/key-concepts/piped-text#inline-logic). It does not refer to any particular attribute, so it does not need to change when you create, rename or delete attributes. A node type with no attributes shows "Node 1", "Node 2" and so on, and it shows names as soon as it has an attribute such as `name`. Renaming an attribute can change what the default label finds.
 
 Only text attributes are searched. To label nodes with a number or another kind of answer, [change the Label](#changing-the-label).
 
@@ -68,7 +68,7 @@ A rule cannot test the Label itself or another dynamic attribute, because their 
 
 In the text of a stage, the Label of a node is a pill, such as **Label** or **First node: Label**. Select the pill to edit the Label of the node type. The settings say that this is the label of every node of that type, and that changes apply everywhere that a node of the type is labeled. Your changes are saved to the codebook when you save the stage.
 
-On a [Per Alter Edge Form](/en/design-protocols/interface-documentation/per-alter-edge-form), the two nodes that an edge connects can be of any node type. Selecting **First node: Label** or **Second node: Label** therefore asks first **Which node type’s label do you want to edit?** It lists the node types that the protocol's stages connect with the edge type, or every node type when no stage connects them.
+On a [Per Alter Edge Form](/en/design-protocols/interface-documentation/per-alter-edge-form), the two nodes that an edge connects can be of any node type. When you select **First node: Label** or **Second node: Label**, Architect therefore first asks **Which node type’s label do you want to edit?** It lists the node types that the protocol's stages connect with the edge type, or every node type when no stage connects them.
 
 ### Using the Default Label Again
 
@@ -84,7 +84,7 @@ Participants see only the finished label. It is shown wherever the node is drawn
 
 A [Family Pedigree](/en/design-protocols/interface-documentation/family-pedigree) stage draws its own labels on its family tree. The names that it saves for relatives whom the participant leaves unnamed are shown by the Label like any other name.
 
-The Label changes only what is displayed. It is not stored with the node, and it is not part of the exported data: the node's attributes are exported as usual. The one exception is the [GraphML](/en/analyze-data/data-export#graphml-format) export, which writes each node's Label, in the protocol's default language, as the node's label. A Label that shows an encrypted attribute is written as "Encrypted". A Label that shows **Today's date** shows the date on which the interview finished, in UTC, not the date of the export.
+The Label changes only what is displayed. It is not stored with the node, and it is not part of the exported data: the node's attributes are exported as usual. The one exception is the [GraphML](/en/analyze-data/data-export#graphml-format) export, which writes each node's Label, in the protocol's default language, as the node's label. A Label that shows an encrypted attribute is written as "Encrypted". A Label that shows **Today’s date** shows the date on which the interview finished, in UTC, not the date of the export.
 
 ## Translating the Label
 

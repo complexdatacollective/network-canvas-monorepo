@@ -224,7 +224,7 @@ export const CategoricalOptionsInline: Story = {
     await expect(
       settings.getByRole('switch', { name: 'Show validation hints' }),
     ).toHaveAccessibleDescription(
-      'Shows the rules under the question before the participant answers.',
+      'When this is on, the rules that the answer must follow are shown under the question before the participant answers.',
     );
 
     await userEvent.click(

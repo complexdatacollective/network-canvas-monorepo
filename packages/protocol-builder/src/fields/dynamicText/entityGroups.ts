@@ -76,32 +76,31 @@ const messages = defineMessages({
     defaultMessage:
       'A Toggle has no labels for its answers. Use logic that shows different wording for each answer instead.',
     description:
-      'Shown under an entry in the attribute list of a text editor that cannot be chosen. The entry is a yes-or-no attribute answered with a Toggle (Architect’s name for a single on/off switch, kept as the one word “Toggle” as elsewhere in Architect), which has no labels for its two answers, so the text cannot show the answer itself. Logic in the text can show different wording for each answer.',
+      'Shown under an entry in the Attribute list of a text editor that cannot be chosen. The entry is a Boolean attribute answered with a Toggle (Architect’s name for a single on/off switch, kept as the one word “Toggle” as elsewhere in Architect), which has no labels for its two answers, so the text cannot show the answer itself. Logic in the text can show different wording for each answer.',
   },
   labelDescription: {
     id: 'protocolBuilder.entityGroups.labelDescription',
     defaultMessage: 'Text shown on the node',
     description:
-      'Second line of the Label entry, the first entry of a node’s group in the list of what can be inserted into text. The Label is the text that the interview shows on the node.',
+      'Second line of the Label entry, the first entry of a node’s group in the list of what can be inserted into text. The Label is the text shown on the node during the interview.',
   },
   labelDescriptionPlaced: {
     id: 'protocolBuilder.entityGroups.labelDescriptionPlaced',
     defaultMessage: 'Text shown on the node being placed',
     description:
-      'Second line of the Label entry in the list of what can be inserted into the prompt of a stage that places one node at a time (a bin stage set to Tap to place, or a map stage). The Label is the text that the interview shows on the node that the participant is placing.',
+      'Second line of the Label entry in the list of what can be inserted into the prompt of a stage that places one node at a time (a bin stage set to Tap to place, or a map stage). The Label is the text shown during the interview on the node that the participant is placing.',
   },
   choosesVersion: {
     id: 'protocolBuilder.entityGroups.choosesVersion',
     defaultMessage: 'Use Logic to show different wording for each case',
     description:
-      'Shown under an entry in the list of what can be inserted into built-in wording that cannot be chosen. The entry is a contextual attribute that is true or false, or that has several cases, such as whether a person is the participant. It cannot be shown as words; Logic in the wording can show a different version for each case.',
+      'Shown under an entry in the list of what can be inserted into built-in wording that cannot be chosen. The entry is a Boolean contextual attribute, or a contextual attribute that has several cases, such as whether a person is the participant. It cannot be shown as words; Logic in the wording can show a different version for each case.',
   },
   encryptedControl: {
     id: 'protocolBuilder.functions.encryptedControl',
-    defaultMessage:
-      'An encrypted attribute cannot decide what a function reads.',
+    defaultMessage: 'An encrypted attribute cannot be used for this parameter.',
     description:
-      'Shown under an entry that cannot be chosen in the list of values for a parameter of a function, such as the text that the function Find attribute looks for. The entry is an encrypted attribute, or a Label or dynamic attribute that may show one. Its answer cannot be read before the participant enters their passphrase.',
+      'Shown under an entry that cannot be chosen in the list of values for a parameter of a function, such as the text that the function Find attribute looks for. The entry is an encrypted attribute, or a Label or dynamic attribute that may show one. Its answer cannot be read before the participant enters their passphrase, so it cannot be used for a parameter that determines which answer the function reads.',
   },
   placesByDragging: {
     id: 'protocolBuilder.entityGroups.placesByDragging',

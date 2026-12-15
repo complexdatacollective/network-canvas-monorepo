@@ -82,13 +82,13 @@ const versionLabelMessages = defineMessages({
     id: 'protocolBuilder.inlineLogic.elseIfCase',
     defaultMessage: 'Else if',
     description:
-      'Heading of a later version of inline logic with “If” logic: the wording shown when the versions above did not apply and its rules are met.',
+      'Heading of a later version of inline logic with “If” logic: the wording shown when the versions above do not apply and its rules are met.',
   },
   elseIfNotCase: {
     id: 'protocolBuilder.inlineLogic.elseIfNotCase',
     defaultMessage: 'Else if not',
     description:
-      'Heading of a later version of inline logic with “If” logic: the wording shown when the versions above did not apply and its rules are NOT met.',
+      'Heading of a later version of inline logic with “If” logic: the wording shown when the versions above do not apply and its rules are NOT met.',
   },
   numbers: {
     id: 'protocolBuilder.dynamicText.versionNumbers',

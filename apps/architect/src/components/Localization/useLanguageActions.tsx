@@ -130,7 +130,7 @@ const messages = defineMessages({
     id: 'architect.localization.languageActions.quotedAttribute',
     defaultMessage: '“{attribute}”',
     description:
-      'The name of an attribute in quotation marks, in the list of attributes whose fields removing a language deletes. attribute is the name of the attribute.',
+      'The name of an attribute in quotation marks, in the list of attributes whose fields are deleted when a language is removed. attribute is the name of the attribute.',
   },
   removeConfirm: {
     id: 'architect.localization.languageActions.removeConfirm',

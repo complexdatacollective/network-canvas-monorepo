@@ -523,7 +523,7 @@ describe('editing the text of a form in the translation table', () => {
     if (cell === null) throw new Error('The text is not in a cell.');
     expect(
       within(cell).getByText(
-        'The form no longer contains the field that collects “age” in any language. Put the field back, or remove it in the stage editor.',
+        'The field that collects “age” is no longer in the form in any language. Put the field back, or remove it in the stage editor.',
       ),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -547,7 +547,7 @@ describe('editing the text of a form in the translation table', () => {
     await leaveCell(user);
 
     const message =
-      'The form no longer contains the field that collects “age” in any language. Put the field back, or remove it in the stage editor.';
+      'The field that collects “age” is no longer in the form in any language. Put the field back, or remove it in the stage editor.';
     expect(await within(formCell('en')).findByText(message)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>

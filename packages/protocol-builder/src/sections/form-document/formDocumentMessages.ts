@@ -37,7 +37,7 @@ export const formDocumentMessages = defineMessages({
     id: 'protocolBuilder.formDocument.dialogTitleLabel',
     defaultMessage: 'Dialog title',
     description:
-      'Label of the field holding the heading of the dialog in which the participant fills in the form of a name generator.',
+      'Label of the field that contains the heading of the dialog in which the participant fills in the form of a name generator.',
   },
   dialogTitleHint: {
     id: 'protocolBuilder.formDocument.dialogTitleHint',
@@ -127,7 +127,7 @@ export const formDocumentMessages = defineMessages({
   validationHintsHint: {
     id: 'protocolBuilder.formDocument.validationHintsHint',
     defaultMessage:
-      'Shows the rules under the question before the participant answers.',
+      'When this is on, the rules that the answer must follow are shown under the question before the participant answers.',
     description:
       'Description under the "Show validation hints" switch in the settings of a field. The rules are the attribute’s validation, such as a required answer or a minimum number of options.',
   },
@@ -154,7 +154,7 @@ export const formDocumentMessages = defineMessages({
     id: 'protocolBuilder.formDocument.noFieldsInLanguages',
     defaultMessage: 'Add at least one field to the form in {languages}.',
     description:
-      'Refusal shown under the form editor when the form in other languages than the one being edited contains no fields. languages is a list of names of languages, such as "Spanish and French".',
+      'Refusal shown under the form editor when the form in one or more languages other than the one being edited contains no fields. languages is a list of names of languages, such as "Spanish and French".',
   },
   attributeRequired: {
     id: 'protocolBuilder.formDocument.attributeRequired',
@@ -173,21 +173,21 @@ export const formDocumentMessages = defineMessages({
     defaultMessage:
       'Choose an attribute for the field “{question}” in the form in {language}.',
     description:
-      'Refusal shown when the researcher saves a form in which a field of the form in another language than the one being edited has no attribute. question is the question of the field in that language. language is the name of that language, such as "Spanish".',
+      'Refusal shown when the researcher saves a form in which a field of the form in a language other than the one being edited has no attribute. question is the question of the field in that language. language is the name of that language, such as "Spanish".',
   },
   attributeRequiredElsewhereUnnamed: {
     id: 'protocolBuilder.formDocument.attributeRequiredElsewhereUnnamed',
     defaultMessage:
       'Choose an attribute for a field in the form in {language}.',
     description:
-      'Refusal shown when the researcher saves a form in which a field of the form in another language than the one being edited has neither an attribute nor a question. language is the name of that language, such as "Spanish".',
+      'Refusal shown when the researcher saves a form in which a field of the form in a language other than the one being edited has neither an attribute nor a question. language is the name of that language, such as "Spanish".',
   },
   questionRequiredElsewhere: {
     id: 'protocolBuilder.formDocument.questionRequiredElsewhere',
     defaultMessage:
       'Type the question of the field “{attribute}” in {language}.',
     description:
-      'Refusal shown when the researcher saves a form in which a field of the form in another language than the one being edited has no question in that language. attribute is the name of the attribute that the field collects. language is the name of that language, such as "Spanish".',
+      'Refusal shown when the researcher saves a form in which a field of the form in a language other than the one being edited has no question in that language. attribute is the name of the attribute that the field collects. language is the name of that language, such as "Spanish".',
   },
   formInLanguage: {
     id: 'protocolBuilder.formDocument.formInLanguage',
@@ -198,7 +198,7 @@ export const formDocumentMessages = defineMessages({
   noInputControl: {
     id: 'protocolBuilder.formDocument.noInputControl',
     defaultMessage:
-      'This attribute gives the participant no way to answer. Choose a different attribute.',
+      'No input control can collect this attribute. Choose a different attribute.',
     description:
       'Shown in the settings of a field whose attribute cannot be collected by any input control, such as one deleted from the codebook.',
   },
@@ -211,7 +211,7 @@ export const formDocumentMessages = defineMessages({
   attributeTaken: {
     id: 'protocolBuilder.formDocument.attributeTaken',
     defaultMessage:
-      'Another field of this form already collects this attribute. Each attribute can be collected once in a form.',
+      'Another field of this form already collects this attribute. Each attribute can be collected only once in a form.',
     description:
       'Refusal shown when the researcher saves a form in which two fields collect the same attribute.',
   },
@@ -223,7 +223,7 @@ export const formDocumentMessages = defineMessages({
   },
   newAttributeDescription: {
     id: 'protocolBuilder.formDocument.newAttributeDescription',
-    defaultMessage: 'Choose the type of answer that it records.',
+    defaultMessage: 'Choose the type of answer that this attribute records.',
     description:
       'Guidance under the heading of the step in which the researcher chooses the type of a new attribute.',
   },
@@ -271,14 +271,14 @@ export const formDocumentMessages = defineMessages({
     defaultMessage:
       '{count, plural, one {The {language} form does not include # field that the {defaultLanguage} form contains:} other {The {language} form does not include # fields that the {defaultLanguage} form contains:}} {attributes}.',
     description:
-      'Note above the form editor when the form in the language being edited leaves out fields that the form in the default language contains. language and defaultLanguage are names of languages. attributes is the attributes of those fields, shown as pills. count is how many there are.',
+      'Note above the form editor when the form in the language being edited leaves out fields that the form in the default language contains. language and defaultLanguage are names of languages. attributes is the list of the attributes of those fields, shown as pills. count is how many there are.',
   },
   languageFieldsExtra: {
     id: 'protocolBuilder.formDocument.languageFieldsExtra',
     defaultMessage:
       '{count, plural, one {The {language} form contains # field that the {defaultLanguage} form does not include:} other {The {language} form contains # fields that the {defaultLanguage} form does not include:}} {attributes}.',
     description:
-      'Note above the form editor when the form in the language being edited contains fields that the form in the default language does not include. language and defaultLanguage are names of languages. attributes is the attributes of those fields, shown as pills. count is how many there are.',
+      'Note above the form editor when the form in the language being edited contains fields that the form in the default language does not include. language and defaultLanguage are names of languages. attributes is the list of the attributes of those fields, shown as pills. count is how many there are.',
   },
   languageFieldsAllowed: {
     id: 'protocolBuilder.formDocument.languageFieldsAllowed',

@@ -153,7 +153,7 @@ const messages = defineMessages({
     id: 'architect.localization.translationTable.suppliedWording',
     defaultMessage: 'Wording supplied by Network Canvas',
     description:
-      'Tag under a cell of the translation table that contains the wording Network Canvas itself supplies in the cell’s language for the default label of nodes, which participants see until the protocol words it its own way.',
+      'Tag under a cell of the translation table that contains the wording supplied by Network Canvas, in the cell’s language, for the default label of nodes. Participants see this wording until the protocol has its own wording for this cell.',
   },
   versionNotTranslated: {
     id: 'architect.localization.translationTable.versionNotTranslated',
@@ -430,8 +430,8 @@ const DynamicSummary = ({
 };
 
 /**
- * Below a cell that holds wording Network Canvas supplies in its language,
- * which participants see until the protocol words it its own way.
+ * Below a cell that contains wording supplied by Network Canvas in its language,
+ * which participants see until the protocol has its own wording for the cell.
  */
 const SuppliedWordingTag = () => {
   const intl = useAppIntl();

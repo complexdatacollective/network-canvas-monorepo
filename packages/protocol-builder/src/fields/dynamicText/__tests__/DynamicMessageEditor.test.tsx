@@ -355,7 +355,7 @@ describe('the Attribute menu of built-in wording', () => {
     await user.click(await screen.findByRole('textbox'));
     const button = screen.getByRole('button', { name: 'Attribute' });
     expect(button).toHaveAccessibleDescription(
-      'This wording is missing something it requires',
+      'This wording is missing something that it requires',
     );
     await user.click(button);
 

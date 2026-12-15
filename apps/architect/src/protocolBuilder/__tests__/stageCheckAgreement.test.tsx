@@ -270,7 +270,7 @@ describe('a save refused for problems in the stage and elsewhere', () => {
     await userEvent.click(await finishedEditing());
 
     const lead = await screen.findByText(
-      'Your changes to this stage cause the following problem in another part of the protocol, so the stage was not saved.',
+      'Your changes to this stage would cause the following problem in another part of the protocol, so the stage was not saved.',
     );
     const refusal = lead.closest('[role="alert"]');
     if (!(refusal instanceof HTMLElement)) {

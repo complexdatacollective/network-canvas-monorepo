@@ -65,19 +65,19 @@ export const valueNamingMessages = defineMessages({
     id: 'protocolBuilder.dynamicText.dyadSourceValue',
     defaultMessage: 'First node: {attribute}',
     description:
-      'Name of an inserted value, as it appears in the text and in the insert-a-value menu: an attribute, the Label or a dynamic attribute of the first of two nodes that the text refers to, either the first node of a pair that a question asks about together or the first of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “Label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes.',
+      'Name of an inserted value, as it appears in the text and in the Attribute list (the list that the Attribute button of a text editor opens): an attribute, the Label or a dynamic attribute of the first of two nodes that the text refers to, either the first node of a pair that a question asks about together or the first of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “Label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes.',
   },
   secondNodeValue: {
     id: 'protocolBuilder.dynamicText.dyadTargetValue',
     defaultMessage: 'Second node: {attribute}',
     description:
-      'Name of an inserted value, as it appears in the text and in the insert-a-value menu: an attribute, the Label or a dynamic attribute of the second of two nodes that the text refers to, either the second node of a pair that a question asks about together or the second of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “Label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes.',
+      'Name of an inserted value, as it appears in the text and in the Attribute list (the list that the Attribute button of a text editor opens): an attribute, the Label or a dynamic attribute of the second of two nodes that the text refers to, either the second node of a pair that a question asks about together or the second of the two nodes that an edge connects. attribute is its name, such as “nickname” as the researcher wrote it, or “Label”. A node is one entity in the network, which may not be a person; an edge is a connection between two nodes.',
   },
   label: {
     id: 'protocolBuilder.dynamicText.label',
     defaultMessage: 'Label',
     description:
-      'Name of an inserted value, as it appears in the text and in the insert-a-value menu: the Label of a node, which the interview shows on the node. Every node type has a Label, a dynamic attribute that the researcher can change. Shown on its own for the node that the text refers to, and as “First node: Label” or “Second node: Label” for one of two nodes. A node is one entity in the network, which may not be a person.',
+      'Name of an inserted value, as it appears in the text and in the Attribute list (the list that the Attribute button of a text editor opens): the Label of a node, which is shown on the node during the interview. Every node type has a Label, a dynamic attribute that the researcher can change. Shown on its own for the node that the text refers to, and as “First node: Label” or “Second node: Label” for one of two nodes. A node is one entity in the network, which may not be a person.',
   },
   deletedAttribute: {
     id: 'protocolBuilder.dynamicText.deletedAttribute',

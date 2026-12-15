@@ -441,97 +441,97 @@ const EGO_OPERATOR_TEXT = defineMessages({
     id: 'protocolBuilder.ruleDescription.egoExists',
     defaultMessage: 'that has an answer',
     description:
-      'Phrase for the rule operator that matches an attribute that has an answer. Blank text and an empty list of options are not answers. Read inside a sentence about the ego — the interview participant themselves — after the attribute name, with nothing after it: "Participant has Age that has an answer". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute that has an answer. Blank text and an empty list of options are not answers. Read inside a sentence about the ego — the interview participant themselves — after the attribute name, with nothing after it: "Participant has Age that has an answer". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   NOT_EXISTS: {
     id: 'protocolBuilder.ruleDescription.egoNotExists',
     defaultMessage: 'that has no answer',
     description:
-      'Phrase for the rule operator that matches an attribute that has no answer. Blank text and an empty list of options are not answers. Read inside a sentence about the ego — the interview participant themselves — after the attribute name, with nothing after it: "Participant has Age that has no answer". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute that has no answer. Blank text and an empty list of options are not answers. Read inside a sentence about the ego — the interview participant themselves — after the attribute name, with nothing after it: "Participant has Age that has no answer". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   EXACTLY: {
     id: 'protocolBuilder.ruleDescription.egoExactly',
     defaultMessage: 'that is exactly equal to',
     description:
-      'Phrase for the rule operator that matches an attribute answered with exactly the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute answered with exactly the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   NOT: {
     id: 'protocolBuilder.ruleDescription.egoNot',
     defaultMessage: 'that is not',
     description:
-      'Phrase for the rule operator that matches an attribute answered with anything other than the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute answered with anything other than the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   GREATER_THAN: {
     id: 'protocolBuilder.ruleDescription.egoGreaterThan',
     defaultMessage: 'that is greater than',
     description:
-      'Phrase for the rule operator that matches an attribute answered with a number above the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute answered with a number above the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   GREATER_THAN_OR_EQUAL: {
     id: 'protocolBuilder.ruleDescription.egoGreaterThanOrEqual',
     defaultMessage: 'that is greater than or equal to',
     description:
-      'Phrase for the rule operator that matches an attribute answered with a number above the value that follows, or equal to it. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute answered with a number above the value that follows, or equal to it. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   LESS_THAN: {
     id: 'protocolBuilder.ruleDescription.egoLessThan',
     defaultMessage: 'that is less than',
     description:
-      'Phrase for the rule operator that matches an attribute answered with a number below the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute answered with a number below the value that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   LESS_THAN_OR_EQUAL: {
     id: 'protocolBuilder.ruleDescription.egoLessThanOrEqual',
     defaultMessage: 'that is less than or equal to',
     description:
-      'Phrase for the rule operator that matches an attribute answered with a number below the value that follows, or equal to it. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute answered with a number below the value that follows, or equal to it. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   CONTAINS: {
     id: 'protocolBuilder.ruleDescription.egoContains',
     defaultMessage: 'that contains',
     description:
-      'Phrase for the rule operator that matches an attribute whose text answer matches the regular expression that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute whose text answer matches the regular expression that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   DOES_NOT_CONTAIN: {
     id: 'protocolBuilder.ruleDescription.egoDoesNotContain',
     defaultMessage: 'that does not contain',
     description:
-      'Phrase for the rule operator that matches an attribute whose text answer does not match the regular expression that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute whose text answer does not match the regular expression that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   INCLUDES: {
     id: 'protocolBuilder.ruleDescription.egoIncludes',
     defaultMessage: 'that includes',
     description:
-      'Phrase for the rule operator that matches an attribute answered with one of the options that follow. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute answered with one of the options that follow. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   EXCLUDES: {
     id: 'protocolBuilder.ruleDescription.egoExcludes',
     defaultMessage: 'that excludes',
     description:
-      'Phrase for the rule operator that matches an attribute answered with none of the options that follow. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that matches an attribute answered with none of the options that follow. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   OPTIONS_GREATER_THAN: {
     id: 'protocolBuilder.ruleDescription.egoOptionsGreaterThan',
     defaultMessage: 'that has selected options greater than',
     description:
-      'Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches a count above the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches a count above the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   OPTIONS_LESS_THAN: {
     id: 'protocolBuilder.ruleDescription.egoOptionsLessThan',
     defaultMessage: 'that has selected options less than',
     description:
-      'Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches a count below the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches a count below the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   OPTIONS_EQUALS: {
     id: 'protocolBuilder.ruleDescription.egoOptionsEquals',
     defaultMessage: 'that has selected options equal to',
     description:
-      'Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches exactly the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches exactly the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
   OPTIONS_NOT_EQUALS: {
     id: 'protocolBuilder.ruleDescription.egoOptionsNotEquals',
     defaultMessage: 'that has selected options not equal to',
     description:
-      'Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches any count other than the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". English uses a relative clause here where the alter voice does not.',
+      'Phrase for the rule operator that counts how many options a multiple-choice attribute was answered with and matches any count other than the number that follows. Read inside a sentence about the ego — the interview participant themselves — between the attribute name and the value: "Participant has Age that is greater than 30". The English phrase starts with “that” here, but the matching phrase in a sentence about a network member does not.',
   },
 }) satisfies Record<FilterOperator, MessageDescriptor>;
 
@@ -702,7 +702,7 @@ export const functionRuleMessages = defineMessages({
     id: 'protocolBuilder.ruleDescription.unnamedFunction',
     defaultMessage: 'a function',
     description:
-      'Stands for the function that a rule compares, where its name cannot be shown, such as in a summary of the text or when its parameters were deleted, as in “a function is greater than 3”.',
+      'Stands for the function that a rule compares, where its name cannot be shown, such as in a summary of the wording or when its parameters were deleted, as in “a function is greater than 3”.',
   },
   comparison: {
     id: 'protocolBuilder.ruleDescription.functionComparison',
@@ -1622,7 +1622,7 @@ const problemMessages = defineMessages({
     defaultMessage:
       'This rule compares the result of a function that reads an encrypted attribute. Rules are checked without the participant’s passphrase, so they can only check whether the function has an answer. Edit or delete the rule.',
     description:
-      'Shown on a rule’s row in the rule list when the rule compares the result of a function (such as Find attribute or Initials) whose result may come from an encrypted attribute, for example "is exactly" or "contains". An encrypted attribute’s answers can only be read with the passphrase the participant chose, and rules are checked without it, so the only rules allowed on such a function are those that check whether it has an answer.',
+      'Shown on a rule’s row in the rule list when the rule compares the result of a function (such as Find attribute or Initials) whose result may come from an encrypted attribute, and the comparison is one such as “is exactly” or “contains”. The answers to an encrypted attribute can be read only with the passphrase that the participant chose. Rules are checked without it, so the only rules allowed on such a function are those that check whether it has an answer.',
   },
   invalidOperator: {
     id: 'protocolBuilder.ruleDescription.problemInvalidOperator',
