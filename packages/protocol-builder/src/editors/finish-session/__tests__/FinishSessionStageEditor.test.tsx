@@ -268,7 +268,7 @@ describe('the editor for the screen that ends the interview', () => {
     });
   });
 
-  // A host adds a protocol's finish stage with the supplied
+  // Architect and Studio add a protocol's finish stage with the supplied
   // closing text; the editor's own template holds only the mode and outcome.
   it('starts a new finish screen asking to confirm and ending as completed', async () => {
     renderStageEditor({

@@ -16,10 +16,11 @@ const PRUNE = join(scriptDir, 'prune-ignored-changesets.mjs');
 const IGNORED = [
   '@codaco/documentation',
   'networkcanvas.com',
-  '@codaco/protocol-review-worker',
+  '@codaco/studio-web',
+  '@codaco/studio-api',
 ];
 
-const WORKER = `---\n'@codaco/protocol-review-worker': minor\n---\n\nworker change`;
+const STUDIO = `---\n'@codaco/studio-web': minor\n'@codaco/studio-api': minor\n---\n\nstudio change`;
 const DOCS = `---\n"@codaco/documentation": patch\n---\n\ndocs change`;
 // The changeset #1574 landed 48 seconds before #1558 merged on 2026-09-01.
 const CLEAN_ICONS = `---\n"@codaco/fresco-ui": patch\n"fresco": patch\n---\n\nreject unsupported icons`;
@@ -44,8 +45,8 @@ function run(script, cwd) {
 
 test('passes a merged tree that holds only ignored-lane changesets', () => {
   const cwd = fixture({
-    'protocol-review-prompt.md': WORKER,
-    'protocol-review-budget.md': WORKER,
+    'studio-team-activity-screen.md': STUDIO,
+    'studio-netlify-auth-degradation.md': STUDIO,
     'docs.md': DOCS,
   });
   const res = run(SCRIPT, cwd);
@@ -65,8 +66,8 @@ test('passes a merged tree with no changesets at all', () => {
 test('fails the merged tree of #1558: one normal-lane changeset survived', () => {
   const cwd = fixture({
     'clean-icons-guard.md': CLEAN_ICONS,
-    'protocol-review-budget.md': WORKER,
-    'protocol-review-prompt.md': WORKER,
+    'studio-netlify-auth-degradation.md': STUDIO,
+    'studio-team-activity-screen.md': STUDIO,
   });
   const res = run(SCRIPT, cwd);
   assert.equal(res.status, 1);
@@ -77,7 +78,7 @@ test('fails the merged tree of #1558: one normal-lane changeset survived', () =>
   );
   assert.doesNotMatch(
     res.stderr,
-    /protocol-review-/,
+    /studio-/,
     'ignored-lane files are not blamed',
   );
   assert.match(res.stderr, /wait for the PR to update/);
@@ -121,13 +122,13 @@ test('a changeset naming an ignored package alongside a normal one is unconsumed
 test('fails exactly when prune-ignored-changesets leaves something behind', () => {
   const stale = fixture({
     'clean-icons-guard.md': CLEAN_ICONS,
-    'protocol-review-prompt.md': WORKER,
+    'studio-team-activity-screen.md': STUDIO,
   });
   assert.equal(run(PRUNE, stale).status, 0);
   assert.equal(run(SCRIPT, stale).status, 1);
 
   const fresh = fixture({
-    'protocol-review-prompt.md': WORKER,
+    'studio-team-activity-screen.md': STUDIO,
     'docs.md': DOCS,
   });
   assert.equal(run(PRUNE, fresh).status, 0);

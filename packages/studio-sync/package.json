@@ -1,0 +1,42 @@
+{
+  "name": "@codaco/studio-sync",
+  "version": "1.0.1",
+  "private": true,
+  "description": "Studio sync protocol core: lease state machine, idempotent commit path, manifest-hash resume, and the Postgres schema. The section model it applies is in @codaco/protocol-builder-core.",
+  "author": "Complex Data Collective <hello@complexdatacollective.org>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/complexdatacollective/network-canvas-monorepo.git",
+    "directory": "packages/studio-sync"
+  },
+  "type": "module",
+  "exports": {
+    "./client": "./src/client.ts",
+    "./jobs": "./src/jobs.ts",
+    "./server": "./src/server.ts",
+    "./rls": "./src/rls.ts",
+    "./schema": "./src/schema.ts",
+    "./tenant": "./src/tenant.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@codaco/protocol-builder-core": "workspace:^",
+    "@codaco/protocol-validation": "workspace:^",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@codaco/tsconfig": "workspace:^",
+    "@effect/sql-pg": "catalog:",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "catalog:",
+    "fast-check": "^4.10.2",
+    "pg": "^8.23.1",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

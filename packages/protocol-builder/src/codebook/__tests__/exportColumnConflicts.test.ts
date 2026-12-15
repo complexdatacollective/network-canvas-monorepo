@@ -380,7 +380,7 @@ describe('changing an attribute that is already in the codebook', () => {
   });
 
   describe('where the codebook already holds a clash', () => {
-    // Written when names were narrower, or by a collaborator's older editor.
+    // Written when names were narrower, or by a collaborator's older Studio.
     // Refusing every later save of the attributes involved would stop the
     // researcher changing anything but the thing they are asked to fix.
     const section = sectionOf({

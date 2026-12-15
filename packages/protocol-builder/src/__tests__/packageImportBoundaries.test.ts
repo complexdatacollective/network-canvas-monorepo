@@ -43,7 +43,7 @@ const specifiersIn = (contents: string): string[] =>
  *   alias here resolves against the wrong root — silently, and differently in
  *   each consumer.
  * - Anything reaching into `apps/` is an Architect (or other host) module. The
- *   whole point of the package is that another host can render the same
+ *   whole point of the package is that a Studio host can render the same
  *   editors without Architect being present at all.
  */
 const isForbidden = (specifier: string): boolean =>

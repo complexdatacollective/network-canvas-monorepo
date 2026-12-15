@@ -12,6 +12,7 @@
   "type": "module",
   "exports": {
     "./adapter": "./src/adapter.ts",
+    "./errors": "./src/errors.ts",
     "./types": "./src/types.ts"
   },
   "scripts": {

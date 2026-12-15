@@ -60,6 +60,19 @@ function workspace() {
       2,
     ),
   );
+  const studioPackages = {
+    '@codaco/studio-web': 'apps/studio/web',
+    '@codaco/studio-contract': 'packages/studio-contract',
+    '@codaco/studio-api': 'apps/studio/api',
+    '@codaco/studio-sync': 'packages/studio-sync',
+  };
+  for (const [name, dir] of Object.entries(studioPackages)) {
+    mkdirSync(join(cwd, dir), { recursive: true });
+    writeFileSync(
+      join(cwd, dir, 'package.json'),
+      JSON.stringify({ name, version: '0.1.0', private: true }, null, 2),
+    );
+  }
   return cwd;
 }
 
@@ -166,10 +179,59 @@ test('validateTargetPackages requires one complete lane', () => {
     validateTargetPackages(['@codaco/documentation', 'networkcanvas.com']),
     null,
   );
+  const studioLane = [
+    '@codaco/studio-web',
+    '@codaco/studio-contract',
+    '@codaco/studio-api',
+    '@codaco/studio-sync',
+  ];
+  assert.deepEqual(validateTargetPackages(studioLane), studioLane);
+  assert.equal(validateTargetPackages(['@codaco/studio-api']), null);
   assert.equal(
-    validateTargetPackages(['@codaco/documentation', '@codaco/documentation']),
+    validateTargetPackages([...studioLane, '@codaco/documentation']),
     null,
   );
+});
+
+test('versions the studio lane packages that have changesets and consumes only studio changesets', () => {
+  const cwd = workspace();
+  writeFileSync(
+    join(cwd, '.changeset/server.md'),
+    `---\n"@codaco/studio-api": minor\n"@codaco/studio-sync": patch\n---\n\nSync leases`,
+  );
+  writeFileSync(
+    join(cwd, '.changeset/keep.md'),
+    `---\n"@codaco/interview": patch\n---\n\nnormal lane`,
+  );
+
+  const studioLane = [
+    '@codaco/studio-web',
+    '@codaco/studio-contract',
+    '@codaco/studio-api',
+    '@codaco/studio-sync',
+  ];
+  const { plans, consumed } = planProductReleases(cwd, studioLane);
+  applyProductReleases(cwd, plans, consumed);
+
+  const server = JSON.parse(
+    readFileSync(join(cwd, 'apps/studio/api/package.json'), 'utf8'),
+  );
+  assert.equal(server.version, '0.2.0');
+  const sync = JSON.parse(
+    readFileSync(join(cwd, 'packages/studio-sync/package.json'), 'utf8'),
+  );
+  assert.equal(sync.version, '0.1.1');
+  const client = JSON.parse(
+    readFileSync(join(cwd, 'apps/studio/web/package.json'), 'utf8'),
+  );
+  assert.equal(client.version, '0.1.0');
+  assert.equal(existsSync(join(cwd, '.changeset/server.md')), false);
+  assert.equal(existsSync(join(cwd, '.changeset/keep.md')), true);
+
+  const body = renderPrBody(plans);
+  assert.match(body, /versions `@codaco\/studio-api`/);
+  assert.match(body, /no automated production deploy lane yet/);
+  assert.doesNotMatch(body, /Netlify \*\*production\*\*/);
 });
 
 test('creates a normal semver documentation release and changelog', () => {

@@ -173,9 +173,8 @@ export function relevanceDirsForSubject(subjectName, packages) {
 }
 
 // Directories that group nested workspace packages without being a package
-// themselves: with a workspace pattern such as apps/group/*, apps/group is
-// one (it contains apps/group/api and apps/group/web). A top-level workspace
-// root such as apps/ or packages/ is never one.
+// themselves, such as apps/studio (apps/studio/api, apps/studio/web). A
+// top-level workspace root such as apps/ or packages/ is never one.
 function nestedGroupDirs(packageDirs) {
   const dirs = new Set(packageDirs);
   return [
@@ -189,11 +188,11 @@ function nestedGroupDirs(packageDirs) {
 
 // The first changed path that can affect the suite, or undefined when every
 // changed path provably cannot: it is inert, it lives inside a workspace
-// package outside the suite's relevance closure, or it lives in a nested group
-// directory none of whose packages is in that closure (a group's compose files
-// and scripts belong to its own packages alone). Any other path — root configs,
-// .github/, scripts/, the lockfile, anything unrecognised — is relevant, so the
-// suite runs (fail closed).
+// package outside the suite's relevance closure, or it lives in a nested
+// group directory none of whose packages is in that closure (apps/studio's
+// compose files and scripts belong to Studio alone). Any other path — root
+// configs, .github/, scripts/, the lockfile, anything unrecognised — is
+// relevant, so the suite runs (fail closed).
 function firstRelevantPath(changedPaths, relevanceDirs, packages) {
   const packageDirs = [...packages.values()].map((pkg) => pkg.dir);
   const groupDirs = nestedGroupDirs(packageDirs);
@@ -490,12 +489,13 @@ function suites(...keys) {
 // Maximum suite set for each release lane. The normal Changesets lane versions
 // libraries, Architect, and Interviewer, so it always keeps all three suites.
 // Website renders protocol previews with @codaco/interview, so it keeps the
-// Interview suite. Documentation and the protocol review Worker ship none of
-// the suite subjects and need no E2E.
+// Interview suite. Documentation, Studio and the protocol review Worker ship
+// none of the suite subjects and need no E2E.
 export const SUITES_BY_RELEASE_REF = {
   'changeset-release/documentation': suites(),
   'changeset-release/main': suites('interview', 'interviewer', 'architect'),
   'changeset-release/protocol-review': suites(),
+  'changeset-release/studio': suites('interview'),
   'changeset-release/website': suites('interview'),
 };
 
