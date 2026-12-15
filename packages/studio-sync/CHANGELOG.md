@@ -1,5 +1,21 @@
 # @codaco/studio-sync
 
+## 1.1.0
+
+### Minor Changes
+
+- A section the host refuses now names, on each issue, the object inside it that the issue is about. `SectionIssue` has an optional `objectId`, the id of the nearest object holding the failing value, such as the sort rule inside a prompt, and `toSectionIssues` turns a section schema's refusal into these issues.
+
+  A new protocol is now made the way Architect makes one, with `createEmptyProtocol` from `@codaco/protocol-builder-core`. It starts with an empty participant codebook and an empty list of resources, as well as its Finish Screen stage.
+
+  In the editor, choosing a validation problem about one item in a list, such as a prompt, a form field or a rule, now opens its screen and moves focus to that item's row, rather than to the list that holds it.
+
+  When a stage cannot be added because part of it is not valid, the message now says that your changes are still in the editor. It used to say they had been discarded, which was not true.
+
+### Patch Changes
+
+- A protocol's name follows the protocol schema's own rule in every part of Studio. The settings section refuses a name that schema 9 refuses, including one that contains a control character that exported GraphML files can't store, rather than accepting any name that is not empty. A new protocol's name is saved without these characters.
+
 ## 1.0.1
 
 ### Patch Changes
