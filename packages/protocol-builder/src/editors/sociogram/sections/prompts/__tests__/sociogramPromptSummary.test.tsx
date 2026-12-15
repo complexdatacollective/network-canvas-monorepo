@@ -15,6 +15,8 @@ const HIGHLIGHTED = fixtureVariableId(
   { entity: 'node', typeName: 'person' },
   'highlighted',
 );
+const KNOWS = fixtureTypeId('edge', 'knows');
+const LIVES_WITH = fixtureTypeId('edge', 'lives_with');
 const HAS_CONDITION = fixtureVariableId(
   { entity: 'node', typeName: 'family member' },
   'hasConditionX',
@@ -51,7 +53,7 @@ describe('the nominations in the summary of a sociogram prompt', () => {
     const line = await lineOf(
       'Records nominations in the attribute highlighted.',
     );
-    expect(within(line).getByText('Records nominations in')).toBeVisible();
+    expect(within(line).getByText('Nominates')).toBeVisible();
     const pill = line.querySelector('[data-attribute-type]');
     expect(pill).toHaveAttribute('value', 'highlighted');
     expect(pill).toHaveAttribute('data-attribute-type', 'boolean');
@@ -80,7 +82,8 @@ describe('the nominations in the summary of a sociogram prompt', () => {
       'Records nominations of nodes of type family member in the attribute hasConditionX.',
     );
     expect(person).toHaveAttribute('data-nomination-type', PERSON);
-    expect(within(person).getByText('person')).toBeInTheDocument();
+    // The node glyph draws no label, so the name is written once, beside it.
+    expect(within(person).getAllByText('person')).toHaveLength(1);
     expect(person.querySelector('[data-attribute-type]')).toHaveAttribute(
       'value',
       'highlighted',
@@ -92,6 +95,30 @@ describe('the nominations in the summary of a sociogram prompt', () => {
       'hasConditionX',
     );
     expect(screen.getByText('Nominates')).toBeVisible();
+    expect(person.parentElement).toBe(family.parentElement);
+  });
+
+  it('puts the edge rows and the nomination row in one grid', async () => {
+    renderStageEditor(
+      sociogramHolding({
+        ...nominationPrompt([
+          { id: testId('person'), type: PERSON, variable: HIGHLIGHTED },
+        ]),
+        edges: { create: KNOWS, display: [KNOWS, LIVES_WITH] },
+      }),
+    );
+
+    const nominates = await lineOf(
+      'Records nominations in the attribute highlighted.',
+    );
+    const creates = await lineOf('Creates edges of type knows.');
+    const alsoDisplays = await lineOf(
+      'Also displays edges of type lives_with.',
+    );
+    expect(within(creates).getByText('Creates')).toBeVisible();
+    expect(within(alsoDisplays).getByText('Also displays')).toBeVisible();
+    expect(creates.parentElement).toBe(nominates.parentElement);
+    expect(alsoDisplays.parentElement).toBe(nominates.parentElement);
   });
 
   it('shows only the node types that have nomination turned on', async () => {
@@ -133,6 +160,7 @@ describe('the nominations in the summary of a sociogram prompt', () => {
       await screen.findByText('Tap everyone you trust.'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Records nominations/u)).toBeNull();
+    expect(screen.queryByText('Nominates')).toBeNull();
   });
 
   it('shows nothing about nominations for a prompt that does not nominate', async () => {
@@ -147,5 +175,6 @@ describe('the nominations in the summary of a sociogram prompt', () => {
       await screen.findByText('Place everyone you know.'),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Records nominations/u)).toBeNull();
+    expect(screen.queryByText('Nominates')).toBeNull();
   });
 });

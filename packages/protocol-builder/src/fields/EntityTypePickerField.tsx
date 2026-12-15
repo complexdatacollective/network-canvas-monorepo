@@ -24,6 +24,12 @@ import Node, {
   type NodeColorSequence,
 } from '@codaco/fresco-ui/Node';
 import {
+  LABEL_PLATE_ID,
+  type ParsedNodeShapeSvg,
+  parseNodeShapeSvg,
+  serializeNodeShapeSvg,
+} from '@codaco/fresco-ui/node/nodeShapeSvg';
+import {
   Popover,
   PopoverContent,
   PopoverTitle,
@@ -1363,22 +1369,60 @@ export default function EntityTypePickerField({
   );
 }
 
+const withoutLabelPlateElements = (
+  children: ParsedNodeShapeSvg['children'],
+): ParsedNodeShapeSvg['children'] =>
+  children.flatMap((child): ParsedNodeShapeSvg['children'] => {
+    if (typeof child === 'string') return [child];
+    if (child.tag === 'rect' && child.attributes.id === LABEL_PLATE_ID) {
+      return [];
+    }
+    return [{ ...child, children: withoutLabelPlateElements(child.children) }];
+  });
+
+/**
+ * A custom shape's drawing without its label plate, which only frames a label
+ * and reads as an empty box around none.
+ */
+const withoutLabelPlate = (svg: string): string => {
+  const parsed = parseNodeShapeSvg(svg);
+  if (!parsed.success || parsed.shape.labelPlate !== true) return svg;
+  return serializeNodeShapeSvg({
+    ...parsed.shape,
+    children: withoutLabelPlateElements(parsed.shape.children),
+  });
+};
+
 /**
  * One node type drawn as its chip, for a place that shows a type without
  * offering it as a choice. Nothing for a type that the codebook does not have.
+ *
+ * `glyph` draws the type's shape and colour alone, with no label, for a place
+ * that writes the type's name beside it.
  */
 export function NodeTypeChip({
   typeId,
   size = 'sm',
-}: Readonly<{ typeId: string; size?: 'xs' | 'sm' }>) {
+  glyph = false,
+}: Readonly<{
+  typeId: string;
+  size?: 'xxs' | 'xs' | 'sm';
+  glyph?: boolean;
+}>) {
   const summaries = useEntityTypes('node');
   const summary = summaries.find((candidate) => candidate.id === typeId);
   const shapeSvgs = useNodeShapeSvgs(shapeAssetIds(summary?.customShapes));
-  if (summary === undefined) return null;
-  const option = typeOption(summary, 'node', shapeSvgs);
+  const option = useMemo(() => {
+    if (summary === undefined) return undefined;
+    const drawn = typeOption(summary, 'node', shapeSvgs);
+    return glyph && typeof drawn.shape === 'object'
+      ? { ...drawn, shape: { svg: withoutLabelPlate(drawn.shape.svg) } }
+      : drawn;
+  }, [glyph, shapeSvgs, summary]);
+  if (option === undefined) return null;
   return (
     <Node
-      label={option.label}
+      label={glyph ? '' : option.label}
       color={asNodeColor(option.color)}
       shape={option.shape}
       size={size}

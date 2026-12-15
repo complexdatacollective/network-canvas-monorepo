@@ -11,7 +11,7 @@ import {
   fixtureVariableId,
 } from '../../testing/protocolFixture.ts';
 import { StageEditorStoryHost } from '../../testing/StageEditorStoryHost.tsx';
-import { testId } from '../../testing/testId.ts';
+import { testId, testTypeId, testVariableId } from '../../testing/testId.ts';
 import { sociogramStageEditor } from './SociogramStageEditor.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
@@ -516,7 +516,7 @@ export const NominationSummaryOneNodeType: Story = {
         'Records nominations in the attribute highlighted.',
       ),
     ).toBeInTheDocument();
-    await expect(canvas.getByText('Records nominations in')).toBeVisible();
+    await expect(canvas.getByText('Nominates')).toBeVisible();
   },
 };
 
@@ -571,5 +571,171 @@ export const NominationSummarySeveralNodeTypes: Story = {
       ),
     ).toBeInTheDocument();
     await expect(canvas.getByText('Nominates')).toBeVisible();
+  },
+};
+
+const HEALTH_PERSON = testTypeId('health-person');
+const CLINIC = testTypeId('clinic');
+const KNOW = testTypeId('know');
+const VISITS = testTypeId('visits');
+const PERSON_TRUSTED = testVariableId('person-trusted-health-advice');
+const CLINIC_TRUSTED = testVariableId('clinic-trusted-health-advice');
+
+// A building with a cross, over a label plate that the summary's glyph leaves
+// out.
+const CLINIC_SHAPE =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="14" y="8" width="72" height="62" rx="8" fill="var(--node-color, #2f80ed)" stroke="#2b2340" stroke-width="3"/><path d="M44 18 H56 V28 H66 V40 H56 V50 H44 V40 H34 V28 H44 Z" fill="#ffffff"/><rect id="label-plate" x="10" y="62" width="80" height="32" rx="9" fill="#ffffff" stroke="#2b2340" stroke-width="3"/><rect id="label-area" x="16" y="64" width="68" height="28" fill="#2b2340"/></svg>';
+
+/**
+ * A prompt that creates one edge type, displays another, and lets the
+ * participant nominate nodes of two types. Every row of its summary is in one
+ * grid: the labels are in the first column, and each value starts on the same
+ * line as its label. Each node type that can be nominated is on its own line,
+ * drawn as its shape without a label, then its name, an arrow and the pill of
+ * the attribute that records nominations of that type. The clinic's shape is
+ * a custom shape.
+ */
+export const NominationSummaryWithEdges: Story = {
+  args: {
+    stageId: testId('nomination-summary-with-edges'),
+    nodeTypes: {
+      [HEALTH_PERSON]: {
+        name: 'Person',
+        color: 'node-color-seq-1',
+        shape: { default: 'circle' },
+        variables: {
+          [PERSON_TRUSTED]: {
+            name: 'trusted_health_advice',
+            type: 'boolean',
+            component: 'Boolean',
+          },
+        },
+      },
+      [CLINIC]: {
+        name: 'Clinic',
+        color: 'node-color-seq-4',
+        customShapes: { clinic: { name: 'Clinic', asset: 'clinic-shape' } },
+        shape: { default: 'custom:clinic' },
+        variables: {
+          [CLINIC_TRUSTED]: {
+            name: 'trusted_health_advice',
+            type: 'boolean',
+            component: 'Boolean',
+          },
+        },
+      },
+    },
+    edgeTypes: {
+      [KNOW]: { name: 'know', color: 'edge-color-seq-1' },
+      [VISITS]: { name: 'visits', color: 'edge-color-seq-2', directed: true },
+    },
+    assets: {
+      'clinic-shape': {
+        type: 'image',
+        name: 'clinic.svg',
+        source: 'clinic.svg',
+      },
+    },
+    assetContent: { 'clinic.svg': CLINIC_SHAPE },
+    stage: {
+      type: 'Sociogram',
+      fields: {
+        label: { 'en-US': 'Health advice' },
+        subject: { entity: 'node', types: [HEALTH_PERSON, CLINIC] },
+        background: { concentricCircles: 4, skewedTowardCenter: true },
+        behaviours: { automaticLayout: true },
+        layout: fixtureLayoutId('layout'),
+        prompts: [
+          {
+            id: testId('nomination-summary-with-edges-prompt'),
+            text: {
+              'en-US':
+                'Draw a line between the people who know each other, and tap the people and clinics whose health advice you trust.',
+            },
+            edges: { create: KNOW, display: [KNOW, VISITS] },
+            highlight: [
+              {
+                id: testId('nomination-summary-with-edges-person'),
+                type: HEALTH_PERSON,
+                variable: PERSON_TRUSTED,
+              },
+              {
+                id: testId('nomination-summary-with-edges-clinic'),
+                type: CLINIC,
+                variable: CLINIC_TRUSTED,
+              },
+            ],
+          },
+        ],
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+    const lineOf = async (sentence: string) => {
+      const line = (await canvas.findByText(sentence)).parentElement;
+      if (line === null) throw new Error(`No line around "${sentence}"`);
+      return line;
+    };
+
+    const creates = await lineOf('Creates edges of type know.');
+    const displays = await lineOf('Also displays edges of type visits.');
+    const person = await lineOf(
+      'Records nominations of nodes of type Person in the attribute trusted_health_advice.',
+    );
+    const clinic = await lineOf(
+      'Records nominations of nodes of type Clinic in the attribute trusted_health_advice.',
+    );
+    const nominates = clinic.parentElement?.parentElement;
+    if (nominates === null || nominates === undefined) {
+      throw new Error('No row around the nominations.');
+    }
+
+    // One grid: every row is a child of the same element.
+    await expect(displays.parentElement).toBe(creates.parentElement);
+    await expect(nominates.parentElement).toBe(creates.parentElement);
+    await expect(within(nominates).getByText('Nominates')).toBeVisible();
+
+    // Each label starts on the first line of its value, whose pills, chips
+    // and glyphs are the same height.
+    const top = (element: Element) => element.getBoundingClientRect().top;
+    const height = (element: Element) => element.getBoundingClientRect().height;
+    const label = within(nominates).getByText('Nominates');
+    const personPill = person.querySelector('[data-attribute-type]');
+    const createdChip = creates.lastElementChild?.firstElementChild;
+    if (
+      personPill === null ||
+      createdChip === null ||
+      createdChip === undefined
+    ) {
+      throw new Error('A pill is missing.');
+    }
+    await expect(
+      Math.abs(
+        top(label) +
+          height(label) / 2 -
+          (top(personPill) + height(personPill) / 2),
+      ),
+    ).toBeLessThan(1);
+    await expect(height(createdChip)).toBe(height(personPill));
+
+    // The arrows line up, so the node type names take one column.
+    const personArrow = person.querySelector('svg.lucide-arrow-right');
+    const clinicArrow = clinic.querySelector('svg.lucide-arrow-right');
+    if (personArrow === null || clinicArrow === null) {
+      throw new Error('An arrow is missing.');
+    }
+    await expect(personArrow.getBoundingClientRect().left).toBe(
+      clinicArrow.getBoundingClientRect().left,
+    );
+
+    // The clinic is drawn with its custom shape, without the label plate.
+    await waitFor(async () => {
+      await expect(
+        clinic.querySelector('[data-node-shape-artwork]'),
+      ).not.toBeNull();
+    });
+    await expect(clinic.querySelector('[id$="label-plate"]')).toBeNull();
   },
 };

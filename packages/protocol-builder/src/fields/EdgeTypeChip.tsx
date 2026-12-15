@@ -159,7 +159,9 @@ export function EdgeChip({
     <span
       className={cx(
         'bg-surface-2 text-surface-2-contrast relative flex flex-row items-center rounded-full',
-        small ? 'min-w-0 py-1 ps-2.5 text-sm' : 'border-4 py-2.5 ps-5',
+        small
+          ? 'min-h-8 min-w-0 py-0.5 ps-2.5 text-sm leading-tight'
+          : 'border-4 py-2.5 ps-5',
         small && (traits.allowedConnections ? 'pe-1.5' : 'pe-3'),
         !small && (traits.allowedConnections ? 'pe-4' : 'pe-5'),
         !small && (selected ? 'border-(--edge-color)' : 'border-transparent'),

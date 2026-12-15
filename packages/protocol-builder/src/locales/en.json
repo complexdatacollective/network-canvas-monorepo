@@ -5139,10 +5139,6 @@
     "defaultMessage": "Turn on nomination for at least one node type.",
     "description": "Error shown under the nomination settings of a Sociogram prompt in Architect's stage editor when the researcher saves a Nominate nodes prompt with nomination turned off for every node type. Read by the researcher who designs the protocol."
   },
-  "protocolBuilder.networkCanvas.promptNominationsByTypeLabel": {
-    "defaultMessage": "Nominates",
-    "description": "Short label shown in the collapsed row of a Nominate nodes prompt in the prompt list of a Sociogram stage in Architect's stage editor, when the stage shows several node types. It comes before a list of pairs, each a node type followed by the pill of the Boolean attribute that records which nodes of that type the participant nominates. Nominates is a verb, and the label means that the prompt asks the participant to nominate nodes of each type in the list. Use a short verb form that can stand alone as a label. Read by the researcher who designs the protocol."
-  },
   "protocolBuilder.networkCanvas.promptNominationsDescription": {
     "defaultMessage": "Records nominations in the attribute {attribute}.",
     "description": "Read by screen readers in the collapsed row of a Nominate nodes prompt in the prompt list of a Sociogram stage in Architect's stage editor, when the stage shows one node type. attribute is the name of the Boolean attribute that records which nodes the participant nominates. The subject of the sentence is the prompt."
@@ -5152,8 +5148,8 @@
     "description": "Read by screen readers in the collapsed row of a Nominate nodes prompt in the prompt list of a Sociogram stage in Architect's stage editor, once for each node type that the participant can nominate, when the stage shows several node types. nodeType is the name of the node type, and attribute is the name of the Boolean attribute that records which nodes of that type the participant nominates. The subject of the sentence is the prompt."
   },
   "protocolBuilder.networkCanvas.promptNominationsLabel": {
-    "defaultMessage": "Records nominations in",
-    "description": "Shown in the collapsed row of a Nominate nodes prompt in the prompt list of a Sociogram stage in Architect's stage editor, when the stage shows one node type. It comes before the pill of the Boolean attribute that records which nodes the participant nominates. Records is a verb, and its subject is the prompt. Read by the researcher who designs the protocol."
+    "defaultMessage": "Nominates",
+    "description": "Short label shown in the collapsed row of a Nominate nodes prompt in the prompt list of a Sociogram stage in Architect's stage editor. When the stage shows one node type, it comes before the pill of the Boolean attribute that records which nodes the participant nominates. When the stage shows several node types, it comes before a list of lines, each with a node type and the pill of the Boolean attribute that records which nodes of that type the participant nominates. Nominates is a verb, and its subject is the prompt. Use a short verb form that can stand alone as a label. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.networkCanvas.promptSortAddLabel": {
     "defaultMessage": "Add new sort rule",
