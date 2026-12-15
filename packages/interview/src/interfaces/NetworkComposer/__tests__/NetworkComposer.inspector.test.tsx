@@ -1595,9 +1595,10 @@ describe('NetworkComposer inspector — leaving an edit', () => {
   );
 
   it('asks before moving off an edit the store refused, and saves it once the store takes it', async () => {
-    const refusing = { on: true };
+    const refusing = { on: true, refused: 0 };
     const refuseNodeUpdates: Middleware = () => (next) => (action) => {
       if (refusing.on && updateNode.fulfilled.match(action)) {
+        refusing.refused += 1;
         throw new Error('Refused');
       }
       return next(action);
@@ -1606,19 +1607,20 @@ describe('NetworkComposer inspector — leaving an edit', () => {
     const { nameInput } = await openAlice(store);
 
     fireEvent.change(nameInput, { target: { value: 'Alice Updated' } });
+    // The autosave is refused. The interview reports that itself
+    // (RefusedWriteDialog), so the form shows no error of its own.
+    await waitFor(() => expect(refusing.refused).toBeGreaterThan(0), {
+      timeout: 2000,
+    });
     expect(
-      await screen.findByText(
-        'An error occurred while submitting the form.',
-        {},
-        { timeout: 2000 },
-      ),
-    ).toBeTruthy();
+      screen.queryByText('An error occurred while submitting the form.'),
+    ).toBeNull();
 
     act(() => {
       tapNode(screen.getByRole('button', { name: /bob/i }));
     });
     expect(await screen.findByRole('dialog', discardDialog)).toHaveTextContent(
-      'An error occurred while submitting the form.',
+      'Do you want to discard your changes?',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>

@@ -62,9 +62,10 @@ const noopFinish = () => Promise.resolve();
  * second provider here would be nearer the story and pin every Base UI
  * component to one direction while the CSS around it mirrored.
  *
- * Interview-specific toasts (validation errors, etc.) are rendered by
- * Shell's own internal Toast.Provider + InterviewToastViewport, so this
- * decorator only needs to provide the default toast surface.
+ * The interview's own toasts are rendered by the Shell's internal
+ * Toast.Provider + InterviewToastViewport, and its hints on Back and Next by
+ * its navigation, so this decorator only needs to provide the default toast
+ * surface.
  */
 export default function Providers({
   children,

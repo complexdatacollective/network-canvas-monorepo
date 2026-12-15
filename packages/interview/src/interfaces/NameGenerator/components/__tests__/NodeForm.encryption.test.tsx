@@ -362,19 +362,23 @@ describe('NodeForm editing a person with an encrypted answer', () => {
 });
 
 describe('NodeForm adding a person with an encrypted answer', () => {
-  it('keeps the dialog and the answers open, and says so, when the save is refused', async () => {
+  it('keeps the dialog and the answers open, and leaves the interview to report it, when the save is refused', async () => {
     const { store, onClose } = await renderNodeForm({ selected: null });
     const user = userEvent.setup();
     const before = store.getState().session.network;
+    const refused = vi.fn();
+    const stopListening = store.onWriteRefused(refused);
 
     await user.click(screen.getByRole('button', { name: 'Add a person' }));
     const name = await screen.findByRole('textbox', { name: 'Name' });
     await user.type(name, 'Alicia');
     await user.click(screen.getByRole('button', { name: 'Done' }));
 
-    expect(
-      await screen.findByText(/Your answers have not been saved/),
-    ).toBeInTheDocument();
+    // Reported by the interview (RefusedWriteDialog); the form shows no
+    // error of its own.
+    await waitFor(() => expect(refused).toHaveBeenCalledTimes(1));
+    stopListening();
+    expect(screen.queryByText(/Your answers have not been saved/)).toBeNull();
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Alicia');
     expect(onClose).not.toHaveBeenCalled();
     expect(store.getState().session.network).toBe(before);

@@ -807,7 +807,18 @@ export const PassphraseInsideTheForm: Story = {
         ),
       ).findByRole('option'),
     );
-    const form = within(await screen.findByRole('dialog'));
+    // The toast that asks for the passphrase is a dialog too.
+    const form = within(
+      await waitFor(() => {
+        const found = screen
+          .getAllByRole('dialog')
+          .find((element) =>
+            within(element).queryByRole('button', { name: 'Passphrase' }),
+          );
+        if (!found) throw new Error('The dialog has not opened.');
+        return found;
+      }),
+    );
     await userEvent.click(form.getByRole('button', { name: 'Passphrase' }));
     const prompt = await screen.findByRole('dialog', {
       name: 'Passphrase',

@@ -218,8 +218,15 @@ const mother = () => {
   return within(node).getByRole('button');
 };
 
+/** The interview's report of a refused write, closed by the participant. */
+async function acknowledgeRefusal(user: ReturnType<typeof userEvent.setup>) {
+  const error = await screen.findByRole('dialog', { name: REFUSED });
+  await user.click(within(error).getByRole('button', { name: 'Continue' }));
+  await waitFor(() => expect(error).not.toBeInTheDocument());
+}
+
 describe('FamilyPedigree when a write is refused', () => {
-  it('keeps the details panel open with the answers and says why', async () => {
+  it('keeps the details panel open with the answers and reports the error', async () => {
     await renderStage();
     const user = userEvent.setup();
     await user.click(mother());
@@ -232,8 +239,9 @@ describe('FamilyPedigree when a write is refused', () => {
     const refused = refuseNextPersonWrite();
     await user.click(within(panel).getByRole('button', { name: 'Save' }));
 
-    expect(await within(panel).findByText(REFUSED)).toBeVisible();
+    await acknowledgeRefusal(user);
     expect(refused).toHaveBeenCalled();
+    expect(within(panel).queryByText(REFUSED)).toBeNull();
     expect(screen.getByTestId('pedigree-person-panel')).toBe(panel);
     expect(within(panel).getByRole('textbox', { name: /^Name/ })).toHaveValue(
       'Julie',
@@ -248,7 +256,7 @@ describe('FamilyPedigree when a write is refused', () => {
     );
   });
 
-  it('keeps the details panel open and says why when the stand-in a change needs is refused', async () => {
+  it('keeps the details panel open and reports the error when the stand-in a change needs is refused', async () => {
     // The participant's adoptive mother, re-described as their biological
     // mother, leaves them one genetic parent, so the change is followed by
     // a stand-in for the other.
@@ -268,7 +276,7 @@ describe('FamilyPedigree when a write is refused', () => {
     const refused = refuseNextAddition();
     await user.click(within(panel).getByRole('button', { name: 'Save' }));
 
-    expect(await within(panel).findByText(REFUSED)).toBeVisible();
+    await acknowledgeRefusal(user);
     expect(refused).toHaveBeenCalled();
     expect(screen.getByTestId('pedigree-person-panel')).toBe(panel);
 
@@ -284,14 +292,14 @@ describe('FamilyPedigree when a write is refused', () => {
     );
   });
 
-  it('stays on the stage and says why when a label for someone unnamed is refused', async () => {
+  it('stays on the stage and reports the error when a label for someone unnamed is refused', async () => {
     await renderStage();
     const user = userEvent.setup();
 
     const refused = refuseNextPersonWrite();
     await user.click(screen.getByRole('button', { name: 'Next Step' }));
 
-    expect(await screen.findByText(REFUSED)).toBeInTheDocument();
+    await acknowledgeRefusal(user);
     expect(refused).toHaveBeenCalled();
     expect(screen.getAllByTestId('pedigree-person').length).toBeGreaterThan(0);
     expect(screen.queryByText('After the pedigree')).not.toBeInTheDocument();

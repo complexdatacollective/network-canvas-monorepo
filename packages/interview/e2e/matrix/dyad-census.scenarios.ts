@@ -108,7 +108,7 @@ export const dyadCensusScenarios: InterfaceScenarios = {
         const dc = new DyadCensusFixture(page);
         await dc.waitForFirstPair();
 
-        // Forward with no answer: blocked, toast surfaced, still on the pair.
+        // Forward with no answer: blocked, a hint on Next, still on the pair.
         await page.getByTestId('next-button').click();
         await expect(
           page.getByText('You must answer this question before continuing.'),

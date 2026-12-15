@@ -158,10 +158,9 @@ export default function DyadCensus(props: DyadCensusProps) {
         direction: 'forwards',
         isMet: !hasPairs || isAnswered,
         kind: 'comparison_response_required',
-        toast: {
+        hint: {
           description: <AppMessage message={validationMessages.required} />,
           variant: 'destructive',
-          anchor: 'forward',
         },
       },
     ],

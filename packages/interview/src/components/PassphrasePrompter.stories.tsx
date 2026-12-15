@@ -140,7 +140,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          "Shown when the screen needs the interview's passphrase and it is not in memory: before one has been chosen, or after the interview is resumed. A banner at the top centre asks for it; once the banner is dismissed, a key button beside Exit asks for it. The first passphrase of an interview is chosen and confirmed; any later one is accepted only if it matches it.",
+          "Shown when the screen needs the interview's passphrase and it is not in memory: before one has been chosen, or after the interview is resumed. A toast at the top centre asks for it; once the toast is closed, a key button beside Exit asks for it. The first passphrase of an interview is chosen and confirmed; any later one is accepted only if it matches it.",
       },
     },
   },
@@ -184,15 +184,19 @@ const LOCKED =
   'Some answers here are protected by your passphrase. Enter your passphrase to see and change them.';
 
 /**
- * The banner says why the passphrase is needed. Dismissed, it shrinks into a
- * key button beside Exit, which says the same to screen readers.
+ * The toast says why the passphrase is needed. Once it is closed, a key
+ * button beside Exit asks for the passphrase, and says the same to screen
+ * readers.
  */
 export const Locked: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const banner = await findBanner(canvasElement);
     await expect(banner).toHaveAccessibleName(LOCKED);
-    await expect(banner.querySelector('svg.lucide-key-round')).not.toBeNull();
+    // The toast that the button belongs to shows the key icon.
+    await expect(
+      banner.closest('[role="dialog"]')?.querySelector('svg.lucide-key-round'),
+    ).not.toBeNull();
     await expect(
       canvas.queryByRole('option', { name: 'Alice' }),
     ).not.toBeInTheDocument();

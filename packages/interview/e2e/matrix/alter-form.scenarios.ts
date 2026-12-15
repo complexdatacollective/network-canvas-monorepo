@@ -5,6 +5,7 @@ import {
   entitySecureAttributesMeta,
 } from '@codaco/shared-consts';
 
+import { AnonymisationFixture } from '../fixtures/anonymisation-fixture.js';
 import { expect } from '../fixtures/matrix-test.js';
 import { SlidesFormFixture } from '../fixtures/slides-form-fixture.js';
 import { e2eVariableId } from '../helpers/codebook-ids.js';
@@ -1068,7 +1069,9 @@ export const alterFormScenarios: InterfaceScenarios = {
           .getByRole('textbox', { name: 'Confirm Passphrase' })
           .fill('correct horse battery staple');
         await page.getByRole('button', { name: 'Submit' }).click();
-        await expect(page.getByText('Passphrase accepted!')).toBeVisible();
+        await expect(
+          new AnonymisationFixture(page).acceptedToast(),
+        ).toBeVisible();
         await interview.next(); // -> AlterForm (step 1)
 
         await interview.waitForForm();

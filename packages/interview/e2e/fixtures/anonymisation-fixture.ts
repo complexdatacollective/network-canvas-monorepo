@@ -6,7 +6,7 @@ const RELEASE_KEY_DERIVATION_EVENT = 'e2e:release-key-derivation';
 
 const SUCCESS_MESSAGE = 'Passphrase accepted! Click "Next" to continue.';
 
-// The banner that asks for the passphrase says this, and so does the
+// The toast that asks for the passphrase says this, and so does the
 // Anonymisation stage when it asks for a passphrase chosen earlier.
 const LOCKED_ANSWERS_TEXT =
   'Some answers here are protected by your passphrase. Enter your passphrase to see and change them.';
@@ -18,11 +18,13 @@ const LOCKED_ANSWERS_TEXT =
  * EncryptionBackground. In an interview without a passphrase it asks for one
  * to be chosen (Passphrase + Confirm Passphrase, with length rules); once one
  * has been chosen, a remounted interview asks for it again (one Passphrase
- * field and a line saying it was chosen earlier). Once the key is in force the
- * form is replaced by a success alert. When a later stage needs the key and it
+ * field and a line saying it was chosen earlier). Once the passphrase is
+ * accepted on the stage the form goes, and a success toast at the top centre
+ * says so until the stage is left; a return to the stage shows only its
+ * explanation. When a later stage needs the key and it
  * is not in force, the shared PassphrasePrompter appears in the same choose or
- * verify mode: a banner at the top centre that opens its dialog, which leaves a
- * key button beside Exit when dismissed.
+ * verify mode: a toast at the top centre that opens its dialog, which leaves a
+ * key button beside Exit when it is closed.
  *
  * Locators cite packages/interview/src/interfaces/Anonymisation/Anonymisation.tsx
  * and packages/interview/src/components/PassphrasePrompter.tsx.
@@ -80,19 +82,20 @@ export class AnonymisationFixture {
   }
 
   /**
-   * The success alert shown once the interview's key is in force. The stage
-   * says the same thing however the key came into force: chosen on the stage,
-   * entered again on it, or entered before the stage was reached.
+   * The success toast shown when the passphrase is accepted on the stage,
+   * whether it was chosen there or entered again. It is not shown when Next
+   * submits the passphrase, nor on a return to the stage, and it closes when
+   * the stage is left.
    */
-  successAlert(): Locator {
-    return this.page.getByText(SUCCESS_MESSAGE);
+  acceptedToast(): Locator {
+    return this.page.getByRole('dialog').filter({ hasText: SUCCESS_MESSAGE });
   }
 
   /**
    * The line the stage shows above the entering form when a passphrase was
    * chosen earlier in this interview and has to be entered again. Looked for
    * inside the stage's form, because the navigation gives the same sentence
-   * to screen readers, and the banner shows it when a screen needs the
+   * to screen readers, and the toast shows it when a screen needs the
    * passphrase.
    */
   chosenEarlierNotice(): Locator {
@@ -131,8 +134,9 @@ export class AnonymisationFixture {
   }
 
   /**
-   * The banner that asks for the passphrase. Shown while a screen needs the
-   * interview's key, it is not in force, and the banner was not dismissed.
+   * The button of the toast that asks for the passphrase, named by the
+   * toast's words. Shown while a screen needs the interview's key, it is not
+   * in force, and the toast was not closed.
    */
   prompterBanner(): Locator {
     return this.page.getByRole('button', {
@@ -141,7 +145,14 @@ export class AnonymisationFixture {
     });
   }
 
-  /** The key button the banner leaves beside Exit when it is dismissed. */
+  /** The whole toast that asks for the passphrase, with its icon. */
+  prompterToast(): Locator {
+    return this.page
+      .getByRole('dialog')
+      .filter({ has: this.page.getByTestId('passphrase-banner') });
+  }
+
+  /** The key button the toast leaves beside Exit when it is closed. */
   prompterKeyButton(): Locator {
     return this.page.getByRole('button', {
       name: 'Passphrase',
@@ -149,15 +160,13 @@ export class AnonymisationFixture {
     });
   }
 
-  /** The prompter in whichever form it is shown: the banner or the key. */
+  /** The prompter in whichever form it is shown: the toast or the key. */
   prompter(): Locator {
     return this.prompterBanner().or(this.prompterKeyButton());
   }
 
   async dismissPrompterBanner(): Promise<void> {
-    await this.page
-      .getByTestId('passphrase-banner')
-      .locator('xpath=..')
+    await this.prompterToast()
       .getByRole('button', { name: 'Close', exact: true })
       .click();
   }
@@ -176,7 +185,8 @@ export class AnonymisationFixture {
 
   async openPrompter(): Promise<void> {
     await this.prompter().click();
-    await this.page.getByRole('dialog').waitFor({ state: 'visible' });
+    // The toast is a dialog too, so the prompter's is found by its name.
+    await this.prompterDialog().waitFor({ state: 'visible' });
   }
 
   /** Enter a passphrase in the prompter's verify mode and submit it. */

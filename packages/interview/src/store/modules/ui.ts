@@ -18,6 +18,13 @@ type UIState = {
   encryptionKeyId: string | null;
   showPassphrasePrompter: boolean;
   /**
+   * Whether the participant has closed the toast that asks for the
+   * passphrase, which leaves the key button beside Exit in its place. It
+   * lasts for the whole interview, until the participant tries to give an
+   * answer that needs the passphrase.
+   */
+  passphrasePrompterDismissed: boolean;
+  /**
    * The language the participant chose on a language chooser stage (or the
    * host stated for them), or `null` to negotiate one from the browser's
    * languages and the protocol's. It is
@@ -32,6 +39,7 @@ const initialState: UIState = {
   FORM_IS_READY: false,
   encryptionKeyId: null,
   showPassphrasePrompter: false,
+  passphrasePrompterDismissed: false,
   localePreference: null,
 };
 
@@ -53,6 +61,16 @@ const uiSlice = createSlice({
     setShowPassphrasePrompter: (state, action: PayloadAction<boolean>) => ({
       ...state,
       showPassphrasePrompter: action.payload,
+    }),
+    dismissPassphrasePrompter: (state) => ({
+      ...state,
+      passphrasePrompterDismissed: true,
+    }),
+    // The participant tried to give an answer that needs the passphrase, so
+    // the toast that asks for it comes back.
+    remindPassphrase: (state) => ({
+      ...state,
+      passphrasePrompterDismissed: false,
     }),
     setLocalePreference: (state, action: PayloadAction<LocaleTag>) =>
       state.localePreference === action.payload
@@ -78,6 +96,7 @@ const uiSlice = createSlice({
   selectors: {
     formIsReady: (state) => state.FORM_IS_READY,
     showPassphrasePrompter: (state) => state.showPassphrasePrompter,
+    passphrasePrompterDismissed: (state) => state.passphrasePrompterDismissed,
     getLocalePreference: (state) => state.localePreference,
   },
 });
@@ -90,10 +109,16 @@ export const {
   setFormIsReady,
   encryptionUnlocked,
   setShowPassphrasePrompter,
+  dismissPassphrasePrompter,
+  remindPassphrase,
   setLocalePreference,
   localePreferenceRestored,
 } = uiSlice.actions;
 
 // Export the selectors
-export const { formIsReady, showPassphrasePrompter, getLocalePreference } =
-  uiSlice.selectors;
+export const {
+  formIsReady,
+  showPassphrasePrompter,
+  passphrasePrompterDismissed,
+  getLocalePreference,
+} = uiSlice.selectors;
