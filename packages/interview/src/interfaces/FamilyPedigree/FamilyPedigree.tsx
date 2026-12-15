@@ -3280,7 +3280,6 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
               optionLabels={optionLabels}
               form={stage.form}
               generatedLabels={generatedLabels}
-              decryptedNames={decryptedNames}
               displayName={displayName}
               nameField={nameField}
               askAbout={

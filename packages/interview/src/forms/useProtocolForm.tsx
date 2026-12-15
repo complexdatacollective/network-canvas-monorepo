@@ -916,11 +916,15 @@ export default function useProtocolForm({
     variableByFieldPath,
     passphraseNeeded,
     /**
-     * The variables whose answers this form gives, for the validation of a
-     * control that the interface renders in the same form (Family Pedigree's
-     * name): a rule naming one of them compares only with the form's answer.
+     * The variables whose answer, for validation, is the one on the form, for
+     * a control that the interface renders in the same form (Family
+     * Pedigree's name). Give them both to that control's validation context,
+     * as its `formVariables`, and to `useValidationNetwork`, as this form
+     * gives its own fields: a rule naming one of them compares only with the
+     * form's answer, and one naming a question shown locked compares with
+     * its stored answer, decrypted.
      */
-    formVariables,
+    answeredOnForm,
     /**
      * The questions whose stored answer cannot be shown or changed yet (see
      * `useProtectedFormValues`), and those inside logic that reads such an

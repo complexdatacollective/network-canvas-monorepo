@@ -37,7 +37,7 @@ import {
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
-  type NcNode,
+  type NcNetwork,
   readOwnProperty,
   writeOwnProperty,
 } from '@codaco/shared-consts';
@@ -48,6 +48,7 @@ import { LockedAnswerField } from '../../../forms/ProtocolFormField';
 import QuestionFlow from '../../../forms/QuestionFlow';
 import { useFormDocument } from '../../../forms/useFormDocument';
 import useProtocolForm from '../../../forms/useProtocolForm';
+import { useValidationNetwork } from '../../../forms/useValidationNetwork';
 import { useStageSelector } from '../../../hooks/useStageSelector';
 import { useResolveLocalizedString } from '../../../localization/ProtocolLocalizationProvider';
 import { useContentFormat } from '../../../localization/useContentFormat';
@@ -298,8 +299,6 @@ type PersonFormProps = {
   /** The stage's record of who holds a label it saved as their name, by
    * person id. Labels are given afresh, so a typed name may repeat one. */
   generatedLabels: Readonly<Record<string, string>>;
-  /** Each encrypted name the stage has decrypted, by person id. */
-  decryptedNames: ReadonlyMap<string, string>;
   displayName: (personId: string) => string;
   /** The stage's question asking the person's name, and its hint. */
   nameField: NameFieldText;
@@ -379,7 +378,6 @@ export default function PersonForm({
   optionLabels,
   form,
   generatedLabels,
-  decryptedNames,
   displayName,
   nameField,
   askAbout,
@@ -461,7 +459,8 @@ export default function PersonForm({
   // leaves the stage. `unique` resolves against the people already in the
   // network, leaving out the person being edited, so their own saved name is
   // not a duplicate, and the labels saved for anyone else, which are given
-  // afresh. Encrypted names are compared as decrypted.
+  // afresh. Every value stored encrypted that the name's rules read is
+  // compared as decrypted (`useValidationNetwork`).
   const nameValidation = selectValidationMetadataForVariable(
     stageVariables,
     config.nameAttribute,
@@ -502,7 +501,7 @@ export default function PersonForm({
     toAttributePatch,
     passphraseNeeded,
     lockedForPassphrase,
-    formVariables,
+    answeredOnForm,
   } = useProtocolForm({
     form,
     subject: { entity: 'node', type: config.personType },
@@ -513,50 +512,85 @@ export default function PersonForm({
     isParticipant: isEgo,
   });
 
+  // The name's rules compare as the researcher's fields' rules do: a rule
+  // naming a variable whose answer is on the form compares only with that
+  // answer, and any other rule with the stored values it reads, decrypted,
+  // asking for the passphrase when it is not known yet. The decryption is
+  // planned from the same variables that the comparison treats as answered
+  // on the form (`answeredOnForm`).
   const baseValidationContext = useStageSelector(getValidationContext);
+  const nameVariables = useMemo(
+    () => (writesName ? [config.nameAttribute] : []),
+    [writesName, config.nameAttribute],
+  );
+  const personSubject = useMemo(
+    () => ({ entity: 'node' as const, type: config.personType }),
+    [config.personType],
+  );
+  const { contextFor: nameNetworkFor, passphraseNeeded: namePassphraseNeeded } =
+    useValidationNetwork(
+      baseValidationContext,
+      personSubject,
+      nameVariables,
+      personId,
+      answeredOnForm,
+    );
   const nameValidationContext = useMemo<ValidationContext | undefined>(() => {
-    const { codebook, network, stageSubject } = baseValidationContext;
+    const {
+      codebook,
+      network: storedNetwork,
+      stageSubject,
+    } = baseValidationContext;
     if (!stageSubject) return undefined;
-    const isSavedLabel = (node: NcNode) =>
-      holdsGeneratedLabel(
-        generatedLabels,
-        node[entityPrimaryKeyProperty],
-        node[entityAttributesProperty][config.nameAttribute],
-      );
+    // A label the stage saved is read as it is stored, so the people holding
+    // one are found in the stored network, whatever the name's rules compare
+    // with.
+    const savedLabelIds = new Set(
+      storedNetwork.nodes.flatMap((node) =>
+        holdsGeneratedLabel(
+          generatedLabels,
+          node[entityPrimaryKeyProperty],
+          node[entityAttributesProperty][config.nameAttribute],
+        )
+          ? [node[entityPrimaryKeyProperty]]
+          : [],
+      ),
+    );
+    const withoutSavedLabels = (network: NcNetwork): NcNetwork =>
+      savedLabelIds.size === 0
+        ? network
+        : {
+            ...network,
+            nodes: network.nodes.map((node) => {
+              if (!savedLabelIds.has(node[entityPrimaryKeyProperty])) {
+                return node;
+              }
+              const { [config.nameAttribute]: _label, ...attributes } =
+                node[entityAttributesProperty];
+              return { ...node, [entityAttributesProperty]: attributes };
+            }),
+          };
+    const { network, resolveNetwork } = nameNetworkFor(config.nameAttribute);
     return {
       codebook,
-      network: {
-        ...network,
-        nodes: network.nodes.map((node) => {
-          const { [config.nameAttribute]: _label, ...attributes } =
-            node[entityAttributesProperty];
-          if (isSavedLabel(node)) {
-            return { ...node, [entityAttributesProperty]: attributes };
+      network: withoutSavedLabels(network),
+      ...(resolveNetwork !== undefined
+        ? {
+            resolveNetwork: async () =>
+              withoutSavedLabels(await resolveNetwork()),
           }
-          const decrypted = decryptedNames.get(node[entityPrimaryKeyProperty]);
-          if (decrypted === undefined) return node;
-          return {
-            ...node,
-            [entityAttributesProperty]: {
-              ...attributes,
-              [config.nameAttribute]: decrypted,
-            },
-          };
-        }),
-      },
+        : {}),
       stageSubject,
-      // A rule naming one of the researcher's questions compares only with
-      // the answer on the form: a question that logic hides has none.
-      formVariables,
+      formVariables: answeredOnForm,
       ...(personId !== undefined ? { currentEntityId: personId } : {}),
     };
   }, [
     baseValidationContext,
     personId,
     generatedLabels,
-    decryptedNames,
     config.nameAttribute,
-    formVariables,
+    nameNetworkFor,
+    answeredOnForm,
   ]);
 
   const handleSubmit: FormSubmitHandler = (values) => {
@@ -778,7 +812,11 @@ export default function PersonForm({
           <section data-question-step className="flex flex-col">
             {/* The navigation's prompter cannot be reached past the drawer. */}
             <PassphraseEntry
-              needed={nameLockedForPassphrase || lockedForPassphrase}
+              needed={
+                nameLockedForPassphrase ||
+                lockedForPassphrase ||
+                namePassphraseNeeded
+              }
             />
             {asksName && nameLocked && (
               <LockedAnswerField
@@ -871,7 +909,8 @@ export default function PersonForm({
                 needed={
                   passphraseNeeded &&
                   !nameLockedForPassphrase &&
-                  !lockedForPassphrase
+                  !lockedForPassphrase &&
+                  !namePassphraseNeeded
                 }
               />
               {formContent}
