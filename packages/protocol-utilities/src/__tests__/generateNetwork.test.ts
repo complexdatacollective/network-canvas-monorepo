@@ -97,6 +97,7 @@ function makeRosterStage(overrides?: Record<string, unknown>): Stage {
     ),
     subject: { entity: 'node', type: 'node-type-1' },
     dataSource: 'roster-asset',
+    columnMapping: [{ column: 'Name', variable: 'var-name' }],
     prompts: [{ id: 'prompt-ngr', text: en('Pick people') }],
     behaviours: { minNodes: 1, maxNodes: 8 },
     ...overrides,
@@ -1040,6 +1041,153 @@ describe('generateNetwork', () => {
   });
 
   describe('roster-backed generation', () => {
+    describe('a roster stores only the attributes of its column mapping', () => {
+      // Name, Age and Nickname, of which the roster maps only the Name and
+      // Age columns. The interview stores no other column on the person
+      // (`applyColumnMapping`).
+      const codebook = makeCodebook({
+        node: {
+          'node-type-1': {
+            color: 'node-color-seq-1',
+            variables: {
+              'var-name': { name: 'Name', type: 'text' },
+              'var-age': { name: 'Age', type: 'number' },
+              'var-nick': { name: 'Nickname', type: 'text' },
+            },
+          },
+        },
+      });
+      const stage = makeRosterStage({
+        columnMapping: [
+          { column: 'Name', variable: 'var-name' },
+          { column: 'Age', variable: 'var-age' },
+        ],
+        behaviours: { minNodes: 3, maxNodes: 3 },
+      });
+
+      it('gives a person added from a row the row values only', () => {
+        // The rows have a value for Name only, so the people have no Age
+        // either: the interview stores nothing for an empty column.
+        for (let seed = 1; seed <= 20; seed++) {
+          const { network } = generateNetwork({
+            ...ENGLISH_FORMS,
+            codebook,
+            stages: [stage],
+            seed,
+            externalData: { 'stage-ngr': makeRosterPool(5) },
+          });
+
+          expect(network.nodes).toHaveLength(3);
+          for (const node of network.nodes) {
+            expect(node[entityAttributesProperty]).toEqual({
+              'var-name': rosterNameFor(node[entityPrimaryKeyProperty]),
+            });
+          }
+        }
+      });
+
+      it('keeps the row value of each mapped attribute', () => {
+        const rows = makeRosterPool(3).map((row, index) => ({
+          ...row,
+          [entityAttributesProperty]: {
+            ...row[entityAttributesProperty],
+            'var-age': 40 + index,
+          },
+        }));
+        const { network } = generateNetwork({
+          ...ENGLISH_FORMS,
+          codebook,
+          stages: [stage],
+          seed: 3,
+          externalData: { 'stage-ngr': rows },
+        });
+
+        expect(network.nodes).toHaveLength(3);
+        for (const node of network.nodes) {
+          const row = rows.find(
+            (candidate) =>
+              candidate[entityPrimaryKeyProperty] ===
+              node[entityPrimaryKeyProperty],
+          );
+          expect(node[entityAttributesProperty]).toEqual(
+            row?.[entityAttributesProperty],
+          );
+        }
+      });
+
+      it('draws only the mapped attributes for a person it makes up without rows', () => {
+        for (let seed = 1; seed <= 20; seed++) {
+          const { network } = generateNetwork({
+            ...ENGLISH_FORMS,
+            codebook,
+            stages: [stage],
+            seed,
+          });
+
+          expect(network.nodes).toHaveLength(3);
+          for (const node of network.nodes) {
+            const attributes = node[entityAttributesProperty];
+            expect(Object.keys(attributes).toSorted()).toEqual([
+              'var-age',
+              'var-name',
+            ]);
+            expect(typeof attributes['var-name']).toBe('string');
+            expect(typeof attributes['var-age']).toBe('number');
+          }
+        }
+      });
+
+      it('gives a roster without a mapping no attributes', () => {
+        // The interview reads a roster without a mapping as mapping no
+        // column (`parseExternalNetworkAsset`).
+        const unmapped = makeRosterStage({
+          columnMapping: undefined,
+          behaviours: { minNodes: 2, maxNodes: 2 },
+        });
+        const { network } = generateNetwork({
+          ...ENGLISH_FORMS,
+          codebook,
+          stages: [unmapped],
+          seed: 5,
+        });
+
+        expect(network.nodes).toHaveLength(2);
+        for (const node of network.nodes) {
+          expect(node[entityAttributesProperty]).toEqual({});
+        }
+      });
+
+      it('leaves an unmapped attribute to a later form', () => {
+        const asksNickname = {
+          id: 'stage-af',
+          label: en('Alter Form'),
+          type: 'AlterForm',
+          subject: { entity: 'node', type: 'node-type-1' },
+          form: {
+            fields: [
+              { id: 'field-nick', variable: 'var-nick', prompt: 'Nickname' },
+            ],
+          },
+        } as unknown as Stage;
+        const { network } = generateNetwork({
+          ...ENGLISH_FORMS,
+          codebook,
+          stages: [stage, asksNickname],
+          seed: 9,
+          externalData: { 'stage-ngr': makeRosterPool(5) },
+        });
+
+        expect(network.nodes).toHaveLength(3);
+        for (const node of network.nodes) {
+          const attributes = node[entityAttributesProperty];
+          expect(Object.keys(attributes).toSorted()).toEqual([
+            'var-name',
+            'var-nick',
+          ]);
+        }
+      });
+    });
+
     it('draws every node on a roster stage from the roster, keeping ids and values', () => {
       const stage = makeRosterStage({
         behaviours: { minNodes: 3, maxNodes: 3 },

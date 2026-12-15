@@ -20,6 +20,7 @@ import {
   edgeAskersByType,
   lastExistingAskerByType,
   nodeVariablesAskedOnCreation,
+  nodeVariablesDrawnOnCreation,
   protocolWrites,
   valuesNoLaterFormAsks,
   writtenAfter,
@@ -75,6 +76,15 @@ type NodeCreation = {
         variables: ReadonlySet<string> | 'all';
       }[]
     | 'all';
+  /**
+   * For a roster that has no rows, the values that it gives each person that
+   * the generator makes up for it, with the remaining capacity of each
+   * prompt: the attributes of its column mapping, less those that the prompt
+   * gives. No form checks them, but the `unique` rule of a later form reads
+   * every person's value, so they are counted where a later stage asks one of
+   * them ({@link nodeCountFor}).
+   */
+  given?: readonly { count: number; variables: ReadonlySet<string> }[];
 };
 
 type NodeTally = {
@@ -127,6 +137,31 @@ export type NodeConstraintsFor = (
 
 /** What `writtenAfter` gives: the variables that the forms after a stage ask. */
 type AskedAfter = ReturnType<typeof writtenAfter>;
+
+/**
+ * The values that a roster with no rows gives each person that the generator
+ * makes up for it, per prompt (`NodeCreation.given`). These are drawn as
+ * `createNodesForStage` draws them: the mapped attributes, less those that the
+ * prompt gives, whose one value is counted with the prompt's values instead.
+ */
+function madeUpRosterValues(
+  stage: StageOfType<'NameGeneratorRoster'>,
+  bounds: { minNodes: number; maxNodes: number },
+): NonNullable<NodeCreation['given']> {
+  return stage.prompts
+    .map((prompt, promptIndex) => {
+      const fixed = promptFixedValues(prompt);
+      return {
+        count: fabricatedPromptNodeCeiling(promptIndex, bounds),
+        variables: new Set(
+          [...nodeVariablesDrawnOnCreation(stage, prompt)].filter(
+            (id) => !(id in fixed),
+          ),
+        ),
+      };
+    })
+    .filter(({ count }) => count > 0);
+}
 
 /** The values one prompt writes onto every node it creates. */
 function promptFixedValues(
@@ -290,18 +325,25 @@ function totalRows(rows: RosterRows): number {
  * length: counting them any other way would put this number and the pass-over
  * at odds, and the count is what decides whether the pass-over is ever reached.
  *
- * A row leaving the variable unset is the opposite case. `createNodesForStage`
- * generates the node around only the values the row supplies, so the draw is
- * asked for that variable and spends a value on it exactly as a fabricated node
+ * A row leaving the variable unset is the opposite case. The person added from
+ * it has no value for the variable, so a later form that asks the variable on
+ * that person draws one and spends a value on it exactly as a fabricated node
  * would. Those rows are counted one apiece — one per KEY, since a key builds
- * one node whichever of its rows the draw reaches.
+ * one node whichever of its rows the draw reaches — unless `countsBare` is
+ * false: where the later stages ask the variable only on the people that they
+ * add themselves, the person added from such a row is never asked it and
+ * holds no value ({@link nodeCountFor}).
  *
  * A row whose values break rules of their own never reaches this count at all:
  * {@link drawableRosterRows} has already left it out of `rows`, because no seed
  * can draw it. What is counted here is therefore what the drawable rows spend
  * between them.
  */
-function rosterValueCount(rows: RosterRows, variableId: string): number {
+function rosterValueCount(
+  rows: RosterRows,
+  variableId: string,
+  countsBare: boolean,
+): number {
   const distinct = new Set<string>();
   let drawn = 0;
 
@@ -312,7 +354,7 @@ function rosterValueCount(rows: RosterRows, variableId: string): number {
       if (value === undefined) anyUnset = true;
       else distinct.add(valueKey(value));
     }
-    if (anyUnset) drawn += 1;
+    if (anyUnset && countsBare) drawn += 1;
   }
 
   return drawn + distinct.size;
@@ -340,6 +382,7 @@ function rosterValueCount(rows: RosterRows, variableId: string): number {
 function rosterGroupValueCount(
   rows: RosterRows,
   variableIds: readonly string[],
+  countsBare: boolean,
 ): number {
   const carried = new Set<string>();
   let carrying = 0;
@@ -363,7 +406,7 @@ function rosterGroupValueCount(
     }
 
     if (anyWithValues) carrying += 1;
-    if (anyWithout) bare += 1;
+    if (anyWithout && countsBare) bare += 1;
   }
 
   return bare + Math.min(carrying, carried.size);
@@ -388,14 +431,21 @@ function rosterGroupValueCount(
  * whose rows carry a value while others leave it unset. Which of them the draw
  * reaches is a seed's business, so the readings above count such a key on both
  * sides; one node is all it can build either way.
+ *
+ * `countsBare` says whether a row that leaves the group unset is counted
+ * ({@link rosterValueCount}).
  */
 function rosterCarrierCount(
   rows: RosterRows,
   variableIds: readonly string[],
+  countsBare = true,
 ): number {
-  let bound = Math.min(rosterGroupValueCount(rows, variableIds), rows.size);
+  let bound = Math.min(
+    rosterGroupValueCount(rows, variableIds, countsBare),
+    rows.size,
+  );
   for (const id of variableIds) {
-    bound = Math.min(bound, rosterValueCount(rows, id));
+    bound = Math.min(bound, rosterValueCount(rows, id, countsBare));
   }
   return bound;
 }
@@ -417,11 +467,20 @@ function nodeTotal(tally: NodeTally): number {
  * are counted where a form asks one of `variableIds` on them, in a field that
  * it always shows: the interview checks a variable's `unique` rule only when a
  * form that shows its field is submitted (`StageWrite`). A value that a prompt
- * gives is not counted. A roster asks nothing, so its people are counted
- * only where a later form asks one of `variableIds` on them, and then by
+ * gives is not counted.
+ *
+ * A roster asks nothing, so the values of its people spend nothing until a
+ * later stage asks one of `variableIds`. Where a later form asks it on the
+ * roster's people, every one of them is counted: each either holds a value
+ * or is drawn one. Where later stages ask it only on the people that they
+ * add, the roster's people are not asked it, but the `unique` rule of those
+ * stages reads every person's value, so the people that hold a value are
+ * counted. The people of a roster with rows are counted by
  * {@link rosterCarrierCount}, which counts them as the rows the run could
  * actually draw rather than as the rows it was handed, read across `rowIds`
- * (the whole equality group, where it differs).
+ * (the whole equality group, where it differs). The people that the generator
+ * makes up for a roster with no rows hold a value for each mapped attribute
+ * (`NodeCreation.given`).
  *
  * Per group rather than per type, because which rows repeat a value is a
  * question about the variables in play — a roster whose `nickname` column is
@@ -437,16 +496,27 @@ export function nodeCountFor(
   const tally = counts.get(type);
   if (tally === undefined) return 0;
 
+  const names = (variables: ReadonlySet<string> | 'all'): boolean =>
+    variables === 'all' || variableIds.some((id) => variables.has(id));
+
+  // The last stage that asks one of them on the people who were there before
+  // it ran, and the last that asks one of them on the people that it adds.
   let askedAt = -1;
   for (const id of variableIds) {
     const at = tally.asked.get(id);
     if (at !== undefined) askedAt = Math.max(askedAt, at);
   }
+  let askedOnCreationAt = -1;
+  for (const { stageIndex, writes } of tally.fabricated) {
+    if (writes === 'all' || writes.some(({ variables }) => names(variables))) {
+      askedOnCreationAt = Math.max(askedOnCreationAt, stageIndex);
+    }
+  }
 
   let fabricated = 0;
   for (const creation of tally.fabricated) {
-    const { writes } = creation;
-    if (writes === 'all' || creation.stageIndex <= askedAt) {
+    const { writes, stageIndex } = creation;
+    if (writes === 'all' || stageIndex <= askedAt) {
       fabricated += creation.count;
       continue;
     }
@@ -455,27 +525,39 @@ export function nodeCountFor(
     // writing any member of the equality group is therefore the earliest such
     // prompt's remaining capacity; summing windows would count the same stage
     // capacity more than once.
+    const given = stageIndex < askedOnCreationAt ? (creation.given ?? []) : [];
     fabricated += Math.max(
       0,
-      ...writes
-        .filter(
-          ({ variables }) =>
-            variables === 'all' || variableIds.some((id) => variables.has(id)),
-        )
+      ...[...writes, ...given]
+        .filter(({ variables }) => names(variables))
         .map(({ count }) => count),
     );
   }
 
-  // A roster asks nothing (`StageWrite`), so its people are counted only
-  // where a later form asks one of `variableIds` on them.
-  const rosters = tally.rosterStages.filter(
-    ({ stageIndex }) => stageIndex <= askedAt,
+  // Every person of a roster that a later form asks one of them on, and the
+  // people that hold a value of a roster that only a later stage's own people
+  // are asked one of them after. A key that two rosters offer builds one
+  // node, so it is counted with the first group only.
+  const asked: RosterRows = new Map();
+  let askedDrawn = 0;
+  const holding: RosterRows = new Map();
+  let holdingDrawn = 0;
+  for (const { stageIndex, drawn, pool } of tally.rosterStages) {
+    if (stageIndex <= askedAt) {
+      addRosterRows(asked, pool);
+      askedDrawn += drawn;
+    } else if (stageIndex < askedOnCreationAt) {
+      addRosterRows(holding, pool);
+      holdingDrawn += drawn;
+    }
+  }
+  for (const key of asked.keys()) holding.delete(key);
+
+  return (
+    fabricated +
+    Math.min(askedDrawn, rosterCarrierCount(asked, rowIds)) +
+    Math.min(holdingDrawn, rosterCarrierCount(holding, rowIds, false))
   );
-  if (rosters.length === 0) return fabricated;
-  const rows: RosterRows = new Map();
-  for (const { pool } of rosters) addRosterRows(rows, pool);
-  const drawn = rosters.reduce((sum, roster) => sum + roster.drawn, 0);
-  return fabricated + Math.min(drawn, rosterCarrierCount(rows, rowIds));
 }
 
 /** Unordered pairs over `count` entities, as `createEdgesForPairs` walks them. */
@@ -702,6 +784,9 @@ export function worstCaseEntityCounts(
           count: maxNodes,
           stageIndex,
           writes,
+          ...(stage.type === 'NameGeneratorRoster'
+            ? { given: madeUpRosterValues(stage, bounds) }
+            : {}),
         });
       } else {
         const drawn = Math.min(maxNodes, pool.length);

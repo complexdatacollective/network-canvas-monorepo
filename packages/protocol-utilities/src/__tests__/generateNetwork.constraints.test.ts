@@ -123,6 +123,28 @@ function askingNobody(codebook: Codebook): Stage {
   } as unknown as Stage;
 }
 
+/**
+ * An Alter Form that asks `variable` of every person. A roster stores only the
+ * values of its rows, so a value that a row does not have is drawn here.
+ */
+function askingEveryone(variable: string): Stage {
+  return {
+    id: `stage-asking-everyone-${variable}`,
+    type: 'AlterForm',
+    label: 'Alter form',
+    subject: { entity: 'node', type: 'person' },
+    form: {
+      fields: [
+        {
+          id: `field-asking-everyone-${variable}`,
+          variable,
+          prompt: variable,
+        },
+      ],
+    },
+  } as unknown as Stage;
+}
+
 // A full "First Last" name, as a realistic name is drawn when nothing
 // constrains it; any other text attribute is drawn as a single word.
 const FULL_NAME = /^\S+ \S+$/;
@@ -1690,13 +1712,16 @@ describe('rules spanning a fixed and a drawn attribute', () => {
    * A name generator whose prompt pins `a` to false on every node it makes.
    * One that fabricates people asks `b` in its quick-add field, which reads
    * the prompt's values (a Name Generator's form does not): a variable that
-   * no stage asks is absent, and no rule applies to it.
+   * no stage asks is absent, and no rule applies to it. One that adds people
+   * from a roster stores the Age column of its rows.
    */
   function pinningStage(fabricates: boolean): Stage {
     return {
       id: 'stage-1',
       type: fabricates ? 'NameGeneratorQuickAdd' : 'NameGeneratorRoster',
-      ...(fabricates ? { quickAdd: 'b' } : {}),
+      ...(fabricates
+        ? { quickAdd: 'b' }
+        : { columnMapping: [{ column: 'Age', variable: 'age' }] }),
       label: 'Name generator',
       subject: { entity: 'node', type: 'person' },
       prompts: [
@@ -1780,9 +1805,9 @@ describe('rules spanning a fixed and a drawn attribute', () => {
 
   it(`orders a comparator against a value the roster supplies, over ${SEEDS} seeds`, () => {
     const failures: string[] = [];
-    // A roster of ages spread across the range, so the drawn `retired` has to
-    // clear a different floor on every row rather than one the bounds could
-    // have been narrowed to once.
+    // A roster of ages spread across the range, so the `retired` that the
+    // Alter Form draws has to clear a different floor on every row rather
+    // than one the bounds could have been narrowed to once.
     const codebook = personCodebook({
       age: {
         name: 'Age',
@@ -1812,7 +1837,11 @@ describe('rules spanning a fixed and a drawn attribute', () => {
         ...ENGLISH_FORMS,
         seed,
         codebook,
-        stages: [pinningStage(false), askingNobody(codebook)],
+        stages: [
+          pinningStage(false),
+          askingNobody(codebook),
+          askingEveryone('retired'),
+        ],
         externalData: { 'stage-1': rows.map((row) => ({ ...row })) },
       });
 
@@ -1946,7 +1975,11 @@ describe('a rule between two fixed attributes', () => {
     expect(failures).toEqual([]);
   });
 
-  /** A roster stage drawing `count` people from the rows it is given. */
+  /**
+   * A roster stage drawing `count` people from the rows it is given, whose
+   * mapping stores a column for each attribute that the rows of these tests
+   * have.
+   */
   function rosterStage(count: number, additional?: [string, boolean]): Stage {
     return {
       id: 'stage-1',
@@ -1954,6 +1987,17 @@ describe('a rule between two fixed attributes', () => {
       allAddedNotice: { en: 'There is nothing left to add from this list.' },
       label: 'Roster',
       subject: { entity: 'node', type: 'person' },
+      columnMapping: [
+        'a',
+        'b',
+        'age',
+        'retired',
+        'twin',
+        'start',
+        'finish',
+        'day',
+        'month',
+      ].map((variable) => ({ column: variable, variable })),
       prompts: [
         {
           id: 'p1',
@@ -2038,9 +2082,9 @@ describe('a rule between two fixed attributes', () => {
   it(`passes over a row whose value leaves the draw no value to satisfy a comparator with, over ${SEEDS} seeds`, () => {
     const failures: string[] = [];
     // `age` at the top of the range breaks nothing on its own — it is inside
-    // its own bounds, and the rule spanning the pair names a variable the row
-    // leaves for the draw. What it does is leave that draw nowhere to go:
-    // `retired` has to be above 1 and cannot leave [0, 1].
+    // its own bounds, and the rule spanning the pair names a variable that
+    // the row leaves for the Alter Form to draw. What it does is leave that
+    // draw nowhere to go: `retired` has to be above 1 and cannot leave [0, 1].
     const codebook = personCodebook({
       age: {
         name: 'Age',
@@ -2062,7 +2106,11 @@ describe('a rule between two fixed attributes', () => {
         ...ENGLISH_FORMS,
         seed,
         codebook,
-        stages: [rosterStage(2), askingNobody(codebook)],
+        stages: [
+          rosterStage(2),
+          askingNobody(codebook),
+          askingEveryone('retired'),
+        ],
         externalData: { 'stage-1': rows.map((row) => ({ ...row })) },
       });
 
@@ -2089,7 +2137,8 @@ describe('a rule between two fixed attributes', () => {
     // A roster stage builds nodes only from rows, and the interview does not
     // let the participant add fewer people than the stage's minimum. When no
     // row that the draw can complete is left, the draw adds rows that it
-    // cannot complete and leaves blank the answer that no value fits.
+    // cannot complete, and the Alter Form leaves blank the answer that no
+    // value fits.
     const codebook = personCodebook({
       age: {
         name: 'Age',
@@ -2108,7 +2157,11 @@ describe('a rule between two fixed attributes', () => {
       ...ENGLISH_FORMS,
       seed: 3,
       codebook,
-      stages: [rosterStage(2), askingNobody(codebook)],
+      stages: [
+        rosterStage(2),
+        askingNobody(codebook),
+        askingEveryone('retired'),
+      ],
       externalData: { 'stage-1': rows.map((row) => ({ ...row })) },
     });
 
@@ -2180,7 +2233,13 @@ describe('a rule between two fixed attributes', () => {
         ...ENGLISH_FORMS,
         seed,
         codebook,
-        stages: [first, rosterStage(1), askingNobody(codebook), asksSlot],
+        stages: [
+          first,
+          rosterStage(1),
+          askingNobody(codebook),
+          askingEveryone('retired'),
+          asksSlot,
+        ],
         externalData: { 'stage-1': rows.map((row) => ({ ...row })) },
       });
 

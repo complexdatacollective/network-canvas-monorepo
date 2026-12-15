@@ -1088,27 +1088,44 @@ const peopleOfEachSeed = (stages: Stage[], people: number) => {
   );
 };
 
-/** A roster that adds `people` people from the rows of its data file. */
-const rosterStage = (people: number): Stage =>
+/**
+ * A roster that adds `people` people from the rows of its data file, whose
+ * columns are mapped to Name and Twin of Slot, and to Slot `withSlot`.
+ */
+const rosterStage = (people: number, withSlot = false): Stage =>
   ({
     id: testId('roster'),
     label: en('Roster'),
     type: 'NameGeneratorRoster',
     subject: { entity: 'node', type: PERSON },
     dataSource: 'roster-asset',
+    columnMapping: [
+      { column: 'name', variable: NAME },
+      { column: 'twin', variable: SLOT_TWIN },
+      ...(withSlot ? [{ column: 'slot', variable: SLOT }] : []),
+    ],
     prompts: [{ id: testId('roster-prompt'), text: en('Who?') }],
     behaviours: { minNodes: people, maxNodes: people },
   }) as unknown as Stage;
 
 /**
  * The people of the network that each seed generates, with a roster whose
- * rows give Twin of Slot the values of `twins`.
+ * rows give Twin of Slot the values of `twins`, and give Slot the same value
+ * `withSlot`.
  */
-const rosterPeopleOfEachSeed = (stages: Stage[], twins: readonly boolean[]) => {
+const rosterPeopleOfEachSeed = (
+  stages: Stage[],
+  twins: readonly boolean[],
+  withSlot = false,
+) => {
   const rows = twins.map((twin, index) => ({
     [entityPrimaryKeyProperty]: `row-${index}`,
     type: PERSON,
-    [entityAttributesProperty]: { [NAME]: `Row ${index}`, [SLOT_TWIN]: twin },
+    [entityAttributesProperty]: {
+      [NAME]: `Row ${index}`,
+      [SLOT_TWIN]: twin,
+      ...(withSlot ? { [SLOT]: twin } : {}),
+    },
   }));
   return SEEDS.map((seed) =>
     nodesOf(
@@ -1666,15 +1683,15 @@ describe('a value that a prompt gives, held equal to a unique answer to come', (
 
 describe('a value that a roster row gives, held equal to a unique answer', () => {
   it('is replaced by the answer that the roster gives', () => {
-    // The two roster rows give Twin of Slot true and false, and the roster
-    // gives each person every other value, so each answers Slot, which is
-    // unique, the same as Twin. The Alter Form asks Slot of everyone and
-    // checks that it is the same as Twin. Each roster person's answer
-    // replaces the value that their Twin holds for Slot, so the third
-    // person, asked Slot when they are added, has no value left, and the
-    // roster people keep their answers on the Alter Form.
+    // The two roster rows give Twin of Slot true and false, and give Slot,
+    // which is unique, the same value: the roster's mapping stores both. The
+    // Alter Form asks Slot of everyone and checks that it is the same as
+    // Twin. Each roster person's Slot replaces the value that their Twin
+    // holds for Slot, so the third person, asked Slot when they are added,
+    // has no value left, and the roster people keep their values on the
+    // Alter Form.
     const stages = [
-      rosterStage(2),
+      rosterStage(2, true),
       nameGenerator(
         [field(NAME, 'third-'), field(SLOT, 'third-')],
         [NAME, SLOT],
@@ -1684,7 +1701,7 @@ describe('a value that a roster row gives, held equal to a unique answer', () =>
       ),
       alterForm('asks-slot', [field(SLOT, 'slot-')], [SLOT], 'slot-'),
     ];
-    for (const nodes of rosterPeopleOfEachSeed(stages, [true, false])) {
+    for (const nodes of rosterPeopleOfEachSeed(stages, [true, false], true)) {
       expect(nodes).toHaveLength(3);
       const [first, second, third] = nodes;
       expect(first?.[SLOT]).toBe(first?.[SLOT_TWIN]);

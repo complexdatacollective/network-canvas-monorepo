@@ -445,6 +445,9 @@ export function getNodeCountBounds(
   return { minNodes, maxNodes: Math.max(maxNodes, minNodes) };
 }
 
+/** The variables drawn on a person that a roster adds from a row: none. */
+const NOTHING_DRAWN: ReadonlySet<string> = new Set();
+
 export function createNodesForStage(
   ctx: GenerationContext,
   stage: NodeCreationStage,
@@ -516,12 +519,20 @@ export function createNodesForStage(
   // A creating stage fills only what that stage collects. A shared node type
   // may also carry variables collected much later; giving
   // those to a name generator would create a network no interview path can
-  // produce. A roster (or an incomplete fixture with no declared collection
-  // surface) keeps the conservative whole-type fallback because its rows decide
-  // which values arrive.
+  // produce. A roster stores only the attributes of its column mapping, so a
+  // person that it makes up is drawn those and no others. An incomplete
+  // fixture with no declared collection surface keeps the conservative
+  // whole-type fallback.
   const stageWrites = declaresNodeCollection(stage, prompt)
     ? nodeVariablesDrawnOnCreation(stage, prompt)
     : new Set(variableIds);
+  // A roster adds a person from a row with the row's values for the mapped
+  // attributes and nothing drawn: the interview stores nothing for a column
+  // that the row leaves empty (`applyColumnMapping`).
+  const drawnFor = (row: NcNode | undefined): ReadonlySet<string> =>
+    row !== undefined && stage.type === 'NameGeneratorRoster'
+      ? NOTHING_DRAWN
+      : stageWrites;
   const constraints: EntityConstraints =
     ctx.entityConstraints.node.get(nodeType) ?? new Map();
   // The values that the prompt gives the person once the form is submitted,
@@ -688,7 +699,9 @@ export function createNodesForStage(
       {
         existing: definedFixed,
         only: new Set(
-          variableIds.filter((id) => stageWrites.has(id) && !(id in fixed)),
+          variableIds.filter(
+            (id) => drawnFor(picked).has(id) && !(id in fixed),
+          ),
         ),
         unseen,
       },

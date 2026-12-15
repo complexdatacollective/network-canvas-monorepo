@@ -79,6 +79,13 @@ export type GenerateNetworkParams = {
    * while a name generator still fabricates to its node counts via its manual
    * add path. A **non-empty** array draws from those rows (a roster stage only
    * from them; a name generator mixes them with fabricated people).
+   *
+   * Each row is a node as the interview creates it from the data file: with
+   * only the columns that the stage's or the panel's `columnMapping` names,
+   * each under the attribute that it is mapped to
+   * (`collectRosterExternalData`). A roster stage gives a person the row's
+   * values and draws nothing more; a person that it makes up without rows is
+   * drawn the mapped attributes only.
    */
   externalData?: Record<string, NcNode[]>;
   /** Seed for deterministic output. A random seed is used when omitted. */

@@ -1279,6 +1279,155 @@ describe('a unique group whose members a roster populates unevenly', () => {
 });
 
 /**
+ * A roster asks nothing, but the `unique` rule of a later stage's form reads
+ * the value of every person, the roster's people included. So the values that
+ * the roster's people hold are spent when a later stage asks the variable,
+ * even where it asks it only on the people that it adds.
+ */
+describe('roster values that a later stage asks on the people that it adds', () => {
+  const codebook = codebookWith({
+    rank: {
+      name: 'Rank',
+      type: 'ordinal',
+      component: 'RadioGroup',
+      options: [1, 2, 3, 4].map((value) => ({ label: `${value}`, value })),
+      validation: { required: true, unique: true },
+    },
+  });
+
+  const roster = (
+    columnMapping: readonly { column: string; variable: string }[],
+    maxNodes: number,
+  ): Stage =>
+    ({
+      id: 'stage-roster',
+      type: 'NameGeneratorRoster',
+      allAddedNotice: { en: 'There is nothing left to add from this list.' },
+      maxNodesNotice: {
+        en: 'You have completed this task. Click the next arrow to continue.',
+      },
+      label: 'Roster',
+      subject: { entity: 'node', type: 'person' },
+      dataSource: 'roster-asset',
+      columnMapping,
+      prompts: [{ id: 'p1', text: 'Pick people' }],
+      behaviours: { minNodes: maxNodes, maxNodes },
+    }) as unknown as Stage;
+  const mapsRank = [{ column: 'Rank', variable: 'rank' }];
+
+  /** A name generator whose form asks Rank of each person that it adds. */
+  const asksRank = {
+    id: 'stage-asks-rank',
+    type: 'NameGenerator',
+    label: 'Name generator',
+    subject: { entity: 'node', type: 'person' },
+    form: { fields: [{ id: 'field-rank', variable: 'rank', prompt: 'Rank' }] },
+    prompts: [{ id: 'p2', text: 'Name people' }],
+    behaviours: { minNodes: 3, maxNodes: 3 },
+  } as unknown as Stage;
+
+  function row(id: string, attributes: Record<string, unknown>): NcNode {
+    return {
+      [entityPrimaryKeyProperty]: id,
+      type: 'person',
+      [entityAttributesProperty]: attributes,
+    } as unknown as NcNode;
+  }
+
+  it('counts the people that it makes up for a roster without rows', () => {
+    // Two made-up people hold a rank each, and the three people that the
+    // name generator adds need three more of the four.
+    const conflicts = analyseFeasibility(
+      codebook,
+      [roster(mapsRank, 2), asksRank],
+      config,
+    );
+
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]?.rules).toEqual(['unique']);
+    expect(conflicts[0]?.reason).toContain('up to 5 nodes');
+    expect(() =>
+      generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages: [roster(mapsRank, 2), asksRank],
+        seed: 1,
+      }),
+    ).toThrow(SyntheticDataConstraintError);
+  });
+
+  it('gives each person added after a made-up person a rank of its own', () => {
+    const stages = [roster(mapsRank, 1), asksRank];
+    expect(analyseFeasibility(codebook, stages, config)).toEqual([]);
+
+    for (let seed = 1; seed <= 10; seed++) {
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages,
+        seed,
+      });
+      const ranks = network.nodes.map(
+        (node) => node[entityAttributesProperty].rank,
+      );
+
+      expect(ranks).toHaveLength(4);
+      expect(ranks.every((rank) => typeof rank === 'number')).toBe(true);
+      expect(new Set(ranks).size).toBe(4);
+    }
+  });
+
+  it('does not count a roster whose mapping leaves the variable out', () => {
+    expect(
+      analyseFeasibility(codebook, [roster([], 2), asksRank], config),
+    ).toEqual([]);
+  });
+
+  it('does not count a roster that runs after the stage that asks', () => {
+    // No form checks the roster's values, so a made-up person whose rank is
+    // taken is left without one.
+    expect(
+      analyseFeasibility(codebook, [asksRank, roster(mapsRank, 2)], config),
+    ).toEqual([]);
+  });
+
+  it('counts the rows that carry a value, and only those', () => {
+    const stages = [roster(mapsRank, 3), asksRank];
+
+    expect(
+      analyseFeasibility(codebook, stages, config, {
+        'stage-roster': [
+          row('r1', { rank: 1 }),
+          row('r2', { rank: 2 }),
+          row('r3', {}),
+        ],
+      }),
+    ).toHaveLength(1);
+
+    const oneCarrier = {
+      'stage-roster': [row('r1', { rank: 1 }), row('r2', {}), row('r3', {})],
+    };
+    expect(analyseFeasibility(codebook, stages, config, oneCarrier)).toEqual(
+      [],
+    );
+    const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
+      codebook,
+      stages,
+      seed: 4,
+      externalData: oneCarrier,
+    });
+    const asked = network.nodes.filter(
+      (node) => node.stageId === 'stage-asks-rank',
+    );
+    expect(asked).toHaveLength(3);
+    expect(
+      new Set(asked.map((node) => node[entityAttributesProperty].rank)),
+    ).toEqual(new Set([2, 3, 4]));
+  });
+});
+
+/**
  * A prompt's `additionalAttributes` are written onto every node the prompt
  * creates, so the count of nodes holding one of those values is a property of
  * the protocol rather than of the seed — which makes it decidable here.
@@ -1574,10 +1723,14 @@ describe('a value a prompt fixes and a roster row carries', () => {
     } as unknown as NcNode;
   }
 
-  /** A one-person roster stage, whose rows are given per test. */
+  /**
+   * A one-person roster stage, whose rows are given per test, and whose
+   * mapping stores the Flagged column.
+   */
   const rosterStage = {
     id: 'stage-roster',
     type: 'NameGeneratorRoster',
+    columnMapping: [{ column: 'Flagged', variable: 'flagged' }],
     allAddedNotice: { en: 'There is nothing left to add from this list.' },
     minNodesNotice: {
       en: '{count, plural, one {You must create at least # item before you can continue.} other {You must create at least # items before you can continue.}}',
@@ -1673,11 +1826,12 @@ describe('a value a prompt fixes and a roster row carries', () => {
         (node) => node[entityAttributesProperty].flagged,
       );
 
-      // The panel's person holds the value that its prompt gives, and the
-      // roster's person a value that no rule limits.
+      // The panel's person holds the value that its prompt gives. The
+      // roster's person has no value: their row has none, and the interview
+      // stores nothing for an empty column.
       expect(flags, `seed ${seed}`).toHaveLength(2);
       expect(flags[1], `seed ${seed}`).toBe(true);
-      expect(typeof flags[0], `seed ${seed}`).toBe('boolean');
+      expect(flags[0], `seed ${seed}`).toBeUndefined();
     }
   });
 

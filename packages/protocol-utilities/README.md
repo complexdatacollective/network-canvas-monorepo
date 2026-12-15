@@ -53,6 +53,10 @@ const protocol = synth.getProtocol(); // protocol.localization is the declaratio
 
 `generateNetwork` adds no people or relationships for a FamilyPedigree stage: the participant draws their own family in the interface. `SyntheticInterview.addStage('FamilyPedigree')` builds a valid stage, creating the person and family types and the variables the interface owns; the returned handle exposes their ids so a story can seed people and relationships.
 
+## Roster stages
+
+As in the interview, a roster stage gives each person that it adds only the attributes that its column mapping (`columnMapping`) names and the attributes that its prompt gives. When `externalData` contains rows for the stage, each person has the values of one row, and has no value for a mapped attribute whose column is empty in that row. When `externalData` has no entry for the stage, `generateNetwork` makes up each person and draws a value for each mapped attribute. A later form compares its `unique` answers with these values, so `generateNetwork` counts them when it decides whether a protocol can be completed: without rows, it reads the stage as adding its maximum number of people. A roster stage without a column mapping gives its people only the attributes that its prompt gives. Pass the rows as the interview creates them from the data file: `collectRosterExternalData` from `@codaco/interview/contract` keeps only the mapped columns, each under the attribute that it is mapped to.
+
 ## Refused protocols
 
 A synthetic network contains only data that a participant could have entered. The interview checks the validation rules of a variable only on a form that shows a field for it, so `generateNetwork` applies the rules of a variable only to the answers that such a form asks for:

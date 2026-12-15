@@ -8,8 +8,9 @@
  * schema usage tags, because the handlers are the executable source of truth.
  */
 
-import type { Stage } from '@codaco/protocol-validation';
+import type { ColumnMapping, Stage } from '@codaco/protocol-validation';
 
+import type { StageOfType } from '../context.ts';
 import {
   type AlwaysMissing,
   askedFieldsOf,
@@ -92,12 +93,32 @@ function creationFormFields(stage: Stage, writes?: ProtocolWrites) {
 }
 
 /**
+ * The attributes that a roster stores on each person that it adds: those that
+ * the columns of its data file are mapped to (`columnMapping`). The interview
+ * stores no other column on the node (`applyColumnMapping`), and reads a
+ * stage without a mapping as mapping no column.
+ */
+function rosterMappedVariables(
+  stage: StageOfType<'NameGeneratorRoster'>,
+): Set<string> {
+  // Read as possibly absent: a hand-built stage may leave it out, although
+  // the schema requires it.
+  const mapping: ColumnMapping | undefined = stage.columnMapping;
+  return setOf((mapping ?? []).map(({ variable }) => variable));
+}
+
+/**
  * The node variables that a creating stage draws on every node it creates,
  * as both the draw and the feasibility count read them. A field of its form
  * inside a logic block is answered only when the block shows it, so it is not
  * among them (`answerForm`). Nor is a variable that a rule ties to one of
  * them: the stage does not ask it, so it is absent, and its rules do not
  * apply (`presentConstraints`).
+ *
+ * For a roster, these are the attributes of its mapping and its prompt's
+ * values: the values of a person that the generator makes up when it has no
+ * rows. A person added from a row has only the row's values for the mapped
+ * attributes (`createNodesForStage`).
  */
 export function nodeVariablesDrawnOnCreation(
   stage: Stage,
@@ -112,7 +133,10 @@ export function nodeVariablesDrawnOnCreation(
     case 'NameGeneratorQuickAdd':
       return setOf([stage.quickAdd, ...promptFixedVariables(stage, prompt)]);
     case 'NameGeneratorRoster':
-      return new Set();
+      return setOf([
+        ...rosterMappedVariables(stage),
+        ...promptFixedVariables(stage, prompt),
+      ]);
     case 'NetworkComposer':
       return setOf([
         stage.quickAdd,
@@ -148,17 +172,17 @@ export function nodeVariablesDrawnOnCreation(
 /**
  * Whether a stage declares a collection surface for the nodes it creates.
  *
- * A roster's rows decide what is present, so it keeps the former whole-type
- * fill for values a row omits. An incomplete hand-built fixture with neither
- * fields nor prompt assignments gets the same conservative fallback: it may
- * over-count, but cannot let a real draw run out after feasibility
- * under-counted it.
+ * A roster always does: its column mapping names every attribute that it
+ * stores, even when it names none. An incomplete hand-built fixture of any
+ * other stage, with neither fields nor prompt assignments, gets a
+ * conservative whole-type fallback: it may over-count, but cannot let a real
+ * draw run out after feasibility under-counted it.
  */
 export function declaresNodeCollection(
   stage: Stage,
   prompt?: CreationPrompt,
 ): boolean {
-  if (stage.type === 'NameGeneratorRoster') return false;
+  if (stage.type === 'NameGeneratorRoster') return true;
   return (
     nodeVariablesDrawnOnCreation(stage, prompt).size > 0 ||
     (creationFormFields(stage)?.whenShown.size ?? 0) > 0
@@ -388,7 +412,8 @@ export function nodeVariablesAskedOnCreation(
  * What a creating stage writes on each node it creates, for each of its
  * prompts (`StageWrite`): it asks the fields of its form and its quick-add
  * field, and gives the values of the prompt and the composer's layout. A
- * roster asks nothing: each person is a row of its data file, or a person
+ * roster asks nothing and gives the attributes of its column mapping and the
+ * values of its prompt: each person is a row of its data file, or a person
  * that the generator makes up when it has none, with values that no form
  * checks. A hand-built stage that declares no collection writes every
  * variable (`declaresNodeCollection`), as `createNodesForStage` does, and is
@@ -402,13 +427,6 @@ function nodeWritesOnCreation(
   if (type === undefined) return [];
 
   const writtenFor = (prompt?: CreationPrompt): StageWrite => {
-    if (stage.type === 'NameGeneratorRoster') {
-      return {
-        asked: NO_VARIABLES,
-        askedWhenShown: NO_VARIABLES,
-        given: 'all',
-      };
-    }
     const after = nodeValuesGivenAfterForm(stage, prompt);
     const given = setOf(
       promptFixedVariables(stage, prompt).filter((id) => !after.has(id)),
@@ -451,10 +469,10 @@ function nodeWritesOnCreation(
 /**
  * The variables that some stage of a protocol asks or gives, on the
  * participant and on the nodes of each type; `all` for a node type that a
- * roster, a panel that lists the rows of a data file, or a stage that declares
- * no collection creates, since each may write every variable
- * (`declaresNodeCollection`). Undefined for a protocol
- * with a Family Pedigree, whose writes the generator does not read.
+ * panel that lists the rows of a data file, or a stage that declares no
+ * collection, creates, since each may write every variable
+ * (`declaresNodeCollection`). Undefined for a protocol with a Family
+ * Pedigree, whose writes the generator does not read.
  */
 type ProtocolWrites =
   | Readonly<{
@@ -472,7 +490,7 @@ export function protocolWrites(stages: readonly Stage[]): ProtocolWrites {
   const addOnNodes = (type: string, written: StageWrite) => {
     const known = node.get(type) ?? new Set<string>();
     if (known === 'all') return;
-    if (written.asked === 'remaining' || written.given === 'all') {
+    if (written.asked === 'remaining') {
       node.set(type, 'all');
       return;
     }

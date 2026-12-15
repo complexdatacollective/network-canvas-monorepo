@@ -25,7 +25,8 @@ const ruleKey = (id: string, rule: string): string =>
  * `asked` when the form always shows it, and `askedWhenShown` when it is
  * inside a logic block, which shows it only when the block's condition is
  * met. A value that the stage writes without a form is `given`: a prompt's
- * `additionalAttributes`, a roster row, a bin, a layout or a highlight. A
+ * `additionalAttributes`, the mapped columns of a roster row, a bin, a
+ * layout or a highlight. A
  * given value is present, so the rules of the variables that a form asks with
  * it or after it compare against it, but its own rules are never checked.
  *
@@ -36,13 +37,11 @@ const ruleKey = (id: string, rule: string): string =>
  *
  * `asked` is `'remaining'` for a hand-built stage that declares no fields
  * and no values: it is read as asking every variable that it does not give.
- * `given` is `'all'` for a stage that may give every variable of the type
- * without a form: a roster.
  */
 export type StageWrite = Readonly<{
   asked: ReadonlySet<string> | 'remaining';
   askedWhenShown: ReadonlySet<string>;
-  given: ReadonlySet<string> | 'all';
+  given: ReadonlySet<string>;
   givenAfterForm?: ReadonlySet<string>;
 }>;
 
@@ -67,9 +66,7 @@ const isRequired = (entity: EntityConstraints, id: string): boolean =>
 
 /** The variables that `step` gives, among those of `entity`. */
 function givenBy(entity: EntityConstraints, step: StageWrite): string[] {
-  return step.given === 'all'
-    ? [...entity.keys()]
-    : [...step.given].filter((id) => entity.has(id));
+  return [...step.given].filter((id) => entity.has(id));
 }
 
 /**
