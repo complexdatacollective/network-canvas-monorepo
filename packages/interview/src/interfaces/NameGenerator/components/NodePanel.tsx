@@ -39,7 +39,8 @@ import ExternalNodeItem from './ExternalNodeItem';
 
 type NodePanelProps = {
   panelConfig: PanelType;
-  disableDragging: boolean;
+  /** Whether a person in the panel may not be dragged onto the prompt. */
+  isNodeDisabled: (node: NcNode) => boolean;
   panelNumber: number;
   minimize: boolean;
   /** Takes the people dropped on the panel off the prompt. */
@@ -59,7 +60,7 @@ function NodePanel(props: NodePanelProps) {
     onDrop,
     minimize,
     animationKey,
-    disableDragging,
+    isNodeDisabled,
   } = props;
 
   const stageSubject = useStageSelector(getStageSubject);
@@ -119,13 +120,12 @@ function NodePanel(props: NodePanelProps) {
     [title, onDrop, panelConfig.dataSource, fullNodeIndex],
   );
 
-  const disabledKeys = useMemo(
-    () =>
-      disableDragging
-        ? nodes.map((node) => node[entityPrimaryKeyProperty])
-        : undefined,
-    [disableDragging, nodes],
-  );
+  const disabledKeys = useMemo(() => {
+    const keys = nodes
+      .filter(isNodeDisabled)
+      .map((node) => node[entityPrimaryKeyProperty]);
+    return keys.length > 0 ? keys : undefined;
+  }, [isNodeDisabled, nodes]);
 
   const renderItem = useCallback(
     (node: NcNode, itemProps: ItemProps) => (

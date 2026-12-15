@@ -43,11 +43,18 @@ vi.mock('../../../components/NodeList', () => ({
 }));
 vi.mock('../../../components/NodeBin', () => ({ default: () => null }));
 vi.mock('../../../components/Prompts', () => ({ default: () => null }));
-// Whether the stage still lets people be added from a panel or the form.
+// Whether the stage still lets people be added from a panel or the form. A
+// panel is asked about someone new to the stage.
 const addingAllowed = { fromPanels: true, fromForm: true };
+let isPanelNodeDisabled: ((node: NcNode) => boolean) | undefined;
 vi.mock('../components/NodePanels', () => ({
-  default: (props: { disableAddNew: boolean }) => {
-    addingAllowed.fromPanels = !props.disableAddNew;
+  default: (props: { isNodeDisabled: (node: NcNode) => boolean }) => {
+    isPanelNodeDisabled = props.isNodeDisabled;
+    addingAllowed.fromPanels = !props.isNodeDisabled({
+      [entityPrimaryKeyProperty]: 'someone-new',
+      type: NODE_TYPE,
+      [entityAttributesProperty]: {},
+    });
     return null;
   },
 }));
@@ -357,5 +364,72 @@ describe('NameGenerator with a maximum, on a stage with several prompts', () => 
         ?.promptIDs,
     ).toEqual([promptA, promptB]);
     expect(getStageNodeCount(store.getState(), 0)).toBe(2);
+  });
+});
+
+describe('NameGenerator panels at the maximum, on a stage with several prompts', () => {
+  const promptA = testId('p1');
+  const promptB = testId('p2');
+  const stageOfTwo: StageProps<'NameGenerator'>['stage'] = {
+    ...stage,
+    behaviours: { maxNodes: 2 },
+    prompts: [
+      { id: promptA, text: { en: 'Name the people you know' } },
+      { id: promptB, text: { en: 'Name the people you trust' } },
+    ],
+  };
+  const onPromptA = (id: string, nickname: string): NcNode => ({
+    [entityPrimaryKeyProperty]: id,
+    type: NODE_TYPE,
+    promptIDs: [promptA],
+    [entityAttributesProperty]: { [NICKNAME_VAR]: nickname },
+  });
+
+  it('lets someone already named on the stage be dragged in, and holds back someone new', async () => {
+    const alice = onPromptA('alice', 'Alice');
+    const store = await makeStore({
+      unlocked: true,
+      stageToRender: stageOfTwo,
+      nodes: [alice, onPromptA('bob', 'Bob')],
+    });
+    store.dispatch(updatePrompt(1));
+    renderStage(store, stageOfTwo);
+
+    expect(isPanelNodeDisabled).toBeInstanceOf(Function);
+    expect(isPanelNodeDisabled?.(alice)).toBe(false);
+    expect(isPanelNodeDisabled?.(externalNode)).toBe(true);
+    // From a panel of the existing network: in it, but on another stage.
+    expect(
+      isPanelNodeDisabled?.({
+        ...externalNode,
+        promptIDs: [testId('another-stage-prompt')],
+      }),
+    ).toBe(true);
+  });
+
+  it('holds back everyone while the passphrase its answers need is missing', async () => {
+    // The stage's own form asks for the encrypted name.
+    const askingForName: StageProps<'NameGenerator'>['stage'] = {
+      ...stageOfTwo,
+      form: {
+        title: { en: 'Add a person' },
+        fields: [
+          {
+            id: testId('field-name'),
+            variable: asEntityAttributeReference(NAME_VAR),
+            prompt: { en: 'Name' },
+          },
+        ],
+      },
+    };
+    const alice = onPromptA('alice', 'Alice');
+    const store = await makeStore({
+      unlocked: false,
+      stageToRender: askingForName,
+      nodes: [alice],
+    });
+    renderStage(store, askingForName);
+
+    expect(isPanelNodeDisabled?.(alice)).toBe(true);
   });
 });

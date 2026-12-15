@@ -205,6 +205,35 @@ const NameGenerator = (props: NameGeneratorProps) => {
   // added while they finish.
   const maxNodesReached = stageNodeCount + addingCount >= maxNodes;
 
+  // Whether a person already counts toward the stage, as `getStageNodeCount`
+  // counts: on any of its prompts. Adding them to this prompt does not raise
+  // the count, so the maximum never holds them back.
+  const stagePromptIds = useMemo(
+    () => new Set<string>(stage.prompts.map((prompt) => prompt.id)),
+    [stage.prompts],
+  );
+  const countsTowardStage = useCallback(
+    (node: NcNode) =>
+      (node.promptIDs ?? []).some((promptId) => stagePromptIds.has(promptId)),
+    [stagePromptIds],
+  );
+
+  // Read from the store rather than the render, so a drop sees the people it
+  // has already added.
+  const alreadyCounted = (id: NcNode[EntityPrimaryKey]) =>
+    getNetworkNodesForType(store.getState(), displayedStep).some(
+      (networkNode) =>
+        networkNode[entityPrimaryKeyProperty] === id &&
+        countsTowardStage(networkNode),
+    );
+
+  // At the maximum only people new to the stage are held back in the panels.
+  const isPanelNodeDisabled = useCallback(
+    (node: NcNode) =>
+      encryptionLocked || (maxNodesReached && !countsTowardStage(node)),
+    [encryptionLocked, maxNodesReached, countsTowardStage],
+  );
+
   // The attributes of a person dropped from a panel, whose external data may
   // have attributes that are not in the codebook.
   const attributesOf = (node: NcNode) => ({
@@ -235,27 +264,13 @@ const NameGenerator = (props: NameGeneratorProps) => {
       return false;
     }
 
-    const stagePromptIds = new Set<string>(
-      stage.prompts.map((prompt) => prompt.id),
-    );
-    // Whether the person already counts toward the stage, as
-    // `getStageNodeCount` counts: on any of its prompts.
-    const countsTowardStage = (id: NcNode[EntityPrimaryKey]) =>
-      getNetworkNodesForType(store.getState(), displayedStep).some(
-        (networkNode) =>
-          networkNode[entityPrimaryKeyProperty] === id &&
-          (networkNode.promptIDs ?? []).some((promptId) =>
-            stagePromptIds.has(promptId),
-          ),
-      );
-
     let added = false;
     for (const node of nodes) {
       // Only someone the stage does not count yet can take it past its
       // maximum. Read from the store rather than the render, so the people
       // this drop has already added, and those still being added, count.
       if (
-        !countsTowardStage(node[entityPrimaryKeyProperty]) &&
+        !alreadyCounted(node[entityPrimaryKeyProperty]) &&
         getStageNodeCount(store.getState(), displayedStep) +
           addingRef.current >=
           maxNodes
@@ -347,7 +362,7 @@ const NameGenerator = (props: NameGeneratorProps) => {
             {/* The bottom start corner is empty, so the panels run to the
                 bottom of the screen. */}
             <NodePanels
-              disableAddNew={maxNodesReached || encryptionLocked}
+              isNodeDisabled={isPanelNodeDisabled}
               onOpenChange={setIsPanelsOpen}
               animationKey={promptIndex}
             />
