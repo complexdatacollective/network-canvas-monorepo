@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schemas';
 import { HostUnauthorized } from '@codaco/protocol-builder-core/contract/session';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { createInMemoryHost } from '../../testing/host/createInMemoryHost.ts';
 import { sectionsFromProtocol } from '../../testing/host/sectionsFromProtocol.ts';

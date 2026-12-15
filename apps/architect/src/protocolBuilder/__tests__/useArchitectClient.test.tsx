@@ -4,13 +4,13 @@ import { Redacted } from 'effect';
 import { StrictMode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { fixtureStageId } from '@codaco/protocol-builder/testing/protocolFixture';
 import {
   CurrentProtocolSchema,
   type ExtractedAsset,
 } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId, setProtocolLockState } from '~/ducks/modules/app';
 import { rootReducer } from '~/ducks/modules/root';

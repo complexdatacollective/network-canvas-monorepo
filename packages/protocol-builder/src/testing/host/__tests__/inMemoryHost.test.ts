@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 
 import { ProtocolBuilderGroup } from '@codaco/protocol-builder-core/contract';
 import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schemas';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { assembleProtocolSections } from '@codaco/protocol-builder-core/sections/protocol-document';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { assembleProtocolSections } from '@codaco/studio-sync/protocol-document';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { attempt } from '../../../state/attempt.ts';
 import type { ProtocolBuilderAdapter } from '../../../state/context.ts';

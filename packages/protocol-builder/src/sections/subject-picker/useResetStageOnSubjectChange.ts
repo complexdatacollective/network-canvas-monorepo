@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 
 import type { FieldValue } from '@codaco/fresco-ui/form/Field/types';
 import { resolveFieldPath } from '@codaco/fresco-ui/form/FieldNamespace';
-import type { Command } from '@codaco/studio-sync/apply';
+import type { Command } from '@codaco/protocol-builder-core/sections/apply';
 
 import { isFieldValue } from '../../form/fieldValue.ts';
 import {

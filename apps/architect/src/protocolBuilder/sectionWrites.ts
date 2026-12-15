@@ -4,6 +4,26 @@ import type { z } from 'zod';
 import { interfaceTextWithUpdates } from '@codaco/interview/supplied-wording';
 import type { StageCodebookSection } from '@codaco/protocol-builder-core/contract/schemas';
 import { retirableAssets } from '@codaco/protocol-builder-core/retired-assets';
+import {
+  canonicalize,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
+import {
+  stageReferences,
+  type SectionReference,
+} from '@codaco/protocol-builder-core/sections/references';
+import {
+  parseSectionId,
+  sectionId,
+  type ProtocolSectionId,
+  type SectionRef,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  SettingsSectionSchema,
+  StageOrderSectionSchema,
+  toSectionIssues,
+  type SectionIssue,
+} from '@codaco/protocol-builder-core/sections/validation';
 import { STAGE_ORDER_SECTION } from '@codaco/protocol-builder/host/protocolSections';
 import {
   createEntityTypeId,
@@ -17,23 +37,6 @@ import {
   type EntityDefinition,
   type InterfaceTextUpdate,
 } from '@codaco/protocol-validation';
-import { canonicalize, type SectionDoc } from '@codaco/studio-sync/apply';
-import {
-  stageReferences,
-  type SectionReference,
-} from '@codaco/studio-sync/section-references';
-import {
-  SettingsSectionSchema,
-  StageOrderSectionSchema,
-  toSectionIssues,
-  type SectionIssue,
-} from '@codaco/studio-sync/section-validation';
-import {
-  parseSectionId,
-  sectionId,
-  type ProtocolSectionId,
-  type SectionRef,
-} from '@codaco/studio-sync/taxonomy';
 import { actionCreators as protocolActionCreators } from '~/ducks/modules/activeProtocol';
 import { deleteAsset } from '~/ducks/modules/protocol/assetManifest';
 import {
@@ -248,7 +251,7 @@ function submitStage(
   // end, so a stage is never rewritten into one or out of one: either would
   // leave a stage no participant could reach, or none to end at. The reducer
   // would write either, and the protocol would then fail validation, so it is
-  // refused here, as Studio's host refuses it.
+  // refused here.
   const current = getProtocol(store.getState())?.stages.find(
     ({ id }) => id === stageId,
   );
@@ -464,7 +467,7 @@ export async function deleteStageSection(
   // The interview has to end at a finish stage, so the last one stays. The
   // contract has no refusal of its own for that, and the stage order naming
   // the stage is the reference that is not taken out, so it is the one the
-  // refusal names, as Studio's host does.
+  // refusal names.
   const stages = protocol?.stages ?? [];
   if (isLastFinishStage(stages, stageId)) {
     return {

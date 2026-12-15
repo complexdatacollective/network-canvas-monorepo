@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { parseSectionId } from '@codaco/studio-sync/taxonomy';
+import { parseSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { fixtureStageIds } from '../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';

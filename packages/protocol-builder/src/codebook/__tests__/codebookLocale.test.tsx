@@ -8,8 +8,8 @@ import { ecosystemLocales, loadCatalog } from '@codaco/app-i18n/locales';
 import { createAppIntl, type IntlShape } from '@codaco/app-i18n/messages';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import { frescoUiCatalogLoaders } from '@codaco/fresco-ui/locales';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { protocolValidationCatalogLoaders } from '@codaco/protocol-validation/locales';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { protocolBuilderCatalogLoaders } from '../../locales/catalogs.ts';
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';

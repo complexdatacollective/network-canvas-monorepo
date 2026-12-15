@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { get } from 'es-toolkit/compat';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   createOptionId,
   createVariableId,
@@ -15,7 +16,6 @@ import {
   PEDIGREE_SEX_ASSIGNED_AT_BIRTH,
   suppliedOptionLabel,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { stageFieldsForEditing } from '../../../stageDocument.ts';
 import {

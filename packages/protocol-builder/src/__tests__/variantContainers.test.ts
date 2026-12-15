@@ -15,8 +15,11 @@
  */
 import { describe, expect, it } from 'vitest';
 
+import {
+  applyCommands,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
 import { imageOrCirclesBackgroundSchema } from '@codaco/protocol-validation';
-import { applyCommands, type SectionDoc } from '@codaco/studio-sync/apply';
 
 import { commandsFromDraftChange } from '../stageDocument.ts';
 

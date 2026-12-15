@@ -1,9 +1,9 @@
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { StageType } from '@codaco/protocol-validation';
 import regionsLayer from '@codaco/protocols/e2e/all-interfaces/assets/regions.geojson?raw';
 import rosterNetwork from '@codaco/protocols/e2e/all-interfaces/assets/roster.json?raw';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
   protocolLocalizationOf,

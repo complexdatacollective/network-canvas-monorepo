@@ -4,8 +4,8 @@ import { useMemo } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { LocalizedInputField } from '../../../fields/LocalizedStringField.tsx';
 import type { SortableProperty } from '../../../fields/sortOrderOptions.ts';

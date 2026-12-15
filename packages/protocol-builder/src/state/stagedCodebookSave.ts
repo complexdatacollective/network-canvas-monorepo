@@ -4,15 +4,18 @@ import { isEqual } from 'es-toolkit';
 
 import type { StageCodebookSection } from '@codaco/protocol-builder-core/contract/schemas';
 import {
-  collectAssetReferences,
-  type InterfaceTextUpdate,
-} from '@codaco/protocol-validation';
-import { contentHash, type SectionDoc } from '@codaco/studio-sync/apply';
+  contentHash,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
 import {
   parseSectionId,
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  collectAssetReferences,
+  type InterfaceTextUpdate,
+} from '@codaco/protocol-validation';
 
 import { retiredShapeAssets } from '../codebook/customShapes.ts';
 import { attempt } from './attempt.ts';

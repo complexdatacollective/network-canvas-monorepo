@@ -1,8 +1,8 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { LocalizedString } from '@codaco/protocol-validation';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import type { ProtocolLocalization } from '../../../localization/localizedText.ts';
 import {

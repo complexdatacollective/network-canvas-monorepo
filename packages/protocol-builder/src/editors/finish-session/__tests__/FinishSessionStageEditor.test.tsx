@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
@@ -268,7 +268,7 @@ describe('the editor for the screen that ends the interview', () => {
     });
   });
 
-  // Architect and Studio add a protocol's finish stage with the supplied
+  // A host adds a protocol's finish stage with the supplied
   // closing text; the editor's own template holds only the mode and outcome.
   it('starts a new finish screen asking to confirm and ending as completed', async () => {
     renderStageEditor({

@@ -4,8 +4,8 @@ import { useContext, useMemo, type ReactNode } from 'react';
 
 import { FormStoreContext } from '@codaco/fresco-ui/form/store/formStoreProvider';
 import type { FieldValue } from '@codaco/fresco-ui/form/store/types';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import type { ProtocolSectionId } from '@codaco/studio-sync/taxonomy';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { STAGED_CODEBOOK_PATH } from '../stageDocument.ts';
 import { useStageEdit } from '../stageEdit.tsx';

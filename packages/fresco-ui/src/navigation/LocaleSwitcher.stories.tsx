@@ -27,7 +27,7 @@ const manyLocales: AppLocale[] = [
 ];
 
 const documentation = `
-The application language switcher shared by Architect, Interviewer and Studio:
+The application language switcher shared by Architect and Interviewer:
 a globe pill naming the current language in its own name, opening a popover
 that lists every interface language under its own \`lang\`. Hosts own
 persistence; the chrome copy is shared and translated once.

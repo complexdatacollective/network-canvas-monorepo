@@ -1,9 +1,10 @@
 import { collectAssetReferences } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+
+import type { SectionDoc } from './sections/apply.ts';
 import {
   assembleProtocolSections,
   ProtocolAssemblyError,
-} from '@codaco/studio-sync/protocol-document';
+} from './sections/protocolDocument.ts';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

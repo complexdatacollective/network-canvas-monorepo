@@ -30,6 +30,10 @@ import Surface from '@codaco/fresco-ui/layout/Surface';
 import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import Section from '@codaco/fresco-ui/Section';
 import {
+  canonicalize,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
+import {
   type Codebook,
   EdgeColorSequence,
   findSiteMessageProblem,
@@ -42,7 +46,6 @@ import {
   normalizeCodebookName,
   normalizeForComparison,
 } from '@codaco/shared-consts';
-import { canonicalize, type SectionDoc } from '@codaco/studio-sync/apply';
 
 import type { NodeLabelDraft } from '../../fields/NodeLabelField.tsx';
 import NodeShapeField from '../../fields/NodeShapeField.tsx';

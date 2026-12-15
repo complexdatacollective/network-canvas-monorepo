@@ -1,4 +1,9 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import {
+  sectionId,
+  type ProtocolSectionId,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   EdgeDefinitionSchema,
   EgoDefinitionSchema,
@@ -13,11 +18,6 @@ import {
   normalizeCodebookName,
   normalizeForComparison,
 } from '@codaco/shared-consts';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import {
-  sectionId,
-  type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
 
 import { exportColumnRefusals } from '../fields/variableNameRules.ts';
 import {
@@ -605,7 +605,7 @@ const isExportOptionValue = (
 /**
  * The part of an attribute already in the codebook that its export columns
  * depend on. Read structurally, not through the schema: a codebook written
- * before names were relaxed, or by a collaborator's older Studio, must still
+ * before names were relaxed, or by a collaborator's older editor, must still
  * have its columns counted.
  */
 const exportColumnVariableOf = (

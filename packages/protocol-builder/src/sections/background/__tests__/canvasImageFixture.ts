@@ -1,5 +1,5 @@
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import type { StageType } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { loadFixtureStage } from '../../../testing/protocolFixture.ts';
 

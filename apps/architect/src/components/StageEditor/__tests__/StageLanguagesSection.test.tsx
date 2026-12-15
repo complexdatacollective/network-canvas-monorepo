@@ -6,6 +6,7 @@ import { Provider } from 'react-redux';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { withSuppliedWording } from '@codaco/interview/supplied-wording';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import type { StageEditorActionContext } from '@codaco/protocol-builder/stage-editor-contract';
 import type { StageEditTarget } from '@codaco/protocol-builder/stageEdit';
@@ -16,7 +17,6 @@ import {
   ProtocolObjectIdSchema,
   validateProtocol,
 } from '@codaco/protocol-validation';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';
 import { setActiveProtocolId } from '~/ducks/modules/app';

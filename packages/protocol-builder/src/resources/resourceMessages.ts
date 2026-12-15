@@ -16,7 +16,7 @@ import type { MessageDescriptor } from '@codaco/app-i18n/messages';
  * language, and nothing in this package translates it.
  *
  * Loaded at run time only through `@codaco/app-i18n/message-errors`, which
- * carries no React, so a host that runs on a server (Studio's API) refuses in
+ * carries no React, so a host that runs on a server refuses in
  * these same words by importing this module.
  */
 export const resourceFailureMessages = defineMessages({

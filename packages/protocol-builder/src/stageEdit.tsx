@@ -12,15 +12,15 @@ import {
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { formMessages } from '@codaco/fresco-ui/form/hooks/useForm';
 import type { Presence } from '@codaco/protocol-builder-core/contract/schemas';
-import type {
-  InterfaceTextUpdate,
-  StageType,
-} from '@codaco/protocol-validation';
 import {
   isCodebookSectionId,
   sectionId as toSectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import type {
+  InterfaceTextUpdate,
+  StageType,
+} from '@codaco/protocol-validation';
 
 import { codebookRefusalMessage } from './codebook/compoundFailureCopy.ts';
 import { blockedHolders } from './codebook/writes.ts';

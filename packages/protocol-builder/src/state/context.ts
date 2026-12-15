@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react';
 import type { RpcAdapter } from '@codaco/effect-query/types';
 import type { ProtocolBuilderRpcs } from '@codaco/protocol-builder-core/contract';
 import type { Presence } from '@codaco/protocol-builder-core/contract/schemas';
-import type { ProtocolSectionId } from '@codaco/studio-sync/taxonomy';
+import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 export type ProtocolBuilderAdapter = RpcAdapter<ProtocolBuilderRpcs>;
 

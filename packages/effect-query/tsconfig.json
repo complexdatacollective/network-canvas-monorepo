@@ -3,7 +3,7 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     // Effect's types (error narrowing, Option/Exit guards) only behave under
-    // strictNullChecks, and every Studio package this one is built for is strict.
+    // strictNullChecks, and every package that consumes this one is strict.
     "strict": true,
     "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo.json"
   },
