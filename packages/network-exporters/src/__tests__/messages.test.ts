@@ -189,7 +189,7 @@ describe('the warnings shown after an export', () => {
     expect(unworded?.title).toBe(
       'Some nodes have no label in the GraphML files',
     );
-    expect(unworded?.description).toContain('default Label');
+    expect(unworded?.description).toContain('default label');
     expect(unworded?.items.map(({ text }) => text)).toEqual([
       'The node type “Person” in Friendship study',
     ]);

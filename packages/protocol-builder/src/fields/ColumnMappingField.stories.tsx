@@ -264,7 +264,7 @@ export const AttributesThatCannotStoreTheValues: Story = {
     const flagged = await list.findByRole('option', { name: /^flagged/ });
     await expect(flagged).toHaveAttribute('aria-disabled', 'true');
     await expect(flagged).toHaveAccessibleDescription(
-      'Some values in this column are not true or false.',
+      'Some values in this column are not Boolean values (true or false).',
     );
     const layout = list.getByRole('option', { name: /^layout/ });
     await expect(layout).toHaveAttribute('aria-disabled', 'true');
@@ -302,7 +302,7 @@ export const AttributesThatCannotStoreTheValues: Story = {
       return opacity;
     };
     const reason = within(flagged).getByText(
-      'Some values in this column are not true or false.',
+      'Some values in this column are not Boolean values (true or false).',
     );
     await expect(opacityUpTo(reason)).toBe(1);
     await expect(

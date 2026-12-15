@@ -680,7 +680,7 @@ test.describe('the Custom label section of a node type', () => {
       0,
     );
     await expect(section).toContainText(
-      'nodes of this type show the default label. The default label is the answer to a text attribute whose name contains “name” or “label”',
+      'nodes of this type show the default label. The default label is the answer to a Text attribute whose name contains “name” or “label”',
     );
 
     // Switched on, it shows the default's logic, and the default is in use.

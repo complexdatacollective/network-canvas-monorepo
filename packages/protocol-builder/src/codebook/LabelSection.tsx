@@ -40,9 +40,9 @@ const messages = defineMessages({
   description: {
     id: 'protocolBuilder.labelSection.description',
     defaultMessage:
-      'Every node of this type shows a label: on the node, in lists of nodes, and wherever the wording of a stage includes the node’s Label. While this section is switched off, nodes of this type show the default label. The default label is the answer to a text attribute whose name contains “name” or “label”. If no such attribute has an answer, the default label is the word “Node” followed by the node’s number, such as “Node 3”. Switch this section on to write a label of your own. For more information, see the <docs>documentation article about node labels</docs>.',
+      'Every node of this type shows a label: on the node, in lists of nodes, and wherever the wording of a stage includes the node’s Label. While this section is switched off, nodes of this type show the default label. The default label is the answer to a Text attribute whose name contains “name” or “label”. If no such attribute has an answer, the default label is the word “Node” followed by the node’s number, such as “Node 3”. Switch this section on to write a label of your own. For more information, see the <docs>documentation article about node labels</docs>.',
     description:
-      'Explains the “Custom label” section of the node type editor, which is switched on and off. A node is a member of the interview network; a stage is one screen of the interview. “Label” with a capital L is the name of the dynamic attribute that can be inserted into the wording of a stage. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated. “Node 3” is an example of what the default label shows for a node with no such answer; translate “Node” as Network Canvas’s default label does in your language. The docs tag wraps the link text that opens the documentation article about node labels in a new tab.',
+      'Explains the “Custom label” section of the node type editor, which is switched on and off. A node is a member of the interview network; a stage is one screen of the interview. “Label” with a capital L is the name of the dynamic attribute that can be inserted into the wording of a stage. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated. “Node 3” is an example of what the default label shows for a node with no such answer; translate “Node” as Network Canvas’s default label does in your language. The docs tag wraps the link text that opens the documentation article about node labels in a new tab.',
   },
   logicHint: {
     id: 'protocolBuilder.labelSection.logicHint',
@@ -72,9 +72,9 @@ const messages = defineMessages({
   confirmDescription: {
     id: 'protocolBuilder.labelSection.confirmDescription',
     defaultMessage:
-      'The default label replaces the label that you wrote for {type} nodes, in every language. Each {type} node will then show the answer to a text attribute whose name contains “name” or “label”. If no such attribute has an answer, the node will show its number.',
+      'The default label replaces the label that you wrote for {type} nodes, in every language. Each {type} node will then show the answer to a Text attribute whose name contains “name” or “label”. If no such attribute has an answer, the node will show its number.',
     description:
-      'Explains the question asked before a node type’s own label is replaced with the default label. type is the name of the node type, such as “Person”. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated.',
+      'Explains the question asked before a node type’s own label is replaced with the default label. type is the name of the node type, such as “Person”. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation.',
   },
 });
 

@@ -100,9 +100,9 @@ export const logicMessages = defineMessages({
   numberDescription: {
     id: 'protocolBuilder.logic.numberDescription',
     defaultMessage:
-      'One version for each number form that the language distinguishes, such as “1 child” and “3 children”.',
+      'One version for each number form that the language of this wording distinguishes, such as “1 child” and “3 children”.',
     description:
-      'Explains the logic that gives one version for each plural form of a number, under the Logic control of a dynamic attribute or a logic block.',
+      'Explains the logic that gives one version for each plural form of a number, under the Logic control of a dynamic attribute or a logic block. Each language of the protocol has its own logic, so the number forms are those of the language in which the wording that contains the logic is written.',
   },
   noRulesUnavailable: {
     id: 'protocolBuilder.logic.noRulesUnavailable',

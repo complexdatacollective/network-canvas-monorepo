@@ -99,9 +99,9 @@ const exportWarningMessages = defineMessages({
   nodeLabelUnwordedDescription: {
     id: 'networkExporters.warning.nodeLabelUnworded.description',
     defaultMessage:
-      'These node types use the default Label, but the application that ran the export did not include the wording of the default Label, so their nodes were written without a label. The application must include the wording supplied by Network Canvas when it runs the export. The affected node types are:',
+      'These node types use the default label, but the application that ran the export did not pass the wording of the default label to the export. Their nodes were therefore written to the GraphML files without a label. When it runs an export, the application must pass the wording supplied by Network Canvas to the export. The affected node types are:',
     description:
-      'Explanation in the warning shown after an export, followed by a list of the node types whose nodes have no label in the GraphML files. A node type is a kind of person, place or thing in the network. The Label is the name that Network Canvas shows for each node; the default Label is the one that Network Canvas provides. GraphML is a network file format.',
+      'Explanation in the warning shown after an export, followed by a list of the node types whose nodes have no label in the GraphML files. A node type is a kind of person, place or thing in the network. The Label is the name that Network Canvas shows for each node; the default label is the one that Network Canvas provides. GraphML is a network file format.',
   },
   nodeLabelUnwordedItem: {
     id: 'networkExporters.warning.nodeLabelUnworded.item',

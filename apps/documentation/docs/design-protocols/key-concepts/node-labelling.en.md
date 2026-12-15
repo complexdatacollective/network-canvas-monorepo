@@ -13,13 +13,13 @@ A node type gets its Label when it is created, and a protocol upgraded from sche
 
 A new node type uses the default label. It needs no setting up, and it never needs updating. The default label shows:
 
-1. the node's name, if it has one. This is the answer to the first of the node's text attributes that has an answer and whose name contains "name". Capital and lower-case letters count as the same. An attribute called just "name" is tried first, then the others in the order of the [codebook](/en/design-protocols/key-concepts/codebook). For example, a node type with an attribute called `name`, `first_name` or `alter_name` shows its answer;
-2. otherwise, the answer to a text attribute whose name contains "label", found in the same way;
+1. the node's name, if it has one. This is the answer to the first of the node's Text attributes that has an answer and whose name contains "name". Capital and lower-case letters count as the same. An attribute called just "name" is tried first, then the others in the order of the [codebook](/en/design-protocols/key-concepts/codebook). For example, a node type with an attribute called `name`, `first_name` or `alter_name` shows its answer;
+2. otherwise, the answer to a Text attribute whose name contains "label", found in the same way;
 3. otherwise, "Node" followed by the node's number, such as "Node 3". The number is the node's position among the nodes of its type, in the order in which they were added. When a node is deleted, the nodes after it are numbered again. A roster card that has not been added yet is numbered by its position in the roster's list.
 
 The default label is built with two [functions](/en/design-protocols/key-concepts/piped-text#functions), **Find attribute** and **Node number**, and [inline logic](/en/design-protocols/key-concepts/piped-text#inline-logic). It does not refer to any particular attribute, so it does not need to change when you create, rename or delete attributes. A node type with no attributes shows "Node 1", "Node 2" and so on, and it shows names as soon as it has an attribute such as `name`. Renaming an attribute can change what the default label finds.
 
-Only text attributes are searched. To label nodes with a number or another kind of answer, [change the Label](#changing-the-label).
+Only Text attributes are searched. To label nodes with a number or another kind of answer, [change the Label](#changing-the-label).
 
 If the attribute that the default label finds is [encrypted](/en/design-protocols/key-concepts/variables#encrypted-variables), the node shows its answer once the participant has entered their passphrase, in the same way as anywhere else in the interview.
 
@@ -94,7 +94,7 @@ The default label is not stored in the node type, so it has no row of its own. I
 
 ## Labeling Nodes from Roster Data
 
-A node created from a roster or another data file has only the attributes to which the file's columns are mapped (see [Mapping the columns of a data file](/en/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file)). For the default label to show names, map the column that contains each entry's name to a text attribute whose name contains "name", such as `name`. A column whose heading is the name of an attribute is mapped to it at once.
+A node created from a roster or another data file has only the attributes to which the file's columns are mapped (see [Mapping the columns of a data file](/en/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file)). For the default label to show names, map the column that contains each entry's name to a Text attribute whose name contains "name", such as `name`. A column whose heading is the name of an attribute is mapped to it at once.
 
 See also: [working with assets](/en/design-protocols/key-concepts/resources#network).
 
