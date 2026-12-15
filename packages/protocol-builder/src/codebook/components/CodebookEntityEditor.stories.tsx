@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, within } from 'storybook/test';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import NodeLabelField from '../../fields/NodeLabelField.tsx';
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';

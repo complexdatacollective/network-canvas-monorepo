@@ -1,15 +1,15 @@
 import { createAction } from '@reduxjs/toolkit';
 
+import {
+  pedigreeDrawsEdgeType,
+  promptLosesFocalRole,
+  stageLosesFocalRole,
+} from '@codaco/protocol-builder-core/sections/edge-type-direction';
 import type {
   Codebook,
   EdgeDefinition,
   Stage,
 } from '@codaco/protocol-validation';
-import {
-  pedigreeDrawsEdgeType,
-  promptLosesFocalRole,
-  stageLosesFocalRole,
-} from '@codaco/studio-sync/edge-type-direction';
 
 import { definitionAsStored } from './utils/helpers';
 

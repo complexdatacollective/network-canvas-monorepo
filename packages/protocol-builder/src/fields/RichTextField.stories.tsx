@@ -3,11 +3,11 @@ import { expect, userEvent, within } from 'storybook/test';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   anonymisationStage,
   familyPedigreeStage,
 } from '@codaco/protocol-validation';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { REQUIRED } from '../form/requiredField.ts';
 import { markdownTextShapeAt } from '../localization/textShape.ts';

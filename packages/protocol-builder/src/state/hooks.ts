@@ -17,16 +17,16 @@ import type {
   SectionHolderSchema,
   SectionIssueSchema,
 } from '@codaco/protocol-builder-core/contract/schemas';
-import type {
-  InterfaceTextUpdate,
-  NodeShapeReference,
-} from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   parseSectionId,
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import type {
+  InterfaceTextUpdate,
+  NodeShapeReference,
+} from '@codaco/protocol-validation';
 
 import {
   type CustomShapes,
@@ -258,9 +258,9 @@ export function useProtocolRevision(): bigint | undefined {
  * Reads the whole protocol again from the host.
  *
  * For a write made through a surface of the host's OWN, beside this contract:
- * Studio's `protocols.addInformationStage` and `protocols.moveStage` advance
- * the draft without publishing a revision, so nothing about them reaches the
- * channel and this is the only way the cache learns what they wrote. A change
+ * a host procedure that adds or moves a stage can advance the draft without
+ * publishing a revision, so nothing about it reaches the channel and this is
+ * the only way the cache learns what it wrote. A change
  * made through this contract arrives on the channel and needs none of it.
  *
  * The list is read first and awaited, so a section the write ADDED is one the

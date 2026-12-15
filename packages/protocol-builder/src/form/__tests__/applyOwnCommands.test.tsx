@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { selectIsFormDirty } from '@codaco/fresco-ui/form/store/formStoreProvider';
-import type { Command, SectionDoc } from '@codaco/studio-sync/apply';
+import type {
+  Command,
+  SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
 
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import BuilderSection from '../../sections/BuilderSection.tsx';
@@ -58,7 +61,7 @@ const probedScript = (): unknown =>
   JSON.parse(screen.getByTestId('script').textContent ?? 'null');
 
 /**
- * What Studio asks before letting a researcher leave a stage, read the way
+ * What a host asks before letting a researcher leave a stage, read the way
  * its editor reads it.
  */
 function DirtyFlag() {
@@ -204,7 +207,7 @@ describe('the form’s own structural writes', () => {
     // The write moves the document the form is holding, out of the values on
     // screen, and reaches no protocol at all. A form that read the move as a
     // save would report itself clean with both halves still to write, and
-    // Studio would let the researcher leave without asking about either.
+    // a host would let the researcher leave without asking about either.
     await waitFor(() =>
       expect(screen.getByTestId('form-dirty')).toHaveTextContent('dirty'),
     );

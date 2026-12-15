@@ -22,14 +22,14 @@ import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import { frescoUiCatalogLoaders } from '@codaco/fresco-ui/locales';
 import { withSafeTypingIntoRichText } from '@codaco/fresco-ui/testing/withSafeTypingIntoRichText';
 import { stageWithoutSuppliedText } from '@codaco/interview/supplied-wording';
-import { type Codebook, type StageType } from '@codaco/protocol-validation';
-import { protocolValidationCatalogLoaders } from '@codaco/protocol-validation/locales';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   parseSectionId,
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import { type Codebook, type StageType } from '@codaco/protocol-validation';
+import { protocolValidationCatalogLoaders } from '@codaco/protocol-validation/locales';
 
 import {
   saveStageAction,

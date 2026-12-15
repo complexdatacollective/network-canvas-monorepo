@@ -13,7 +13,7 @@ import type * as DialogModule from '@codaco/fresco-ui/dialogs/Dialog';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import {
   FilterRuleSetField,

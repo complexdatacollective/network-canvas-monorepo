@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { CATEGORICAL_BIN_MAX_BINS } from '@codaco/protocol-validation';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { binMessages } from '../editors/ordinal-bin/sections/binMessages.ts';
 import type { CodebookSubject } from '../protocol-context.ts';

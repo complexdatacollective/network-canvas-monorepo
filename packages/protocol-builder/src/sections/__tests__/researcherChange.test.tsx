@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import type { FieldValue } from '@codaco/fresco-ui/form/store/types';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
 import { fixtureMessage } from '../../testing/i18n.ts';
 import { fixtureTypeId } from '../../testing/protocolFixture.ts';

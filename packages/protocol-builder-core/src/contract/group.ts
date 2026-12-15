@@ -53,8 +53,8 @@ import { HostSession } from './session.ts';
  * One editor owns a section while it holds that section's lock, so nothing
  * here describes an edit as a command sequence, carries an epoch, or offers a
  * way back after a lock is lost: a host refuses the submit and the draft goes.
- * Studio serves this over its transport, Architect serves it in-process, and
- * the in-memory host serves it for tests.
+ * Architect serves this in-process, a remote host can serve it over its own
+ * transport, and the in-memory host serves it for tests.
  */
 export class ProtocolBuilderGroup extends RpcGroup.make(
   /**

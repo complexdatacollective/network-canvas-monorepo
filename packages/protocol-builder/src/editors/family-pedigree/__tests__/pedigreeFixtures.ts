@@ -1,7 +1,7 @@
 import { familyPedigreeWordingIn } from '@codaco/interview/supplied-wording';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { PEDIGREE_RELATIVES_NOT_RECORDED_OPTIONS } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
   fixtureTypeId,

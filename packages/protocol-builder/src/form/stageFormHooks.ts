@@ -18,7 +18,7 @@ import {
   type Command,
   commandTarget,
   targetPath,
-} from '@codaco/studio-sync/apply';
+} from '@codaco/protocol-builder-core/sections/apply';
 
 import {
   commandsFromDraftChange,

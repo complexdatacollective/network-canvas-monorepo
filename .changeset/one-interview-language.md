@@ -44,9 +44,9 @@ Spanish no longer gets a Spanish protocol inside French buttons.
   a protocol shows must have words in its default language, counting Network
   Canvas's wording, before the protocol leaves its editor: a protocol whose
   default language Network Canvas has no wording in must hold each one there.
-  A protocol holds only the wording its author changed: Architect, Studio
-  and the schema 8 migration write none of Network Canvas's wording into it,
-  and a translation that reads exactly as Network Canvas words it is not kept.
+  A protocol contains only the wording its author changed: Architect and the
+  schema 8 migration write none of Network Canvas's wording into it, and a
+  translation that reads exactly as Network Canvas words it is not kept.
   So a correction to Network Canvas's wording reaches every protocol that has
   not changed that text.
 - Buttons that any stage might show are worded once, among `buttons`: `undo`,

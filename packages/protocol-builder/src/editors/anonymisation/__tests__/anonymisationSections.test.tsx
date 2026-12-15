@@ -2,8 +2,8 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { DEFAULT_PASSPHRASE_MIN_LENGTH } from '@codaco/shared-consts';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
   StageEditorFormContext,

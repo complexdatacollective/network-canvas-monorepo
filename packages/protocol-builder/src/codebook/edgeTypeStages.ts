@@ -1,3 +1,8 @@
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import {
+  pedigreeDrawsEdgeType,
+  stageLosesFocalRole,
+} from '@codaco/protocol-builder-core/sections/edge-type-direction';
 import {
   type Codebook,
   collectEntityTypeReferences,
@@ -6,11 +11,6 @@ import {
   type Stage,
   stageSchema,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import {
-  pedigreeDrawsEdgeType,
-  stageLosesFocalRole,
-} from '@codaco/studio-sync/edge-type-direction';
 
 import { rulesCodebookWith } from './edgeTypeDraft.ts';
 

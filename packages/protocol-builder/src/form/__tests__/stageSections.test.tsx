@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import BuilderSection from '../../sections/BuilderSection.tsx';
@@ -22,8 +22,8 @@ import { focusStageSection } from '../stageSections.ts';
  * The seam this file is about: what a HOST is handed, read exactly where a
  * host is handed it.
  *
- * The package draws no list of the sections — Architect and Studio own where
- * one belongs on their own pages — so what is left to test here is the store
+ * The package draws no list of the sections — each host owns where one
+ * belongs on its own pages — so what is left to test here is the store
  * itself: that it says what is true of the form, that its identity holds still
  * however often the editor re-renders, and that it says so again whenever
  * something that could change an answer changes.

@@ -5,12 +5,12 @@ import type { MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { DialogProps } from '@codaco/fresco-ui/dialogs/Dialog';
 import type { DialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { parseSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   EdgeColorSequence,
   NodeColorSequence,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { parseSectionId } from '@codaco/studio-sync/taxonomy';
 
 import { StageEditorFormContext } from '../../form/stageEditorContext.ts';
 import { useLocalizedText } from '../../localization/ProtocolLocalization.tsx';

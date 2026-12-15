@@ -1,9 +1,9 @@
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import type { Codebook } from '@codaco/protocol-validation';
 import {
   collapseUndirectedEndpointRules,
   type edgeTypeAllowsAnyPair,
 } from '@codaco/protocol-validation/edge-type-rules';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import type { CodebookEntityDraft } from './editing.ts';
 

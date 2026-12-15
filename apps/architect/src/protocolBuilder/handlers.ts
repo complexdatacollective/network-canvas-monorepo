@@ -16,6 +16,21 @@ import type {
   ProtocolEvent,
   Revision,
 } from '@codaco/protocol-builder-core/contract/schemas';
+import { contentHash } from '@codaco/protocol-builder-core/sections/apply';
+import { edgeTypeAfterDirectionChange } from '@codaco/protocol-builder-core/sections/edge-type-direction';
+import {
+  sectionReferenceAt,
+  type SectionReference,
+} from '@codaco/protocol-builder-core/sections/references';
+import {
+  parseSectionId,
+  sectionId,
+  type ProtocolSectionId,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  sectionShapeIssues,
+  toSectionIssues,
+} from '@codaco/protocol-builder-core/sections/validation';
 import {
   ASSETS_SECTION,
   SETTINGS_SECTION,
@@ -23,21 +38,6 @@ import {
 } from '@codaco/protocol-builder/host/protocolSections';
 import { WriteLedger } from '@codaco/protocol-builder/host/writeLedger';
 import { EdgeDefinitionSchema } from '@codaco/protocol-validation';
-import { contentHash } from '@codaco/studio-sync/apply';
-import { edgeTypeAfterDirectionChange } from '@codaco/studio-sync/edge-type-direction';
-import {
-  sectionReferenceAt,
-  type SectionReference,
-} from '@codaco/studio-sync/section-references';
-import {
-  sectionShapeIssues,
-  toSectionIssues,
-} from '@codaco/studio-sync/section-validation';
-import {
-  parseSectionId,
-  sectionId,
-  type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
 import { hasOpenNestedEditor } from '~/components/DialogForm/nestedDraftRegistry';
 import { getActiveProtocolId, getProtocolLockState } from '~/ducks/modules/app';
 import {
@@ -607,8 +607,8 @@ export const ArchitectHandlers = (
               return yield* new SectionsLocked(blocked);
             }
             // A Family Pedigree's refusal comes before the shape checks, as in
-            // studio-sync's planEdgeTypeDirection, so that every host answers a
-            // request failing both with the same error.
+            // protocol-builder-core's planEdgeTypeDirection, so that every host
+            // answers a request failing both with the same error.
             const state = store.getState();
             const stages = getProtocol(state)?.stages ?? [];
             const pedigrees = pedigreesRefusingDirection(stages, input);

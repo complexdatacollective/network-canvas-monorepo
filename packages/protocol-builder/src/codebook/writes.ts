@@ -6,14 +6,17 @@ import { v4 as uuid } from 'uuid';
 import type { ProtocolBuilderTag } from '@codaco/protocol-builder-core/contract';
 import type { Presence } from '@codaco/protocol-builder-core/contract/schemas';
 import {
-  createEntityTypeId,
-  createVariableId,
-} from '@codaco/protocol-validation';
-import { contentHash, type SectionDoc } from '@codaco/studio-sync/apply';
+  contentHash,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
 import {
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  createEntityTypeId,
+  createVariableId,
+} from '@codaco/protocol-validation';
 
 import { READ_ONLY_MESSAGE } from '../form/readOnlyRefusal.ts';
 import { attempt, type Refusal } from '../state/attempt.ts';
@@ -250,7 +253,7 @@ async function rewriteSection(
     if (acquired.refusal === undefined) {
       // An acquire with no refusal on it never reached an answer: the
       // socket dropped, and the host may well have granted the lock before
-      // it did. Studio's lease is renewed for as long as the tab is there,
+      // it did. A host may renew the lease for as long as the tab is open,
       // so a lock nobody knows about is one the section's collaborators
       // wait out until the tab closes. Best effort, like every other
       // release: a host that will not take it leaves nothing to act on.

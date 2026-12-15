@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   type Codebook,
   type Stage,
   stageSchema,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { testId, testTypeId } from '../../testing/testId.ts';
 import {

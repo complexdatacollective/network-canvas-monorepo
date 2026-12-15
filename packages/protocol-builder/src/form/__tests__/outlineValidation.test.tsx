@@ -136,7 +136,7 @@ describe('a value the schema refuses', () => {
 
   /**
    * The list a host draws beside the form is a host's to draw — Architect
-   * does, Studio does not — so the sentence cannot live only there. This
+   * does, another host need not — so the sentence cannot live only there. This
    * harness draws none, which is the case that matters: the refusal has to be
    * readable from the form itself.
    */

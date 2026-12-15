@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { protocolSections } from '../../host/protocolSections.ts';
 import { testTypeId, testVariableId } from '../../testing/testId.ts';

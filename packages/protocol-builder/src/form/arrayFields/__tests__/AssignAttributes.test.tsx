@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import NativeSelectField from '@codaco/fresco-ui/form/fields/Select/Native';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { isProtocolObjectId } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import VariablePickerField, {
   type CreateOptionOutcome,

@@ -33,13 +33,16 @@ import {
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import {
+  canonicalize,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
+import {
   createOptionId,
   type LocalizedString,
   type VariableType,
   VariableTypes,
 } from '@codaco/protocol-validation';
 import { normalizeCodebookName, toCanonicalText } from '@codaco/shared-consts';
-import { canonicalize, type SectionDoc } from '@codaco/studio-sync/apply';
 
 import { LocalizedOptionLabelField } from '../../fields/LocalizedStringField.tsx';
 import { optionLabelIssues } from '../../form/arrayFields/cellRules.ts';

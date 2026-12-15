@@ -49,7 +49,7 @@ const ALLOWED_FILES = new Set([
   // Removes both fields from every schema 8 edge type Interviewer exports.
   'apps/interviewer/src/lib/export/schema8ExportInput.ts',
   // Writes `directed` and the merged rules for `RefactorSetEdgeTypeDirection`.
-  'packages/studio-sync/src/edge-type-direction.ts',
+  'packages/protocol-builder-core/src/sections/edgeTypeDirection.ts',
   // Writes both fields and the focal role for `setEdgeTypeDirection`.
   'apps/architect/src/ducks/modules/protocol/setEdgeTypeDirection.ts',
   // Writes both fields from the edge type editor's draft.
@@ -664,12 +664,7 @@ describe('edge type field readers', () => {
 
   it('scans every workspace root', () => {
     expect([...scanned.keys()]).toEqual(
-      expect.arrayContaining([
-        'apps/*',
-        'apps/studio/*',
-        'packages/*',
-        'workers/*',
-      ]),
+      expect.arrayContaining(['apps/*', 'packages/*', 'workers/*']),
     );
     for (const [glob, files] of scanned) {
       expect({ glob, scanned: files.length > 0 }).toEqual({
@@ -679,12 +674,10 @@ describe('edge type field readers', () => {
     }
   });
 
-  it('reaches Fresco, Studio and the protocol review Worker', () => {
+  it('reaches Fresco and the protocol review Worker', () => {
     const all = new Set([...scanned.values()].flat().map(toRepoPath));
     for (const prefix of [
       'apps/fresco/lib/',
-      'apps/studio/api/src/',
-      'apps/studio/web/src/',
       'workers/protocol-review/',
       'packages/interview/src/',
     ]) {

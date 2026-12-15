@@ -7,11 +7,8 @@ import {
   assetSourceSchema,
   createProtocolObjectId,
 } from '@codaco/protocol-validation';
-import {
-  sectionId,
-  type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
 
+import { sectionId, type ProtocolSectionId } from '../../sections/taxonomy.ts';
 import {
   InvalidShape,
   NotLockHolder,

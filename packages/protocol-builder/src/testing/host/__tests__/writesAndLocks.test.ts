@@ -5,11 +5,11 @@ import {
   NotLockHolder,
   SectionsLocked,
 } from '@codaco/protocol-builder-core/contract/errors';
-import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import {
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import {
   fixtureStageId,

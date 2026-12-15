@@ -3,7 +3,7 @@ import { useCallback, useMemo } from 'react';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { CreateFormFieldProps } from '@codaco/fresco-ui/form/Field/types';
-import { parseSectionId } from '@codaco/studio-sync/taxonomy';
+import { parseSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { useCreateCodebookEntity } from '../codebook/writes.ts';
 import { useProtocolContext } from '../state/protocolContext.ts';

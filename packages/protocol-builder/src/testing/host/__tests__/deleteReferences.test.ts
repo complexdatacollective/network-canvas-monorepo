@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SectionReference } from '@codaco/protocol-builder-core/contract/schemas';
-import { declaredStageReferenceSites } from '@codaco/protocol-validation';
-import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import { declaredStageReferenceSites } from '@codaco/protocol-validation';
+import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import { attempt } from '../../../state/attempt.ts';
 import { fixtureStageId, fixtureTypeId } from '../../protocolFixture.ts';

@@ -89,9 +89,10 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
-    # The verify step tests the app's whole workspace dependency closure,
-    # which reaches @codaco/studio-sync; its conformance suites need this
-    # Postgres. Same service as hotfix-release.yml, for the reasons given there.
+    # The verify step tests the app's whole workspace dependency closure. In
+    # recent 8.x release trees that closure reaches packages/studio-sync,
+    # whose conformance suites need this Postgres. Same service as
+    # hotfix-release.yml, for the reasons given there.
     services:
       postgres:
         image: postgres:18

@@ -4,8 +4,8 @@ import { v4 as uuid } from 'uuid';
 
 import { Button } from '@codaco/fresco-ui/Button';
 import { useDialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import type { VariableType } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import VariableEditorDialog from '../codebook/components/VariableEditorDialog.tsx';
 import { documentWithRebasedVariable } from '../codebook/editing.ts';
