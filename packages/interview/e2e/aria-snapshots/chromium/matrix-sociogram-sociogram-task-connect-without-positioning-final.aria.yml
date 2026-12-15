@@ -3,15 +3,19 @@
     - img
     - button "Ash"
     - button "Bea"
-  - button "1 unplaced Collapse drawer" [expanded]
-  - button "Cy" [disabled]
-  - button "Hide instructions" [expanded]
+  - text: 1 unplaced
   - status:
     - heading "Link people who know each other." [level=4]
-  - navigation:
-    - button "Text size"
-    - progressbar "Progress indicator": x
-    - button "Previous Step" [disabled]
-    - button "Next Step"
+  - button "Hide instructions" [expanded]
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - button "Cy" [disabled]
+    - button "1 unplaced Collapse drawer" [expanded]
+    - text: Collapse drawer
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"

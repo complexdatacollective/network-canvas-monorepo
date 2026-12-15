@@ -1,18 +1,20 @@
 - main:
+  - status:
+    - heading "How strongly does the first person advise the second?" [level=2]
   - text: From Ada to Grace
   - button "Ada"
   - button "Grace"
-  - status:
-    - heading "How strongly does the first person advise the second?" [level=2]
   - listbox "From Ada to Grace How strongly does the first person advise the second?":
     - option "Weak"
     - option "Moderate"
     - option "Strong"
     - option "Not at all"
-  - navigation:
-    - button "Text size"
-    - progressbar "Progress indicator": x
-    - button "Previous Step" [disabled]
-    - button "Next Step"
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"
