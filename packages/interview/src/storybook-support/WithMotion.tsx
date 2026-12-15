@@ -1,3 +1,5 @@
+'use client';
+
 import { MotionConfig, MotionGlobalConfig } from 'motion/react';
 import { type ReactNode, useEffect, useState } from 'react';
 
