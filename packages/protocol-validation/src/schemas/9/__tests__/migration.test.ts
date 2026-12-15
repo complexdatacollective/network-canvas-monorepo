@@ -2590,6 +2590,76 @@ describe('Migrating layouts from schema 8 to 9', () => {
     );
   });
 
+  // A roster file written for the schema 8 protocol names a layout by the
+  // name of the layout variable of its own node type.
+  it('records the name of each layout variable that became a layout with another name, on its node type', () => {
+    const person = testTypeId('person');
+    const place = testTypeId('place');
+    const personSpot = testVariableId('person spot');
+    const placeSpot = testVariableId('place spot');
+    const home = testVariableId('home');
+    const migrated = migrateProtocol(
+      schema8({
+        node: {
+          [person]: nodeType('Person', {
+            [personSpot]: layoutVariable('Position'),
+            // Renamed for the variable of another node type.
+            [home]: layoutVariable('home'),
+          }),
+          [place]: nodeType('Place', {
+            [placeSpot]: layoutVariable('Position'),
+            [testVariableId('place home')]: textVariable('home'),
+          }),
+        },
+        stages: [
+          nameGenerator('names', person),
+          sociogram('people', [personSpot], person),
+          sociogram('homes', [home], person),
+          nameGenerator('places', place),
+          sociogram('places map', [placeSpot], place),
+        ],
+      }),
+      9,
+    );
+
+    expect(migrated.codebook.layouts).toEqual({
+      [personSpot]: { name: 'Position' },
+      [home]: { name: 'home_Person' },
+      [placeSpot]: { name: 'Position_Place' },
+    });
+    expect(migrated.codebook.node?.[person]?.rosterLayoutNames).toEqual({
+      home,
+    });
+    expect(migrated.codebook.node?.[place]?.rosterLayoutNames).toEqual({
+      Position: placeSpot,
+    });
+  });
+
+  it('records the name that a node type gave a layout merged under the name another node type gave it', () => {
+    const migrated = migrateReadable(
+      schema8({
+        node: {
+          person: nodeType('Person', { spot: layoutVariable('position') }),
+          place: nodeType('Place', { spot: layoutVariable('place_position') }),
+        },
+        stages: [
+          nameGenerator('names'),
+          nameGenerator('places', 'place'),
+          sociogram('people', ['spot']),
+          sociogram('places map', ['spot'], 'place'),
+        ],
+      }),
+      9,
+    );
+
+    expect(migrated.codebook.node?.person).not.toHaveProperty(
+      'rosterLayoutNames',
+    );
+    expect(migrated.codebook.node?.place?.rosterLayoutNames).toEqual({
+      place_position: 'spot',
+    });
+  });
+
   it('merges layout variables that share a key across node types into one layout', () => {
     const migrated = migrateReadable(
       schema8({

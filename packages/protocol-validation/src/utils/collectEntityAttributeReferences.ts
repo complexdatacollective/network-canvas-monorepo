@@ -80,6 +80,9 @@ export const collectEntityTypeReferences = (
  * the schema's `layoutReference` tags: the Sociogram's and Network Composer's
  * `layout` and each Narrative preset's. A consumer asking which stages use a
  * layout derives it from here (see `layoutUsage.ts`).
+ *
+ * A node type's roster names for a layout (`rosterLayoutNames`) are left
+ * out: they are not stage settings, and a host removes them with the layout.
  */
 export const collectLayoutReferences = (
   protocol: unknown,
@@ -88,6 +91,7 @@ export const collectLayoutReferences = (
     readAssetBlocks: false,
   })
     .filter(isLayoutHit)
+    .filter(({ path }) => path[0] !== 'codebook')
     .map(({ kind: _kind, ...hit }) => hit);
 
 /**

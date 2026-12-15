@@ -81,6 +81,45 @@ describe('codebook layouts', () => {
     ).toEqual([]);
   });
 
+  it('accepts a roster name that a node type gives a layout', () => {
+    const codebook = codebookWith({ layouts: { [MAP]: { name: 'map' } } });
+    expect(
+      parseIssues(
+        CodebookSchema.safeParse({
+          ...codebook,
+          node: {
+            ...codebook.node,
+            [PLACE]: { ...nodeType('Place'), rosterLayoutNames: { Map: MAP } },
+          },
+        }),
+      ),
+    ).toEqual([]);
+  });
+
+  it('rejects a roster name for a layout that is not in the codebook', () => {
+    const codebook = codebookWith({ layouts: { [MAP]: { name: 'map' } } });
+    expect(
+      parseIssues(
+        CodebookSchema.safeParse({
+          ...codebook,
+          node: {
+            ...codebook.node,
+            [PLACE]: {
+              ...nodeType('Place'),
+              rosterLayoutNames: { Position: SOCIOGRAM },
+            },
+          },
+        }),
+      ),
+    ).toEqual([
+      {
+        path: `node.${PLACE}.rosterLayoutNames.Position`,
+        code: 'custom',
+        message: `Node type "Place" gives the roster name "Position" to layout "${SOCIOGRAM}", which is not defined in the codebook`,
+      },
+    ]);
+  });
+
   it('refuses a layout id that is not a UUID', () => {
     expect(
       parseIssues(

@@ -72,6 +72,7 @@ import {
   type LayoutDefinition,
   type Variable,
   type VariablePropertyKey,
+  withoutRosterLayoutNamesOf,
 } from '@codaco/protocol-validation';
 import {
   CodebookNameSchema,
@@ -604,11 +605,25 @@ const codebookSlice = createSlice({
       };
     },
     deleteLayout: (state, action: PayloadAction<{ layoutId: string }>) => {
-      const { [action.payload.layoutId]: _deleted, ...layouts } =
-        state.layouts ?? {};
+      const { layoutId } = action.payload;
+      const { [layoutId]: _deleted, ...layouts } = state.layouts ?? {};
       const { layouts: _layouts, ...rest } = state;
+      const withoutRosterNames =
+        rest.node === undefined
+          ? rest
+          : {
+              ...rest,
+              node: Object.fromEntries(
+                Object.entries(rest.node).map(([type, definition]) => [
+                  type,
+                  withoutRosterLayoutNamesOf(definition, layoutId),
+                ]),
+              ),
+            };
       // A codebook with no layouts holds no `layouts` record at all.
-      return Object.keys(layouts).length === 0 ? rest : { ...rest, layouts };
+      return Object.keys(layouts).length === 0
+        ? withoutRosterNames
+        : { ...withoutRosterNames, layouts };
     },
     deleteVariable: (state, action: PayloadAction<DeleteVariablePayload>) => {
       const { entity, type, variable } = action.payload;

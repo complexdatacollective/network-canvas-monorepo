@@ -151,28 +151,31 @@ const availableLayoutName = (
  * Composer its own. A name that would clash with another layout or a node
  * attribute, or with a column either is exported to, is changed for the
  * later layout in codebook order to `<name>_<node type name>`, followed by a
- * number if that clashes too. Filter rules that name a layout attribute keep
- * naming it, now the layout.
+ * number if that clashes too. A node type whose layout attribute became a
+ * layout with another name, by either rule, keeps the attribute's name in
+ * `rosterLayoutNames`, which roster files are read with. Filter rules that
+ * name a layout attribute keep naming it, now the layout.
  */
 export const moveLayoutVariablesToLayouts = (protocol: unknown) => {
   if (!isRecord(protocol)) return;
   const { codebook } = protocol;
   const candidates = new Map<string, LayoutCandidate>();
+  const namesByType = new Map<Record<string, unknown>, [string, string][]>();
   for (const [typeKey, definition] of Object.entries(nodeTypesOf(codebook))) {
     if (!isRecord(definition) || !isRecord(definition.variables)) continue;
     const typeName =
       typeof definition.name === 'string' ? definition.name : typeKey;
+    const names: [string, string][] = [];
     for (const [key, variable] of Object.entries(definition.variables)) {
       if (!isRecord(variable) || variable.type !== 'layout') continue;
+      const name = typeof variable.name === 'string' ? variable.name : key;
+      names.push([name, key]);
       if (!candidates.has(key)) {
-        candidates.set(key, {
-          key,
-          name: typeof variable.name === 'string' ? variable.name : key,
-          typeName,
-        });
+        candidates.set(key, { key, name, typeName });
       }
       Reflect.deleteProperty(definition.variables, key);
     }
+    if (names.length > 0) namesByType.set(definition, names);
   }
 
   for (const stage of stagesOf(protocol)) {
@@ -226,6 +229,16 @@ export const moveLayoutVariablesToLayouts = (protocol: unknown) => {
     };
   }
   codebook.layouts = layouts;
+
+  for (const [definition, names] of namesByType) {
+    const renamed = names.filter(
+      ([name, key]) =>
+        name.normalize('NFC') !== layouts[key]?.name.normalize('NFC'),
+    );
+    if (renamed.length > 0) {
+      definition.rosterLayoutNames = Object.fromEntries(renamed);
+    }
+  }
 };
 
 type LayoutOwner = { entity: 'ego' } | { entity: 'edge'; type: string };

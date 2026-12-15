@@ -11,6 +11,7 @@ import {
 } from '../color-reference.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
 import { entityTypeReference } from '../entity-type-reference.ts';
+import { layoutReference } from '../layout-reference.ts';
 import { NodeLabelSchema } from '../node-label.ts';
 import {
   EdgeVariablesSchema,
@@ -164,10 +165,45 @@ const NodeDefinitionSchema = z.strictObject({
    * absent, the interview chooses each node's label by its own rules.
    */
   dynamicLabel: NodeLabelSchema.optional(),
+  /**
+   * Names that a roster file of this node type may use for a layout, each
+   * with the id of the layout it names, read before the layouts' own names.
+   * The migration from schema 8 writes one for each layout variable of the
+   * type that became a layout with another name, so a roster file written
+   * for the schema 8 protocol still names the layout of its own node type.
+   */
+  rosterLayoutNames: z.record(z.string().min(1), layoutReference()).optional(),
 });
 
 export { NodeDefinitionSchema };
 export type NodeDefinition = z.infer<typeof NodeDefinitionSchema>;
+
+/**
+ * A node type definition, as the codebook or a host's section stores it,
+ * without the roster names that it gives the layout `layoutId`, which go with
+ * the layout. The definition itself when it gives the layout none.
+ */
+export const withoutRosterLayoutNamesOf = <
+  T extends Readonly<Record<string, unknown>>,
+>(
+  definition: T,
+  layoutId: string,
+): T | Omit<T, 'rosterLayoutNames'> => {
+  const { rosterLayoutNames, ...rest } = definition;
+  if (
+    typeof rosterLayoutNames !== 'object' ||
+    rosterLayoutNames === null ||
+    Array.isArray(rosterLayoutNames)
+  ) {
+    return definition;
+  }
+  const names = Object.entries(rosterLayoutNames);
+  const kept = names.filter(([, id]) => id !== layoutId);
+  if (kept.length === names.length) return definition;
+  return kept.length === 0
+    ? rest
+    : { ...rest, rosterLayoutNames: Object.fromEntries(kept) };
+};
 
 export type EdgeColor = EdgeColorReference;
 

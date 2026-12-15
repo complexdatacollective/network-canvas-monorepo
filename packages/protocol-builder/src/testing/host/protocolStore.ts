@@ -35,7 +35,10 @@ import {
   sectionShapeIssues,
   type SectionIssue,
 } from '@codaco/protocol-builder-core/sections/validation';
-import { type InterfaceTextUpdate } from '@codaco/protocol-validation';
+import {
+  type InterfaceTextUpdate,
+  withoutRosterLayoutNamesOf,
+} from '@codaco/protocol-validation';
 
 import { EventQueue } from './eventQueue.ts';
 
@@ -465,7 +468,8 @@ export class InMemoryProtocolStore {
   }
 
   /**
-   * Removes a codebook layout, and the filter rules that name it.
+   * Removes a codebook layout, with the roster names that node types give it
+   * and the filter rules that name it.
    *
    * A stage that stores or shows positions in the layout refuses it: a
    * Sociogram, a Network Composer or a Narrative preset without a layout is
@@ -476,6 +480,11 @@ export class InMemoryProtocolStore {
     const target = sectionId({ kind: 'codebookLayout', layoutId });
     if (!this.has(target)) return { status: 'notFound', sectionId: target };
     const seed: SectionWrite[] = [[target, undefined]];
+    for (const [id, { document }] of this.#sections) {
+      if (parseSectionId(id).kind !== 'codebookNode') continue;
+      const next = withoutRosterLayoutNamesOf(document, layoutId);
+      if (next !== document) seed.push([id, next]);
+    }
     const { stages } = layoutReferences(
       assembledProtocol(this.#documentsWith(seed)),
       layoutId,

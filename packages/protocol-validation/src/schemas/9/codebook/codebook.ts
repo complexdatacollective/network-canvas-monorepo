@@ -107,6 +107,19 @@ export const CodebookSchema = z
 
     findLayoutNameProblems(codebook, ctx);
 
+    for (const [nodeType, definition] of Object.entries(codebook.node ?? {})) {
+      for (const [name, layoutId] of Object.entries(
+        definition.rosterLayoutNames ?? {},
+      )) {
+        if (layoutKeys.has(layoutId)) continue;
+        ctx.addIssue({
+          code: 'custom' as const,
+          message: `Node type "${definition.name}" gives the roster name "${name}" to layout "${layoutId}", which is not defined in the codebook`,
+          path: ['node', nodeType, 'rosterLayoutNames', name],
+        });
+      }
+    }
+
     const nodeTypeName = (type: string) =>
       Object.hasOwn(codebook.node ?? {}, type)
         ? (codebook.node?.[type]?.name ?? type)

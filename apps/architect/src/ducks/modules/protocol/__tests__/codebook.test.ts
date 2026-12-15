@@ -17,7 +17,7 @@ import { rootReducer } from '~/ducks/modules/root';
 import { getProtocol } from '~/selectors/protocol';
 import { developmentProtocol } from '~/templates/development-protocol';
 
-import reducer, { deleteTypeAsync, test } from '../codebook';
+import reducer, { deleteLayout, deleteTypeAsync, test } from '../codebook';
 
 const PERSON = testTypeId('person');
 const AGE = 'c5fee926-855d-4419-b5bb-54e89010cea6';
@@ -196,5 +196,41 @@ describe('deleteTypeAsync', () => {
       store.dispatch(deleteTypeAsync({ entity: 'node', type: SPARE })).unwrap(),
     ).rejects.toThrow(/in use/i);
     expect(getProtocol(store.getState())?.codebook.node?.[SPARE]).toBeDefined();
+  });
+});
+
+describe('codebook.deleteLayout', () => {
+  const MAP = testVariableId('map');
+  const SPOT = testVariableId('spot');
+  const PLACE = testTypeId('place');
+  const nodeType = (
+    name: string,
+    rosterLayoutNames?: Record<string, string>,
+  ): NonNullable<Codebook['node']>[string] => ({
+    name,
+    color: 'node-color-seq-1',
+    shape: { default: 'circle' },
+    ...(rosterLayoutNames === undefined ? {} : { rosterLayoutNames }),
+  });
+
+  it('removes the roster names that node types give the layout', () => {
+    const next = reducer(
+      {
+        node: {
+          [PERSON]: nodeType('Person', { Position: MAP }),
+          [PLACE]: nodeType('Place', { Position: MAP, Spot: SPOT }),
+        },
+        layouts: { [MAP]: { name: 'map' }, [SPOT]: { name: 'spot' } },
+      },
+      deleteLayout({ layoutId: MAP }),
+    );
+
+    expect(next).toEqual({
+      node: {
+        [PERSON]: nodeType('Person'),
+        [PLACE]: nodeType('Place', { Spot: SPOT }),
+      },
+      layouts: { [SPOT]: { name: 'spot' } },
+    });
   });
 });
