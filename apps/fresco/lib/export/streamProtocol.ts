@@ -45,18 +45,6 @@ const exportStreamEventSchema = z.discriminatedUnion('type', [
             caseIdChanged: z.boolean(),
           }),
           z.object({
-            kind: z.literal('xml-illegal-characters-in-protocol'),
-            protocolName: z.string(),
-            text: z.enum([
-              'protocol-name',
-              'node-type-name',
-              'edge-type-name',
-              'column-name',
-            ]),
-            name: z.string(),
-            removed: z.array(z.string()),
-          }),
-          z.object({
             kind: z.literal('column-renamed'),
             protocolName: z.string(),
             format: z.enum(['csv', 'graphml']),

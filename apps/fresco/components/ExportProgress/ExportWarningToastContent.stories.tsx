@@ -19,13 +19,6 @@ const everyKindOfWarning: ExportWarning[] = [
     caseIdChanged: false,
   },
   {
-    kind: 'xml-illegal-characters-in-protocol',
-    protocolName: 'Friendship study',
-    text: 'node-type-name',
-    name: 'Person',
-    removed: ['U+0007'],
-  },
-  {
     kind: 'column-renamed',
     protocolName: 'Friendship study',
     format: 'csv',
@@ -92,7 +85,6 @@ export const EveryKind: Story = {
 
     for (const name of [
       'Some characters were removed from the GraphML files',
-      'Some characters were removed from protocol text in the GraphML files',
       'Some columns were given new names',
     ]) {
       await expect(
@@ -100,9 +92,7 @@ export const EveryKind: Story = {
       ).toBeInTheDocument();
     }
     await expect(
-      screen.getByText(
-        'The node type name “Person” in Friendship study, with U+0007 removed',
-      ),
+      screen.getByText('Interview P-007: Nickname and ニックネーム'),
     ).toBeInTheDocument();
     await expect(
       screen.getByText(

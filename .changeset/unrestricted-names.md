@@ -16,7 +16,10 @@ accented letter is stored the same way however it was typed.
 Protocols now use schema 9, the protocol version that allows these names. When
 you open a protocol made with an earlier version, Architect creates an upgraded
 copy and leaves the original as it was. Existing names are kept exactly as
-they are. Interviewer and Fresco keep an older protocol on schema 8 when it is
+they are, except that invisible control characters that exported GraphML files
+can't store are removed from the protocol's name and from the names of node
+types, edge types and attributes. A protocol's name can no longer contain these
+characters: Architect removes them when you create or rename a protocol. Interviewer and Fresco keep an older protocol on schema 8 when it is
 imported, and never upgrade it. Update
 Interviewer and Fresco to
 this release before you use a schema 9 protocol with them, because earlier

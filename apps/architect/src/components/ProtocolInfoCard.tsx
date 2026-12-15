@@ -19,6 +19,7 @@ import { NativeLink } from '@codaco/fresco-ui/NativeLink';
 import { ProtocolCard } from '@codaco/fresco-ui/ProtocolCard';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import { headingVariants } from '@codaco/fresco-ui/typography/Heading';
+import { stripXmlIllegalCharacters } from '@codaco/shared-consts';
 import {
   PROTOCOL_NAME_MAX_LENGTH,
   PROTOCOL_NAME_TOO_LONG_MESSAGE,
@@ -287,7 +288,10 @@ const ProtocolInfoCard = () => {
   }
 
   const handleNameChange = (raw: string) => {
-    const next = raw.replace(/\n/g, ' ');
+    // Schema 9 refuses a character that XML cannot store in a protocol's
+    // name. They are invisible, so they are removed as they arrive, typed or
+    // pasted, rather than refused.
+    const next = stripXmlIllegalCharacters(raw.replace(/\n/g, ' '));
     const nextCount = countGraphemes(next);
 
     // Refuse only edits that push the count FURTHER past the limit. A name that
