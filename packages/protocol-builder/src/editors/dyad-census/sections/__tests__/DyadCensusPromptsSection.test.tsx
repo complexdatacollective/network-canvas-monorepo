@@ -455,7 +455,7 @@ describe('the pairs that a dyad census prompt asks about', () => {
     // The prompt asks only about people, so the edge type is not made.
     expect(
       await editor.findByText(
-        'This edge type cannot be chosen here. Its allowed connections do not include an edge between two nodes of type person. Nothing was saved.',
+        'This edge type is not available here. Its allowed connections do not include an edge between two nodes of type person. Nothing was saved.',
       ),
     ).toBeInTheDocument();
     expect(dialog).toBeInTheDocument();

@@ -62,7 +62,7 @@ const messages = defineMessages({
   createdTypeUnavailable: {
     id: 'protocolBuilder.compoundFailure.createdTypeUnavailable',
     defaultMessage:
-      'This edge type cannot be chosen here. {reason} Nothing was saved.',
+      'This edge type is not available here. {reason} Nothing was saved.',
     description:
       'Refusal shown in the edge type editor, read by the researcher who designs the protocol, when they create an edge type from a place in a stage editor that cannot use it. reason is a complete sentence, already translated, that explains why the edge type cannot be chosen there, for example because its allowed connections do not include the node types of the prompt.',
   },

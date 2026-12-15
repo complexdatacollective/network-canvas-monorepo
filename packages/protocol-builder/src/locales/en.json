@@ -856,7 +856,7 @@
     "description": "Error under the list of focal node types in the One-to-Many Dyad Census prompt dialog when none is ticked."
   },
   "protocolBuilder.censusPrompts.oneToManyFocalTypesWithoutPartner": {
-    "defaultMessage": "{count, plural, one {An edge of type {edgeType} cannot connect the focal node type {nodeTypes} to any of the listed node types. Remove it, or choose another listed node type.} other {An edge of type {edgeType} cannot connect the focal node types {nodeTypes} to any of the listed node types. Remove them, or choose other listed node types.}}",
+    "defaultMessage": "{count, plural, one {The “{edgeType}” edge type does not allow connections between the focal node type {nodeTypes} and any of the listed node types. Remove it, or choose another listed node type.} other {The “{edgeType}” edge type does not allow connections between the focal node types {nodeTypes} and any of the listed node types. Remove them, or choose other listed node types.}}",
     "description": "Error under the focal node types in the One-to-Many Dyad Census prompt dialog when a ticked type cannot be connected to any ticked listed type. nodeTypes is the name of one node type, or a list of names; count is how many there are. edgeType is the name of the edge type."
   },
   "protocolBuilder.censusPrompts.oneToManyListOrderDescription": {
@@ -888,7 +888,7 @@
     "description": "Error under the list of listed node types in the One-to-Many Dyad Census prompt dialog when none is ticked."
   },
   "protocolBuilder.censusPrompts.oneToManyListedTypesWithoutPartner": {
-    "defaultMessage": "{count, plural, one {An edge of type {edgeType} cannot connect the listed node type {nodeTypes} to any of the focal node types. Remove it, or choose another focal node type.} other {An edge of type {edgeType} cannot connect the listed node types {nodeTypes} to any of the focal node types. Remove them, or choose other focal node types.}}",
+    "defaultMessage": "{count, plural, one {The “{edgeType}” edge type does not allow connections between the listed node type {nodeTypes} and any of the focal node types. Remove it, or choose another focal node type.} other {The “{edgeType}” edge type does not allow connections between the listed node types {nodeTypes} and any of the focal node types. Remove them, or choose other focal node types.}}",
     "description": "Error under the listed node types in the One-to-Many Dyad Census prompt dialog when a ticked type cannot be connected to any ticked focal type. nodeTypes is the name of one node type, or a list of names; count is how many there are. edgeType is the name of the edge type."
   },
   "protocolBuilder.censusPrompts.oneToManyNoChosenFocalPartner": {
@@ -1708,7 +1708,7 @@
     "description": "Refusal shown under one of the two answers of a yes/no attribute when it has been left blank while the other is written. Clearing both is a real answer: an attribute that names neither is offered to the participant as Yes and No."
   },
   "protocolBuilder.compoundFailure.createdTypeUnavailable": {
-    "defaultMessage": "This edge type cannot be chosen here. {reason} Nothing was saved.",
+    "defaultMessage": "This edge type is not available here. {reason} Nothing was saved.",
     "description": "Refusal shown in the edge type editor, read by the researcher who designs the protocol, when they create an edge type from a place in a stage editor that cannot use it. reason is a complete sentence, already translated, that explains why the edge type cannot be chosen there, for example because its allowed connections do not include the node types of the prompt."
   },
   "protocolBuilder.compoundFailure.edgeTypeBoundToPedigree": {

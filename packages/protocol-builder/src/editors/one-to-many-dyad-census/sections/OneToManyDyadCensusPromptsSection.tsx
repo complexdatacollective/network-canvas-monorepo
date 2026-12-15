@@ -262,14 +262,14 @@ const messages = defineMessages({
   focalTypesWithoutPartner: {
     id: 'protocolBuilder.censusPrompts.oneToManyFocalTypesWithoutPartner',
     defaultMessage:
-      '{count, plural, one {An edge of type {edgeType} cannot connect the focal node type {nodeTypes} to any of the listed node types. Remove it, or choose another listed node type.} other {An edge of type {edgeType} cannot connect the focal node types {nodeTypes} to any of the listed node types. Remove them, or choose other listed node types.}}',
+      '{count, plural, one {The “{edgeType}” edge type does not allow connections between the focal node type {nodeTypes} and any of the listed node types. Remove it, or choose another listed node type.} other {The “{edgeType}” edge type does not allow connections between the focal node types {nodeTypes} and any of the listed node types. Remove them, or choose other listed node types.}}',
     description:
       'Error under the focal node types in the One-to-Many Dyad Census prompt dialog when a ticked type cannot be connected to any ticked listed type. nodeTypes is the name of one node type, or a list of names; count is how many there are. edgeType is the name of the edge type.',
   },
   listedTypesWithoutPartner: {
     id: 'protocolBuilder.censusPrompts.oneToManyListedTypesWithoutPartner',
     defaultMessage:
-      '{count, plural, one {An edge of type {edgeType} cannot connect the listed node type {nodeTypes} to any of the focal node types. Remove it, or choose another focal node type.} other {An edge of type {edgeType} cannot connect the listed node types {nodeTypes} to any of the focal node types. Remove them, or choose other focal node types.}}',
+      '{count, plural, one {The “{edgeType}” edge type does not allow connections between the listed node type {nodeTypes} and any of the focal node types. Remove it, or choose another focal node type.} other {The “{edgeType}” edge type does not allow connections between the listed node types {nodeTypes} and any of the focal node types. Remove them, or choose other focal node types.}}',
     description:
       'Error under the listed node types in the One-to-Many Dyad Census prompt dialog when a ticked type cannot be connected to any ticked focal type. nodeTypes is the name of one node type, or a list of names; count is how many there are. edgeType is the name of the edge type.',
   },
