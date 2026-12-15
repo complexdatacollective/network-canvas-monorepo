@@ -1252,7 +1252,7 @@ describe('the node types a Sociogram shows', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Prompt 2 highlights only this node type. Choose an attribute to highlight for another node type in that prompt, or delete it, first.',
+        'Prompt 2 lets participants nominate only nodes of this type. Turn on another node type in the nomination configuration of that prompt, or delete it, first.',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText('Remove this node type?')).toBeNull();

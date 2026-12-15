@@ -113,9 +113,9 @@ const messages = defineMessages({
   nodesFieldHint: {
     id: 'protocolBuilder.subjectSection.nodesFieldHint',
     defaultMessage:
-      'Select each type of node that this stage shows. The prompts on this stage can sort and highlight each type separately.',
+      'Select each type of node that this stage shows. The prompts on this stage can have separate sort and nomination settings for each type.',
     description:
-      'Guidance under the control in the stage editor where the researcher chooses which kinds of network member a stage shows, on a stage that can show more than one. Read by the researcher designing the stage. Prompts are the questions or tasks the stage sets the participant.',
+      'Guidance under the control in the stage editor where the researcher chooses which kinds of network member a stage shows, on a stage that can show more than one. Read by the researcher designing the stage. Prompts are the questions or tasks the stage sets the participant. Sort settings set the order in which nodes are listed; nomination settings decide which nodes a participant can nominate on a Sociogram prompt, by tapping them, and the attribute that records each nomination.',
   },
   narrativeNodesFieldHint: {
     id: 'protocolBuilder.subjectSection.narrativeNodesFieldHint',
@@ -133,9 +133,9 @@ const messages = defineMessages({
   nodeRemoveDescription: {
     id: 'protocolBuilder.subjectSection.nodeRemoveDescription',
     defaultMessage:
-      'Prompts on this stage highlight or sort this node type. Removing it from the stage removes those settings. The settings for the other node types are kept.',
+      'Prompts on this stage have sort or nomination settings for this node type. Removing it from the stage removes those settings. The settings for the other node types are kept.',
     description:
-      'Body of the confirmation raised when a researcher removes one of several kinds of network member a stage shows. Prompts are the questions or tasks the stage sets the participant; to highlight is to mark the people or places a participant taps, and to sort is to set the order in which they are listed.',
+      'Body of the confirmation raised when a researcher removes one of several kinds of network member a stage shows. Prompts are the questions or tasks the stage sets the participant; nomination settings decide which people or places a participant can nominate on a Sociogram prompt by tapping them, and sort settings set the order in which they are listed.',
   },
   nodeRemovePresetsDescription: {
     id: 'protocolBuilder.subjectSection.nodeRemovePresetsDescription',
@@ -178,9 +178,9 @@ const messages = defineMessages({
   nodeRemoveBlockedHighlight: {
     id: 'protocolBuilder.subjectSection.nodeRemoveBlockedHighlight',
     defaultMessage:
-      '{count, plural, one {Prompt {prompts} highlights} other {Prompts {prompts} highlight}} only this node type. Choose an attribute to highlight for another node type in {count, plural, one {that prompt} other {those prompts}}, or delete {count, plural, one {it} other {them}}, first.',
+      '{count, plural, one {Prompt {prompts} lets} other {Prompts {prompts} let}} participants nominate only nodes of this type. Turn on another node type in the nomination configuration of {count, plural, one {that prompt} other {those prompts}}, or delete {count, plural, one {it} other {them}}, first.',
     description:
-      'Shown to the researcher in the stage editor when they try to remove a kind of network member from a stage, and some highlight prompts highlight nodes of that kind only. prompts is a list of prompt numbers, such as "1 and 3"; count is how many there are. To highlight is to mark the people or places a participant taps.',
+      'Shown to the researcher in the stage editor when they try to remove a kind of network member from a stage, and some Sociogram prompts with the Nominate nodes task let participants nominate members of that kind only. To nominate a node is to mark it by tapping it, which records a true or false attribute. The nomination configuration is the section of the prompt where the researcher turns on each node type that participants can nominate. prompts is a list of prompt numbers, such as "1 and 3"; count is how many there are.',
   },
   nodeRemoveBlockedConnect: {
     id: 'protocolBuilder.subjectSection.nodeRemoveBlockedConnect',

@@ -8656,12 +8656,12 @@
     "description": "Description of the sociogram stage section choosing its layout and its layout mode. A stage is one step of an interview. A layout is a named set of node positions in the codebook."
   },
   "protocolBuilder.sociogram.layoutHint": {
-    "defaultMessage": "This attribute will store each node's spatial position on the screen as an x/y coordinate. You can re-use this attribute throughout your interview to keep the same node positions, or you can create different layouts for different scenarios.",
-    "description": "Guidance under the layout control of the sociogram stage, read by the researcher designing the stage. The attribute is the layout that the control chooses: a named set of node positions. Choosing the same layout on several stages of an interview keeps the positions that the participant gave the nodes; choosing different layouts lets the stages arrange the nodes differently."
+    "defaultMessage": "The layout stores the position of each node on the screen. Choose the same layout on later stages to keep the positions that the participant gave the nodes, or choose a different layout to arrange the nodes differently.",
+    "description": "Guidance under the layout control of the sociogram stage, read by the researcher designing the stage. A layout is a named set of node positions in the codebook. Choosing the same layout on several stages of an interview keeps the positions that the participant gave the nodes; choosing different layouts lets the stages arrange the nodes differently."
   },
   "protocolBuilder.sociogram.layoutLabel": {
-    "defaultMessage": "Layout attribute",
-    "description": "Label of the control choosing the layout of the codebook that this sociogram stage stores node positions in."
+    "defaultMessage": "Layout",
+    "description": "Label of the control choosing the layout of the codebook that this sociogram stage stores node positions in. A layout is a named set of node positions."
   },
   "protocolBuilder.sociogram.layoutTitle": {
     "defaultMessage": "Layout",
@@ -8964,8 +8964,8 @@
     "description": "Shown to the researcher in the stage editor when they try to remove a kind of network member from a stage, and some prompts create a kind of relationship (an edge) that is only allowed to or from that kind of member. The participant creates these edges by drawing them on a Sociogram. prompts is a list of prompt numbers, such as \"1 and 3\"; count is how many there are."
   },
   "protocolBuilder.subjectSection.nodeRemoveBlockedHighlight": {
-    "defaultMessage": "{count, plural, one {Prompt {prompts} highlights} other {Prompts {prompts} highlight}} only this node type. Choose an attribute to highlight for another node type in {count, plural, one {that prompt} other {those prompts}}, or delete {count, plural, one {it} other {them}}, first.",
-    "description": "Shown to the researcher in the stage editor when they try to remove a kind of network member from a stage, and some highlight prompts highlight nodes of that kind only. prompts is a list of prompt numbers, such as \"1 and 3\"; count is how many there are. To highlight is to mark the people or places a participant taps."
+    "defaultMessage": "{count, plural, one {Prompt {prompts} lets} other {Prompts {prompts} let}} participants nominate only nodes of this type. Turn on another node type in the nomination configuration of {count, plural, one {that prompt} other {those prompts}}, or delete {count, plural, one {it} other {them}}, first.",
+    "description": "Shown to the researcher in the stage editor when they try to remove a kind of network member from a stage, and some Sociogram prompts with the Nominate nodes task let participants nominate members of that kind only. To nominate a node is to mark it by tapping it, which records a true or false attribute. The nomination configuration is the section of the prompt where the researcher turns on each node type that participants can nominate. prompts is a list of prompt numbers, such as \"1 and 3\"; count is how many there are."
   },
   "protocolBuilder.subjectSection.nodeRemoveBlockedTitle": {
     "defaultMessage": "This node type cannot be removed yet",
@@ -8976,8 +8976,8 @@
     "description": "Button in the confirmation the researcher sees in the stage editor, which goes ahead with removing one of several kinds of network member a stage shows, along with the settings its prompts have about that kind."
   },
   "protocolBuilder.subjectSection.nodeRemoveDescription": {
-    "defaultMessage": "Prompts on this stage highlight or sort this node type. Removing it from the stage removes those settings. The settings for the other node types are kept.",
-    "description": "Body of the confirmation raised when a researcher removes one of several kinds of network member a stage shows. Prompts are the questions or tasks the stage sets the participant; to highlight is to mark the people or places a participant taps, and to sort is to set the order in which they are listed."
+    "defaultMessage": "Prompts on this stage have sort or nomination settings for this node type. Removing it from the stage removes those settings. The settings for the other node types are kept.",
+    "description": "Body of the confirmation raised when a researcher removes one of several kinds of network member a stage shows. Prompts are the questions or tasks the stage sets the participant; nomination settings decide which people or places a participant can nominate on a Sociogram prompt by tapping them, and sort settings set the order in which they are listed."
   },
   "protocolBuilder.subjectSection.nodeRemoveLastConfirm": {
     "defaultMessage": "Remove the last node type",
@@ -9008,8 +9008,8 @@
     "description": "Description of the node-type section in the stage editor, read by the researcher designing a stage that can show more than one kind of network member, such as people and places together. A stage is one step of an interview."
   },
   "protocolBuilder.subjectSection.nodesFieldHint": {
-    "defaultMessage": "Select each type of node that this stage shows. The prompts on this stage can sort and highlight each type separately.",
-    "description": "Guidance under the control in the stage editor where the researcher chooses which kinds of network member a stage shows, on a stage that can show more than one. Read by the researcher designing the stage. Prompts are the questions or tasks the stage sets the participant."
+    "defaultMessage": "Select each type of node that this stage shows. The prompts on this stage can have separate sort and nomination settings for each type.",
+    "description": "Guidance under the control in the stage editor where the researcher chooses which kinds of network member a stage shows, on a stage that can show more than one. Read by the researcher designing the stage. Prompts are the questions or tasks the stage sets the participant. Sort settings set the order in which nodes are listed; nomination settings decide which nodes a participant can nominate on a Sociogram prompt, by tapping them, and the attribute that records each nomination."
   },
   "protocolBuilder.subjectSection.nodesFieldLabel": {
     "defaultMessage": "Node types",

@@ -782,7 +782,7 @@ describe('the warning about a first prompt that places no nodes', () => {
 
     await inventAttribute(
       harness.user,
-      await waitFor(() => attributeField('Layout attribute')),
+      await waitFor(() => attributeField('Layout')),
       'unused_canvas',
     );
 
@@ -904,13 +904,13 @@ describe('creating an attribute a prompt needs without leaving the stage', () =>
 
     await inventAttribute(
       harness.user,
-      await waitFor(() => attributeField('Layout attribute')),
+      await waitFor(() => attributeField('Layout')),
       'second_canvas',
     );
 
     await waitFor(() =>
       expect(
-        within(attributeField('Layout attribute')).getByText('second_canvas'),
+        within(attributeField('Layout')).getByText('second_canvas'),
       ).toBeInTheDocument(),
     );
 

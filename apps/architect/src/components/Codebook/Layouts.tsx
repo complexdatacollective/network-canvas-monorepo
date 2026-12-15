@@ -73,7 +73,7 @@ const messages = defineMessages({
     defaultMessage:
       'To delete this layout, first remove it from the stages listed here.',
     description:
-      'Note on the entry for a layout on the Codebook page of Architect, shown instead of a delete button when stages or rules use the layout. Read by the researcher who designs the protocol.',
+      'Note on the entry for a layout on the Codebook page of Architect, shown instead of a delete button when a stage uses the layout or a rule on a stage names it. The stages listed here are both kinds: the stages that create or show the layout, and the stages with rules that name it. Read by the researcher who designs the protocol.',
   },
   deleteLayout: {
     id: 'architect.codebook.layouts.deleteLayout',
