@@ -65,7 +65,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The node types a Sociogram shows, ticked in and out. Adding a type keeps everything the prompts say about the others. Removing one asks first when a prompt highlights or sorts it, and then removes only those settings. A removal that would leave a prompt unable to do its task is refused until that prompt is changed. Removing the last type asks first, because it leaves the stage with no node type and removes everything set up on it.',
+          'The node types a Sociogram shows, ticked in and out. Adding a type keeps everything the prompts say about the others. Removing one asks first when a prompt nominates or sorts nodes of that type, and then removes only those settings. A removal that would leave a prompt unable to do its task is refused until that prompt is changed. Removing the last type asks first, because it leaves the stage with no node type and removes everything set up on it.',
       },
     },
   },
@@ -201,7 +201,7 @@ export const RemovingATypeNoPromptMentions: Story = {
 };
 
 /**
- * Removing the only type a highlight prompt highlights is refused, and the
+ * Removing the only type that a Nominate nodes prompt lets participants nominate is refused, and the
  * researcher is told which prompt to change first.
  */
 export const RemovalRefused: Story = {
@@ -236,7 +236,9 @@ export const RemovalRefused: Story = {
       refusal.getByText('This node type cannot be removed yet'),
     ).toBeVisible();
     await expect(
-      refusal.getByText(/^Prompt 1 highlights only this node type\./u),
+      refusal.getByText(
+        /^Prompt 1 lets participants nominate only nodes of this type\./u,
+      ),
     ).toBeVisible();
     await userEvent.click(refusal.getByRole('button', { name: 'Continue' }));
     await expect(
