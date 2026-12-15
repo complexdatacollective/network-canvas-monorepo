@@ -21,7 +21,7 @@
   },
   "networkExporters.warning.columnRenamed.fromVariableItem": {
     "defaultMessage": "In the {format, select, csv {CSV} other {GraphML}} files of {protocolName}, the {entity, select, ego {ego} other {{entityTypeName}}} column “{column}”, from the variable {variable}, was written as “{renamedTo}”.",
-    "description": "One entry in the list of renamed columns, for a column that holds one part of a variable, such as one option of a multiple-choice question. {format} is the file format: CSV, a spreadsheet format, or GraphML, a network format. {protocolName} is the name of the protocol, the study design a researcher builds. {entity} is “ego” for the column of the interview’s participant, and otherwise the column belongs to {entityTypeName}, the name the researcher gave a kind of person, place, thing or relationship. {column} is the name the column would have had, {variable} the name of the variable it comes from, and {renamedTo} the numbered name it was written under."
+    "description": "One entry in the list of renamed columns, for a column that contains one part of a variable, such as one option of a multiple-choice question. {format} is the file format: CSV, a spreadsheet format, or GraphML, a network format. {protocolName} is the name of the protocol, the study design a researcher builds. {entity} is “ego” for the column of the interview’s participant, and otherwise the column belongs to {entityTypeName}, the name the researcher gave a kind of person, place, thing or relationship. {column} is the name the column would have had, {variable} the name of the variable it comes from, and {renamedTo} the numbered name it was written under."
   },
   "networkExporters.warning.columnRenamed.item": {
     "defaultMessage": "In the {format, select, csv {CSV} other {GraphML}} files of {protocolName}, the {entity, select, ego {ego} other {{entityTypeName}}} column “{column}” was written as “{renamedTo}”.",
@@ -45,6 +45,6 @@
   },
   "networkExporters.warning.xmlCharacters.title": {
     "defaultMessage": "Some characters were removed from the GraphML files",
-    "description": "Heading of the warning shown after an export when some answers held characters that GraphML files cannot store."
+    "description": "Heading of the warning shown after an export when some answers contained characters that GraphML files cannot store."
   }
 }
