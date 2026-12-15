@@ -154,13 +154,6 @@ export type CodebookEntityEditorDialogProps = Readonly<{
    */
   onCreated?(typeId: string): void | Promise<void>;
   /**
-   * Whether the place a type is being created for may use it, as the editor
-   * describes it: the picker's own `offerType`. A created edge type it
-   * refuses is not saved, because the picker would then select a type the
-   * stage cannot use.
-   */
-  offerType?(typeId: string, codebook: EdgeRulesCodebook): boolean;
-  /**
    * Why the place a type is being created for cannot use it: the picker's
    * own `unavailableReason`. A created edge type with a reason is not saved,
    * and the refusal gives that reason.
@@ -191,7 +184,6 @@ function EntityEditorDialog({
   finalFocus,
   readOnly = false,
   onCreated,
-  offerType,
   unavailableReason,
 }: CodebookEntityEditorDialogProps) {
   const intl = useAppIntl();
@@ -410,7 +402,6 @@ function EntityEditorDialog({
         {...(edgeType === undefined ? {} : { edgeType })}
         existingEntityNames={existingEntityNames}
         onSubmit={(document, promote) => {
-          const draft = stageUnderEdit();
           const rulesCodebook = rulesCodebookWith(codebook, typeId, document);
           const reason =
             entity === 'edge'
@@ -419,19 +410,6 @@ function EntityEditorDialog({
           if (reason !== undefined) {
             return Promise.resolve(
               refusedWrite({ kind: 'createdTypeUnavailable', reason }),
-            );
-          }
-          if (
-            entity === 'edge' &&
-            offerType !== undefined &&
-            draft !== undefined &&
-            !offerType(typeId, rulesCodebook)
-          ) {
-            return Promise.resolve(
-              refusedWrite({
-                kind: 'endpointRulesLeaveStageWithoutWork',
-                stages: [nameStage({ label: draft.label })],
-              }),
             );
           }
           return createEntity(entity, document, promote);

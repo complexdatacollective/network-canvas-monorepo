@@ -171,37 +171,37 @@ const messages = defineMessages({
   cannotGoFrom: {
     id: 'protocolBuilder.censusPrompts.oneToManyCannotGoFrom',
     defaultMessage:
-      'An edge of type {edgeType} cannot go from this node type to any node type.',
+      'The “{edgeType}” edge type does not allow connections that start at this node type.',
     description:
-      'Shown under a node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the allowed connections of the directed edge type never start at it. edgeType is the name of the edge type.',
+      'Shown in the popup over a node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the allowed connections of the directed edge type never start at it. edgeType is the name of the edge type.',
   },
   cannotGoTo: {
     id: 'protocolBuilder.censusPrompts.oneToManyCannotGoTo',
     defaultMessage:
-      'An edge of type {edgeType} cannot go to this node type from any node type.',
+      'The “{edgeType}” edge type does not allow connections that end at this node type.',
     description:
-      'Shown under a node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the allowed connections of the directed edge type never end at it. edgeType is the name of the edge type.',
+      'Shown in the popup over a node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the allowed connections of the directed edge type never end at it. edgeType is the name of the edge type.',
   },
   cannotConnect: {
     id: 'protocolBuilder.censusPrompts.oneToManyCannotConnect',
     defaultMessage:
-      'An edge of type {edgeType} cannot connect this node type to any node type.',
+      'The “{edgeType}” edge type does not allow connections to or from this node type.',
     description:
-      'Shown under a node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the allowed connections of the undirected edge type never include it. edgeType is the name of the edge type.',
+      'Shown in the popup over a node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the allowed connections of the undirected edge type never include it. edgeType is the name of the edge type.',
   },
   noChosenListedPartner: {
     id: 'protocolBuilder.censusPrompts.oneToManyNoChosenListedPartner',
     defaultMessage:
-      'An edge of type {edgeType} cannot connect this node type to any of the chosen listed node types.',
+      'The “{edgeType}” edge type does not allow connections between this node type and any of the selected listed node types.',
     description:
-      'Shown under a focal node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the edge type cannot connect it to any of the listed node types that are ticked. edgeType is the name of the edge type.',
+      'Shown in the popup over a focal node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the edge type cannot connect it to any of the listed node types that are ticked. edgeType is the name of the edge type.',
   },
   noChosenFocalPartner: {
     id: 'protocolBuilder.censusPrompts.oneToManyNoChosenFocalPartner',
     defaultMessage:
-      'An edge of type {edgeType} cannot connect this node type to any of the chosen focal node types.',
+      'The “{edgeType}” edge type does not allow connections between this node type and any of the selected focal node types.',
     description:
-      'Shown under a listed node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the edge type cannot connect it to any of the focal node types that are ticked. edgeType is the name of the edge type.',
+      'Shown in the popup over a listed node type that cannot be ticked in the One-to-Many Dyad Census prompt dialog, because the edge type cannot connect it to any of the focal node types that are ticked. edgeType is the name of the edge type.',
   },
   summaryFromFocal: {
     id: 'protocolBuilder.censusPrompts.oneToManySummaryFromFocal',

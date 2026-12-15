@@ -6,6 +6,7 @@ import { Badge } from '@codaco/fresco-ui/Badge';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import ArrayField from '@codaco/fresco-ui/form/fields/ArrayField/ArrayField';
+import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import Section from '@codaco/fresco-ui/Section';
 
@@ -383,17 +384,21 @@ export default function ComposerNodesSection() {
 /**
  * The type one entry adds and the words on its add button.
  *
- * A type another entry adds is not offered; the type this entry holds always
- * is, so a protocol authored elsewhere still shows what it says.
+ * A type another entry adds cannot be chosen; the type this entry has can
+ * always be, so a protocol authored elsewhere still shows what it says.
  */
 function ComposerNodeEntryFields({ editIndex }: RowEditorProps) {
   const intl = useAppIntl();
   const entries = rowsOf(useStageValue(NODES_FIELD));
+  const { [SUBJECT_FIELD]: subject } = useFormValue([SUBJECT_FIELD] as const);
+  const ownType = nodeEntryType({ [SUBJECT_FIELD]: subject });
   const usedElsewhere = new Set(
     typesOf(entries.filter((_entry, index) => index !== editIndex)),
   );
-  const offerType = useLatest(
-    (typeId: string): boolean => !usedElsewhere.has(typeId),
+  const unavailableReason = useLatest((typeId: string): string | undefined =>
+    typeId !== ownType && usedElsewhere.has(typeId)
+      ? intl.formatMessage(messages.nodeEntryTypeInUse)
+      : undefined,
   );
 
   return (
@@ -405,7 +410,8 @@ function ComposerNodeEntryFields({ editIndex }: RowEditorProps) {
         label={intl.formatMessage(messages.nodeEntryTypeLabel)}
         hint={intl.formatMessage(messages.nodeEntryTypeHint)}
         required={intl.formatMessage(messages.nodeEntryTypeRequired)}
-        offerType={(typeId: string) => offerType()(typeId)}
+        unavailableReason={(typeId: string) => unavailableReason()(typeId)}
+        editUnavailableTypes={false}
       />
       <Field<typeof LocalizedInputField>
         name={LABEL_FIELD}

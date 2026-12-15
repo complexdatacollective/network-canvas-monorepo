@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
@@ -16,6 +16,8 @@ import CensusNodeTypesField from './CensusNodeTypesField.tsx';
 const PERSON = fixtureTypeId('node', 'person');
 const KNOWS = fixtureTypeId('edge', 'knows');
 const LIVES_WITH = fixtureTypeId('edge', 'lives_with');
+const CANNOT_CONNECT_ANY =
+  'The “lives_with” edge type does not allow connections to or from this node type.';
 
 /**
  * The node types of one prompt, as the prompt dialog of a Dyad Census
@@ -47,7 +49,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The node types that a Dyad Census or Tie-Strength Census prompt asks about, ticked from every node type in the codebook. The participant is asked about each pair of nodes of the ticked types. Once an edge type is chosen, a node type that it cannot connect is shown but cannot be ticked, and the reason is shown under it. A ticked type can always be unticked.',
+          'The node types that a Dyad Census or Tie-Strength Census prompt asks about, ticked from every node type in the codebook. The participant is asked about each pair of nodes of the ticked types. Once an edge type is chosen, a node type that it cannot connect is shown faded and cannot be ticked, and the reason is shown in a popup over it. A ticked type can always be unticked.',
       },
     },
   },
@@ -96,7 +98,8 @@ export const BeforeAnEdgeTypeIsChosen: Story = {
 
 /**
  * An edge type whose allowed connections never include a node type: that
- * type cannot be ticked, and the reason is shown under it.
+ * type is faded and cannot be ticked, and the reason is shown in a popup over
+ * it.
  */
 export const ATypeTheEdgeTypeCannotConnect: Story = {
   args: { children: <TheNodeTypes edgeType={LIVES_WITH} initial={[]} /> },
@@ -105,13 +108,24 @@ export const ATypeTheEdgeTypeCannotConnect: Story = {
     await awaitPassiveEffects();
 
     const person = await canvas.findByRole('checkbox', { name: 'person' });
-    await expect(person).toBeDisabled();
-    await expect(person).toHaveAccessibleDescription(
-      'An edge of type lives_with cannot connect this node type to any node type.',
-    );
+    await expect(person).toHaveAttribute('aria-disabled', 'true');
+    await expect(person).toHaveAccessibleDescription(CANNOT_CONNECT_ANY);
+
+    await userEvent.hover(person);
+    await awaitPassiveEffects();
+    const popup = await screen.findByRole('dialog', {
+      name: 'This node type is not available here',
+    });
+    await waitFor(() => expect(popup).toBeVisible());
+    await expect(popup).toHaveTextContent(CANNOT_CONNECT_ANY);
+    await expect(within(popup).queryByRole('button')).toBeNull();
+    await userEvent.unhover(person);
+
+    await userEvent.click(person);
+    await expect(person).not.toBeChecked();
     await expect(
       canvas.getByRole('checkbox', { name: 'family member' }),
-    ).toBeEnabled();
+    ).not.toHaveAttribute('aria-disabled');
   },
 };
 
@@ -129,12 +143,11 @@ export const ATickedTypeTheEdgeTypeCannotConnect: Story = {
 
     const person = await canvas.findByRole('checkbox', { name: 'person' });
     await expect(person).toBeChecked();
-    await expect(person).toHaveAccessibleDescription(
-      'An edge of type lives_with cannot connect this node type to any node type.',
-    );
+    await expect(person).not.toHaveAttribute('aria-disabled');
+    await expect(person).toHaveAccessibleDescription(CANNOT_CONNECT_ANY);
     await userEvent.click(person);
     await expect(person).not.toBeChecked();
-    await expect(person).toBeDisabled();
+    await expect(person).toHaveAttribute('aria-disabled', 'true');
   },
 };
 

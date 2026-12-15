@@ -401,48 +401,32 @@ export const SeveralTypes: Story = {
   },
 };
 
-/**
- * A caller that offers only some of the codebook's types, and hides the rest.
- * The type the field holds stays on offer even when it no longer fits.
- */
-export const OfferingSomeTypes: Story = {
-  args: {
-    stageId: fixtureStageId('dyad-census-1'),
-    children: (
-      <Field<typeof EntityTypePickerField>
-        name="createEdge"
-        component={EntityTypePickerField}
-        entityType="edge"
-        offerType={(typeId) => typeId !== fixtureTypeId('edge', 'knows')}
-        label="Type of connection"
-      />
-    ),
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await awaitPassiveEffects();
-
-    await expect(
-      await canvas.findByRole('radio', { name: 'family_edge' }),
-    ).toBeInTheDocument();
-    await expect(canvas.queryByRole('radio', { name: 'knows' })).toBeNull();
-  },
-};
+const NOT_FOCAL_REASON =
+  'Nodes of this type are listed on this prompt, so they cannot be focal nodes.';
+const NODE_UNAVAILABLE_TITLE = 'This node type is not available here';
 
 /**
- * Several node types picked from among a stage's own, for a setting that names
- * some of them, such as the focal node types of a One-to-Many Dyad Census
- * prompt. Only the types on offer are shown, and no type can be made or
- * edited here.
+ * Several node types ticked for a setting that names some of a stage's node
+ * types, such as the focal node types of a One-to-Many Dyad Census prompt.
+ * No type can be made or edited here.
+ *
+ * A node type that cannot be ticked is drawn faded, with the reason in a popup
+ * that opens on hover or focus. The popup gives the reason alone, because
+ * editing the node type cannot remove it. A ticked type with a reason is faded
+ * too, and can still be unticked.
  */
-export const SomeOfTheStageTypes: Story = {
+export const NodeTypesThatCannotBeChosen: Story = {
   args: {
     stageId: fixtureStageId('one-to-many-dyad-census-1'),
     children: (
       <Field<typeof NodeTypeListPickerField>
         name="focalTypes"
         component={NodeTypeListPickerField}
-        offerType={(typeId) => typeId === PERSON || typeId === FAMILY_MEMBER}
+        unavailableReason={(typeId) =>
+          typeId === PERSON || typeId === FAMILY_MEMBER
+            ? NOT_FOCAL_REASON
+            : undefined
+        }
         initialValue={[PERSON]}
         label="Focal node types"
         hint="Nodes of these types take turns as the focal node, which is the node that the participant is asked about."
@@ -460,11 +444,29 @@ export const SomeOfTheStageTypes: Story = {
     await expect(
       canvas.queryByRole('button', { name: 'Create new node type' }),
     ).toBeNull();
-    await expect(canvas.queryByRole('button', { name: /edit/i })).toBeNull();
+
+    await expect(family).toHaveAttribute('aria-disabled', 'true');
+    await expect(family).toBeEnabled();
+    await expect(family).toHaveAccessibleDescription(NOT_FOCAL_REASON);
+
+    await userEvent.hover(family);
+    await awaitPassiveEffects();
+    const popup = await screen.findByRole('dialog', {
+      name: NODE_UNAVAILABLE_TITLE,
+    });
+    await waitFor(() => expect(popup).toBeVisible());
+    await expect(popup).toHaveTextContent(NOT_FOCAL_REASON);
+    await expect(within(popup).queryByRole('button')).toBeNull();
+    await userEvent.unhover(family);
 
     await userEvent.click(family);
-    await expect(family).toBeChecked();
-    await expect(canvas.queryByRole('button', { name: /edit/i })).toBeNull();
+    await expect(family).not.toBeChecked();
+
+    // A ticked type with a reason stays free to untick.
+    await expect(person).not.toHaveAttribute('aria-disabled');
+    await expect(person).toHaveAccessibleDescription(NOT_FOCAL_REASON);
+    await userEvent.click(person);
+    await waitFor(() => expect(person).not.toBeChecked());
   },
 };
 
@@ -543,7 +545,7 @@ function StageEdgeTypePicker({
 
 const LIVES_WITH_REASON =
   'Its allowed connections do not include an edge between two nodes of type person.';
-const UNAVAILABLE_TITLE = 'This edge type cannot be chosen here';
+const UNAVAILABLE_TITLE = 'This edge type is not available here';
 
 /**
  * An edge type that cannot be chosen is drawn faded among the others, with the

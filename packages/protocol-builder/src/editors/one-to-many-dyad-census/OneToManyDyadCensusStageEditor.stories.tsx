@@ -175,10 +175,12 @@ export const TwoTypesConstrainedDirected: Story = {
     const focal = within(dialog.getByRole('group', { name: FOCAL_TYPES }));
     await expect(focal.getByRole('checkbox', { name: 'person' })).toBeChecked();
     const familyFocal = focal.getByRole('checkbox', { name: 'family member' });
-    await expect(familyFocal).toBeDisabled();
+    await expect(familyFocal).toHaveAttribute('aria-disabled', 'true');
     await expect(familyFocal).toHaveAccessibleDescription(
-      'An edge of type knows cannot go from this node type to any node type.',
+      'The “knows” edge type does not allow connections that start at this node type.',
     );
+    await userEvent.click(familyFocal);
+    await expect(familyFocal).not.toBeChecked();
     const listed = within(dialog.getByRole('group', { name: LISTED_TYPES }));
     await expect(
       listed.getByRole('checkbox', { name: 'family member' }),
@@ -192,11 +194,11 @@ export const TwoTypesConstrainedDirected: Story = {
     await waitFor(async () => {
       await expect(
         listed.getByRole('checkbox', { name: 'family member' }),
-      ).toBeDisabled();
+      ).toHaveAttribute('aria-disabled', 'true');
     });
     await expect(
       focal.getByRole('checkbox', { name: 'family member' }),
-    ).toBeEnabled();
+    ).not.toHaveAttribute('aria-disabled');
   },
 };
 
@@ -262,7 +264,7 @@ export const UndirectedConstrainedRepeatedPairs: Story = {
  * A prompt about the edge type lives_with, which connects only family
  * members, that names people as its focal and listed node types. A person
  * cannot be connected by lives_with, so person cannot be ticked, and the
- * reason is shown under it. Family members can be ticked instead.
+ * reason is shown in a popup over it. Family members can be ticked instead.
  */
 export const AnUnusableEdgeType: Story = {
   args: {
@@ -294,10 +296,12 @@ export const AnUnusableEdgeType: Story = {
       await waitFor(async () => {
         await expect(person).not.toBeChecked();
       });
-      await expect(person).toBeDisabled();
+      await expect(person).toHaveAttribute('aria-disabled', 'true');
       await expect(person).toHaveAccessibleDescription(
-        'An edge of type lives_with cannot connect this node type to any node type.',
+        'The “lives_with” edge type does not allow connections to or from this node type.',
       );
+      await userEvent.click(person);
+      await expect(person).not.toBeChecked();
       const family = types.getByRole('checkbox', { name: 'family member' });
       await userEvent.click(family);
       await expect(family).toBeChecked();

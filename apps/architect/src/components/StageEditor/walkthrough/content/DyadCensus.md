@@ -73,7 +73,7 @@ Each prompt asks about one kind of relationship. The participant goes through ev
 
 Under **Edges created by this prompt**, choose the **Created edge type**. Each edge type shows whether it is directed and which node types it can connect.
 
-Under **Node types**, select the node types of the alters that the prompt asks about. The participant is asked only about pairs of alters of these types. Each prompt has its own node types, so one prompt can ask about people and the next about people and places. A node type that the prompt's edge type cannot connect cannot be selected, and the reason is shown next to it. A prompt whose edge type cannot connect any two of its node types cannot be saved.
+Under **Node types**, select the node types of the alters that the prompt asks about. The participant is asked only about pairs of alters of these types. Each prompt has its own node types, so one prompt can ask about people and the next about people and places. A node type that the prompt's edge type cannot connect cannot be selected, and the reason is shown in a popup when you point to it or move to it with the keyboard. A prompt whose edge type cannot connect any two of its node types cannot be saved.
 
 A new prompt starts with the node types of the prompt before it. If the codebook has only one node type, the first prompt starts with that type.
 

@@ -660,10 +660,12 @@ describe('the node types of a tie-strength census prompt', () => {
 
     await waitFor(() =>
       expect(person).toHaveAccessibleDescription(
-        'An edge of type lives_with cannot connect this node type to any node type.',
+        'The “lives_with” edge type does not allow connections to or from this node type.',
       ),
     );
-    expect(person).toBeDisabled();
+    expect(person).toHaveAttribute('aria-disabled', 'true');
+    await harness.user.click(person);
+    expect(person).not.toBeChecked();
   });
 });
 

@@ -99,8 +99,6 @@ export type EntityTypeChangeTarget = Readonly<{
   typeId: string;
 }>;
 
-type OfferType = (typeId: string, codebook: EdgeRulesCodebook) => boolean;
-
 export type EntityTypePickerFieldProps = CreateFormFieldProps<
   string,
   'div',
@@ -145,26 +143,22 @@ export type EntityTypePickerFieldProps = CreateFormFieldProps<
      */
     allowCodebookEditing?: boolean;
     /**
-     * Whether a type of the codebook is offered here. The type the control
-     * holds is shown whatever this answers, so a choice that no longer fits
-     * is visible rather than silently unselected.
+     * Why a type of the codebook cannot be chosen here, or `undefined` while
+     * it can be. A type with a reason is still shown, faded, and can be
+     * reached from the keyboard; it shows the reason in a popup and gives it
+     * to screen readers, and choosing it does nothing. A type made from
+     * inside this control is not saved while it has a reason.
      *
      * Judged against the `codebook` it is handed rather than the protocol's
      * own, because an edge type made from inside this control is judged by
      * it too, as the editor describes it, before it is saved.
      */
-    offerType?: OfferType;
-    /**
-     * Why a type of the codebook cannot be chosen here, or `undefined` while
-     * it can be. A type with a reason is still shown, faded, and can be
-     * reached from the keyboard; it shows the reason in a tooltip and gives
-     * it to screen readers, and choosing it does nothing. A type made from
-     * inside this control is not saved while it has a reason.
-     *
-     * Judged against the `codebook` it is handed, for the reason `offerType`
-     * is.
-     */
     unavailableReason?: UnavailableTypeReason;
+    /**
+     * Whether the popup over a type that cannot be chosen offers to open that
+     * type's editor. Off where editing the type cannot remove the reason.
+     */
+    editUnavailableTypes?: boolean;
   }
 >;
 
@@ -305,13 +299,13 @@ const messages = defineMessages({
 const UNAVAILABLE_TITLES = defineMessages({
   node: {
     id: 'protocolBuilder.entitySelect.nodeTypeUnavailableTitle',
-    defaultMessage: 'This node type cannot be chosen here',
+    defaultMessage: 'This node type is not available here',
     description:
       'Title of the popup over a node type that is shown faded in a node type picker in Architect, because it cannot be chosen in this place. The reason is shown under the title. A node type is a kind of network member the study records, such as a person or a place.',
   },
   edge: {
     id: 'protocolBuilder.entitySelect.edgeTypeUnavailableTitle',
-    defaultMessage: 'This edge type cannot be chosen here',
+    defaultMessage: 'This edge type is not available here',
     description:
       'Title of the popup over an edge type that is shown faded in an edge type picker in Architect, because it cannot be chosen in this place, for example because its allowed connections do not fit the node types on the stage. The reason is shown under the title. An edge type is a kind of relationship between two network members, such as a friendship.',
   },
@@ -551,7 +545,6 @@ function EntityOption({
   checked,
   disabled,
   readOnly,
-  description,
   edgeTraits,
   unavailable,
   inputRef,
@@ -566,23 +559,18 @@ function EntityOption({
   checked: boolean;
   disabled: boolean;
   readOnly: boolean;
-  /** Shown under the chip, and read as the option's description. */
-  description?: string;
-  /**
-   * What an edge type's pill draws. Its `description` is read only when the
-   * option has no visible `description` of its own, which says the same.
-   */
+  /** What an edge type's pill draws, and what it reads as its description. */
   edgeTraits?: EdgeTraits & Readonly<{ description?: string }>;
   /**
    * Why this type cannot be chosen. The option stays focusable rather than
-   * `disabled`, so that the keyboard reaches it and its popup.
+   * `disabled`, so that the keyboard reaches it and its popup. A ticked type
+   * with a reason can still be unticked.
    */
   unavailable?: Unavailable;
   /** Given the option's input, so that an editor it opened can return there. */
   inputRef?: (element: HTMLInputElement | null) => void;
   onSelect: () => void;
 }>) {
-  const descriptionId = useId();
   const edgeDescriptionId = useId();
   const reasonId = useId();
   const hintId = useId();
@@ -597,12 +585,10 @@ function EntityOption({
   // Set when Tab asks for the popup's button before the popup is drawn.
   const focusEditWhenDrawn = useRef(false);
 
-  const edgeDescription =
-    description === undefined ? edgeTraits?.description : undefined;
+  const edgeDescription = edgeTraits?.description;
   const edit = unavailable?.edit;
   const describedBy =
     [
-      description === undefined ? undefined : descriptionId,
       edgeDescription === undefined ? undefined : edgeDescriptionId,
       unavailable === undefined ? undefined : reasonId,
       edit === undefined ? undefined : hintId,
@@ -610,8 +596,9 @@ function EntityOption({
       .filter((id) => id !== undefined)
       .join(' ') || undefined;
   const isUnavailable = unavailable !== undefined;
+  const refusesChange = isUnavailable && !checked;
   const change = () => {
-    if (disabled || readOnly || isUnavailable) return;
+    if (disabled || readOnly || refusesChange) return;
     onSelect();
   };
   const setInput = (element: HTMLInputElement | null) => {
@@ -690,17 +677,9 @@ function EntityOption({
     // the chip to be the visible control.
     <label
       className={cx(
-        'inline-flex cursor-pointer',
-        description === undefined
-          ? 'rounded-full'
-          : cx(
-              'max-w-72 flex-col gap-2 rounded',
-              entityType === 'node'
-                ? 'items-center text-center'
-                : 'items-start',
-            ),
+        'inline-flex cursor-pointer rounded-full',
         (disabled || readOnly) && 'cursor-default',
-        isUnavailable && 'cursor-not-allowed',
+        refusesChange && 'cursor-not-allowed',
         disabled && 'opacity-50',
         readOnly && 'opacity-70',
       )}
@@ -715,7 +694,7 @@ function EntityOption({
           aria-describedby={describedBy}
           checked={checked}
           disabled={disabled}
-          aria-disabled={readOnly || isUnavailable || undefined}
+          aria-disabled={readOnly || refusesChange || undefined}
           onChange={change}
           {...popupProps}
         />
@@ -734,7 +713,7 @@ function EntityOption({
           aria-describedby={describedBy}
           checked={checked}
           disabled={disabled}
-          aria-disabled={readOnly || isUnavailable || undefined}
+          aria-disabled={readOnly || refusesChange || undefined}
           onChange={change}
           {...popupProps}
         />
@@ -761,11 +740,6 @@ function EntityOption({
           )}
         </span>
       </span>
-      {description !== undefined && (
-        <span id={descriptionId} className="px-2 text-sm text-current/70">
-          {description}
-        </span>
-      )}
       {edgeDescription !== undefined && (
         <span id={edgeDescriptionId} className="sr-only">
           {edgeDescription}
@@ -960,7 +934,6 @@ function EntityTypeCodebookControls({
   disabled,
   readOnly,
   select,
-  offerType,
   unavailableReason,
 }: Readonly<{
   entityType: RuleEntityTarget;
@@ -970,8 +943,6 @@ function EntityTypeCodebookControls({
   allowCreate?: boolean;
   disabled: boolean;
   readOnly: boolean;
-  /** See `EntityTypePickerFieldProps`; a type made here is judged by it. */
-  offerType?: OfferType;
   /** See `EntityTypePickerFieldProps`; a type made here is judged by it. */
   unavailableReason?: UnavailableTypeReason;
   /** The picker's own pick, with everything it asks before it lets one through. */
@@ -1055,7 +1026,6 @@ function EntityTypeCodebookControls({
           // the researcher never saw arrive, which is why the editor refuses
           // every way out while its save is in flight.
           onCreated={select}
-          {...(offerType === undefined ? {} : { offerType })}
           {...(unavailableReason === undefined ? {} : { unavailableReason })}
         />
       )}
@@ -1095,8 +1065,8 @@ export default function EntityTypePickerField({
   confirmChange,
   blockChangeReason,
   allowCodebookEditing = true,
-  offerType,
   unavailableReason,
+  editUnavailableTypes = true,
   disabled = false,
   'readOnly': readOnlyProp = false,
   className,
@@ -1236,16 +1206,6 @@ export default function EntityTypePickerField({
     [entityType, shapeSvgs, summaries],
   );
   const { codebook } = useProtocolContext();
-  const codebookOptions = useMemo(
-    () =>
-      offerType === undefined
-        ? definedOptions
-        : definedOptions.filter(
-            (option) =>
-              option.value === value || offerType(option.value, codebook),
-          ),
-    [codebook, definedOptions, offerType, value],
-  );
 
   const isMissing =
     value !== undefined &&
@@ -1255,7 +1215,8 @@ export default function EntityTypePickerField({
   const edgeTraits = useEdgeTraits();
   const typeEditor = useDialogSession<CodebookEntityEditorSession>();
   const optionInputs = useRef(new Map<string, HTMLInputElement>());
-  const editUnavailable = allowCodebookEditing && !disabled && !readOnly;
+  const editUnavailable =
+    allowCodebookEditing && editUnavailableTypes && !disabled && !readOnly;
   const unavailableOf = (
     option: RuleEntityTypeOption,
   ): { unavailable?: Unavailable } => {
@@ -1291,7 +1252,7 @@ export default function EntityTypePickerField({
     () =>
       isMissing && value !== undefined
         ? [
-            ...codebookOptions,
+            ...definedOptions,
             {
               value,
               label: intl.formatMessage(messages.missingOptionLabel, {
@@ -1301,8 +1262,8 @@ export default function EntityTypePickerField({
                 entityType === 'edge' ? DEFAULT_EDGE_COLOR : DEFAULT_NODE_COLOR,
             },
           ]
-        : codebookOptions,
-    [codebookOptions, entityType, intl, isMissing, value],
+        : definedOptions,
+    [definedOptions, entityType, intl, isMissing, value],
   );
 
   return (
@@ -1395,7 +1356,6 @@ export default function EntityTypePickerField({
           disabled={disabled}
           readOnly={readOnly}
           select={select}
-          {...(offerType === undefined ? {} : { offerType })}
           {...(unavailableReason === undefined ? {} : { unavailableReason })}
         />
       )}
@@ -1500,7 +1460,6 @@ function NodeTypesPicker({
   confirmLastRemoval,
   refuseRemoval,
   blockChangeReason,
-  offerType,
   unavailableReason,
   allowCreate = true,
   disabled,
@@ -1513,8 +1472,6 @@ function NodeTypesPicker({
   id?: string;
   name?: string;
   types: readonly string[];
-  /** See `EntityTypePickerFieldProps`. A ticked type is shown whatever it answers. */
-  offerType?: OfferType;
   /** See `NodeTypeListPickerFieldProps`. */
   unavailableReason?: (typeId: string) => string | undefined;
   /** Whether a new node type can be made here. */
@@ -1548,18 +1505,9 @@ function NodeTypesPicker({
   const shapeSvgs = useNodeShapeSvgs(
     summaries.flatMap((summary) => shapeAssetIds(summary.customShapes)),
   );
-  const { codebook } = useProtocolContext();
   const definedOptions = useMemo(
-    () =>
-      summaries
-        .map((summary) => typeOption(summary, 'node', shapeSvgs))
-        .filter(
-          (option) =>
-            offerType === undefined ||
-            types.includes(option.value) ||
-            offerType(option.value, codebook),
-        ),
-    [codebook, offerType, shapeSvgs, summaries, types],
+    () => summaries.map((summary) => typeOption(summary, 'node', shapeSvgs)),
+    [shapeSvgs, summaries],
   );
   const missing = types.filter(
     (type) => !definedOptions.some((option) => option.value === type),
@@ -1695,10 +1643,16 @@ function NodeTypesPicker({
                   entityType="node"
                   multiple
                   checked={checked}
-                  // A ticked type stays free to untick, whatever its reason.
-                  disabled={disabled || (reason !== undefined && !checked)}
+                  disabled={disabled}
                   readOnly={readOnly}
-                  {...(reason === undefined ? {} : { description: reason })}
+                  {...(reason === undefined
+                    ? {}
+                    : {
+                        unavailable: {
+                          title: intl.formatMessage(UNAVAILABLE_TITLES.node),
+                          reason,
+                        },
+                      })}
                   onSelect={() =>
                     void (checked ? remove(option.value) : add(option.value))
                   }
@@ -1719,7 +1673,6 @@ function NodeTypesPicker({
         allowCreate={allowCreate}
         disabled={disabled}
         readOnly={readOnly}
-        {...(offerType === undefined ? {} : { offerType })}
         select={add}
       />
     </div>
@@ -1736,9 +1689,9 @@ export type EntitySubjectPickerFieldProps = CreateFormFieldProps<
     /** See `EntityTypePickerFieldProps`. */
     blockChangeReason?: string;
     /** See `EntityTypePickerFieldProps`. Not asked of several ticked types. */
-    offerType?: OfferType;
-    /** See `EntityTypePickerFieldProps`. Not asked of several ticked types. */
     unavailableReason?: UnavailableTypeReason;
+    /** See `EntityTypePickerFieldProps`. Not asked of several ticked types. */
+    editUnavailableTypes?: boolean;
     /**
      * Several node types may be ticked, for a stage that can show more than
      * one. Only a node subject lists several.
@@ -1830,26 +1783,22 @@ export type NodeTypeListPickerFieldProps = CreateFormFieldProps<
   string[],
   'div',
   {
-    /** See `EntityTypePickerFieldProps`. A ticked type is shown whatever it answers. */
-    offerType?: OfferType;
     /**
-     * Why a type that is offered cannot be ticked, shown under it, or
-     * `undefined` while it can be.
+     * Why a type cannot be ticked, shown in the popup over it, or `undefined`
+     * while it can be. A ticked type with a reason can still be unticked.
      */
     unavailableReason?: (typeId: string) => string | undefined;
   }
 >;
 
 /**
- * Several node types, ticked from among those that `offerType` offers, for a
- * setting that names some of a stage's node types rather than the stage's
- * subject. No type can be made or edited here, because the types on offer
- * are the stage's own.
+ * Several node types, ticked from the codebook's, for a setting that names
+ * some of a stage's node types rather than the stage's subject. No type can be
+ * made or edited here.
  */
 export function NodeTypeListPickerField({
   value,
   onChange,
-  offerType,
   unavailableReason,
   ...props
 }: NodeTypeListPickerFieldProps) {
@@ -1861,7 +1810,6 @@ export function NodeTypeListPickerField({
       onChange={(types) => onChange?.([...types])}
       onBlur={props.onBlur}
       onFocus={props.onFocus}
-      {...(offerType === undefined ? {} : { offerType })}
       {...(unavailableReason === undefined ? {} : { unavailableReason })}
       allowCreate={false}
       disabled={props.disabled ?? false}

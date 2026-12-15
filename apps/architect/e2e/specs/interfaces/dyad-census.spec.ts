@@ -129,7 +129,7 @@ test('shows the pairs that a prompt with two node types asks about', async ({
       .getByRole('radio', { name: 'lives_with', exact: true })
       .locator('xpath=ancestor::label[1]')
       .click();
-    await expect(personBox).toBeDisabled();
+    await expect(personBox).toHaveAttribute('aria-disabled', 'true');
     await expect(personBox).toHaveAccessibleDescription(/lives_with/);
 
     await edgeTypes

@@ -167,7 +167,7 @@ describe('the node types a network composer lets the participant add', () => {
     ).toBeInTheDocument();
   });
 
-  it('does not offer a node type another entry uses', async () => {
+  it('cannot choose a node type another entry uses, and says why', async () => {
     const harness = renderStageEditor(composerHolding({}));
 
     await harness.user.click(
@@ -176,10 +176,15 @@ describe('the node types a network composer lets the participant add', () => {
     const dialog = within(await screen.findByRole('dialog'));
     expect(
       await dialog.findByRole('radio', { name: 'family member' }),
-    ).toBeInTheDocument();
-    expect(
-      dialog.queryByRole('radio', { name: 'person' }),
-    ).not.toBeInTheDocument();
+    ).not.toHaveAttribute('aria-disabled');
+    const person = dialog.getByRole('radio', { name: 'person' });
+    expect(person).toHaveAttribute('aria-disabled', 'true');
+    // The reason alone: editing the node type cannot remove it.
+    expect(person).toHaveAccessibleDescription(
+      'This stage already has an add button for this node type.',
+    );
+    await harness.user.click(person);
+    expect(person).not.toBeChecked();
   });
 
   it('removing a node entry removes only it', async () => {

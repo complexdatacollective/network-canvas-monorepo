@@ -41,7 +41,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The stage on which a participant is shown every pair of nodes and answers yes or no about an edge between them. Each prompt chooses its edge type and the node types that it asks about, and the dialog shows which pairs of node types the participant is asked about, in which directions, and how many questions each pair of nodes gets. A node type that the edge type cannot connect cannot be ticked, and the reason is shown under it.',
+          'The stage on which a participant is shown every pair of nodes and answers yes or no about an edge between them. Each prompt chooses its edge type and the node types that it asks about, and the dialog shows which pairs of node types the participant is asked about, in which directions, and how many questions each pair of nodes gets. A node type that the edge type cannot connect is shown faded and cannot be ticked, and the reason is shown in a popup over it.',
       },
     },
   },
@@ -349,8 +349,8 @@ export const SeveralTypesDirectedWithRules: Story = {
  * members, that asks about people. The participant would be asked about no
  * pair, so the diagram says that no pair is asked about and the prompt cannot
  * be saved. Ticking family member in place of person fixes the prompt; once
- * person is unticked, it cannot be ticked again, and the reason is shown
- * under it.
+ * person is unticked, it cannot be ticked again, and the reason is shown in
+ * a popup over it.
  */
 export const AnUnusableEdgeType: Story = {
   args: {
@@ -390,13 +390,15 @@ export const AnUnusableEdgeType: Story = {
       name: 'person',
     });
     await expect(person).toHaveAccessibleDescription(
-      'An edge of type lives_with cannot connect this node type to any node type.',
+      'The “lives_with” edge type does not allow connections to or from this node type.',
     );
     await userEvent.click(
       nodeTypesOf(dialog).getByRole('checkbox', { name: 'family member' }),
     );
     await userEvent.click(person);
-    await expect(person).toBeDisabled();
+    await expect(person).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(person);
+    await expect(person).not.toBeChecked();
     await expect(await pairRows(dialog)).toEqual([
       'Each pair of nodes of type family member is asked about once.',
     ]);

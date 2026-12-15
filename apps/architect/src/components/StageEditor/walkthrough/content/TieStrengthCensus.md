@@ -64,7 +64,7 @@ When a prompt's edge type is directed, the participant is asked about each pair 
 
 Under **Edge creation**, choose the **Edge type**. Each edge type shows whether it is directed and which node types it can connect.
 
-Under **Node types**, select the node types of the alters that the prompt asks about. The participant is asked only about pairs of alters of these types, and each prompt has its own node types. A node type that the prompt's edge type cannot connect cannot be selected, and the reason is shown next to it. A prompt whose edge type cannot connect any two of its node types cannot be saved. A new prompt starts with the node types of the prompt before it. If the codebook has only one node type, the first prompt starts with that type.
+Under **Node types**, select the node types of the alters that the prompt asks about. The participant is asked only about pairs of alters of these types, and each prompt has its own node types. A node type that the prompt's edge type cannot connect cannot be selected, and the reason is shown in a popup when you point to it or move to it with the keyboard. A prompt whose edge type cannot connect any two of its node types cannot be saved. A new prompt starts with the node types of the prompt before it. If the codebook has only one node type, the first prompt starts with that type.
 
 Below the edge types, **Pairs that the participant is asked about** has a row for each pair of the prompt's node types. Each row says how many questions the participant answers about each pair of alters of those types.
 

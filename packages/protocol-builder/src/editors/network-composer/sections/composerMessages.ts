@@ -81,9 +81,15 @@ export const composerMessages = defineMessages({
   nodeEntryTypeHint: {
     id: 'protocolBuilder.networkCanvas.composerNodeEntryTypeHint',
     defaultMessage:
-      'Types that already have an add button on this stage are not listed.',
+      'A node type that already has an add button on this stage cannot be chosen.',
     description:
       'Guidance under the control choosing the node type of one add button on a network composer.',
+  },
+  nodeEntryTypeInUse: {
+    id: 'protocolBuilder.networkCanvas.composerNodeEntryTypeInUse',
+    defaultMessage: 'This stage already has an add button for this node type.',
+    description:
+      'Shown in the popup over a faded node type in the dialog that edits one node type that a participant can add on a network composer, because another row of the list already adds that node type.',
   },
   nodeEntryTypeRequired: {
     id: 'protocolBuilder.networkCanvas.composerNodeEntryTypeRequired',

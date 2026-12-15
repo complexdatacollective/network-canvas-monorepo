@@ -306,7 +306,7 @@ describe('the edge type of a one-to-many prompt', () => {
           { name: 'person' },
         ),
       ).toHaveAccessibleDescription(
-        'An edge of type knows cannot connect this node type to any node type.',
+        'The “knows” edge type does not allow connections to or from this node type.',
       ),
     );
     await harness.user.click(screen.getByRole('button', { name: 'Save' }));
@@ -389,9 +389,12 @@ describe('the end of a directed edge that the focal node is at', () => {
         typesAt(LISTED_TYPES).getByRole('checkbox', { name: 'family member' }),
       ).not.toBeChecked(),
     );
-    expect(
-      typesAt(LISTED_TYPES).getByRole('checkbox', { name: 'family member' }),
-    ).toBeDisabled();
+    const familyListed = typesAt(LISTED_TYPES).getByRole('checkbox', {
+      name: 'family member',
+    });
+    expect(familyListed).toHaveAttribute('aria-disabled', 'true');
+    await harness.user.click(familyListed);
+    expect(familyListed).not.toBeChecked();
 
     expect(await saveAndClose(harness)).toMatchObject({
       createEdge: ASKS_FOR_ADVICE,
@@ -415,7 +418,7 @@ describe('the focal and the listed node types of a one-to-many prompt', () => {
     ).not.toBeChecked();
     expect(
       typesAt(LISTED_TYPES).getByRole('checkbox', { name: 'family member' }),
-    ).toBeEnabled();
+    ).not.toHaveAttribute('aria-disabled');
   });
 
   it('are the codebook’s one node type, shown but not chosen, when the codebook has one node type', async () => {
@@ -484,10 +487,12 @@ describe('the focal and the listed node types of a one-to-many prompt', () => {
       name: 'family member',
     });
     expect(familyFocal).not.toBeChecked();
-    expect(familyFocal).toBeDisabled();
+    expect(familyFocal).toHaveAttribute('aria-disabled', 'true');
     expect(familyFocal).toHaveAccessibleDescription(
-      'An edge of type asks_for_advice cannot go from this node type to any node type.',
+      'The “asks_for_advice” edge type does not allow connections that start at this node type.',
     );
+    await harness.user.click(familyFocal);
+    expect(familyFocal).not.toBeChecked();
     expect(
       typesAt(LISTED_TYPES).getByRole('checkbox', { name: 'person' }),
     ).toBeChecked();
@@ -508,10 +513,12 @@ describe('the focal and the listed node types of a one-to-many prompt', () => {
     const familyListed = () =>
       typesAt(LISTED_TYPES).getByRole('checkbox', { name: 'family member' });
     await waitFor(() => expect(familyListed()).not.toBeChecked());
-    expect(familyListed()).toBeDisabled();
+    expect(familyListed()).toHaveAttribute('aria-disabled', 'true');
     expect(familyListed()).toHaveAccessibleDescription(
-      'An edge of type knows cannot connect this node type to any of the chosen focal node types.',
+      'The “knows” edge type does not allow connections between this node type and any of the selected focal node types.',
     );
+    await harness.user.click(familyListed());
+    expect(familyListed()).not.toBeChecked();
 
     expect(await saveAndClose(harness)).toMatchObject({
       focalTypes: [PERSON],

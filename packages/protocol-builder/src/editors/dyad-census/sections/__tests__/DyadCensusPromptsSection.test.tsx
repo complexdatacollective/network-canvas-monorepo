@@ -558,13 +558,17 @@ describe('the node types of a dyad census prompt', () => {
     );
 
     const person = nodeTypesField().getByRole('checkbox', { name: 'person' });
-    await waitFor(() => expect(person).toBeDisabled());
-    expect(person).toHaveAccessibleDescription(
-      'An edge of type lives_with cannot connect this node type to any node type.',
+    await waitFor(() =>
+      expect(person).toHaveAttribute('aria-disabled', 'true'),
     );
+    expect(person).toHaveAccessibleDescription(
+      'The “lives_with” edge type does not allow connections to or from this node type.',
+    );
+    await harness.user.click(person);
+    expect(person).not.toBeChecked();
     expect(
       nodeTypesField().getByRole('checkbox', { name: 'family member' }),
-    ).toBeEnabled();
+    ).not.toHaveAttribute('aria-disabled');
   });
 
   it('are refused when none is chosen', async () => {

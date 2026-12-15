@@ -224,7 +224,7 @@ test('saves the focal and listed node types of prompts with two node types', asy
         name: 'person',
       });
       await expect(personBox).not.toBeChecked();
-      await expect(personBox).toBeDisabled();
+      await expect(personBox).toHaveAttribute('aria-disabled', 'true');
       await expect(personBox).toHaveAccessibleDescription(/lives_with/);
       await setNodeTypesAt(dialog, end, ['family member']);
     }
@@ -247,7 +247,7 @@ test('saves the focal and listed node types of prompts with two node types', asy
       'checkbox',
       { name: 'family member' },
     );
-    await expect(focalFamilyMember).toBeDisabled();
+    await expect(focalFamilyMember).toHaveAttribute('aria-disabled', 'true');
     await expect(focalFamilyMember).not.toBeChecked();
     await expect(
       nodeTypesAt(dialog, 'listed').getByRole('checkbox', {
@@ -260,7 +260,7 @@ test('saves the focal and listed node types of prompts with two node types', asy
       'checkbox',
       { name: 'family member' },
     );
-    await expect(listedFamilyMember).toBeDisabled();
+    await expect(listedFamilyMember).toHaveAttribute('aria-disabled', 'true');
     await expect(listedFamilyMember).not.toBeChecked();
     await setNodeTypesAt(dialog, 'focal', ['person', 'family member']);
     await setNodeTypesAt(dialog, 'listed', ['person']);

@@ -38,16 +38,16 @@ const messages = defineMessages({
   cannotConnectAny: {
     id: 'protocolBuilder.censusPrompts.nodeTypeCannotConnectAny',
     defaultMessage:
-      'An edge of type {edgeType} cannot connect this node type to any node type.',
+      'The “{edgeType}” edge type does not allow connections to or from this node type.',
     description:
-      'Shown under a node type that cannot be ticked in the prompt dialog of a Dyad Census or a Tie-Strength Census, because the allowed connections of the chosen edge type never include it. edgeType is the name of the edge type.',
+      'Shown in the popup over a node type that cannot be ticked in the prompt dialog of a Dyad Census or a Tie-Strength Census, because the allowed connections of the chosen edge type never include it. edgeType is the name of the edge type.',
   },
   cannotConnectChosen: {
     id: 'protocolBuilder.censusPrompts.nodeTypeCannotConnectChosen',
     defaultMessage:
-      'An edge of type {edgeType} cannot connect this node type to itself or to any of the chosen node types.',
+      'The “{edgeType}” edge type does not allow connections between two nodes of this type, or between this type and any of the selected node types.',
     description:
-      'Shown under a node type that cannot be ticked in the prompt dialog of a Dyad Census or a Tie-Strength Census, because the chosen edge type cannot connect two nodes of this type, or a node of this type and a node of any of the ticked types. edgeType is the name of the edge type.',
+      'Shown in the popup over a node type that cannot be ticked in the prompt dialog of a Dyad Census or a Tie-Strength Census, because the chosen edge type cannot connect two nodes of this type, or a node of this type and a node of any of the ticked types. edgeType is the name of the edge type.',
   },
 });
 
@@ -57,7 +57,7 @@ const NODE_TYPES_REQUIRED = createMessageError(messages.required);
  * The node types that a Dyad Census or Tie-Strength Census prompt asks
  * about, ticked from the codebook. Once an edge type is chosen, a type that
  * it cannot connect to any type, or to itself or any of the ticked types, is
- * shown but cannot be ticked, with the reason under it.
+ * shown faded and cannot be ticked, with the reason in the popup over it.
  */
 export default function CensusNodeTypesField({
   item,

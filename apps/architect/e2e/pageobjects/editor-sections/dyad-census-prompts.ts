@@ -5,8 +5,9 @@ import { expect, type Locator } from '@playwright/test';
 // `TieStrengthCensusPromptsSection.tsx`), inside the prompt's row dialog.
 //
 // "Node types" is a group of tick boxes, one for each node type in the
-// codebook. A type that the prompt's edge type cannot connect is disabled,
-// and the reason is the tick box's description. A new prompt starts with the
+// codebook. A type that the prompt's edge type cannot connect is faded and
+// marked `aria-disabled` while it is unticked, and the reason is the tick
+// box's description. A new prompt starts with the
 // node types of the prompt before it; the first prompt starts with the
 // codebook's only node type, or with none when the codebook has several. As
 // in the stage subject picker, each tick box is `sr-only` inside the
@@ -22,7 +23,8 @@ export const promptNodeTypes = (dialog: Locator): Locator =>
 
 /**
  * Ticks exactly the named node types in a group of node type tick boxes. A
- * disabled tick box is left alone; naming one fails the check below. The
+ * tick box marked `aria-disabled` is left alone; naming one fails the check
+ * below. The
  * group and each named tick box must be on screen, so that a group that has
  * not appeared yet fails here instead of ticking nothing.
  */
@@ -40,7 +42,8 @@ export async function tickExactly(
   for (const box of await boxes.all()) {
     const name = (await box.getAttribute('aria-label')) ?? '';
     const wanted = names.includes(name);
-    if ((await box.isChecked()) !== wanted && (await box.isEnabled())) {
+    const unavailable = (await box.getAttribute('aria-disabled')) === 'true';
+    if ((await box.isChecked()) !== wanted && !unavailable) {
       await box.locator('xpath=ancestor::label[1]').click();
     }
     if (wanted) await expect(box).toBeChecked();
