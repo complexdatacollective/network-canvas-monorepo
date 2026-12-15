@@ -636,7 +636,7 @@ export const Participant: Story = {
     // paragraph's own text is matched from its start.
     await expect(
       canvas.getByText(
-        /^Values that the participant has, which the text of any stage can show\. Each one is a complete value that does not depend on the sentence around it, such as a name or a short phrase\./,
+        /^Values that the participant has, which the text of any stage can show\. Each value is shown in the same way in every sentence that includes it, so use a dynamic attribute for a value such as a name or a short phrase, not for wording that must fit the grammar of one sentence\./,
       ),
     ).toBeVisible();
     await expect(

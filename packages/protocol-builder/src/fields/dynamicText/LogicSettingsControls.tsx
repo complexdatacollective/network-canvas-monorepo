@@ -67,15 +67,15 @@ const messages = defineMessages({
   },
   answersWithVersions: {
     id: 'protocolBuilder.logicBlock.answersWithVersions',
-    defaultMessage: 'Answers that have separate content',
+    defaultMessage: 'Answers that have their own version of the content',
     description:
-      'Label of the list of the answers to an attribute, each with a checkbox: a ticked answer has separate content in the logic block, which is shown when the participant gives that answer. Content for the other answers is under “Any other answer”. The content is written by the researcher, not by the participant.',
+      'Label of the list of the possible answers to the chosen attribute (the options of a categorical or ordinal attribute, the two answers to a Boolean attribute, or the cases of a contextual attribute), each with a checkbox. A ticked answer has its own version of the content of the logic block, which is shown when the participant gives that answer. Every other answer shares the version under “Any other answer”. The researcher writes every version; the participant does not.',
   },
   answersWithWording: {
     id: 'protocolBuilder.inlineLogic.answersWithWording',
-    defaultMessage: 'Answers that have separate wording',
+    defaultMessage: 'Answers that have their own version of the wording',
     description:
-      'Label of the list of the answers to an attribute, each with a checkbox: for a ticked answer, the researcher writes separate wording in logic inside a sentence, which is shown when the participant gives that answer. Wording for the other answers is under “Any other answer”. The wording is written by the researcher, not by the participant.',
+      'Label of the list of the possible answers to the chosen attribute (the options of a categorical or ordinal attribute, the two answers to a Boolean attribute, or the cases of a contextual attribute), each with a checkbox. A ticked answer has its own version of the wording of logic inside a sentence, which is shown when the participant gives that answer. Every other answer shares the version under “Any other answer”. The researcher writes every version; the participant does not.',
   },
   dropTitle: {
     id: 'protocolBuilder.logicBlock.dropTitle',

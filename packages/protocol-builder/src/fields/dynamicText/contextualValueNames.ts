@@ -229,9 +229,9 @@ const nameMessages = defineMessages({
   relation: {
     id: 'protocolBuilder.contextualValues.relation',
     defaultMessage:
-      'Whether the person is being edited, or how the person is related to another family member',
+      'Whether the participant is editing the person, or how the person is related to another family member',
     description:
-      'Name of a contextual attribute with several cases: whether the family member that a piece of wording is about is being edited, or how that family member is related to another family member. For example, a family member who is being added can be a parent or a sibling of the person to whom they are added, and a generated label can describe the partner of the relative whose name the label shows. One case is used when a generated label names the person whose relative it describes.',
+      'Name of a contextual attribute with several cases: whether the participant is editing the details of the family member that a piece of wording is about, or how that family member is related to another family member. For example, a family member who is being added can be a parent or a sibling of the person to whom they are added, and a generated label can describe the partner of the relative whose name the label shows. One case is used when a generated label names the person whose relative it describes.',
   },
   sharedParents: {
     id: 'protocolBuilder.contextualValues.sharedParents',
