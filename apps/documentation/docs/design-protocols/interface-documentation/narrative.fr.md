@@ -1,7 +1,7 @@
 ---
 title: Narration
 navOrder: 10
-translatedFrom: 4a96cfdc5d973f1b555cfb4d92455064b0b0f76d
+translatedFrom: 62963754489791bcc47e42f176f62c3a47080149
 ---
 
 <InterfaceSummary type="Narrative">
@@ -89,7 +89,7 @@ La section **Personnaliser la formulation intégrée** de l’éditeur d’étap
 
 Les info-bulles des outils de dessin sont les mêmes dans toutes les étapes « Narration » : elles se trouvent donc sous **Commun à toutes les étapes de ce type**, dans la même section, tant que **Dessin libre** est activé. Une modification de ces info-bulles s’applique à toutes ces étapes, et elle est enregistrée dès que vous quittez le champ. Il y en a trois : **Info-bulle pour activer ou désactiver le dessin** nomme le bouton qui active et désactive le dessin, **Info-bulle pour figer ou laisser s’estomper les annotations** nomme le bouton qui fige les annotations ou les laisse de nouveau s’estomper, et **Info-bulle de réinitialisation des annotations** nomme le bouton qui les efface.
 
-Les info-bulles des boutons qui suspendent et reprennent la disposition automatique font partie des [textes de l’entretien](/fr/design-protocols/tutorials/translating-your-protocol#interview-text), communs avec l’interface « Sociogramme », et se reformulent et se traduisent dans le tableau des traductions, sous **Boutons**.
+Les info-bulles des boutons qui suspendent et reprennent la disposition automatique font partie de la [formulation de l’entretien](/fr/design-protocols/tutorials/translating-your-protocol#interview-text) et sont communes avec l’interface « Sociogramme » ; elles se reformulent et se traduisent dans le tableau des traductions, sous **Boutons**.
 
 </AppOnly>
 

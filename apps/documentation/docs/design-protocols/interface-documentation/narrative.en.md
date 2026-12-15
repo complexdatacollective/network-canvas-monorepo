@@ -88,7 +88,7 @@ The **Customize built-in wording** section of the stage editor contains the head
 
 The tooltips of the drawing tools are the same on every Narrative stage, so they are under **Shared by every stage of this kind**, in the same section, while **Free-draw** is on. A change to them applies to every such stage, and is saved as soon as you leave the field. There are three: **Toggle drawing tooltip** names the button that switches drawing on and off, **Toggle freezing annotations tooltip** names the button that freezes and unfreezes annotations, and **Reset annotations tooltip** names the button that clears them.
 
-The tooltips for pausing and resuming the automatic layout are [interview text](/en/design-protocols/tutorials/translating-your-protocol#interview-text), shared with the Sociogram, and are reworded and translated in the translation table under **Buttons**.
+The tooltips for pausing and resuming the automatic layout are [interview wording](/en/design-protocols/tutorials/translating-your-protocol#interview-text), shared with the Sociogram, and are reworded and translated in the translation table under **Buttons**.
 
 </AppOnly>
 

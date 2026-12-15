@@ -472,7 +472,7 @@ export const QUICK_ADD_INTERFACE_TEXT = {
 /**
  * Every Network Composer stage's own words. The Groups tool's name and the
  * edge tool's tooltip are shown only by a stage with groups and edge types,
- * the notice about an overtaken edit only by one whose inspector has a form,
+ * the notice about an edit that was replaced only by one whose inspector has a form,
  * and the name of a connection of another type only while the codebook has an
  * edge type the stage does not draw (see `INTERFACE_TEXT_GROUPS`).
  */

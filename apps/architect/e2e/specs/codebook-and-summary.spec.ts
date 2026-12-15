@@ -18,7 +18,7 @@ const FIXED_CLOCK = new Date('2026-01-01T12:00:00Z');
 /**
  * The printed document's own page structure. `SummaryPage.tsx` stamps
  * `page-break-marker` on every element that begins a printed page — the cover,
- * the contents, each stage, each codebook entity, the resource library, and the interview text —
+ * the contents, each stage, each codebook entity, the resource library, and the interview wording —
  * so this is the document telling us where its sections are, not a selector
  * guessing.
  */

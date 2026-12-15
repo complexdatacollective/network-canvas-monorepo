@@ -9,7 +9,7 @@
   "networkExporters.warning.columnRenamed.title": "Einige Spalten haben neue Namen erhalten",
   "networkExporters.warning.protocolText.description": "Einige Texte im Protokoll selbst enthielten Zeichen, die GraphML nicht speichern kann; sie wurden daher in den GraphML-Dateien entfernt. Diese Zeichen sind meist unsichtbar und werden deshalb mit ihrem Unicode-Codepunkt benannt, zum Beispiel U+0007. Betroffen sind folgende Texte:",
   "networkExporters.warning.protocolText.item": "{text, select, protocolName {Der Protokollname „{name}“ (entfernt: {characters})} nodeTypeName {Der Name des Knotentyps „{name}“ in {protocolName} (entfernt: {characters})} edgeTypeName {Der Name des Kantentyps „{name}“ in {protocolName} (entfernt: {characters})} other {Der Spaltenname „{name}“ in {protocolName} (entfernt: {characters})}}",
-  "networkExporters.warning.protocolText.title": "In den GraphML-Dateien wurden einige Zeichen aus Protokolltexten entfernt",
+  "networkExporters.warning.protocolText.title": "In den GraphML-Dateien wurden einige Zeichen aus Namen entfernt, die aus dem Protokoll stammen",
   "networkExporters.warning.xmlCharacters.caseId": "Fall-ID",
   "networkExporters.warning.xmlCharacters.description": "Einige Antworten enthielten Zeichen, die GraphML nicht speichern kann; sie wurden daher nur aus den GraphML-Dateien entfernt. Die CSV-Dateien enthalten jede Antwort unverändert. Betroffen sind folgende Interviews und Variablen:",
   "networkExporters.warning.xmlCharacters.interview": "Interview {caseId}: {variables}",

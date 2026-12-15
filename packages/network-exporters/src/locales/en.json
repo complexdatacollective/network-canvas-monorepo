@@ -40,8 +40,8 @@
     "description": "One entry in the list of protocol text that lost characters in the GraphML files. {text} says which text it is: the protocol’s name, the name of a node type (a kind of person, place or thing in the network), the name of an edge type (a kind of relationship), or the name of a column. {name} is that text as the GraphML files now hold it, without the removed characters. {characters} is a list, joined into a sentence, of the removed characters, each written as its Unicode code point, such as U+0007. {protocolName} is the name of the protocol."
   },
   "networkExporters.warning.protocolText.title": {
-    "defaultMessage": "Some characters were removed from protocol text in the GraphML files",
-    "description": "Heading of the warning shown after an export when text written in the protocol itself, such as its name or the name of a type, held characters that GraphML files cannot store. GraphML is a network file format."
+    "defaultMessage": "Some characters were removed from names in the protocol in the GraphML files",
+    "description": "Heading of the warning shown after an export when names written in the protocol itself, such as its name or the name of a type, contained characters that GraphML files cannot store. The characters were left out of those names in the exported GraphML files; the protocol itself was not changed. GraphML is a network file format."
   },
   "networkExporters.warning.xmlCharacters.caseId": {
     "defaultMessage": "Case ID",

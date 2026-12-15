@@ -66,9 +66,9 @@ const exportWarningMessages = defineMessages({
   protocolTextTitle: {
     id: 'networkExporters.warning.protocolText.title',
     defaultMessage:
-      'Some characters were removed from protocol text in the GraphML files',
+      'Some characters were removed from names in the protocol in the GraphML files',
     description:
-      'Heading of the warning shown after an export when text written in the protocol itself, such as its name or the name of a type, held characters that GraphML files cannot store. GraphML is a network file format.',
+      'Heading of the warning shown after an export when names written in the protocol itself, such as its name or the name of a type, contained characters that GraphML files cannot store. The characters were left out of those names in the exported GraphML files; the protocol itself was not changed. GraphML is a network file format.',
   },
   protocolTextDescription: {
     id: 'networkExporters.warning.protocolText.description',

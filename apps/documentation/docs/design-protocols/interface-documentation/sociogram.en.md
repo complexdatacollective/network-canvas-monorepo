@@ -62,7 +62,7 @@ Edge creation and attribute toggling are the two tap behaviors, and a single pro
 
 ### Pause and resume tooltips
 
-The tooltips of the pause and resume buttons for the automatic layout simulation are [interview text](/en/design-protocols/tutorials/translating-your-protocol#interview-text), shared with the Narrative stage, so the stage editor has no section for them. They are reworded and translated in the translation table under **Buttons**, and a protocol contains them only while a stage uses automatic layout.
+The tooltips of the pause and resume buttons for the automatic layout simulation are [interview wording](/en/design-protocols/tutorials/translating-your-protocol#interview-text), shared with the Narrative stage, so the stage editor has no section for them. They are reworded and translated in the translation table under **Buttons**, and a protocol contains them only while a stage uses automatic layout.
 
 </AppOnly>
 

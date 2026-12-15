@@ -9,7 +9,7 @@
   "networkExporters.warning.columnRenamed.title": "أُعطيت أسماء جديدة لبعض الأعمدة",
   "networkExporters.warning.protocolText.description": "احتوى بعض نصوص البروتوكول نفسه على أحرف لا يستطيع GraphML تخزينها، فأُزيلت في ملفات GraphML. هذه الأحرف غير مرئية عادةً، لذا يُذكر كل منها بنقطة ترميزه في Unicode، مثل U+0007. النصوص المتأثرة هي:",
   "networkExporters.warning.protocolText.item": "{text, select, protocolName {اسم البروتوكول «{name}»، مع إزالة {characters}} nodeTypeName {اسم نوع العقدة «{name}» في {protocolName}، مع إزالة {characters}} edgeTypeName {اسم نوع الرابطة «{name}» في {protocolName}، مع إزالة {characters}} other {اسم العمود «{name}» في {protocolName}، مع إزالة {characters}}}",
-  "networkExporters.warning.protocolText.title": "أُزيلت بعض الأحرف من نص البروتوكول في ملفات GraphML",
+  "networkExporters.warning.protocolText.title": "في ملفات GraphML، أُزيلت بعض الأحرف من أسماء واردة في البروتوكول",
   "networkExporters.warning.xmlCharacters.caseId": "معرّف الحالة",
   "networkExporters.warning.xmlCharacters.description": "احتوى بعض الإجابات على أحرف لا يستطيع GraphML تخزينها، فأُزيلت من ملفات GraphML فقط. أما ملفات CSV فتحتفظ بكل إجابة دون تغيير. المقابلات والمتغيّرات المتأثرة هي:",
   "networkExporters.warning.xmlCharacters.interview": "المقابلة {caseId}: {variables}",

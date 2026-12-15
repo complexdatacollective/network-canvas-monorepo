@@ -171,7 +171,7 @@ describe('the warnings after an export that renamed columns or changed protocol 
       name: 'Some columns were given new names',
     });
     const protocolTitle = screen.getByRole('heading', {
-      name: 'Some characters were removed from protocol text in the GraphML files',
+      name: 'Some characters were removed from names in the protocol in the GraphML files',
     });
     expect(renamedTitle).toBeVisible();
     expect(protocolTitle).toBeVisible();

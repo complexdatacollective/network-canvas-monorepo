@@ -57,7 +57,7 @@ All of the text that participants read can be translated. This includes:
 - the labels of the attributes and edge types that a [Narrative](/en/design-protocols/interface-documentation/narrative) preset highlights and draws (see [Labels in a Narrative stage's legend](#labels-in-a-narrative-stages-legend))
 - the labels of the edge types that a [Network Composer](/en/design-protocols/interface-documentation/network-composer) stage allows participants to draw (see [Labels for Network Composer edge types](#labels-for-network-composer-edge-types))
 - the wording that a stage shows around its content, such as the Finish Screen's button, a Name Generator's minimum and maximum notices, or the tooltips of a Network Composer's tools (see [Stage wording](#stage-wording))
-- the buttons and messages shared by every stage, such as Back, Continue and the messages shown when an answer is not valid, and the words that every stage of one kind shows alike, such as a Family Pedigree's zoom buttons (see [Interview text](#interview-text))
+- the buttons and messages shared by every stage, such as Back, Continue and the messages shown when an answer is not valid, and the words that every stage of one kind shows alike, such as a Family Pedigree's zoom buttons (see [Interview wording](#interview-text))
 
 ### What stays the same in every language
 
@@ -102,7 +102,7 @@ There are two exceptions. Both are kinds of text for which Network Canvas has wo
 The first is the wording shown during the interview that the researcher has not changed (see [Words supplied by Network Canvas](#words-network-canvas-supplies)):
 
 - the [stage wording](#stage-wording) of each stage that has it, including the wording of a [Family Pedigree](/en/design-protocols/interface-documentation/family-pedigree)'s [name question](/en/design-protocols/interface-documentation/family-pedigree#name) and its [participant wording](/en/design-protocols/interface-documentation/family-pedigree#customize-built-in-wording), with the completeness checklist, and the [panel title of a Name Generator for Roster Data](/en/design-protocols/interface-documentation/name-generator-roster#alter-nomination), "Available to add"
-- the [interview text](#interview-text)
+- the [interview wording](#interview-text)
 
 A protocol does not contain this wording. During the interview, Network Canvas's wording is shown in each of these languages, so when one of them is added, that wording is already there, and nothing is written into the protocol. Architect shows it in the stage editor and the translation table, where it can be changed, and a protocol contains only the wording that has been changed. When wording is changed in one language, the other languages still show the wording supplied by Network Canvas, so a protocol whose English "Continue" button reads "Next" shows the French "Continuer" when French is added, which can then be changed to match. If Network Canvas later corrects its own wording, the correction applies to every protocol in which that wording has not been changed.
 
@@ -186,7 +186,7 @@ If the text is in fact written in another language, or the wrong language was ch
 3. Choose the correct language from the **Language** list.
 4. Select **Change language**.
 
-Every translatable string that was recorded as being in the old language is then recorded as being in the chosen language, and if the old language was the default, the new language becomes the default. Nothing that the researcher wrote is translated or deleted, and the change can be undone. A translation that is still Network Canvas's supplied wording in the old language, such as a [Finish Screen](/en/design-protocols/interface-documentation/finish-screen)'s closing and finished text, becomes the supplied wording in the chosen language. Where Network Canvas supplies none in the chosen language, that wording is removed, and it has to be written in the chosen language (if that is the default language, the protocol can't be downloaded until it is). Where wording of this kind has no translation in the old language, it receives Network Canvas's wording in the chosen language, as it would when a language is added. Wording that the researcher changed in the old language keeps their text. Stage wording and interview text that have not been changed are not stored in the protocol, so they are shown in the chosen language wherever Network Canvas has wording for that language. Choosing a different default language changes no text.
+Every translatable string that was recorded as being in the old language is then recorded as being in the chosen language, and if the old language was the default, the new language becomes the default. Nothing that the researcher wrote is translated or deleted, and the change can be undone. A translation that is still Network Canvas's supplied wording in the old language, such as a [Finish Screen](/en/design-protocols/interface-documentation/finish-screen)'s closing and finished text, becomes the supplied wording in the chosen language. Where Network Canvas supplies none in the chosen language, that wording is removed, and it has to be written in the chosen language (if that is the default language, the protocol can't be downloaded until it is). Where wording of this kind has no translation in the old language, it receives Network Canvas's wording in the chosen language, as it would when a language is added. Wording that the researcher changed in the old language keeps their text. Stage and interview wording that has not been changed is not stored in the protocol, so it is shown in the chosen language wherever Network Canvas has wording for that language. Choosing a different default language changes no text.
 
 A language can only be changed into one that the protocol does not already have, since the change would otherwise merge two sets of translations.
 
@@ -208,7 +208,7 @@ The translation table presents every translatable string that participants see b
 
 ![The translation table, showing the first stages of the Sample Protocol in American English and Spanish. Untranslated Spanish cells show the American English text in lighter type, tagged "Shown in American English".](/assets/img/architect/localization/translation-table.png)
 
-Each row is one translatable string, and each column is one language. The columns are in alphabetical order. The heading of each column shows the language's name, a **Default** badge for the default language, and the number of translatable strings that have been translated into it. Rows are grouped by location: the stages in order, then the codebook, then the protocol itself, and finally the [interview text](#interview-text). A stage's group shows its position, its name in the default language and its interface, and the stage's name is a link that opens it. Each row is labelled with the names that the stage editor gives that string, such as "Prompt collection › Prompt 1 › Prompt text".
+Each row is one translatable string, and each column is one language. The columns are in alphabetical order. The heading of each column shows the language's name, a **Default** badge for the default language, and the number of translatable strings that have been translated into it. Rows are grouped by location: the stages in order, then the codebook, then the protocol itself, and finally the [interview wording](#interview-text). A stage's group shows its position, its name in the default language and its interface, and the stage's name is a link that opens it. Each row is labelled with the names that the stage editor gives that string, such as "Prompt collection › Prompt 1 › Prompt text".
 
 A cell without a translation shows, in lighter type, the text that participants using that language will see instead, with a tag naming the language, such as **Shown in American English**. An asterisk after the tag indicates that participants may see the translatable string in a different language, because the other languages in a participant's browser are tried before the default language. No asterisk appears when the string is shown in a closely related language, or when only one language has a translation of it.
 
@@ -252,9 +252,9 @@ A translatable string can also be translated where it is written, in the stage e
 
 ![A stage editor's language menu, listing American English, marked Default, and Spanish, marked Missing.](/assets/img/architect/localization/editor-language-menu.png)
 
-Under a translatable string that has no translation in the language being edited, a note names the language in which participants will see it instead, such as "Not translated into Spanish yet. Participants using Spanish will see the American English text." Where another of the protocol's languages also has a translation of the string and is not closely related, the note adds that participants may see that language if their browser lists it.
+Under a translatable string that has no translation in the language being edited, a note names the language in which participants will see it instead, such as "Not translated into Spanish yet. Participants using Spanish will see the American English wording." Where another of the protocol's languages also has a translation of the string and is not closely related, the note adds that participants may see that language if their browser lists it.
 
-![The Page heading field with Spanish chosen for editing. The field is empty, and a note says that participants using Spanish will see the American English text.](/assets/img/architect/localization/editor-missing-translation.png)
+![The Page heading field with Spanish chosen for editing. The field is empty, and a note says that participants using Spanish will see the American English wording.](/assets/img/architect/localization/editor-missing-translation.png)
 
 A protocol with only one language shows no language menus.
 
@@ -289,13 +289,13 @@ Some of this wording can show values that are filled in during the interview. Ea
 
 The **Customize built-in wording** section can be switched off. While it is off, the stage uses Network Canvas's wording in every language, and switching it off puts that wording back, after asking, if any of it has been changed. The section starts switched on when the protocol has more than one language, so that wording still to be translated is in view, and when the stage's wording has already been changed. A stage with no wording to customize, such as a Name Generator with no minimum or maximum, has no such section.
 
-Some kinds of stage also show wording that is the same on every stage of that kind (see [Interview text](#interview-text)). Their section then has two parts, each opened and closed by clicking its heading: **Specific to this stage** and **Shared by every stage of this kind**. The shared wording can be changed there too. A change to it applies to every stage that shows it, and is saved as soon as you leave the field, not when you save the stage. Switching the section off puts back Network Canvas's shared wording too.
+Some kinds of stage also show wording that is the same on every stage of that kind (see [Interview wording](#interview-text)). Their section then has two parts, each opened and closed by clicking its heading: **Specific to this stage** and **Shared by every stage of this kind**. The shared wording can be changed there too. A change to it applies to every stage that shows it, and is saved as soon as you leave the field, not when you save the stage. Switching the section off puts back Network Canvas's shared wording too.
 
 A stage offers only the wording that it can show. Wording that applies only while part of a stage is enabled, such as a name generator's minimum notice, or a bin's notice while **Require every node to be placed** is switched on, is offered only while that part is enabled. Architect shows it, with Network Canvas's wording in each of the protocol's languages, when the part is enabled, and removes any changed wording when the part is disabled.
 
-### Interview text
+### Interview wording {#interview-text}
 
-Other wording is shared across stages and therefore belongs to the interview as a whole. It is the protocol's **interview text**, and a protocol shows only the parts of it that its stages and codebook use:
+Other wording is shared across stages and therefore belongs to the interview as a whole. It is the protocol's **interview wording**, and a protocol shows only the parts of it that its stages and codebook use:
 
 - **Interview navigation.** The Back and Continue buttons, and the Exit interview button with its explanation.
 - **Buttons.** Cancel, and the buttons that copy the details of an error. A protocol with a Name Generator shows Done, which closes its form, and one with a Family Pedigree or Network Composer shows Delete. A protocol shows the Yes and No answers when a question is answered with them: a Dyad Census, a Family Pedigree, a yes-or-no attribute, or a roster card that shows one. The Yes answer also confirms the discarding of changes, so a protocol that can ask that shows Yes too. A protocol with a [Family Pedigree](/en/design-protocols/interface-documentation/family-pedigree) also shows Save, Undo, Redo, Skip and the "Don't know" answer, one with a Family Pedigree or Narrative Pedigree shows Zoom in and Zoom out, and one with a Sociogram or Narrative stage that uses automatic layout shows the tooltips of the buttons that pause and resume the layout.
@@ -309,7 +309,7 @@ Other wording is shared across stages and therefore belongs to the interview as 
 
 Architect lists the wording that a protocol shows as the protocol is built: enabling a validation rule lists its message, and removing the last use of a rule takes it off the list. Wording that has been changed is kept for as long as the protocol shows it, and removed when it no longer does.
 
-In the translation table, the interview text forms the final group, **Interview text**, and each row is named for the wording that it contains. Apart from the wording shared by every stage of one kind, the translation table is the only place where this wording can be changed, so a protocol with a single language keeps Network Canvas's wording for the rest.
+In the translation table, the interview wording forms the final group, **Interview wording**, and each row is named for the wording that it contains. Apart from the wording shared by every stage of one kind, the translation table is the only place where this wording can be changed, so a protocol with a single language keeps Network Canvas's wording for the rest.
 
 ## Previewing a language
 
@@ -334,7 +334,7 @@ The source of these settings depends on the application:
 
 A [Language Chooser](/en/design-protocols/interface-documentation/language-chooser) stage allows participants to choose for themselves, and is the only means of changing the language during an interview. It lists the protocol's languages alphabetically, each in its own language. Once a participant has chosen, the interview keeps the choice until the browser tab is closed, even after the page is reloaded. The choice is not saved with the interview, so an interview opened in a new tab, or resumed on a different device, selects its language again until the participant chooses.
 
-Everything that is shown during the interview comes from the protocol, including its [stage wording](#stage-wording) and [interview text](#interview-text), so a participant reads the whole interview in one language. Only the words that screen readers read are always in English.
+Everything that is shown during the interview comes from the protocol, including its [stage wording](#stage-wording) and [interview wording](#interview-text), so a participant reads the whole interview in one language. Only the words that screen readers read are always in English.
 
 When the interview is shown in a right-to-left language, such as Arabic or Hebrew, its stages are laid out from right to left. A family drawn on a [Family Pedigree](/en/design-protocols/interface-documentation/family-pedigree#adding-relatives) or [Narrative Pedigree](/en/design-protocols/interface-documentation/narrative-pedigree) stage is not mirrored, because a family tree is drawn the same way round in every language.
 
