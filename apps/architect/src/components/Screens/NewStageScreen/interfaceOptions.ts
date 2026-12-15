@@ -66,7 +66,7 @@ const descriptionMessages = defineMessages({
   Sociogram: {
     id: 'architect.interface.description.Sociogram',
     defaultMessage:
-      'Designed for spatially arranging alters (either manually or automatically), creating edges between them, and highlighting the presence of alter attributes.',
+      'Designed for spatially arranging alters (either manually or automatically), creating edges between them, and nominating alters, which highlights them on the canvas.',
     description:
       'Description of the interview interface in the New Stage chooser.',
   },

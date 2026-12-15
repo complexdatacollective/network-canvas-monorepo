@@ -1408,7 +1408,7 @@
     "description": "Description of the interview interface in the New Stage chooser."
   },
   "architect.interface.description.Sociogram": {
-    "defaultMessage": "Designed for spatially arranging alters (either manually or automatically), creating edges between them, and highlighting the presence of alter attributes.",
+    "defaultMessage": "Designed for spatially arranging alters (either manually or automatically), creating edges between them, and nominating alters, which highlights them on the canvas.",
     "description": "Description of the interview interface in the New Stage chooser."
   },
   "architect.interface.description.TieStrengthCensus": {
