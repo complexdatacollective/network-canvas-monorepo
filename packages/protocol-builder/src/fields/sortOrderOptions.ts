@@ -114,6 +114,13 @@ export const missingSortPropertyLabel = (
 ): string => intl.formatMessage(messages.missingProperty, { property });
 
 /**
+ * Why an attribute picker cannot choose the deleted attribute that a sort rule
+ * still names, formatted for the picker to show under it.
+ */
+export const missingSortPropertyReason = (intl: IntlShape): string =>
+  intl.formatMessage(messages.missingPropertyRefusal);
+
+/**
  * What a researcher is told about a rule left pointing at a deleted attribute.
  *
  * The rule is not half-filled — it holds an id, and the id is exactly the

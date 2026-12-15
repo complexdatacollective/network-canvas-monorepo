@@ -111,6 +111,30 @@ const saveStage = async (canvasElement: HTMLElement) => {
 const committedText = (committed: HTMLElement) =>
   committed.textContent?.replace(/\s+/gu, '') ?? '';
 
+/** Every rule's attribute picker, named by its label and its current choice. */
+const attributePickers = (dialog: ReturnType<typeof within>) =>
+  dialog.queryAllByRole('combobox', { name: /^Attribute/u });
+
+const OPEN_PICKER = '[data-attribute-picker-popup][data-open]';
+
+const chooseAttribute = async (picker: HTMLElement, name: string) => {
+  await userEvent.click(picker);
+  const popup = await waitFor(() => {
+    const open = document.querySelector<HTMLElement>(OPEN_PICKER);
+    if (open === null) throw new Error('The attribute picker did not open.');
+    return open;
+  });
+  await waitFor(() =>
+    expect(
+      within(popup).getByRole('combobox', { name: 'Find an attribute' }),
+    ).toHaveFocus(),
+  );
+  const option = within(popup).getByRole('option', { name });
+  option.scrollIntoView({ block: 'nearest' });
+  await userEvent.click(option);
+  await waitFor(() => expect(document.querySelector(OPEN_PICKER)).toBeNull());
+};
+
 /**
  * One list for both node types. A rule added by node type orders the types,
  * and moving the first type down by keyboard saves the new order after the
@@ -125,17 +149,17 @@ export const NodeTypeRule: Story = {
         dialog.getByRole('switch', { name: 'Sort unplaced nodes' }),
       ).toBeChecked();
     });
-    const attributes = dialog.getAllByRole('combobox', { name: 'Attribute' });
+    const attributes = attributePickers(dialog);
     await expect(attributes).toHaveLength(2);
-    await expect(attributes[0]).toHaveDisplayValue('name');
-    await expect(attributes[1]).toHaveDisplayValue('fm_name');
+    await expect(attributes[0]).toHaveAccessibleName('Attribute name');
+    await expect(attributes[1]).toHaveAccessibleName('Attribute fm_name');
 
     await userEvent.click(
       dialog.getByRole('button', { name: 'Add new sort rule' }),
     );
-    const added = dialog.getAllByRole('combobox', { name: 'Attribute' })[2];
+    const added = attributePickers(dialog)[2];
     if (added === undefined) throw new Error('No third rule was added.');
-    await userEvent.selectOptions(added, 'Node type');
+    await chooseAttribute(added, 'Node type');
 
     const order = await dialog.findByRole('list', {
       name: 'Order of node types',
@@ -174,10 +198,9 @@ export const CategoricalValueOrder: Story = {
     await userEvent.click(
       await dialog.findByRole('button', { name: 'Add new sort rule' }),
     );
-    await userEvent.selectOptions(
-      dialog.getByRole('combobox', { name: 'Attribute' }),
-      'contactType',
-    );
+    const [attribute] = attributePickers(dialog);
+    if (attribute === undefined) throw new Error('No rule was added.');
+    await chooseAttribute(attribute, 'contactType');
 
     const order = await dialog.findByRole('list', { name: 'Order of values' });
     await expect(
@@ -221,17 +244,22 @@ export const RuleNamingDeletedAttribute: Story = {
   play: async ({ canvasElement }) => {
     const dialog = await openPrompt(canvasElement);
 
-    await expect(
-      await dialog.findByRole('combobox', { name: 'Attribute' }),
-    ).toHaveDisplayValue(
-      `${DELETED_ATTRIBUTE} — this attribute is no longer in the codebook`,
+    const reason =
+      'This rule points at an attribute no longer in the codebook. Choose another or delete the rule.';
+    await waitFor(async () => {
+      await expect(attributePickers(dialog)[0]).toHaveAccessibleName(
+        `Attribute ${DELETED_ATTRIBUTE}`,
+      );
+    });
+    await expect(attributePickers(dialog)[0]).toHaveAccessibleDescription(
+      expect.stringContaining(reason),
     );
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
-    await expect(
-      await dialog.findByText(
-        'This rule points at an attribute no longer in the codebook. Choose another or delete the rule.',
-      ),
-    ).toBeVisible();
+    // The picker states the reason under the rule, and the refused save
+    // states it again above the list.
+    await waitFor(async () => {
+      await expect(dialog.getAllByText(reason)).toHaveLength(2);
+    });
     await expect(screen.getByRole('dialog')).toBeVisible();
 
     await userEvent.click(
@@ -244,9 +272,7 @@ export const RuleNamingDeletedAttribute: Story = {
       within(confirm).getByRole('button', { name: 'Delete item' }),
     );
     await waitFor(async () => {
-      await expect(
-        dialog.queryByRole('combobox', { name: 'Attribute' }),
-      ).toBeNull();
+      await expect(attributePickers(dialog)).toHaveLength(0);
     });
     const committed = await saveStage(canvasElement);
     await waitFor(async () => {

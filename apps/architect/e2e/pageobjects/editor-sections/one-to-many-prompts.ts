@@ -4,7 +4,7 @@ import { tickExactly } from './dyad-census-prompts.js';
 
 // The fields that only a One-to-Many Dyad Census prompt has
 // (`@codaco/protocol-builder`'s `OneToManyDyadCensusPromptsSection.tsx`),
-// inside the prompt's row dialog. "Which end of each edge is the focal node?"
+// inside the prompt's row dialog. "Is the focal node the source or the target?"
 // is a radio group shown only for a directed edge type. "Focal node types"
 // and "Listed node types" are groups of tick boxes, one for each node type in
 // the codebook, shown only once the prompt has an edge type; a type that
@@ -28,13 +28,13 @@ export const nodeTypesAt = (dialog: Locator, end: End): Locator =>
 
 export const focalRoleSetting = (dialog: Locator): Locator =>
   dialog.getByRole('radiogroup', {
-    name: 'Which end of each edge is the focal node?',
+    name: 'Is the focal node the source or the target?',
     exact: true,
   });
 
 const ROLE_LABELS = {
-  source: 'The source',
-  target: 'The target',
+  source: 'The Source',
+  target: 'The Target',
 } as const;
 
 export const focalRoleChoice = (

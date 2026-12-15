@@ -389,10 +389,10 @@ describe('a prompt’s sort rules, read in Spanish', () => {
     );
     await screen.findByRole('dialog');
 
-    const attribute = await screen.findByRole('combobox', {
-      name: 'Atributo',
-    });
-    expect(attribute).toHaveValue(JSON.stringify([PERSON, ORPHANED_PROPERTY]));
+    // The dangling rule is shown by the stored attribute id that it names.
+    expect(
+      await screen.findByRole('combobox', { name: /^Atributo/u }),
+    ).toHaveTextContent(ORPHANED_PROPERTY);
     const direction = screen.getByRole('combobox', { name: 'Dirección' });
     expect(
       within(direction).getByRole('option', { name: 'Ascendente' }),
@@ -411,11 +411,14 @@ describe('a prompt’s sort rules, read in Spanish', () => {
     await screen.findByRole('dialog');
     await harness.user.click(screen.getByRole('button', { name: 'Guardar' }));
 
-    expect(
-      await screen.findByText(
-        'Esta regla apunta a un atributo que ya no está en el libro de códigos. Elige otro o elimina la regla.',
-      ),
-    ).toBeInTheDocument();
+    // Said under the rule's attribute picker, and again above the list.
+    await waitFor(() =>
+      expect(
+        screen.getAllByText(
+          'Esta regla apunta a un atributo que ya no está en el libro de códigos. Elige otro o elimina la regla.',
+        ),
+      ).toHaveLength(2),
+    );
   });
 });
 

@@ -91,6 +91,13 @@ export type VariablePickerOption = Readonly<{
    * most need to read.
    */
   unavailableForType?: boolean;
+  /**
+   * The heading that the option is listed under, for a list whose attributes
+   * belong to several node types and can share a name. Options without a group
+   * are listed first. An unavailable option names its group beside its pill,
+   * because the "Not available here" heading replaces the group's heading.
+   */
+  group?: Readonly<{ id: string; label: string }>;
 }>;
 
 export type VariablePickerFieldProps = CreateFormFieldProps<
@@ -683,6 +690,17 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
   const available = matching.filter(
     (option) => option.unavailableReason === undefined,
   );
+  const ungrouped = available.filter((option) => option.group === undefined);
+  const groups = [
+    ...new Map(
+      options.flatMap((option) =>
+        option.group === undefined ? [] : [[option.group.id, option.group]],
+      ),
+    ).values(),
+  ].flatMap((group) => {
+    const rows = available.filter((option) => option.group?.id === group.id);
+    return rows.length === 0 ? [] : [{ ...group, rows }];
+  });
   // Attributes ruled out for a reason about this setting first, then those
   // ruled out only for their type; each group stays in name order.
   const unavailable = matching
@@ -961,6 +979,14 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
               className="h-9"
             />
           </span>
+          {isUnavailable && option.group !== undefined && (
+            <span
+              dir="auto"
+              className="text-match-parent shrink-0 text-sm text-current/70"
+            >
+              {option.group.label}
+            </span>
+          )}
           <Combobox.ItemIndicator className="flex size-5 shrink-0 items-center justify-center">
             <Check aria-hidden className="size-5" />
           </Combobox.ItemIndicator>
@@ -1315,7 +1341,27 @@ export default function VariablePickerField(props: VariablePickerFieldProps) {
                         viewportClassName="flex flex-col px-2 pt-0 pb-2"
                       >
                         {createRow()}
-                        {available.map(attributeRow)}
+                        {ungrouped.map(attributeRow)}
+                        {groups.map((group, index) => (
+                          <Combobox.Group
+                            key={group.id}
+                            className={cx(
+                              'flex flex-col',
+                              (index > 0 ||
+                                ungrouped.length > 0 ||
+                                offersCreate) &&
+                                'border-outline mt-2 border-t pt-2',
+                            )}
+                          >
+                            <Combobox.GroupLabel
+                              dir="auto"
+                              className="text-match-parent px-4 py-1.5 text-sm font-semibold text-current/70"
+                            >
+                              {group.label}
+                            </Combobox.GroupLabel>
+                            {group.rows.map(attributeRow)}
+                          </Combobox.Group>
+                        ))}
                         {unavailable.length > 0 && (
                           <Combobox.Group
                             className={cx(

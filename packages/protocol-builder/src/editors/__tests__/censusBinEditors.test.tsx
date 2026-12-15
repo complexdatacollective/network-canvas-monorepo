@@ -6,8 +6,8 @@ import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import type { StageEditorRegistry } from '../../stage-editor-contract.ts';
 import {
-  attributeField,
   attributeTrigger,
+  FIELD_LABEL,
 } from '../../testing/attributePicker.ts';
 import {
   expectNoLocaleLeaks,
@@ -210,7 +210,7 @@ type EditorCase = Readonly<{
 /** The two controls one open sort-order group offers, inside that group. */
 const sortRuleControls = (group: string): readonly Control[] => [
   { role: 'switch', name: group, checked: true },
-  { role: 'combobox', name: 'Attribute', within: group },
+  { role: 'attribute', name: 'Attribute', within: group },
   { role: 'combobox', name: 'Direction', within: group },
 ];
 
@@ -503,7 +503,7 @@ const CASES: readonly EditorCase[] = [
         { role: 'checkbox', name: 'person', checked: true },
         { role: 'checkbox', name: 'family member', checked: true },
       ],
-      focalRole: [{ role: 'radio', name: 'The target', checked: true }],
+      focalRole: [{ role: 'radio', name: 'The Target', checked: true }],
       bucketSortOrder: [
         ...sortRuleControls('Order of focal nodes'),
         {
@@ -809,9 +809,15 @@ function expectControl(control: Control): void {
     // Mounted means the researcher can reach the choice: the field is on
     // screen AND it offers the trigger that opens the window, rather than the
     // sentence a picker with nothing to offer shows in its place.
-    expect(
-      attributeTrigger(attributeField(control.name, scopeElement)),
-    ).toBeInTheDocument();
+    // A sort order shows one picker per rule, each under the same label.
+    const labels = within(scopeElement).getAllByText(control.name, {
+      selector: FIELD_LABEL,
+    });
+    for (const label of labels) {
+      const field = label.closest<HTMLElement>('[data-field-name]');
+      expect(field).not.toBeNull();
+      if (field !== null) expect(attributeTrigger(field)).toBeInTheDocument();
+    }
     return;
   }
   const found = within(scopeElement).getAllByRole(control.role, {

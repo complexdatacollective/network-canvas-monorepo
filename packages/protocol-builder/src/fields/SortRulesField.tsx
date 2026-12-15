@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react';
-import { type ComponentProps, createContext, useContext, useMemo } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { IconButton } from '@codaco/fresco-ui/Button';
@@ -30,6 +30,9 @@ import {
   sortsByOrder,
   storedSortRule,
 } from './sortRules.ts';
+import VariablePickerField, {
+  type VariablePickerOption,
+} from './VariablePickerField.tsx';
 
 type SortRule = Record<string, unknown>;
 
@@ -173,40 +176,30 @@ const useSortRulesContext = () => {
 
 const NO_ENTRIES: readonly SortOrderEntry[] = [];
 
-type SelectOptions = ComponentProps<typeof NativeSelectField>['options'];
-
 const CELL_CLASSES = 'flex min-w-0 flex-1 items-start';
 
 /**
- * The Attribute control's choices for one rule. A choice that another rule
- * already makes is disabled, as is one that can never be chosen again.
+ * The attribute picker's choices for one rule. A choice that another rule
+ * already makes is unavailable, as is one that can never be chosen again.
  */
-const attributeSelectOptions = (
+const attributePickerOptions = (
   options: readonly SortAttributeOption[],
   used: ReadonlySet<string>,
   current: string | undefined,
-): SelectOptions => {
-  const toSelectOption = (option: SortAttributeOption) =>
-    option.unusable === true || (used.has(option.key) && option.key !== current)
-      ? { value: option.key, label: option.label, disabled: true }
-      : { value: option.key, label: option.label };
-  const ungrouped = options
-    .filter((option) => option.group === undefined)
-    .map(toSelectOption);
-  const groups = [
-    ...new Map(
-      options.flatMap((option) =>
-        option.group === undefined ? [] : [[option.group.id, option.group]],
-      ),
-    ).values(),
-  ].map((group) => ({
-    label: group.label,
-    options: options
-      .filter((option) => option.group?.id === group.id)
-      .map(toSelectOption),
-  }));
-  return [...ungrouped, ...groups];
-};
+  usedReason: string,
+): VariablePickerOption[] =>
+  options.map((option) => {
+    const unavailableReason =
+      option.unusableReason ??
+      (used.has(option.key) && option.key !== current ? usedReason : undefined);
+    return {
+      value: option.key,
+      label: option.label,
+      ...(option.type === undefined ? {} : { type: option.type }),
+      ...(option.group === undefined ? {} : { group: option.group }),
+      ...(unavailableReason === undefined ? {} : { unavailableReason }),
+    };
+  });
 
 function SortRuleRow({
   item,
@@ -242,15 +235,21 @@ function SortRuleRow({
       ),
     [rules, typed],
   );
-  const selectOptions = useMemo(
-    () => attributeSelectOptions(options, used, key),
-    [key, options, used],
+  const pickerOptions = useMemo(
+    () =>
+      attributePickerOptions(
+        options,
+        used,
+        key,
+        intl.formatMessage(sortRuleMessages.usedByAnotherRule),
+      ),
+    [intl, key, options, used],
   );
 
   const chooseAttribute = (next: unknown) => {
     markEdited('property', next, key);
     const option = options.find((candidate) => candidate.key === next);
-    if (option === undefined || option.unusable === true) return;
+    if (option === undefined || option.unusableReason !== undefined) return;
     onUpdate?.({
       type: undefined,
       property: undefined,
@@ -348,8 +347,8 @@ function SortRuleRow({
           <UnconnectedField
             name={`${rowFieldName}.property`}
             label={intl.formatMessage(sortRuleMessages.attributeLabel)}
-            component={NativeSelectField}
-            options={selectOptions}
+            component={VariablePickerField}
+            options={pickerOptions}
             value={key}
             onChange={chooseAttribute}
             errors={attributeErrors}

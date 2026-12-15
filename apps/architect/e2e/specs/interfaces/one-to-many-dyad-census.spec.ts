@@ -87,7 +87,7 @@ test('creates a valid OneToManyDyadCensus stage from scratch', async ({
 });
 
 // On the fixture's directed edge type (`asks_for_advice`), the prompt asks
-// which end of each edge the focal node is at. Choosing "The target" saves the
+// whether the focal node is the source or the target of each edge. Choosing "The Target" saves the
 // focal role `target`. The control is absent for an undirected type, and the
 // repeated pairs setting is absent for the directed type, because the two
 // turns of a pair ask about edges in opposite directions. The edge type

@@ -69,6 +69,7 @@ function useSortSubjects(
         attributes: Object.entries(variables).map(([id, variable]) => ({
           id,
           label: codebookLabel(variable.name, id),
+          type: variable.type,
           ...((variable.type === 'categorical' ||
             variable.type === 'ordinal') && {
             values: variable.options.map((option) => ({

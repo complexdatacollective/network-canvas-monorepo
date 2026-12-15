@@ -144,6 +144,13 @@ function DyadCensusPromptEditor({ item }: RowEditorProps) {
 
   return (
     <>
+      <PromptTextField
+        item={item}
+        hint={summary === undefined ? guidance : `${summary} ${guidance}`}
+        placeholder={intl.formatMessage(messages.placeholder)}
+        title={intl.formatMessage(censusMessages.promptTextTitle)}
+        description={intl.formatMessage(censusMessages.promptTextDescription)}
+      />
       <Section
         title={intl.formatMessage(messages.connectionTitle)}
         description={intl.formatMessage(messages.connectionDescription)}
@@ -170,13 +177,6 @@ function DyadCensusPromptEditor({ item }: RowEditorProps) {
           />
         )}
       </Section>
-      <PromptTextField
-        item={item}
-        hint={summary === undefined ? guidance : `${summary} ${guidance}`}
-        placeholder={intl.formatMessage(messages.placeholder)}
-        title={intl.formatMessage(censusMessages.promptTextTitle)}
-        description={intl.formatMessage(censusMessages.promptTextDescription)}
-      />
     </>
   );
 }

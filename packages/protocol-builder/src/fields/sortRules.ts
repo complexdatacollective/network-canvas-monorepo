@@ -5,11 +5,12 @@ import {
   NODE_TYPE_SORT_KEY,
   NOMINATION_ORDER_SORT_KEY,
   type ResolvedNodeShape,
+  type VariableType,
 } from '@codaco/protocol-validation';
 
 import {
   MISSING_SORT_PROPERTY_MESSAGE,
-  missingSortPropertyLabel,
+  missingSortPropertyReason,
 } from './sortOrderOptions.ts';
 
 export const sortRuleMessages = defineMessages({
@@ -68,6 +69,12 @@ export const sortRuleMessages = defineMessages({
     description:
       'Shown in place of the reorderable list in a sort rule when the chosen categorical or ordinal attribute has no options in the codebook.',
   },
+  usedByAnotherRule: {
+    id: 'protocolBuilder.sortOrder.usedByAnotherRule',
+    defaultMessage: 'Another sort rule in this list already sorts by this.',
+    description:
+      'Shown in the Attribute picker of one sort rule, under a choice that cannot be made because another rule in the same list already sorts by it. The choice can be an attribute, the order of nomination or the node type.',
+  },
   incompleteRule: {
     id: 'protocolBuilder.sortOrder.incompleteRule',
     defaultMessage: 'Choose an attribute and a direction for every sort rule.',
@@ -85,6 +92,8 @@ export type SortValueChoice = Readonly<{
 export type SortAttributeChoice = Readonly<{
   id: string;
   label: string;
+  /** The kind of answer that the attribute records. */
+  type?: VariableType;
   /**
    * The attribute's options, for an attribute whose values are put in an
    * order of the researcher's choosing. Absent for an attribute that sorts in
@@ -123,14 +132,19 @@ export type SortOrderEntry = Readonly<{
 export type SortAttributeOption = Readonly<{
   key: string;
   label: string;
-  /** The node type that the choice is grouped under. */
+  /** The kind of answer that an attribute records. */
+  type?: VariableType;
+  /**
+   * The node type that an attribute belongs to. The order of nomination and
+   * the node type have none, so they are listed first.
+   */
   group?: Readonly<{ id: string; label: string }>;
   /**
-   * A value that a rule still names and that can never be chosen again: an
+   * Why a rule that still names this value can never choose it again: an
    * attribute that has been deleted, or a node type that the stage no longer
    * shows.
    */
-  unusable?: boolean;
+  unusableReason?: string;
   /** The rule this choice starts, without its id. */
   rule: Readonly<Record<string, unknown>>;
   /** For a rule that sorts by an order, every entry it can order. */
@@ -198,7 +212,6 @@ export const sortAttributeOptions = ({
   nodeTypeRuleExists: boolean;
   intl: IntlShape;
 }>): SortAttributeOption[] => {
-  const grouped = typed && subjects.length > 1;
   const nomination: SortAttributeOption = {
     key: NOMINATION_ORDER_SORT_KEY,
     label: intl.formatMessage(sortRuleMessages.nominationOrder),
@@ -230,9 +243,8 @@ export const sortAttributeOptions = ({
       return {
         key: typed ? attributeKey(nodeType.id, attribute.id) : attribute.id,
         label: attribute.label,
-        ...(grouped
-          ? { group: { id: nodeType.id, label: nodeType.label } }
-          : {}),
+        ...(attribute.type === undefined ? {} : { type: attribute.type }),
+        group: { id: nodeType.id, label: nodeType.label },
         ...(attribute.values === undefined
           ? { rule: { ...named, direction: undefined } }
           : {
@@ -264,11 +276,10 @@ export const unusableSortAttributeOptions = (
   for (const rule of rules) {
     const key = sortRuleKey(rule, typed);
     if (key === undefined || offeredKeys.has(key) || !isRecord(rule)) continue;
-    const property = textOf(rule.property) ?? key;
     unusable.set(key, {
       key,
-      label: missingSortPropertyLabel(property, intl),
-      unusable: true,
+      label: textOf(rule.property) ?? key,
+      unusableReason: missingSortPropertyReason(intl),
       rule: {},
     });
   }

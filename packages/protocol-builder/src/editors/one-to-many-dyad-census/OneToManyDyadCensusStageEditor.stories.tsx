@@ -19,7 +19,7 @@ const LIVES_WITH = fixtureTypeId('edge', 'lives_with');
 const ASKS_FOR_ADVICE = fixtureTypeId('edge', 'asks_for_advice');
 const FAMILY_EDGE = fixtureTypeId('edge', 'family_edge');
 
-const ROLE = 'Which end of each edge is the focal node?';
+const ROLE = 'Is the focal node the source or the target?';
 const FOCAL_TYPES = 'Focal node types';
 const LISTED_TYPES = 'Listed node types';
 const REPEATED_PAIRS = 'Repeated pairs';
@@ -114,7 +114,7 @@ export const OneTypeDirected: Story = {
   play: async ({ canvasElement }) => {
     const dialog = await openPrompt(canvasElement, 1);
     const role = within(await dialog.findByRole('radiogroup', { name: ROLE }));
-    await expect(role.getByRole('radio', { name: 'The target' })).toBeChecked();
+    await expect(role.getByRole('radio', { name: 'The Target' })).toBeChecked();
     await expect(
       dialog.getByText(
         'Each node of type person is shown in turn. The participant selects nodes of type person from a list. Each selection creates an edge of type asks_for_advice from the selected node to the node that is shown.',
@@ -170,7 +170,7 @@ export const TwoTypesConstrainedDirected: Story = {
   play: async ({ canvasElement }) => {
     const dialog = await openPrompt(canvasElement);
     const role = within(await dialog.findByRole('radiogroup', { name: ROLE }));
-    await expect(role.getByRole('radio', { name: 'The source' })).toBeChecked();
+    await expect(role.getByRole('radio', { name: 'The Source' })).toBeChecked();
 
     const focal = within(dialog.getByRole('group', { name: FOCAL_TYPES }));
     await expect(focal.getByRole('checkbox', { name: 'person' })).toBeChecked();
@@ -190,7 +190,7 @@ export const TwoTypesConstrainedDirected: Story = {
     ).toBeNull();
 
     // With the focal node at the target end, only a person can be listed.
-    await userEvent.click(role.getByRole('radio', { name: 'The target' }));
+    await userEvent.click(role.getByRole('radio', { name: 'The Target' }));
     await waitFor(async () => {
       await expect(
         listed.getByRole('checkbox', { name: 'family member' }),

@@ -36,13 +36,13 @@ import {
   ALLOW_POSITIONING_FIELD,
   HIGHLIGHT_FIELD,
   SociogramPromptFields,
-  SociogramPromptPreview,
   TASK_CONNECT,
   TASK_FIELD,
   TASK_HIGHLIGHT,
   TASK_LAYOUT,
 } from './SociogramPromptFields.tsx';
 import { sociogramPromptMessages as messages } from './sociogramPromptMessages.ts';
+import { SociogramPromptSummary } from './SociogramPromptSummary.tsx';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -252,7 +252,7 @@ export default function SociogramPromptsSection() {
   return (
     <PromptsSection
       PromptEditor={SociogramPromptFields}
-      PromptPreview={SociogramPromptPreview}
+      PromptPreview={SociogramPromptSummary}
       beforeSave={beforeSave}
       expand={expandPrompt}
       collapseRow={collapseRow}

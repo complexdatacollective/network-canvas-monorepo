@@ -25,10 +25,11 @@ const PERSON_SUBJECT: SortSubjectChoice = {
     shape: 'circle',
   },
   attributes: [
-    { id: 'name', label: 'Name' },
+    { id: 'name', label: 'Name', type: 'text' },
     {
       id: 'contactType',
       label: 'Contact type',
+      type: 'categorical',
       values: [
         { value: 'call', label: 'Phone call' },
         { value: 'in_person', label: 'In person' },
@@ -45,7 +46,7 @@ const FAMILY_MEMBER_SUBJECT: SortSubjectChoice = {
     color: 'node-color-seq-2',
     shape: 'square',
   },
-  attributes: [{ id: 'relationship', label: 'Relationship' }],
+  attributes: [{ id: 'relationship', label: 'Relationship', type: 'text' }],
 };
 
 type SortRule = Record<string, unknown>;
@@ -90,7 +91,9 @@ function Control({
   }, [intl, rules, subjects]);
   const unusableRules = rules.filter((rule) => {
     const key = sortRuleKey(rule, true);
-    return options.some((option) => option.key === key && option.unusable);
+    return options.some(
+      (option) => option.key === key && option.unusableReason !== undefined,
+    );
   }).length;
 
   return (
@@ -105,8 +108,8 @@ function Control({
           typed
           options={options}
           maxItems={
-            options.filter((option) => option.unusable !== true).length +
-            unusableRules
+            options.filter((option) => option.unusableReason === undefined)
+              .length + unusableRules
           }
           readOnly={readOnly}
         />
@@ -126,7 +129,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'One ordered list of sort rules. Each rule chooses, in its Attribute control, an attribute of one node type, the order of nomination, or the node type. A rule that sorts by node type, or by a categorical or ordinal attribute, puts the values in order in a reorderable list. Any other rule sorts in a direction. The rules apply in the order of the list, and each rule orders the nodes that the rules before it left tied. An empty list is saved as no sort rules.',
+          'One ordered list of sort rules. Each rule chooses, in its Attribute picker, an attribute of one node type, the order of nomination, or the node type. The picker lists the order of nomination and the node type first, then the attributes under the name of their node type. A choice that another rule already makes is listed under "Not available here". A rule that sorts by node type, or by a categorical or ordinal attribute, puts the values in order in a reorderable list. Any other rule sorts in a direction. The rules apply in the order of the list, and each rule orders the nodes that the rules before it left tied. An empty list is saved as no sort rules.',
       },
     },
   },
@@ -140,6 +143,25 @@ type Story = StoryObj<typeof meta>;
 const reported = (canvasElement: HTMLElement) =>
   within(canvasElement).getByTestId('reported-rules').textContent;
 
+/** Every rule's attribute picker, named by its label and its current choice. */
+const attributePickers = (canvasElement: HTMLElement) =>
+  within(canvasElement).getAllByRole('combobox', { name: /^Attribute/u });
+
+const openPicker = async (picker: HTMLElement) => {
+  await userEvent.click(picker);
+  const search = await screen.findByRole('combobox', {
+    name: 'Find an attribute',
+  });
+  await waitFor(() => expect(search).toHaveFocus());
+  return screen.getByRole('listbox');
+};
+
+const choose = async (picker: HTMLElement, name: string) => {
+  const list = await openPicker(picker);
+  await userEvent.click(within(list).getByRole('option', { name }));
+  await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+};
+
 /** No rules: the list says so, and a new rule starts with no attribute. */
 export const NoRules: Story = {
   play: async ({ canvasElement }) => {
@@ -149,8 +171,12 @@ export const NoRules: Story = {
     await userEvent.click(
       canvas.getByRole('button', { name: 'Add new sort rule' }),
     );
-    const attribute = canvas.getByRole('combobox', { name: 'Attribute' });
-    await userEvent.selectOptions(attribute, 'Name');
+    const [attribute] = attributePickers(canvasElement);
+    if (attribute === undefined) throw new Error('The rule is not shown.');
+    await expect(attribute).toHaveAccessibleName(
+      'Attribute Select an attribute',
+    );
+    await choose(attribute, 'Name');
     await userEvent.selectOptions(
       canvas.getByRole('combobox', { name: 'Direction' }),
       'asc',
@@ -161,10 +187,52 @@ export const NoRules: Story = {
 };
 
 /**
- * A stage that shows two node types. The Attribute control groups each
- * attribute under its node type and offers the node type itself. A Node type
- * rule puts the types in order, and moving the first type down by keyboard
- * reports the new order.
+ * The attribute picker of a rule on a stage that shows two node types, left
+ * open. The order of nomination is listed first, each attribute is listed
+ * under its node type, and the node type, which the first rule already sorts
+ * by, is listed under "Not available here".
+ */
+export const AttributePickerOpen: Story = {
+  args: {
+    initialValue: [
+      {
+        id: 'by-type',
+        property: NODE_TYPE_SORT_KEY,
+        order: [PERSON, FAMILY_MEMBER],
+      },
+      { id: 'by-name', type: PERSON, property: 'name', direction: 'desc' },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const byName = attributePickers(canvasElement)[1];
+    if (byName === undefined) throw new Error('The second rule is not shown.');
+    const list = await openPicker(byName);
+
+    await expect(
+      within(list)
+        .getAllByRole('option')
+        .map((option) => option.dataset.attributeId),
+    ).toEqual([
+      '*',
+      JSON.stringify([PERSON, 'contactType']),
+      JSON.stringify([PERSON, 'name']),
+      JSON.stringify([FAMILY_MEMBER, 'relationship']),
+      NODE_TYPE_SORT_KEY,
+    ]);
+    await expect(
+      within(list).getByRole('group', { name: 'Family member' }),
+    ).toBeInTheDocument();
+    await expect(
+      within(list).getByRole('option', { name: 'Node type' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+  },
+};
+
+/**
+ * A stage that shows two node types. A Node type rule puts the types in
+ * order, and moving the first type down by keyboard reports the new order.
+ * Choosing the node type again in the second rule selects nothing and says
+ * why.
  */
 export const NodeTypeRule: Story = {
   args: {
@@ -179,18 +247,26 @@ export const NodeTypeRule: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const [byType, byName, ...others] = canvas.getAllByRole('combobox', {
-      name: 'Attribute',
-    });
+    const [byType, byName, ...others] = attributePickers(canvasElement);
     if (byType === undefined || byName === undefined) {
       throw new Error('The two rules are not shown.');
     }
     await expect(others).toHaveLength(0);
-    await expect(byType).toHaveDisplayValue('Node type');
-    await expect(byName).toHaveDisplayValue('Name');
-    await expect(
-      within(byName).getByRole('group', { name: 'Family member' }),
-    ).toBeInTheDocument();
+    await expect(byType).toHaveAccessibleName('Attribute Node type');
+    await expect(byName).toHaveAccessibleName('Attribute Name');
+
+    const list = await openPicker(byName);
+    const nodeType = within(list).getByRole('option', { name: 'Node type' });
+    nodeType.scrollIntoView({ block: 'nearest' });
+    await userEvent.click(nodeType);
+    await waitFor(() => expect(nodeType).toHaveAttribute('data-revealed'));
+    await expect(nodeType).toHaveAccessibleDescription(
+      expect.stringContaining(
+        'Another sort rule in this list already sorts by this.',
+      ),
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
 
     const order = canvas.getByRole('list', { name: 'Order of node types' });
     await expect(
@@ -222,10 +298,9 @@ export const CategoricalAttribute: Story = {
     await userEvent.click(
       canvas.getByRole('button', { name: 'Add new sort rule' }),
     );
-    await userEvent.selectOptions(
-      canvas.getByRole('combobox', { name: 'Attribute' }),
-      'Contact type',
-    );
+    const [attribute] = attributePickers(canvasElement);
+    if (attribute === undefined) throw new Error('The rule is not shown.');
+    await choose(attribute, 'Contact type');
 
     const order = await canvas.findByRole('list', { name: 'Order of values' });
     await expect(
@@ -243,8 +318,9 @@ export const CategoricalAttribute: Story = {
 };
 
 /**
- * A rule that names a deleted attribute is shown as it is. Deleting the last
- * rule asks first, and then reports no sort rules at all.
+ * A rule that names a deleted attribute is shown as it is, with the reason
+ * that it cannot stay. Deleting the last rule asks first, and then reports no
+ * sort rules at all.
  */
 export const RuleNamingDeletedAttribute: Story = {
   args: {
@@ -254,9 +330,13 @@ export const RuleNamingDeletedAttribute: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(
-      canvas.getByRole('combobox', { name: 'Attribute' }),
-    ).toHaveDisplayValue('gone — this attribute is no longer in the codebook');
+    const [attribute] = attributePickers(canvasElement);
+    await expect(attribute).toHaveAccessibleName('Attribute gone');
+    await expect(attribute).toHaveAccessibleDescription(
+      expect.stringContaining(
+        'This rule points at an attribute no longer in the codebook. Choose another or delete the rule.',
+      ),
+    );
 
     await userEvent.click(
       canvas.getByRole('button', { name: 'Delete sort rule' }),
@@ -284,9 +364,9 @@ export const ReadOnly: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(
-      canvas.getByRole('combobox', { name: 'Attribute' }),
-    ).toBeDisabled();
+    const [attribute] = attributePickers(canvasElement);
+    await expect(attribute).toHaveAccessibleName('Attribute Name');
+    await expect(attribute).toHaveAttribute('aria-disabled', 'true');
     await expect(
       canvas.getByRole('button', { name: 'Delete sort rule' }),
     ).toBeDisabled();

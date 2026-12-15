@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   attributeField,
+  chooseAttribute,
   chooseAttributeById,
   offeredAttributes,
 } from '../../../../testing/attributePicker.ts';
@@ -303,8 +304,12 @@ describe('the questions an ordinal bin asks', () => {
         name: 'Add new bin sort rule',
       }),
     );
-    await harness.user.selectOptions(
-      await screen.findByRole('combobox', { name: 'Attribute' }),
+    await chooseAttribute(
+      harness.user,
+      attributeField(
+        'Attribute',
+        await screen.findByRole('region', { name: 'Bin order' }),
+      ),
       'age',
     );
     await harness.user.selectOptions(
@@ -349,8 +354,9 @@ describe('the questions an ordinal bin asks', () => {
         name: 'Add new bucket sort rule',
       }),
     );
-    await harness.user.selectOptions(
-      within(bucketOrder).getByRole('combobox', { name: 'Attribute' }),
+    await chooseAttribute(
+      harness.user,
+      attributeField('Attribute', bucketOrder),
       'contactFreq',
     );
     within(within(bucketOrder).getByRole('list', { name: 'Order of values' }))

@@ -1,4 +1,11 @@
-import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+} from 'react';
 
 import {
   createMessageError,
@@ -98,35 +105,49 @@ const messages = defineMessages({
   },
   roleLabel: {
     id: 'protocolBuilder.censusPrompts.oneToManyRoleLabel',
-    defaultMessage: 'Which end of each edge is the focal node?',
+    defaultMessage: 'Is the focal node the source or the target?',
     description:
-      'Label of the two-answer control in the One-to-Many Dyad Census prompt dialog, shown only when the chosen edge type is directed. The focal node is the node that is shown to the participant, one at a time. The two answers are “The source” and “The target”.',
+      'Label of the two-answer control in the One-to-Many Dyad Census prompt dialog, shown only when the chosen edge type is directed. The focal node is the node that is shown to the participant, one at a time. The two answers are “The Source” and “The Target”.',
   },
   roleHint: {
     id: 'protocolBuilder.censusPrompts.oneToManyRoleHint',
     defaultMessage:
-      'Each edge of type {edgeType} goes from a source node to a target node. The focal node is the node that is shown, and the listed nodes are the nodes that the participant selects from.',
+      'The “{edgeType}” edge type is directed, which means it has a source and a target. The focal node is the node that is shown, and the listed nodes are the nodes that the participant selects from.',
     description:
-      'Guidance under the control that decides which end of a directed edge is the focal node, in the One-to-Many Dyad Census prompt dialog. edgeType is the name of the chosen edge type.',
+      'Guidance under the control that decides whether the focal node is the source or the target of a directed edge, in the One-to-Many Dyad Census prompt dialog. edgeType is the name of the chosen edge type, shown between curly quotation marks.',
   },
   roleSource: {
     id: 'protocolBuilder.censusPrompts.oneToManyRoleSource',
-    defaultMessage: 'The source',
+    defaultMessage: 'The Source',
     description:
-      'Answer to “Which end of each edge is the focal node?” in the One-to-Many Dyad Census prompt dialog. With this answer, each edge goes from the focal node to a node that the participant selects.',
+      'Answer to “Is the focal node the source or the target?” in the One-to-Many Dyad Census prompt dialog, shown in bold above its explanation. With this answer, each edge goes from the focal node to a node that the participant selects.',
+  },
+  roleSourceDescription: {
+    id: 'protocolBuilder.censusPrompts.oneToManyRoleSourceDescription',
+    defaultMessage:
+      'Edges are created <em>from</em> the focal node <em>to</em> the nodes highlighted in the list.',
+    description:
+      'Explanation shown under the answer “The Source” in the One-to-Many Dyad Census prompt dialog. The em tags mark the two words that give the direction of the edges, and are shown in italics. Keep each tag around the word that carries that meaning. The nodes highlighted in the list are the nodes that the participant has selected.',
   },
   roleTarget: {
     id: 'protocolBuilder.censusPrompts.oneToManyRoleTarget',
-    defaultMessage: 'The target',
+    defaultMessage: 'The Target',
     description:
-      'Answer to “Which end of each edge is the focal node?” in the One-to-Many Dyad Census prompt dialog. With this answer, each edge goes from a node that the participant selects to the focal node.',
+      'Answer to “Is the focal node the source or the target?” in the One-to-Many Dyad Census prompt dialog, shown in bold above its explanation. With this answer, each edge goes from a node that the participant selects to the focal node.',
+  },
+  roleTargetDescription: {
+    id: 'protocolBuilder.censusPrompts.oneToManyRoleTargetDescription',
+    defaultMessage:
+      'Edges are created <em>to</em> the focal node <em>from</em> the nodes highlighted in the list.',
+    description:
+      'Explanation shown under the answer “The Target” in the One-to-Many Dyad Census prompt dialog. The em tags mark the two words that give the direction of the edges, and are shown in italics. Keep each tag around the word that carries that meaning. The nodes highlighted in the list are the nodes that the participant has selected.',
   },
   roleTypes: {
     id: 'protocolBuilder.censusPrompts.oneToManyRoleTypes',
     defaultMessage:
       'Focal node types: {focalTypes}. Listed node types: {listedTypes}.',
     description:
-      'Shown under each answer to “Which end of each edge is the focal node?” in the One-to-Many Dyad Census prompt dialog. It names the node types that can be focal and the node types that can be listed with that answer. focalTypes and listedTypes are lists of node type names.',
+      'Shown under each answer to “Is the focal node the source or the target?” in the One-to-Many Dyad Census prompt dialog. It names the node types that can be focal and the node types that can be listed with that answer. focalTypes and listedTypes are lists of node type names.',
   },
   focalTypesLabel: {
     id: 'protocolBuilder.censusPrompts.oneToManyFocalTypesLabel',
@@ -331,6 +352,8 @@ const messages = defineMessages({
       'Button that adds one sort rule to a list of sort rules in the One-to-Many Dyad Census prompt dialog.',
   },
 });
+
+const renderEmphasis = (chunks: ReactNode) => <em>{chunks}</em>;
 
 const FOCAL_ROLE_FIELD = 'focalRole';
 const FOCAL_TYPES_FIELD = 'focalTypes';
@@ -753,23 +776,34 @@ function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
         focalTypes: intl.formatList(candidates.focal.map(names.nodeType)),
         listedTypes: intl.formatList(candidates.listed.map(names.nodeType)),
       });
-      // The types are the option's description, so that its name stays the
-      // answer itself. They are shown under it for sighted researchers.
+      const descriptionMessage =
+        role === 'source'
+          ? messages.roleSourceDescription
+          : messages.roleTargetDescription;
+      const plainDescription = intl.formatMessage(descriptionMessage, {
+        em: (chunks: string[]) => chunks.join(''),
+      });
+      // The explanation and types are the option's description, so that its
+      // name stays the answer itself. They are shown under it for sighted
+      // researchers.
       return {
         value: role,
         label: (
           <span className="flex flex-col gap-1">
-            <span>
+            <strong>
               {intl.formatMessage(
                 role === 'source' ? messages.roleSource : messages.roleTarget,
               )}
+            </strong>
+            <span aria-hidden="true" className="text-sm">
+              {intl.formatMessage(descriptionMessage, { em: renderEmphasis })}
             </span>
             <span aria-hidden="true" className="text-sm text-current/70">
               {types}
             </span>
           </span>
         ),
-        description: types,
+        description: `${plainDescription} ${types}`,
       };
     };
     return [option('source'), option('target')];
@@ -825,6 +859,27 @@ function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
 
   return (
     <>
+      <PromptTextField
+        item={item}
+        guidance={summary}
+        placeholder={intl.formatMessage(messages.placeholder)}
+        title={intl.formatMessage(censusMessages.promptTextTitle)}
+        description={intl.formatMessage(censusMessages.promptTextDescription)}
+      >
+        {repeatsPairs && (
+          <Field<typeof BooleanField>
+            name={REMOVAL_FIELD}
+            label={intl.formatMessage(
+              removeAfterConsiderationMessages.fieldLabel,
+            )}
+            hint={intl.formatMessage(removeAfterConsiderationMessages.hint)}
+            component={BooleanField}
+            noReset
+            options={removalOptions}
+            initialValue={item[REMOVAL_FIELD] === true}
+          />
+        )}
+      </PromptTextField>
       <Section
         title={intl.formatMessage(messages.connectionTitle)}
         description={intl.formatMessage(messages.connectionDescription)}
@@ -858,27 +913,6 @@ function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
           />
         )}
       </Section>
-      <PromptTextField
-        item={item}
-        guidance={summary}
-        placeholder={intl.formatMessage(messages.placeholder)}
-        title={intl.formatMessage(censusMessages.promptTextTitle)}
-        description={intl.formatMessage(censusMessages.promptTextDescription)}
-      >
-        {repeatsPairs && (
-          <Field<typeof BooleanField>
-            name={REMOVAL_FIELD}
-            label={intl.formatMessage(
-              removeAfterConsiderationMessages.fieldLabel,
-            )}
-            hint={intl.formatMessage(removeAfterConsiderationMessages.hint)}
-            component={BooleanField}
-            noReset
-            options={removalOptions}
-            initialValue={item[REMOVAL_FIELD] === true}
-          />
-        )}
-      </PromptTextField>
       <SortRulesSection
         name={FOCAL_ORDER_FIELD}
         title={intl.formatMessage(messages.focalOrderTitle)}

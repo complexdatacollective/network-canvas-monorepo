@@ -332,10 +332,10 @@ export const SeveralNodeTypes: Story = {
       dialog.getByRole('switch', { name: 'Sort unplaced nodes' }),
     ).toBeChecked();
     const sortAttributes = dialog.getAllByRole('combobox', {
-      name: 'Attribute',
+      name: /^Attribute/u,
     });
-    await expect(sortAttributes[0]).toHaveDisplayValue('fm_name');
-    await expect(sortAttributes[1]).toHaveDisplayValue('Node type');
+    await expect(sortAttributes[0]).toHaveAccessibleName('Attribute fm_name');
+    await expect(sortAttributes[1]).toHaveAccessibleName('Attribute Node type');
     await expect(
       dialog.getByRole('list', { name: 'Order of node types' }),
     ).toBeVisible();
@@ -469,5 +469,109 @@ export const PromptSummaries: Story = {
     await expect(
       canvas.getByText('Also displays edges of type lives_with.'),
     ).toBeInTheDocument();
+  },
+};
+
+const PERSON_HIGHLIGHTED = fixtureVariableId(
+  { entity: 'node', typeName: 'person' },
+  'highlighted',
+);
+
+/**
+ * A nomination prompt on a stage that shows one node type: its row shows the
+ * attribute that records nominations, with no node type beside it.
+ */
+export const NominationSummaryOneNodeType: Story = {
+  args: {
+    stageId: testId('nomination-summary-one-type'),
+    stage: {
+      type: 'Sociogram',
+      fields: {
+        label: { 'en-US': 'People' },
+        subject: { entity: 'node', types: [PERSON] },
+        background: { concentricCircles: 4, skewedTowardCenter: true },
+        behaviours: { automaticLayout: true },
+        layout: fixtureLayoutId('layout'),
+        prompts: [
+          {
+            id: testId('nomination-summary-one-type-prompt'),
+            text: { 'en-US': 'Tap everyone you trust.' },
+            highlight: [
+              {
+                id: testId('nomination-summary-one-type-highlight'),
+                type: PERSON,
+                variable: PERSON_HIGHLIGHTED,
+              },
+            ],
+          },
+        ],
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+    await expect(
+      await canvas.findByText(
+        'Records nominations in the attribute highlighted.',
+      ),
+    ).toBeInTheDocument();
+    await expect(canvas.getByText('Records nominations in')).toBeVisible();
+  },
+};
+
+/**
+ * A nomination prompt on a stage that shows two node types: its row shows
+ * each node type that the participant can nominate, followed by the attribute
+ * that records nominations of that type.
+ */
+export const NominationSummarySeveralNodeTypes: Story = {
+  args: {
+    stageId: testId('nomination-summary-several-types'),
+    stage: {
+      type: 'Sociogram',
+      fields: {
+        label: { 'en-US': 'People and family' },
+        subject: { entity: 'node', types: [PERSON, FAMILY_MEMBER] },
+        background: { concentricCircles: 4, skewedTowardCenter: true },
+        behaviours: { automaticLayout: true },
+        layout: fixtureLayoutId('layout'),
+        prompts: [
+          {
+            id: testId('nomination-summary-several-types-prompt'),
+            text: { 'en-US': 'Tap everyone who supports you.' },
+            highlight: [
+              {
+                id: testId('nomination-summary-several-types-person'),
+                type: PERSON,
+                variable: PERSON_HIGHLIGHTED,
+              },
+              {
+                id: testId('nomination-summary-several-types-family'),
+                type: FAMILY_MEMBER,
+                variable: HAS_CONDITION,
+              },
+            ],
+          },
+        ],
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+    await expect(
+      await canvas.findByText(
+        'Records nominations of nodes of type person in the attribute highlighted.',
+      ),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByText(
+        'Records nominations of nodes of type family member in the attribute hasConditionX.',
+      ),
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByText('Records nominations of each node type in'),
+    ).toBeVisible();
   },
 };

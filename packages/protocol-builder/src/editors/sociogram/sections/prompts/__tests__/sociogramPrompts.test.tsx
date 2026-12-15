@@ -1,12 +1,16 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { missingSortPropertyLabel } from '../../../../../fields/sortOrderOptions.ts';
 import { validatedElsewhereMessage } from '../../../../../form/arrayFields/crossClassPick.ts';
 import {
   attributeField,
+  chooseAttribute,
   chooseAttributeById,
+  closeAttributePicker,
   inventAttribute,
+  openAttributePicker,
+  offeredAttributes,
+  unavailableAttributes,
 } from '../../../../../testing/attributePicker.ts';
 import { enIntl, readMessage } from '../../../../../testing/i18n.ts';
 import {
@@ -39,20 +43,9 @@ const personVariable = (name: string) =>
   fixtureVariableId({ entity: 'node', typeName: 'person' }, name);
 const HIGHLIGHTED = personVariable('highlighted');
 
-/**
- * The choices that a sort rule's Attribute control offers, by their labels.
- *
- * The placeholder is dropped: it is the control's "nothing chosen yet" rather
- * than a choice on offer, and counting it would let an empty list pass.
- */
-const sortAttributeChoices = (prompt: ReturnType<typeof within>): string[] =>
-  [
-    ...prompt
-      .getByRole('combobox', { name: 'Attribute' })
-      .querySelectorAll('option'),
-  ]
-    .filter((option) => option.value !== '')
-    .map((option) => option.textContent ?? '');
+/** Each sort rule's attribute picker, named by its label and its choice. */
+const sortAttributePickers = (prompt: ReturnType<typeof within>) =>
+  prompt.getAllByRole('combobox', { name: /^Attribute/u });
 
 /** Chooses the task that a prompt sets. */
 const chooseTask = async (
@@ -1100,10 +1093,7 @@ describe('the order a sociogram hands unplaced nodes over in', () => {
         name: 'Add new sort rule',
       }),
     );
-    await harness.user.selectOptions(
-      await prompt.findByRole('combobox', { name: 'Attribute' }),
-      'age',
-    );
+    await chooseAttribute(harness.user, attributeField('Attribute'), 'age');
     await harness.user.selectOptions(
       prompt.getByRole('combobox', { name: 'Direction' }),
       'desc',
@@ -1187,12 +1177,9 @@ describe('the order a sociogram hands unplaced nodes over in', () => {
 
     // The order of nomination and nothing else: no codebook to draw from, and
     // no orphan option manufactured out of the rule's own id.
-    expect(sortAttributeChoices(prompt)).toEqual(['Order of nomination']);
-    expect(
-      prompt.queryByRole('option', {
-        name: missingSortPropertyLabel(NICKNAME, enIntl),
-      }),
-    ).not.toBeInTheDocument();
+    const field = attributeField('Attribute');
+    expect(await offeredAttributes(harness.user, field)).toEqual(['*']);
+    expect(await unavailableAttributes(harness.user, field)).toEqual([]);
 
     // And the save is not refused for it. This is what a list of `[]` would
     // cost: the same prompt, unopenable-to-fix, over an attribute that may
@@ -1386,15 +1373,11 @@ describe('a sociogram that shows several node types', () => {
     expect(
       prompt.getByRole('switch', { name: 'Sort unplaced nodes' }),
     ).toBeChecked();
-    expect(
-      prompt
-        .getAllByRole('combobox', { name: 'Attribute' })
-        .map(
-          (select: HTMLElement) =>
-            select instanceof HTMLSelectElement &&
-            select.selectedOptions[0]?.textContent,
-        ),
-    ).toEqual(['name', 'fm_name', 'Node type']);
+    expect(sortAttributePickers(prompt)).toHaveLength(3);
+    const [byName, byFamilyName, byType] = sortAttributePickers(prompt);
+    expect(byName).toHaveAccessibleName('Attribute name');
+    expect(byFamilyName).toHaveAccessibleName('Attribute fm_name');
+    expect(byType).toHaveAccessibleName('Attribute Node type');
     await saveDialog(harness, prompt);
 
     const saved = await harness.submit();
@@ -1405,15 +1388,23 @@ describe('a sociogram that shows several node types', () => {
     const harness = renderStageEditor(severalTypes(SORTED_PROMPT));
 
     const prompt = await openPrompt(harness);
-    const [first] = prompt.getAllByRole('combobox', { name: 'Attribute' });
-    if (first === undefined) throw new Error('No sort rule is shown.');
+    const field = sortAttributePickers(prompt)[0]?.closest('[data-field-name]');
+    if (!(field instanceof HTMLElement)) {
+      throw new Error('No sort rule is shown.');
+    }
+    const popup = await openAttributePicker(harness.user, field);
     expect(
-      [...first.querySelectorAll('optgroup')].map((group) => group.label),
-    ).toEqual(['person', 'family member']);
-    // Another rule already sorts by node type.
+      within(popup).getByRole('group', { name: 'person' }),
+    ).toBeInTheDocument();
     expect(
-      within(first).getByRole('option', { name: 'Node type' }),
-    ).toBeDisabled();
+      within(popup).getByRole('group', { name: 'family member' }),
+    ).toBeInTheDocument();
+    await closeAttributePicker(harness.user);
+    // The other two rules already sort by these.
+    expect(await unavailableAttributes(harness.user, field)).toEqual([
+      JSON.stringify([FAMILY, familyVariable('fm_name')]),
+      '@type',
+    ]);
   });
 
   it('saves the order the researcher moves the node types into', async () => {
@@ -1449,8 +1440,9 @@ describe('a sociogram that shows several node types', () => {
     await harness.user.click(
       await prompt.findByRole('button', { name: 'Add new sort rule' }),
     );
-    await harness.user.selectOptions(
-      await prompt.findByRole('combobox', { name: 'Attribute' }),
+    await chooseAttribute(
+      harness.user,
+      await waitFor(() => attributeField('Attribute')),
       'genderIdentity',
     );
     expect(
@@ -1536,8 +1528,9 @@ describe('a sociogram that shows several node types', () => {
     await harness.user.click(
       await prompt.findByRole('button', { name: 'Add new sort rule' }),
     );
-    await harness.user.selectOptions(
-      await prompt.findByRole('combobox', { name: 'Attribute' }),
+    await chooseAttribute(
+      harness.user,
+      await waitFor(() => attributeField('Attribute')),
       'fm_name',
     );
     await harness.user.selectOptions(

@@ -2,6 +2,12 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  attributeField,
+  chooseAttribute,
+  chooseAttributeById,
+  offeredAttributes,
+} from '../../../../testing/attributePicker.ts';
+import {
   fixtureTypeId,
   fixtureVariableId,
 } from '../../../../testing/protocolFixture.ts';
@@ -25,7 +31,7 @@ const FAMILY_MEMBER_NAME = fixtureVariableId(
 const FOCAL_ORDER = 'Order of focal nodes';
 const LIST_ORDER = 'Order of the list';
 const ADD_SORT_RULE = 'Add a sort rule';
-const ROLE = 'Which end of each edge is the focal node?';
+const ROLE = 'Is the focal node the source or the target?';
 const FOCAL_TYPES = 'Focal node types';
 const LISTED_TYPES = 'Listed node types';
 const REPEATED_PAIRS = 'Repeated pairs';
@@ -151,13 +157,12 @@ describe('the questions a one-to-many dyad census asks', () => {
       within(group).getByRole('button', { name: ADD_SORT_RULE }),
     );
 
-    const offered = [
-      ...within(group)
-        .getByRole('combobox', { name: 'Attribute' })
-        .querySelectorAll('option'),
-    ].map((option) => option.textContent);
-    expect(offered).toContain('Order of nomination');
-    expect(offered).toContain('name');
+    const offered = await offeredAttributes(
+      harness.user,
+      attributeField('Attribute', group),
+    );
+    expect(offered).toContain('*');
+    expect(offered).toContain(JSON.stringify([PERSON, NAME]));
   });
 
   it('saves the order that a researcher wrote, and nothing else', async () => {
@@ -171,8 +176,9 @@ describe('the questions a one-to-many dyad census asks', () => {
     await harness.user.click(
       within(group).getByRole('button', { name: ADD_SORT_RULE }),
     );
-    await harness.user.selectOptions(
-      within(group).getByRole('combobox', { name: 'Attribute' }),
+    await chooseAttribute(
+      harness.user,
+      attributeField('Attribute', group),
       'name',
     );
     await harness.user.selectOptions(
@@ -331,7 +337,7 @@ describe('the end of a directed edge that the focal node is at', () => {
 
     await editPrompt(harness, 1);
     const role = within(await screen.findByRole('radiogroup', { name: ROLE }));
-    expect(role.getByRole('radio', { name: 'The target' })).toBeChecked();
+    expect(role.getByRole('radio', { name: 'The Target' })).toBeChecked();
   });
 
   it('names the node types that each answer makes focal and listed', async () => {
@@ -342,14 +348,14 @@ describe('the end of a directed edge that the focal node is at', () => {
 
     const role = within(await screen.findByRole('radiogroup', { name: ROLE }));
     expect(
-      role.getByRole('radio', { name: 'The source' }),
+      role.getByRole('radio', { name: 'The Source' }),
     ).toHaveAccessibleDescription(
-      'Focal node types: person. Listed node types: person and family member.',
+      'Edges are created from the focal node to the nodes highlighted in the list. Focal node types: person. Listed node types: person and family member.',
     );
     expect(
-      role.getByRole('radio', { name: 'The target' }),
+      role.getByRole('radio', { name: 'The Target' }),
     ).toHaveAccessibleDescription(
-      'Focal node types: person and family member. Listed node types: person.',
+      'Edges are created to the focal node from the nodes highlighted in the list. Focal node types: person and family member. Listed node types: person.',
     );
   });
 
@@ -381,7 +387,7 @@ describe('the end of a directed edge that the focal node is at', () => {
     await harness.user.click(
       within(await screen.findByRole('radiogroup', { name: ROLE })).getByRole(
         'radio',
-        { name: 'The target' },
+        { name: 'The Target' },
       ),
     );
     await waitFor(() =>
@@ -757,9 +763,10 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
       await harness.user.click(
         within(group).getByRole('button', { name: ADD_SORT_RULE }),
       );
-      await harness.user.selectOptions(
-        within(group).getByRole('combobox', { name: 'Attribute' }),
-        'Node type',
+      await chooseAttributeById(
+        harness.user,
+        attributeField('Attribute', group),
+        '@type',
       );
       within(within(group).getByRole('list', { name: 'Order of node types' }))
         .getByRole('button', { name: 'Reorder “person” (1 of 2)' })
@@ -845,8 +852,9 @@ describe('the sort rules of a one-to-many prompt on a stage with two node types'
     await harness.user.click(
       within(group).getByRole('button', { name: ADD_SORT_RULE }),
     );
-    await harness.user.selectOptions(
-      within(group).getByRole('combobox', { name: 'Attribute' }),
+    await chooseAttribute(
+      harness.user,
+      attributeField('Attribute', group),
       'fm_name',
     );
     await harness.user.selectOptions(

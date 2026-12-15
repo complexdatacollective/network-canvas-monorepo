@@ -58,7 +58,7 @@ Each prompt asks about one kind of relationship. Each prompt cycles through ever
 
 Under **Edges created by this prompt**, choose the **Created edge type**. Each edge type shows whether it is directed and which node types it can connect.
 
-When the edge type is directed, choose which end of each edge the focal node is at: **The source** or **The target**. The focal node is the alter that the participant is asked about, and the listed nodes are the alters that the participant can select.
+When the edge type is directed, choose whether the focal node is the source or the target of each edge: **The Source** or **The Target**. The focal node is the alter that the participant is asked about, and the listed nodes are the alters that the participant can select.
 
 Choose the **Focal node types** and the **Listed node types** from the node types in the codebook. Each prompt has its own node types. Only alters of a focal node type take a turn as the focal node, and only alters of a listed node type appear in the list. A node type that the edge type cannot connect to any node type at the other end cannot be chosen, and the reason is shown in a popup when you point to it or move to it with the keyboard. A new prompt starts with the node types of the prompt before it. If the codebook has only one node type, the first prompt starts with that type at both ends.
 
