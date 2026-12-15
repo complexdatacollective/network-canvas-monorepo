@@ -157,6 +157,23 @@ describe('NewProtocolDialog', () => {
     );
   });
 
+  it('counts a name at the limit without those characters', async () => {
+    const onSubmit = renderDialog();
+    const atLimit = 'A'.repeat(PROTOCOL_NAME_MAX_LENGTH);
+
+    fireEvent.change(nameInput(), {
+      target: { value: `${atLimit}${String.fromCharCode(0x7)}` },
+    });
+    submit();
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({ name: atLimit }),
+    );
+    expect(
+      screen.queryByText(PROTOCOL_NAME_TOO_LONG_MESSAGE),
+    ).not.toBeInTheDocument();
+  });
+
   it('requires a name that contains more than those characters', async () => {
     const onSubmit = renderDialog();
 

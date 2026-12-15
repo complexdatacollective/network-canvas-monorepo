@@ -83,7 +83,12 @@ const makeNameLengthValidation = (
         z.unknown().check(
           z.superRefine((value, ctx) => {
             if (typeof value !== 'string') return;
-            if (countGraphemes(value.trim()) <= PROTOCOL_NAME_MAX_LENGTH) {
+            // Counted as it will be saved: without the characters that XML
+            // cannot store, which the submit handler removes.
+            if (
+              countGraphemes(stripXmlIllegalCharacters(value).trim()) <=
+              PROTOCOL_NAME_MAX_LENGTH
+            ) {
               return;
             }
             ctx.addIssue({
