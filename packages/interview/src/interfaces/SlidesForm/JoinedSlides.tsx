@@ -5,6 +5,7 @@ import {
   AnimatePresence,
   motion,
   useMotionValue,
+  useMotionValueEvent,
   useScroll,
   useTransform,
   type Variants,
@@ -52,6 +53,28 @@ const answersVariants: Variants = {
           transition: MOTION.answersOut,
         },
 };
+
+/**
+ * Above the form, how far the form scrolls, in px, while the join lets go of
+ * the person. From there on the person floats over the form, with a shadow.
+ */
+const LET_GO = 12;
+
+/** The size of the person above the form once the form has scrolled. */
+const PINNED_SCALE = 0.75;
+
+/**
+ * The shadow under the person floating over the form. The theme's shadow
+ * colour is only a little darker than the interview's dark surfaces, and the
+ * effect shadows spread it thinly: even the strongest of them,
+ * `--effect-shadow-2xl`, barely darkens the form. A close shadow in the full
+ * shadow colour under the person, with that effect shadow around it, shows
+ * clearly. Both are drop shadows, rather than an elevation, which is a box
+ * shadow, so they follow the shape of the people and of the connection
+ * between them.
+ */
+const FLOATING_SHADOW =
+  '[filter:drop-shadow(0_8px_16px_var(--shadow-color))_drop-shadow(var(--effect-shadow-2xl))]';
 
 const HeaderChange = createContext<ChangeStyle | null>(null);
 
@@ -141,8 +164,8 @@ type JoinedSlidesProps = {
   direction: Direction | null;
   /**
    * `start` puts the header beside the form, on the reading-start side, while
-   * the stage is wider than it is tall, and above it otherwise. `top` always
-   * puts it above.
+   * there is room for it there with the form centred in the stage, and above
+   * the form otherwise. `top` always puts it above.
    */
   placement: 'start' | 'top';
   /**
@@ -174,12 +197,14 @@ type JoinedSlidesProps = {
  *
  * Beside the form, the header sits in the middle of the form's height (of
  * the stage's, while the form is too tall to fit); above it, in the middle
- * of its width. The header stays in view as the form scrolls. The first
- * person grows into place where they will stay. Each person after them
- * arrives along the edge they join, from the direction of the Next button,
- * as the last one shrinks away where they were; a pair changes part by part
- * instead (see JoinedPair). Below, "person" stands for the header,
- * whether it shows one person or two.
+ * of its width. The header stays in view as the form scrolls. Above the
+ * form, it moves up with the form until it reaches the top of the screen,
+ * below the controls there, and stays there with a shadow while the form
+ * scrolls under it. The first person grows into place where they will stay.
+ * Each person after them arrives along the edge they join, from the
+ * direction of the Next button, as the last one shrinks away where they
+ * were; a pair changes part by part instead (see JoinedPair). Below,
+ * "person" stands for the header, whether it shows one person or two.
  */
 export default function JoinedSlides({
   index,
@@ -193,12 +218,10 @@ export default function JoinedSlides({
   const scrollAreaRef = useRef<HTMLElement>(null);
   const pinRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const { measured, landscape, overflows, rtl, width, height } = useJoinedFrame(
-    scrollAreaRef,
-    pinRef,
-    bodyRef,
-  );
-  const beside = placement === 'start' && landscape;
+  const cardRef = useRef<HTMLDivElement>(null);
+  const { measured, fitsBeside, overflows, rtl, width, height } =
+    useJoinedFrame(scrollAreaRef, pinRef, bodyRef, cardRef);
+  const beside = placement === 'start' && fitsBeside;
   // Beside a form that scrolls, the person holds the middle of the stage
   // (within the form's height) rather than of the form.
   const holdMiddle = beside && overflows;
@@ -245,9 +268,16 @@ export default function JoinedSlides({
 
   const { scrollY } = useScroll({ container: scrollAreaRef });
   // Above the form the person shrinks as the form scrolls under them, and
-  // the join, which would cover the questions, fades.
-  const shrink = useTransform(scrollY, [0, 150], [1, 0.75]);
-  const joinFade = useTransform(scrollY, [0, 12], [1, 0]);
+  // the join, which would cover the questions, fades. Once it has gone the
+  // person floats over the form, and a shadow separates them from it. With
+  // reduced motion the person takes their smaller size at once as they start
+  // to float, rather than shrinking as the form scrolls.
+  const shrink = useTransform(scrollY, [0, 150], [1, PINNED_SCALE]);
+  const joinFade = useTransform(scrollY, [0, LET_GO], [1, 0]);
+  const [floating, setFloating] = useState(false);
+  useMotionValueEvent(scrollY, 'change', (top) => setFloating(top >= LET_GO));
+  const steppedScale = floating ? PINNED_SCALE : 1;
+  const headerScale = beside ? 1 : reduced ? steppedScale : shrink;
 
   // The card follows its answers' height, except while moving between people:
   // then it holds the height it had and eases to the next person's, since
@@ -356,35 +386,45 @@ export default function JoinedSlides({
     <ScrollArea
       ref={scrollAreaRef}
       className="size-full"
-      // The form stops clear of the controls that float over the stage, both
-      // at its end and when a question is scrolled into view. The padding is
-      // the same above and below, so a form that fits is centred on the
-      // screen.
-      viewportClassName="flex flex-col items-center size-full px-4 py-(--interview-bottom-row) scroll-pt-(--interview-top-row) scroll-pb-(--interview-bottom-row)"
+      // A question scrolled into view stops clear of the controls that float
+      // over the stage. The space above and below the form is the body's
+      // padding rather than the viewport's, so the person above the form can
+      // stick to the top of the viewport itself.
+      viewportClassName="flex flex-col items-center size-full px-4 py-0 scroll-pt-(--interview-top-row) scroll-pb-(--interview-bottom-row)"
     >
       <div
         ref={bodyRef}
         className={cx(
-          'my-auto w-full',
+          // The column gap is the space between the person and the form
+          // beside it. It is set in both layouts (in a column it has no
+          // effect) so that useJoinedFrame measures the same gap in either.
+          'my-auto w-full gap-x-3',
+          // The form stops clear of the controls that float over the stage
+          // at its end. The padding is the same above and below, so a form
+          // that fits is centred on the screen.
+          'py-(--interview-bottom-row)',
           // Beside the form, the outer columns share the leftover width, so
           // the form stays centred with the person against its start edge.
-          // When the person no longer fits in its share, the form moves along.
+          // The person is beside the form only while they fit in that share
+          // (see useJoinedFrame), so the form never moves off centre.
           beside
-            ? 'grid grid-cols-[1fr_minmax(auto,42rem)_1fr] gap-x-3'
-            : 'flex flex-col items-center gap-2',
+            ? 'grid grid-cols-[1fr_minmax(auto,42rem)_1fr]'
+            : 'flex flex-col items-center gap-y-2',
         )}
       >
-        {/* Above the form, this column sticks to the top of the scroll area.
-            It is the form's previous sibling, where QuestionFlow looks for a
-            stuck header that a question must not be brought in under. Beside
-            the form it runs the form's height and the person sticks within
-            it, so it is not taken for a header above the questions. */}
+        {/* Above the form, this column sticks to the top of the scroll area,
+            below the controls that float over it (the top row's height
+            includes the space below them). It is the form's previous
+            sibling, where QuestionFlow looks for a stuck header that a
+            question must not be brought in under. Beside the form it runs
+            the form's height and the person sticks within it, so it is not
+            taken for a header above the questions. */}
         <div
           className={cx(
             'pointer-events-none',
             beside
               ? 'flex flex-col justify-center self-stretch justify-self-end py-7'
-              : 'tablet-portrait:min-w-lg sticky top-0 z-10 flex w-full max-w-2xl justify-center',
+              : 'tablet-portrait:min-w-lg sticky top-[max(var(--interview-top-row,0px),--spacing(4))] z-10 flex w-full max-w-2xl justify-center',
           )}
         >
           <JoinedHeader
@@ -395,9 +435,13 @@ export default function JoinedSlides({
             height={height}
             rtl={rtl}
             beside={beside}
-            className={cx(holdMiddle && 'sticky')}
+            className={cx(
+              holdMiddle && 'sticky',
+              !beside && 'transition-[filter]',
+              !beside && floating && FLOATING_SHADOW,
+            )}
             style={{
-              scale: beside ? 1 : shrink,
+              scale: headerScale,
               top: holdMiddle ? middle : undefined,
               bottom: holdMiddle ? middle : undefined,
             }}
@@ -419,6 +463,7 @@ export default function JoinedSlides({
           </JoinedHeader>
         </div>
         <Surface
+          ref={cardRef}
           noContainer
           className="tablet-portrait:min-w-lg w-full max-w-2xl shrink-0"
           spacing="lg"
