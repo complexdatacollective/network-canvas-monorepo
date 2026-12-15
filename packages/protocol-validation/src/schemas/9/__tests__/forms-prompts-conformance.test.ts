@@ -498,7 +498,7 @@ describe('Forms & prompts schema conformance', () => {
       expect(
         result.error?.issues.some(
           (issue) =>
-            issue.message === 'Text cannot be blank.' &&
+            issue.message === 'This string cannot be blank.' &&
             issue.path.join('.').endsWith(path.join('.')),
         ),
       ).toBe(true);

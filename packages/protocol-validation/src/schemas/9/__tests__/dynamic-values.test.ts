@@ -147,7 +147,7 @@ describe('dynamic values in stage text', () => {
       expect.objectContaining({
         path: `stages.${index}.content.en`,
         message:
-          'The "EgoName" attribute of the participant can be missing, so the text needs a version for when it is missing, and can show it only in its other versions.',
+          'The "EgoName" attribute of the participant can be missing, so this string needs a version for when it is missing. It can show the value only in its other versions.',
       }),
     ]);
   });
@@ -188,7 +188,7 @@ describe('dynamic values in stage text', () => {
     expect(issuesOf(protocol)).toEqual([
       {
         path: `stages.${index}.content.en`,
-        message: `This text cannot use "${name}": ${NOTHING}.`,
+        message: `This string cannot use "${name}": ${NOTHING}.`,
       },
     ]);
   });
@@ -202,7 +202,7 @@ describe('dynamic values in stage text', () => {
     expect(issuesOf(protocol)).toEqual([
       {
         path: `stages.${index}.content.en`,
-        message: 'This text refers to an attribute that no longer exists.',
+        message: 'This string refers to an attribute that no longer exists.',
       },
     ]);
   });
@@ -219,7 +219,7 @@ describe('dynamic values in stage text', () => {
     });
     expect(issuesOf(protocol)).toEqual([
       expect.objectContaining({
-        message: 'This text has an If block whose rules no longer exist.',
+        message: 'This string has an If block whose rules no longer exist.',
       }),
     ]);
   });
@@ -298,7 +298,7 @@ describe('dynamic values in stage text', () => {
         ).toEqual([
           expect.objectContaining({
             message:
-              'This text chooses its wording by the "Category" attribute of the node this stage is about, but one of its versions is for an option that no longer exists.',
+              'This string chooses its wording by the "Category" attribute of the node this stage is about, but one of its versions is for an option that no longer exists.',
           }),
         ]);
       }
@@ -314,7 +314,7 @@ describe('dynamic values in stage text', () => {
       ).toEqual([
         expect.objectContaining({
           message:
-            'This text chooses its wording by each answer of the "Nickname" attribute of the node this stage is about, but only a categorical, ordinal or yes/no attribute can have a different version for each answer.',
+            'This string chooses its wording by each answer of the "Nickname" attribute of the node this stage is about, but only a categorical, ordinal or yes/no attribute can have a different version for each answer.',
         }),
       ]);
     });
@@ -340,7 +340,7 @@ describe('dynamic values in stage text', () => {
       (protocol.codebook.node as Record<string, { variables: Variables }>)[
         testTypeId('person')
       ]!.variables;
-    const UNLABELLED = `The "Flag" attribute of the node this stage is about cannot be shown as words. "Flag" is a yes/no attribute without labels for both of its answers. Add a label for yes and for no to "Flag", or give the text a different wording for each answer.`;
+    const UNLABELLED = `The "Flag" attribute of the node this stage is about cannot be shown as words. "Flag" is a yes/no attribute without labels for both of its answers. Add a label for yes and for no to "Flag", or give this string a different wording for each answer.`;
 
     it('shows a yes/no attribute with a label for each answer', () => {
       expect(issuesOf(askingInAlterForm(guarded(FLAG)))).toEqual([]);
@@ -377,7 +377,7 @@ describe('dynamic values in stage text', () => {
       ).toEqual([
         expect.objectContaining({
           message:
-            'This text chooses its wording by the "Flag" attribute of the node this stage is about, but one of its versions is neither for yes nor for no.',
+            'This string chooses its wording by the "Flag" attribute of the node this stage is about, but one of its versions is neither for yes nor for no.',
         }),
       ]);
     });
@@ -651,7 +651,7 @@ describe('dynamic values in stage text', () => {
         expect(issuesOf(protocol)).toEqual([
           expect.objectContaining({
             message:
-              'This text cannot use the label of the node this stage is about, because the text does not refer to that node.',
+              'This string cannot use the label of the node this stage is about, because the string does not refer to that node.',
           }),
         ]);
       });
@@ -696,7 +696,7 @@ describe('dynamic values in stage text', () => {
         expect(issuesOf(misplaced)).toEqual([
           expect.objectContaining({
             message: expect.stringContaining(
-              'This text cannot use the label of the node this stage is about, because the text does not refer to that node.',
+              'This string cannot use the label of the node this stage is about, because the string does not refer to that node.',
             ),
           }),
         ]);
@@ -757,7 +757,7 @@ describe('dynamic values in stage text', () => {
         expect(issuesOf(protocol)).toEqual([
           expect.objectContaining({
             message:
-              'This text chooses its wording by each value of the label of the first node of the pair, but only a categorical, ordinal or yes/no attribute can have a different version for each answer.',
+              'This string chooses its wording by each value of the label of the first node of the pair, but only a categorical, ordinal or yes/no attribute can have a different version for each answer.',
           }),
         ]);
       });
@@ -813,7 +813,7 @@ describe('dynamic values in stage text', () => {
         ).toEqual([
           expect.objectContaining({
             message:
-              'Whether the node is the participant cannot be shown as words. It chooses which version of the text is shown. Give the text a version for the participant and a version for everyone else.',
+              'Whether the node is the participant cannot be shown as words. It chooses which version of this string is shown. Give this string a version for the participant and a version for everyone else.',
           }),
         ]);
       });
@@ -849,7 +849,7 @@ describe('dynamic values in stage text', () => {
               String(stageIndex(protocol, 'familyPedigree')) +
               '.form.fields.0.prompt.en',
             message:
-              'This text chooses its wording by whether the node is the participant, but one of its versions is neither for the participant nor for everyone else.',
+              'This string chooses its wording by whether the node is the participant, but one of its versions is neither for the participant nor for everyone else.',
           }),
         ]);
       });
@@ -862,7 +862,7 @@ describe('dynamic values in stage text', () => {
       expect(issuesOf(protocol)).toEqual([
         expect.objectContaining({
           message:
-            'This text cannot use the "Nickname" attribute of the node this stage is about, because the text does not refer to that node.',
+            'This string cannot use the "Nickname" attribute of the node this stage is about, because the string does not refer to that node.',
         }),
       ]);
     });
@@ -881,7 +881,7 @@ describe('dynamic values in stage text', () => {
         expect.arrayContaining([
           expect.objectContaining({
             message:
-              'This text cannot use the "Name" attribute of the node this stage is about, because the attribute is encrypted.',
+              'This string cannot use the "Name" attribute of the node this stage is about, because the attribute is encrypted.',
           }),
         ]),
       );
@@ -962,7 +962,7 @@ describe('dynamic values in stage text', () => {
         expect.objectContaining({
           path: expect.stringMatching(/content\.fr$/),
           message:
-            'The "EgoName" attribute of the participant can be missing, so the text needs a version for when it is missing, and can show it only in its other versions.',
+            'The "EgoName" attribute of the participant can be missing, so this string needs a version for when it is missing. It can show the value only in its other versions.',
         }),
       ]);
       // A name that refers to nothing.

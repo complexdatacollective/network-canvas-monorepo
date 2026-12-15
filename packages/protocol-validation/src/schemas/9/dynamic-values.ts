@@ -496,7 +496,7 @@ export const dynamicValueUnshowableReason = (
   if (labelled(true) && labelled(false)) return undefined;
   const attribute =
     variable.name === undefined ? 'the yes/no attribute' : `"${variable.name}"`;
-  return `${attribute} is a yes/no attribute without labels for both of its answers. Add a label for yes and for no to ${attribute}, or give the text a different wording for each answer.`;
+  return `${attribute} is a yes/no attribute without labels for both of its answers. Add a label for yes and for no to ${attribute}, or give this string a different wording for each answer.`;
 };
 
 /**
@@ -767,7 +767,7 @@ export const dynamicValueStatus = (
     if (condition.about !== undefined && !context.roles.has(condition.about)) {
       return {
         status: 'unavailable',
-        problem: `has an If block whose rules are about ${roleName(condition.about, context)}, which this text does not refer to`,
+        problem: `has an If block whose rules are about ${roleName(condition.about, context)}, which the string does not refer to`,
       };
     }
     const cases = givenCases(BOOLEAN_CASES, caseKeys);
@@ -786,14 +786,14 @@ export const dynamicValueStatus = (
         optional: false,
         ...(cases.exhaustive && { exhaustive: true }),
         unshowable:
-          'It chooses which version of the text is shown. Give the text a version for when its rules are met and a version for when they are not.',
+          'It chooses which version of this string is shown. Give this string a version for when its rules are met and a version for when they are not.',
       },
     };
   }
   if (!context.roles.has(parsed.role)) {
     return {
       status: 'unavailable',
-      problem: `cannot use ${description}, because the text does not refer to ${
+      problem: `cannot use ${description}, because the string does not refer to ${
         parsed.role === 'ego'
           ? 'the participant'
           : parsed.role === 'edge'
@@ -840,7 +840,7 @@ export const dynamicValueStatus = (
         optional: false,
         ...(cases.exhaustive && { exhaustive: true }),
         unshowable:
-          'It chooses which version of the text is shown. Give the text a version for the participant and a version for everyone else.',
+          'It chooses which version of this string is shown. Give this string a version for the participant and a version for everyone else.',
       },
     };
   }

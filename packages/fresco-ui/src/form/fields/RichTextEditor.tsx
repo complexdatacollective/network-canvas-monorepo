@@ -140,7 +140,7 @@ import {
 const messages = defineMessages({
   insertMenuRequiredMissing: {
     id: 'frescoUi.richTextEditor.insertMenuRequiredMissing',
-    defaultMessage: 'Something this text requires is not in it yet',
+    defaultMessage: 'Something that this string requires is missing',
     description:
       'Second line of the tooltip, and part of the accessible name, of the toolbar button that opens the rich text editor’s insert menu, while the menu offers something, such as a person’s name, that the text being written must include and does not include yet.',
   },

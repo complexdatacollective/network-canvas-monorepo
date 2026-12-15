@@ -98,7 +98,7 @@ const parseMessage = (message: string): MessageFormatElement[] | string => {
     parsed = parse(message, PARSE_OPTIONS);
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
-    parsed = `Text is not valid message syntax (${error.message}).`;
+    parsed = `This string is not valid ICU message syntax (${error.message}).`;
   }
   if (parsedMessages.size >= PARSED_MESSAGES_KEPT) {
     const oldest = parsedMessages.keys().next();
@@ -340,10 +340,10 @@ const hasChoice = (elements: readonly MessageFormatElement[]): boolean =>
   );
 
 const BLANK_PROBLEM =
-  'Text cannot be blank in every version: at least one of its versions must show some text or a value.';
+  'This string cannot be blank in every version. At least one version must show some text or a value.';
 
 const MARKER_PROBLEM =
-  'Text cannot contain the private-use character U+E000: the interview uses it to place values.';
+  'A string cannot contain the private-use character U+E000, because it is used to mark where values go during the interview.';
 
 /**
  * Whether some version holds a line break. A version of a piece of text is
@@ -412,7 +412,7 @@ export const findFormattedMessageProblem = (
   const elements = parseMessage(message);
   if (typeof elements === 'string') return undefined;
   if (versionHoldsLineBreak(elements)) {
-    return 'A version of this text cannot contain a line break. Put the line break outside the versions.';
+    return 'A version of this string cannot contain a line break. Put the line break outside the versions.';
   }
   if (linkHoldsValue(elements)) {
     return 'A link address cannot contain a value. Put the value in the words of the link, or outside the link.';
@@ -447,7 +447,7 @@ export const findDynamicMessageSyntaxProblem = (
         node.type !== TYPE.argument &&
         node.type !== TYPE.pound
       ) {
-        return 'This text cannot format numbers, dates or times, or contain tags.';
+        return 'This string cannot format numbers, dates or times, and cannot contain tags.';
       }
     }
     return undefined;
@@ -480,7 +480,7 @@ const atSentenceStart = (description: string): string =>
   description.charAt(0).toUpperCase() + description.slice(1);
 
 const unguarded = (value: DynamicValueArgument): string =>
-  `${atSentenceStart(value.description)} can be missing, so the text needs a version for when it is missing, and can show it only in its other versions.`;
+  `${atSentenceStart(value.description)} can be missing, so this string needs a version for when it is missing. It can show the value only in its other versions.`;
 
 const findElementsProblem = (
   elements: readonly MessageFormatElement[],
@@ -514,7 +514,7 @@ const findElementsProblem = (
             key !== MISSING_CASE &&
             !value.cases.includes(key)
           ) {
-            return `This text has a version that ${value.description} can never choose.`;
+            return `This string has a version that ${value.description} can never choose.`;
           }
           // A case version is read only when the value is that case, so it
           // has a value; `other` only once `missing` has taken the rest. A
@@ -536,7 +536,7 @@ const findElementsProblem = (
         const value = argumentOf(name);
         if (typeof value === 'string') return value;
         if (!value.numeric || element.pluralType !== 'cardinal') {
-          return `${atSentenceStart(value.description)} is not a number, so it cannot choose a version of the text by number.`;
+          return `${atSentenceStart(value.description)} is not a number, so it cannot choose a version by number.`;
         }
         if (element.offset !== 0) {
           return `The singular and plural versions for ${value.description} cannot use an offset.`;
@@ -560,7 +560,7 @@ const findElementsProblem = (
       case TYPE.time:
       case TYPE.tag:
       default:
-        return 'This text cannot format numbers, dates or times, or contain tags.';
+        return 'This string cannot format numbers, dates or times, and cannot contain tags.';
     }
   }
   return undefined;
