@@ -406,8 +406,8 @@ describe('a row of a stage editor list, opened in its dialog', () => {
   });
 
   /**
-   * A Dyad Census prompt is two topics: the edge type that a yes creates,
-   * with the pairs of nodes that it decides, and the question itself. Each is
+   * A Dyad Census prompt is two topics: the question itself, and the edge
+   * type that a yes creates, with the pairs of nodes that it decides. Each is
    * a group of its own under the dialog title.
    */
   it('heads the two groups of a Dyad Census prompt under its title', async () => {
@@ -423,8 +423,8 @@ describe('a row of a stage editor list, opened in its dialog', () => {
     const dialog = await screen.findByRole('dialog');
     expect(headingLadder(dialog)).toEqual([
       'h2: Edit prompt',
-      'h3: Edges created by this prompt',
       'h3: Participant prompt',
+      'h3: Edges created by this prompt',
     ]);
     await expectHeadingOrder(3);
   });
