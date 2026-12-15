@@ -18,9 +18,9 @@ const submit = (requestId: string) => ({
 
 describe("a write's idempotency key", () => {
   it('is refused past the length a host can file it under', () => {
-    // Studio files the key in `protocol_write_receipts`, whose own check is
-    // `BETWEEN 1 AND 512`. A longer one has to be a bad request here rather
-    // than a database error there.
+    // A host may file the key in a column checked `BETWEEN 1 AND 512`. A
+    // longer one has to be a bad request here rather than a database error
+    // there.
     expect(Exit.isSuccess(decode(submit('k'.repeat(512))))).toBe(true);
     expect(Exit.isSuccess(decode(submit('k'.repeat(513))))).toBe(false);
     expect(Exit.isSuccess(decode(submit('')))).toBe(false);

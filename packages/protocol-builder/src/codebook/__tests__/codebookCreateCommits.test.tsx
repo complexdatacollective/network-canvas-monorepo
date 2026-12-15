@@ -419,9 +419,9 @@ describe('a codebook lock whose acquire answer is lost', () => {
     await waitFor(() => expect(answer).toHaveTextContent(/could not be sent/));
     expect(personVariableNames(host)).toEqual(before);
 
-    // And the section is free. Studio renews this tab's lease for as long as
-    // the tab is there, so a lock left behind by an unanswered acquire is one
-    // the collaborators of that section wait out until it closes.
+    // And the section is free. A host may renew this tab's lease for as long
+    // as the tab is open, so a lock left behind by an unanswered acquire is
+    // one the collaborators of that section wait out until it closes.
     const after = await collaborator.rpcCall('AcquireLock', {
       protocolId: host.protocolId,
       sectionId: PERSON,

@@ -169,9 +169,9 @@ it('keeps one resource client across a staging change', async () => {
 /**
  * An edit lasts as long as the researcher is on one stage, and no longer.
  *
- * A host does not unmount the editor to open another stage: Studio selects
- * another screen in its outline, which changes `target` on the element it
- * already has. What the researcher imported into the first stage and never
+ * A host need not unmount the editor to open another stage: one that selects
+ * another screen in an outline changes `target` on the element it already
+ * has. What the researcher imported into the first stage and never
  * saved belongs to that stage's edit, so the move has to end it — otherwise
  * the second stage's save promotes those files into the protocol's manifest,
  * where nothing refers to them and nothing will take them out again.

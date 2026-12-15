@@ -64,7 +64,7 @@ export function createStageSectionsStore(
     subscribe: (listener) => {
       listeners.add(listener);
       // Watched only while somebody is looking. A host that renders no section
-      // list — Studio today, and every editor test — leaves this store idle
+      // list, as every editor test does, leaves this store idle
       // rather than resolving every section on every keystroke for nobody.
       stopWatching ??= watch(outline, storeApi, notify);
       return () => {

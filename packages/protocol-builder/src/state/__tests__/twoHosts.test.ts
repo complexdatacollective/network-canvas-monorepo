@@ -77,7 +77,7 @@ afterEach(async () => {
 /**
  * The same contract served two ways. Every assertion below runs against both,
  * so a claim that holds in process and not across the socket protocol and
- * serialization Studio's editor uses — or the other way round — fails here
+ * serialization a remote host's editor uses — or the other way round — fails here
  * rather than in a host.
  */
 const hosts: readonly Readonly<{ name: string; serve(): Promise<Served> }>[] = [

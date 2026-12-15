@@ -243,7 +243,7 @@ async function rewriteSection(
     if (acquired.refusal === undefined) {
       // An acquire with no refusal on it never reached an answer: the
       // socket dropped, and the host may well have granted the lock before
-      // it did. Studio's lease is renewed for as long as the tab is there,
+      // it did. A host may renew the lease for as long as the tab is open,
       // so a lock nobody knows about is one the section's collaborators
       // wait out until the tab closes. Best effort, like every other
       // release: a host that will not take it leaves nothing to act on.

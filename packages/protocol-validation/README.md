@@ -70,4 +70,4 @@ A migration changes a protocol document and nothing else. No Network Canvas
 host migrates stored protocols or interviews. Interviewer and Fresco keep
 schema 8 ones as they are and run them in a bundled schema 8 interview;
 upgrading a protocol happens only on import, or makes a new schema 9 copy with
-no interviews. Studio stores only the current schema version.
+no interviews.

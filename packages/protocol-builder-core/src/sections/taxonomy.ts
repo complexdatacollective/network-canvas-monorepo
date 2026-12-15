@@ -9,7 +9,7 @@ export type SectionRef =
 
 declare const protocolSectionIdBrand: unique symbol;
 
-/** Client-safe identity shared by Studio storage, sync, and editor hosts. */
+/** Client-safe identity shared by section storage, sync, and editor hosts. */
 export type ProtocolSectionId = string & {
   readonly [protocolSectionIdBrand]: true;
 };

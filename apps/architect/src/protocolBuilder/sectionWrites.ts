@@ -251,7 +251,7 @@ function submitStage(
   // end, so a stage is never rewritten into one or out of one: either would
   // leave a stage no participant could reach, or none to end at. The reducer
   // would write either, and the protocol would then fail validation, so it is
-  // refused here, as Studio's host refuses it.
+  // refused here.
   const current = getProtocol(store.getState())?.stages.find(
     ({ id }) => id === stageId,
   );
@@ -467,7 +467,7 @@ export async function deleteStageSection(
   // The interview has to end at a finish stage, so the last one stays. The
   // contract has no refusal of its own for that, and the stage order naming
   // the stage is the reference that is not taken out, so it is the one the
-  // refusal names, as Studio's host does.
+  // refusal names.
   const stages = protocol?.stages ?? [];
   if (isLastFinishStage(stages, stageId)) {
     return {
