@@ -5,6 +5,7 @@ import {
   type Codebook,
   type Filter,
   type FormField,
+  migrateProtocol,
   type Panel,
   type Stage,
 } from '@codaco/protocol-validation';
@@ -490,6 +491,146 @@ describe('parseExternalNetworkAsset', () => {
       expect(attributes).toEqual({ [NAME]: 'Ada' });
     });
   });
+});
+
+// Two node types of a schema 8 protocol each had a layout variable called
+// `Position`. Schema 9 layout names are unique, so the migration renames the
+// second layout `Position_Place`, and a roster file written for the schema 8
+// protocol still names it `Position`.
+describe('a roster written for a schema 8 protocol', () => {
+  const PERSON_SPOT = testVariableId('person-spot');
+  const PLACE_SPOT = testVariableId('place-spot');
+  const nodeType = (
+    name: string,
+    nameId: string,
+    spotId: string,
+    color: string,
+  ) => ({
+    name,
+    color,
+    shape: { default: 'circle' },
+    variables: {
+      [nameId]: { name: 'Name', type: 'text', component: 'Text' },
+      [spotId]: { name: 'Position', type: 'layout' },
+    },
+  });
+  const stages = (type: string, spot: string) => [
+    {
+      id: testId(`${type} names`),
+      type: 'NameGenerator',
+      label: 'Names',
+      subject: { entity: 'node', type },
+      form: {
+        title: 'Add',
+        fields: [
+          {
+            id: testId(`${type} name field`),
+            variable: type === PERSON ? NAME : PLACE_NAME,
+            prompt: 'Name',
+          },
+        ],
+      },
+      prompts: [{ id: testId(`${type} names prompt`), text: 'Who?' }],
+    },
+    {
+      id: testId(`${type} map`),
+      type: 'Sociogram',
+      label: 'Map',
+      subject: { entity: 'node', type },
+      background: { concentricCircles: 4 },
+      prompts: [
+        {
+          id: testId(`${type} map prompt`),
+          text: 'Place them',
+          layout: { layoutVariable: spot },
+        },
+      ],
+    },
+  ];
+  const migrated = migrateProtocol(
+    {
+      name: 'Places',
+      schemaVersion: 8,
+      codebook: {
+        node: {
+          [PERSON]: nodeType('Person', NAME, PERSON_SPOT, 'node-color-seq-1'),
+          [PLACE]: nodeType(
+            'Place',
+            PLACE_NAME,
+            PLACE_SPOT,
+            'node-color-seq-2',
+          ),
+        },
+        edge: {},
+        ego: { variables: {} },
+      },
+      assetManifest: {},
+      stages: [...stages(PERSON, PERSON_SPOT), ...stages(PLACE, PLACE_SPOT)],
+    },
+    9,
+  );
+
+  const parse = (sourceFileName: string, type: string) =>
+    parseExternalNetworkAsset({
+      sourceFileName,
+      url: 'stub://roster',
+      codebook: migrated.codebook,
+      subject: { entity: 'node', type },
+    });
+
+  it('migrates to two layouts, the second renamed', () => {
+    expect(migrated.codebook.layouts).toEqual({
+      [PERSON_SPOT]: { name: 'Position' },
+      [PLACE_SPOT]: { name: 'Position_Place' },
+    });
+  });
+
+  it.each([
+    ['the first node type', PERSON, NAME, PERSON_SPOT],
+    ['the second node type', PLACE, PLACE_NAME, PLACE_SPOT],
+  ])(
+    'reads the Position_x and Position_y columns of a CSV roster for %s as a position in its own layout',
+    async (_label, type, nameId, spotId) => {
+      stubFetch({
+        'stub://roster': 'Name,Position_x,Position_y\nAda,0.25,0.75\n',
+      });
+
+      const [node] = await parse('roster.csv', type);
+
+      expect(node?.[entityAttributesProperty]).toEqual({
+        [nameId]: 'Ada',
+        [spotId]: { x: 0.25, y: 0.75 },
+      });
+    },
+  );
+
+  it.each([
+    ['the first node type', PERSON, NAME, PERSON_SPOT],
+    ['the second node type', PLACE, PLACE_NAME, PLACE_SPOT],
+  ])(
+    'reads the Position attribute of a JSON roster for %s as a position in its own layout',
+    async (_label, type, nameId, spotId) => {
+      stubFetch({
+        'stub://roster': JSON.stringify({
+          nodes: [
+            {
+              [entityAttributesProperty]: {
+                Name: 'Ada',
+                Position: { x: 0.2, y: 0.3 },
+              },
+            },
+          ],
+        }),
+      });
+
+      const [node] = await parse('roster.json', type);
+
+      expect(node?.[entityAttributesProperty]).toEqual({
+        [nameId]: 'Ada',
+        [spotId]: { x: 0.2, y: 0.3 },
+      });
+    },
+  );
 });
 
 describe('collectRosterExternalData', () => {

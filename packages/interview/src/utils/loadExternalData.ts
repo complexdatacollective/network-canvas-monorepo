@@ -166,6 +166,7 @@ export const makeVariableUUIDReplacer =
             codebookDefinition?.variables,
             attributeKey,
             protocolCodebook.layouts,
+            codebookDefinition?.rosterLayoutNames,
           );
           const earlier = headingByKey.get(key);
           if (earlier !== undefined) {
