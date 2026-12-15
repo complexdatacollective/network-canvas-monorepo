@@ -442,7 +442,8 @@ describe('NetworkComposer with encrypted variables', () => {
       tapNode(nodeButton);
     });
 
-    const notesInput = await screen.findByLabelText(/notes/i);
+    // Shown locked for as long as it is being decrypted.
+    const notesInput = await screen.findByRole('textbox', { name: /notes/i });
     expect(notesInput).toHaveProperty('value', 'Met at work');
     expect(screen.getByRole('heading', { name: 'Alice' })).toBeTruthy();
 
@@ -463,7 +464,7 @@ describe('NetworkComposer with encrypted variables', () => {
     ).toBe('Alice');
   });
 
-  it('keeps encrypted values out of the drawer until the passphrase is entered', async () => {
+  it('shows encrypted values in the drawer locked until the passphrase is entered', async () => {
     const store = await makeStore({
       nodes: [await makeEncryptedNode()],
       locked: true,
@@ -475,14 +476,55 @@ describe('NetworkComposer with encrypted variables', () => {
       tapNode(nodeButton);
     });
 
-    expect(await screen.findByText(passphraseNotice)).toBeTruthy();
-    expect(screen.queryByLabelText(/notes/i)).toBeNull();
+    const lockedNotes = await screen.findByLabelText(/notes/i);
+    expect(lockedNotes).toBeDisabled();
+    expect(lockedNotes).toHaveAttribute('type', 'password');
+    expect(lockedNotes).not.toHaveValue('');
+    expect(screen.queryByRole('textbox', { name: /notes/i })).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Place' })).toBeEnabled();
+    expect(screen.getByRole('heading', { name: '🔒' })).toBeTruthy();
+    expect(screen.queryByText(passphraseNotice)).toBeNull();
     expect(screen.queryByDisplayValue(/\d+,\d+,\d+/)).toBeNull();
 
     await act(() => unlockWith(store, PASSPHRASE));
 
-    const notesInput = await screen.findByLabelText(/notes/i);
+    const notesInput = await screen.findByRole('textbox', { name: /notes/i });
     expect(notesInput).toHaveProperty('value', 'Met at work');
+    expect(screen.getByRole('heading', { name: 'Alice' })).toBeTruthy();
+  });
+
+  it('saves a change to another answer in the drawer without touching the locked ones', async () => {
+    const node = await makeEncryptedNode();
+    const store = await makeStore({ nodes: [node], locked: true });
+    renderComposer(store);
+
+    const nodeButton = await screen.findByRole('button', { name: /🔒/ });
+    act(() => {
+      tapNode(nodeButton);
+    });
+
+    expect(await screen.findByLabelText(/notes/i)).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Place' }), {
+      target: { value: 'Work' },
+    });
+
+    await waitFor(
+      () =>
+        expect(
+          store.getState().session.network.nodes[0]?.[entityAttributesProperty][
+            PLACE_VAR
+          ],
+        ).toBe('Work'),
+      { timeout: 3000 },
+    );
+    const [saved] = store.getState().session.network.nodes;
+    expect(saved?.[entityAttributesProperty]).toEqual({
+      ...node[entityAttributesProperty],
+      [PLACE_VAR]: 'Work',
+    });
+    expect(saved?.[entitySecureAttributesMeta]).toEqual(
+      node[entitySecureAttributesMeta],
+    );
   });
 
   it('shows the answers of a person that cannot be read as unavailable, once, without asking for the passphrase again', async () => {
@@ -490,9 +532,9 @@ describe('NetworkComposer with encrypted variables', () => {
     const store = await makeStore({ nodes: [await makeCopiedNode()] });
     await openCopiedNode(store);
 
-    const notesInput = await screen.findByLabelText(
-      /notes/i,
-      {},
+    const notesInput = await screen.findByRole(
+      'textbox',
+      { name: /notes/i },
       { timeout: 3000 },
     );
     expect(notesInput).toHaveValue('Answer unavailable');
@@ -756,7 +798,8 @@ describe('NetworkComposer saving edits in the order they were made', () => {
     act(() => {
       tapNode(nodeButton);
     });
-    const notesInput = await screen.findByLabelText(/notes/i);
+    // Shown locked for as long as it is being decrypted.
+    const notesInput = await screen.findByRole('textbox', { name: /notes/i });
     await waitFor(() => expect(notesInput).toHaveValue('Met at work'));
     return notesInput;
   }

@@ -52,7 +52,7 @@ import { getCodebook } from '../../store/modules/protocol';
 import { useAppDispatch } from '../../store/store';
 import { useInterviewToast } from '../../toast/useInterviewToast';
 import type { StageProps } from '../../types';
-import type { PassphraseNoticeStatus } from '../Anonymisation/PassphraseNotice';
+import { LOCKED_LABEL } from '../Anonymisation/nodeLabel';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
 import { useProtectedFormValues } from '../Anonymisation/useProtectedFormValues';
 import { interfaceMessages } from '../messages';
@@ -84,11 +84,7 @@ type DrawerEditor = {
   form: ComposerForm | undefined;
   subject: Subject;
   attributes: NcNode[typeof entityAttributesProperty];
-  unavailable?: readonly string[];
-  passphraseStatus?: PassphraseNoticeStatus;
 };
-
-const NO_ATTRIBUTES: DrawerEditor['attributes'] = {};
 
 const sameEditor = (a: DrawerEditor, b: DrawerEditor) =>
   a.kind === b.kind &&
@@ -97,9 +93,7 @@ const sameEditor = (a: DrawerEditor, b: DrawerEditor) =>
   a.form === b.form &&
   a.subject.entity === b.subject.entity &&
   a.subject.type === b.subject.type &&
-  a.attributes === b.attributes &&
-  a.unavailable === b.unavailable &&
-  a.passphraseStatus === b.passphraseStatus;
+  a.attributes === b.attributes;
 
 const NetworkComposer = (stageProps: NetworkComposerProps) => {
   const intl = useAppIntl();
@@ -220,11 +214,14 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
   );
   const baseValidationContext = useStageSelector(getValidationContext);
   // A new person, so the rules read only the others' stored answers.
-  const { context: quickAddValidationNetwork } = useValidationNetwork(
+  const { contextFor: quickAddValidationNetworkFor } = useValidationNetwork(
     baseValidationContext,
     baseValidationContext.stageSubject,
     [stage.quickAdd],
     undefined,
+  );
+  const quickAddValidationNetwork = quickAddValidationNetworkFor(
+    stage.quickAdd,
   );
   const quickAddValidationContext: ValidationContext | undefined =
     baseValidationContext.stageSubject
@@ -633,10 +630,6 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
     drawerFields,
     stageVariables,
   );
-  const selectedNodePassphraseStatus: PassphraseNoticeStatus | undefined =
-    selectedNodeValues.status === 'ready'
-      ? undefined
-      : selectedNodeValues.status;
 
   const selectedEdge =
     selectedEdgeId !== null
@@ -655,15 +648,18 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
   // no form to edit (it then shows an empty state).
   const currentEditor: DrawerEditor | null = (() => {
     if (selectedNode !== null) {
-      const ready =
-        selectedNodeValues.status === 'ready' ? selectedNodeValues : undefined;
-      const attributes = ready?.values ?? NO_ATTRIBUTES;
+      const { values: attributes, unavailable, locked } = selectedNodeValues;
       const rawName = attributes[stage.quickAdd];
-      const title = ready?.unavailable.includes(stage.quickAdd)
-        ? intl.formatMessage(runtimeMessages.answerUnavailable)
-        : typeof rawName === 'string' && rawName.trim() !== ''
-          ? rawName
-          : intl.formatMessage(runtimeMessages.unnamed);
+      // A locked name is labelled as the canvas labels a locked person.
+      const title =
+        Object.hasOwn(locked, stage.quickAdd) &&
+        locked[stage.quickAdd] === 'answered'
+          ? LOCKED_LABEL
+          : unavailable.includes(stage.quickAdd)
+            ? intl.formatMessage(runtimeMessages.answerUnavailable)
+            : typeof rawName === 'string' && rawName.trim() !== ''
+              ? rawName
+              : intl.formatMessage(runtimeMessages.unnamed);
       return {
         kind: 'node',
         entityId: selectedNode[entityPrimaryKeyProperty],
@@ -671,8 +667,6 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
         form: stage.nodeForm,
         subject: stage.subject,
         attributes,
-        unavailable: ready?.unavailable,
-        passphraseStatus: selectedNodePassphraseStatus,
       };
     }
     if (selectedEdge !== null) {
@@ -847,8 +841,6 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
             form={editor.form}
             subject={editor.subject}
             attributes={editor.attributes}
-            unavailable={editor.unavailable}
-            passphraseStatus={editor.passphraseStatus}
             onSave={(id, data) =>
               editor.kind === 'node'
                 ? actions.updateNodeAttributes(id, data, `node-attr:${id}`)

@@ -519,3 +519,64 @@ describe('the node label in a Family Pedigree panel’s questions', () => {
     expect(canvasLabel('mum')).toBe('Mother');
   }, 60_000);
 });
+
+/** Enters the passphrase through the banner that asks for it, and waits for
+ * the key to be in force. */
+async function enterPassphrase(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByTestId('passphrase-banner'));
+  const dialog = await screen.findByRole('dialog', { name: 'Passphrase' });
+  await user.type(
+    within(dialog).getByLabelText(/^Passphrase/, { selector: 'input' }),
+    PASSPHRASE,
+  );
+  await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
+  // Deriving the key takes a moment.
+  await waitFor(
+    () =>
+      expect(screen.queryByTestId('passphrase-banner')).not.toBeInTheDocument(),
+    { timeout: 30_000 },
+  );
+}
+
+describe('a Family Pedigree panel before the passphrase is entered', () => {
+  const lockedName = () =>
+    within(panel()).getByLabelText(/^Name/, { selector: 'input' });
+
+  it('edits a relative, keeping their protected name as stored', async () => {
+    await interview({ mumEncryptedName: 'Julie', mumOccupation: 'Nurse' });
+    const user = await openPanelOf('mum');
+
+    expect(lockedName()).toBeDisabled();
+    expect(lockedName()).toHaveAttribute('type', 'password');
+    expect(lockedName()).not.toHaveValue('');
+    expect(lockedName()).not.toHaveValue('Julie');
+    const occupation = within(panel()).getByRole('textbox', {
+      name: /^Occupation/,
+    });
+    expect(occupation).toHaveValue('Nurse');
+    await user.clear(occupation);
+    await user.type(occupation, 'Doctor');
+    await saveAndClose(user);
+
+    // Her name still decrypts, and the answer was saved.
+    await enterPassphrase(user);
+    await waitFor(() => expect(canvasLabel('mum')).toBe('Julie'));
+    await openPanelOf('mum');
+    expect(nameBox()).toHaveValue('Julie');
+    expect(
+      within(panel()).getByRole('textbox', { name: /^Occupation/ }),
+    ).toHaveValue('Doctor');
+  }, 60_000);
+
+  it('shows a protected label saved on an earlier visit as no name', async () => {
+    await interview({
+      mumEncryptedName: 'Mother (on an earlier visit)',
+      encryptedNameIsSavedLabel: true,
+    });
+    await openPanelOf('mum');
+
+    expect(lockedName()).toBeDisabled();
+    expect(lockedName()).toHaveAttribute('type', 'password');
+    expect(lockedName()).toHaveValue('');
+  });
+});

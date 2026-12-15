@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -172,7 +173,7 @@ async function storedName(node: NcNode | undefined) {
 }
 
 describe('NameGenerator asking for encrypted answers', () => {
-  it('takes no new answers, and opens no one for editing, until the passphrase is entered', async () => {
+  it('takes no new people until the passphrase is entered, and opens a tapped person with the protected answer locked', async () => {
     const person = await makeEncryptedPerson('n1', 'Alice', 'pw');
     const { store } = await renderNameGenerator({ nodes: [person] });
 
@@ -181,15 +182,20 @@ describe('NameGenerator asking for encrypted answers', () => {
     expect(store.getState().ui.showPassphrasePrompter).toBe(true);
 
     expect(tapNode).toBeInstanceOf(Function);
-    await act(async () => {
+    act(() => {
       tapNode?.(person);
-      await encryptionFor('pw');
     });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+    const dialog = await screen.findByRole('dialog');
+    const name = within(dialog).getByLabelText('Name');
+    expect(name).toBeDisabled();
+    expect(name).toHaveAttribute('type', 'password');
+    expect(within(dialog).queryByRole('textbox', { name: 'Name' })).toBeNull();
 
     await act(() => unlockWith(store, 'pw'));
     expect(add).toBeEnabled();
+    expect(
+      await within(dialog).findByRole('textbox', { name: 'Name' }),
+    ).toHaveValue('Alice');
   });
 
   it('opens a tapped person on their decrypted answers once the passphrase works', async () => {

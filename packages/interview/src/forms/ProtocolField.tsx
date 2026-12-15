@@ -91,7 +91,7 @@ export const shownLabel = ({ text, parts }: ResolvedProtocolText): ReactNode =>
  * A hint, which the field renders as markdown, with any dynamic values in it
  * marked out and kept out of the markdown.
  */
-const shownHint = ({ text, parts }: ResolvedProtocolText): ReactNode =>
+export const shownHint = ({ text, parts }: ResolvedProtocolText): ReactNode =>
   parts === undefined ? text : <DynamicMarkdown parts={parts} />;
 
 type ProtocolFieldProps = {

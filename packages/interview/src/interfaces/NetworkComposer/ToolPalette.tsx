@@ -213,7 +213,7 @@ export default function ToolPalette({
           }
         >
           {addNodeLocked ? (
-            <PassphraseNotice status="locked" className="w-72" />
+            <PassphraseNotice className="w-72" />
           ) : (
             <AddNodeInput
               placeholder={words.addNamePlaceholder}

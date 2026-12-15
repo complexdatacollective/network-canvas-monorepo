@@ -11,16 +11,12 @@ import {
   useRef,
   useState,
 } from 'react';
-import { useSelector } from 'react-redux';
 
 import {
   createMessageError,
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
-import { AppMessage } from '@codaco/app-i18n/react';
-import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
-import type { FieldValue } from '@codaco/fresco-ui/form/Field/types';
 import { FormWithoutProvider } from '@codaco/fresco-ui/form/Form';
 import { formMessages } from '@codaco/fresco-ui/form/hooks/useForm';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
@@ -53,11 +49,8 @@ import useBeforeNext from '../../hooks/useBeforeNext';
 import useReadyForNextStage from '../../hooks/useReadyForNextStage';
 import { useScrolledToBottom } from '../../hooks/useScrolledToBottom';
 import type { Subject } from '../../selectors/forms';
-import { makeGetCodebookVariablesForNodeType } from '../../selectors/protocol';
 import type { AttributePatch } from '../../store/entityAttributePatch';
 import type { BeforeNextFunction, Direction } from '../../types';
-import { usePassphrase } from '../Anonymisation/usePassphrase';
-import { useProtectedFormValues } from '../Anonymisation/useProtectedFormValues';
 import discardChangesDialog, {
   failedCheckReason,
 } from '../discardChangesDialog';
@@ -141,12 +134,7 @@ type SlideContentProps = {
   live: boolean;
 };
 
-type SlideFormProps = SlideContentProps & {
-  initialValues: Record<string, FieldValue>;
-  unavailableVariables: readonly string[];
-};
-
-const SlideContentInner = forwardRef<SlideHandle, SlideFormProps>(
+const SlideContentInner = forwardRef<SlideHandle, SlideContentProps>(
   function SlideContentInner(
     {
       item,
@@ -160,8 +148,6 @@ const SlideContentInner = forwardRef<SlideHandle, SlideFormProps>(
       form_kind,
       scrollAreaRef,
       live,
-      initialValues,
-      unavailableVariables,
     },
     ref,
   ) {
@@ -174,13 +160,12 @@ const SlideContentInner = forwardRef<SlideHandle, SlideFormProps>(
       componentByVariable,
       variableByFieldPath,
       passphraseNeeded,
+      locked,
     } = useProtocolForm({
       fields: form.fields,
       autoFocus: false,
-      initialValues,
       subject,
       currentEntityId: id,
-      unavailableVariables,
     });
 
     const handleSubmit: FormSubmitHandler = async (values) => {
@@ -217,7 +202,10 @@ const SlideContentInner = forwardRef<SlideHandle, SlideFormProps>(
       { paused: !live },
     );
 
-    const isReady = useFormReadyToContinue(hasScrolledToBottom);
+    const isReady = useFormReadyToContinue(
+      hasScrolledToBottom,
+      form.fields.some(({ variable }) => Object.hasOwn(locked, variable)),
+    );
     useEffect(() => {
       onReadyChange(isReady);
     }, [isReady, onReadyChange]);
@@ -278,94 +266,15 @@ const SlideContentInner = forwardRef<SlideHandle, SlideFormProps>(
   },
 );
 
-/**
- * Stands in for a slide whose answers are protected by the interview
- * passphrase while that passphrase is not in force (or its answers are still
- * being decrypted), so nothing can be entered that could not be saved.
- */
-const ProtectedSlide = forwardRef<
-  SlideHandle,
-  {
-    reason: 'pending' | 'locked';
-    onReadyChange: (ready: boolean) => void;
-  }
->(function ProtectedSlide({ reason, onReadyChange }, ref) {
-  const noticeRef = useRef<HTMLDivElement>(null);
-  const { lockedNotice } = usePassphrase();
-
-  useEffect(() => {
-    onReadyChange(false);
-  }, [onReadyChange]);
-
-  useImperativeHandle(ref, () => ({
-    validate: async () => false,
-    submit: async () => false,
-    isDirty: () => false,
-    unsavedReason: () => failedCheckReason(reason === 'locked'),
-    requestErrorFocus: () => noticeRef.current?.focus(),
-    getFieldErrors: () => [],
-  }));
-
-  const notice = reason !== 'pending' && (
-    <Alert
-      ref={noticeRef}
-      tabIndex={-1}
-      variant="info"
-      className="tablet-portrait:min-w-lg focusable max-w-2xl"
-    >
-      <AlertDescription>
-        <AppMessage message={lockedNotice} />
-      </AlertDescription>
-    </Alert>
-  );
-
-  return notice || null;
-});
-
-const NO_VARIABLES = {};
-
+// A question whose answer is protected and cannot be shown yet is shown
+// locked (see `useProtocolForm`), and the rest of the slide can be answered
+// and saved. The form stays mounted when the passphrase is entered, so
+// answers already given in the slide's other questions are kept.
 const SlideContent = forwardRef<SlideHandle, SlideContentProps>(
   function SlideContent(props, ref) {
-    const { item, form, subject } = props;
-    const getNodeVariables = useSelector(makeGetCodebookVariablesForNodeType);
-    const variables =
-      subject.entity === 'node' && subject.type
-        ? getNodeVariables(subject.type)
-        : NO_VARIABLES;
-    const protectedValues = useProtectedFormValues(
-      item,
-      form.fields,
-      variables,
-    );
-
-    if (protectedValues.status === 'pending') {
-      return (
-        <ProtectedSlide
-          ref={ref}
-          reason="pending"
-          onReadyChange={props.onReadyChange}
-        />
-      );
-    }
-
-    if (protectedValues.status === 'locked') {
-      return (
-        <ProtectedSlide
-          ref={ref}
-          reason="locked"
-          onReadyChange={props.onReadyChange}
-        />
-      );
-    }
-
     return (
       <FormStoreProvider>
-        <SlideContentInner
-          ref={ref}
-          {...props}
-          initialValues={protectedValues.values}
-          unavailableVariables={protectedValues.unavailable}
-        />
+        <SlideContentInner ref={ref} {...props} />
       </FormStoreProvider>
     );
   },
