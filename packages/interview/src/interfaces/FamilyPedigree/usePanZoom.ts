@@ -10,7 +10,7 @@ import {
 } from 'motion/react';
 import { type RefObject, useCallback, useMemo, useRef, useState } from 'react';
 
-import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
+import { useShouldSkipAnimations } from '@codaco/fresco-ui/hooks/useSafeAnimate';
 
 const MIN_SCALE = 0.3;
 const MAX_SCALE = 2.5;
@@ -315,7 +315,12 @@ export function usePanZoom({
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const scale = useMotionValue(1);
-  const reduceMotion = usePrefersReducedMotion();
+  // With motion reduced, or animations turned off (as they are in automated
+  // test hosts), the view jumps straight to where it is going, in the same
+  // call. Motion's own skipping is no substitute: it delays the jump until
+  // its next frame and returns nothing that can stop it, so a drag or zoom
+  // made in between would be undone when the jump lands.
+  const jump = useShouldSkipAnimations();
   const animations = useRef<AnimationPlaybackControls[]>([]);
   // Where an animated move is headed, while it is under way.
   const destination = useRef<View | null>(null);
@@ -380,7 +385,7 @@ export function usePanZoom({
     ): View => {
       stopAnimating();
       const target = { ...clampPan(nextX, nextY, nextScale), scale: nextScale };
-      if (!animated || reduceMotion) {
+      if (!animated || jump) {
         x.set(target.x);
         y.set(target.y);
         scale.set(nextScale);
@@ -394,7 +399,7 @@ export function usePanZoom({
       ];
       return target;
     },
-    [stopAnimating, clampPan, reduceMotion, x, y, scale],
+    [stopAnimating, clampPan, jump, x, y, scale],
   );
 
   // Zooms so the content point under (clientX, clientY) stays under it.
