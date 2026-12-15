@@ -242,7 +242,9 @@ describe('localizedString', () => {
   it('rejects text that is not valid message syntax', () => {
     const [issue] = issuesOf(required, { en: 'Hello {' });
     expect(issue?.path).toEqual(['en']);
-    expect(issue?.message).toMatch(/^Text is not valid message syntax/);
+    expect(issue?.message).toMatch(
+      /^This string is not valid ICU message syntax/,
+    );
   });
 
   it.each([
@@ -253,7 +255,7 @@ describe('localizedString', () => {
     expect(issuesOf(required, { en: message })).toEqual([
       {
         message:
-          'Text cannot contain placeholders or formatting such as "{name}", plural or select.',
+          'This string cannot contain placeholders or formatting such as "{name}", plural or select.',
         path: ['en'],
       },
     ]);
@@ -301,7 +303,7 @@ describe('line breaks', () => {
       `refuses %s in ${field} declared one line, in any language`,
       (_name, text) => {
         expect(issuesOf(schema, { en: 'First second', fr: text })).toEqual([
-          { message: 'Text cannot contain a line break.', path: ['fr'] },
+          { message: 'This string cannot contain a line break.', path: ['fr'] },
         ]);
       },
     );
@@ -333,7 +335,11 @@ describe('Information stage content', () => {
         ),
       ),
     ).toEqual([
-      { path: 'content.fr', code: 'custom', message: 'Text cannot be blank.' },
+      {
+        path: 'content.fr',
+        code: 'custom',
+        message: 'This string cannot be blank.',
+      },
     ]);
   });
 
@@ -438,7 +444,7 @@ const stageTextOf = (format: 'plain' | 'markdown') =>
 describe('a line break inside a version of formatted text', () => {
   const VERSIONS =
     'Hello\n\n{name, select, missing {there} other {{name},\nwelcome}}';
-  const REFUSAL = /A version of this text cannot contain a line break\./;
+  const REFUSAL = /A version of this string cannot contain a line break\./;
 
   it('is refused where the text is markdown', () => {
     expect(issuesOf(stageTextOf('markdown'), { en: VERSIONS })).toEqual([

@@ -65,7 +65,7 @@ describe('findDynamicMessageSyntaxProblem', () => {
       'cannot format',
     );
     expect(findDynamicMessageSyntaxProblem('{oops')).toContain(
-      'not valid message syntax',
+      'not valid ICU message syntax',
     );
     expect(findDynamicMessageSyntaxProblem('ab')).toContain('U+E000');
     // Quoting does not hide it.
@@ -223,7 +223,7 @@ describe('findDynamicValueProblem', () => {
   it('shows a value that can be missing only where it has one', () => {
     refused(
       'Hi {name}',
-      'The "Name" attribute of the participant can be missing, so the text needs a version for when it is missing, and can show it only in its other versions.',
+      'The "Name" attribute of the participant can be missing, so this string needs a version for when it is missing. It can show the value only in its other versions.',
     );
     ok('{name, select, missing {Hi} other {Hi {name}}}');
     ok('Hi {name, select, missing {there} other {{name}}}!');
@@ -254,7 +254,7 @@ describe('findDynamicValueProblem', () => {
     );
     refused(
       '{kind, select, colleague {x} other {y}}',
-      'This text has a version that the "Kind" attribute of the participant can never choose.',
+      'This string has a version that the "Kind" attribute of the participant can never choose.',
     );
   });
 
@@ -335,7 +335,7 @@ describe('findDynamicValueProblem', () => {
         'en',
       ),
     ).toBe(
-      'The "Name" attribute of the participant is not a number, so it cannot choose a version of the text by number.',
+      'The "Name" attribute of the participant is not a number, so it cannot choose a version by number.',
     );
   });
 

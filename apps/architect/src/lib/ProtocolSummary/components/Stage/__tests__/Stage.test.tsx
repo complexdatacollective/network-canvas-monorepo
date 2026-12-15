@@ -322,9 +322,9 @@ describe('Protocol Summary stage wording that the interview fills in', () => {
     );
 
     const row = screen.getByRole('row', { name: /Minimum not reached/ });
-    // The wording that fits the number folds to the number's pill, which the
-    // declaration names; read as a value the stage shows, it would print
-    // `count`.
+    // The wording for singular or plural numbers folds to the number's
+    // pill, which the declaration names; read as a value the stage shows,
+    // it would print `count`.
     const pill = row.querySelector('[data-token="count"]');
     expect(pill).toHaveTextContent('Number');
     expect(within(row).queryByText('count')).not.toBeInTheDocument();

@@ -191,7 +191,7 @@ const messages = defineMessages({
   defaultNodeLabelDescription: {
     id: 'protocolBuilder.dynamicText.defaultNodeLabelDescription',
     defaultMessage:
-      'The label the interview would give the node if this label were not set',
+      'The label that the node would be given during the interview if this label were not set',
     description:
       'Short note under “Default label” in the insert-a-value menu of a node type’s own label, saying that the value is the label the interview chooses by its usual rules (the node’s name, or another of its answers).',
   },
@@ -215,7 +215,8 @@ const messages = defineMessages({
   },
   logicIfDescription: {
     id: 'protocolBuilder.dynamicText.logicIfDescription',
-    defaultMessage: 'One wording when rules you set are met, another otherwise',
+    defaultMessage:
+      'One wording when the rules that you set are met, and another otherwise',
     description:
       'Second line of the “If … else” entry in the insert-logic menu, saying what it inserts.',
   },
@@ -228,13 +229,13 @@ const messages = defineMessages({
   logicIfNotDescription: {
     id: 'protocolBuilder.dynamicText.logicIfNotDescription',
     defaultMessage:
-      'One wording when rules you set are not met, another otherwise',
+      'One wording when the rules that you set are not met, and another otherwise',
     description:
       'Second line of the “If not … else” entry in the insert-logic menu, saying what it inserts.',
   },
   newIfTitle: {
     id: 'protocolBuilder.dynamicText.newIfTitle',
-    defaultMessage: 'When should this text be shown?',
+    defaultMessage: 'When should this wording be shown?',
     description:
       'Title of the dialog where a researcher sets the rules of a new “If” in a piece of text that a participant reads.',
   },
@@ -313,7 +314,7 @@ const messages = defineMessages({
   },
   byNumber: {
     id: 'protocolBuilder.dynamicText.byNumber',
-    defaultMessage: 'Wording that fits the number',
+    defaultMessage: 'Wording for singular or plural numbers',
     description:
       'Second line of an entry in the insert-a-value menu. Choosing it inserts a piece of text with a version for each kind of number (such as one or several), so the words agree with the number, as in “1 child” and “3 children”.',
   },
@@ -621,7 +622,8 @@ export const isBlankMessage = (nodes: readonly MessageNode[]): boolean =>
  * wording (`LocalizedMessageVersions`), whose numbers switch the same way.
  */
 export const numberSwitchLabels = (intl: IntlShape, locale: LocaleTag) => ({
-  switchLabel: (value: string) => `Wording that fits the number ${value}`,
+  switchLabel: (value: string) =>
+    `Wording for singular or plural numbers: ${value}`,
   versionLabel: (key: string) => {
     const exact = /^=(\d+)$/.exec(key);
     const counts = exact

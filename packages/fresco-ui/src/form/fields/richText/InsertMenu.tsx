@@ -30,7 +30,7 @@ const messages = defineMessages({
   },
   required: {
     id: 'frescoUi.richTextEditor.insertMenuRequired',
-    defaultMessage: 'Required in this text',
+    defaultMessage: 'Required in this string',
     description:
       'Marker on an entry in the rich text editor’s insert menu, such as a person’s name, that the text being written must include and does not include yet.',
   },
