@@ -7,11 +7,12 @@ import { expect, type Locator, type Page } from '@playwright/test';
  * Node.tsx `aria-label={ariaLabel ?? label}`, rendered by CanvasNode.tsx which
  * writes the authored layout as inline `left`/`top` percentages). Edges are
  * `<line data-edge-id>` (EdgeLayer.tsx). Convex hulls are
- * `<polygon fill="var(--cat-N)">` (ConvexHullLayer.tsx). The preset toolbar and
- * behaviours toolbar are fresco-ui SegmentedToolbar instances composed from
- * real `<button>`s with accessible names. The legend popover is open on mount and
- * only closes on a press of the centre label button, so its accordion sections
- * ('Attributes' | 'Links' | 'Groups') stay reachable across other interactions.
+ * `<polygon fill="var(--cat-N)">` (ConvexHullLayer.tsx). The preset panel
+ * (PresetSwitcher.tsx) is a floating card, open on mount, whose heading names
+ * the current preset beside the previous/next buttons, and whose accordion
+ * sections ('Attributes' | 'Links' | 'Groups') stay reachable unless the
+ * participant minimises it. The behaviours toolbar is a fresco-ui
+ * SegmentedToolbar composed from real `<button>`s with accessible names.
  * Free-draw annotations are `<path stroke="white">` inside a foreground svg.
  *
  * Owned by the Narrative matrix scenarios; instantiated directly in each
@@ -95,9 +96,9 @@ export class NarrativeFixture {
     );
   }
 
-  /** Preset toolbar centre label button — also the legend popover trigger. */
-  getPresetLabelButton(label: string): Locator {
-    return this.page.getByRole('button', { name: label, exact: true });
+  /** The preset panel's heading, which names the current preset. */
+  getPresetName(label: string): Locator {
+    return this.page.getByRole('heading', { name: label, exact: true });
   }
 
   async goToNextPreset(): Promise<void> {

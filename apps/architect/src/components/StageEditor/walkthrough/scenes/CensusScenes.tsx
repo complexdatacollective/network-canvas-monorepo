@@ -41,14 +41,14 @@ const TEXT = {
 /* ------------------------------------------------- tie-strength census */
 
 const SCALE_CARD = {
-  x: STAGE_CENTER_X - 280,
-  y: STAGE.y + 200,
-  width: 560,
-  height: 120,
+  x: STAGE_CENTER_X - 245,
+  y: STAGE.y + 164,
+  width: 490,
+  height: 100,
 } as const;
-const OPTION = { width: 124, height: 40, gap: 10 } as const;
+const OPTION = { width: 108, height: 36, gap: 10 } as const;
 const OPTIONS_X = STAGE_CENTER_X - (4 * OPTION.width + 3 * OPTION.gap) / 2;
-const OPTIONS_Y = SCALE_CARD.y + 66;
+const OPTIONS_Y = SCALE_CARD.y + 52;
 
 /** Where the participant clicks to choose option `i`; 3 is the decline. */
 const optionAt = (i: number): Point => [
@@ -143,9 +143,9 @@ function ScaleCard({
       />
       <text
         x={STAGE_CENTER_X}
-        y={SCALE_CARD.y + 40}
+        y={SCALE_CARD.y + 34}
         textAnchor="middle"
-        fontSize={19}
+        fontSize={18}
         fontWeight={600}
         className="fill-white"
       >
@@ -233,10 +233,10 @@ export const TieStrengthIntroScene = defineScene(6.0, ({ t }) => {
 
 const FOCAL: Point = [STAGE_CENTER_X, STAGE.y + 132];
 const LIST = {
-  x: STAGE_CENTER_X - 240,
-  y: STAGE.y + 204,
-  width: 480,
-  height: 130,
+  x: STAGE_CENTER_X - 170,
+  y: STAGE.y + 190,
+  width: 340,
+  height: 100,
 } as const;
 const TARGET_R = 28;
 

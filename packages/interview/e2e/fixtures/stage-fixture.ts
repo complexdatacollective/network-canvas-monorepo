@@ -474,6 +474,24 @@ class SociogramFixture {
  *
  * Provides methods to interact with bins and drag nodes between them.
  */
+/**
+ * The drawer's count of people still to place ("3 unplaced"). It is a
+ * screen-reader label that the drawer renders in every state: collapsed into
+ * the navigation, open, or with no one left to place.
+ */
+function unplacedLabel(page: Page): Locator {
+  return page.getByText(/^\d+ unplaced$/);
+}
+
+async function readUnplacedCount(page: Page): Promise<number> {
+  const text = (await unplacedLabel(page).textContent()) ?? '';
+  const count = /^(\d+)/.exec(text)?.[1];
+  if (count === undefined) {
+    throw new Error(`The drawer has no count: ${text}`);
+  }
+  return Number.parseInt(count, 10);
+}
+
 class OrdinalBinFixture {
   readonly page: Page;
 
@@ -481,28 +499,14 @@ class OrdinalBinFixture {
     this.page = page;
   }
 
-  /**
-   * Get the drawer toggle button.
-   * Its accessible name is "<count> unplaced" followed by "Collapse drawer" or
-   * "Expand drawer".
-   */
-  get drawerToggle(): Locator {
-    return this.page.getByRole('button', { name: /drawer/i });
+  /** The drawer's "<count> unplaced" label. */
+  get unplacedLabel(): Locator {
+    return unplacedLabel(this.page);
   }
 
-  /**
-   * Get the number of unplaced nodes from the drawer toggle.
-   */
+  /** The number of people still to place. */
   async getUnplacedCount(): Promise<number> {
-    // The toggle shows only a chevron; its text is the screen-reader label,
-    // which begins with the count ("3 unplaced", then the expand or collapse
-    // words).
-    const text = await this.drawerToggle.textContent();
-    const count = /^\s*(\d+)/.exec(text ?? '')?.[1];
-    if (count === undefined) {
-      throw new Error(`Drawer toggle has no count: ${text ?? ''}`);
-    }
-    return Number.parseInt(count, 10);
+    return readUnplacedCount(this.page);
   }
 
   /**
@@ -530,7 +534,7 @@ class OrdinalBinFixture {
    * Get a node in the drawer by its label.
    */
   getNodeInDrawer(label: string): Locator {
-    // Exact, because the drawer's own toggle is named "<count> unplaced ...".
+    // Exact, because the drawer's own buttons are named "<count> unplaced ...".
     return this.page.getByRole('button', { name: label, exact: true }).first();
   }
 
@@ -591,28 +595,14 @@ class CategoricalBinFixture {
     this.page = page;
   }
 
-  /**
-   * Get the drawer toggle button showing uncategorized count.
-   * Its accessible name is "<count> unplaced" followed by "Collapse drawer" or
-   * "Expand drawer".
-   */
-  get drawerToggle(): Locator {
-    return this.page.getByRole('button', { name: /drawer/i });
+  /** The drawer's "<count> unplaced" label. */
+  get unplacedLabel(): Locator {
+    return unplacedLabel(this.page);
   }
 
-  /**
-   * Get the number of uncategorized nodes from the drawer toggle.
-   */
+  /** The number of people still to place. */
   async getUnplacedCount(): Promise<number> {
-    // The toggle shows only a chevron; its text is the screen-reader label,
-    // which begins with the count ("3 unplaced", then the expand or collapse
-    // words).
-    const text = await this.drawerToggle.textContent();
-    const count = /^\s*(\d+)/.exec(text ?? '')?.[1];
-    if (count === undefined) {
-      throw new Error(`Drawer toggle has no count: ${text ?? ''}`);
-    }
-    return Number.parseInt(count, 10);
+    return readUnplacedCount(this.page);
   }
 
   /**
@@ -686,7 +676,7 @@ class CategoricalBinFixture {
    * Get a node in the drawer by its label.
    */
   getNodeInDrawer(label: string): Locator {
-    // Exact, because the drawer's own toggle is named "<count> unplaced ...".
+    // Exact, because the drawer's own buttons are named "<count> unplaced ...".
     return this.page.getByRole('button', { name: label, exact: true }).first();
   }
 

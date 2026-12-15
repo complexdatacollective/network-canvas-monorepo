@@ -147,8 +147,8 @@ export const categoricalBinScenarios: InterfaceScenarios = {
           return synth;
         },
         run: async ({ page, interview, stage, protocol }) => {
-          await expect(stage.categoricalBin.drawerToggle).toHaveAccessibleName(
-            /^3 unplaced\b/,
+          await expect(stage.categoricalBin.unplacedLabel).toHaveText(
+            '3 unplaced',
           );
 
           // Dead config: label is menu-only, interviewScript never renders.
@@ -186,8 +186,8 @@ export const categoricalBinScenarios: InterfaceScenarios = {
             expect(p[entityAttributesProperty][categoryVarId]).toBeUndefined();
           }
 
-          await expect(stage.categoricalBin.drawerToggle).toHaveAccessibleName(
-            /^0 unplaced\b/,
+          await expect(stage.categoricalBin.unplacedLabel).toHaveText(
+            '0 unplaced',
           );
           await interview.expectReadyToContinue();
         },
@@ -342,8 +342,8 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           // Prompt 2 re-uncategorises the set (fresh variable) and resets
           // expansion.
-          await expect(stage.categoricalBin.drawerToggle).toHaveAccessibleName(
-            /^2 unplaced\b/,
+          await expect(stage.categoricalBin.unplacedLabel).toHaveText(
+            '2 unplaced',
           );
           await expect(page.locator('.catbin-expanded')).toHaveCount(0);
 
@@ -503,8 +503,8 @@ export const categoricalBinScenarios: InterfaceScenarios = {
           };
 
           // Initially Alice + Bob in the drawer; Carol already in Other.
-          await expect(stage.categoricalBin.drawerToggle).toHaveAccessibleName(
-            /^2 unplaced\b/,
+          await expect(stage.categoricalBin.unplacedLabel).toHaveText(
+            '2 unplaced',
           );
           expect(await stage.categoricalBin.getNodeCountInBin('Other')).toBe(1);
 
@@ -648,8 +648,8 @@ export const categoricalBinScenarios: InterfaceScenarios = {
           ).toBeNull();
           expect(alice[entityAttributesProperty][otherVarId]).toBe('');
           expect(await stage.categoricalBin.getNodeCountInBin('Other')).toBe(1);
-          await expect(stage.categoricalBin.drawerToggle).toHaveAccessibleName(
-            /^0 unplaced\b/,
+          await expect(stage.categoricalBin.unplacedLabel).toHaveText(
+            '0 unplaced',
           );
           await expect(
             stage.categoricalBin.getNodeInDrawer('Alice'),
@@ -924,8 +924,8 @@ export const categoricalBinScenarios: InterfaceScenarios = {
           );
           expect(await stage.categoricalBin.getNodeCountInBin('Work')).toBe(1);
           // Both unset representations sit in the drawer.
-          await expect(stage.categoricalBin.drawerToggle).toHaveAccessibleName(
-            /^2 unplaced\b/,
+          await expect(stage.categoricalBin.unplacedLabel).toHaveText(
+            '2 unplaced',
           );
           await expect(
             stage.categoricalBin.getNodeInDrawer('Empty'),
@@ -1047,8 +1047,8 @@ export const categoricalBinScenarios: InterfaceScenarios = {
 
           // Advancing the prompt resets the expanded bin.
           await interview.nextButton.click();
-          await expect(stage.categoricalBin.drawerToggle).toHaveAccessibleName(
-            /^2 unplaced\b/,
+          await expect(stage.categoricalBin.unplacedLabel).toHaveText(
+            '2 unplaced',
           );
           await expect(panel).toHaveCount(0);
         },

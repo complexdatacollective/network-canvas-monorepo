@@ -298,7 +298,7 @@
   "interviewer.settingsDialog.installationID": "Installation ID",
   "interviewer.settingsDialog.interview": "Interview",
   "interviewer.settingsDialog.language": "Language",
-  "interviewer.settingsDialog.letParticipantsMoveBetweenStagesByTapping": "Let participants move between stages by tapping the progress bar during an interview, which opens a stages menu.",
+  "interviewer.settingsDialog.letParticipantsMoveBetweenStagesByTapping": "Let participants move between stages during an interview by tapping the list button between the arrows, which opens a stages menu.",
   "interviewer.settingsDialog.networkCanvasInterviewer": "Network Canvas Interviewer",
   "interviewer.settingsDialog.networkDataResponsesCaseIDsProtocolContents": "Network data, responses, case IDs, protocol contents, and asset files never leave this device. Analytics also contain no user-identifiable information.",
   "interviewer.settingsDialog.noParticipantDataIsEverCollected": "No participant data is ever collected.",

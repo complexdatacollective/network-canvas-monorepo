@@ -1,10 +1,11 @@
 import {
-  ChevronDown,
-  ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   CircleAlert,
+  List,
+  LogOut,
   PartyPopper,
   Plus,
-  Settings,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -32,21 +33,52 @@ const VIEW_HEIGHT = 412;
 const FRAME = { x: 10, y: 8, width: 700, height: 400 } as const;
 export const CONTENT = browserContent(FRAME);
 
-/** The interview's navigation rail runs down the left of the screen. */
-const RAIL_WIDTH = 66;
-const RAIL_X = CONTENT.x + RAIL_WIDTH / 2;
-const BACK_BUTTON: Point = [RAIL_X, CONTENT.y + 92];
-export const NEXT_BUTTON: Point = [RAIL_X, CONTENT.bottom - 40];
+/** How far the interview's floating controls sit from the edges of the screen. */
+const INSET = 12;
+/** The interview's progress, a strip along the top of the screen. */
+const STRIP = 5;
 
-/** The part of an interview screen beside the navigation rail. */
+/**
+ * The navigation toolbar floats in the bottom end corner: Back, the button
+ * that opens the list of screens, and Next. On a name generator the add
+ * button is set into its start.
+ */
+const TOOLBAR = {
+  height: 60,
+  right: CONTENT.right - INSET,
+  y: CONTENT.bottom - INSET - 30,
+  slot: 52,
+  pad: 6,
+} as const;
+/** The top of the navigation toolbar; panels on the end edge stop above it. */
+export const NAVIGATION_TOP = TOOLBAR.y - TOOLBAR.height / 2;
+const NEXT_R = 24;
+export const NEXT_BUTTON: Point = [
+  TOOLBAR.right - TOOLBAR.pad - NEXT_R,
+  TOOLBAR.y,
+];
+const SCREENS_BUTTON: Point = [NEXT_BUTTON[0] - TOOLBAR.slot, TOOLBAR.y];
+const BACK_BUTTON: Point = [SCREENS_BUTTON[0] - TOOLBAR.slot, TOOLBAR.y];
+const ADD_R = 28;
+const DIVIDER_X = BACK_BUTTON[0] - 32;
+export const ADD_BUTTON: Point = [DIVIDER_X - 10 - ADD_R, TOOLBAR.y];
+const toolbarLeft = (add: boolean) =>
+  add ? ADD_BUTTON[0] - ADD_R - TOOLBAR.pad : BACK_BUTTON[0] - 30;
+
+/** The session controls, Exit and Display options, in the top start corner. */
+const SESSION_R = 15;
+const SESSION_Y = CONTENT.y + STRIP + INSET + SESSION_R - 4;
+const EXIT_BUTTON: Point = [CONTENT.x + INSET + SESSION_R, SESSION_Y];
+const DISPLAY_BUTTON: Point = [EXIT_BUTTON[0] + SESSION_R * 2 + 8, SESSION_Y];
+
+/** The interview screen below the progress strip; its controls float over it. */
 export const STAGE = {
-  x: CONTENT.x + RAIL_WIDTH,
-  y: CONTENT.y,
+  x: CONTENT.x,
+  y: CONTENT.y + STRIP,
   right: CONTENT.right,
   bottom: CONTENT.bottom,
 } as const;
 export const STAGE_CENTER_X = (STAGE.x + STAGE.right) / 2;
-export const ADD_BUTTON: Point = [STAGE.right - 50, STAGE.bottom - 48];
 const OFFSCREEN: Point = [CONTENT.right + 80, CONTENT.bottom + 60];
 
 /** How long a scene rests on its last frame before playing again. */
@@ -303,82 +335,146 @@ type Rail = Readonly<{
   pulseFrom?: number;
   /** 0 to 1, a press on Next. */
   press?: number;
+  /** A name generator's add button, set into the start of the toolbar. */
+  add?: AddState;
 }>;
 
+type AddState = Readonly<{
+  /** 0 to 1, the button appearing. */
+  k?: number;
+  disabled?: boolean;
+  /** 0 to 1, a press on it. */
+  press?: number;
+}>;
+
+const DISPLAY_TEXT = 'Aa';
+
+/** A round button over the stage, as the session controls draw it. */
+function SessionButton({ at, children }: { at: Point; children: ReactNode }) {
+  return (
+    <g transform={`translate(${at[0]} ${at[1]})`}>
+      <circle
+        r={SESSION_R}
+        className="fill-navy-taupe stroke-white/30"
+        strokeWidth={2.5}
+      />
+      {children}
+    </g>
+  );
+}
+
 /**
- * The interview's navigation, as a vertical rail: settings, back, the
- * interview's progress, and the larger next arrow at the bottom.
+ * The interview's navigation: the progress strip across the top, Exit and
+ * Display options in the top start corner, and the toolbar with Back, the
+ * list of screens and Next in the bottom end corner.
  */
-function NavigationRail({
+function Navigation({
   t,
   progress,
   pulse = false,
   pulseFrom = 0,
   press = 0,
-}: Rail & { t: number }) {
-  const barTop = BACK_BUTTON[1] + 42;
-  const barBottom = NEXT_BUTTON[1] - 48;
+  add,
+  id,
+}: Rail & SceneFrame) {
   const glow = ((t - pulseFrom) % 2) / 2;
   const squash = squashed(press);
+  const left = toolbarLeft(add !== undefined);
   return (
     <>
       <rect
         x={CONTENT.x}
         y={CONTENT.y}
-        width={RAIL_WIDTH}
-        height={CONTENT.bottom - CONTENT.y}
-        className="fill-cyber-grape"
+        width={CONTENT.right - CONTENT.x}
+        height={STRIP}
+        className="fill-white/10"
       />
-      <Icon
-        icon={Settings}
-        x={RAIL_X}
-        y={CONTENT.y + 34}
-        size={24}
-        className="text-white/70"
+      <rect
+        x={CONTENT.x}
+        y={CONTENT.y}
+        width={(CONTENT.right - CONTENT.x) * progress}
+        height={STRIP}
+        className="fill-success"
       />
+      <SessionButton at={EXIT_BUTTON}>
+        <Icon
+          icon={LogOut}
+          x={0}
+          y={0}
+          size={14}
+          strokeWidth={2.6}
+          className="text-white"
+        />
+      </SessionButton>
+      <SessionButton at={DISPLAY_BUTTON}>
+        <text
+          y={4}
+          textAnchor="middle"
+          fontSize={11}
+          fontWeight={900}
+          className="fill-white"
+        >
+          {DISPLAY_TEXT}
+        </text>
+      </SessionButton>
+      <rect
+        x={left}
+        y={TOOLBAR.y - TOOLBAR.height / 2}
+        width={TOOLBAR.right - left}
+        height={TOOLBAR.height}
+        rx={TOOLBAR.height / 2}
+        className="fill-cyber-grape stroke-white/25"
+        strokeWidth={2.5}
+      />
+      {add ? (
+        <>
+          <line
+            x1={DIVIDER_X}
+            y1={TOOLBAR.y - 12}
+            x2={DIVIDER_X}
+            y2={TOOLBAR.y + 12}
+            className="stroke-white/25"
+            strokeWidth={2}
+          />
+          <AddButton id={id} {...add} />
+        </>
+      ) : null}
       <Icon
-        icon={ChevronUp}
+        // oxlint-disable-next-line direction/inline-arrow-turns -- the scene is drawn at fixed coordinates and does not mirror, so Back points to the physical left
+        icon={ChevronLeft}
         x={BACK_BUTTON[0]}
         y={BACK_BUTTON[1]}
-        size={34}
+        size={22}
+        strokeWidth={3}
         className="text-white"
       />
-      <line
-        x1={RAIL_X}
-        y1={barTop}
-        x2={RAIL_X}
-        y2={barBottom}
-        className="stroke-white/10"
-        strokeWidth={12}
-        strokeLinecap="round"
-      />
-      <line
-        x1={RAIL_X}
-        y1={barTop}
-        x2={RAIL_X}
-        y2={lerp(barTop, barBottom, progress)}
-        className="stroke-white/20"
-        strokeWidth={12}
-        strokeLinecap="round"
+      <Icon
+        icon={List}
+        x={SCREENS_BUTTON[0]}
+        y={SCREENS_BUTTON[1]}
+        size={22}
+        className="text-white"
       />
       <g
         transform={`translate(${NEXT_BUTTON[0]} ${NEXT_BUTTON[1]}) scale(${squash})`}
       >
         {pulse ? (
-          <>
-            <circle
-              r={24 + glow * 26}
-              className="fill-success"
-              opacity={0.8 * (1 - Math.min(1, glow / 0.7))}
-            />
-            <circle r={24} className="fill-success" />
-          </>
+          <circle
+            r={NEXT_R + glow * 22}
+            className="fill-success"
+            opacity={0.8 * (1 - Math.min(1, glow / 0.7))}
+          />
         ) : null}
+        <circle
+          r={NEXT_R}
+          className={pulse ? 'fill-success' : 'fill-white/10'}
+        />
         <Icon
-          icon={ChevronDown}
+          // oxlint-disable-next-line direction/inline-arrow-turns -- the scene is drawn at fixed coordinates and does not mirror, so Next points to the physical right
+          icon={ChevronRight}
           x={0}
-          y={1}
-          size={38}
+          y={0}
+          size={24}
           strokeWidth={3}
           className="text-white"
         />
@@ -484,9 +580,9 @@ export type SceneDrawing = Readonly<{
   body: ReactNode;
   /** Drawn above the window, unclipped, e.g. a cursor. */
   overlay?: ReactNode;
-  /** The navigation rail, for a scene of the interview. */
+  /** The interview's navigation, for a scene of the interview. */
   rail?: Rail;
-  /** Drawn over the whole window, rail included, like the interview's forms. */
+  /** Drawn over the whole window, navigation included, like the interview's forms. */
   modal?: ReactNode;
 }>;
 
@@ -531,7 +627,7 @@ export function defineScene(
             className="fill-navy-taupe"
           />
           {body}
-          {rail ? <NavigationRail t={t} {...rail} /> : null}
+          {rail ? <Navigation t={t} id={id} {...rail} /> : null}
           {modal}
         </BrowserWindow>
         {overlay}
@@ -660,25 +756,21 @@ export function PersonNode({
 }
 
 /**
- * The round "add a person" button in the corner of a name generator. At a
- * maximum it fades and stops responding, as it does in the interview.
+ * The round "add a person" button at the start of a name generator's
+ * toolbar. At a maximum it fades and stops responding, as it does in the
+ * interview.
  */
-export function AddButton({
+function AddButton({
   id,
   k = 1,
   disabled = false,
   press = 0,
-}: {
-  id: string;
-  k?: number;
-  disabled?: boolean;
-  press?: number;
-}) {
+}: AddState & { id: string }) {
   const squash = squashed(press);
   const clip = `${id}-add-button`;
   return (
     <g
-      transform={`translate(${ADD_BUTTON[0]} ${ADD_BUTTON[1]}) scale(${grow(k * squash)})`}
+      transform={`translate(${ADD_BUTTON[0]} ${ADD_BUTTON[1]}) scale(${grow(k * squash) * (ADD_R / 32)})`}
       opacity={disabled ? 0.35 : 1}
     >
       <clipPath id={clip}>
@@ -701,8 +793,8 @@ export function AddButton({
 const TOAST = { width: 300, line: 24, pad: 16 } as const;
 
 /**
- * The interview's toast beside the Next arrow, pointing at it: green with a
- * party popper for good news, red with an alert for a problem. It shakes as
+ * The interview's toast above the toolbar, pointing down at Next: green with
+ * a party popper for good news, red with an alert for a problem. It shakes as
  * it arrives.
  */
 export function Toast({
@@ -722,25 +814,24 @@ export function Toast({
 }) {
   if (k <= 0) return null;
   const height = TOAST.pad * 2 + lines.length * TOAST.line;
-  const left = NEXT_BUTTON[0] + 44;
-  const top = Math.min(
-    NEXT_BUTTON[1] - height / 2,
-    CONTENT.bottom - height - 8,
-  );
+  const left = TOOLBAR.right - TOAST.width;
+  const bottom = TOOLBAR.y - TOOLBAR.height / 2 - 14;
+  const top = bottom - height;
+  const tip: Point = [NEXT_BUTTON[0], bottom];
   const shake = segment(t, from, 0.5);
   const dx = Math.sin(shake * Math.PI * 5) * 6 * (1 - shake);
   const fill = variant === 'success' ? 'fill-success' : 'fill-destructive';
   return (
     <g transform={`translate(${dx} 0)`} opacity={Math.min(1, k * 2)}>
-      <g transform={pivot(left, NEXT_BUTTON[1], k)}>
+      <g transform={pivot(tip[0], tip[1], k)}>
         <rect
-          x={left - 7}
-          y={NEXT_BUTTON[1] - 7}
+          x={tip[0] - 7}
+          y={tip[1] - 7}
           width={14}
           height={14}
           rx={2}
           className={fill}
-          transform={`rotate(45 ${left} ${NEXT_BUTTON[1]})`}
+          transform={`rotate(45 ${tip[0]} ${tip[1]})`}
         />
         <rect
           x={left}
@@ -982,17 +1073,12 @@ export type DrawerStyle = Readonly<{
   width: number;
   /** The space between the people waiting in it. */
   gap: number;
-  /** The size of the chevron on its tab. */
-  handle: number;
-  handleWidth: number;
-  /** How far the drawer runs on below the stage. */
-  overhang: number;
-  rx: number;
   /** How far below the drawer's middle its people sit. */
   drop?: number;
 }>;
 
-const DRAWER_HEIGHT = 60;
+const DRAWER_HEIGHT = 64;
+const DRAWER_BOTTOM = STAGE.bottom - INSET;
 
 /** Where the `i`th of `count` people waiting in the drawer sits. */
 export const drawerSlot = (
@@ -1000,39 +1086,36 @@ export const drawerSlot = (
   count: number,
   { gap, drop = 0 }: DrawerStyle,
 ): Point => [
-  STAGE_CENTER_X + (i - (count - 1) / 2) * gap,
-  STAGE.bottom - DRAWER_HEIGHT / 2 + drop,
+  STAGE_CENTER_X - 14 + (i - (count - 1) / 2) * gap,
+  DRAWER_BOTTOM - DRAWER_HEIGHT / 2 + drop,
 ];
 
-/** The drawer at the foot of a stage, with the tab that opens and closes it. */
+/**
+ * The open drawer at the foot of a stage: a card of the people waiting to be
+ * placed, with the button that closes it in its top end corner.
+ */
 export function Drawer({ style }: { style: DrawerStyle }) {
-  const { width, handle, handleWidth, overhang, rx } = style;
-  const y = STAGE.bottom - DRAWER_HEIGHT;
+  const { width } = style;
+  const left = STAGE_CENTER_X - width / 2;
+  const close: Point = [left + width - 18, DRAWER_BOTTOM - DRAWER_HEIGHT + 18];
   return (
     <g>
       <rect
-        x={STAGE_CENTER_X - handleWidth / 2}
-        y={y - (handle + 2)}
-        width={handleWidth}
-        height={handle + 10}
-        rx={handle - 10}
-        className="fill-cyber-grape"
-      />
-      <ChevronDown
-        x={STAGE_CENTER_X - handle / 2}
-        y={y - handle}
-        width={handle}
-        height={handle}
-        strokeWidth={3}
-        className="text-white"
-      />
-      <rect
-        x={STAGE_CENTER_X - width / 2}
-        y={y}
+        x={left}
+        y={DRAWER_BOTTOM - DRAWER_HEIGHT}
         width={width}
-        height={DRAWER_HEIGHT + overhang}
-        rx={rx}
+        height={DRAWER_HEIGHT}
+        rx={18}
         className="fill-cyber-grape"
+      />
+      <circle cx={close[0]} cy={close[1]} r={11} className="fill-white" />
+      <Icon
+        icon={X}
+        x={close[0]}
+        y={close[1]}
+        size={12}
+        strokeWidth={3}
+        className="text-navy-taupe"
       />
     </g>
   );

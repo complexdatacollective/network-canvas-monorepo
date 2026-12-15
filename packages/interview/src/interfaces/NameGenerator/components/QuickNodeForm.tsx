@@ -22,11 +22,15 @@ import type {
 import type { LocalizedString } from '@codaco/protocol-validation';
 import type { EntityAttributesProperty, NcNode } from '@codaco/shared-consts';
 
+import { StageChrome } from '../../../components/StageChrome';
 import { formValuesToAttributePatch } from '../../../forms/formValuesToAttributePatch';
 import { useValidationNetwork } from '../../../forms/useValidationNetwork';
 import { useStageSelector } from '../../../hooks/useStageSelector';
 import { useStageSubjectName } from '../../../hooks/useStageSubjectName';
-import { useResolveLocalizedMessage } from '../../../localization/ProtocolLocalizationProvider';
+import {
+  useContentLocale,
+  useResolveLocalizedMessage,
+} from '../../../localization/ProtocolLocalizationProvider';
 import {
   getValidationContext,
   selectValidationMetadataForVariable,
@@ -36,7 +40,6 @@ import { getCodebookVariablesForSubjectType } from '../../../selectors/protocol'
 import { getPromptAdditionalAttributes } from '../../../selectors/session';
 import { useTrackWrite } from '../../../store/WritesInFlightContext';
 import { interfaceMessages } from '../../messages';
-import AddCornerShade from './AddCornerShade';
 import QuickAddField from './QuickAddField';
 
 const containerVariants: Variants = {
@@ -113,6 +116,7 @@ const QuickNodeForm = ({
 }: QuickNodeFormProps) => {
   const intl = useAppIntl();
   const resolveMessage = useResolveLocalizedMessage();
+  const contentLocale = useContentLocale();
   const subjectName = useStageSubjectName();
   const newNodeAttributes = useStageSelector(getPromptAdditionalAttributes);
   const [successfulSubmissionCount, setSuccessfulSubmissionCount] = useState(0);
@@ -199,10 +203,12 @@ const QuickNodeForm = ({
   );
 
   return (
-    <>
-      <AddCornerShade />
+    <StageChrome zone="clusterAction">
       <motion.div
-        className="absolute inset-e-12 bottom-4 z-20"
+        key="quick-add"
+        // The navigation is screen-reader English; the name typed here is in
+        // the interview's language.
+        lang={contentLocale}
         variants={containerVariants}
         initial="initial"
         animate="animate"
@@ -225,7 +231,7 @@ const QuickNodeForm = ({
           />
         </Form>
       </motion.div>
-    </>
+    </StageChrome>
   );
 };
 

@@ -190,7 +190,7 @@ const meta: Meta<StoryArgs> = {
     prompt1Text: 'Where does this person live?',
     prompt2Text: 'Where does this person work?',
     showTransit: false,
-    allowSearch: false,
+    allowSearch: true,
   },
 };
 

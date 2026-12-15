@@ -1,15 +1,19 @@
 - main:
   - application "Placement area":
     - button "Ash"
-  - button "1 unplaced Collapse drawer" [expanded]
-  - button "Bea"
-  - button "Hide instructions" [expanded]
+  - text: 1 unplaced
   - status:
     - heading "Place people in the circles based on how close you are to them." [level=4]
-  - navigation:
-    - button "Text size"
-    - progressbar "Progress indicator": x
-    - button "Previous Step" [disabled]
-    - button "Next Step"
+  - button "Hide instructions" [expanded]
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - button "Bea"
+    - button "1 unplaced Collapse drawer" [expanded]
+    - text: Collapse drawer
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"

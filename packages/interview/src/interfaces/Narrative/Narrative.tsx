@@ -307,9 +307,8 @@ const Narrative = ({ stage }: NarrativeProps) => {
 
   return (
     <div
-      className={`interface h-full overflow-hidden${
-        stageBackground.image === undefined ? '' : ' p-0'
-      }`}
+      // oxlint-disable-next-line tailwindcss/no-conflicting-classes -- p-0 deliberately overrides the interface utility's padding: the canvas fills the screen
+      className="interface h-full overflow-hidden p-0"
       ref={interfaceRef}
       data-testid="narrative"
       data-simulation-running={layout.isRunning}
@@ -332,32 +331,39 @@ const Narrative = ({ stage }: NarrativeProps) => {
             : null
         }
       />
-      <PresetSwitcher
-        presets={presets}
-        activePreset={presetIndex}
-        highlightIndex={highlightIndex}
-        showHighlighting={showHighlightedNodes}
-        showEdges={showEdges}
-        showHulls={showConvexHulls}
-        headings={headings}
-        onChangePreset={handleChangePreset}
-        onToggleHulls={handleToggleHulls}
-        onToggleEdges={handleToggleEdges}
-        onChangeHighlightIndex={handleChangeHighlightIndex}
-        onToggleHighlighting={handleToggleHighlighting}
-        dragConstraints={interfaceRef}
-      />
-      <BehavioursPanel
-        showLayoutToggle={automaticLayoutEnabled && nodesWithLayout.length > 0}
-        simulationEnabled={layout.simulationEnabled}
-        onToggleSimulation={layout.toggleSimulation}
-        drawingWords={freeDraw ? drawingWords : undefined}
-        isDrawingEnabled={isDrawingEnabled}
-        isFrozen={isFrozen}
-        onToggleDrawing={handleToggleDrawing}
-        onToggleFreeze={handleToggleFreeze}
-        onReset={handleResetInteractions}
-      />
+      {/* The tools are centred on the start edge, between the rows of
+          interview controls, and the preset panel starts at the top beside
+          them. */}
+      <div className="pointer-events-none absolute inset-s-4 top-(--interview-top-row) bottom-(--interview-bottom-row) z-10 flex gap-4">
+        <BehavioursPanel
+          showLayoutToggle={
+            automaticLayoutEnabled && nodesWithLayout.length > 0
+          }
+          simulationEnabled={layout.simulationEnabled}
+          onToggleSimulation={layout.toggleSimulation}
+          drawingWords={freeDraw ? drawingWords : undefined}
+          isDrawingEnabled={isDrawingEnabled}
+          isFrozen={isFrozen}
+          onToggleDrawing={handleToggleDrawing}
+          onToggleFreeze={handleToggleFreeze}
+          onReset={handleResetInteractions}
+        />
+        <PresetSwitcher
+          presets={presets}
+          activePreset={presetIndex}
+          highlightIndex={highlightIndex}
+          showHighlighting={showHighlightedNodes}
+          showEdges={showEdges}
+          showHulls={showConvexHulls}
+          headings={headings}
+          onChangePreset={handleChangePreset}
+          onToggleHulls={handleToggleHulls}
+          onToggleEdges={handleToggleEdges}
+          onChangeHighlightIndex={handleChangeHighlightIndex}
+          onToggleHighlighting={handleToggleHighlighting}
+          dragConstraints={interfaceRef}
+        />
+      </div>
     </div>
   );
 };

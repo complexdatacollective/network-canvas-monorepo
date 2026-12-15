@@ -24,7 +24,7 @@ export type {
   SyncOptions,
 } from './contract/types';
 // Runtime
-export { default as Shell, type NavigationOrientation } from './Shell';
+export { default as Shell } from './Shell';
 export { InterviewI18nProvider } from './i18n/InterviewI18nProvider';
 export {
   default as ProtocolField,

@@ -2,13 +2,10 @@ import {
   Check,
   MousePointer2,
   Redo2,
-  Scan,
   Speech,
   Undo2,
   Unlink,
   Waypoints,
-  ZoomIn,
-  ZoomOut,
   type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -37,7 +34,10 @@ import {
   PartnerLine,
   PedigreePerson,
   SYMBOL_R,
-  TOOLBAR_Y,
+  TOOLS,
+  ToolsPill,
+  ZOOM_TOP,
+  ZoomControls,
   type PedigreeShape,
 } from './pedigreeParts';
 
@@ -189,7 +189,7 @@ function AddButtons({ at, k }: { at: Point; k: number }) {
   );
 }
 
-/** The buttons of the two toolbars, and the gaps between their groups. */
+/** The buttons of the vertical toolbar. */
 type ToolKey =
   | 'edit'
   | 'connect'
@@ -197,10 +197,7 @@ type ToolKey =
   | 'wording'
   | 'undo'
   | 'redo'
-  | 'ring'
-  | 'zoomOut'
-  | 'zoomIn'
-  | 'fit';
+  | 'ring';
 
 const ICONS: Readonly<Record<Exclude<ToolKey, 'ring'>, LucideIcon>> = {
   edit: MousePointer2,
@@ -209,9 +206,6 @@ const ICONS: Readonly<Record<Exclude<ToolKey, 'ring'>, LucideIcon>> = {
   wording: Speech,
   undo: Undo2,
   redo: Redo2,
-  zoomOut: ZoomOut,
-  zoomIn: ZoomIn,
-  fit: Scan,
 };
 
 const ICON_KEYS: readonly Exclude<ToolKey, 'ring'>[] = [
@@ -221,38 +215,30 @@ const ICON_KEYS: readonly Exclude<ToolKey, 'ring'>[] = [
   'wording',
   'undo',
   'redo',
-  'zoomOut',
-  'zoomIn',
-  'fit',
 ];
 
-const BUTTON = 40;
-const SEPARATOR = 14;
-const INSET = 6;
-const TOOLBAR_HEIGHT = 48;
+const BUTTON = 30;
+const SEPARATOR = 10;
+const PAD = 8;
 
 type ToolbarOptions = Readonly<{ speech?: boolean; ring?: boolean }>;
 
 type ToolbarLayout = Readonly<{
-  mainLeft: number;
-  mainWidth: number;
-  viewLeft: number;
-  viewWidth: number;
+  height: number;
   at: Readonly<Partial<Record<ToolKey, Point>>>;
   separators: readonly number[];
 }>;
 
 /**
- * Where each button sits: add and edit, connect and disconnect; the wording
- * control when the participant chooses the words; undo and redo; the
- * progress ring when completeness is set; then, in a toolbar of its own,
- * zoom out, zoom in and show the whole family.
+ * Where each button sits, top to bottom: add and edit, connect and
+ * disconnect; the wording control when the participant chooses the words;
+ * undo and redo; the progress ring when completeness is set.
  */
 function toolbarLayout({
   speech = false,
   ring = false,
 }: ToolbarOptions = {}): ToolbarLayout {
-  const main: readonly (ToolKey | '|')[] = [
+  const items: readonly (ToolKey | '|')[] = [
     'edit',
     'connect',
     'disconnect',
@@ -262,42 +248,32 @@ function toolbarLayout({
     'redo',
     ...(ring ? (['|', 'ring'] as const) : []),
   ];
-  const view: readonly ToolKey[] = ['zoomOut', 'zoomIn', 'fit'];
-  const widthOf = (items: readonly (ToolKey | '|')[]) =>
-    INSET * 2 +
+  const height =
+    PAD * 2 +
     items.reduce((sum, item) => sum + (item === '|' ? SEPARATOR : BUTTON), 0);
-  const mainWidth = widthOf(main);
-  const viewWidth = widthOf(view);
-  const mainLeft = CX - (mainWidth + 12 + viewWidth) / 2;
-  const viewLeft = mainLeft + mainWidth + 12;
   const at: Partial<Record<ToolKey, Point>> = {};
   const separators: number[] = [];
-  let x = mainLeft + INSET;
-  for (const item of main) {
+  let y = TOOLS.y - height / 2 + PAD;
+  for (const item of items) {
     if (item === '|') {
-      separators.push(x + SEPARATOR / 2);
-      x += SEPARATOR;
+      separators.push(y + SEPARATOR / 2);
+      y += SEPARATOR;
     } else {
-      at[item] = [x + BUTTON / 2, TOOLBAR_Y];
-      x += BUTTON;
+      at[item] = [TOOLS.x, y + BUTTON / 2];
+      y += BUTTON;
     }
   }
-  x = viewLeft + INSET;
-  for (const item of view) {
-    at[item] = [x + BUTTON / 2, TOOLBAR_Y];
-    x += BUTTON;
-  }
-  return { mainLeft, mainWidth, viewLeft, viewWidth, at, separators };
+  return { height, at, separators };
 }
 
 const pointOf = (layout: ToolbarLayout, key: ToolKey): Point =>
-  layout.at[key] ?? [CX, TOOLBAR_Y];
+  layout.at[key] ?? [TOOLS.x, TOOLS.y];
 
 /**
- * The two toolbars at the bottom of the stage, drawn as the interview draws
- * them: a raised pill on the dark canvas, the tool in use in a white
- * circle, and undo and redo greyed out while there is nothing to undo or
- * redo.
+ * The toolbars drawn as the interview draws them: the tools in a raised pill
+ * along the start edge, the tool in use in a white circle, undo and redo
+ * greyed out while there is nothing to undo or redo, and the zoom controls
+ * in the bottom start corner.
  */
 function Toolbars({
   active = 'edit',
@@ -312,31 +288,16 @@ function Toolbars({
   ring?: number;
 }) {
   const layout = toolbarLayout({ speech, ring: ring !== undefined });
-  const top = TOOLBAR_Y - TOOLBAR_HEIGHT / 2;
   return (
     <g>
-      {[
-        [layout.mainLeft, layout.mainWidth],
-        [layout.viewLeft, layout.viewWidth],
-      ].map(([left = 0, width = 0]) => (
-        <rect
-          key={left}
-          x={left}
-          y={top}
-          width={width}
-          height={TOOLBAR_HEIGHT}
-          rx={TOOLBAR_HEIGHT / 2}
-          className="fill-white/10 stroke-white/20"
-          strokeWidth={2}
-        />
-      ))}
-      {layout.separators.map((x) => (
+      <ToolsPill height={layout.height} />
+      {layout.separators.map((y) => (
         <line
-          key={x}
-          x1={x}
-          y1={TOOLBAR_Y - 11}
-          x2={x}
-          y2={TOOLBAR_Y + 11}
+          key={y}
+          x1={TOOLS.x - 11}
+          y1={y}
+          x2={TOOLS.x + 11}
+          y2={y}
           className="stroke-white/20"
           strokeWidth={1.5}
         />
@@ -349,13 +310,13 @@ function Toolbars({
         return (
           <g key={key}>
             {on ? (
-              <circle cx={at[0]} cy={at[1]} r={19} className="fill-white" />
+              <circle cx={at[0]} cy={at[1]} r={16} className="fill-white" />
             ) : null}
             <Glyph
-              x={at[0] - 9}
-              y={at[1] - 9}
-              width={18}
-              height={18}
+              x={at[0] - 8}
+              y={at[1] - 8}
+              width={16}
+              height={16}
               strokeWidth={2.2}
               className={on ? 'text-navy-taupe' : 'text-white'}
               opacity={dimmed.includes(key) && !on ? 0.4 : 1}
@@ -366,13 +327,14 @@ function Toolbars({
       {ring === undefined ? null : (
         <CompletenessRing at={pointOf(layout, 'ring')} k={ring} />
       )}
+      <ZoomControls />
     </g>
   );
 }
 
 /** The completeness ring: fills as the family nears what is required. */
 function CompletenessRing({ at, k }: { at: Point; k: number }) {
-  const r = 15;
+  const r = 13;
   const circumference = Math.PI * 2 * r;
   return (
     <g>
@@ -405,9 +367,9 @@ function CompletenessRing({ at, k }: { at: Point; k: number }) {
       ) : (
         <text
           x={at[0]}
-          y={at[1] + 3.5}
+          y={at[1] + 2.5}
           textAnchor="middle"
-          fontSize={9}
+          fontSize={6.5}
           fontWeight={700}
           className="fill-white"
         >
@@ -1000,6 +962,10 @@ export const FamilyPedigreeFramingScene = defineScene(8.0, ({ t }) => {
   const popover = t >= reopenAt && t < changeAt + 0.1 ? 1 : 0;
   const swap = backOut(segment(t, t >= changeAt ? changeAt : answerAt, 0.4));
   const speechAt: Point = pointOf(toolbarLayout({ speech: true }), 'wording');
+  const popoverAt: Point = [
+    TOOLS.menuX,
+    speechAt[1] - (36 + FRAMING_CHOICES.length * 28) / 2,
+  ];
   return {
     rail: { progress: 0.4 },
     body: (
@@ -1033,7 +999,7 @@ export const FamilyPedigreeFramingScene = defineScene(8.0, ({ t }) => {
           {...(t >= answerAt ? { chosen: 0 } : {})}
         />
         <Menu
-          at={[speechAt[0] - 110, TOOLBAR_Y - 120]}
+          at={popoverAt}
           title={TEXT.framingQuestion}
           items={FRAMING_CHOICES}
           k={popover}
@@ -1048,7 +1014,7 @@ export const FamilyPedigreeFramingScene = defineScene(8.0, ({ t }) => {
           { to: menuItemAt(QUESTION, 0), at: answerAt },
           { to: speechAt, at: reopenAt },
           {
-            to: menuItemAt([speechAt[0] - 110, TOOLBAR_Y - 120], 1),
+            to: menuItemAt(popoverAt, 1),
             at: changeAt,
             glide: 0.4,
           },
@@ -1083,8 +1049,8 @@ export const FamilyPedigreeCompletenessScene = defineScene(7.0, ({ t }) => {
   const parents = backOut(segment(t, parentsAt, 0.4));
   const list = t >= listAt && t < noneAt + 0.8 ? 1 : 0;
   const ringAt: Point = pointOf(toolbarLayout({ ring: true }), 'ring');
-  const listTop = TOOLBAR_Y - 140;
-  const listX = ringAt[0] - 220;
+  const listTop = Math.min(ringAt[1] - 59, ZOOM_TOP - 10 - 118);
+  const listX = TOOLS.menuX;
   const noneButton: Point = [listX + 120, listTop + 92];
   return {
     rail: { progress: 0.4 },

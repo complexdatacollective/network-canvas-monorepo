@@ -158,18 +158,6 @@ const messages = defineMessages({
   },
 });
 
-// Inset the vertical navigation rail past the top device safe area so, on an
-// installed PWA, its buttons stay clear of the status bar / iPadOS window
-// controls while the rail's background still meets the screen edge. `calc`
-// keeps the navigation surface's own py-3 (0.75rem); env() insets are 0 off a
-// safe-area device, so browser/desktop are unchanged. The bottom inset is
-// deliberately not added (in either orientation): the home indicator floating
-// over the navigation's base padding reads better than the enlarged bottom
-// band the extra inset produced (#1186).
-const NAVIGATION_SAFE_AREA_CLASSNAMES = {
-  vertical: 'pt-[calc(0.75rem_+_env(safe-area-inset-top))]',
-} as const;
-
 // Zero: this host never holds an answer on a timer. Anything held is an answer
 // that only the vault's encryption key can write, and the key is cleared on
 // idle lock — a wait here is a window in which answers can be lost.
@@ -833,7 +821,6 @@ export function InterviewRoute({ sessionId }: { sessionId: string }) {
         initialTextScale={allowTextSizeChange ? initialTextScale : undefined}
         interactionSounds={interactionSounds}
         onTextScaleChange={handleTextScaleChange}
-        navigationClassnames={NAVIGATION_SAFE_AREA_CLASSNAMES}
         // Redux DevTools and the action logger connect only in a development
         // build.
         flags={{ isDevelopment: import.meta.env.DEV }}

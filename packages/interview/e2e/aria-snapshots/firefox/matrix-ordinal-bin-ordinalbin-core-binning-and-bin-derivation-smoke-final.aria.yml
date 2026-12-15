@@ -13,13 +13,17 @@
     - text: ""
   - listbox "Container for the value 'Very close'":
     - option "Alice"
-  - button "2 unplaced Collapse drawer" [expanded]
-  - button "Bob"
-  - button "Carol"
-  - navigation:
-    - button "Text size"
-    - progressbar "Progress indicator": x
-    - button "Previous Step" [disabled]
-    - button "Next Step"
+  - text: 2 unplaced
+  - progressbar "Progress indicator": x
+  - button "Display options"
+  - navigation "Interview navigation":
+    - button "Bob"
+    - button "Carol"
+    - button "2 unplaced Collapse drawer" [expanded]
+    - text: Collapse drawer
+    - toolbar "Interview controls":
+      - group "Move through the interview":
+        - button "Previous Step" [disabled]
+        - button "Next Step"
     - status
   - region "Interview notifications"

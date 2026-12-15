@@ -383,7 +383,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   );
 
   return (
-    <div className="interface">
+    <div className="interface pt-(--interview-top-row) pb-(--interview-bottom-row)">
       {/* Like a census with no pairs, the prompt waits for a focal node to
           ask about, as the node itself does. */}
       {focalOnScreen.values.labels.focal !== undefined && (

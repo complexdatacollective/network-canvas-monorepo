@@ -22,7 +22,10 @@ import {
 import { unlockEncryption } from '../../interfaces/Anonymisation/unlockEncryption';
 import { setShowPassphrasePrompter } from '../../store/modules/ui';
 import type { StageProps } from '../../types';
-import PassphrasePrompter from '../PassphrasePrompter';
+import {
+  PassphraseKeyButton,
+  usePassphrasePrompter,
+} from '../PassphrasePrompter';
 
 class StubResizeObserver {
   observe() {}
@@ -39,6 +42,18 @@ afterEach(() => {
 });
 
 type Stages = InterviewPayload['protocol']['stages'];
+
+// As the navigation composes them once the banner is dismissed: the key
+// button beside Exit, and the dialog.
+function Prompter() {
+  const passphrase = usePassphrasePrompter();
+  return (
+    <>
+      {passphrase.shown && <PassphraseKeyButton prompter={passphrase} />}
+      {passphrase.overlay}
+    </>
+  );
+}
 
 const anonymisationStage = (
   id: string,
@@ -87,11 +102,7 @@ async function openPrompter({
   render(
     <Provider store={store}>
       <InterviewI18nProvider>
-        <PassphrasePrompter
-          orientation="vertical"
-          entering={false}
-          layoutDependency=""
-        />
+        <Prompter />
       </InterviewI18nProvider>
     </Provider>,
   );

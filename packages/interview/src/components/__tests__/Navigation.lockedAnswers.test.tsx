@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { getLocaleMetadata } from '@codaco/protocol-validation';
@@ -71,7 +71,7 @@ const lockedPayload = () =>
     },
   }) satisfies InterviewPayload;
 
-function renderHorizontalInterview(payload: InterviewPayload) {
+function renderInterview(payload: InterviewPayload) {
   render(
     <Shell
       payload={payload}
@@ -81,27 +81,28 @@ function renderHorizontalInterview(payload: InterviewPayload) {
       onRequestAsset={() => Promise.resolve('')}
       analytics={{ installationId: 'test', hostApp: 'test' }}
       disableAnalytics
-      navigationOrientation="horizontal"
     />,
   );
 }
 
-describe('the horizontal navigation bar beside answers that are locked', () => {
-  it('offers the passphrase when one can open them', async () => {
-    renderHorizontalInterview(lockedPayload());
+const LOCKED =
+  'Some answers here are protected by your passphrase. Enter your passphrase to see and change them.';
 
+describe('the navigation beside answers that are locked', () => {
+  it('offers the passphrase when one can open them, and keeps a way to it once the offer is dismissed', async () => {
+    renderInterview(lockedPayload());
+
+    const banner = await screen.findByTestId('passphrase-banner');
+    expect(banner).toHaveAccessibleName(LOCKED);
     expect(
-      (
-        await screen.findAllByText(
-          'Enter your passphrase to see and change them.',
-          {
-            exact: false,
-          },
-        )
-      )[0],
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByRole('button', { name: 'Passphrase' }),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', { name: 'Passphrase' }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      within(banner.parentElement!).getByRole('button', { name: 'Close' }),
+    );
+
+    const key = await screen.findByRole('button', { name: 'Passphrase' });
+    expect(key).toHaveAccessibleDescription(LOCKED);
   });
 });
