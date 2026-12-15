@@ -14,7 +14,7 @@ import LayoutModeField from './LayoutModeField.tsx';
 /** Where every canvas stage keeps this decision. */
 const AUTOMATIC_LAYOUT_FIELD = 'behaviours.automaticLayout';
 
-/** The control as `NodeLayoutSection` mounts it: the section names it. */
+/** The control as the sociogram layout section mounts it: the section names it. */
 function LayoutMode() {
   const intl = useAppIntl();
   return (
@@ -41,7 +41,7 @@ const meta = {
   },
   args: {
     stageId: fixtureStageId('sociogram-1'),
-    sectionTitle: 'Node layout',
+    sectionTitle: 'Layout',
     children: <LayoutMode />,
   },
   tags: ['autodocs'],
@@ -159,7 +159,7 @@ export const AValueThatIsNeitherMode: Story = {
     // Named by the section that answers for it: the refusal is read out above
     // the form, whether or not the host draws a list of the sections.
     await expect(await canvas.findByRole('alert')).toHaveTextContent(
-      'Node layout: Layout mode holds the wrong kind of value.',
+      'Layout: Layout mode holds the wrong kind of value.',
     );
   },
 };

@@ -50,6 +50,19 @@ export function reduced(
 }
 
 /**
+ * A popup attached to a control, such as a popover, a tooltip or a hint,
+ * grows slightly as it fades in when it opens, and shrinks slightly as it
+ * fades out when it closes. Given as props for the popup's Motion element.
+ * When the user prefers reduced motion, Motion changes only its opacity.
+ */
+export const popupPresence = {
+  initial: { opacity: 0, scale: 0.96 },
+  animate: { opacity: 1, scale: 1 },
+  exit: { opacity: 0, scale: 0.96 },
+  transition: springs.pop,
+} satisfies MotionProps;
+
+/**
  * A bar that floats over the bottom of the screen slides up from below and
  * fades in when it appears, and slides back down when it leaves.
  */

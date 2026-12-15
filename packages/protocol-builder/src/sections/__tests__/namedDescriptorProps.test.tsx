@@ -12,6 +12,7 @@ import {
 import BuilderSection from '../BuilderSection.tsx';
 import FormFieldsSection from '../form-fields/FormFieldsSection.tsx';
 import PromptsSection from '../PromptsSection.tsx';
+import SubjectSection from '../subject-picker/SubjectSection.tsx';
 import { TestPromptEditor, TestPromptPreview } from './rowFixtures.tsx';
 
 /**
@@ -33,11 +34,10 @@ const NEEDS_A_VALUE = defineMessage({
  * Every prop through which a family hands a shared section one of its own
  * sentences.
  *
- * THREE surfaces, not five. `SubjectSection` and `PageContentSection` are
- * named alongside these in the same rule, and take no such prop: their
- * sentences are chosen from a table inside the section, keyed on the entity or
- * the variant. The rule still holds for them — a placeholder in one of those
- * tables renders the same way — but what would break it there is an edit to
+ * `PageContentSection` is named alongside these in the same rule, and takes
+ * no such prop: its sentences are chosen from a table inside the section,
+ * keyed on the variant. The rule still holds for it — a placeholder in that
+ * table renders the same way — but what would break it there is an edit to
  * this package's own catalog, which the locale sweep's unformatted-placeholder
  * check sees on every surface it mounts. What only a test can reach is the
  * seam: a descriptor arriving from OUTSIDE, from a family this package's
@@ -64,6 +64,16 @@ const SURFACES: readonly Readonly<{
         description={NEEDS_A_VALUE}
       />
     ),
+  },
+  {
+    name: 'SubjectSection description',
+    stageId: 'alter-form-1',
+    sections: <SubjectSection entity="node" description={NEEDS_A_VALUE} />,
+  },
+  {
+    name: 'SubjectSection hint',
+    stageId: 'alter-form-1',
+    sections: <SubjectSection entity="node" hint={NEEDS_A_VALUE} />,
   },
   {
     name: 'FormFieldsSection description',

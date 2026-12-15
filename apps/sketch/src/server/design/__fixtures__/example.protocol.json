@@ -517,10 +517,6 @@
               "unique": true
             }
           },
-          "f9fc70bb-bcc4-5094-9477-6a4a9ade1890": {
-            "name": "layout",
-            "type": "layout"
-          },
           "57ae97be-13bd-5eda-b574-f6f62bfaa6cd": {
             "name": "new_friend",
             "type": "boolean",
@@ -718,6 +714,11 @@
         }
       }
     },
+    "layouts": {
+      "9c9e8f39-aa3e-51a9-84ac-e70ed21a6579": {
+        "name": "layout_person"
+      }
+    },
     "edge": {
       "1701f5b2-eae8-53df-ad7d-dd9dc66a8ead": {
         "name": "Know each other",
@@ -850,7 +851,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "bf5284c0-cbf4-5fae-92ea-30a42a4bce93"
+        "types": ["bf5284c0-cbf4-5fae-92ea-30a42a4bce93"]
       },
       "prompts": [
         {
@@ -948,7 +949,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "bf5284c0-cbf4-5fae-92ea-30a42a4bce93"
+        "types": ["bf5284c0-cbf4-5fae-92ea-30a42a4bce93"]
       },
       "form": {
         "fields": [
@@ -1017,7 +1018,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "bf5284c0-cbf4-5fae-92ea-30a42a4bce93"
+        "types": ["bf5284c0-cbf4-5fae-92ea-30a42a4bce93"]
       },
       "prompts": [
         {
@@ -1053,7 +1054,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "bf5284c0-cbf4-5fae-92ea-30a42a4bce93"
+        "types": ["bf5284c0-cbf4-5fae-92ea-30a42a4bce93"]
       },
       "prompts": [
         {
@@ -1127,8 +1128,9 @@
       },
       "subject": {
         "entity": "node",
-        "type": "bf5284c0-cbf4-5fae-92ea-30a42a4bce93"
+        "types": ["bf5284c0-cbf4-5fae-92ea-30a42a4bce93"]
       },
+      "layout": "9c9e8f39-aa3e-51a9-84ac-e70ed21a6579",
       "background": {
         "concentricCircles": 4,
         "skewedTowardCenter": true
@@ -1141,18 +1143,12 @@
           "id": "605ac758-f0a7-587c-917f-2321e18ee287",
           "text": {
             "en": "Place the people you are **closest to** nearest the centre."
-          },
-          "layout": {
-            "layoutVariable": "f9fc70bb-bcc4-5094-9477-6a4a9ade1890"
           }
         },
         {
           "id": "40244c3a-8f1e-582f-91e9-3e93f802dcc1",
           "text": {
             "en": "Draw a line between any two people who **know each other**."
-          },
-          "layout": {
-            "layoutVariable": "f9fc70bb-bcc4-5094-9477-6a4a9ade1890"
           },
           "edges": {
             "create": "1701f5b2-eae8-53df-ad7d-dd9dc66a8ead",
@@ -1164,16 +1160,16 @@
           "text": {
             "en": "Tap everyone you **usually drink alcohol with**."
           },
-          "layout": {
-            "layoutVariable": "f9fc70bb-bcc4-5094-9477-6a4a9ade1890"
-          },
           "edges": {
             "display": ["1701f5b2-eae8-53df-ad7d-dd9dc66a8ead"]
           },
-          "highlight": {
-            "allowHighlighting": true,
-            "variable": "e7609e1d-4814-5264-805c-969d30ef5a88"
-          }
+          "highlight": [
+            {
+              "id": "7cfe24cf-0c7b-57be-be5f-8d02029c94ae",
+              "type": "bf5284c0-cbf4-5fae-92ea-30a42a4bce93",
+              "variable": "e7609e1d-4814-5264-805c-969d30ef5a88"
+            }
+          ]
         }
       ]
     },
@@ -1247,7 +1243,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "bf5284c0-cbf4-5fae-92ea-30a42a4bce93"
+        "types": ["bf5284c0-cbf4-5fae-92ea-30a42a4bce93"]
       },
       "prompts": [
         {
@@ -1426,7 +1422,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "bf5284c0-cbf4-5fae-92ea-30a42a4bce93"
+        "types": ["bf5284c0-cbf4-5fae-92ea-30a42a4bce93"]
       },
       "presets": [
         {
@@ -1434,7 +1430,7 @@
           "label": {
             "en": "Who drinks heavily"
           },
-          "layoutVariable": "f9fc70bb-bcc4-5094-9477-6a4a9ade1890",
+          "layout": "9c9e8f39-aa3e-51a9-84ac-e70ed21a6579",
           "groupVariable": "e2abf2ff-5f4a-5085-8af3-42ae8abe8abd",
           "edges": {
             "display": [
@@ -1453,7 +1449,7 @@
           "label": {
             "en": "Who you drink with"
           },
-          "layoutVariable": "f9fc70bb-bcc4-5094-9477-6a4a9ade1890",
+          "layout": "9c9e8f39-aa3e-51a9-84ac-e70ed21a6579",
           "edges": {
             "display": [
               {
@@ -1468,10 +1464,16 @@
           "highlight": [
             {
               "id": "3eb1ddfa-d738-5965-834b-9ddcab4809c8",
-              "variable": "e7609e1d-4814-5264-805c-969d30ef5a88",
               "label": {
                 "en": "Drinks with participant"
-              }
+              },
+              "attributes": [
+                {
+                  "id": "ba514c36-c083-5230-8f04-41fcedfb84c5",
+                  "type": "bf5284c0-cbf4-5fae-92ea-30a42a4bce93",
+                  "variable": "e7609e1d-4814-5264-805c-969d30ef5a88"
+                }
+              ]
             }
           ]
         },
@@ -1480,7 +1482,7 @@
           "label": {
             "en": "How you met"
           },
-          "layoutVariable": "f9fc70bb-bcc4-5094-9477-6a4a9ade1890",
+          "layout": "9c9e8f39-aa3e-51a9-84ac-e70ed21a6579",
           "groupVariable": "6c7fdce2-7723-57f5-9f65-70f49800fa7f"
         }
       ],

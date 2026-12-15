@@ -4,16 +4,17 @@ import type {
   ProtocolExportInput,
 } from '@codaco/network-exporters/input';
 import type { ExportOptions } from '@codaco/network-exporters/options';
+import { getLayoutUsage } from '@codaco/protocol-validation';
 
 import { APP_VERSION } from '../appVersion';
 import { getProtocolsByHashes, getSessionsForExport } from '../db/api';
-import type { StoredProtocol } from '../db/types';
 import {
   type ExportPipelineData,
   type ExportRun,
   runPipelineWithData,
 } from './exportPipelineRunner';
 import type { ExportWorkerMessage, ExportWorkerStart } from './exportWorker';
+import { schema8ExportInput } from './schema8ExportInput';
 
 export type ExportInvocation = {
   options: ExportOptions;
@@ -52,30 +53,24 @@ async function fetchExportInputs(
   const stored = await getProtocolsByHashes(hashes);
   const protocols: Record<string, ProtocolExportInput> = {};
   for (const protocol of stored) {
-    protocols[protocol.hash] = {
-      hash: protocol.hash,
-      name: protocol.name,
-      codebook: exportedCodebook(protocol),
-    };
+    protocols[protocol.hash] =
+      protocol.schemaVersion === 8
+        ? schema8ExportInput(protocol)
+        : {
+            hash: protocol.hash,
+            name: protocol.name,
+            codebook: protocol.codebook,
+            layoutNodeTypes: Object.fromEntries(
+              Object.entries(
+                getLayoutUsage({
+                  codebook: protocol.codebook,
+                  stages: protocol.protocol.stages,
+                }),
+              ).map(([layoutId, usage]) => [layoutId, usage.nodeTypes]),
+            ),
+          };
   }
   return { sessions, protocols };
-}
-
-/**
- * The codebook the exporter reads. A schema 8 protocol is exported as it was
- * collected, never converted to schema 9: its codebook is handed over as it
- * is, typed as the exporter's input. The exporter reads only what the two
- * schemas share (entity types, variable names, types and options), and its
- * own handling of each variable type covers schema 8's.
- */
-function exportedCodebook(
-  protocol: StoredProtocol,
-): ProtocolExportInput['codebook'] {
-  if (protocol.schemaVersion !== 8) return protocol.codebook;
-  // The two codebook types differ only in fields the exporter never reads.
-  const codebook: unknown = protocol.codebook;
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the schema 8 and current codebook types differ only in fields the exporter never reads
-  return codebook as ProtocolExportInput['codebook'];
 }
 
 function runOnWorker({

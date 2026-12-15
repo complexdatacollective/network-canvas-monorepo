@@ -27,10 +27,12 @@ import {
   useCodebookSectionWrite,
   useCreateCodebookEntity,
   useDeleteCodebookVariable,
+  useSetEdgeTypeDirection,
   type CodebookWriteOutcome,
 } from '../writes.ts';
 
 const PERSON_TYPE = fixtureTypeId('node', 'person');
+const KNOWS_TYPE = fixtureTypeId('edge', 'knows');
 
 const FIXTURE: Record<string, unknown> = allInterfaces;
 
@@ -85,6 +87,11 @@ const refactorRefusals: RefusalsOf<'RefactorDeleteVariable'> = {
   ReferencesRemain: () => new ReferencesRemain({ remaining: [] }),
 };
 
+const directionRefusals: RefusalsOf<'RefactorSetEdgeTypeDirection'> = {
+  ...refactorRefusals,
+  InvalidShape: submitRefusals.InvalidShape,
+};
+
 /** What each refusal tells the researcher, wherever a codebook write meets it. */
 const EXPECTED: Readonly<Record<string, CodebookRefusal['kind']>> = {
   ProtocolNotFound: 'protocolGone',
@@ -120,6 +127,7 @@ async function writesRefusing(refuse: (tag: ProtocolBuilderTag) => unknown) {
       rewrite: useCodebookSectionWrite(),
       createEntity: useCreateCodebookEntity(),
       deleteVariable: useDeleteCodebookVariable(),
+      setDirection: useSetEdgeTypeDirection(),
     }),
     { wrapper },
   );
@@ -205,6 +213,27 @@ describe('a codebook write the host refuses', () => {
         'name',
       );
       expect(kindOf(outcome)).toBe(EXPECTED[name]);
+    },
+  );
+
+  it.each(cases(directionRefusals))(
+    'answers a change of direction refused with %s in the researcher’s terms',
+    async (name, refusal) => {
+      const writes = await writesRefusing((tag) =>
+        tag === 'RefactorSetEdgeTypeDirection' ? refusal() : undefined,
+      );
+      const outcome = await writes.setDirection({
+        edgeTypeId: KNOWS_TYPE,
+        directed: true,
+        document: { name: 'Knows' },
+      });
+      // The only reference that refuses a change of direction is a Family
+      // Pedigree drawing the type, which must stay undirected.
+      expect(kindOf(outcome)).toBe(
+        name === 'ReferencesRemain'
+          ? 'edgeTypeBoundToPedigree'
+          : EXPECTED[name],
+      );
     },
   );
 });

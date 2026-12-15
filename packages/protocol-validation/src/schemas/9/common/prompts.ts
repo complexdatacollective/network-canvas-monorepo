@@ -5,6 +5,7 @@ import { asExclusiveVariants } from '../declared-variants.ts';
 import { entityAttributeReference } from '../entity-attribute-reference.ts';
 import { entityTypeReference } from '../entity-type-reference.ts';
 import { SortOrderSchema } from '../filters/index.ts';
+import { NodeTypeSortOrderSchema } from '../filters/sort.ts';
 import { localizedString, nonBlankText } from '../localized-string.ts';
 import { protocolObjectId } from '../protocol-object-id.ts';
 
@@ -69,95 +70,102 @@ export const nameGeneratorPromptSchema = promptSchema.extend({
   additionalAttributes: AdditionalAttributesSchema.optional(),
 });
 
-// ONE declaration of the highlight variable, shared by the loose shape the
-// reference collector reads and by both narrowed union branches, so the two
-// cannot disagree about what the site is. Tapping a node writes the attribute,
-// but only when `allowHighlighting` is on: a prompt that sets `variable` alone
-// merely colours nodes by a value something else recorded, which is a read (see
-// `usageRequiresSibling`, and the Canvas's display-only highlight).
-const highlightVariableReference = entityAttributeReference({
-  subject: 'stageSubject',
-  usage: 'unvalidatedAttribute',
-  usageRequiresSibling: 'allowHighlighting',
+/**
+ * One row of a highlight: the node type it is about and the boolean attribute
+ * of that type it shows. `writes` says whether the stage lets the participant
+ * set the attribute by tapping a node (a Sociogram prompt's highlight) or only
+ * shows it, so a display stays out of the writers that the variable role and
+ * exclusive-slot rules compare.
+ */
+export const highlightAttributeSchema = ({ writes }: { writes: boolean }) =>
+  z.strictObject({
+    id: protocolObjectId('highlightAttribute'),
+    type: entityTypeReference({ entity: 'node' }),
+    variable: entityAttributeReference({
+      subject: { sibling: 'type', entity: 'node' },
+      requireType: ['boolean'],
+      ...(writes ? { usage: 'unvalidatedAttribute' as const } : {}),
+    }),
+  });
+
+// The bucket of unplaced nodes is sorted by the prompt's rules in order; nodes
+// that the rules leave tied follow the subject's order of node types.
+const sociogramPromptBase = promptSchema.extend({
+  sortOrder: NodeTypeSortOrderSchema.optional(),
 });
 
-// Loose shape + superRefine for the author-facing message, piped into a union
-// so the static type proves `variable` exists whenever highlighting is on.
-// The union must accept exactly what the refine accepts.
-const sociogramHighlightSchema = z
-  .strictObject({
-    allowHighlighting: z.boolean().optional(),
-    variable: highlightVariableReference.optional(),
+// A Sociogram prompt sets one task. Without `highlight` or `edges.create`
+// the participant positions nodes. With `highlight`, tapping a node toggles
+// the boolean attribute its type's entry names; with `edges.create`, tapping
+// two nodes creates or removes an edge of that type. A prompt cannot do both.
+// The participant can also place and move nodes in a highlight or connect
+// task unless `allowPositioning` is false.
+export const sociogramPromptSchema = sociogramPromptBase
+  .extend({
+    allowPositioning: z.boolean().optional(),
+    highlight: z
+      .array(highlightAttributeSchema({ writes: true }))
+      .min(1)
+      .optional(),
+    edges: z
+      .strictObject({
+        create: entityTypeReference({ entity: 'edge' }).optional(),
+        display: z.array(entityTypeReference({ entity: 'edge' })).optional(),
+      })
+      .optional(),
   })
-  .superRefine((highlight, ctx) => {
-    if (highlight.allowHighlighting && !highlight.variable) {
+  .superRefine((prompt, ctx) => {
+    if (prompt.highlight !== undefined && prompt.edges?.create !== undefined) {
       ctx.addIssue({
         code: 'custom' as const,
         message:
-          'highlight.variable is required when allowHighlighting is enabled.',
-        path: ['variable'],
+          'A prompt can let participants highlight nodes or connect them, but not both.',
+        path: ['highlight'],
       });
     }
-  })
-  .transform(
-    narrowTo(
-      z.union([
-        z.strictObject({
-          allowHighlighting: z.literal(true),
-          variable: highlightVariableReference,
-        }),
-        z.strictObject({
-          allowHighlighting: z.literal(false).optional(),
-          variable: highlightVariableReference.optional(),
-        }),
-      ]),
-    ),
-  );
-
-// Highlighting is on and names the attribute a tap writes, or it is off. A
-// value carrying the members of both is one this schema refuses, so an editor
-// writing part of one has to write the whole of it — see `asExclusiveVariants`,
-// which is how a walk of the schemas learns what the transform above hides.
-asExclusiveVariants(sociogramHighlightSchema);
-
-export const sociogramPromptSchema = promptSchema
-  .extend({
-    sortOrder: SortOrderSchema.optional(),
-    layout: z.strictObject({
-      layoutVariable: entityAttributeReference({
-        subject: 'stageSubject',
-        usage: 'unvalidatedAttribute',
-      }),
-    }),
-    edges: z
-      .strictObject({
-        display: z.array(entityTypeReference({ entity: 'edge' })).optional(),
-        create: entityTypeReference({ entity: 'edge' }).optional(),
-      })
-      .optional(),
-    highlight: sociogramHighlightSchema.optional(),
-  })
-  .superRefine((prompt, ctx) => {
     if (
-      prompt.edges &&
+      prompt.allowPositioning === false &&
+      prompt.highlight === undefined &&
+      prompt.edges?.create === undefined
+    ) {
+      ctx.addIssue({
+        code: 'custom' as const,
+        message:
+          'A prompt that does not let participants position nodes must let them highlight nodes or connect them.',
+        path: ['allowPositioning'],
+      });
+    }
+    if (
+      prompt.edges !== undefined &&
       prompt.edges.create === undefined &&
       (prompt.edges.display === undefined || prompt.edges.display.length === 0)
     ) {
       ctx.addIssue({
         code: 'custom' as const,
         message:
-          'edges must set create and/or a non-empty display; an empty edges object has no effect.',
-        path: ['edges'],
+          'The edges setting of a prompt must create edges or list at least one edge type to display. To create and display no edges, remove the edges setting.',
+        path: ['edges', 'display'],
       });
     }
   });
 
+// The node types a Dyad Census or Tie Strength Census prompt pairs up. The
+// protocol schema refuses a type listed twice, naming it from the codebook.
+const censusNodeTypesSchema = z
+  .array(entityTypeReference({ entity: 'node' }))
+  .min(1);
+
+// A Dyad Census prompt asks about edges of `createEdge` between pairs of
+// nodes whose types are among `nodeTypes`. The edge type's allowed
+// connections decide which pairs, and in which directions, it asks about.
 export const dyadCensusPromptSchema = promptSchema.extend({
   createEdge: entityTypeReference({ entity: 'edge' }),
+  nodeTypes: censusNodeTypesSchema,
 });
 
 export const tieStrengthCensusPromptSchema = promptSchema.extend({
   createEdge: entityTypeReference({ entity: 'edge' }),
+  nodeTypes: censusNodeTypesSchema,
   edgeVariable: entityAttributeReference({
     subject: { sibling: 'createEdge', entity: 'edge' },
     requireType: ['ordinal'],
@@ -305,10 +313,30 @@ export const categoricalBinPromptSchema = promptSchema
 // carries none of them. Half of each is a prompt the schema refuses.
 asExclusiveVariants(categoricalBinPromptSchema);
 
+// A One-to-Many Dyad Census prompt asks about one connection: edges of
+// `createEdge` between a focal node, whose type is one of `focalTypes`, and
+// the nodes listed for it, whose types are among `listedTypes`. For a focal
+// node of type F, the listed nodes are those of the `listedTypes` that the
+// edge type allows opposite F, with the focal node at the `focalRole` end.
 export const oneToManyDyadCensusPromptSchema = promptSchema.extend({
   createEdge: entityTypeReference({ entity: 'edge' }),
-  bucketSortOrder: SortOrderSchema.optional(),
-  binSortOrder: SortOrderSchema.optional(),
+  // The node types whose nodes take turns as the focal node.
+  focalTypes: z.array(entityTypeReference({ entity: 'node' })).min(1),
+  // The node types whose nodes the participant selects from.
+  listedTypes: z.array(entityTypeReference({ entity: 'node' })).min(1),
+  // On a directed edge type, whether every focal node is the target of the
+  // edges the prompt asks about. Absent, every focal node is the source. An
+  // undirected edge type has no ends, so the protocol refuses the setting on
+  // a prompt that creates one.
+  focalRole: z.literal('target').optional(),
+  // Whether a node that has taken its turn as the focal node is removed from
+  // the list on later turns that would ask about the same edge again. Absent,
+  // it stays in the list.
+  removeAfterConsideration: z.boolean().optional(),
+  // Sorts the focal nodes, so its rules are about the focal node types.
+  bucketSortOrder: NodeTypeSortOrderSchema.optional(),
+  // Sorts the listed nodes, so its rules are about the listed node types.
+  binSortOrder: NodeTypeSortOrderSchema.optional(),
 });
 
 export const geospatialPromptSchema = promptSchema.extend({

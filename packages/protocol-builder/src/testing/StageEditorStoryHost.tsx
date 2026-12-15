@@ -53,6 +53,12 @@ export type StageEditorStoryHostProps = Readonly<{
   stage?: Readonly<{ type: StageType; fields: SectionDoc }>;
   /** The languages the protocol declares, in place of the fixture's own. */
   localization?: ProtocolLocalization;
+  /** Layouts to add to the codebook, keyed by layout id. */
+  layouts?: Readonly<Record<string, SectionDoc>>;
+  /** Node types to add to the codebook or replace in it, keyed by type id. */
+  nodeTypes?: Readonly<Record<string, SectionDoc>>;
+  /** Edge types to add to the codebook or replace in it, keyed by type id. */
+  edgeTypes?: Readonly<Record<string, SectionDoc>>;
   /**
    * The editor under test, given the host's own chrome.
    *
@@ -78,6 +84,11 @@ export type StageEditorStoryHostProps = Readonly<{
    * stage pointing at one is a stage a host would accept.
    */
   assets?: Readonly<Record<string, SectionDoc>>;
+  /**
+   * The text of files that `assets` names, keyed by the filename that each
+   * manifest entry gives as its `source`, such as the SVG of a custom shape.
+   */
+  assetContent?: Readonly<Record<string, string>>;
   /**
    * Names staged resources in sequence rather than randomly. A story that
    * imports a file renders the id it was given, and a fresh uuid on every run
@@ -128,9 +139,13 @@ export function StageEditorStoryHost({
   stageId: named,
   stage: addedStage,
   localization,
+  layouts,
+  nodeTypes,
+  edgeTypes,
   renderEditor,
   readOnly = false,
   assets,
+  assetContent,
   createResourceId,
   collaboratorRevision,
 }: StageEditorStoryHostProps) {
@@ -145,7 +160,10 @@ export function StageEditorStoryHost({
     const assetManifest = { ...fixtureAssetManifest(), ...assets };
     const built = createInMemoryHost({
       sections: {
-        ...storySections(stageId, addedStage, localization),
+        ...storySections(stageId, addedStage, localization, layouts, {
+          node: nodeTypes,
+          edge: edgeTypes,
+        }),
         [sectionId({ kind: 'assets' })]: assetManifest,
       },
       // Both places a resource has to exist to be referenced, as
@@ -154,7 +172,7 @@ export function StageEditorStoryHost({
       // merely describing it, so a manifest with no bytes behind it answers
       // "this host holds no bytes for that resource" — and every section a
       // roster chooses from its columns would render its empty state.
-      assetContent: fixtureAssetContentFor(assetManifest),
+      assetContent: fixtureAssetContentFor(assetManifest, assetContent),
       ...(createResourceId === undefined ? {} : { nextId: createResourceId }),
     });
     if (readOnly) {
@@ -251,13 +269,30 @@ const hostChrome: StageEditorActions = ({ formId, readOnly }) => (
   </>
 );
 
-/** The fixture's sections, with the story's own stage and languages in them. */
+/**
+ * The fixture's sections, with the story's own stage, languages, layouts and
+ * entity types in them.
+ */
 function storySections(
   stageId: string,
   stage: StageEditorStoryHostProps['stage'],
   localization: ProtocolLocalization | undefined,
+  layouts: StageEditorStoryHostProps['layouts'],
+  types: Readonly<{
+    node: StageEditorStoryHostProps['nodeTypes'];
+    edge: StageEditorStoryHostProps['edgeTypes'];
+  }>,
 ): Record<string, SectionDoc> {
   const sections: Record<string, SectionDoc> = { ...fixtureProtocolSections() };
+  for (const [layoutId, definition] of Object.entries(layouts ?? {})) {
+    sections[sectionId({ kind: 'codebookLayout', layoutId })] = definition;
+  }
+  for (const [typeId, definition] of Object.entries(types.node ?? {})) {
+    sections[sectionId({ kind: 'codebookNode', typeId })] = definition;
+  }
+  for (const [typeId, definition] of Object.entries(types.edge ?? {})) {
+    sections[sectionId({ kind: 'codebookEdge', typeId })] = definition;
+  }
   if (localization !== undefined) {
     const settings = sectionId({ kind: 'settings' });
     sections[settings] = { ...sections[settings], localization };

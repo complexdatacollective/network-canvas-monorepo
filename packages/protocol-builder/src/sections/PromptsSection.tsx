@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import type { MessageDescriptor } from '@codaco/app-i18n/messages';
@@ -256,6 +256,8 @@ export type PromptsSectionProps = Readonly<{
   addTitle?: MessageDescriptor;
   editTitle?: MessageDescriptor;
   itemNoun?: MessageDescriptor;
+  /** Shown in the section below the list, such as a warning about the list. */
+  children?: ReactNode;
 }>;
 
 /**
@@ -293,13 +295,18 @@ export default function PromptsSection({
   addTitle = promptsSectionMessages.addTitle,
   editTitle = promptsSectionMessages.editTitle,
   itemNoun = promptsSectionMessages.itemNoun,
+  children,
 }: PromptsSectionProps) {
   const intl = useAppIntl();
   const subject = useStageValue('subject');
+  // A subject counts once its type field exists, even before it names a type:
+  // the sociogram's sort rules have to answer for that state.
   const hasSubject =
     typeof subject === 'object' &&
     subject !== null &&
-    typeof Reflect.get(subject, 'type') === 'string';
+    (Reflect.get(subject, 'entity') === 'node'
+      ? Array.isArray(Reflect.get(subject, 'types'))
+      : typeof Reflect.get(subject, 'type') === 'string');
   const waiting = requiresSubject && !hasSubject;
 
   const rowList = useMemo<RowListConfig>(
@@ -361,6 +368,7 @@ export default function PromptsSection({
           {...(optional ? {} : { required: AT_LEAST_ONE_PROMPT })}
         />
       </RowList>
+      {children}
     </BuilderSection>
   );
 }

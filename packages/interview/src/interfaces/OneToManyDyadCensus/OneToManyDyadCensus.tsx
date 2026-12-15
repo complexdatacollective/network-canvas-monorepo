@@ -1,16 +1,25 @@
 'use client';
 
 import { AnimatePresence } from 'motion/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { useSelector } from 'react-redux';
 
 import type { ItemProps, Key } from '@codaco/fresco-ui/collection/types';
 import Surface from '@codaco/fresco-ui/layout/Surface';
-import type { SortRule } from '@codaco/protocol-validation';
+import { isDirectedEdgeType } from '@codaco/protocol-validation/edge-type-rules';
 import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   type NcNode,
 } from '@codaco/shared-consts';
+import { findEdge } from '@codaco/shared-consts/edge-identity';
 
 import { useTrack } from '../../analytics/useTrack';
 import { ConnectedMotionNode } from '../../components/ConnectedNode';
@@ -28,17 +37,25 @@ import NodeList from '../../components/NodeList';
 import Prompts from '../../components/Prompts';
 import { usePrompts } from '../../components/Prompts/usePrompts';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
-import { DynamicValueEntity } from '../../dynamicValues/DynamicValueScope';
+import {
+  DynamicValueEntity,
+  useCensusPromptValues,
+} from '../../dynamicValues/DynamicValueScope';
 import { useValuesUntilExit } from '../../dynamicValues/useValuesUntilExit';
 import useBeforeNext from '../../hooks/useBeforeNext';
+import useCensusPromptNavigation from '../../hooks/useCensusPromptNavigation';
 import useMediaQuery from '../../hooks/useMediaQuery';
-import useSortedNodeList, { useStepOrder } from '../../hooks/useSortedNodeList';
+import useNodeTypeSortedList, {
+  useNodeTypeStepOrder,
+} from '../../hooks/useNodeTypeSortedList';
 import { useStageSelector } from '../../hooks/useStageSelector';
+import { getOneToManyTurns } from '../../selectors/dyad-census';
 import {
   getNetworkEdges,
   getNetworkNodesForType,
 } from '../../selectors/session';
-import { addEdge, deleteEdge, edgeExists } from '../../store/modules/session';
+import { getCodebook } from '../../store/modules/protocol';
+import { addEdge, deleteEdge } from '../../store/modules/session';
 import { useAppDispatch } from '../../store/store';
 import type { Direction, StageProps } from '../../types';
 import { useNodeLabel } from '../Anonymisation/useNodeLabel';
@@ -122,12 +139,17 @@ function useSwaps(
   return known;
 }
 
+// A prompt is shown only when one of its focal nodes has somebody to be asked
+// about.
+const countFocalNodes = (
+  codebook: Parameters<typeof getOneToManyTurns>[0],
+  prompt: Parameters<typeof getOneToManyTurns>[1],
+  nodes: readonly NcNode[],
+) => getOneToManyTurns(codebook, prompt, nodes).length;
+
 function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
-  const {
-    stage: {
-      behaviours: { removeAfterConsideration },
-    },
-  } = props;
+  const { stage } = props;
+  const { prompts } = stage;
 
   const { currentStep: stageStep } = useCurrentStep();
 
@@ -145,44 +167,83 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
 
   const dispatch = useAppDispatch();
 
-  const {
-    prompt: { createEdge, bucketSortOrder, binSortOrder },
-    promptIndex,
-  } = usePrompts<{
-    createEdge: string;
-    bucketSortOrder?: SortRule[];
-    binSortOrder?: SortRule[];
-  }>();
+  const { prompt, promptIndex } = usePrompts<(typeof prompts)[number]>();
+  const { createEdge, focalTypes, listedTypes, bucketSortOrder, binSortOrder } =
+    prompt;
+  const promptValues = useCensusPromptValues(stage, prompt);
 
   const nodes = useStageSelector(getNetworkNodesForType);
   const edges = useStageSelector(getNetworkEdges);
+  const codebook = useSelector(getCodebook);
+  const { leavePrompt, shownPromptIndices } = useCensusPromptNavigation(
+    prompts,
+    nodes,
+    countFocalNodes,
+  );
+  const directed = isDirectedEdgeType(codebook, createEdge);
+  const listNameId = useId();
 
   // The focal people are stepped through by position, so each prompt keeps the
   // order it began with even when the list re-sorts, such as once the
   // passphrase is entered. Undefined while that order is still settling.
-  const focalPeople = useStepOrder(nodes, bucketSortOrder, promptIndex);
+  const bucketOrder = useNodeTypeStepOrder(
+    nodes,
+    bucketSortOrder,
+    focalTypes,
+    promptIndex,
+  );
 
-  // The index of the last step. With removeAfterConsideration the last person
-  // is never focal: by then they have been considered with everyone else.
-  const lastStep =
-    (focalPeople ?? nodes).length - (removeAfterConsideration ? 2 : 1);
+  // Each node of the prompt's focal types takes a turn as focal unless it has
+  // nobody to be asked about: none the rules allow, or, with
+  // removeAfterConsideration, only people who took a turn before it and so
+  // have been asked about with it already. The turns follow the bucket order,
+  // and each lists its people in the order they were added to the network.
+  const turns = useMemo(
+    () =>
+      bucketOrder && getOneToManyTurns(codebook, prompt, nodes, bucketOrder),
+    [bucketOrder, codebook, nodes, prompt],
+  );
 
-  const [step, setStep] = useState({ prompt: promptIndex, index: 0 });
+  // The index of the last step.
+  const lastStep = (turns ?? []).length - 1;
+
+  // `opensOnLast` marks a prompt entered backwards before its order settled:
+  // it has no last step yet, so the stage moves there once the order is known.
+  const [step, setStep] = useState({
+    prompt: promptIndex,
+    index: 0,
+    opensOnLast: false,
+  });
   // Seeded in the render that changes the prompt, so that no render shows the
   // new prompt's people at the step reached on the previous one. The crossing
   // it records is used up, and the new prompt's people animate in.
   const seeding = step.prompt !== promptIndex;
   if (seeding) {
+    const backwards = crossingDirection === 'backwards';
     setStep({
       prompt: promptIndex,
-      index: crossingDirection === 'backwards' ? Math.max(lastStep, 0) : 0,
+      index: backwards ? Math.max(lastStep, 0) : 0,
+      opensOnLast: backwards && turns === undefined,
     });
     setChangeDirection(crossingDirection);
     setCrossingDirection('forwards');
+  } else if (step.opensOnLast && turns !== undefined) {
+    setStep({
+      prompt: promptIndex,
+      index: Math.max(lastStep, 0),
+      opensOnLast: false,
+    });
   }
   const currentStep = step.index;
 
-  const source = focalPeople?.[currentStep];
+  const turn = turns?.[currentStep];
+  const source = turn?.focal;
+  // On a directed edge type, a focal node at the target end lists the
+  // sources of its edges.
+  const focalIsTarget = directed && turn?.focalRole === 'target';
+  // Screen-reader-only English, naming the end of each edge the listed people
+  // would be.
+  const listName = focalIsTarget ? 'Source nodes' : 'Target nodes';
 
   const track = useTrack();
   useEffect(() => {
@@ -191,18 +252,12 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     }
   }, [source, track]);
 
-  const targets = useMemo(
-    () =>
-      source
-        ? nodes.filter(
-            (node) =>
-              node[entityPrimaryKeyProperty] !==
-              source[entityPrimaryKeyProperty],
-          )
-        : [],
-    [nodes, source],
+  const listedNodes = useMemo(() => [...(turn?.listed ?? [])], [turn]);
+  const sortedTargets = useNodeTypeSortedList(
+    listedNodes,
+    binSortOrder,
+    listedTypes,
   );
-  const sortedTargets = useSortedNodeList(targets, binSortOrder);
 
   /**
    * Hijack stage navigation:
@@ -218,7 +273,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
     }
 
     // Nobody is shown until the order settles, so there is no step to leave.
-    if (!focalPeople) return false;
+    if (!turns) return false;
 
     if (direction === 'forwards') {
       if (currentStep < lastStep) {
@@ -228,7 +283,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
       }
 
       setCrossingDirection('forwards');
-      return true;
+      return leavePrompt('forwards');
     }
 
     if (direction === 'backwards') {
@@ -239,43 +294,42 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
       }
 
       setCrossingDirection('backwards');
-      return true;
+      return leavePrompt('backwards');
     }
 
     return true;
   });
 
-  const filteredTargets = useMemo(() => {
-    if (!removeAfterConsideration || !focalPeople) return sortedTargets;
-    const considered = new Set(
-      focalPeople
-        .slice(0, currentStep)
-        .map((node) => node[entityPrimaryKeyProperty]),
-    );
-    return sortedTargets.filter(
-      (node) => !considered.has(node[entityPrimaryKeyProperty]),
-    );
-  }, [sortedTargets, focalPeople, removeAfterConsideration, currentStep]);
+  // The edge between the focal node and a listed one, in the direction that
+  // the focal node's end gives it.
+  const edgeBetween = useCallback(
+    (focal: NcNode, listed: NcNode) => {
+      const [from, to] = focalIsTarget ? [listed, focal] : [focal, listed];
+      return {
+        from: from[entityPrimaryKeyProperty],
+        to: to[entityPrimaryKeyProperty],
+        type: createEdge,
+      };
+    },
+    [createEdge, focalIsTarget],
+  );
 
   // The list's selection: the people listed who are connected to the focal
-  // person.
+  // person, in the direction of the focal person's turn.
   const connectedTargets = useMemo(
     () =>
       new Set(
         source
-          ? filteredTargets
-              .filter((node) =>
-                edgeExists(
-                  edges,
-                  node[entityPrimaryKeyProperty],
-                  source[entityPrimaryKeyProperty],
-                  createEdge,
-                ),
+          ? sortedTargets
+              .filter(
+                (node) =>
+                  findEdge(edges, edgeBetween(source, node), directed) !==
+                  undefined,
               )
               .map((node) => node[entityPrimaryKeyProperty])
           : [],
       ),
-    [filteredTargets, edges, source, createEdge],
+    [sortedTargets, edges, source, edgeBetween, directed],
   );
 
   // Connects each person listed who is newly selected, and disconnects each
@@ -287,23 +341,23 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const handleSelectionChange = useCallback(
     (keys: Set<Key>) => {
       if (!source) return;
-      const from = source[entityPrimaryKeyProperty];
       dispatch((dispatchEdge, getState) => {
         const stored = getState().session.network.edges;
-        for (const target of filteredTargets) {
-          const to = target[entityPrimaryKeyProperty];
-          const existingEdge = edgeExists(stored, from, to, createEdge);
-          if (keys.has(to) && !existingEdge) {
+        for (const target of sortedTargets) {
+          const endpoints = edgeBetween(source, target);
+          const existingEdge = findEdge(stored, endpoints, directed);
+          const selected = keys.has(target[entityPrimaryKeyProperty]);
+          if (selected && !existingEdge) {
             void dispatchEdge(
-              addEdge({ from, to, type: createEdge, currentStep: stageStep }),
+              addEdge({ ...endpoints, currentStep: stageStep }),
             );
-          } else if (!keys.has(to) && existingEdge) {
-            dispatchEdge(deleteEdge(existingEdge));
+          } else if (!selected && existingEdge) {
+            dispatchEdge(deleteEdge(existingEdge[entityPrimaryKeyProperty]));
           }
         }
       });
     },
-    [source, filteredTargets, createEdge, stageStep, dispatch],
+    [source, sortedTargets, edgeBetween, directed, stageStep, dispatch],
   );
 
   const renderItem = useCallback(
@@ -330,6 +384,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const focalId = source?.[entityPrimaryKeyProperty];
   const focalLabel = useNodeLabel(source);
   const focalOnScreen = useValuesUntilExit(focalId, {
+    ...promptValues,
     attributes: { focal: source?.[entityAttributesProperty] },
     labels: { focal: focalLabel },
     ids: { focal: focalId },
@@ -348,9 +403,8 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
   const { skip, reduced } = useJoinedMotionMode();
 
   const listed = useMemo(
-    () =>
-      new Set(filteredTargets.map((node) => node[entityPrimaryKeyProperty])),
-    [filteredTargets],
+    () => new Set(sortedTargets.map((node) => node[entityPrimaryKeyProperty])),
+    [sortedTargets],
   );
   // With reduced or skipped motion nobody moves between the list and the
   // focal place: they fade, as everyone else does.
@@ -388,7 +442,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
           ask about, as the node itself does. */}
       {focalOnScreen.values.labels.focal !== undefined && (
         <DynamicValueEntity {...focalOnScreen.values}>
-          <Prompts />
+          <Prompts shownPromptIndices={shownPromptIndices} />
         </DynamicValueEntity>
       )}
       {/* The gap is the one that the join is drawn for (see JoinedHeader). */}
@@ -456,9 +510,14 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
           shadow="lg"
           className="flex min-h-0 min-w-0 flex-1 flex-col self-stretch"
         >
+          {/* Named from an element of its own, so that only the name, and not
+              the people listed, is marked English. */}
+          <span id={listNameId} className="sr-only" lang="en">
+            {listName}
+          </span>
           <NodeList
             id="dyad-census-targets"
-            items={filteredTargets}
+            items={sortedTargets}
             renderItem={renderItem}
             selectionMode="multiple"
             selectedKeys={connectedTargets}
@@ -466,7 +525,7 @@ function OneToManyDyadCensus(props: OneToManyDyadCensusProps) {
             layoutGroupId={null}
             movingInKeys={movingIn}
             animationKey={promptIndex}
-            aria-label="Target nodes"
+            aria-labelledby={listNameId}
           />
         </Surface>
       </div>

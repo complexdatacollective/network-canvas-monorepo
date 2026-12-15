@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { useAppIntl } from '@codaco/app-i18n/react';
 import { ResizableFlexPanel } from '@codaco/fresco-ui/ResizableFlexPanel';
 import type { Form, LocalizedString } from '@codaco/protocol-validation';
 import {
@@ -20,7 +19,6 @@ import { usePrompts } from '../../components/Prompts/usePrompts';
 import { StageChrome } from '../../components/StageChrome';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import {
-  writeFailureMessage,
   writeSubmissionResult,
   writeSucceeded,
 } from '../../forms/writeSubmissionResult';
@@ -40,8 +38,8 @@ import {
   deleteNode as deleteNodeAction,
 } from '../../store/modules/session';
 import { useAppDispatch } from '../../store/store';
-import { useInterviewToast } from '../../toast/useInterviewToast';
 import type { StageProps } from '../../types';
+import { requireSingleStageNodeType } from '../../utils/stageNodeType';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
 import { writesEncryptedValue } from '../Anonymisation/utils';
 import { isNetworkNode, promptListDropSound } from '../promptListDrop';
@@ -53,8 +51,8 @@ import { PANEL_NODE, PROMPT_LIST_NODE } from './panelAcceptsNode';
 type NameGeneratorProps = StageProps<'NameGeneratorQuickAdd' | 'NameGenerator'>;
 
 const NameGenerator = (props: NameGeneratorProps) => {
-  const intl = useAppIntl();
   const { stage } = props;
+  const nodeType = requireSingleStageNodeType(stage);
 
   const { behaviours, type, panels } = stage;
   // The stage's own words, and Network Canvas's where the stage holds none.
@@ -75,7 +73,6 @@ const NameGenerator = (props: NameGeneratorProps) => {
 
   const { isLastPrompt, promptIndex } = usePrompts();
   const { requirePassphrase, unlocked } = usePassphrase();
-  const { showToast } = useInterviewToast();
 
   const [selectedNode, setSelectedNode] = useState<NcNode | null>(null);
   const [isPanelsOpen, setIsPanelsOpen] = useState(false);
@@ -160,7 +157,7 @@ const NameGenerator = (props: NameGeneratorProps) => {
     ) =>
       dispatch(
         addNodeAction({
-          type: stage.subject.type,
+          type: nodeType,
           attributeData: attributes,
           // Decided per node rather than by the stage's own fields: a node
           // from a panel's external data can carry encrypted values too.
@@ -170,7 +167,7 @@ const NameGenerator = (props: NameGeneratorProps) => {
           currentStep,
         }),
       ),
-    [dispatch, stage.subject.type, codebookForNodeType, currentStep],
+    [dispatch, nodeType, codebookForNodeType, currentStep],
   );
 
   const addNode = useCallback(
@@ -214,7 +211,7 @@ const NameGenerator = (props: NameGeneratorProps) => {
             writesEncryptedValue(attributesOf(node), codebookForNodeType),
           )))
     ) {
-      requirePassphrase();
+      requirePassphrase({ remind: true });
       return false;
     }
 
@@ -237,17 +234,9 @@ const NameGenerator = (props: NameGeneratorProps) => {
           [entityPrimaryKeyProperty]: node[entityPrimaryKeyProperty],
         },
       });
-      const failure = writeFailureMessage(result);
-      if (failure) {
-        showToast({
-          description: intl.formatMessage(failure),
-          variant: 'destructive',
-          anchor: 'forward',
-        });
-        // A refused write stops the drop: the people after it would be
-        // refused for the same reason.
-        return added;
-      }
+      // A refused write stops the drop: the people after it would be
+      // refused for the same reason.
+      if (!writeSucceeded(result)) return added;
       added = true;
     }
     return added;

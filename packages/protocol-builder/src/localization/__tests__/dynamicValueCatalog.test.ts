@@ -24,7 +24,7 @@ const KNOWS = testTypeId('knows');
 const LIKES = testTypeId('likes');
 const NAME = testVariableId('name');
 const SECRET = testVariableId('secret');
-const LAYOUT = testVariableId('layout');
+const PLACE = testVariableId('place');
 const CHILDREN = testVariableId('children');
 const SMOKES = testVariableId('smokes');
 const VAPES = testVariableId('vapes');
@@ -45,7 +45,7 @@ const labelOf = (role: LabelledDynamicValueRole) =>
 const EGO = {
   [NAME]: { name: 'Name', type: 'text' },
   [SECRET]: { name: 'Secret', type: 'text', encrypted: true },
-  [LAYOUT]: { name: 'Position', type: 'layout' },
+  [PLACE]: { name: 'Place', type: 'location' },
   [CHILDREN]: { name: 'Number of children', type: 'number' },
   [SMOKES]: { name: 'Smokes', type: 'boolean' },
   [VAPES]: { name: 'Vapes', type: 'boolean', component: 'Toggle' },
@@ -140,6 +140,34 @@ describe('dynamicValueChoices', () => {
     expect(label).toMatchObject({ kind: 'label', optional: false });
   });
 
+  it('offers only the label for census roles on a two-type stage', () => {
+    const VENUE = testTypeId('venue');
+    const codebook = {
+      node: {
+        [PERSON]: { name: 'Person', variables: NODE },
+        [VENUE]: { name: 'Venue', variables: NODE },
+      },
+    };
+    const censusNames = (types: string[]) =>
+      namesAt(
+        dynamicValueContextFor({
+          codebook,
+          stage: {
+            type: 'DyadCensus',
+            subject: { entity: 'node', types },
+          },
+          sitePath: ['prompts', 0, 'text'],
+          site: 'prompt',
+        }),
+      ).filter((name) => name.startsWith('dyad'));
+
+    expect(censusNames([PERSON, VENUE])).toEqual([
+      labelOf('dyadSource'),
+      labelOf('dyadTarget'),
+    ]);
+    expect(censusNames([PERSON])).toContain(attribute('dyadSource', NODE_NAME));
+  });
+
   it('offers whether the node is the participant on a Family Pedigree person form, after its label', () => {
     const form = { entity: 'node', isStageSubject: true } as const;
     const pedigree: DynamicValueSiteContext = {
@@ -201,7 +229,7 @@ describe('dynamicValueChoices', () => {
       },
       stage: {
         type: 'OrdinalBin',
-        subject: { entity: 'node', type: PERSON },
+        subject: { entity: 'node', types: [PERSON] },
         behaviours: { interactionMode: 'select' },
       },
       sitePath: ['prompts', 0, 'text'],

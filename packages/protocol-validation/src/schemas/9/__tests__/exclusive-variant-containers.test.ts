@@ -47,22 +47,29 @@ describe('the exclusive-variant containers of a stage document', () => {
    *   a filter appears: on the stage's skip logic, on a network filter, on
    *   each of a name generator's panels, and on each of a narrative's presets.
    * - a content item — an Information stage's `items` — is text XOR an asset.
-   * - a Network Composer form field — `nodeForm.fields.*` and
+   * - a Network Composer form field — `nodes.*.form.fields.*` and
    *   `edges.*.form.fields.*` — is discriminated on `component`: a visual
    *   analog scale's `parameters` carry its localized end labels, and every
    *   other control's are an open record.
-   * - `prompts.*.highlight` is a sociogram's: highlighting is on and names the
-   *   attribute a tap writes, or it is off.
+   * - a sort rule — `prompts.*.sortOrder.*`, `prompts.*.bucketSortOrder.*` and
+   *   `prompts.*.binSortOrder.*` — sorts in a direction XOR in an order of
+   *   values, and on a stage showing several node types it is about an
+   *   attribute of one type, about nomination order, or about node type.
+   *
+   * A categorical bin's prompt is a choice too, but it lives at `prompts.*`,
+   * the one path the stage types disagree about (below).
    */
   it('is every choice between object shapes the stage schemas declare', () => {
     expect(EXCLUSIVE_VARIANT_CONTAINERS).toEqual([
       ['background'],
       ['edges', '*', 'form', 'fields', '*'],
       ['filter', 'rules', '*'],
-      ['nodeForm', 'fields', '*'],
+      ['nodes', '*', 'form', 'fields', '*'],
       ['panels', '*', 'filter', 'rules', '*'],
       ['presets', '*', 'filter', 'rules', '*'],
-      ['prompts', '*', 'highlight'],
+      ['prompts', '*', 'binSortOrder', '*'],
+      ['prompts', '*', 'bucketSortOrder', '*'],
+      ['prompts', '*', 'sortOrder', '*'],
       ['skipLogic', 'destination'],
       ['skipLogic', 'filter', 'rules', '*'],
     ]);
@@ -214,7 +221,8 @@ describe('the jointly constrained containers of a stage document', () => {
    *
    * - `prompts.*` is the one this exists for. A sociogram prompt's `edges`
    *   says which edges to draw and which the participant may create, and an
-   *   `edges` setting neither has no effect, so the schema refuses it. It is
+   *   `edges` setting neither has no effect, so the schema refuses it; nor
+   *   may a prompt both create edges and highlight nodes. It is
    *   also the path `AMBIGUOUS_VARIANT_CONTAINERS` reports, and this is the
    *   only rule that reaches a categorical bin's prompt.
    * - `behaviours` is the name generators': a node-count window whose
@@ -242,9 +250,6 @@ describe('the jointly constrained containers of a stage document', () => {
     // is not itself where the rule lives: it is the prompt row that carries
     // it, which is why the question is asked one level up.
     expect(schemaRefusesContainer(['edges'], {})).toBe(false);
-    expect(schemaRefusesContainer(['layout'], { layoutVariable: 'pos' })).toBe(
-      false,
-    );
     // A variant container is answered whole by `isExclusiveVariantContainer`,
     // so nothing is assembled at one for this to judge.
     expect(schemaRefusesContainer(['background'], {})).toBe(false);
@@ -254,25 +259,31 @@ describe('the jointly constrained containers of a stage document', () => {
    * What the rule is FOR, said by the schema: a prompt row assembled out of
    * two edits each side was entitled to make, which neither of them held.
    */
-  it('refuses a sociogram prompt whose edges set neither member', () => {
-    const prompt = (edges: unknown) => ({
+  it('refuses a sociogram prompt assembled to both highlight and connect nodes', () => {
+    const prompt = (fields: Record<string, unknown>) => ({
       id: testId('p1'),
       text: localized('Who do you know?'),
-      layout: { layoutVariable: 'position' },
-      edges,
+      ...fields,
     });
 
+    const highlight = [
+      { id: testId('highlight'), type: 'person', variable: 'close' },
+    ];
+    // A highlighting prompt given the edge type a collaborator's prompt creates.
     expect(
-      schemaRefusesContainer(['prompts', '*'], prompt({ display: [] })),
+      schemaRefusesContainer(
+        ['prompts', '*'],
+        prompt({ highlight, edges: { create: 'knows' } }),
+      ),
     ).toBe(true);
     // Each side's own prompt, which is what makes the one above an invention.
     expect(
-      schemaRefusesContainer(['prompts', '*'], prompt({ display: ['knows'] })),
+      schemaRefusesContainer(['prompts', '*'], prompt({ highlight })),
     ).toBe(false);
     expect(
       schemaRefusesContainer(
         ['prompts', '*'],
-        prompt({ display: [], create: 'knows' }),
+        prompt({ edges: { create: 'knows' } }),
       ),
     ).toBe(false);
   });

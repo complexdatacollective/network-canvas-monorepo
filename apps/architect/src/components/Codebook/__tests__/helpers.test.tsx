@@ -161,6 +161,19 @@ describe('getUsageAsStageMeta() with codebook validation references', () => {
   });
 });
 
+describe('getUsageAsStageMeta() with endpoint rule references', () => {
+  it('names the edge type whose allowed connections name a node type', () => {
+    expect(
+      getUsageAsStageMeta(
+        [],
+        {},
+        [at('codebook', 'edge', 'worksAt', 'endpointRules', 0, 'targetType')],
+        { worksAt: 'Works at' },
+      ),
+    ).toEqual([{ label: 'Used in the allowed connections of "Works at"' }]);
+  });
+});
+
 // A hit sitting somewhere this function has no wording for must still produce
 // an entry. The same reference walk simultaneously drives `getIsUsed` — so a
 // dropped hit is a row that says "In use — cannot be deleted" beside a blank

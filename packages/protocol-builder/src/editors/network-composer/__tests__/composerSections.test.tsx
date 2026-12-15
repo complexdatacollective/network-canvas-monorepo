@@ -36,9 +36,11 @@ import {
   nodeFormFieldsOf,
   openRow,
   retypePersonVariable,
+  personEntry,
 } from './composerFixtures.tsx';
 
 const PERSON = fixtureTypeId('node', 'person');
+const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
 const KNOWS = fixtureTypeId('edge', 'knows');
 const FAMILY_EDGE = fixtureTypeId('edge', 'family_edge');
 const personVariable = (name: string) =>
@@ -49,7 +51,7 @@ const COMPOSER_NAME = personVariable('composerName');
 const RELATIONSHIP_TO_EGO = personVariable('relationship_to_ego');
 const FLAGGED = personVariable('flagged');
 const HIGHLIGHTED = personVariable('highlighted');
-const LAYOUT = personVariable('layout');
+const LOCATION = personVariable('location');
 const EDGE_NOTES = fixtureVariableId(
   { entity: 'edge', typeName: 'knows' },
   'edgeNotes',
@@ -106,30 +108,25 @@ const addOption = async (
   );
 };
 
-/** The node form is a capability, so a stage that has none opens with it off. */
-const switchOnNodeForm = async (
-  harness: ReturnType<typeof renderStageEditor>,
-) => {
-  await harness.user.click(
-    await screen.findByRole('switch', { name: 'Editable attributes' }),
-  );
-};
-
 describe('what a network composer lets the participant build', () => {
   it('saves a stage whose connections and forms are configured, unchanged', async () => {
     const harness = renderStageEditor(
       composerHolding({
         convexHullVariable: CONTACT_TYPE,
-        nodeForm: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: AGE,
-              component: 'Number',
-              label: { 'en-US': 'age' },
+        nodes: [
+          personEntry({
+            form: {
+              fields: [
+                {
+                  id: testId('field-1'),
+                  variable: AGE,
+                  component: 'Number',
+                  label: { 'en-US': 'age' },
+                },
+              ],
             },
-          ],
-        },
+          }),
+        ],
         edges: [
           {
             ...KNOWS_ENTRY,
@@ -162,16 +159,20 @@ describe('what a network composer lets the participant build', () => {
   it('shows the researcher what each of those forms asks', async () => {
     renderStageEditor(
       composerHolding({
-        nodeForm: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: AGE,
-              component: 'Number',
-              label: { 'en-US': 'How old are they?' },
+        nodes: [
+          personEntry({
+            form: {
+              fields: [
+                {
+                  id: testId('field-1'),
+                  variable: AGE,
+                  component: 'Number',
+                  label: { 'en-US': 'How old are they?' },
+                },
+              ],
             },
-          ],
-        },
+          }),
+        ],
         edges: [
           {
             ...KNOWS_ENTRY,
@@ -496,16 +497,20 @@ describe('what a network composer lets the participant build', () => {
   it('names the attribute a form field has lost, rather than reading as empty', async () => {
     renderStageEditor(
       composerHolding({
-        nodeForm: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: FORMER_ATTRIBUTE,
-              component: 'Text',
-              label: { 'en-US': 'What did they do?' },
+        nodes: [
+          personEntry({
+            form: {
+              fields: [
+                {
+                  id: testId('field-1'),
+                  variable: FORMER_ATTRIBUTE,
+                  component: 'Text',
+                  label: { 'en-US': 'What did they do?' },
+                },
+              ],
             },
-          ],
-        },
+          }),
+        ],
       }),
     );
 
@@ -672,7 +677,6 @@ describe('what a network composer lets the participant build', () => {
    */
   it('asks something about each node, with the control the attribute already uses', async () => {
     const harness = renderStageEditor(composerHolding({}));
-    await switchOnNodeForm(harness);
 
     const dialog = await addRow(harness, 'Create new node attribute');
     await chooseAttributeById(harness.user, picker('Attribute'), COMPOSER_NAME);
@@ -723,7 +727,6 @@ describe('what a network composer lets the participant build', () => {
    */
   it('captions a field with its attribute’s name, until the researcher writes one', async () => {
     const harness = renderStageEditor(composerHolding({}));
-    await switchOnNodeForm(harness);
 
     const dialog = await addRow(harness, 'Create new node attribute');
     // Picking an attribute changes what the caption can show, which rebuilds
@@ -770,7 +773,6 @@ describe('what a network composer lets the participant build', () => {
 
   it('refuses a field whose question has been emptied', async () => {
     const harness = renderStageEditor(composerHolding({}));
-    await switchOnNodeForm(harness);
 
     const dialog = await addRow(harness, 'Create new node attribute');
     await chooseAttributeById(harness.user, picker('Attribute'), AGE);
@@ -799,7 +801,6 @@ describe('what a network composer lets the participant build', () => {
    */
   it('follows a rebinding to the control the codebook asks for', async () => {
     const harness = renderStageEditor(composerHolding({}));
-    await switchOnNodeForm(harness);
     addPersonVariable(harness, NOTES, {
       name: 'notes',
       type: 'text',
@@ -828,10 +829,8 @@ describe('what a network composer lets the participant build', () => {
     const harness = renderStageEditor(
       composerHolding({
         convexHullVariable: CONTACT_TYPE,
-        nodeForm: { fields: [] },
       }),
     );
-    await switchOnNodeForm(harness);
 
     await addRow(harness, 'Create new node attribute');
     const offered = await offeredAttributes(harness.user, picker('Attribute'));
@@ -849,9 +848,7 @@ describe('what a network composer lets the participant build', () => {
    * reaches the protocol for the schema to refuse.
    */
   it('stops offering a grouping attribute chosen in this edit', async () => {
-    const harness = renderStageEditor(
-      composerHolding({ nodeForm: { fields: [] } }),
-    );
+    const harness = renderStageEditor(composerHolding({}));
     // An attribute NO stage in the protocol claims, so the only thing that can
     // take it out of the form's list is the pick made here. The fixture's two
     // categorical attributes are each claimed by a bin stage already, which
@@ -880,7 +877,6 @@ describe('what a network composer lets the participant build', () => {
       expect(offered).toContain(CIRCLE),
     );
     await chooseAttributeById(harness.user, grouping, CIRCLE);
-    await switchOnNodeForm(harness);
 
     await addRow(harness, 'Create new node attribute');
     const offered = await offeredAttributes(harness.user, picker('Attribute'));
@@ -893,16 +889,20 @@ describe('what a network composer lets the participant build', () => {
   it('stops offering an attribute the node form collects to the grouping', async () => {
     const harness = renderStageEditor(
       composerHolding({
-        nodeForm: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: CONTACT_TYPE,
-              label: { 'en-US': 'contactType' },
-              component: 'CheckboxGroup',
+        nodes: [
+          personEntry({
+            form: {
+              fields: [
+                {
+                  id: testId('field-1'),
+                  variable: CONTACT_TYPE,
+                  label: { 'en-US': 'contactType' },
+                  component: 'CheckboxGroup',
+                },
+              ],
             },
-          ],
-        },
+          }),
+        ],
       }),
     );
     // A second attribute of the same kind, so the list still has something in
@@ -947,22 +947,26 @@ describe('what a network composer lets the participant build', () => {
   it('refuses a field that arrived recording what a sibling already records', async () => {
     const harness = renderStageEditor(
       composerHolding({
-        nodeForm: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: AGE,
-              component: 'Number',
-              label: { 'en-US': 'age' },
+        nodes: [
+          personEntry({
+            form: {
+              fields: [
+                {
+                  id: testId('field-1'),
+                  variable: AGE,
+                  component: 'Number',
+                  label: { 'en-US': 'age' },
+                },
+                {
+                  id: testId('field-2'),
+                  variable: AGE,
+                  component: 'Number',
+                  label: { 'en-US': 'age' },
+                },
+              ],
             },
-            {
-              id: testId('field-2'),
-              variable: AGE,
-              component: 'Number',
-              label: { 'en-US': 'age' },
-            },
-          ],
-        },
+          }),
+        ],
       }),
     );
 
@@ -992,10 +996,7 @@ describe('what a network composer lets the participant build', () => {
    * the row's own save writes it.
    */
   it('creates the attribute a form field records, from its picker', async () => {
-    const harness = renderStageEditor(
-      composerHolding({ nodeForm: { fields: [] } }),
-    );
-    await switchOnNodeForm(harness);
+    const harness = renderStageEditor(composerHolding({}));
 
     const dialog = await addRow(harness, 'Create new node attribute');
     await inventAttribute(harness.user, picker('Attribute'), 'favouriteFood');
@@ -1118,15 +1119,19 @@ describe('what a network composer lets the participant build', () => {
   it('changes the values a composer field’s attribute offers', async () => {
     const harness = renderStageEditor(
       composerHolding({
-        nodeForm: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: CONTACT_TYPE,
-              label: { 'en-US': 'contactType' },
+        nodes: [
+          personEntry({
+            form: {
+              fields: [
+                {
+                  id: testId('field-1'),
+                  variable: CONTACT_TYPE,
+                  label: { 'en-US': 'contactType' },
+                },
+              ],
             },
-          ],
-        },
+          }),
+        ],
       }),
     );
 
@@ -1214,10 +1219,7 @@ describe('what a network composer lets the participant build', () => {
    * on its two answers are the whole of what a name cannot carry.
    */
   it('writes the answers an invented boolean was given, with the create', async () => {
-    const harness = renderStageEditor(
-      composerHolding({ nodeForm: { fields: [] } }),
-    );
-    await switchOnNodeForm(harness);
+    const harness = renderStageEditor(composerHolding({}));
 
     const dialog = await addRow(harness, 'Create new node attribute');
     await inventAttribute(harness.user, picker('Attribute'), 'livesNearby');
@@ -1270,10 +1272,7 @@ describe('what a network composer lets the participant build', () => {
 
   /** A control that shows no list is offered none to author. */
   it('offers no answers for an invented attribute a toggle collects', async () => {
-    const harness = renderStageEditor(
-      composerHolding({ nodeForm: { fields: [] } }),
-    );
-    await switchOnNodeForm(harness);
+    const harness = renderStageEditor(composerHolding({}));
 
     const dialog = await addRow(harness, 'Create new node attribute');
     await inventAttribute(harness.user, picker('Attribute'), 'livesNearby');
@@ -1296,10 +1295,7 @@ describe('what a network composer lets the participant build', () => {
    * to save, reopen and come back is asking them to trust that it happened.
    */
   it('writes the rules an invented attribute was given, with the create', async () => {
-    const harness = renderStageEditor(
-      composerHolding({ nodeForm: { fields: [] } }),
-    );
-    await switchOnNodeForm(harness);
+    const harness = renderStageEditor(composerHolding({}));
 
     const dialog = await addRow(harness, 'Create new node attribute');
     await inventAttribute(harness.user, picker('Attribute'), 'favouriteFood');
@@ -1343,10 +1339,7 @@ describe('what a network composer lets the participant build', () => {
   });
 
   it('refuses to invent a list of answers without its values', async () => {
-    const harness = renderStageEditor(
-      composerHolding({ nodeForm: { fields: [] } }),
-    );
-    await switchOnNodeForm(harness);
+    const harness = renderStageEditor(composerHolding({}));
 
     const dialog = await addRow(harness, 'Create new node attribute');
     await inventAttribute(harness.user, picker('Attribute'), 'favouriteFood');
@@ -1369,10 +1362,7 @@ describe('what a network composer lets the participant build', () => {
   });
 
   it('invents a list of answers with its values, keeping the control that decided the kind', async () => {
-    const harness = renderStageEditor(
-      composerHolding({ nodeForm: { fields: [] } }),
-    );
-    await switchOnNodeForm(harness);
+    const harness = renderStageEditor(composerHolding({}));
 
     const dialog = await addRow(harness, 'Create new node attribute');
     await inventAttribute(harness.user, picker('Attribute'), 'closeness');
@@ -1431,15 +1421,12 @@ describe('what a network composer lets the participant build', () => {
    * holds, and the codebook would refuse it after a round trip nobody needs.
    */
   it('lists the attribute a form cannot collect instead of creating its name again', async () => {
-    const harness = renderStageEditor(
-      composerHolding({ nodeForm: { fields: [] } }),
-    );
-    await switchOnNodeForm(harness);
+    const harness = renderStageEditor(composerHolding({}));
     await addRow(harness, 'Create new node attribute');
 
-    // A position attribute: named on this type, and never choosable here,
-    // because no control can ask a participant for one. It is listed with
-    // that reason, so the name finds it: no create row, not even the one
+    // A location attribute: named on this type, and never choosable here,
+    // because no form control can ask a participant for one. It is listed
+    // with that reason, so the name finds it: no create row, not even the one
     // that refuses the name.
     expect(
       await createRowIn(
@@ -1447,35 +1434,33 @@ describe('what a network composer lets the participant build', () => {
         picker('Attribute'),
         'Find or create an attribute',
         (term) => `An attribute cannot be named “${term}”`,
-        'layout',
+        'location',
       ),
     ).toBeNull();
     expect(
-      await unavailableReason(harness.user, picker('Attribute'), LAYOUT),
-    ).toBe('A form cannot collect Layout attributes.');
+      await unavailableReason(harness.user, picker('Attribute'), LOCATION),
+    ).toBe('A form cannot collect Location attributes.');
   });
 
   /** The attribute is created and bound without the researcher leaving. */
-  it('creates a position attribute without leaving the stage', async () => {
-    const harness = renderStageEditor(composerHolding({ layoutVariable: '' }));
+  it('creates a layout without leaving the stage', async () => {
+    const harness = renderStageEditor(composerHolding({ layout: '' }));
 
     await harness.opened();
-    await inventAttribute(
-      harness.user,
-      picker('Create or select an attribute to store node coordinates'),
-      'placedAt',
-    );
+    await inventAttribute(harness.user, picker('Layout'), 'placedAt');
 
     // Bound here, not merely created: the researcher asked for it from this
     // control, so finding it in a list that has just grown is not the answer.
-    // Read off the field itself: what it SHOWS is the attribute it holds.
+    // Read off the field itself: what it SHOWS is the layout it holds.
     await waitFor(() =>
-      expect(
-        within(
-          picker('Create or select an attribute to store node coordinates'),
-        ).getByText('placedAt'),
-      ).toBeVisible(),
+      expect(within(picker('Layout')).getByText('placedAt')).toBeVisible(),
     );
+    const created = Object.entries(harness.editorCodebook().layouts ?? {}).find(
+      ([, layout]) => layout.name === 'placedAt',
+    )?.[0];
+    expect(created).toBeDefined();
+    const saved = await harness.submit();
+    expect(saved?.stageDocument.layout).toBe(created);
   });
 
   /**
@@ -1625,7 +1610,7 @@ describe('what a network composer lets the participant build', () => {
       Object.values(harness.editorCodebook().edge ?? {}).map(
         ({ name }) => name,
       ),
-    ).toEqual(['family_edge', 'knows']);
+    ).toEqual(['family_edge', 'knows', 'asks_for_advice', 'lives_with']);
   });
 });
 
@@ -1719,7 +1704,6 @@ describe('inventing the attribute a connection form records', () => {
 describe('an attribute another stage starts writing mid-edit', () => {
   it('refuses the field rather than closing on the conflict', async () => {
     const harness = renderStageEditor(composerHolding({}));
-    await switchOnNodeForm(harness);
 
     const dialog = await addRow(harness, 'Create new node attribute');
     // The fixture's marking prompt already claims `highlighted`, so the picker
@@ -1767,16 +1751,20 @@ describe('an attribute another stage starts writing mid-edit', () => {
   it('saves a field that arrived on such an attribute, untouched', async () => {
     const harness = renderStageEditor(
       composerHolding({
-        nodeForm: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: HIGHLIGHTED,
-              component: 'Boolean',
-              label: { 'en-US': 'highlighted' },
+        nodes: [
+          personEntry({
+            form: {
+              fields: [
+                {
+                  id: testId('field-1'),
+                  variable: HIGHLIGHTED,
+                  component: 'Boolean',
+                  label: { 'en-US': 'highlighted' },
+                },
+              ],
             },
-          ],
-        },
+          }),
+        ],
       }),
     );
 
@@ -1811,7 +1799,6 @@ describe('an attribute another stage starts writing mid-edit', () => {
 describe('an attribute a collaborator retypes mid-edit', () => {
   it('refuses a control that can no longer ask for it', async () => {
     const harness = renderStageEditor(composerHolding({}));
-    await switchOnNodeForm(harness);
 
     const dialog = await addRow(harness, 'Create new node attribute');
     await chooseAttributeById(harness.user, picker('Attribute'), AGE);
@@ -1875,16 +1862,20 @@ describe('an attribute a collaborator retypes mid-edit', () => {
 describe('validation hints on a composer form field', () => {
   const fieldOn = (name: string) =>
     composerHolding({
-      nodeForm: {
-        fields: [
-          {
-            id: testId('field-1'),
-            variable: personVariable(name),
-            component: 'Number',
-            label: { 'en-US': name },
+      nodes: [
+        personEntry({
+          form: {
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: personVariable(name),
+                component: 'Number',
+                label: { 'en-US': name },
+              },
+            ],
           },
-        ],
-      },
+        }),
+      ],
     });
 
   it('records them being switched on, and takes the key away again', async () => {
@@ -1934,17 +1925,21 @@ describe('what a composer field’s control accepts', () => {
   const openWithADate = () => {
     const harness = renderStageEditor(
       composerHolding({
-        nodeForm: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: DATE_ATTRIBUTE,
-              component: 'DatePicker',
-              label: { 'en-US': 'When did you meet?' },
-              parameters: { type: 'full', min: '2020-01-01' },
+        nodes: [
+          personEntry({
+            form: {
+              fields: [
+                {
+                  id: testId('field-1'),
+                  variable: DATE_ATTRIBUTE,
+                  component: 'DatePicker',
+                  label: { 'en-US': 'When did you meet?' },
+                  parameters: { type: 'full', min: '2020-01-01' },
+                },
+              ],
             },
-          ],
-        },
+          }),
+        ],
       }),
     );
     addPersonVariable(harness, DATE_ATTRIBUTE, {
@@ -2045,16 +2040,20 @@ describe('what a composer field’s control accepts', () => {
   it('shows what a field inherits, and saves it without a block of its own', async () => {
     const harness = renderStageEditor(
       composerHolding({
-        nodeForm: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: DATE_ATTRIBUTE,
-              component: 'DatePicker',
-              label: { 'en-US': 'When did you meet?' },
+        nodes: [
+          personEntry({
+            form: {
+              fields: [
+                {
+                  id: testId('field-1'),
+                  variable: DATE_ATTRIBUTE,
+                  component: 'DatePicker',
+                  label: { 'en-US': 'When did you meet?' },
+                },
+              ],
             },
-          ],
-        },
+          }),
+        ],
       }),
     );
     addPersonVariable(harness, DATE_ATTRIBUTE, {
@@ -2094,16 +2093,20 @@ describe('what a composer field’s control accepts', () => {
 describe('the live preview beside a composer form field', () => {
   const fieldOnAge = () =>
     composerHolding({
-      nodeForm: {
-        fields: [
-          {
-            id: testId('field-1'),
-            variable: AGE,
-            component: 'Number',
-            label: { 'en-US': 'age' },
+      nodes: [
+        personEntry({
+          form: {
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: AGE,
+                component: 'Number',
+                label: { 'en-US': 'age' },
+              },
+            ],
           },
-        ],
-      },
+        }),
+      ],
     });
 
   it('offers the controls and the preview as two named regions', async () => {
@@ -2301,16 +2304,20 @@ describe('the rules a composer field authors', () => {
   it('judges them against the window the FIELD renders', async () => {
     const harness = renderStageEditor(
       composerHolding({
-        nodeForm: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: MET_ON,
-              label: { 'en-US': 'metOn' },
-              ...YEAR_PICKER('2020', '2025'),
+        nodes: [
+          personEntry({
+            form: {
+              fields: [
+                {
+                  id: testId('field-1'),
+                  variable: MET_ON,
+                  label: { 'en-US': 'metOn' },
+                  ...YEAR_PICKER('2020', '2025'),
+                },
+              ],
             },
-          ],
-        },
+          }),
+        ],
       }),
     );
     // Both attributes accept the same years in the CODEBOOK, so the rule one
@@ -2362,9 +2369,7 @@ describe('the rules a composer field authors', () => {
    * and offered it a comparison that cannot be satisfied.
    */
   it('judges an invented field’s rules against that field too', async () => {
-    const harness = renderStageEditor(
-      composerHolding({ nodeForm: { fields: [] } }),
-    );
+    const harness = renderStageEditor(composerHolding({}));
     // One comparison target the invented window can meet and one it cannot,
     // both bounded in the CODEBOOK: which of them is offered is the whole
     // question, and a list with neither would answer it by accident.
@@ -2380,7 +2385,6 @@ describe('the rules a composer field authors', () => {
       component: 'DatePicker',
       parameters: { type: 'full', min: '2020-01-01', max: '2025-12-31' },
     });
-    await switchOnNodeForm(harness);
 
     const dialog = await addRow(harness, 'Create new node attribute');
     await inventAttribute(harness.user, picker('Attribute'), 'metOn');
@@ -2428,28 +2432,32 @@ describe('the rules a composer field authors', () => {
   it('judges them against the windows the other FIELDS render', async () => {
     const harness = renderStageEditor(
       composerHolding({
-        nodeForm: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: MET_ON,
-              label: { 'en-US': 'metOn' },
-              ...YEAR_PICKER('2020', '2025'),
+        nodes: [
+          personEntry({
+            form: {
+              fields: [
+                {
+                  id: testId('field-1'),
+                  variable: MET_ON,
+                  label: { 'en-US': 'metOn' },
+                  ...YEAR_PICKER('2020', '2025'),
+                },
+                {
+                  id: testId('field-2'),
+                  variable: BORN_ON,
+                  label: { 'en-US': 'bornOn' },
+                  ...YEAR_PICKER('1990', '1995'),
+                },
+                {
+                  id: testId('field-3'),
+                  variable: MOVED_ON,
+                  label: { 'en-US': 'movedOn' },
+                  ...YEAR_PICKER('2020', '2025'),
+                },
+              ],
             },
-            {
-              id: testId('field-2'),
-              variable: BORN_ON,
-              label: { 'en-US': 'bornOn' },
-              ...YEAR_PICKER('1990', '1995'),
-            },
-            {
-              id: testId('field-3'),
-              variable: MOVED_ON,
-              label: { 'en-US': 'movedOn' },
-              ...YEAR_PICKER('2020', '2025'),
-            },
-          ],
-        },
+          }),
+        ],
       }),
     );
     // All three accept the same years in the CODEBOOK, so every comparison
@@ -2503,28 +2511,32 @@ describe('the rules a composer field authors', () => {
   it('does not offer one the codebook record could not hold', async () => {
     const harness = renderStageEditor(
       composerHolding({
-        nodeForm: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: MET_ON,
-              label: { 'en-US': 'metOn' },
-              ...YEAR_PICKER('2020', '2025'),
+        nodes: [
+          personEntry({
+            form: {
+              fields: [
+                {
+                  id: testId('field-1'),
+                  variable: MET_ON,
+                  label: { 'en-US': 'metOn' },
+                  ...YEAR_PICKER('2020', '2025'),
+                },
+                {
+                  id: testId('field-2'),
+                  variable: BORN_ON,
+                  label: { 'en-US': 'bornOn' },
+                  ...YEAR_PICKER('2020', '2025'),
+                },
+                {
+                  id: testId('field-3'),
+                  variable: MOVED_ON,
+                  label: { 'en-US': 'movedOn' },
+                  ...YEAR_PICKER('2020', '2025'),
+                },
+              ],
             },
-            {
-              id: testId('field-2'),
-              variable: BORN_ON,
-              label: { 'en-US': 'bornOn' },
-              ...YEAR_PICKER('2020', '2025'),
-            },
-            {
-              id: testId('field-3'),
-              variable: MOVED_ON,
-              label: { 'en-US': 'movedOn' },
-              ...YEAR_PICKER('2020', '2025'),
-            },
-          ],
-        },
+          }),
+        ],
       }),
     );
     // Disjoint in the CODEBOOK from the attribute being edited, and brought
@@ -2580,22 +2592,26 @@ describe('the rules a composer field authors', () => {
   it('writes one both readings accept', async () => {
     const harness = renderStageEditor(
       composerHolding({
-        nodeForm: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: MET_ON,
-              label: { 'en-US': 'metOn' },
-              ...YEAR_PICKER('2020', '2025'),
+        nodes: [
+          personEntry({
+            form: {
+              fields: [
+                {
+                  id: testId('field-1'),
+                  variable: MET_ON,
+                  label: { 'en-US': 'metOn' },
+                  ...YEAR_PICKER('2020', '2025'),
+                },
+                {
+                  id: testId('field-2'),
+                  variable: BORN_ON,
+                  label: { 'en-US': 'bornOn' },
+                  ...YEAR_PICKER('2020', '2025'),
+                },
+              ],
             },
-            {
-              id: testId('field-2'),
-              variable: BORN_ON,
-              label: { 'en-US': 'bornOn' },
-              ...YEAR_PICKER('2020', '2025'),
-            },
-          ],
-        },
+          }),
+        ],
       }),
     );
     for (const name of ['bornOn', 'metOn']) {
@@ -2670,22 +2686,26 @@ describe('the rules a composer field authors', () => {
   it('judges a boolean’s answers against the controls the fields render', async () => {
     const harness = renderStageEditor(
       composerHolding({
-        nodeForm: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: IS_KIN,
-              component: 'Boolean',
-              label: { 'en-US': 'isKin' },
+        nodes: [
+          personEntry({
+            form: {
+              fields: [
+                {
+                  id: testId('field-1'),
+                  variable: IS_KIN,
+                  component: 'Boolean',
+                  label: { 'en-US': 'isKin' },
+                },
+                {
+                  id: testId('field-2'),
+                  variable: IS_CLOSE,
+                  component: 'Boolean',
+                  label: { 'en-US': 'isClose' },
+                },
+              ],
             },
-            {
-              id: testId('field-2'),
-              variable: IS_CLOSE,
-              component: 'Boolean',
-              label: { 'en-US': 'isClose' },
-            },
-          ],
-        },
+          }),
+        ],
       }),
     );
     // Each field offers the participant one button, so each answer can only be
@@ -2741,22 +2761,26 @@ describe('the rules a composer field authors', () => {
   it('ignores the attribute the row under edit has moved off', async () => {
     const harness = renderStageEditor(
       composerHolding({
-        nodeForm: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: IS_KIN,
-              component: 'Boolean',
-              label: { 'en-US': 'isKin' },
+        nodes: [
+          personEntry({
+            form: {
+              fields: [
+                {
+                  id: testId('field-1'),
+                  variable: IS_KIN,
+                  component: 'Boolean',
+                  label: { 'en-US': 'isKin' },
+                },
+                {
+                  id: testId('field-2'),
+                  variable: IS_PINNED,
+                  component: 'Boolean',
+                  label: { 'en-US': 'isPinned' },
+                },
+              ],
             },
-            {
-              id: testId('field-2'),
-              variable: IS_PINNED,
-              component: 'Boolean',
-              label: { 'en-US': 'isPinned' },
-            },
-          ],
-        },
+          }),
+        ],
       }),
     );
     for (const name of ['isKin', 'isPinned', 'isClose']) {
@@ -2817,22 +2841,26 @@ describe('the rules a composer field authors', () => {
   it('ignores a rendering only another stage decides', async () => {
     const harness = renderStageEditor(
       composerHolding({
-        nodeForm: {
-          fields: [
-            {
-              id: testId('field-1'),
-              variable: IS_KIN,
-              component: 'Boolean',
-              label: { 'en-US': 'isKin' },
+        nodes: [
+          personEntry({
+            form: {
+              fields: [
+                {
+                  id: testId('field-1'),
+                  variable: IS_KIN,
+                  component: 'Boolean',
+                  label: { 'en-US': 'isKin' },
+                },
+                {
+                  id: testId('field-2'),
+                  variable: IS_PINNED,
+                  component: 'Boolean',
+                  label: { 'en-US': 'isPinned' },
+                },
+              ],
             },
-            {
-              id: testId('field-2'),
-              variable: IS_PINNED,
-              component: 'Boolean',
-              label: { 'en-US': 'isPinned' },
-            },
-          ],
-        },
+          }),
+        ],
       }),
     );
     // All three are declared in the codebook as a choice of one value, so all
@@ -2881,6 +2909,66 @@ describe('the rules a composer field authors', () => {
       within(targets).queryByRole('option', { name: 'isPinned' }),
     ).not.toBeInTheDocument();
   });
+
+  it('ignores a rendering on another composer of a different node type', async () => {
+    const harness = renderStageEditor(
+      composerHolding({
+        nodes: [
+          personEntry({
+            form: {
+              fields: [
+                {
+                  id: testId('field-1'),
+                  variable: IS_KIN,
+                  component: 'Boolean',
+                  label: { 'en-US': 'isKin' },
+                },
+              ],
+            },
+          }),
+        ],
+      }),
+    );
+    for (const name of ['isKin', 'isClose']) {
+      addPersonVariable(harness, testVariableId(name), {
+        name,
+        type: 'boolean',
+        component: 'Boolean',
+        options: [{ label: { 'en-US': 'Yes' }, value: true }],
+      });
+    }
+    // The other composer asks about family members, so its control for an
+    // attribute id that a person also has decides nothing about people.
+    composerInAnotherStage(
+      harness,
+      [
+        {
+          id: testId('other-field-1'),
+          variable: IS_CLOSE,
+          component: 'Toggle',
+          label: { 'en-US': 'isClose' },
+        },
+      ],
+      [FAMILY_MEMBER],
+    );
+
+    const dialog = await openRow(harness, 'Edit form field');
+    await harness.user.click(
+      await dialog.findByRole('switch', { name: 'Validation' }),
+    );
+    await harness.user.click(
+      await screen.findByRole('switch', {
+        name: 'Different from another attribute',
+      }),
+    );
+
+    const targets = screen.getByRole('combobox', {
+      name: 'Different from another attribute',
+    });
+    expect(
+      within(targets).queryByRole('option', { name: 'isClose' }),
+    ).not.toBeInTheDocument();
+  });
 });
 
 /**
@@ -2894,13 +2982,28 @@ describe('the rules a composer field authors', () => {
  * had no sentence at all here, because it was a section of its own.
  */
 describe('the groups a network composer divides its decisions into', () => {
-  it('divides the node configuration into Architect’s four groups, in order', async () => {
+  it('divides the canvas layout into Architect’s three groups, in order', async () => {
+    renderStageEditor(composerHolding({}));
+
+    const layout = within(
+      await screen.findByRole('region', { name: 'Canvas layout' }),
+    );
+    // The whole list, in order, so a group added or reordered fails here.
+    expect(
+      layout
+        .getAllByRole('region')
+        .map(
+          (region) => within(region).getAllByRole('heading')[0]?.textContent,
+        ),
+    ).toEqual(['Node positions', 'Automatic layout', 'Group hulls']);
+  });
+
+  it('divides the node configuration into the node types and one group for each', async () => {
     renderStageEditor(composerHolding({}));
 
     const nodes = within(
       await screen.findByRole('region', { name: 'Node configuration' }),
     );
-    // The whole list, in order, so a group added or reordered fails here.
     expect(
       nodes
         .getAllByRole('region')
@@ -2908,14 +3011,11 @@ describe('the groups a network composer divides its decisions into', () => {
           (region) => within(region).getAllByRole('heading')[0]?.textContent,
         ),
     ).toEqual([
-      'Quick add attribute',
+      'Node types',
+      'Adding nodes of type person',
       // Architect's own nesting: the attribute's rules are edited under the
       // picker that binds it (`NodeConfiguration.tsx:481-488`).
       'Validation',
-      'Node positions',
-      'Automatic layout',
-      'Group hulls',
-      'Editable attributes',
     ]);
   });
 
@@ -2923,14 +3023,16 @@ describe('the groups a network composer divides its decisions into', () => {
     renderStageEditor(composerHolding({}));
 
     expect(
-      await screen.findByRole('region', { name: 'Quick add attribute' }),
+      await screen.findByRole('region', {
+        name: 'Adding nodes of type person',
+      }),
     ).toHaveAccessibleDescription(
       'The attribute populated by the inline quick-add field when a node is added from the toolbar — typically a name or label.',
     );
     expect(
       screen.getByRole('region', { name: 'Node positions' }),
     ).toHaveAccessibleDescription(
-      "Stores each node's position on the canvas. Reusing the same attribute across stages preserves positions as the participant moves between tasks.",
+      "Stores each node's position on the canvas in a layout. Choosing the same layout in other stages keeps positions as the participant moves between tasks.",
     );
     expect(
       screen.getByRole('region', { name: 'Automatic layout' }),
@@ -2952,7 +3054,9 @@ describe('the groups a network composer divides its decisions into', () => {
     renderStageEditor(composerHolding({}));
 
     const quickAdd = within(
-      await screen.findByRole('region', { name: 'Quick add attribute' }),
+      await screen.findByRole('region', {
+        name: 'Adding nodes of type person',
+      }),
     );
     expect(
       quickAdd.getByRole('combobox', {
@@ -2977,10 +3081,7 @@ describe('the groups a network composer divides its decisions into', () => {
       within(screen.getByRole('region', { name: 'Node positions' })).getByRole(
         'combobox',
         {
-          name: new RegExp(
-            `^Create or select an attribute to store node coordinates`,
-            'u',
-          ),
+          name: new RegExp(`^Layout`, 'u'),
         },
       ),
     ).toBeInTheDocument();
@@ -3006,8 +3107,8 @@ describe('the groups a network composer divides its decisions into', () => {
 
     await waitFor(() => expect(harness.outline()).toHaveLength(4));
     expect(harness.outline().map((section) => section.title)).toEqual([
+      'Canvas layout',
       'Node configuration',
-      'Editable attributes',
       'Edge configuration',
       'Customize built-in wording',
     ]);

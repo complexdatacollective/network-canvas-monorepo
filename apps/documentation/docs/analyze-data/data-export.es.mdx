@@ -2,7 +2,7 @@
 title: Exportación de datos
 navOrder: 1
 date: 5th October 2026
-translatedFrom: 06b40abf220561c6ac520cafc59038a02ad4b7f1
+translatedFrom: 546f1cbef56277cf946e3d12ac859a15b3137cca
 ---
 
 <Definition>
@@ -110,6 +110,12 @@ edgeID,from,to,networkCanvasEgoUUID,networkCanvasUUID,networkCanvasSourceUUID,ne
 - Cada tipo de vínculo tiene su propio archivo. El tipo de vínculo figura en el nombre del archivo, no en una columna
 - Si la entrevista no tiene ningún vínculo, la exportación genera igualmente un archivo de vínculos, `caseID_sessionUUID_edgeList.csv`, que solo contiene la fila de encabezados
 
+#### Vínculos de un tipo dirigido {#edges-of-a-directed-type}
+
+En un protocolo del esquema 9, un tipo de vínculo puede ser [dirigido](/es/design-protocols/key-concepts/codebook#directed-edge-types). La lista de atributos de vínculos no tiene ninguna columna adicional para esto. En un vínculo de un tipo dirigido, `from` y `networkCanvasSourceUUID` identifican su origen, y `to` y `networkCanvasTargetUUID` identifican su destino. En un vínculo de un tipo no dirigido, el orden de los dos extremos no tiene ningún significado. Consulta el libro de códigos para saber qué tipos de vínculo son dirigidos. Dos vínculos en direcciones opuestas entre los mismos dos álteres ocupan dos filas.
+
+Las [conexiones permitidas](/es/design-protocols/key-concepts/codebook#allowed-connections) de un tipo de vínculo no se exportan.
+
 #### Por qué algunos valores empiezan por un apóstrofo {#why-some-values-start-with-an-apostrophe}
 
 Los programas de hojas de cálculo tratan una celda que empieza por `=`, `+`, `-` o `@` como una fórmula, y pueden ejecutarla al abrir el archivo. Para proteger a cualquier persona que abra tus datos en una hoja de cálculo, la exportación CSV añade un apóstrofo (`'`) al principio de cualquier valor de texto, como una respuesta o un ID del caso, que empiece por `=`, `+`, `-`, `@`, un tabulador o un retorno de carro. Por ejemplo, la respuesta `-5 degrees` se escribe como `'-5 degrees`. Los encabezados de columna reciben el mismo apóstrofo, así que una variable llamada `=total` tiene el encabezado `'=total`. Los números y los valores `true`/`false` nunca llevan el apóstrofo, y los archivos GraphML tampoco.
@@ -170,6 +176,16 @@ Esto también elimina un apóstrofo que la propia persona participante haya escr
   </graph>
 </graphml>
 ```
+
+#### Vínculos de un tipo dirigido en GraphML {#edges-of-a-directed-type-in-graphml}
+
+Un archivo GraphML declara su grafo como no dirigido, con `edgedefault="undirected"`. En un protocolo del esquema 9, cada vínculo de un tipo [dirigido](/es/design-protocols/key-concepts/codebook#directed-edge-types) también tiene el atributo `directed="true"`, y sus `source` y `target` son su origen y su destino:
+
+```xml
+<edge source="alter_1" target="alter_2" directed="true">
+```
+
+El estándar GraphML admite un grafo que contenga a la vez vínculos dirigidos y no dirigidos, pero muchos programas no lo leen correctamente. La función `read_graphml` de NetworkX rechaza un archivo que contiene un vínculo con `directed="true"` en un grafo declarado como no dirigido, e igraph, en R, lee ese archivo como no dirigido y pierde la dirección. Si tu protocolo tiene un tipo de vínculo dirigido, usa para el análisis las listas de atributos de vínculos en CSV, que registran el origen y el destino de cada vínculo (consulta [Vínculos de un tipo dirigido](#edges-of-a-directed-type)).
 
 #### Extensiones de GraphML de Network Canvas {#network-canvas-graphml-extensions}
 
@@ -326,6 +342,8 @@ Aunque se combinen, las redes egocéntricas siguen estando separadas: los datos 
 Esta opción añade coordenadas en píxeles propias de la pantalla junto a las posiciones normalizadas de los nodos que registran las interfaces «Sociograma».
 
 Network Canvas almacena las posiciones de los nodos de las variables de disposición de las etapas «Sociograma» como coordenadas x/y normalizadas (valores entre 0 y 1), con el origen en la esquina superior izquierda. Esta normalización permite mostrar las disposiciones en pantallas de distintos tamaños manteniendo las posiciones relativas.
+
+En un protocolo del esquema 9, las posiciones de los nodos se guardan en [disposiciones](/es/design-protocols/key-concepts/codebook#layouts) en lugar de en variables de disposición. Una disposición se exporta de la misma manera que una variable de disposición, con columnas que llevan el nombre de la disposición, así que todo lo que se explica a continuación sobre las variables de disposición también se aplica a las disposiciones.
 
 Una variable de disposición se exporta como dos columnas CSV que llevan el nombre de la variable con los sufijos `_x` e `_y`: una variable de disposición llamada `layout` genera las columnas `layout_x` y `layout_y`, que contienen los valores normalizados. Si activas esta opción, la exportación conserva esas columnas normalizadas y **añade** otras dos columnas, `layout_screenSpaceX` y `layout_screenSpaceY`, que contienen valores en píxeles (redondeados a dos decimales) calculados a partir de un tamaño de pantalla. En Interviewer, se usan la anchura y la altura de la pantalla que estableces en **Configuración → Exportación de datos** (por defecto, 1920 x 1080 píxeles). En Interviewer Classic, se usan las dimensiones de pantalla configuradas en sus ajustes de exportación, que por defecto (y al restablecerlas) son la resolución del propio dispositivo. En Fresco, se usa un tamaño fijo de 1920 x 1080 píxeles. Si la desactivas (la opción predeterminada), solo se exportan las columnas normalizadas de 0 a 1. Ten en cuenta que el valor Y en el espacio de la pantalla se calcula como (1 − y) × altura de la pantalla, así que se mide desde la parte inferior de la pantalla (lo que coincide con la convención de coordenadas de la mayoría del software de visualización), mientras que la columna normalizada `_y` se mide desde la parte superior.
 
@@ -565,13 +583,29 @@ for ego_uuid, ego_alters in alters.groupby("networkCanvasEgoUUID"):
     graphs[ego_uuid] = G
 ```
 
+Para el archivo de vínculos de un tipo dirigido, crea el grafo con `nx.DiGraph()`
+en lugar de `nx.Graph()`. Así, los vínculos van de `networkCanvasSourceUUID` a
+`networkCanvasTargetUUID`, y dos vínculos en direcciones opuestas entre los
+mismos dos álteres se mantienen separados. El archivo de vínculos de un tipo no
+dirigido puede seguir usando `nx.Graph()`.
+
+Para combinar en un solo grafo los vínculos de varios tipos dirigidos, usa
+`nx.MultiDiGraph()`, de modo que cada tipo pueda tener su propio vínculo entre
+los mismos dos álteres. No añadas a ese grafo los vínculos de un tipo no
+dirigido tal como están, porque el grafo daría a cada uno de ellos una dirección
+que no se registró en la entrevista. Mantenlos en un grafo aparte, como
+`nx.MultiGraph()`, o añade cada uno dos veces, una en cada dirección.
+
 Como cada sesión de entrevista exporta su propio conjunto de archivos, los archivos
 de una sola sesión contienen exactamente una red egocéntrica; la agrupación anterior resulta útil
 cuando concatenas los archivos correspondientes de cada sesión (por ejemplo, con `pd.concat`)
 en data frames que abarcan todo el estudio.
 
 Otra opción es leer el archivo GraphML, que contiene la red egocéntrica completa
-de una sesión de entrevista en un solo grafo. Los atributos de ego se almacenan como atributos del propio grafo (se declaran
+de una sesión de entrevista en un solo grafo. Si tu protocolo tiene un
+[tipo de vínculo dirigido](#edges-of-a-directed-type-in-graphml), NetworkX no
+puede leer el archivo GraphML, así que construye el grafo a partir de los
+archivos CSV como se muestra arriba. Los atributos de ego se almacenan como atributos del propio grafo (se declaran
 con `for="graph"`), así que networkx los expone en el diccionario de atributos
 del grafo:
 

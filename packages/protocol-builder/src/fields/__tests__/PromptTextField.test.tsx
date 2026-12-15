@@ -10,6 +10,7 @@ import {
 import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
 import { testId } from '../../testing/testId.ts';
 
+const PERSON = fixtureTypeId('node', 'person');
 const KNOWS = fixtureTypeId('edge', 'knows');
 
 const ENGLISH_AND_SPANISH: ProtocolLocalization = {
@@ -36,6 +37,7 @@ const openTranslated = () => {
             id: testId('dyad-census-prompt-1'),
             text: { 'en-US': 'Who do you know?', 'es': '¿A quién conoces?' },
             createEdge: KNOWS,
+            nodeTypes: [PERSON],
           },
         ],
       },
@@ -77,6 +79,7 @@ describe('PromptTextField', () => {
         id: testId('dyad-census-prompt-1'),
         text: { 'en-US': 'Who do you know?', 'es': '¿A quién conoces bien?' },
         createEdge: KNOWS,
+        nodeTypes: [PERSON],
       },
     ]);
   });

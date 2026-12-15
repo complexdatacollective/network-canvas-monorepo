@@ -66,6 +66,13 @@ type CategoricalBinItemProps = {
    */
   flowOrdinal: number | undefined;
   /**
+   * True while the bin cannot take anyone until the passphrase is entered
+   * (see `usePlacementLocked`): the bin takes no drops and no selections, and
+   * the people in it cannot be dragged out. It can still be opened to see who
+   * is in it.
+   */
+  disabled?: boolean;
+  /**
    * Present in select mode (#1652): tapping the bin places the focal person,
    * opening it moves to a button of its own, and neither the bin nor its
    * people take part in drag and drop.
@@ -190,6 +197,7 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
     nodes,
     flowOrdinal,
     select,
+    disabled = false,
   } = props;
 
   const {
@@ -250,8 +258,13 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
     return committed;
   };
 
+  // Not `disabled` on the buttons: placing the last person would then drop
+  // keyboard focus to the page.
+  const selectUnavailable =
+    disabled || select?.focalNodeId === undefined || undefined;
+
   const handleSelect = async () => {
-    if (!select) return;
+    if (!select || disabled) return;
     const committed = await select.onSelect();
     if (committed) celebrate();
   };
@@ -271,7 +284,7 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
       dropSound: 'toggle-on' satisfies DropSound,
       onDrop: handleDrop,
     }),
-    disabled: !!select,
+    disabled: !!select || disabled,
   });
 
   const mergedRef = useCallback(
@@ -347,13 +360,11 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
               size="sm"
               className="mx-3 shrink-0"
               onClick={() => void handleSelect()}
-              // Not `disabled`: placing the last person would then drop
-              // keyboard focus to the page.
-              aria-disabled={select.focalNodeId === undefined || undefined}
+              aria-disabled={selectUnavailable}
               aria-label={
-                select.focalNodeId !== undefined
-                  ? `Place ${select.focalName ?? ''} in ${spokenLabel}`
-                  : undefined
+                selectUnavailable
+                  ? undefined
+                  : `Place ${select.focalName ?? ''} in ${spokenLabel}`
               }
             >
               {intl.formatMessage(interfaceMessages.binSelectPlaceHere)}
@@ -375,10 +386,10 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
               // The bin around the list takes the drops, not the list.
               {...(select
                 ? {
-                    onItemClick: select.onChoose,
+                    onItemClick: disabled ? undefined : select.onChoose,
                     selectedItemId: select.focalNodeId,
                   }
-                : { dragSource: BIN_NODE_DRAG_SOURCE })}
+                : { dragSource: disabled ? undefined : BIN_NODE_DRAG_SOURCE })}
             />
           </motion.div>
         </div>
@@ -439,13 +450,11 @@ const CategoricalBinItem = (props: CategoricalBinItemProps) => {
             e.stopPropagation();
             void handleSelect();
           }}
-          // Not `disabled`: placing the last person would then drop keyboard
-          // focus to the page.
-          aria-disabled={select.focalNodeId === undefined || undefined}
+          aria-disabled={selectUnavailable}
           aria-label={
-            select.focalNodeId !== undefined
-              ? `Place ${select.focalName ?? ''} in ${spokenLabel}`
-              : `Category ${spokenLabel}, ${itemCount(nodes.length)}`
+            selectUnavailable
+              ? `Category ${spokenLabel}, ${itemCount(nodes.length)}`
+              : `Place ${select.focalName ?? ''} in ${spokenLabel}`
           }
           data-testid={`catbin-select-${index}`}
         />

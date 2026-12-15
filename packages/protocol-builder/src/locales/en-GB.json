@@ -32,12 +32,10 @@
   "protocolBuilder.networkCanvas.backgroundSkewHint": "When enabled, the inner circles will be proportionally larger than the outer circles, which can help reduce overlap of nodes in the centre of the canvas.",
   "protocolBuilder.networkCanvas.canvasInteractionTitle": "Narrative behaviours",
   "protocolBuilder.networkCanvas.composerEdgeTypeHint": "The kind of connection the participant draws. Its name and colour come from the codebook.",
-  "protocolBuilder.networkCanvas.composerNodeDescription": "Configure attribute mappings, layout behaviour, group hulls, and editable node attributes.",
   "protocolBuilder.networkCanvas.presetConnectionsDescription": "Select the edge types shown in this visualisation preset.",
   "protocolBuilder.networkCanvas.presetsDescription": "Create visualisations that researchers can switch between during the interview.",
   "protocolBuilder.networkCanvas.presetsFieldHint": "Add one or more \"presets\" below, to create different visualisations that you can switch between within the interview.",
   "protocolBuilder.networkCanvas.presetsTitle": "Visualisation presets",
   "protocolBuilder.pedigree.dependentStagesDescription": "These stages visualise this pedigree's network and map their own attributes onto its node type: {stageNames}. Changing the node type here will leave them pointing at attributes the new type does not have.",
-  "protocolBuilder.removeAfterConsideration.fieldLabel": "Removal behaviour",
   "protocolBuilder.stageWording.title": "Customise built-in wording"
 }

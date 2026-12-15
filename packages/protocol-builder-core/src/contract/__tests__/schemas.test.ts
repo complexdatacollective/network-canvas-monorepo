@@ -24,7 +24,7 @@ import {
   ProtocolEventSchema,
   SectionIdSchema,
   StageResourceInputSchema,
-  StageSectionIdSchema,
+  DeletableSectionIdSchema,
   SubmitResultSchema,
 } from '../schemas.ts';
 import { HostSession } from '../session.ts';
@@ -175,15 +175,16 @@ describe('a section id', () => {
     >().toEqualTypeOf<ProtocolSectionId>();
     expectTypeOf<typeof SectionIdSchema.Encoded>().toEqualTypeOf<string>();
     expectTypeOf<
-      typeof StageSectionIdSchema.Type
+      typeof DeletableSectionIdSchema.Type
     >().toEqualTypeOf<ProtocolSectionId>();
   });
 
-  it('is only a stage where a stage is asked for', () => {
-    expect(accepts(StageSectionIdSchema, 'stage:abc')).toBe(true);
+  it('is only a stage or a layout where a deletable section is asked for', () => {
+    expect(accepts(DeletableSectionIdSchema, 'stage:abc')).toBe(true);
+    expect(accepts(DeletableSectionIdSchema, 'codebook:layout:abc')).toBe(true);
     for (const id of ['codebook:node:person', 'codebook:ego', 'settings']) {
       expect(accepts(SectionIdSchema, id)).toBe(true);
-      expect(accepts(StageSectionIdSchema, id)).toBe(false);
+      expect(accepts(DeletableSectionIdSchema, id)).toBe(false);
     }
   });
 });
@@ -215,6 +216,7 @@ const TAGS = [
   'ListSections',
   'RefactorDeleteEntityType',
   'RefactorDeleteVariable',
+  'RefactorSetEdgeTypeDirection',
   'ReleaseLock',
   'ResourcesDiscard',
   'ResourcesInspect',
@@ -268,6 +270,7 @@ const DECLARED: Record<(typeof TAGS)[number], ReadonlyArray<string>> = {
   Delete: REFACTOR,
   RefactorDeleteVariable: REFACTOR,
   RefactorDeleteEntityType: REFACTOR,
+  RefactorSetEdgeTypeDirection: [...REFACTOR, 'InvalidShape'],
   ResourcesList: BASE,
   ResourcesStage: BASE,
   ResourcesDiscard: BASE,
@@ -278,7 +281,7 @@ const DECLARED: Record<(typeof TAGS)[number], ReadonlyArray<string>> = {
 describe('the protocol-builder group', () => {
   const rpcs = [...ProtocolBuilderGroup.requests.values()];
 
-  it('declares exactly the fifteen procedures, once each', () => {
+  it('declares exactly the sixteen procedures, once each', () => {
     const tags = rpcs.map((rpc) => rpc._tag);
     expect(tags.length).toBe(TAGS.length);
     expect(tags.toSorted()).toEqual([...TAGS]);

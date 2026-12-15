@@ -5,6 +5,8 @@ import { useDispatch, useSelector, useStore } from 'react-redux';
 
 import { runtimeMessages } from '../../i18n/runtimeMessages';
 import {
+  passphrasePrompterDismissed,
+  remindPassphrase,
   setShowPassphrasePrompter,
   showPassphrasePrompter,
 } from '../../store/modules/ui';
@@ -19,19 +21,32 @@ export const usePassphrase = () => {
   const unlocked = useDecryptionScope() !== undefined;
   const passphraseChosen = useSelector(hasCheckableValue);
   const showPrompter = useSelector(showPassphrasePrompter);
+  const prompterDismissed = useSelector(passphrasePrompterDismissed);
 
-  const requirePassphrase = useCallback(() => {
-    if (unlocked) {
-      if (showPrompter) {
-        dispatch(setShowPassphrasePrompter(false));
+  /**
+   * Says that the screen needs the passphrase, so the prompter asks for it.
+   * Call it with `remind` only when the participant has just tried to give
+   * an answer that needs the passphrase: the toast that asks for it then
+   * comes back if the participant closed it.
+   */
+  const requirePassphrase = useCallback(
+    ({ remind = false }: { remind?: boolean } = {}) => {
+      if (unlocked) {
+        if (showPrompter) {
+          dispatch(setShowPassphrasePrompter(false));
+        }
+        return;
       }
-      return;
-    }
 
-    if (!showPrompter) {
-      dispatch(setShowPassphrasePrompter(true));
-    }
-  }, [unlocked, dispatch, showPrompter]);
+      if (!showPrompter) {
+        dispatch(setShowPassphrasePrompter(true));
+      }
+      if (remind && prompterDismissed) {
+        dispatch(remindPassphrase());
+      }
+    },
+    [unlocked, dispatch, showPrompter, prompterDismissed],
+  );
 
   /**
    * Derives the key from `candidate` and puts it in force: the passphrase is

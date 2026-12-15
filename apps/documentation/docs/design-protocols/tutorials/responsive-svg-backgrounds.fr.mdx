@@ -1,7 +1,7 @@
 ---
 title: Créer des images d’arrière-plan adaptatives
 navOrder: 6
-translatedFrom: d1438a670c604a34b30a21d9376d6592cd4e2404
+translatedFrom: 663cad023c310f70c8c8a291c32f93bf1e545d52
 ---
 
 <Definition>
@@ -230,7 +230,8 @@ cette section explique le système de coordonnées sous-jacent et montre comment
 
 Lorsqu’une personne participante positionne un nœud, Network Canvas enregistre
 le centre de ce nœud sous la forme de deux coordonnées normalisées dans la
-variable de disposition de la consigne :
+variable de disposition de la consigne ou, dans un protocole de schéma 9, dans la
+[disposition](/fr/design-protocols/key-concepts/codebook#layouts) de l’étape :
 
 - `x = 0` correspond au bord gauche et `x = 1` au bord droit.
 - `y = 0` correspond au bord supérieur et `y = 1` au bord inférieur.
@@ -245,7 +246,7 @@ pourcentage utilisées par un SVG adaptatif. Voir [Exportation des
 données](/fr/analyze-data/data-export#use-screen-layout-coordinates) pour en
 savoir plus sur cette option.
 
-Dans une exportation CSV, une variable de disposition nommée `box_layout`
+Dans une exportation CSV, une variable de disposition ou une disposition nommée `box_layout`
 produit des colonnes nommées `box_layout_x` et `box_layout_y`. Les nœuds qui
 n’ont pas été placés ont des valeurs manquantes. Les exportations GraphML
 contiennent les valeurs `_X` et `_Y` équivalentes.
@@ -301,7 +302,10 @@ des bandes vides autour d’elle.
 Si plusieurs consignes doivent produire des mesures spatiales distinctes,
 attribuez à chaque consigne une variable de disposition différente. Réutiliser
 une variable de disposition fait que les positionnements ultérieurs remplacent
-les coordonnées précédentes.
+les coordonnées précédentes. Dans un protocole de schéma 9, toutes les consignes
+d’une étape « Sociogramme » utilisent la disposition de l’étape : placez donc
+chaque mesure spatiale dans sa propre étape « Sociogramme », avec sa propre
+disposition.
 
 ## Modifier plus que les libellés {#changing-more-than-the-labels}
 

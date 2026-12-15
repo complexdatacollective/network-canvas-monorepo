@@ -120,10 +120,6 @@
               "unique": true
             }
           },
-          "f9fc70bb-bcc4-5094-9477-6a4a9ade1890": {
-            "name": "layout",
-            "type": "layout"
-          },
           "e8a7e81e-1135-5734-9936-9398943783d8": {
             "name": "person_first_name",
             "type": "text",
@@ -161,6 +157,11 @@
             "component": "Toggle"
           }
         }
+      }
+    },
+    "layouts": {
+      "9c9e8f39-aa3e-51a9-84ac-e70ed21a6579": {
+        "name": "layout_person"
       }
     },
     "edge": {
@@ -288,7 +289,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "bf5284c0-cbf4-5fae-92ea-30a42a4bce93"
+        "types": ["bf5284c0-cbf4-5fae-92ea-30a42a4bce93"]
       },
       "prompts": [
         {
@@ -349,7 +350,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "bf5284c0-cbf4-5fae-92ea-30a42a4bce93"
+        "types": ["bf5284c0-cbf4-5fae-92ea-30a42a4bce93"]
       },
       "prompts": [
         {
@@ -380,8 +381,9 @@
       },
       "subject": {
         "entity": "node",
-        "type": "bf5284c0-cbf4-5fae-92ea-30a42a4bce93"
+        "types": ["bf5284c0-cbf4-5fae-92ea-30a42a4bce93"]
       },
+      "layout": "9c9e8f39-aa3e-51a9-84ac-e70ed21a6579",
       "background": {
         "concentricCircles": 4,
         "skewedTowardCenter": true
@@ -395,13 +397,13 @@
           "text": {
             "en": "Mark helpers"
           },
-          "layout": {
-            "layoutVariable": "f9fc70bb-bcc4-5094-9477-6a4a9ade1890"
-          },
-          "highlight": {
-            "allowHighlighting": true,
-            "variable": "bd9c31f6-291c-52cb-90c3-76d05a5dc54c"
-          }
+          "highlight": [
+            {
+              "id": "932530c5-db92-599d-bdae-206ef7de3535",
+              "type": "bf5284c0-cbf4-5fae-92ea-30a42a4bce93",
+              "variable": "bd9c31f6-291c-52cb-90c3-76d05a5dc54c"
+            }
+          ]
         }
       ]
     },

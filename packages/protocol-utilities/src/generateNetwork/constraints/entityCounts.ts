@@ -1,5 +1,10 @@
 import type { Stage } from '@codaco/protocol-validation';
 import {
+  edgeTypeAllowsAnyPair,
+  edgeTypeAllowsEndpoints,
+  isDirectedEdgeType,
+} from '@codaco/protocol-validation/edge-type-rules';
+import {
   entityAttributesProperty,
   entityPrimaryKeyProperty,
   type NcNode,
@@ -14,7 +19,11 @@ import {
   type NodeCreationStage,
   ruleBrokenByFixedValues,
 } from '../nodes.ts';
-import { getSubjectType } from '../subject.ts';
+import {
+  censusPromptNodeTypes,
+  getSingleStageNodeType,
+  getStageNodeTypes,
+} from '../subject.ts';
 import { completionCheckFor } from './generateEntityAttributes.ts';
 import {
   declaresNodeCollection,
@@ -45,10 +54,13 @@ type PopulationPairing = { maxPairs: number; lastIndex: number };
  */
 type OwnNodeEdges = {
   edgeType: string;
-  nodeType: string;
+  nodeTypes: readonly string[];
   count: number;
   stageIndex: number;
 };
+
+/** The parts of a codebook the edge type rules read. */
+type EdgeRulesCodebook = Parameters<typeof isDirectedEdgeType>[0];
 
 /** How many edges of each type the run can create, at the most. */
 type EdgeCounts = Map<string, number>;
@@ -210,8 +222,8 @@ function drawableRosterRows(
 export type NodeCounts = Map<string, NodeTally>;
 
 /**
- * Stages whose prompts each name a single edge type to create for every
- * subject-node pair considered.
+ * Stages whose prompts each name a single edge type to create for every pair
+ * of nodes of the prompt's node types that is considered.
  */
 type PairEdgeStage = StageOfType<
   'DyadCensus' | 'OneToManyDyadCensus' | 'TieStrengthCensus'
@@ -490,11 +502,15 @@ function pairCount(count: number): number {
 }
 
 /**
- * The unordered pairs a subject node type reaches with the nodes counted so
- * far — which, walking the stage list in order, is the population a stage at
- * this point in the run can pair.
+ * The pairs an edge type can join among a stage's node types with the nodes
+ * counted so far — which, walking the stage list in order, is the population a
+ * stage at this point in the run can pair. For an undirected type each
+ * unordered pair counts once; for a directed type each ordered pair counts, so
+ * a reciprocal pair is two edges. Pairs of types the edge type's rules forbid
+ * are not counted. Without a codebook every edge type is read as undirected
+ * and unrestricted.
  *
- * Read from the type's whole node count rather than from any one variable's:
+ * Read from each type's whole node count rather than from any one variable's:
  * an edge is created for a pair of people, whatever values those people hold,
  * so a roster row passed over for repeating one variable's value still pairs
  * with everyone for a stage reading another.
@@ -504,11 +520,42 @@ function pairCount(count: number): number {
  * draft. A NetworkComposer pairs only the nodes it built itself, and is counted
  * from its own ceiling instead.
  */
-function pairsSoFar(nodeType: string | undefined, node: NodeCounts): number {
-  if (nodeType === undefined) return 0;
-  const tally = node.get(nodeType);
-  return pairCount(tally === undefined ? 0 : nodeTotal(tally));
+function pairsSoFar(
+  nodeTypes: readonly string[],
+  node: NodeCounts,
+  edgeType: string,
+  codebook: EdgeRulesCodebook | undefined,
+): number {
+  const countOf = (type: string) => {
+    const tally = node.get(type);
+    return tally === undefined ? 0 : nodeTotal(tally);
+  };
+  const directed =
+    codebook !== undefined && isDirectedEdgeType(codebook, edgeType);
+  const allows = (source: string, target: string) =>
+    codebook === undefined ||
+    edgeTypeAllowsEndpoints(codebook, edgeType, source, target);
+  let pairs = 0;
+  nodeTypes.forEach((source, sourceIndex) => {
+    nodeTypes.forEach((target, targetIndex) => {
+      if (!directed && targetIndex < sourceIndex) return;
+      if (!allows(source, target)) return;
+      const sourceCount = countOf(source);
+      if (sourceIndex === targetIndex) {
+        pairs += directed
+          ? sourceCount * (sourceCount - 1)
+          : pairCount(sourceCount);
+      } else {
+        pairs += sourceCount * countOf(target);
+      }
+    });
+  });
+  return pairs;
 }
+
+/** The key a stage's set of node types is counted under. */
+const typeSetKey = (nodeTypes: readonly string[]) =>
+  [...new Set(nodeTypes)].toSorted().join('\u0000');
 
 /**
  * Whether a configured per-pair probability can ever produce an edge.
@@ -530,7 +577,8 @@ function createsEdges(probability: { min: number; max: number }): boolean {
  * bound, not its actual random draw: name-generator variants and
  * NetworkComposer use `getNodeCountBounds`'s ceiling. For edges, DyadCensus,
  * TieStrengthCensus, OneToManyDyadCensus and Sociogram bound an edge type by
- * the pair count over each subject node type any of them pairs it for — a run
+ * the pair count over each set of node types a census prompt or a Sociogram
+ * pairs it for — a run
  * creates at most one edge of a type per unordered node pair, however many
  * prompts and stages ask about it, because `createEdgesForPairs` reuses the
  * pair's existing edge the way the interview does. A NetworkComposer bounds
@@ -565,6 +613,9 @@ function createsEdges(probability: { min: number; max: number }): boolean {
  * stricter count — a protocol whose rosters are unknown here must still refuse
  * up front rather than run out of values partway through the draw.
  *
+ * `codebook` supplies each edge type's direction and endpoint rules, which
+ * decide how many pairs a stage can join; see {@link pairsSoFar}.
+ *
  * `nodeConstraints` is what tells a row the run could draw from one it could
  * not: a row whose own values the type's rules already reject builds no node on
  * any seed, so counting it claims people, pairs and value spends that nothing
@@ -579,6 +630,7 @@ export function worstCaseEntityCounts(
   nodeConstraints?: NodeConstraintsFor,
   nodeVariables?: NodeVariablesFor,
   respectSkipLogicAndFiltering = false,
+  codebook?: EdgeRulesCodebook,
 ): WorstCaseCounts {
   const base = new Map<string, number>();
   const node: NodeCounts = new Map();
@@ -622,35 +674,108 @@ export function worstCaseEntityCounts(
   //
   // One pair count per node type rather than per prompt, because
   // `createEdgesForPairs` now looks the pair up on `draft.edges` before drawing
-  // and reuses whatever it finds, exactly as the interview's `edgeExists` does.
+  // and reuses whatever it finds, exactly as the interview's `findEdge` does.
   // Edges carry no stage or prompt provenance, so that lookup spans the whole
   // run: two prompts of one census, two censuses, and a Sociogram elsewhere in
   // the protocol all draw from the same set of pairs and leave at most one edge
   // of the type on each. Summing them would count edges the draw cannot create.
   //
-  // Node types are summed against each other, not unioned: a pair is two nodes
-  // of one type, so a stage over `person` and a stage over `place` reach
-  // disjoint sets of pairs even when both create the same edge type.
+  // Keyed by the stage's set of node types. Different sets are summed against
+  // each other, not unioned: a stage over `person` and a stage over `place`
+  // reach disjoint sets of pairs even when both create the same edge type. Two
+  // sets that share a type (`person`, and `person` with `place`) share some
+  // pairs, and summing them counts those twice, which keeps the bound an upper
+  // one.
   const paired = new Map<string, Map<string, PopulationPairing>>();
   const ownNodeEdges: OwnNodeEdges[] = [];
 
   function pairsWith(
     edgeType: string,
-    nodeType: string,
+    nodeTypes: readonly string[],
     stageIndex: number,
   ): void {
     const byNodeType =
       paired.get(edgeType) ?? new Map<string, PopulationPairing>();
-    const existing = byNodeType.get(nodeType);
+    const key = typeSetKey(nodeTypes);
+    const existing = byNodeType.get(key);
     // The largest pair set and the latest stage reaching it, which for a
     // population that only ever grows are the same stage. Recorded apart all
     // the same: the maximum is what bounds the type, while the index is what
     // says which stage-local edge sets are inside that bound.
-    byNodeType.set(nodeType, {
-      maxPairs: Math.max(existing?.maxPairs ?? 0, pairsSoFar(nodeType, node)),
+    byNodeType.set(key, {
+      maxPairs: Math.max(
+        existing?.maxPairs ?? 0,
+        pairsSoFar(nodeTypes, node, edgeType, codebook),
+      ),
       lastIndex: Math.max(existing?.lastIndex ?? -1, stageIndex),
     });
     paired.set(edgeType, byNodeType);
+  }
+
+  // A NetworkComposer fabricates every node it shows, of each of its node
+  // entries' types, and never draws from a roster.
+  function composerCounts(
+    stage: StageOfType<'NetworkComposer'>,
+    stageIndex: number,
+  ): void {
+    const nodeTypes = getStageNodeTypes(stage) ?? [];
+    if (nodeTypes.length === 0) return;
+    // The entries share the stage's node bounds, so no one type can have more
+    // than the stage's ceiling, and neither can all of them together.
+    const { maxNodes } = getNodeCountBounds(stage, config);
+    for (const nodeType of nodeTypes) {
+      tallyFor(node, nodeType).fabricated.push({
+        count: maxNodes,
+        stageIndex,
+        writes: [
+          {
+            count: maxNodes,
+            variables: withRuleTiedVariables(
+              nodeVariables?.(nodeType),
+              nodeVariablesWrittenOnCreation(stage, undefined, nodeType),
+            ),
+          },
+        ],
+      });
+    }
+
+    // Pairs of the stage's own new nodes, not of their types' whole
+    // population: `handleNetworkComposer` hands `createEdgesForPairs` the
+    // `newNodes` it just built, so people an earlier stage added are never
+    // among them. The protocol-wide total would count pairs the handler
+    // cannot form — a five-person name generator ahead of a composer capped
+    // at two claims 21 edges for a stage able to create one.
+    //
+    // The ceiling is `getNodeCountBounds`'s, which is what the handler caps
+    // the stage's nodes of every entry at together, and it reads an inverted
+    // configured range as the draw does. Those nodes are of any of the
+    // entries' types, so a directed type may join each ordered pair of them
+    // and an undirected type each unordered pair, unless its endpoint rules
+    // allow no pair of the entries' types at all.
+    if (!createsEdges(config.networkComposerEdgeProbability)) return;
+    // Once per distinct type, not once per definition: the handler pushes
+    // each definition's edges onto the draft before the next one runs, so
+    // two definitions naming one type share the stage's pairs between them.
+    // Mirrors `handleNetworkComposer`'s read exactly (no `entity` check),
+    // so this count can never be lower than what the generator produces.
+    const edgeTypes = new Set<string>();
+    for (const edgeDef of stage.edges ?? []) {
+      const edgeType = edgeDef.subject?.type;
+      if (edgeType !== undefined) edgeTypes.add(edgeType);
+    }
+    for (const edgeType of edgeTypes) {
+      if (
+        codebook !== undefined &&
+        !edgeTypeAllowsAnyPair(codebook, edgeType, nodeTypes)
+      ) {
+        continue;
+      }
+      const count =
+        codebook !== undefined && isDirectedEdgeType(codebook, edgeType)
+          ? maxNodes * (maxNodes - 1)
+          : pairCount(maxNodes);
+      ownNodeEdges.push({ edgeType, nodeTypes, count, stageIndex });
+    }
   }
 
   for (let stageIndex = 0; stageIndex < stages.length; stageIndex++) {
@@ -663,8 +788,13 @@ export function worstCaseEntityCounts(
     // the tally read at a stage is that stage's whole candidate pool. A skipped
     // stage or an early drop-out leaves fewer nodes than counted here, never
     // more, so the reading stays an upper bound either way.
+    if (stage.type === 'NetworkComposer') {
+      composerCounts(stage, stageIndex);
+      continue;
+    }
+
     if (isNodeCreationStage(stage)) {
-      const nodeType = getSubjectType(stage.subject, 'node');
+      const nodeType = getSingleStageNodeType(stage);
       if (nodeType === undefined) continue;
 
       const tally = tallyFor(node, nodeType);
@@ -682,29 +812,19 @@ export function worstCaseEntityCounts(
       if (pool === undefined) {
         const variables = nodeVariables?.(nodeType);
         const writes =
-          stage.type === 'NetworkComposer'
-            ? [
-                {
-                  count: maxNodes,
-                  variables: withRuleTiedVariables(
-                    variables,
-                    nodeVariablesWrittenOnCreation(stage),
-                  ),
-                },
-              ]
-            : stage.type === 'NameGeneratorRoster'
-              ? 'all'
-              : stage.prompts
-                  .map((prompt, promptIndex) => ({
-                    count: fabricatedPromptNodeCeiling(promptIndex, bounds),
-                    variables: declaresNodeCollection(stage, prompt)
-                      ? withRuleTiedVariables(
-                          variables,
-                          nodeVariablesWrittenOnCreation(stage, prompt),
-                        )
-                      : ('all' as const),
-                  }))
-                  .filter(({ count }) => count > 0);
+          stage.type === 'NameGeneratorRoster'
+            ? 'all'
+            : stage.prompts
+                .map((prompt, promptIndex) => ({
+                  count: fabricatedPromptNodeCeiling(promptIndex, bounds),
+                  variables: declaresNodeCollection(stage, prompt)
+                    ? withRuleTiedVariables(
+                        variables,
+                        nodeVariablesWrittenOnCreation(stage, prompt),
+                      )
+                    : ('all' as const),
+                }))
+                .filter(({ count }) => count > 0);
         tally.fabricated.push({
           count: maxNodes,
           stageIndex,
@@ -715,62 +835,34 @@ export function worstCaseEntityCounts(
         addRosterRows(tally.rosterRows, pool);
       }
 
-      if (stage.type === 'NetworkComposer') {
-        // Pairs of the stage's own new nodes, not of the type's whole
-        // population: `handleNetworkComposer` hands `createEdgesForPairs` the
-        // `newNodes` it just built, so people an earlier stage added are never
-        // among them. The protocol-wide total would count pairs the handler
-        // cannot form — a five-person name generator ahead of a composer capped
-        // at two claims 21 edges for a stage able to create one.
-        //
-        // The ceiling is `getNodeCountBounds`'s, which is what
-        // `createNodesForStage` caps the stage at, and it reads an inverted
-        // configured range as the draw does. A composer never draws from a
-        // roster — `handleNetworkComposer` passes no pool and allows
-        // fabrication — so nothing narrows the stage below it.
-        const pairs = createsEdges(config.networkComposerEdgeProbability)
-          ? pairCount(maxNodes)
-          : 0;
-        // Once per distinct type, not once per definition: the handler pushes
-        // each definition's edges onto the draft before the next one runs, so
-        // two definitions naming one type share the stage's pairs between them.
-        // Mirrors `handleNetworkComposer`'s read exactly (no `entity` check),
-        // so this count can never be lower than what the generator produces.
-        const edgeTypes = new Set<string>();
-        for (const edgeDef of stage.edges ?? []) {
-          const edgeType = edgeDef.subject?.type;
-          if (edgeType !== undefined) edgeTypes.add(edgeType);
-        }
-        for (const edgeType of edgeTypes) {
-          ownNodeEdges.push({ edgeType, nodeType, count: pairs, stageIndex });
-        }
-      }
       continue;
     }
 
     if (isPairEdgeStage(stage)) {
-      const nodeType = getSubjectType(stage.subject, 'node');
-      if (nodeType === undefined) continue;
       // A census whose configured probability cannot rise above zero creates
       // nothing at all, so it puts no pair of its own into the count. It may
       // still WRITE onto a pair it meets — `handleTieStrengthCensus` fills its
       // `edgeVariable` over reused edges as well as new ones — but every edge
       // it could meet was created by some other stage, and is counted there.
       if (!createsEdges(config.censusEdgeProbability)) continue;
+      // Each prompt pairs the nodes of its own node types.
       for (const prompt of stage.prompts) {
         const edgeType = prompt.createEdge;
-        if (edgeType) pairsWith(edgeType, nodeType, stageIndex);
+        const nodeTypes = censusPromptNodeTypes(prompt);
+        if (edgeType && nodeTypes.length > 0) {
+          pairsWith(edgeType, nodeTypes, stageIndex);
+        }
       }
       continue;
     }
 
     if (stage.type === 'Sociogram') {
-      const nodeType = getSubjectType(stage.subject, 'node');
-      if (nodeType === undefined) continue;
+      const nodeTypes = getStageNodeTypes(stage);
+      if (nodeTypes === undefined) continue;
       if (!createsEdges(config.sociogramEdgeProbability)) continue;
       for (const prompt of stage.prompts) {
         const edgeType = prompt.edges?.create;
-        if (edgeType) pairsWith(edgeType, nodeType, stageIndex);
+        if (edgeType !== undefined) pairsWith(edgeType, nodeTypes, stageIndex);
       }
       continue;
     }
@@ -782,7 +874,7 @@ export function worstCaseEntityCounts(
     }
   }
 
-  for (const { edgeType, nodeType, count, stageIndex } of ownNodeEdges) {
+  for (const { edgeType, nodeTypes, count, stageIndex } of ownNodeEdges) {
     // A composer's people are part of their type's population, so where a
     // census or Sociogram pairs that whole population for this edge type LATER
     // in the run, this stage's edges are inside that pair set and the census
@@ -796,7 +888,10 @@ export function worstCaseEntityCounts(
     // build disjoint sets of people — and that sum can never exceed the type's
     // whole pair count, since every ceiling is inside `nodeTotal` and pairs
     // grow faster than nodes.
-    if ((paired.get(edgeType)?.get(nodeType)?.lastIndex ?? -1) > stageIndex) {
+    if (
+      (paired.get(edgeType)?.get(typeSetKey(nodeTypes))?.lastIndex ?? -1) >
+      stageIndex
+    ) {
       continue;
     }
 

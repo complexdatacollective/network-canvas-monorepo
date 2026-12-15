@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render as renderBare, screen, within } from '@testing-library/react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import {
+  testOptionId,
   testTypeId,
   testVariableId,
 } from '@codaco/protocol-builder/testing/testId';
@@ -17,7 +18,10 @@ import Stage from '../Stage';
 
 const KNOWS = testTypeId('knows');
 const PERSON = testTypeId('person');
+const PLACE = testTypeId('place');
 const NICK = testVariableId('nick');
+const PLACE_NAME = testVariableId('place-name');
+const OPENING = testVariableId('opening');
 const LAYOUT = testVariableId('layout');
 const HOURS = testVariableId('hours');
 const NODE_NICK = dynamicValueNameFor({
@@ -240,7 +244,7 @@ describe('Protocol Summary edge labels participants see', () => {
         {
           id: 'preset',
           label: { en: 'Everyone' },
-          layoutVariable: LAYOUT,
+          layout: LAYOUT,
           edges: { display: [{ type: KNOWS, label: { en: 'Friends' } }] },
         },
       ],
@@ -251,13 +255,137 @@ describe('Protocol Summary edge labels participants see', () => {
     expect(within(edges).getByText('knows')).toBeInTheDocument();
   });
 
+  describe('the highlight entries of a Narrative preset', () => {
+    const FAMILY = testTypeId('family');
+    const CLOSE = testVariableId('close');
+    const RELATIVE = testVariableId('relative');
+    const LIVES_NEARBY = testVariableId('livesNearby');
+    const withTypes = {
+      ...protocol,
+      codebook: {
+        node: {
+          [PERSON]: {
+            name: 'person',
+            color: 'node-color-seq-1',
+            shape: { default: 'circle' },
+          },
+          [FAMILY]: {
+            name: 'family member',
+            color: 'node-color-seq-2',
+            shape: { default: 'circle' },
+          },
+        },
+        edge: {},
+        ego: {},
+      },
+    } satisfies CurrentProtocol;
+    const variable = (id: string, name: string) => ({
+      id,
+      name,
+      type: 'boolean',
+      stages: [],
+    });
+    type Entry = {
+      id: string;
+      label: { en: string };
+      attributes: { id: string; type: string; variable: string }[];
+    };
+
+    const printedEntries = (types: string[], highlight: Entry[]) => {
+      render(
+        <SummaryContext.Provider
+          value={{
+            protocol: withTypes,
+            protocolName: withTypes.name,
+            index: [
+              variable(CLOSE, 'close'),
+              variable(RELATIVE, 'relative'),
+              variable(LIVES_NEARBY, 'lives_nearby'),
+            ],
+          }}
+        >
+          <Stage
+            id="stage"
+            label={{ en: 'A stage' }}
+            stageNumber={1}
+            type="Narrative"
+            configuration={{
+              subject: { entity: 'node', types },
+              presets: [{ id: 'preset', label: { en: 'Everyone' }, highlight }],
+            }}
+          />
+        </SummaryContext.Provider>,
+      );
+      const row = screen.getByRole('row', { name: /Highlight attributes/ });
+      const [entries] = within(row).getAllByRole('list');
+      if (!entries) throw new Error('No highlight entries were printed');
+      return Array.from(entries.children, (entry) => entry.textContent);
+    };
+
+    it('prints each highlight entry with its attributes', () => {
+      expect(
+        printedEntries(
+          [PERSON, FAMILY],
+          [
+            {
+              id: 'close-entry',
+              label: { en: 'Close to you' },
+              attributes: [
+                { id: 'a1', type: PERSON, variable: CLOSE },
+                { id: 'a2', type: FAMILY, variable: RELATIVE },
+              ],
+            },
+            {
+              id: 'nearby-entry',
+              label: { en: 'Nearby' },
+              attributes: [{ id: 'a3', type: FAMILY, variable: LIVES_NEARBY }],
+            },
+          ],
+        ),
+      ).toStrictEqual([
+        'Close to youpersonclosefamily memberrelative',
+        'Nearbyfamily memberlives_nearby',
+      ]);
+    });
+
+    it('prints the node type on a stage with several types even when the entries name one', () => {
+      expect(
+        printedEntries(
+          [PERSON, FAMILY],
+          [
+            {
+              id: 'close-entry',
+              label: { en: 'Close to you' },
+              attributes: [{ id: 'a1', type: PERSON, variable: CLOSE }],
+            },
+          ],
+        ),
+      ).toStrictEqual(['Close to youpersonclose']);
+    });
+
+    it('prints no node type on a stage with one type', () => {
+      expect(
+        printedEntries(
+          [PERSON],
+          [
+            {
+              id: 'close-entry',
+              label: { en: 'Close to you' },
+              attributes: [{ id: 'a1', type: PERSON, variable: CLOSE }],
+            },
+          ],
+        ),
+      ).toStrictEqual(['Close to youclose']);
+    });
+  });
+
   it('prints a Narrative preset’s own filter with that preset, and none for a preset without one', () => {
     renderConfigured('Narrative', {
       presets: [
         {
           id: 'filtered',
           label: { en: 'Friends only' },
-          layoutVariable: LAYOUT,
+          layout: LAYOUT,
           filter: {
             rules: [
               {
@@ -268,7 +396,7 @@ describe('Protocol Summary edge labels participants see', () => {
             ],
           },
         },
-        { id: 'everyone', label: { en: 'Everyone' }, layoutVariable: LAYOUT },
+        { id: 'everyone', label: { en: 'Everyone' }, layout: LAYOUT },
       ],
     });
 
@@ -298,6 +426,92 @@ describe('Protocol Summary edge labels participants see', () => {
 
     const row = screen.getByRole('row', { name: /Friends/ });
     expect(within(row).getByText('knows')).toBeInTheDocument();
+  });
+});
+
+describe('Protocol Summary node types a Network Composer adds', () => {
+  const withNodeType = {
+    ...protocol,
+    codebook: {
+      node: {
+        [PERSON]: {
+          name: 'person',
+          color: 'node-color-seq-1',
+          shape: { default: 'circle' },
+        },
+        [PLACE]: {
+          name: 'place',
+          color: 'node-color-seq-2',
+          shape: { default: 'square' },
+        },
+      },
+      edge: {},
+      ego: {},
+    },
+  } satisfies CurrentProtocol;
+
+  it('prints each node type with the label of its add button, its quick-add attribute and its editable attributes', () => {
+    render(
+      <SummaryContext.Provider
+        value={{
+          protocol: withNodeType,
+          protocolName: withNodeType.name,
+          index: [
+            { id: NICK, name: 'nickname', type: 'text', stages: [] },
+            { id: PLACE_NAME, name: 'place name', type: 'text', stages: [] },
+            { id: OPENING, name: 'opening hours', type: 'text', stages: [] },
+          ],
+        }}
+      >
+        <Stage
+          id="stage"
+          label={{ en: 'A stage' }}
+          stageNumber={1}
+          type="NetworkComposer"
+          configuration={{
+            nodes: [
+              {
+                id: 'entry',
+                subject: { entity: 'node', type: PERSON },
+                label: { en: 'Add a friend' },
+                quickAdd: NICK,
+              },
+              {
+                id: 'place-entry',
+                subject: { entity: 'node', type: PLACE },
+                label: { en: 'Add a place' },
+                quickAdd: PLACE_NAME,
+                form: { fields: [{ variable: OPENING }] },
+              },
+            ],
+          }}
+        />
+      </SummaryContext.Provider>,
+    );
+
+    const section = within(
+      screen.getByRole('heading', { name: 'Node types' }).closest('section') ??
+        document.body,
+    );
+    const friend = section.getByRole('row', { name: /Add a friend/ });
+    expect(within(friend).getByText('person')).toBeInTheDocument();
+    expect(
+      within(friend).getByRole('link', { name: /nickname/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(friend).queryByRole('link', { name: /opening hours/ }),
+    ).toBeNull();
+
+    const place = section.getByRole('row', { name: /Add a place/ });
+    expect(within(place).getByText('place')).toBeInTheDocument();
+    expect(
+      within(place).getByRole('link', { name: /place name/ }),
+    ).toBeInTheDocument();
+    const editable = within(place).getAllByRole('cell').at(-1);
+    if (editable === undefined) throw new Error('The row has no cells');
+    expect(
+      within(editable).getByRole('link', { name: /opening hours/ }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -364,7 +578,7 @@ describe('Protocol Summary form text that shows values', () => {
           stageNumber={5}
           type="AlterForm"
           configuration={{
-            subject: { entity: 'node', type: PERSON },
+            subject: { entity: 'node', types: [PERSON] },
             form: {
               fields: [
                 {
@@ -430,5 +644,175 @@ describe('Protocol Summary text that reads by a number answer', () => {
     expect(pills[0]).toHaveTextContent('Hours');
     expect(screen.queryByText(/When it is/)).not.toBeInTheDocument();
     expect(screen.queryByText(/hodin/)).not.toBeInTheDocument();
+  });
+});
+
+describe('Protocol Summary layouts', () => {
+  const withLayouts = {
+    ...protocol,
+    codebook: {
+      ...protocol.codebook,
+      layouts: { [LAYOUT]: { name: 'Seats' } },
+    },
+  } satisfies CurrentProtocol;
+
+  const renderWithLayouts = (
+    type: string,
+    configuration: Record<string, unknown>,
+  ) =>
+    render(
+      <SummaryContext.Provider
+        value={{
+          protocol: withLayouts,
+          protocolName: withLayouts.name,
+          index: [],
+        }}
+      >
+        <Stage
+          id="stage"
+          label={{ en: 'A stage' }}
+          stageNumber={1}
+          type={type}
+          configuration={configuration}
+        />
+      </SummaryContext.Provider>,
+    );
+
+  it.each(['Sociogram', 'NetworkComposer'])(
+    'prints the stage layout by name on a %s stage',
+    (type) => {
+      renderWithLayouts(type, { layout: LAYOUT });
+
+      const row = screen.getByRole('row', { name: /^Layout/ });
+      expect(within(row).getByText('Seats')).toBeInTheDocument();
+    },
+  );
+
+  it('prints each preset’s layout', () => {
+    renderWithLayouts('Narrative', {
+      presets: [
+        { id: 'seats', label: { en: 'Seats' }, layout: LAYOUT },
+        { id: 'unplaced', label: { en: 'Unplaced' } },
+      ],
+    });
+
+    const seats = screen.getByRole('heading', { name: 'Seats' }).closest('div');
+    const unplaced = screen
+      .getByRole('heading', { name: 'Unplaced' })
+      .closest('div');
+    if (!seats || !unplaced) throw new Error('A preset was not printed');
+    expect(
+      within(within(seats).getByRole('row', { name: /^Layout/ })).getByText(
+        'Seats',
+        { selector: 'bdi' },
+      ),
+    ).toBeInTheDocument();
+    expect(within(unplaced).queryByRole('row', { name: /^Layout/ })).toBeNull();
+  });
+  describe('Subject row', () => {
+    const PEOPLE = testVariableId('gender');
+    const withSubjects = {
+      ...protocol,
+      codebook: {
+        node: {
+          [PERSON]: {
+            name: 'person',
+            color: 'node-color-seq-1',
+            shape: { default: 'circle' },
+            variables: {
+              [PEOPLE]: {
+                name: 'gender',
+                type: 'categorical',
+                options: [
+                  {
+                    id: testOptionId(PEOPLE, 'w'),
+                    value: 'w',
+                    label: { en: 'Woman' },
+                  },
+                  {
+                    id: testOptionId(PEOPLE, 'm'),
+                    value: 'm',
+                    label: { en: 'Man' },
+                  },
+                ],
+              },
+            },
+          },
+          [PLACE]: {
+            name: 'place',
+            color: 'node-color-seq-2',
+            shape: { default: 'square' },
+          },
+        },
+        edge: {
+          [KNOWS]: { name: 'knows', color: 'edge-color-seq-1' },
+        },
+        ego: {},
+      },
+    } satisfies CurrentProtocol;
+
+    const renderWithSubject = (
+      type: string,
+      configuration: ComponentProps<typeof Stage>['configuration'],
+    ) =>
+      render(
+        <SummaryContext.Provider
+          value={{
+            protocol: withSubjects,
+            protocolName: withSubjects.name,
+            index: [],
+          }}
+        >
+          <Stage
+            id="stage"
+            label={{ en: 'A stage' }}
+            stageNumber={1}
+            type={type}
+            configuration={configuration}
+          />
+        </SummaryContext.Provider>,
+      );
+
+    const subjectNames = () =>
+      within(screen.getByRole('row', { name: /^Subject/ }))
+        .getAllByRole('link')
+        // The type's own name, apart from the words of its icon.
+        .map((link) => link.querySelector('bdi')?.textContent);
+
+    it('names every node type of a node subject', () => {
+      renderWithSubject('Sociogram', {
+        subject: { entity: 'node', types: [PERSON, PLACE] },
+      });
+
+      expect(subjectNames()).toStrictEqual(['person', 'place']);
+    });
+
+    it('names the edge type of an edge subject', () => {
+      renderWithSubject('AlterEdgeForm', {
+        subject: { entity: 'edge', type: KNOWS },
+      });
+
+      expect(subjectNames()).toStrictEqual(['knows']);
+    });
+
+    it('names a Family Pedigree’s person type and words its gender options from that type', () => {
+      renderWithSubject('FamilyPedigree', {
+        subject: { entity: 'node', types: [PERSON] },
+        nodeConfiguration: {
+          genderIdentity: {
+            attribute: PEOPLE,
+            terms: [{ value: 'w', words: 'feminine' }],
+          },
+        },
+      });
+
+      expect(subjectNames()).toStrictEqual(['person']);
+      const terms = screen.getByRole('row', { name: /Gender identity words/ });
+      expect(
+        within(terms)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent?.split(':')[0]),
+      ).toStrictEqual(['Woman', 'Man']);
+    });
   });
 });

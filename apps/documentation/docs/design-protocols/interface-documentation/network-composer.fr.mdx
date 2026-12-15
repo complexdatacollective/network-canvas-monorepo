@@ -1,12 +1,12 @@
 ---
 title: Compositeur de réseau
 navOrder: 8
-translatedFrom: 582c8d7e8705f0f9429e02ecb036edd9baa938a1
+translatedFrom: 2b372513ec0eba061438a54a5b6bd7a487e2f508
 ---
 
 <InterfaceSummary type="NetworkComposer">
 
-<InterfaceMeta type="Construction libre de réseau" creates="Des nœuds d’un seul type, des liens de plusieurs types, et des données d’attributs de nœuds et de liens" usesprompts="false">
+<InterfaceMeta type="Construction libre de réseau" creates="Des nœuds d’un ou de plusieurs types, des liens de plusieurs types, des positions de nœuds, et des données d’attributs de nœuds et de liens" usesprompts="false">
 
 </InterfaceMeta>
 
@@ -23,8 +23,8 @@ Il vaut mieux la considérer comme un « bloc-notes » de réseau. Comme elle 
 L’interface présente un seul canevas avec une palette d’outils flottante. Chaque outil reste actif jusqu’à ce que vous passiez à un autre, ce qui permet de répéter une action sans la sélectionner de nouveau :
 
 - **Sélectionner / Déplacer** sélectionne les alters et les liens, et repositionne les alters par glisser-déposer. Sélectionner un élément ouvre l’inspecteur, où vous pouvez renseigner ses attributs ; cliquer sur une partie vide du canevas annule la sélection.
-- **Ajouter un nœud** ouvre un champ de nom à côté de la palette. Saisissez un nom et appuyez sur Entrée pour ajouter l’alter (il est placé sur le prochain emplacement libre d’une grille, ou disposé par la disposition automatique lorsqu’elle est activée) ; le champ reste ouvert, pour que vous puissiez en ajouter plusieurs à la suite.
-- **Tracer un lien** trace des relations. Un seul bouton ouvre un menu des types de liens de l’étape ; choisissez-en un (le bouton prend la couleur de ce type tant qu’il est actif), puis touchez un alter, puis un autre, pour les relier. Toucher de nouveau la même paire supprime ce lien, et toucher une seconde fois le premier alter annule un lien à moitié tracé. Les liens sont tracés dans la couleur de leur type, et l’outil n’est affiché que lorsque l’étape définit au moins un type de lien.
+- **Ajouter un nœud** ouvre un champ de nom à côté de la palette. Dans un protocole de schéma 9, chaque type de nœud que l’étape peut ajouter a son propre bouton, avec le libellé que vous avez défini dans Architect. Saisissez un nom et appuyez sur Entrée pour ajouter l’alter (il est placé sur le prochain emplacement libre d’une grille, ou disposé par la disposition automatique lorsqu’elle est activée) ; le champ reste ouvert, pour que vous puissiez en ajouter plusieurs à la suite.
+- **Tracer un lien** trace des relations. Un seul bouton ouvre un menu des types de liens de l’étape ; choisissez-en un (le bouton prend la couleur de ce type tant qu’il est actif), puis touchez un alter, puis un autre, pour les relier. Toucher de nouveau la même paire supprime ce lien, et toucher une seconde fois le premier alter annule un lien à moitié tracé. Les liens sont tracés dans la couleur de leur type, et l’outil n’est affiché que lorsque l’étape définit au moins un type de lien. Si le type de lien a des [connexions autorisées](/fr/design-protocols/key-concepts/codebook#allowed-connections), les alters qu’il ne peut pas relier sont grisés et ne peuvent pas être touchés. Pour un type de lien [orienté](/fr/design-protocols/key-concepts/codebook#directed-edge-types), le premier alter est la source et le second la cible, comme dans l’interface [« Sociogramme »](/fr/design-protocols/interface-documentation/sociogram#creating-and-displaying-edges).
 - **Disposition automatique** est un interrupteur qui active ou désactive, à tout moment de l’entretien, une disposition par forces du réseau. Son état de départ est une valeur par défaut que vous définissez dans Architect (contrairement à l’interface « Sociogramme », le mode n’est pas figé lors de la conception), et quel que soit le sens dans lequel il est basculé, ce choix est mémorisé pour l’étape.
 - **Groupes** signale les alters qui partagent une valeur d’un même attribut catégoriel (choisi dans Architect) par des enveloppes convexes colorées placées derrière eux, ce qui rend faciles à voir des regroupements comme « foyer » ou « cercle amical ». Les enveloppes sont toujours visibles une fois l’attribut configuré, et la disposition automatique rapproche légèrement les membres d’un même groupe. L’outil liste les groupes avec leurs couleurs ; choisissez-en un (le bouton prend la couleur de ce groupe tant qu’il est actif), puis touchez un alter pour l’ajouter au groupe ou l’en retirer.
 - **Annuler / Rétablir** annulent et rétablissent n’importe quelle modification (ajout ou suppression d’alters et de liens, modification d’attributs, appartenance à un groupe et repositionnement), et sont aussi accessibles avec les raccourcis clavier habituels.
@@ -35,25 +35,37 @@ Pour attribuer rapidement des groupes, vous pouvez sélectionner plusieurs alter
 
 Tout ce sur quoi agissent les outils se configure dans Architect lorsque vous créez l’étape :
 
-### L’attribut de nom {#the-name-variable}
+### Types de nœuds {#node-types}
 
-Le champ de l’outil **Ajouter un nœud** remplit un attribut de texte que vous choisissez, selon le même mécanisme d’ajout rapide que l’interface [« Générateur de noms (ajout rapide) »](/fr/design-protocols/interface-documentation/name-generator-using-quick-add).
+Dans un protocole de schéma 9, une étape « Compositeur de réseau » peut ajouter des nœuds de plusieurs types. Vous ajoutez chaque type sous **Types de nœuds que les personnes participantes peuvent ajouter**, avec **Ajouter un type de nœud**. Chaque entrée comporte :
 
-### L’attribut de disposition {#the-layout-variable}
+- un **Libellé du bouton**, qui est le libellé de son bouton **Ajouter un nœud**. Il est au départ le nom du type de nœud, et vous pouvez le traduire comme n’importe quelle autre chaîne traduisible ;
+- l’attribut de texte que remplit le champ de l’outil **Ajouter un nœud**, selon le même mécanisme d’ajout rapide que l’interface [« Générateur de noms (ajout rapide) »](/fr/design-protocols/interface-documentation/name-generator-using-quick-add) ;
+- un formulaire d’attributs facultatif pour les nœuds de ce type.
 
-La position de chaque alter sur le canevas est stockée sous forme de coordonnées normalisées dans un attribut de disposition, exactement comme les stocke l’interface [« Sociogramme »](/fr/design-protocols/interface-documentation/sociogram).
+Chaque type de nœud ne peut être ajouté qu’une fois. Architect refuse de supprimer une entrée, ou de modifier son type de nœud, lorsqu’un type de lien de l’étape n’aurait alors plus aucune paire de types de nœuds autorisée par ses connexions autorisées.
+
+Dans Architect, un type de nœud qu’une étape utilise ne peut pas être supprimé du livre de codes. Dans Studio, lorsqu’une étape comporte plusieurs entrées, supprimer le type de nœud utilisé par l’une d’elles retire cette entrée de l’étape. La suppression du type de nœud de la seule entrée d’une étape est refusée.
+
+### La disposition {#the-layout}
+
+La position de chaque alter sur le canevas est stockée sous forme de coordonnées normalisées dans une [disposition](/fr/design-protocols/key-concepts/codebook#layouts), que vous choisissez sous **Disposition du canevas**. L’interface [« Sociogramme »](/fr/design-protocols/interface-documentation/sociogram) stocke les positions de la même manière : une étape « Sociogramme » ou un préréglage d’une étape « Narration » qui utilise la même disposition affiche donc les nœuds à l’endroit où ils ont été placés.
 
 ### Formulaires d’attributs {#attribute-forms}
 
-L’inspecteur affiche un formulaire d’attributs facultatif pour les alters, et un pour chaque type de lien. Chaque champ associe un attribut du livre de codes (la définition des types de nœuds, de liens et de leurs attributs, comme le dictionnaire des codes d’une enquête) à la commande de saisie (le type de champ avec lequel un attribut est recueilli : zone de texte, curseur, cases à cocher…) utilisée pour le recueillir, ainsi qu’à un libellé et à une indication facultative qui accompagnent le champ. Chaque champ doit avoir un libellé. Lorsque vous choisissez l’attribut, Architect remplit le libellé avec le nom de l’attribut : remplacez-le donc par les mots que les personnes participantes doivent lire. Le libellé peut être traduit. Contrairement aux autres interfaces à formulaires, la commande de saisie est choisie **dans l’étape** et non dans l’attribut du livre de codes : un même attribut peut donc être recueilli avec des commandes différentes dans des étapes différentes. Une étape dont le formulaire n’a aucun champ indique simplement qu’il n’y a aucun attribut à modifier.
+L’inspecteur affiche un formulaire d’attributs facultatif pour chaque type de nœud, et un pour chaque type de lien. Chaque champ associe un attribut du livre de codes (la définition des types de nœuds, de liens et de leurs attributs, comme le dictionnaire des codes d’une enquête) à la commande de saisie (le type de champ avec lequel un attribut est recueilli : zone de texte, curseur, cases à cocher…) utilisée pour le recueillir, ainsi qu’à un libellé et à une indication facultative qui accompagnent le champ. Chaque champ doit avoir un libellé. Lorsque vous choisissez l’attribut, Architect remplit le libellé avec le nom de l’attribut : remplacez-le donc par les mots que les personnes participantes doivent lire. Le libellé peut être traduit. Contrairement aux autres interfaces à formulaires, la commande de saisie est choisie **dans l’étape** et non dans l’attribut du livre de codes : un même attribut peut donc être recueilli avec des commandes différentes dans des étapes différentes. Une étape dont le formulaire n’a aucun champ indique simplement qu’il n’y a aucun attribut à modifier.
 
 ### Types de liens {#edge-types}
 
-Chaque type de relation que l’outil **Tracer un lien** peut créer est ajouté à l’étape avec un libellé, et chaque type peut, si vous le souhaitez, avoir son propre formulaire d’attributs. Les personnes participantes choisissent le type par son libellé dans le menu **Tracer un lien**, et le libellé sert de titre à son formulaire. Il est au départ le nom du type de lien, et vous pouvez le traduire comme n’importe quelle autre chaîne traduisible (voir [Traduire votre protocole](/fr/design-protocols/tutorials/translating-your-protocol#labels-for-network-composer-edge-types)). L’outil n’apparaît que lorsque l’étape définit au moins un type de lien, et chaque type de lien ne peut être ajouté qu’une fois.
+Chaque type de relation que l’outil **Tracer un lien** peut créer est ajouté à l’étape avec un libellé, et chaque type peut, si vous le souhaitez, avoir son propre formulaire d’attributs. Les personnes participantes choisissent le type par son libellé dans le menu **Tracer un lien**, et le libellé sert de titre à son formulaire. Le libellé est au départ le nom du type de lien, et vous pouvez le traduire comme n’importe quelle autre chaîne traduisible (voir [Traduire votre protocole](/fr/design-protocols/tutorials/translating-your-protocol#labels-for-network-composer-edge-types)). Architect ne propose que les types de liens qui peuvent relier au moins une paire de types de nœuds de l’étape. L’outil n’apparaît que lorsque l’étape définit au moins un type de lien, et chaque type de lien ne peut être ajouté qu’une fois.
+
+### Liens orientés dans l’inspecteur {#directed-edges-in-the-inspector}
+
+Un lien orienté est tracé avec une pointe de flèche du côté de sa cible. Lorsque des liens vont dans les deux sens entre deux alters, une seule ligne est tracée, avec une pointe de flèche à chaque extrémité, et la sélectionner affiche les deux liens dans l’inspecteur, dans deux sections titrées, dotées chacune de son propre formulaire et de son propre bouton de suppression. L’inspecteur propose **Inverser le sens** pour un lien orienté. Cette action conserve les valeurs du formulaire du lien, et elle n’est pas disponible lorsque le lien dans l’autre sens existe déjà.
 
 ### Groupes {#groups}
 
-Un attribut catégoriel facultatif est représenté par les enveloppes convexes de l’outil **Groupes**. L’outil ajoute un alter à un groupe ou l’en retire (c’est-à-dire lui attribue ou lui retire une valeur de cet attribut), et la disposition automatique rapproche légèrement les membres d’un même groupe.
+Un attribut catégoriel facultatif est représenté par les enveloppes convexes de l’outil **Groupes**. L’outil ajoute un alter à un groupe ou l’en retire (c’est-à-dire lui attribue ou lui retire une valeur de cet attribut), et la disposition automatique rapproche légèrement les membres d’un même groupe. Dans un protocole de schéma 9, les groupes ne sont proposés que lorsque l’étape a un seul type de nœud.
 
 ### Arrière-plan {#background}
 

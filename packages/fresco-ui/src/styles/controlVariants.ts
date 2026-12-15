@@ -484,9 +484,14 @@ export const nativeSelectVariants = cva({
   ),
 });
 
-// The width and style of a floating toolbar's border. The interview's notices
-// compose it too, so that a notice and the toolbar beside it always have a
-// border of the same weight. Each sets its own border colour.
-export const toolbarBorderVariants = cva({
-  base: 'border-2 border-solid',
+// The width of the border of a floating surface, such as a toolbar, a popover
+// or a dialog. Surface's `floating` variant uses it, which gives the
+// interview's toolbar its border. The interview's notices and its session
+// controls (Exit, Display options and the passphrase key) use it too, so that
+// they and the toolbar beside them always have a border of the same width. Each
+// sets its own border colour or keeps the theme's outline colour. The width is
+// also given as `--floating-border-width`, for anything drawn against the
+// border, such as a popup's arrow.
+export const floatingBorderVariants = cva({
+  base: 'border-(length:--floating-border-width) [--floating-border-width:2px]',
 });

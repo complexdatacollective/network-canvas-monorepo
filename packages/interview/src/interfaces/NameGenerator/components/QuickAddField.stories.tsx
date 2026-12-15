@@ -6,9 +6,7 @@ import { Provider } from 'react-redux';
 import { action } from 'storybook/actions';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 
-import { createMessageError } from '@codaco/app-i18n/messages';
 import Form from '@codaco/fresco-ui/form/Form';
-import { formMessages } from '@codaco/fresco-ui/form/hooks/useForm';
 import type { FormSubmitHandler } from '@codaco/fresco-ui/form/store/types';
 import type { NodeDefinition } from '@codaco/protocol-validation';
 
@@ -52,7 +50,7 @@ const buildMockProtocol = (icon: string, maxNodes: number) => ({
       label: { en: 'Name Generator' },
       subject: {
         entity: 'node',
-        type: PERSON_TYPE,
+        types: [PERSON_TYPE],
       },
       ...(maxNodes > 0 ? { behaviours: { maxNodes } } : {}),
       prompts: [
@@ -97,6 +95,7 @@ const createMockStore = (icon: string, maxNodes: number) => {
   const mockUiState = {
     encryptionKeyId: null,
     showPassphrasePrompter: false,
+    passphrasePrompterDismissed: false,
   };
 
   return configureStore({
@@ -342,15 +341,11 @@ export const Disabled: Story = {
 };
 
 // Takes a while to add the name, then refuses it, as an add whose answer
-// can't be saved does.
+// can't be saved does. The interview reports a refused save itself, so the
+// field shows no error of its own.
 const slowRefusal: FormSubmitHandler = async () => {
   await new Promise((resolve) => setTimeout(resolve, 1500));
-  return {
-    success: false,
-    fieldErrors: {
-      [NAME_VAR]: [createMessageError(formMessages.submitFailed)],
-    },
-  };
+  return { success: false };
 };
 
 export const ClosingWhileAdding: Story = {
@@ -362,7 +357,9 @@ export const ClosingWhileAdding: Story = {
   render: ({ icon: _icon, maxNodes: _maxNodes, ...args }) => (
     <div className="flex flex-col items-end gap-4">
       <Form onSubmit={slowRefusal}>
-        <QuickAddField {...args} />
+        {/* As in the name generator, a refusal is told apart from a success
+            by the count of successful adds, which this refusal leaves at 0. */}
+        <QuickAddField {...args} successfulSubmissionCount={0} />
       </Form>
     </div>
   ),
@@ -381,15 +378,12 @@ export const ClosingWhileAdding: Story = {
       { timeout: 5000 },
     );
     await expect(canvas.getByTestId('quick-add-input')).toHaveValue('Bob');
-    await expect(
-      await screen.findByText('An error occurred while submitting the form.'),
-    ).toBeInTheDocument();
   },
   parameters: {
     docs: {
       description: {
         story:
-          'Pressing the button while a name is being added leaves the field open. Here the add takes a moment and is then refused, so the name stays in the field with the reason beside it.',
+          'Pressing the button while a name is being added leaves the field open. Here the add takes a moment and is then refused, so the name stays in the field.',
       },
     },
   },

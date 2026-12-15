@@ -49,12 +49,11 @@ function useCompletePlacement({
               direction: 'forwards',
               isMet: allPlaced,
               kind: 'unplaced_nodes',
-              toast: {
+              hint: {
                 description: notice
                   ? resolveMessage(notice, { subject }).text
                   : undefined,
                 variant: 'destructive',
-                anchor: 'forward',
                 timeout: 4000,
               },
             },

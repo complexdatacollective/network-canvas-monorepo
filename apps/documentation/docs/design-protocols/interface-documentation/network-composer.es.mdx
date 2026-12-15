@@ -1,12 +1,12 @@
 ---
 title: Compositor de redes
 navOrder: 8
-translatedFrom: 582c8d7e8705f0f9429e02ecb036edd9baa938a1
+translatedFrom: 2b372513ec0eba061438a54a5b6bd7a487e2f508
 ---
 
 <InterfaceSummary type="NetworkComposer">
 
-<InterfaceMeta type="Constructor de redes de formato libre" creates="Nodos de un único tipo, vínculos de varios tipos y datos de atributos de nodos y vínculos" usesprompts="false">
+<InterfaceMeta type="Constructor de redes de formato libre" creates="Nodos de uno o varios tipos, vínculos de varios tipos, posiciones de los nodos y datos de atributos de nodos y vínculos" usesprompts="false">
 
 </InterfaceMeta>
 
@@ -23,8 +23,8 @@ Lo mejor es entenderla como un «bloc de notas» para redes. Como es densa y rá
 La interfaz presenta un único lienzo con una paleta de herramientas flotante. Cada herramienta permanece activa hasta que cambias a otra, así que puedes repetir una acción sin tener que volver a seleccionarla:
 
 - **Seleccionar / Mover** selecciona álteres y vínculos, y recoloca los álteres al arrastrarlos. Al seleccionar uno se abre el inspector, donde puedes rellenar sus atributos; al hacer clic en una parte vacía del lienzo se borra la selección.
-- **Añadir un elemento** abre un campo de nombre junto a la paleta. Escribe un nombre y pulsa Intro para añadir el álter (se coloca en el siguiente hueco libre de una cuadrícula o lo sitúa la disposición automática, si está activada), y el campo permanece abierto para que puedas añadir varios seguidos.
-- **Dibujar una conexión** traza relaciones. Un único botón abre un menú con los tipos de vínculo de la etapa; elige uno (el botón adopta el color de ese tipo mientras está activo) y, a continuación, toca un álter y después otro para conectarlos. Si vuelves a tocar el mismo par, se elimina ese vínculo, y si tocas por segunda vez el primer álter, se cancela un vínculo a medio trazar. Los vínculos se dibujan con el color de su tipo, y la herramienta solo se muestra cuando la etapa define al menos un tipo de vínculo.
+- **Añadir un elemento** abre un campo de nombre junto a la paleta. En un protocolo del esquema 9, cada tipo de nodo que la etapa puede añadir tiene su propio botón, con la etiqueta que estableces en Architect. Escribe un nombre y pulsa Intro para añadir el álter (se coloca en el siguiente hueco libre de una cuadrícula o lo sitúa la disposición automática, si está activada), y el campo permanece abierto para que puedas añadir varios seguidos.
+- **Dibujar una conexión** traza relaciones. Un único botón abre un menú con los tipos de vínculo de la etapa; elige uno (el botón adopta el color de ese tipo mientras está activo) y, a continuación, toca un álter y después otro para conectarlos. Si vuelves a tocar el mismo par, se elimina ese vínculo, y si tocas por segunda vez el primer álter, se cancela un vínculo a medio trazar. Los vínculos se dibujan con el color de su tipo, y la herramienta solo se muestra cuando la etapa define al menos un tipo de vínculo. Si el tipo de vínculo tiene [conexiones permitidas](/es/design-protocols/key-concepts/codebook#allowed-connections), los álteres que no puede conectar aparecen atenuados y no se pueden tocar. Con un tipo de vínculo [dirigido](/es/design-protocols/key-concepts/codebook#directed-edge-types), el primer álter es el origen y el segundo es el destino, como en la interfaz [«Sociograma»](/es/design-protocols/interface-documentation/sociogram#creating-and-displaying-edges).
 - **Disposición automática** es un interruptor que activa o desactiva en cualquier momento de la entrevista una disposición de la red dirigida por fuerzas. Su estado inicial es un valor predeterminado que estableces en Architect (a diferencia de la interfaz «Sociograma», el modo no queda fijado al diseñar el protocolo) y, tanto si se activa como si se desactiva, esa elección se recuerda para la etapa.
 - **Grupos** sombrea los álteres que comparten un valor de un único atributo categórico (elegido en Architect) con envolventes convexas de color situadas detrás de ellos, lo que permite ver fácilmente agrupaciones como «hogar» o «grupo de amistades». Las envolventes siempre se ven en cuanto se configura el atributo, y la disposición automática acerca suavemente entre sí a los miembros de un mismo grupo. La herramienta enumera los grupos junto a sus colores; elige uno (el botón adopta el color de ese grupo mientras está activo) y, a continuación, toca un álter para añadirlo al grupo o quitarlo de él.
 - **Deshacer / Rehacer** deshacen y rehacen cualquier cambio (añadir o quitar álteres y vínculos, editar atributos, cambiar la pertenencia a grupos y recolocar álteres), y también están disponibles con los atajos de teclado habituales.
@@ -35,25 +35,37 @@ Para asignar grupos rápidamente, puedes seleccionar varios álteres a la vez (h
 
 Todo aquello sobre lo que actúan las herramientas se configura en Architect al crear la etapa:
 
-### El atributo de nombre {#the-name-variable}
+### Tipos de nodo {#node-types}
 
-El campo de nombre de **Añadir un elemento** rellena un atributo de texto que eliges tú, con el mismo mecanismo de adición rápida que el de la interfaz [«Generador de nombres (adición rápida)»](/es/design-protocols/interface-documentation/name-generator-using-quick-add).
+En un protocolo del esquema 9, una etapa «Compositor de redes» puede añadir nodos de más de un tipo. Cada tipo se añade en **Tipos de nodo que pueden añadir quienes participan**, con **Añadir un tipo de nodo**. Cada entrada tiene:
 
-### El atributo de disposición {#the-layout-variable}
+- una **Etiqueta del botón**, que es la etiqueta de su botón **Añadir un elemento**. Inicialmente es el nombre del tipo de nodo, y puedes traducirla como cualquier otra cadena traducible;
+- el atributo de texto que se rellena con lo que se escribe en el campo de **Añadir un elemento**, con el mismo mecanismo de adición rápida que el de la interfaz [«Generador de nombres (adición rápida)»](/es/design-protocols/interface-documentation/name-generator-using-quick-add);
+- un formulario de atributos opcional para los nodos de ese tipo.
 
-La posición de cada álter en el lienzo se guarda como coordenadas normalizadas en un atributo de disposición, exactamente igual que las guarda la interfaz [«Sociograma»](/es/design-protocols/interface-documentation/sociogram).
+Cada tipo de nodo se puede añadir una sola vez. Architect no permite quitar una entrada, ni cambiar su tipo de nodo, cuando eso dejaría a un tipo de vínculo de la etapa sin ningún par de tipos de nodo que sus conexiones permitidas admitan.
+
+En Architect, no se puede eliminar del libro de códigos un tipo de nodo que usa una etapa. En Studio, si eliminas un tipo de nodo al que hace referencia una de varias entradas, esa entrada se quita de la etapa. No se permite eliminar el tipo de nodo de la única entrada de una etapa.
+
+### La disposición {#the-layout}
+
+La posición de cada álter en el lienzo se guarda como coordenadas normalizadas en una [disposición](/es/design-protocols/key-concepts/codebook#layouts), que eliges en **Disposición del lienzo**. La interfaz [«Sociograma»](/es/design-protocols/interface-documentation/sociogram) guarda las posiciones de la misma manera, así que una etapa «Sociograma» o una vista predefinida de una etapa «Narrativa» que use la misma disposición muestra los nodos donde se colocaron.
 
 ### Formularios de atributos {#attribute-forms}
 
-El inspector muestra un formulario de atributos opcional para los álteres y otro para cada tipo de vínculo. Cada campo combina un atributo del libro de códigos con el control de entrada que se usa para recogerlo, además de una etiqueta y un texto de ayuda opcional que acompañan al campo. Todos los campos necesitan una etiqueta. Cuando eliges el atributo, Architect rellena la etiqueta con el nombre del atributo, así que cámbiala por las palabras que deben leer quienes participan. La etiqueta se puede traducir. A diferencia de otras interfaces basadas en formularios, el control de entrada se elige **en la etapa** y no en el atributo del libro de códigos, de modo que un mismo atributo se puede recoger con controles distintos en etapas distintas. Una etapa cuyo formulario no tiene campos simplemente indica que no hay atributos que editar.
+El inspector muestra un formulario de atributos opcional para cada tipo de nodo y otro para cada tipo de vínculo. Cada campo combina un atributo del libro de códigos con el control de entrada que se usa para recogerlo, además de una etiqueta y un texto de ayuda opcional que acompañan al campo. Todos los campos necesitan una etiqueta. Cuando eliges el atributo, Architect rellena la etiqueta con el nombre del atributo, así que cámbiala por las palabras que deben leer quienes participan. La etiqueta se puede traducir. A diferencia de otras interfaces basadas en formularios, el control de entrada se elige **en la etapa** y no en el atributo del libro de códigos, de modo que un mismo atributo se puede recoger con controles distintos en etapas distintas. Una etapa cuyo formulario no tiene campos simplemente indica que no hay atributos que editar.
 
 ### Tipos de vínculo {#edge-types}
 
-Cada tipo de relación que puede crear la herramienta **Dibujar una conexión** se añade a la etapa con una etiqueta, y cada tipo puede tener, de forma opcional, su propio formulario de atributos. Quienes participan eligen el tipo por su etiqueta en el menú de **Dibujar una conexión**, y la etiqueta es el título de su formulario. Inicialmente es el nombre del tipo de vínculo, y puedes traducirla como cualquier otra cadena traducible (consulta [Traducir tu protocolo](/es/design-protocols/tutorials/translating-your-protocol#labels-for-network-composer-edge-types)). La herramienta solo aparece cuando la etapa define al menos un tipo de vínculo, y cada tipo de vínculo se puede añadir una sola vez.
+Cada tipo de relación que puede crear la herramienta **Dibujar una conexión** se añade a la etapa con una etiqueta, y cada tipo puede tener, de forma opcional, su propio formulario de atributos. Quienes participan eligen el tipo por su etiqueta en el menú de **Dibujar una conexión**, y la etiqueta es el título de su formulario. La etiqueta es inicialmente el nombre del tipo de vínculo, y puedes traducirla como cualquier otra cadena traducible (consulta [Traducir tu protocolo](/es/design-protocols/tutorials/translating-your-protocol#labels-for-network-composer-edge-types)). Architect solo ofrece los tipos de vínculo que pueden conectar al menos un par de los tipos de nodo de la etapa. La herramienta solo aparece cuando la etapa define al menos un tipo de vínculo, y cada tipo de vínculo se puede añadir una sola vez.
+
+### Vínculos dirigidos en el inspector {#directed-edges-in-the-inspector}
+
+Un vínculo dirigido se dibuja con una punta de flecha en su destino. Cuando hay vínculos en ambas direcciones entre dos álteres, se dibuja una sola línea con una punta de flecha en cada extremo, y al seleccionarla el inspector muestra los dos vínculos en dos secciones con título, cada una con su propio formulario y su propio botón de eliminar. El inspector ofrece **Invertir la dirección** para los vínculos dirigidos. Esta acción conserva los valores del formulario del vínculo, y no está disponible cuando ya existe el vínculo en la otra dirección.
 
 ### Grupos {#groups}
 
-Un atributo categórico opcional se dibuja como las envolventes convexas de **Grupos**. La herramienta añade un álter a un grupo o lo quita de él (es decir, le asigna o le quita un valor de ese atributo), y la disposición automática acerca suavemente entre sí a los miembros de un mismo grupo.
+Un atributo categórico opcional se dibuja como las envolventes convexas de **Grupos**. La herramienta añade un álter a un grupo o lo quita de él (es decir, le asigna o le quita un valor de ese atributo), y la disposición automática acerca suavemente entre sí a los miembros de un mismo grupo. En un protocolo del esquema 9, los grupos solo se ofrecen cuando la etapa tiene un solo tipo de nodo.
 
 ### Fondo {#background}
 

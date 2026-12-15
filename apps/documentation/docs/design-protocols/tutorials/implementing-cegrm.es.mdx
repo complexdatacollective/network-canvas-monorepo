@@ -1,7 +1,7 @@
 ---
 title: Aplicar el CEGRM
 navOrder: 3
-translatedFrom: 3fd2656fbc0788c9414fff68546bc02f0de1b42f
+translatedFrom: 7a648661cd87f64d8dbb659d3953237d485397b9
 ---
 
 <SummaryCard duration="60 minutos">
@@ -127,7 +127,7 @@ Cambiar el orden puede cambiar el significado de los datos. La etapa de las
 relaciones con personas que no son parientes presupone que ya se ha dibujado la
 genealogía familiar. La etapa «Narrativa» espera que una etapa «Sociograma» haya
 establecido una disposición estable. Después de reordenar el protocolo, revisa
-todos los filtros de las etapas, los atributos de disposición y las
+todos los filtros de las etapas, las disposiciones y las
 instrucciones para las personas entrevistadoras. La línea temporal registra
 estas dependencias junto con el orden de presentación.
 
@@ -354,13 +354,15 @@ personas del mapa.
 Este planteamiento sigue el modelo de la plantilla incluida, en el que las
 nominaciones van del ego a otras personas. Las preguntas de investigación sobre **dar frente a
 recibir**, la reciprocidad o el apoyo entre dos miembros de la red necesitan
-tipos de vínculo dirigidos o variables de vínculo. Un atributo booleano del
+[tipos de vínculo dirigidos](/es/design-protocols/key-concepts/codebook#directed-edge-types)
+o variables de vínculo. Un atributo booleano del
 nodo no codifica la dirección, por mucho que la pregunta use la palabra
 «exchange» («intercambio»).
 
 La etapa «Sociograma» dispone a las personas automáticamente durante la
-pregunta sobre `knows` y guarda sus posiciones en la variable `layout`. Las
-cuatro preguntas sobre el apoyo reutilizan esas posiciones. Esta estabilidad
+pregunta sobre `knows` y guarda sus posiciones en `layout`, la
+[disposición](/es/design-protocols/key-concepts/codebook#layouts) de la etapa. Las cuatro preguntas sobre el apoyo usan la misma
+disposición, así que muestran esas posiciones. Esta estabilidad
 hace posible la comparación visual: un cambio de color o de resaltado tiene
 significado porque el propio mapa no se ha reorganizado.
 

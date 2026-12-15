@@ -66,7 +66,7 @@ const firstWave = {
 
 const roster = synth.addStage('NameGeneratorRoster', {
   label: 'People named last time',
-  subject: { entity: 'node', type: person.id },
+  subject: { entity: 'node', types: [person.id] },
   dataSource: 'previous-wave',
   panelTitle: 'People you named last time',
   skipLogic: laterWave,
@@ -82,7 +82,7 @@ roster.addPrompt({
 
 const first = synth.addStage('NameGeneratorQuickAdd', {
   label: 'Name people',
-  subject: { entity: 'node', type: person.id },
+  subject: { entity: 'node', types: [person.id] },
   quickAdd: name.id,
   skipLogic: firstWave,
 });
@@ -90,7 +90,7 @@ first.addPrompt({ text: 'Who are the people who are important to you?' });
 
 const later = synth.addStage('NameGeneratorQuickAdd', {
   label: 'Name new people',
-  subject: { entity: 'node', type: person.id },
+  subject: { entity: 'node', types: [person.id] },
   quickAdd: name.id,
   skipLogic: laterWave,
 });
@@ -100,7 +100,7 @@ later.addPrompt({
 
 const bin = synth.addStage('OrdinalBin', {
   label: 'Closeness',
-  subject: { entity: 'node', type: person.id },
+  subject: { entity: 'node', types: [person.id] },
 });
 bin.addPrompt({
   text: 'How close do you feel to each person?',

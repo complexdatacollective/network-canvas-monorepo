@@ -1,7 +1,7 @@
 ---
 title: Crear imágenes de fondo adaptables
 navOrder: 6
-translatedFrom: d1438a670c604a34b30a21d9376d6592cd4e2404
+translatedFrom: 663cad023c310f70c8c8a291c32f93bf1e545d52
 ---
 
 <Definition>
@@ -223,7 +223,8 @@ cómo escribir tú esa clasificación para un fondo creado sin zonas.
 
 Cuando una persona participante coloca un nodo, Network Canvas almacena el
 centro de ese nodo como dos coordenadas normalizadas en la variable de
-disposición de la pregunta:
+disposición de la pregunta o, en un protocolo del esquema 9, en la
+[disposición](/es/design-protocols/key-concepts/codebook#layouts) de la etapa:
 
 - `x = 0` es el borde izquierdo y `x = 1` es el borde derecho.
 - `y = 0` es el borde superior e `y = 1` es el borde inferior.
@@ -238,7 +239,7 @@ adaptable. Consulta [Exportación de
 datos](/es/analyze-data/data-export#use-screen-layout-coordinates) para saber
 más sobre esta opción.
 
-En una exportación CSV, una variable de disposición llamada `box_layout` genera
+En una exportación CSV, una variable de disposición o una disposición llamada `box_layout` genera
 las columnas `box_layout_x` y `box_layout_y`. Los nodos que no se han colocado
 tienen valores ausentes. Las exportaciones GraphML contienen los valores
 equivalentes `_X` e `_Y`.
@@ -292,7 +293,9 @@ franjas vacías a su alrededor.
 Si varias preguntas deben generar medidas espaciales independientes, asigna a
 cada pregunta una variable de disposición distinta. Si reutilizas una variable
 de disposición, las posiciones posteriores sustituyen a las coordenadas
-anteriores.
+anteriores. En un protocolo del esquema 9, todas las preguntas de una etapa
+«Sociograma» usan la disposición de la etapa, así que pon cada medida espacial
+en su propia etapa «Sociograma», con una disposición propia.
 
 ## Cambiar algo más que las etiquetas {#changing-more-than-the-labels}
 

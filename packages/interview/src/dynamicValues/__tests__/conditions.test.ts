@@ -190,6 +190,37 @@ describe('conditionHolds', () => {
     expect(holds('popular', about(undefined))).toBe(false);
   });
 
+  it('counts a census node’s edges against its own type where the stage shows several types', () => {
+    const PET = testTypeId('pet');
+    const pet = (id: string): NcNode => ({ ...person(id), type: PET });
+    // The pet r has the most edges of any node, q the most among people.
+    const mixed = buildConnectivityIndex(
+      [person('p'), person('q'), pet('r'), pet('s')],
+      [
+        edge('1', 'q', 'r', KNOWS),
+        edge('2', 'q', 'p', KNOWS),
+        edge('3', 'r', 'r', KNOWS),
+        edge('4', 'r', 's', KNOWS),
+      ],
+    );
+    const popular = CONDITIONS[IDS.popular];
+    if (popular === undefined) throw new Error('No condition popular');
+    const about = (id: string) =>
+      conditionHolds(
+        { ...popular, about: 'dyadSource' },
+        {
+          attributes: { dyadSource: {} },
+          entityIds: { dyadSource: id },
+          nodeType: undefined,
+          connectivity: mixed,
+        },
+      );
+    expect(about('q')).toBe(true);
+    expect(about('p')).toBe(false);
+    expect(about('r')).toBe(true);
+    expect(about('s')).toBe(false);
+  });
+
   it('compares the edge itself where the condition is about an edge', () => {
     expect(holds('strongTie', { attributes: { edge: { [YEARS]: 12 } } })).toBe(
       true,

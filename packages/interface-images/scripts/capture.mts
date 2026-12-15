@@ -77,8 +77,10 @@ export const serveStatic = async (
       if (address === null || typeof address === 'string') {
         throw new Error('Static server failed to bind');
       }
+      // The Mapbox testing token serves vector tiles only to a localhost
+      // Referer; Mapbox refuses tile requests from 127.0.0.1.
       resolve({
-        url: `http://127.0.0.1:${address.port}`,
+        url: `http://localhost:${address.port}`,
         close: () => server.close(),
       });
     });

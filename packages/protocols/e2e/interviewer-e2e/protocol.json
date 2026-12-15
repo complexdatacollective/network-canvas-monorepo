@@ -42,10 +42,6 @@
                 "value": false
               }
             ]
-          },
-          "38c54f1a-e9dd-50d7-926b-b50eefbe7b2b": {
-            "name": "layout",
-            "type": "layout"
           }
         }
       }
@@ -66,6 +62,11 @@
             "required": true
           }
         }
+      }
+    },
+    "layouts": {
+      "38c54f1a-e9dd-50d7-926b-b50eefbe7b2b": {
+        "name": "layout"
       }
     }
   },
@@ -120,7 +121,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "6c139b87-6a3c-5590-819d-1fe9355f6863"
+        "types": ["6c139b87-6a3c-5590-819d-1fe9355f6863"]
       },
       "quickAdd": "8247c57c-644d-5638-af6a-36765e0925a8",
       "behaviours": {
@@ -147,7 +148,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "6c139b87-6a3c-5590-819d-1fe9355f6863"
+        "types": ["6c139b87-6a3c-5590-819d-1fe9355f6863"]
       },
       "background": {
         "concentricCircles": 4,
@@ -155,19 +156,23 @@
       },
       "prompts": [
         {
+          "id": "de58b685-0327-46d5-a6d8-86ebf4a85bcd",
+          "text": {
+            "en-US": "Drag to place people."
+          }
+        },
+        {
           "id": "309d8350-43f5-5b9f-b3d5-d98252e52da5",
           "text": {
-            "en-US": "Drag to place; link people who know each other."
-          },
-          "layout": {
-            "layoutVariable": "38c54f1a-e9dd-50d7-926b-b50eefbe7b2b"
+            "en-US": "Link people who know each other."
           },
           "edges": {
             "create": "65c6495c-b0da-58f9-965c-a7ca10ad018e",
             "display": ["65c6495c-b0da-58f9-965c-a7ca10ad018e"]
           }
         }
-      ]
+      ],
+      "layout": "38c54f1a-e9dd-50d7-926b-b50eefbe7b2b"
     },
     {
       "id": "2db7ec32-a68e-55c7-b5fb-87a72220bd8a",

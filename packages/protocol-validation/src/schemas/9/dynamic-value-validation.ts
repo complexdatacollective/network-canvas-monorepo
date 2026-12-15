@@ -4,7 +4,10 @@ import {
   findDynamicMessageSyntaxProblem,
   findDynamicValueProblem,
 } from '../../localization/dynamicValueMessages.ts';
-import type { StageSubject } from './common/subjects.ts';
+import {
+  resolveSubjectValue,
+  type ResolvedSubject,
+} from './common/subjects.ts';
 import {
   type DynamicValueForm,
   type DynamicValueRole,
@@ -14,6 +17,7 @@ import {
   type DynamicValueVariable,
   dynamicValueAbsentRolesAt,
   dynamicValueParticipantRolesAt,
+  dynamicValueLabelOnlyRolesAt,
   dynamicValueRolesAt,
   dynamicValueStatus,
   parseDynamicValueName,
@@ -36,20 +40,6 @@ const valueAt = (value: unknown, path: readonly (string | number)[]) =>
     value,
   );
 
-const asSubject = (value: unknown): StageSubject | undefined => {
-  if (!isRecord(value)) return undefined;
-  if (value.entity === 'ego') return { entity: 'ego' };
-  if (
-    (value.entity === 'node' || value.entity === 'edge') &&
-    typeof value.type === 'string'
-  ) {
-    // The walk reads raw protocol data, where the branded type id is the
-    // same string unbranded.
-    return { entity: value.entity, type: value.type } as StageSubject;
-  }
-  return undefined;
-};
-
 /** What of a stage decides which values its text can show. */
 const dynamicValueStageOf = (stage: unknown): DynamicValueStage => ({
   type: isRecord(stage) && typeof stage.type === 'string' ? stage.type : '',
@@ -57,14 +47,57 @@ const dynamicValueStageOf = (stage: unknown): DynamicValueStage => ({
 });
 
 /** The subject a stage's own forms and interface describe. */
-const stageSubjectOf = (stage: unknown): StageSubject | undefined =>
+const stageSubjectOf = (stage: unknown): ResolvedSubject | undefined =>
   isRecord(stage) && stage.type === 'EgoForm'
     ? { entity: 'ego' }
-    : asSubject(isRecord(stage) ? stage.subject : undefined);
+    : resolveSubjectValue(isRecord(stage) ? stage.subject : undefined);
+
+const stringsOf = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
+
+/**
+ * The node types that the nodes a census prompt is shown about can be of
+ * (raw protocol data): a Dyad Census or Tie Strength Census prompt's node
+ * types, or a One-to-Many Dyad Census prompt's focal types.
+ */
+const censusPromptNodeTypesOf = (prompt: unknown): string[] => {
+  if (!isRecord(prompt)) return [];
+  return stringsOf(
+    prompt.nodeTypes !== undefined ? prompt.nodeTypes : prompt.focalTypes,
+  );
+};
+
+const CENSUS_STAGE_TYPES: ReadonlySet<unknown> = new Set([
+  'DyadCensus',
+  'TieStrengthCensus',
+  'OneToManyDyadCensus',
+]);
+
+/**
+ * The node types that the nodes a census stage's text at `sitePath` is
+ * shown about can be of, each once: those of the prompt the site belongs to,
+ * or of every prompt for a site outside the prompts. Empty on any other
+ * stage.
+ */
+const censusNodeTypesAt = (
+  stage: unknown,
+  sitePath: readonly (string | number)[],
+): string[] => {
+  if (!isRecord(stage) || !CENSUS_STAGE_TYPES.has(stage.type)) return [];
+  const prompts = Array.isArray(stage.prompts) ? stage.prompts : [];
+  const [root, promptIndex] = sitePath;
+  const sitePrompts =
+    root === 'prompts' && typeof promptIndex === 'number'
+      ? [prompts[promptIndex]]
+      : prompts;
+  return [...new Set(sitePrompts.flatMap(censusPromptNodeTypesOf))];
+};
 
 const variablesOf = (
   codebook: unknown,
-  subject: StageSubject | undefined,
+  subject: ResolvedSubject | undefined,
 ): Readonly<Record<string, DynamicValueVariable>> | undefined => {
   if (subject === undefined) return undefined;
   const variables =
@@ -85,22 +118,28 @@ const variablesOf = (
 /**
  * The subject a form field's form describes: the subject of the nearest
  * object between the stage and the site that names its own (a Network
- * Composer edge type's form), else the stage's.
+ * Composer node entry or edge type), else the stage's.
  */
 const formOf = (
   stage: unknown,
   sitePath: readonly (string | number)[],
-  stageSubject: StageSubject | undefined,
-): DynamicValueForm | undefined => {
+  stageSubject: ResolvedSubject | undefined,
+): (DynamicValueForm & { subject: ResolvedSubject }) | undefined => {
   for (let length = sitePath.length - 1; length > 0; length -= 1) {
-    const own = asSubject(
+    const own = resolveSubjectValue(
       valueAt(stage, [...sitePath.slice(0, length), 'subject']),
     );
-    if (own !== undefined) return { entity: own.entity, isStageSubject: false };
+    if (own !== undefined) {
+      return { entity: own.entity, isStageSubject: false, subject: own };
+    }
   }
   return stageSubject === undefined
     ? undefined
-    : { entity: stageSubject.entity, isStageSubject: true };
+    : {
+        entity: stageSubject.entity,
+        isStageSubject: true,
+        subject: stageSubject,
+      };
 };
 
 /**
@@ -124,13 +163,25 @@ export const dynamicValueContextFor = ({
   sitePath: readonly (string | number)[];
   site: DynamicValueSite;
 }): DynamicValueSiteContext => {
-  const stageSubject = stageSubjectOf(stage);
+  const censusNodeTypes = censusNodeTypesAt(stage, sitePath);
+  const [censusNodeType] = censusNodeTypes;
+  // A census stage has no subject: the nodes its prompts are about are of
+  // the prompt's node types, whose attributes it can show when there is one.
+  const stageSubject: ResolvedSubject | undefined =
+    censusNodeTypes.length === 1 && censusNodeType !== undefined
+      ? { entity: 'node', type: censusNodeType }
+      : stageSubjectOf(stage);
   const form =
     site === 'formField' ? formOf(stage, sitePath, stageSubject) : undefined;
   const valueStage = dynamicValueStageOf(stage);
 
   return {
     roles: dynamicValueRolesAt(valueStage, site, form),
+    labelOnlyRoles: dynamicValueLabelOnlyRolesAt(
+      valueStage,
+      site,
+      censusNodeTypes.length,
+    ),
     absentRoles: dynamicValueAbsentRolesAt(valueStage, site),
     participantRoles: dynamicValueParticipantRolesAt(valueStage, site, form),
     conditions: conditionsContextOf(
@@ -140,8 +191,14 @@ export const dynamicValueContextFor = ({
       if (role === 'ego') return variablesOf(codebook, { entity: 'ego' });
       // An edge's ends are nodes of any type.
       if (role === 'edgeFrom' || role === 'edgeTo') return undefined;
-      return stageSubject?.entity === (role === 'edge' ? 'edge' : 'node')
-        ? variablesOf(codebook, stageSubject)
+      // A node form's node is of the form's own type (a Network Composer
+      // node entry's), else of the stage's.
+      const subject =
+        role === 'node' && form?.subject.entity === 'node'
+          ? form.subject
+          : stageSubject;
+      return subject?.entity === (role === 'edge' ? 'edge' : 'node')
+        ? variablesOf(codebook, subject)
         : undefined;
     },
   };
@@ -151,7 +208,8 @@ export const dynamicValueContextFor = ({
  * What any text on `stage` can show, for a place that shows the stage's text
  * rather than editing one site of it (a collapsed preview, the protocol
  * summary): every value its prompts or its forms' fields could show, the
- * ends of a Network Composer edge type's form included.
+ * node of a Network Composer node entry's form and the ends of its edge
+ * type's form included.
  */
 export const stageDynamicValueContext = ({
   codebook,
@@ -172,9 +230,21 @@ export const stageDynamicValueContext = ({
       isStageSubject: false,
     },
   );
+  const nodeForm =
+    isRecord(stage) && Array.isArray(stage.nodes)
+      ? dynamicValueRolesAt(dynamicValueStageOf(stage), 'formField', {
+          entity: 'node',
+          isStageSubject: false,
+        })
+      : [];
   return {
     ...prompt,
-    roles: new Set([...prompt.roles, ...formField.roles, ...edgeForm]),
+    roles: new Set([
+      ...prompt.roles,
+      ...formField.roles,
+      ...nodeForm,
+      ...edgeForm,
+    ]),
     participantRoles: formField.participantRoles,
   };
 };

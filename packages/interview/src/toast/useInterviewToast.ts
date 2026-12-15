@@ -1,61 +1,71 @@
 'use client';
 
-import { type ReactNode, useCallback, useLayoutEffect, useRef } from 'react';
+import { useCallback } from 'react';
 
-import type { ToastVariant } from '@codaco/fresco-ui/Toast';
-
-import { useInterviewToastContext } from './InterviewToast';
+import type { InterviewNoticeContent } from './InterviewNotice';
+import {
+  type InterviewToastData,
+  useInterviewToastContext,
+} from './InterviewToast';
 import { interviewToastManager } from './interviewToastManager';
 
-type InterviewToastOptions = {
-  description: string | ReactNode;
-  variant: ToastVariant;
-  anchor: 'forward' | 'backward';
-  icon?: ReactNode;
+export type InterviewToastOptions = InterviewNoticeContent & {
+  /** Showing a toast with the id of one on screen updates it in place. */
+  id?: string;
+  /**
+   * How long the toast stays, in milliseconds, not counting the time that the
+   * participant's pointer or focus is on it. 0 keeps it until it is closed.
+   * Default 4000.
+   */
   timeout?: number;
+  /**
+   * Called when the participant closes the toast (its close button, a swipe
+   * or Escape), or when its timeout ends; never when it is closed with
+   * `closeToast`.
+   */
+  onClose?: () => void;
+  /** Called once the toast has gone, however it went. */
   onRemove?: () => void;
 };
 
-/** Shows toasts anchored to the interview's navigation buttons. */
+/**
+ * Shows toasts in the Shell's stack at the top centre of the screen. A notice
+ * about moving on belongs on the Back or Next button instead: see
+ * `useNavigationHints`.
+ */
 export function useInterviewToast() {
-  const toastContext = useInterviewToastContext();
-  const toastManager = toastContext?.toastManager ?? interviewToastManager;
-
-  const resolvePositionerProps = useCallback(
-    (
-      anchor: 'forward' | 'backward',
-    ): { anchor: HTMLButtonElement | null; side: 'top' } | undefined => {
-      if (!toastContext) return undefined;
-
-      const { forwardButtonRef, backButtonRef } = toastContext;
-      const anchorRef = anchor === 'forward' ? forwardButtonRef : backButtonRef;
-
-      // The toast opens above the button, over the stage.
-      return { anchor: anchorRef.current, side: 'top' };
-    },
-    [toastContext],
-  );
-
-  const resolvePositionerPropsRef = useRef(resolvePositionerProps);
-  useLayoutEffect(() => {
-    resolvePositionerPropsRef.current = resolvePositionerProps;
-  });
+  const toastManager =
+    useInterviewToastContext()?.toastManager ?? interviewToastManager;
 
   const showToast = useCallback(
-    (options: InterviewToastOptions): string =>
-      toastManager.add({
-        type: options.variant,
-        description: options.description,
-        timeout: options.timeout ?? 4000,
-        positionerProps: resolvePositionerPropsRef.current(options.anchor),
-        data: options.icon ? { icon: options.icon } : undefined,
-        onRemove: options.onRemove,
+    ({
+      id,
+      description,
+      variant,
+      icon,
+      onClick,
+      testId,
+      timeout,
+      onClose,
+      onRemove,
+    }: InterviewToastOptions): string =>
+      toastManager.add<InterviewToastData>({
+        id,
+        type: variant,
+        description,
+        timeout: timeout ?? 4000,
+        onClose,
+        onRemove,
+        data: { icon, onClick, testId },
       }),
     [toastManager],
   );
 
   const closeToast = useCallback(
     (id: string) => {
+      // Base UI calls `onClose` on every close; this one is not the
+      // participant's.
+      toastManager.update(id, { onClose: undefined });
       toastManager.close(id);
     },
     [toastManager],

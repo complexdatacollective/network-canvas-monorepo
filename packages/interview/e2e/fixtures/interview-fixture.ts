@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import { titledDialog } from '../helpers/dialogs.js';
+
 const READY_TO_CONTINUE = 'You can continue to the next step.';
 
 type CaptureOptions = {
@@ -276,7 +278,7 @@ export class InterviewFixture {
 
     await this.page.getByRole('button', { name: 'Finish' }).click();
 
-    const dialog = this.page.getByRole('dialog');
+    const dialog = titledDialog(this.page);
     await expect(dialog).toBeVisible();
 
     await dialog.getByRole('button', { name: 'Finish', exact: true }).click();

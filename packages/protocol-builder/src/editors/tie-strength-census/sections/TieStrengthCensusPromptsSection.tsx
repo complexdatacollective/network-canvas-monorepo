@@ -22,11 +22,9 @@ import {
   hasValidatedUse,
   interfaceOwnedPickIssue,
 } from '../../../codebook/variableRoles.ts';
+import CensusNodeTypesField from '../../../fields/CensusNodeTypesField.tsx';
 import { LocalizedRichTextField } from '../../../fields/LocalizedStringField.tsx';
-import {
-  PromptTextField,
-  PromptTextPreview,
-} from '../../../fields/PromptTextField.tsx';
+import { PromptTextField } from '../../../fields/PromptTextField.tsx';
 import VariablePickerField from '../../../fields/VariablePickerField.tsx';
 import {
   crossClassPickIssue,
@@ -51,11 +49,26 @@ import PromptsSection from '../../../sections/PromptsSection.tsx';
 import { useOptionsRowCommit } from '../../../sections/useOptionsRowCommit.ts';
 import { useProtocolContext } from '../../../state/protocolContext.ts';
 import { censusMessages } from '../../dyad-census/sections/censusMessages.ts';
+import {
+  NODE_TYPES_FIELD,
+  nodeTypesOf,
+  useNewPromptNodeTypes,
+} from '../../dyad-census/sections/censusNodeTypes.ts';
+import {
+  CensusPromptPreview,
+  DyadCensusPairs,
+} from '../../dyad-census/sections/DyadCensusPairs.tsx';
 import EdgeTypeSection, {
   CREATE_EDGE_FIELD,
   edgeSubjectOf,
   missingEdgeTypeIssue,
+  unusableEdgeTypeIssue,
 } from '../../dyad-census/sections/EdgeTypeSection.tsx';
+import {
+  knownEdgeType,
+  useCensusPairs,
+} from '../../dyad-census/sections/useCensusPairs.ts';
+import { useEntityTypeNames } from '../../one-to-many-dyad-census/sections/useEntityTypeNames.ts';
 
 const DECLINE_SHAPE = markdownTextShapeAt(tieStrengthCensusPromptSchema, [
   'negativeLabel',
@@ -415,7 +428,20 @@ function ScaleField({
  */
 function TieStrengthCensusPromptEditor({ item }: RowEditorProps) {
   const intl = useAppIntl();
-  const { createEdge } = useFormValue([CREATE_EDGE_FIELD] as const);
+  const { codebook } = useProtocolContext();
+  const names = useEntityTypeNames();
+  const { createEdge, nodeTypes: nodeTypesValue } = useFormValue([
+    CREATE_EDGE_FIELD,
+    NODE_TYPES_FIELD,
+  ] as const);
+  // Until the fields register, the form has no values, so the first render
+  // reads the prompt being edited.
+  const edgeType = knownEdgeType(
+    codebook,
+    createEdge ?? item[CREATE_EDGE_FIELD],
+  );
+  const nodeTypes = nodeTypesOf(nodeTypesValue ?? item[NODE_TYPES_FIELD]);
+  const pairs = useCensusPairs(edgeType, nodeTypes);
 
   useClearScaleOnConnectionChange(createEdge);
 
@@ -436,17 +462,35 @@ function TieStrengthCensusPromptEditor({ item }: RowEditorProps) {
           tieStrengthPromptMessages.responseDescription,
         )}
       >
-        <EdgeTypeSection
+        <Section
           title={intl.formatMessage(tieStrengthPromptMessages.edgeTitle)}
           description={intl.formatMessage(
             tieStrengthPromptMessages.edgeDescription,
           )}
-          label={intl.formatMessage(tieStrengthPromptMessages.edgeLabel)}
-          hint={intl.formatMessage(tieStrengthPromptMessages.edgeHint)}
-          requiredMessage={intl.formatMessage(
-            tieStrengthPromptMessages.edgeRequired,
+        >
+          <EdgeTypeSection
+            label={intl.formatMessage(tieStrengthPromptMessages.edgeLabel)}
+            hint={intl.formatMessage(tieStrengthPromptMessages.edgeHint)}
+            requiredMessage={intl.formatMessage(
+              tieStrengthPromptMessages.edgeRequired,
+            )}
+            nodeTypes={nodeTypes}
+          />
+          <CensusNodeTypesField
+            item={item}
+            edgeType={edgeType}
+            chosen={nodeTypes}
+            names={names}
+          />
+          {edgeType !== undefined && pairs !== undefined && (
+            <DyadCensusPairs
+              pairs={pairs}
+              nodeTypes={nodeTypes}
+              edgeType={edgeType}
+              names={names}
+            />
           )}
-        />
+        </Section>
         <ScaleField committed={asString(item[SCALE_FIELD])} />
         <Section
           title={intl.formatMessage(tieStrengthPromptMessages.declineTitle)}
@@ -475,6 +519,8 @@ function TieStrengthCensusPromptEditor({ item }: RowEditorProps) {
   );
 }
 
+const PROMPT_NODE_TYPE_KEYS = [NODE_TYPES_FIELD];
+
 /**
  * The questions a Tie-Strength Census asks about every pair of people.
  *
@@ -485,6 +531,8 @@ function TieStrengthCensusPromptEditor({ item }: RowEditorProps) {
 export default function TieStrengthCensusPromptsSection() {
   const { identity } = useStageEditorForm();
   const protocolContext = useProtocolContext();
+  const names = useEntityTypeNames();
+  const newPrompt = useNewPromptNodeTypes(PROMPT_NODE_TYPE_KEYS);
 
   /**
    * The refusals a Tie-Strength prompt can earn that no control can raise for
@@ -492,7 +540,9 @@ export default function TieStrengthCensusPromptsSection() {
    * hide the reference the researcher has to repair.
    *
    * The connection type is asked about first: the scale hangs off it, so with
-   * the type gone there is no codebook to judge the attribute against.
+   * the type gone there is no codebook to judge the attribute against. A type
+   * that cannot connect any two of the prompt's node types is refused as well,
+   * because the participant would not be asked about any pair of nodes.
    */
   const scaleOptions = useOptionsRowCommit(SCALE_FIELD, (row) =>
     edgeSubjectOf(row[CREATE_EDGE_FIELD]),
@@ -502,10 +552,17 @@ export default function TieStrengthCensusPromptsSection() {
       row: RowValues,
       context: RowSaveContext,
     ): Promise<RowSaveOutcome> => {
-      const edgeIssue = missingEdgeTypeIssue(
-        protocolContext.codebook.edge ?? {},
-        row[CREATE_EDGE_FIELD],
-      );
+      const edgeIssue =
+        missingEdgeTypeIssue(
+          protocolContext.codebook.edge ?? {},
+          row[CREATE_EDGE_FIELD],
+        ) ??
+        unusableEdgeTypeIssue(
+          protocolContext.codebook,
+          row[CREATE_EDGE_FIELD],
+          nodeTypesOf(row[NODE_TYPES_FIELD]),
+          names,
+        );
       if (edgeIssue !== undefined) {
         return {
           refused: { fieldErrors: { [CREATE_EDGE_FIELD]: [edgeIssue] } },
@@ -554,15 +611,17 @@ export default function TieStrengthCensusPromptsSection() {
       // write anywhere.
       return await scaleOptions.commit(row, context);
     },
-    [identity.id, protocolContext, scaleOptions],
+    [identity.id, names, protocolContext, scaleOptions],
   );
 
   return (
     <PromptsSection
       PromptEditor={TieStrengthCensusPromptEditor}
-      PromptPreview={PromptTextPreview}
+      PromptPreview={CensusPromptPreview}
       beforeSave={beforeSave}
       expand={scaleOptions.expand}
+      itemTemplate={newPrompt}
+      requiresSubject={false}
     />
   );
 }

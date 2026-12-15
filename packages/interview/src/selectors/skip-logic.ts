@@ -9,6 +9,7 @@ import type {
   Filter,
   SkipLogic,
   SkipLogicDestination,
+  StageSubject,
 } from '@codaco/protocol-validation';
 import {
   entityAttributesProperty,
@@ -17,19 +18,35 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
-import { getStages } from '../store/modules/protocol';
+import { getCodebook, getStages } from '../store/modules/protocol';
 import type { RootState } from '../store/store';
+import { getCensusSteps, getOneToManyTurns } from './dyad-census';
 import { getNetwork, getStageIndex } from './session';
 
 type RoutableStage = {
   id: string;
   type?: string;
   skipLogic?: SkipLogic;
-  subject?: { entity: string; type?: string };
+  subject?: StageSubject;
   filter?: Filter;
   behaviours?: object;
-  presets?: readonly { layoutVariable?: string; filter?: Filter }[];
+  presets?: readonly { layout?: string; filter?: Filter }[];
+  prompts?: readonly object[];
 };
+
+type CensusCodebook = Parameters<typeof getCensusSteps>[0];
+
+/** The parts of a protocol that decide which stages are on the route. */
+export type RoutableProtocol = {
+  stages: readonly RoutableStage[];
+  codebook: CensusCodebook;
+};
+
+const CENSUS_STAGE_TYPES = new Set([
+  'DyadCensus',
+  'TieStrengthCensus',
+  'OneToManyDyadCensus',
+]);
 
 export type AvailableStage = {
   kind: 'available';
@@ -77,9 +94,9 @@ const EMPTY: EmptyStage = { kind: 'empty' };
 
 // How many of a stage's subject the network must hold for these stages to
 // give the participant something to do: a form, bin, map or canvas needs one
-// person or relationship, and a census one pair of people. Stages that add
-// people (the name generators and the Network Composer) and stages that show
-// no subject are never empty.
+// person or relationship. Stages that add people (the name generators and the
+// Network Composer) and stages that show no subject are never empty. A census
+// has no subject, and is judged by its prompts (`censusHasAStep`).
 const SUBJECTS_NEEDED: Partial<Record<string, number>> = {
   AlterForm: 1,
   AlterEdgeForm: 1,
@@ -88,9 +105,6 @@ const SUBJECTS_NEEDED: Partial<Record<string, number>> = {
   Geospatial: 1,
   Sociogram: 1,
   Narrative: 1,
-  DyadCensus: 2,
-  TieStrengthCensus: 2,
-  OneToManyDyadCensus: 2,
 };
 
 /**
@@ -101,18 +115,18 @@ const SUBJECTS_NEEDED: Partial<Record<string, number>> = {
 const narrativeSubjectsShown = (
   stage: RoutableStage,
   network: NcNetwork,
-  subjectType: string | undefined,
+  subjectTypes: readonly string[],
   needed: number,
 ): number => {
   let most = 0;
-  for (const { layoutVariable, filter } of stage.presets ?? []) {
-    if (layoutVariable === undefined) continue;
+  for (const { layout, filter } of stage.presets ?? []) {
+    if (layout === undefined) continue;
     const visible = filter ? networkFilter(filter)(network) : network;
     let count = 0;
     for (const node of visible.nodes) {
       if (
-        node.type === subjectType &&
-        Boolean(node[entityAttributesProperty][layoutVariable])
+        subjectTypes.includes(node.type) &&
+        Boolean(node[entityAttributesProperty][layout])
       ) {
         count += 1;
       }
@@ -123,18 +137,90 @@ const narrativeSubjectsShown = (
   return most;
 };
 
+const stringsOf = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((item: unknown): item is string => typeof item === 'string')
+    : [];
+
+// The focal node types, listed node types, focal role and removal setting of
+// a One-to-Many census prompt, read from a prompt of any shape. A prompt that
+// names no focal or listed types has nobody to ask about.
+const oneToManySettings = (
+  prompt: object,
+): {
+  focalTypes: string[];
+  listedTypes: string[];
+  focalRole?: 'target';
+  removeAfterConsideration?: boolean;
+} => ({
+  focalTypes: 'focalTypes' in prompt ? stringsOf(prompt.focalTypes) : [],
+  listedTypes: 'listedTypes' in prompt ? stringsOf(prompt.listedTypes) : [],
+  ...('focalRole' in prompt &&
+    prompt.focalRole === 'target' && { focalRole: 'target' as const }),
+  ...('removeAfterConsideration' in prompt &&
+    prompt.removeAfterConsideration === true && {
+      removeAfterConsideration: true,
+    }),
+});
+
+// Whether any prompt of a census can ask about a pair of `nodes`, each prompt
+// among the nodes of its own node types: its edge type's endpoint rules may
+// allow no pair of the types the network holds. A One-to-Many prompt needs a
+// node of one of its focal types with somebody of its listed types to be
+// asked about.
+const censusHasAStep = (
+  stage: RoutableStage,
+  codebook: CensusCodebook,
+  nodes: readonly NcNode[],
+): boolean =>
+  (stage.prompts ?? []).some((prompt) => {
+    if (!('createEdge' in prompt) || typeof prompt.createEdge !== 'string') {
+      return false;
+    }
+    const { createEdge } = prompt;
+    return stage.type === 'OneToManyDyadCensus'
+      ? getOneToManyTurns(
+          codebook,
+          { createEdge, ...oneToManySettings(prompt) },
+          nodes,
+        ).length > 0
+      : getCensusSteps(
+          codebook,
+          {
+            createEdge,
+            nodeTypes: 'nodeTypes' in prompt ? stringsOf(prompt.nodeTypes) : [],
+          },
+          nodes,
+        ).length > 0;
+  });
+
 /**
  * Whether a stage that works with its subjects has none to work with,
  * counting the subjects its interface shows: those of the stage's subject
- * type in the network its filter leaves. A Narrative has a filter for each
- * preset instead, and draws only the people placed in a preset's layout; one
- * that lets the participant draw still has something to do on an empty
- * canvas.
+ * types in the network its filter leaves. A census has nothing to ask when no
+ * prompt's edge type allows a pair of the nodes of the prompt's own node
+ * types in that network. A Narrative has a filter for each preset instead,
+ * and draws only the people placed in a preset's layout; one that lets the
+ * participant draw still has something to do on an empty canvas.
  */
-const hasNothingToAsk = (stage: RoutableStage, network: NcNetwork): boolean => {
+const hasNothingToAsk = (
+  stage: RoutableStage,
+  codebook: CensusCodebook,
+  network: NcNetwork,
+): boolean => {
+  if (stage.type && CENSUS_STAGE_TYPES.has(stage.type)) {
+    const visible = stage.filter
+      ? networkFilter(stage.filter)(network)
+      : network;
+    return !censusHasAStep(stage, codebook, visible.nodes);
+  }
   const needed = stage.type ? SUBJECTS_NEEDED[stage.type] : undefined;
   const subject = stage.subject;
-  if (needed === undefined || !subject) return false;
+  if (needed === undefined || !subject || subject.entity === 'ego') {
+    return false;
+  }
+  const subjectTypes =
+    subject.entity === 'node' ? subject.types : [subject.type];
   if (stage.type === 'Narrative') {
     if (
       stage.behaviours &&
@@ -144,7 +230,7 @@ const hasNothingToAsk = (stage: RoutableStage, network: NcNetwork): boolean => {
       return false;
     }
     return (
-      narrativeSubjectsShown(stage, network, subject.type, needed) < needed
+      narrativeSubjectsShown(stage, network, subjectTypes, needed) < needed
     );
   }
 
@@ -153,7 +239,7 @@ const hasNothingToAsk = (stage: RoutableStage, network: NcNetwork): boolean => {
     subject.entity === 'edge' ? visible.edges : visible.nodes;
   let count = 0;
   for (const entity of entities) {
-    if (entity.type === subject.type) count += 1;
+    if (subjectTypes.includes(entity.type)) count += 1;
     if (count >= needed) return false;
   }
   return true;
@@ -172,7 +258,7 @@ const hasNothingToAsk = (stage: RoutableStage, network: NcNetwork): boolean => {
  * from the stage after it is not sent forward again.
  */
 export const buildStageAvailabilityMap = (
-  stages: readonly RoutableStage[],
+  { stages, codebook }: RoutableProtocol,
   network: NcNetwork,
 ): Record<number, StageAvailability> => {
   const availability = Object.fromEntries(
@@ -186,7 +272,8 @@ export const buildStageAvailabilityMap = (
     const stage = stages[stageIndex];
     if (!stage) continue;
     if (!stage.skipLogic || !isStageSkipped(stage.skipLogic, network)) {
-      if (hasNothingToAsk(stage, network)) availability[stageIndex] = EMPTY;
+      if (hasNothingToAsk(stage, codebook, network))
+        availability[stageIndex] = EMPTY;
       continue;
     }
 
@@ -238,10 +325,11 @@ export const buildStageAvailabilityMap = (
  * do. Returns undefined when the active route reaches no other stage.
  */
 export const getLastAvailableAuthoredStageIndex = (
-  stages: readonly RoutableStage[],
+  protocol: RoutableProtocol,
   network: NcNetwork,
 ): number | undefined => {
-  const availability = buildStageAvailabilityMap(stages, network);
+  const { stages } = protocol;
+  const availability = buildStageAvailabilityMap(protocol, network);
 
   for (let index = stages.length - 1; index >= 0; index -= 1) {
     if (stages[index]?.type === 'FinishSession') continue;
@@ -253,8 +341,10 @@ export const getLastAvailableAuthoredStageIndex = (
 
 export const getStageAvailabilityMap = createSelector(
   getStages,
+  getCodebook,
   getNetwork,
-  buildStageAvailabilityMap,
+  (stages, codebook, network) =>
+    buildStageAvailabilityMap({ stages, codebook }, network),
 );
 
 /**

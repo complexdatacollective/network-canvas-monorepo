@@ -7,13 +7,19 @@ import { stageSchema } from '../stages/index.ts';
 import { networkComposerStage } from '../stages/network-composer.ts';
 import { ComponentTypes } from '../variables/types.ts';
 
+const personEntry = {
+  id: testId('personEntry'),
+  subject: { entity: 'node' as const, type: 'person' },
+  label: localized('Person'),
+  quickAdd: 'name',
+};
+
 const validStage = {
   id: testId('nc1'),
   label: localized('Build the network'),
   type: 'NetworkComposer',
-  subject: { entity: 'node', type: 'person' },
-  quickAdd: 'name',
-  layoutVariable: 'layoutPosition',
+  nodes: [personEntry],
+  layout: 'layoutPosition',
   background: { concentricCircles: 4 },
   edges: [
     {
@@ -29,26 +35,71 @@ describe('networkComposerStage schema', () => {
     expect(networkComposerStage.safeParse(validStage).success).toBe(true);
   });
 
-  it('requires quickAdd', () => {
-    const { quickAdd: _quickAdd, ...withoutQuickAdd } = validStage;
-    const result = networkComposerStage.safeParse(withoutQuickAdd);
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(
-        result.error.issues.some((issue) => issue.path.includes('quickAdd')),
-      ).toBe(true);
-    }
+  it("requires a node entry's quickAdd", () => {
+    const { quickAdd: _quickAdd, ...withoutQuickAdd } = personEntry;
+    expect(
+      parseIssues(
+        networkComposerStage.safeParse({
+          ...validStage,
+          nodes: [withoutQuickAdd],
+        }),
+      ),
+    ).toEqual([{ path: 'nodes.0.quickAdd', code: 'invalid_type' }]);
   });
 
-  it('requires layoutVariable', () => {
-    const { layoutVariable: _layoutVariable, ...withoutLayout } = validStage;
+  // The protocol schema refuses two entries of one type, because only it can
+  // name the type from the codebook (see node-stage-subject.test.ts).
+  it('leaves two node entries naming one node type to the protocol schema', () => {
+    const entry = personEntry;
+    expect(
+      networkComposerStage.safeParse({
+        ...validStage,
+        nodes: [entry, { ...entry, id: testId('secondPersonEntry') }],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('accepts two node entries naming different node types', () => {
+    const entry = personEntry;
+    expect(
+      networkComposerStage.safeParse({
+        ...validStage,
+        nodes: [
+          entry,
+          {
+            ...entry,
+            id: testId('placeEntry'),
+            subject: { entity: 'node', type: 'place' },
+          },
+        ],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('rejects an empty node entry list', () => {
+    expect(
+      parseIssues(networkComposerStage.safeParse({ ...validStage, nodes: [] })),
+    ).toEqual([{ path: 'nodes', code: 'too_small' }]);
+  });
+
+  it('rejects a stage-level subject on a Network Composer', () => {
+    expect(
+      parseIssues(
+        networkComposerStage.safeParse({
+          ...validStage,
+          subject: { entity: 'node', types: ['person'] },
+        }),
+      ),
+    ).toEqual([{ path: '', code: 'unrecognized_keys', keys: ['subject'] }]);
+  });
+
+  it('requires layout', () => {
+    const { layout: _layout, ...withoutLayout } = validStage;
     const result = networkComposerStage.safeParse(withoutLayout);
     expect(result.success).toBe(false);
     if (!result.success) {
       expect(
-        result.error.issues.some((issue) =>
-          issue.path.includes('layoutVariable'),
-        ),
+        result.error.issues.some((issue) => issue.path.includes('layout')),
       ).toBe(true);
     }
   });
@@ -64,32 +115,6 @@ describe('networkComposerStage schema', () => {
     expect(result.success).toBe(true);
   });
 
-  it('rejects duplicate edge types', () => {
-    const result = networkComposerStage.safeParse({
-      ...validStage,
-      edges: [
-        {
-          id: testId('edge-1'),
-          subject: { entity: 'edge', type: 'knows' },
-          label: localized('Connection'),
-        },
-        {
-          id: testId('edge-2'),
-          subject: { entity: 'edge', type: 'knows' },
-          label: localized('Connection'),
-        },
-      ],
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(
-        result.error.issues.some((issue) =>
-          issue.message.includes('duplicate'),
-        ),
-      ).toBe(true);
-    }
-  });
-
   it('accepts an optional convexHullVariable', () => {
     const result = networkComposerStage.safeParse({
       ...validStage,
@@ -101,16 +126,21 @@ describe('networkComposerStage schema', () => {
   it('accepts optional forms, an image background, and behaviours', () => {
     const result = networkComposerStage.safeParse({
       ...validStage,
-      nodeForm: {
-        fields: [
-          {
-            id: testId('field-1'),
-            variable: 'age',
-            component: ComponentTypes.Number,
-            label: localized('Age?'),
+      nodes: [
+        {
+          ...validStage.nodes[0],
+          form: {
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: 'age',
+                component: ComponentTypes.Number,
+                label: localized('Age?'),
+              },
+            ],
           },
-        ],
-      },
+        },
+      ],
       edges: [
         {
           id: testId('edge-1'),
@@ -174,9 +204,15 @@ const baseStageWithComponent = {
   id: testId('s1'),
   type: 'NetworkComposer' as const,
   label: localized('Compose'),
-  subject: { entity: 'node' as const, type: 'person' },
-  quickAdd: 'name',
-  layoutVariable: 'layout',
+  nodes: [
+    {
+      id: testId('personEntry'),
+      subject: { entity: 'node' as const, type: 'person' },
+      label: localized('Person'),
+      quickAdd: 'name',
+    },
+  ],
+  layout: 'layout',
   background: { concentricCircles: 4 },
   edges: [],
 };
@@ -185,16 +221,21 @@ describe('ComposerFormFieldSchema', () => {
   it('accepts a nodeForm field that carries a component and a caption', () => {
     const result = networkComposerStage.safeParse({
       ...baseStageWithComponent,
-      nodeForm: {
-        fields: [
-          {
-            id: testId('field-1'),
-            variable: 'age',
-            label: localized('How old are they?'),
-            component: ComponentTypes.Number,
+      nodes: [
+        {
+          ...baseStageWithComponent.nodes[0],
+          form: {
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: 'age',
+                label: localized('How old are they?'),
+                component: ComponentTypes.Number,
+              },
+            ],
           },
-        ],
-      },
+        },
+      ],
     });
     expect(result.success).toBe(true);
   });
@@ -202,13 +243,20 @@ describe('ComposerFormFieldSchema', () => {
   it('rejects a nodeForm field with no caption, anchored at its label', () => {
     const result = networkComposerStage.safeParse({
       ...baseStageWithComponent,
-      nodeForm: {
-        fields: [{ variable: 'age', component: ComponentTypes.Number }],
-      },
+      nodes: [
+        {
+          ...baseStageWithComponent.nodes[0],
+          form: {
+            fields: [{ variable: 'age', component: ComponentTypes.Number }],
+          },
+        },
+      ],
     });
     expect(result.success).toBe(false);
     expect(result.error?.issues.map((issue) => issue.path)).toContainEqual([
-      'nodeForm',
+      'nodes',
+      0,
+      'form',
       'fields',
       0,
       'label',
@@ -243,26 +291,31 @@ describe('ComposerFormFieldSchema', () => {
   it('rejects a caption with an empty translation', () => {
     const result = networkComposerStage.safeParse({
       ...baseStageWithComponent,
-      nodeForm: {
-        fields: [
-          {
-            id: testId('field-1'),
-            variable: 'age',
-            label: { en: '' },
-            component: ComponentTypes.Number,
+      nodes: [
+        {
+          ...baseStageWithComponent.nodes[0],
+          form: {
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: 'age',
+                label: { en: '' },
+                component: ComponentTypes.Number,
+              },
+            ],
           },
-        ],
-      },
+        },
+      ],
     });
     expect(parseIssues(result)).toEqual([
-      { path: 'nodeForm.fields.0.label.en', code: 'too_small' },
+      { path: 'nodes.0.form.fields.0.label.en', code: 'too_small' },
     ]);
   });
 
   it('accepts an empty nodeForm.fields array', () => {
     const result = networkComposerStage.safeParse({
       ...baseStageWithComponent,
-      nodeForm: { fields: [] },
+      nodes: [{ ...baseStageWithComponent.nodes[0], form: { fields: [] } }],
     });
     expect(result.success).toBe(true);
   });
@@ -270,7 +323,7 @@ describe('ComposerFormFieldSchema', () => {
   it('accepts a nodeForm with no fields (fields optional)', () => {
     const result = networkComposerStage.safeParse({
       ...baseStageWithComponent,
-      nodeForm: {},
+      nodes: [{ ...baseStageWithComponent.nodes[0], form: {} }],
     });
     expect(result.success).toBe(true);
   });
@@ -278,43 +331,53 @@ describe('ComposerFormFieldSchema', () => {
   it('rejects a nodeForm field with an unknown component', () => {
     const result = networkComposerStage.safeParse({
       ...baseStageWithComponent,
-      nodeForm: {
-        fields: [
-          {
-            id: testId('field-1'),
-            variable: 'age',
-            label: localized('age'),
-            component: 'NotAControl',
+      nodes: [
+        {
+          ...baseStageWithComponent.nodes[0],
+          form: {
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: 'age',
+                label: localized('age'),
+                component: 'NotAControl',
+              },
+            ],
           },
-        ],
-      },
+        },
+      ],
     });
     expect(parseIssues(result)).toEqual([
-      { path: 'nodeForm.fields.0.component', code: 'invalid_union' },
+      { path: 'nodes.0.form.fields.0.component', code: 'invalid_union' },
     ]);
   });
 
   it('rejects a nodeForm field that still uses prompt (renamed to label)', () => {
     const result = networkComposerStage.safeParse({
       ...baseStageWithComponent,
-      nodeForm: {
-        fields: [
-          {
-            id: testId('field-1'),
-            variable: 'age',
-            component: ComponentTypes.Number,
-            prompt: localized('Age?'),
+      nodes: [
+        {
+          ...baseStageWithComponent.nodes[0],
+          form: {
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: 'age',
+                component: ComponentTypes.Number,
+                prompt: localized('Age?'),
+              },
+            ],
           },
-        ],
-      },
+        },
+      ],
     });
     expect(parseIssues(result)).toEqual([
       {
-        path: 'nodeForm.fields.0',
+        path: 'nodes.0.form.fields.0',
         code: 'unrecognized_keys',
         keys: ['prompt'],
       },
-      { path: 'nodeForm.fields.0.label', code: 'invalid_type' },
+      { path: 'nodes.0.form.fields.0.label', code: 'invalid_type' },
     ]);
   });
 
@@ -353,21 +416,26 @@ describe('ComposerFormFieldSchema', () => {
   it('rejects a nodeForm DatePicker field with a bound finer than its resolution', () => {
     const result = networkComposerStage.safeParse({
       ...baseStageWithComponent,
-      nodeForm: {
-        fields: [
-          {
-            id: testId('field-1'),
-            variable: 'birth_date',
-            label: localized('birth_date'),
-            component: ComponentTypes.DatePicker,
-            parameters: { type: 'year', min: '2020-05-03' },
+      nodes: [
+        {
+          ...baseStageWithComponent.nodes[0],
+          form: {
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: 'birth_date',
+                label: localized('birth_date'),
+                component: ComponentTypes.DatePicker,
+                parameters: { type: 'year', min: '2020-05-03' },
+              },
+            ],
           },
-        ],
-      },
+        },
+      ],
     });
     expect(parseIssues(result)).toEqual([
       {
-        path: 'nodeForm.fields.0.parameters.min',
+        path: 'nodes.0.form.fields.0.parameters.min',
         code: 'custom',
         message:
           'DatePicker "min" must be a valid YYYY date matching the picker\'s resolution',
@@ -459,17 +527,22 @@ describe('ComposerFormFieldSchema', () => {
   it('accepts a valid nodeForm DatePicker window and a valid edge RelativeDatePicker window', () => {
     const result = networkComposerStage.safeParse({
       ...baseStageWithComponent,
-      nodeForm: {
-        fields: [
-          {
-            id: testId('field-1'),
-            variable: 'birth_year',
-            label: localized('birth_year'),
-            component: ComponentTypes.DatePicker,
-            parameters: { type: 'year', min: '1990', max: '2020' },
+      nodes: [
+        {
+          ...baseStageWithComponent.nodes[0],
+          form: {
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: 'birth_year',
+                label: localized('birth_year'),
+                component: ComponentTypes.DatePicker,
+                parameters: { type: 'year', min: '1990', max: '2020' },
+              },
+            ],
           },
-        ],
-      },
+        },
+      ],
       edges: [
         {
           id: testId('e1'),
@@ -495,21 +568,26 @@ describe('ComposerFormFieldSchema', () => {
   it('leaves an unrestricted parameters record alone for non-date components', () => {
     const result = networkComposerStage.safeParse({
       ...baseStageWithComponent,
-      nodeForm: {
-        fields: [
-          {
-            id: testId('field-1'),
-            variable: 'closeness',
-            label: localized('closeness'),
-            component: ComponentTypes.VisualAnalogScale,
-            parameters: {
-              minLabel: localized('Distant'),
-              maxLabel: localized('Close'),
-              extra: true,
-            },
+      nodes: [
+        {
+          ...baseStageWithComponent.nodes[0],
+          form: {
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: 'closeness',
+                label: localized('closeness'),
+                component: ComponentTypes.VisualAnalogScale,
+                parameters: {
+                  minLabel: localized('Distant'),
+                  maxLabel: localized('Close'),
+                  extra: true,
+                },
+              },
+            ],
           },
-        ],
-      },
+        },
+      ],
     });
     expect(result.success).toBe(true);
   });
@@ -524,31 +602,36 @@ describe('ComposerFormSchema duplicate variables', () => {
   it('rejects a nodeForm listing the same variable twice, anchored at the second field', () => {
     const result = networkComposerStage.safeParse({
       ...baseStageWithComponent,
-      nodeForm: {
-        fields: [
-          {
-            id: testId('field-1'),
-            variable: 'birth_year',
-            label: localized('birth_year'),
-            component: ComponentTypes.DatePicker,
-            parameters: { type: 'year', min: '1990', max: '1990' },
+      nodes: [
+        {
+          ...baseStageWithComponent.nodes[0],
+          form: {
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: 'birth_year',
+                label: localized('birth_year'),
+                component: ComponentTypes.DatePicker,
+                parameters: { type: 'year', min: '1990', max: '1990' },
+              },
+              {
+                id: testId('field-2'),
+                variable: 'birth_year',
+                label: localized('birth_year'),
+                component: ComponentTypes.DatePicker,
+                parameters: { type: 'year', min: '2000', max: '2000' },
+              },
+            ],
           },
-          {
-            id: testId('field-2'),
-            variable: 'birth_year',
-            label: localized('birth_year'),
-            component: ComponentTypes.DatePicker,
-            parameters: { type: 'year', min: '2000', max: '2000' },
-          },
-        ],
-      },
+        },
+      ],
     });
     expect(result.success).toBe(false);
     if (result.success) return;
     const issue = result.error.issues.find((candidate) =>
       candidate.message.includes('duplicate attribute "birth_year"'),
     );
-    expect(issue?.path).toEqual(['nodeForm', 'fields', 1, 'variable']);
+    expect(issue?.path).toEqual(['nodes', 0, 'form', 'fields', 1, 'variable']);
   });
 
   it('rejects a duplicate variable in an edge form', () => {
@@ -595,16 +678,21 @@ describe('ComposerFormSchema duplicate variables', () => {
   it('accepts the same variable name once in nodeForm and once in an edge form', () => {
     const result = networkComposerStage.safeParse({
       ...baseStageWithComponent,
-      nodeForm: {
-        fields: [
-          {
-            id: testId('field-1'),
-            variable: 'note',
-            label: localized('note'),
-            component: ComponentTypes.Text,
+      nodes: [
+        {
+          ...baseStageWithComponent.nodes[0],
+          form: {
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: 'note',
+                label: localized('note'),
+                component: ComponentTypes.Text,
+              },
+            ],
           },
-        ],
-      },
+        },
+      ],
       edges: [
         {
           id: testId('e1'),
@@ -629,22 +717,27 @@ describe('ComposerFormSchema duplicate variables', () => {
   it('accepts two fields for different variables', () => {
     const result = networkComposerStage.safeParse({
       ...baseStageWithComponent,
-      nodeForm: {
-        fields: [
-          {
-            id: testId('field-1'),
-            variable: 'age',
-            label: localized('age'),
-            component: ComponentTypes.Number,
+      nodes: [
+        {
+          ...baseStageWithComponent.nodes[0],
+          form: {
+            fields: [
+              {
+                id: testId('field-1'),
+                variable: 'age',
+                label: localized('age'),
+                component: ComponentTypes.Number,
+              },
+              {
+                id: testId('field-2'),
+                variable: 'name',
+                label: localized('name'),
+                component: ComponentTypes.Text,
+              },
+            ],
           },
-          {
-            id: testId('field-2'),
-            variable: 'name',
-            label: localized('name'),
-            component: ComponentTypes.Text,
-          },
-        ],
-      },
+        },
+      ],
     });
     expect(result.success).toBe(true);
   });

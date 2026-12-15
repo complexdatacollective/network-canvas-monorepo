@@ -27,7 +27,6 @@ import { motionItemProps, springs } from '../motion';
 import { Popover, PopoverContent, PopoverTrigger } from '../Popover';
 import type { PopupSide } from '../popupSide';
 import { usePrefersReducedMotion } from '../reducedMotion';
-import { toolbarBorderVariants } from '../styles/controlVariants';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../Tooltip';
 import { cva, cx } from '../utils/cva';
 import {
@@ -271,14 +270,15 @@ function useToolbarContext(componentName: string): ToolbarContextValue {
   return context;
 }
 
-// Layout only — the pill's surface colour and contrast come from `Surface`.
+// Layout only — the pill's surface colour, contrast and border come from
+// `Surface`'s `floating` variant.
 // While its segments fit, the rounded, layout-animated shell is
 // `overflow-visible` in place of Surface's `overflow-clip`, so it does not clip
 // focus rings, exiting controls, or a segment's glow. While the lane scrolls
 // (`data-overflowing`, set by `useHorizontalOverflow`), the shell clips again,
 // so that the lane's edge fades and the segments cut off at the scroll edge
 // stay inside its rounded ends.
-const rootLayoutOwnVariants = cva({
+const rootLayoutVariants = cva({
   base: 'effect-shadow-md flex w-fit max-w-full min-w-0 items-center gap-1 overflow-visible rounded-full p-1.5 has-[>div>[data-overflowing]]:overflow-clip',
   variants: {
     orientation: {
@@ -287,10 +287,6 @@ const rootLayoutOwnVariants = cva({
     },
   },
   defaultVariants: { orientation: 'horizontal' },
-});
-
-const rootLayoutVariants = cva({
-  composes: [toolbarBorderVariants, rootLayoutOwnVariants],
 });
 
 const measureLaneOverflow = (lane: HTMLElement) =>

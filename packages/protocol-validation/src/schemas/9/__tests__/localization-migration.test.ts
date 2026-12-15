@@ -134,7 +134,27 @@ const pageBehind = (document: unknown, at: Path): string | undefined => {
   ].join('\n\n');
 };
 
+/**
+ * Where a schema 8 path is in the migrated document: a Network Composer's
+ * node form is its only node entry's form.
+ */
+const asMigratedPath = (at: Path): Path =>
+  at.flatMap((key) => (key === 'nodeForm' ? ['nodes', 0, 'form'] : [key]));
+
+/** Where a migrated path was in the schema 8 document (see `asMigratedPath`). */
+const asSchema8Path = (at: Path): Path =>
+  at[2] === 'nodes' && at[3] === 0 && at[4] === 'form'
+    ? [...at.slice(0, 2), 'nodeForm', ...at.slice(5)]
+    : at;
+
 const nameBehindLabel = (document: unknown, at: Path): unknown => {
+  // A Network Composer's node entry is labelled with its node type's name.
+  if (at.length === 5 && at[2] === 'nodes' && at[4] === 'label') {
+    const type = getAt(document, [...at.slice(0, 2), 'subject', 'type']);
+    return typeof type === 'string'
+      ? getAt(document, ['codebook', 'node', type, 'name'])
+      : undefined;
+  }
   const owner = getAt(document, at.slice(0, -1));
   if (at.at(-3) === 'edges' && isRecord(owner) && isRecord(owner.subject)) {
     const type = owner.subject.type;
@@ -327,7 +347,10 @@ describe('v8 to v9 localization migration', () => {
     setAt(
       expected,
       [...stagePath(expected, 'narrative'), 'presets', 0, 'highlight', 0],
-      { variable: 'flag', label: { en: 'Flag' } },
+      {
+        label: { en: 'Flag' },
+        attributes: [{ type: 'person', variable: 'flag' }],
+      },
     );
     setAt(
       expected,
@@ -405,13 +428,13 @@ describe('v8 to v9 localization migration', () => {
       if (getAt(migrated, [...at.slice(0, 2), 'type']) === 'FinishSession') {
         continue;
       }
-      const source = getAt(document, at);
+      const source = getAt(document, asSchema8Path(at));
       const expectedText =
         typeof source === 'string'
           ? source
           : (explanationBehind(source) ??
             pageBehind(document, at) ??
-            nameBehindLabel(document, at));
+            nameBehindLabel(document, asSchema8Path(at)));
       expect(Object.keys(value)).toEqual(['en']);
       expect(messageText(value.en ?? '')).toBe(expectedText);
     }
@@ -637,29 +660,31 @@ describe('v8 to v9 localization migration', () => {
     it('labels each highlight with its attribute name, in English', () => {
       const document = schema8Protocol();
       const preset = presetPath(document);
-      setAt(document, [...preset, 'highlight'], ['flag', 'nickname']);
-      setAt(
-        document,
-        ['codebook', 'node', 'person', 'variables', 'nickname', 'name'],
-        "Friend's {nickname}",
-      );
+      setAt(document, [...preset, 'highlight'], ['flag', 'trusted']);
+      setAt(document, ['codebook', 'node', 'person', 'variables', 'trusted'], {
+        name: "Friend's {nickname}",
+        type: 'boolean',
+      });
 
       const migrated = migrateReadable(document);
       expect(
         rowsWithMintedIds(getAt(migrated, [...preset, 'highlight'])),
       ).toEqual([
-        { variable: 'flag', label: { en: 'Flag' } },
         {
-          variable: 'nickname',
+          label: { en: 'Flag' },
+          attributes: [{ type: 'person', variable: 'flag' }],
+        },
+        {
           label: { en: escapeMessageText("Friend's {nickname}") },
+          attributes: [{ type: 'person', variable: 'trusted' }],
         },
       ]);
     });
 
-    it('uses the attribute id when the attribute has no name or is missing', () => {
+    it('uses the attribute id when the attribute has no name', () => {
       const document = schema8Protocol();
       const preset = presetPath(document);
-      setAt(document, [...preset, 'highlight'], ['flag', 'removed']);
+      setAt(document, [...preset, 'highlight'], ['flag']);
       setAt(
         document,
         ['codebook', 'node', 'person', 'variables', 'flag', 'name'],
@@ -671,8 +696,10 @@ describe('v8 to v9 localization migration', () => {
           getAt(migrateStep(document), [...preset, 'highlight']),
         ),
       ).toEqual([
-        { variable: 'flag', label: { en: 'flag' } },
-        { variable: 'removed', label: { en: 'removed' } },
+        {
+          label: { en: 'flag' },
+          attributes: [{ type: 'person', variable: 'flag' }],
+        },
       ]);
     });
 
@@ -747,7 +774,9 @@ describe('v8 to v9 localization migration', () => {
       const field = nodeFieldPath(document, 1);
       removeCaption(document, field);
 
-      expect(getAt(migrateReadable(document), [...field, 'label'])).toEqual({
+      expect(
+        getAt(migrateReadable(document), asMigratedPath([...field, 'label'])),
+      ).toEqual({
         en: 'Nickname',
       });
     });
@@ -757,12 +786,10 @@ describe('v8 to v9 localization migration', () => {
       setAt(document, ['codebook', 'edge', 'knows', 'name'], 'Knows {who}');
 
       expect(
-        getAt(migrateReadable(document), [
-          ...composerPath(document),
-          'edges',
-          0,
-          'label',
-        ]),
+        getAt(
+          migrateReadable(document),
+          asMigratedPath([...composerPath(document), 'edges', 0, 'label']),
+        ),
       ).toEqual({ en: escapeMessageText('Knows {who}') });
     });
 
@@ -771,7 +798,9 @@ describe('v8 to v9 localization migration', () => {
       const field = edgeFieldPath(document);
       removeCaption(document, field);
 
-      expect(getAt(migrateReadable(document), [...field, 'label'])).toEqual({
+      expect(
+        getAt(migrateReadable(document), asMigratedPath([...field, 'label'])),
+      ).toEqual({
         en: 'Note',
       });
     });
@@ -800,7 +829,13 @@ describe('v8 to v9 localization migration', () => {
 
         const refusal = refusalOf(document);
         expect(refusal.problems.map((problem) => problem.path)).toEqual([
-          ['stages', expect.any(Number), ...field.slice(2), 'label', 'en'],
+          [
+            'stages',
+            expect.any(Number),
+            ...asMigratedPath(field).slice(2),
+            'label',
+            'en',
+          ],
         ]);
         expect(refusal.problems[0]?.place).toMatch(
           /^Stage “.+”, node form, the label of field 1$/,
@@ -822,7 +857,9 @@ describe('v8 to v9 localization migration', () => {
       const document = schema8Protocol();
       const field = nodeFieldPath(document, 1);
 
-      expect(getAt(migrateReadable(document), [...field, 'label'])).toEqual({
+      expect(
+        getAt(migrateReadable(document), asMigratedPath([...field, 'label'])),
+      ).toEqual({
         en: 'Nickname?',
       });
     });
@@ -841,8 +878,10 @@ describe('v8 to v9 localization migration', () => {
       setAt(document, [...missing, 'variable'], 'removed');
 
       const migrated = migrateStep(document);
-      expect(getAt(migrated, [...named, 'label'])).toEqual({ en: 'nickname' });
-      expect(getAt(migrated, [...missing, 'label'])).toEqual({
+      expect(getAt(migrated, asMigratedPath([...named, 'label']))).toEqual({
+        en: 'nickname',
+      });
+      expect(getAt(migrated, asMigratedPath([...missing, 'label']))).toEqual({
         en: 'removed',
       });
     });
@@ -856,7 +895,9 @@ describe('v8 to v9 localization migration', () => {
         ['codebook', 'node', 'person', 'variables', 'nickname', 'name'],
         ':smile: www.example.org',
       );
-      expect(getAt(migrateStep(document), [...field, 'label'])).toEqual({
+      expect(
+        getAt(migrateStep(document), asMigratedPath([...field, 'label'])),
+      ).toEqual({
         en: ':smile: www.example.org',
       });
     });
@@ -871,7 +912,10 @@ describe('v8 to v9 localization migration', () => {
         '*first_name* {nick}',
       );
 
-      const label = getAt(migrateStep(document), [...field, 'label']);
+      const label = getAt(
+        migrateStep(document),
+        asMigratedPath([...field, 'label']),
+      );
       expect(label).toEqual({
         en: escapeMessageText('\\*first\\_name\\* {nick}'),
       });
@@ -888,7 +932,7 @@ describe('v8 to v9 localization migration', () => {
     const alterField = (document: unknown) =>
       fieldPath(document, 'alterForm', ['form']);
     const promptOf = (document: unknown, at: Path) =>
-      getAt(migrateReadable(document), [...at, 'prompt']);
+      getAt(migrateReadable(document), asMigratedPath([...at, 'prompt']));
 
     // The places schema 9 reports. The migration may add stages before the
     // field's, so its stage index is not compared.
@@ -979,7 +1023,7 @@ describe('v8 to v9 localization migration', () => {
       setAt(document, [...field, 'hint'], '');
 
       const migrated = migrateReadable(document);
-      expect(getAt(migrated, field)).not.toHaveProperty('hint');
+      expect(getAt(migrated, asMigratedPath(field))).not.toHaveProperty('hint');
     });
 
     // A participant chooses between options by their labels, so an empty one
@@ -998,7 +1042,7 @@ describe('v8 to v9 localization migration', () => {
       ];
       setAt(document, option, '');
 
-      expect(getAt(migrateReadable(document), option)).toEqual({
+      expect(getAt(migrateReadable(document), asMigratedPath(option))).toEqual({
         en: 'friend',
       });
     });
@@ -1011,7 +1055,9 @@ describe('v8 to v9 localization migration', () => {
       setAt(document, [...prompt, 'otherVariablePrompt'], '');
 
       const migrated = migrateReadable(document);
-      expect(getAt(migrated, prompt)).not.toHaveProperty('otherVariablePrompt');
+      expect(getAt(migrated, asMigratedPath(prompt))).not.toHaveProperty(
+        'otherVariablePrompt',
+      );
     });
 
     it('gives an empty stage name "Stage" and its position', () => {
@@ -1020,7 +1066,7 @@ describe('v8 to v9 localization migration', () => {
       const label = [...stage, 'label'];
       setAt(document, label, '');
 
-      expect(getAt(migrateReadable(document), label)).toEqual({
+      expect(getAt(migrateReadable(document), asMigratedPath(label))).toEqual({
         en: `Stage ${Number(stage.at(-1)) + 1}`,
       });
     });
@@ -1038,7 +1084,9 @@ describe('v8 to v9 localization migration', () => {
       ];
       setAt(document, parameters, { minLabel: 5, maxLabel: null, step: 5 });
 
-      expect(getAt(migrateReadable(document), parameters)).toEqual({
+      expect(
+        getAt(migrateReadable(document), asMigratedPath(parameters)),
+      ).toEqual({
         step: 5,
       });
     });
@@ -1054,7 +1102,9 @@ describe('v8 to v9 localization migration', () => {
       ];
       setAt(document, parameters, { minLabel: 'Low', maxLabel: 3 });
 
-      expect(getAt(migrateReadable(document), parameters)).toEqual({
+      expect(
+        getAt(migrateReadable(document), asMigratedPath(parameters)),
+      ).toEqual({
         minLabel: 'Low',
         maxLabel: 3,
       });

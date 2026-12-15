@@ -11,14 +11,11 @@
       "negativeLabel": {
         "en": "We are not close"
       },
+      "nodeTypes": ["id-5"],
       "text": {
         "en": "How close are you?"
       }
     }
   ],
-  "subject": {
-    "entity": "node",
-    "type": "id-5"
-  },
   "type": "TieStrengthCensus"
 }

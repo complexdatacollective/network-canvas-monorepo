@@ -58,7 +58,7 @@ const mockProtocol = {
       label: { en: 'Name Generator' },
       subject: {
         entity: 'node',
-        type: PERSON,
+        types: [PERSON],
       },
       prompts: [
         {
@@ -87,6 +87,7 @@ const mockSession = {
 const mockUiState = {
   encryptionKeyId: null,
   showPassphrasePrompter: false,
+  passphrasePrompterDismissed: false,
 };
 
 const createMockStore = (nodes: NcNode[] = []) => {

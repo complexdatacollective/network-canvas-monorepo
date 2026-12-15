@@ -175,7 +175,7 @@ function buildInterview(args: StoryArgs) {
   const stage = interview.addStage('CategoricalBin', {
     label: 'Categorise People',
     initialNodes: { count: args.initialNodeCount },
-    subject: { entity: 'node', type: nodeType.id },
+    subject: { entity: 'node', types: [nodeType.id] },
   });
 
   for (let i = 0; i < args.promptCount; i++) {
@@ -501,8 +501,11 @@ const PASSPHRASE = 'correct horse battery staple';
 function buildOtherComparedWithProtectedInterview() {
   const interview = new SyntheticInterview();
   const person = interview.addNodeType({ name: 'Person' });
-  const name = person.addVariable({
-    name: 'name',
+  const name = person.addVariable({ name: 'name', type: 'text' });
+  // Protected, but not the person's label, so the person can still be
+  // placed while it is locked.
+  const nickname = person.addVariable({
+    name: 'nickname',
     type: 'text',
     encrypted: true,
   });
@@ -510,7 +513,7 @@ function buildOtherComparedWithProtectedInterview() {
     name: 'Other Reason',
     type: 'text',
     component: 'Text',
-    validation: { differentFrom: name.id },
+    validation: { differentFrom: nickname.id },
   });
   const category = person.addVariable({
     name: 'Category',
@@ -524,7 +527,7 @@ function buildOtherComparedWithProtectedInterview() {
 
   const stage = interview.addStage('CategoricalBin', {
     label: 'Categorise People',
-    subject: { entity: 'node', type: person.id },
+    subject: { entity: 'node', types: [person.id] },
   });
   stage.addPrompt({
     variable: category.id,
@@ -535,11 +538,12 @@ function buildOtherComparedWithProtectedInterview() {
   });
   interview.addManualNode(stage.id, person.id, 'alice', {
     [name.id]: 'Alice',
+    [nickname.id]: 'Ally',
   });
   interview.unsetNodeAttribute(0, category.id);
   interview.unsetNodeAttribute(0, otherReason.id);
 
-  return { interview, encryptedVariableIds: [name.id] };
+  return { interview, encryptedVariableIds: [nickname.id] };
 }
 
 export const OtherReasonComparedWithProtected: Story = {
@@ -554,7 +558,7 @@ export const OtherReasonComparedWithProtected: Story = {
     docs: {
       description: {
         story:
-          'The "Other" reason must differ from the person\'s name, which is protected and has not been unlocked. The dialog asking for the reason covers the passphrase banner, so it offers the passphrase itself; once entered, focus returns to Save and the reason is checked against the name as the participant gave it.',
+          'The "Other" reason must differ from the person\'s nickname, which is protected and has not been unlocked. The dialog asking for the reason covers the passphrase banner, so it offers the passphrase itself; once entered, focus returns to Save and the reason is checked against the nickname as the participant gave it.',
       },
     },
   },
@@ -562,7 +566,7 @@ export const OtherReasonComparedWithProtected: Story = {
     const canvas = within(canvasElement);
     const person = await canvas.findByRole(
       'button',
-      { name: '🔒' },
+      { name: 'Alice' },
       { timeout: 10_000 },
     );
 
@@ -571,7 +575,18 @@ export const OtherReasonComparedWithProtected: Story = {
     // Past Family and Work, to Other.
     await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}{Enter}');
 
-    const dialog = within(await screen.findByRole('dialog'));
+    // The toast that asks for the passphrase is a dialog too.
+    const dialog = within(
+      await waitFor(() => {
+        const found = screen
+          .getAllByRole('dialog')
+          .find((element) =>
+            within(element).queryByRole('button', { name: 'Passphrase' }),
+          );
+        if (!found) throw new Error('The dialog has not opened.');
+        return found;
+      }),
+    );
     await userEvent.click(dialog.getByRole('button', { name: 'Passphrase' }));
     const prompt = await screen.findByRole('dialog', {
       name: 'Passphrase',
@@ -595,7 +610,7 @@ export const OtherReasonComparedWithProtected: Story = {
     const reason = dialog.getByRole('textbox', {
       name: /Please specify the other category/,
     });
-    await userEvent.type(reason, 'Alice');
+    await userEvent.type(reason, 'Ally');
     await userEvent.click(submit);
     await waitFor(() =>
       expect(reason).toHaveAccessibleDescription(

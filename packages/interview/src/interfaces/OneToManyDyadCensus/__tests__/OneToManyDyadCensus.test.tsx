@@ -43,29 +43,36 @@ const NODE_TYPE = testTypeId('person');
 const EDGE_TYPE = testTypeId('friendship');
 const NAME_VAR = testVariableId('name');
 
-const stage = {
+const stage: StageProps<'OneToManyDyadCensus'>['stage'] = {
   id: testId('otm1'),
   type: 'OneToManyDyadCensus',
   label: { en: 'One to Many' },
-  subject: { entity: 'node', type: NODE_TYPE },
-  behaviours: { removeAfterConsideration: false },
   prompts: [
     {
       id: testId('p1'),
       text: { en: 'Prompt one' },
       createEdge: EDGE_TYPE,
+      focalTypes: [NODE_TYPE],
+      listedTypes: [NODE_TYPE],
     },
     {
       id: testId('p2'),
       text: { en: 'Prompt two' },
       createEdge: EDGE_TYPE,
+      focalTypes: [NODE_TYPE],
+      listedTypes: [NODE_TYPE],
     },
   ],
 };
 
-const stageWith = (removeAfterConsideration: boolean) => ({
+const stageWith = (
+  removeAfterConsideration: boolean,
+): StageProps<'OneToManyDyadCensus'>['stage'] => ({
   ...stage,
-  behaviours: { removeAfterConsideration },
+  prompts: stage.prompts.map((prompt) => ({
+    ...prompt,
+    removeAfterConsideration,
+  })),
 });
 
 const codebook = {
@@ -189,9 +196,7 @@ function renderInterface(
   };
 
   const props: StageProps<'OneToManyDyadCensus'> = {
-    stage: stageWith(
-      removeAfterConsideration,
-    ) as StageProps<'OneToManyDyadCensus'>['stage'],
+    stage: stageWith(removeAfterConsideration),
     getNavigationHelpers: () => ({
       moveForward: vi.fn(),
       moveBackward: vi.fn(),

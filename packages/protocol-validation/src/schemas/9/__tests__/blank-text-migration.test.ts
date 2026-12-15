@@ -17,8 +17,8 @@ import { migratedStageId } from './migrated-stage-ids.ts';
 import { asSchema8Protocol } from './schema-8-protocol.ts';
 
 /**
- * The migration gives each node type, edge type and variable with a readable
- * key a new random id. The tests here blank the names a test could otherwise
+ * The migration gives each node type, edge type, layout and variable with a
+ * readable key a new random id. The tests here blank the names a test could otherwise
  * find them by, so the migration's renaming is recorded instead: each new id
  * against the key the schema 8 document gave it, which `readablePath` and
  * `withReadableKeys` put back. The fixtures here have no UUID keys, so the
@@ -45,6 +45,7 @@ vi.mock('../migration-codebook-ids.ts', async (importOriginal) => {
     assignCodebookIds: (document: Record<string, unknown>) => {
       actual.renameCodebookIds(document, {
         typeId: recorded(isEntityTypeId, createEntityTypeId),
+        layoutId: recorded(isVariableId, createVariableId),
         variableId: recorded(isVariableId, createVariableId),
       });
     },
@@ -63,6 +64,7 @@ const withReadableKeys = (migrated: unknown): unknown => {
   if (!isRecord(copy)) return copy;
   renameCodebookIds(copy, {
     typeId: (id) => originalKeys.get(id) ?? id,
+    layoutId: (id) => originalKeys.get(id) ?? id,
     variableId: (id) => originalKeys.get(id) ?? id,
   });
   return copy;
@@ -253,6 +255,7 @@ const migratedPathOf = (document: unknown, migrated: unknown, at: Path) => {
     .join('.')
     .replace(/^censusPrompt$/, 'prompt')
     .replace(/^nodeConfig\.form\./, 'form.fields.')
+    .replace(/^nodeForm\./, 'nodes.0.form.')
     .split('.')
     .map((key) => (/^\d+$/.test(key) ? Number(key) : key));
   return ['stages', index, ...below];
@@ -582,7 +585,7 @@ describe('the text given to blank schema 8 text', () => {
               isRecord(candidate) && candidate.id === stage.sourceStageId,
           )
         : undefined;
-      const type = getAt(sourceStage, ['subject', 'type']);
+      const type = getAt(sourceStage, ['subject', 'types', 0]);
       expect(typeof attribute).toBe('string');
       expect(getAt(stage, ['diseases', 0, 'label'])).toEqual({
         en: getAt(migrated.migrated, [

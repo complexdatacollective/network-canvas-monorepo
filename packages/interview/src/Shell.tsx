@@ -13,7 +13,6 @@ import {
   useEffectEvent,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import { Provider, useSelector } from 'react-redux';
@@ -33,6 +32,7 @@ import {
 import { useStageNavigationAnalytics } from './analytics/useStageNavigationAnalytics';
 import { GeospatialOfflineIndicator } from './components/GeospatialOfflineIndicator';
 import Navigation, { TEXT_SCALE_OPTIONS } from './components/Navigation';
+import RefusedWriteDialog from './components/RefusedWriteDialog';
 import {
   StageChromeBottomRow,
   StageChromeProvider,
@@ -319,8 +319,6 @@ function ActiveInterview({
     enabled: canRenderStage,
   });
 
-  const forwardButtonRef = useRef<HTMLButtonElement>(null);
-  const backButtonRef = useRef<HTMLButtonElement>(null);
   const [toastManager] = useState(() => Toast.createToastManager());
 
   // The participant-chosen multiplier, applied on top of the viewport ramp
@@ -391,14 +389,13 @@ function ActiveInterview({
     >
       <DirectionProvider direction={interviewLocale.direction}>
         <DialogProvider>
+          <RefusedWriteDialog />
           <DndStoreProvider>
-            <StageChromeProvider>
-              <StageMetadataProvider value={registerBeforeNext}>
-                <InterviewToastProvider
-                  toastManager={toastManager}
-                  forwardButtonRef={forwardButtonRef}
-                  backButtonRef={backButtonRef}
-                >
+            {/* The stage and the navigation share the Shell's toasts and
+                its hints on Back and Next. */}
+            <InterviewToastProvider toastManager={toastManager}>
+              <StageChromeProvider>
+                <StageMetadataProvider value={registerBeforeNext}>
                   <AnimatePresence
                     mode="wait"
                     onExitComplete={handleExitComplete}
@@ -448,43 +445,41 @@ function ActiveInterview({
                       </motion.div>
                     )}
                   </AnimatePresence>
-                </InterviewToastProvider>
-              </StageMetadataProvider>
-              {hideNavigation ? (
-                // Without the navigation, the stage's own controls still
-                // float in their places.
-                // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
-                <StageChromeBottomRow aria-label="Screen controls" />
-              ) : (
-                <Navigation
-                  moveBackward={moveBackward}
-                  moveForward={moveForward}
-                  goToStage={goToStage}
-                  allowStageNavigation={allowStageNavigation}
-                  disableMoveForward={disableMoveForward}
-                  disableMoveBackward={disableMoveBackward}
-                  pulseNext={pulseNext}
-                  screenId={`${displayedStep}:${promptIndex}`}
-                  progress={progress}
-                  forwardButtonRef={forwardButtonRef}
-                  backButtonRef={backButtonRef}
-                  onExit={onExit}
-                  reviewMode={reviewMode}
-                  allowUserScaling={allowUserScaling}
-                  // The Language Chooser offers the same choice on screen.
-                  showLanguageSwitcher={
-                    localeOptions.length > 1 &&
-                    stage?.type !== 'LanguageChooser'
-                  }
-                  textScale={textScale}
-                  onTextScaleChange={onTextScaleChange}
-                  onTopRowHeightChange={setTopRowHeight}
-                  onSessionControlsWidthChange={setSessionControlsWidth}
-                  onClusterHeightChange={setClusterHeight}
-                  onBottomRowHeightChange={setBottomRowHeight}
-                />
-              )}
-            </StageChromeProvider>
+                </StageMetadataProvider>
+                {hideNavigation ? (
+                  // Without the navigation, the stage's own controls still
+                  // float in their places.
+                  // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+                  <StageChromeBottomRow aria-label="Screen controls" />
+                ) : (
+                  <Navigation
+                    moveBackward={moveBackward}
+                    moveForward={moveForward}
+                    goToStage={goToStage}
+                    allowStageNavigation={allowStageNavigation}
+                    disableMoveForward={disableMoveForward}
+                    disableMoveBackward={disableMoveBackward}
+                    pulseNext={pulseNext}
+                    screenId={`${displayedStep}:${promptIndex}`}
+                    progress={progress}
+                    onExit={onExit}
+                    reviewMode={reviewMode}
+                    allowUserScaling={allowUserScaling}
+                    // The Language Chooser offers the same choice on screen.
+                    showLanguageSwitcher={
+                      localeOptions.length > 1 &&
+                      stage?.type !== 'LanguageChooser'
+                    }
+                    textScale={textScale}
+                    onTextScaleChange={onTextScaleChange}
+                    onTopRowHeightChange={setTopRowHeight}
+                    onSessionControlsWidthChange={setSessionControlsWidth}
+                    onClusterHeightChange={setClusterHeight}
+                    onBottomRowHeightChange={setBottomRowHeight}
+                  />
+                )}
+              </StageChromeProvider>
+            </InterviewToastProvider>
             {/*
              * A stable manager belongs to this Shell alone. The
              * viewport's portal lands inside ThemedRegion (themed
@@ -876,14 +871,14 @@ const Shell = ({
     }
     return (
       getLastAvailableAuthoredStageIndex(
-        payload.protocol.stages,
+        payload.protocol,
         payload.session.network,
       ) ?? null
     );
   }, [
     currentStep,
     openFinishedAsActive,
-    payload.protocol.stages,
+    payload.protocol,
     payload.session.network,
   ]);
   const opensAsActive = openFinishedAsActive && automaticReentryStep !== null;
@@ -943,7 +938,7 @@ const Shell = ({
     }
 
     const lastAvailableStage = getLastAvailableAuthoredStageIndex(
-      payload.protocol.stages,
+      payload.protocol,
       payload.session.network,
     );
     const hasAuthoredStage = reviewEnd > 0;
@@ -959,7 +954,7 @@ const Shell = ({
     automaticReentryStep,
     currentStep,
     initialStageOverrideIndex,
-    payload.protocol.stages,
+    payload.protocol,
     payload.session.network,
     reviewMode,
   ]);
@@ -984,6 +979,7 @@ const Shell = ({
               <WritesInFlightProvider
                 writesSettled={reduxStore.writesSettled}
                 trackWrite={reduxStore.trackWrite}
+                onWriteRefused={reduxStore.onWriteRefused}
               >
                 <ContractProvider
                   onFinish={onFinish}

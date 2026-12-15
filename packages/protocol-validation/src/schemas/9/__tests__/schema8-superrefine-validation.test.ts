@@ -113,7 +113,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             ...baseValidProtocol.stages[0],
             subject: {
               entity: 'node',
-              type: 'nonexistent',
+              types: ['nonexistent'],
             },
           },
         ],
@@ -426,7 +426,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             ...baseValidProtocol.stages[0],
             subject: {
               entity: 'node',
-              type: 'person',
+              types: ['person'],
             },
             form: {
               title: localized('Add person'),
@@ -531,7 +531,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             label: localized('Ordinal Bin'),
             subject: {
               entity: 'node',
-              type: 'person',
+              types: ['person'],
             },
             prompts: [
               {
@@ -561,7 +561,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             label: localized('Ordinal Bin'),
             subject: {
               entity: 'node',
-              type: 'person',
+              types: ['person'],
             },
             prompts: [
               {
@@ -606,7 +606,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             label: localized('Categorical Bin'),
             subject: {
               entity: 'node',
-              type: 'person',
+              types: ['person'],
             },
             prompts: [
               {
@@ -639,7 +639,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
               label: localized('Categorical Bin'),
               subject: {
                 entity: 'node',
-                type: 'person',
+                types: ['person'],
               },
               prompts: [
                 {
@@ -683,7 +683,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             label: localized('Categorical Bin'),
             subject: {
               entity: 'node',
-              type: 'person',
+              types: ['person'],
             },
             prompts: [
               {
@@ -748,7 +748,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
           id: 'categoricalBin1',
           type: 'CategoricalBin',
           label: localized('Categorical Bin'),
-          subject: { entity: 'node', type: 'person' },
+          subject: { entity: 'node', types: ['person'] },
           prompts: [
             {
               id: 'prompt1',
@@ -818,15 +818,12 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             id: 'dyadCensus1',
             type: 'DyadCensus',
             label: localized('Dyad Census'),
-            subject: {
-              entity: 'node',
-              type: 'person',
-            },
             prompts: [
               {
                 id: 'prompt1',
                 text: localized('Do these people know each other?'),
                 createEdge: 'knows',
+                nodeTypes: ['person'],
               },
             ],
           },
@@ -847,15 +844,12 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             id: 'dyadCensus1',
             type: 'DyadCensus',
             label: localized('Dyad Census'),
-            subject: {
-              entity: 'node',
-              type: 'person',
-            },
             prompts: [
               {
                 id: 'prompt1',
                 text: localized('Do these people know each other?'),
                 createEdge: 'nonexistentEdge',
+                nodeTypes: ['person'],
               },
             ],
           },
@@ -892,12 +886,12 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
               id: 'tieStrength1',
               type: 'TieStrengthCensus',
               label: localized('Tie Strength Census'),
-              subject: { entity: 'node', type: 'person' },
               prompts: [
                 {
                   id: 'prompt1',
                   text: localized('How close are these people?'),
                   createEdge: 'knows',
+                  nodeTypes: ['person'],
                   edgeVariable: 'closeness',
                   negativeLabel: localized('   '),
                 },
@@ -926,15 +920,12 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             id: 'tieStrength1',
             type: 'TieStrengthCensus',
             label: localized('Tie Strength Census'),
-            subject: {
-              entity: 'node',
-              type: 'person',
-            },
             prompts: [
               {
                 id: 'prompt1',
                 text: localized('How close are these people?'),
                 createEdge: 'knows',
+                nodeTypes: ['person'],
                 edgeVariable: 'closeness',
                 negativeLabel: localized('Not connected'),
               },
@@ -957,15 +948,12 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             id: 'tieStrength1',
             type: 'TieStrengthCensus',
             label: localized('Tie Strength Census'),
-            subject: {
-              entity: 'node',
-              type: 'person',
-            },
             prompts: [
               {
                 id: 'prompt1',
                 text: localized('How close are these people?'),
                 createEdge: 'knows',
+                nodeTypes: ['person'],
                 edgeVariable: 'nonexistentVariable',
                 negativeLabel: localized('Not connected'),
               },
@@ -1003,15 +991,12 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             id: 'tieStrength1',
             type: 'TieStrengthCensus',
             label: localized('Tie Strength Census'),
-            subject: {
-              entity: 'node',
-              type: 'person',
-            },
             prompts: [
               {
                 id: 'prompt1',
                 text: localized('How close are these people?'),
                 createEdge: 'knows',
+                nodeTypes: ['person'],
                 edgeVariable: 'duration', // This is a number, not ordinal
                 negativeLabel: localized('Not connected'),
               },
@@ -1042,8 +1027,8 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
     });
   });
 
-  describe('Layout Variable Validation', () => {
-    it('validates string layoutVariable reference', () => {
+  describe('Layout Validation', () => {
+    it('validates a layout of the codebook', () => {
       const sociogramProtocol = {
         ...baseValidProtocol,
         stages: [
@@ -1053,8 +1038,9 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             label: localized('Sociogram'),
             subject: {
               entity: 'node',
-              type: 'person',
+              types: ['person'],
             },
+            layout: 'layoutPosition',
             background: {
               concentricCircles: 4,
             },
@@ -1062,9 +1048,6 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
               {
                 id: 'prompt1',
                 text: localized('Position nodes'),
-                layout: {
-                  layoutVariable: 'layoutPosition',
-                },
               },
             ],
           },
@@ -1077,7 +1060,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       expect(result.success).toBe(true);
     });
 
-    it("rejects string layoutVariable that doesn't exist", () => {
+    it("rejects a layout the codebook doesn't define", () => {
       const invalidProtocol = {
         ...baseValidProtocol,
         stages: [
@@ -1087,8 +1070,9 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             label: localized('Sociogram'),
             subject: {
               entity: 'node',
-              type: 'person',
+              types: ['person'],
             },
+            layout: 'nonexistentVariable',
             background: {
               concentricCircles: 4,
             },
@@ -1096,9 +1080,6 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
               {
                 id: 'prompt1',
                 text: localized('Position nodes'),
-                layout: {
-                  layoutVariable: 'nonexistentVariable',
-                },
               },
             ],
           },
@@ -1112,22 +1093,13 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
       if (!result.success) {
         const layoutError = result.error.issues.find((issue) =>
           issue.message.includes(
-            'The attribute "nonexistentVariable" does not exist in the codebook',
+            'Layout "nonexistentVariable" is not defined in the codebook',
           ),
         );
         expect(layoutError).toBeDefined();
-        expect(layoutError?.path).toEqual([
-          'stages',
-          0,
-          'prompts',
-          0,
-          'layout',
-          'layoutVariable',
-        ]);
+        expect(layoutError?.path).toEqual(['stages', 0, 'layout']);
       }
     });
-
-    // Object layoutVariable support has been removed - only strings are supported
   });
 
   describe('Additional Attributes Validation', () => {
@@ -1140,7 +1112,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
           id: 'nameGen1',
           type: 'NameGenerator',
           label: localized('Name Generator'),
-          subject: { entity: 'node', type: 'person' },
+          subject: { entity: 'node', types: ['person'] },
           form: {
             title: localized('Add person'),
             fields: [
@@ -1203,7 +1175,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             label: localized('Name Generator'),
             subject: {
               entity: 'node',
-              type: 'person',
+              types: ['person'],
             },
             form: {
               title: localized('Add person'),
@@ -1245,7 +1217,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             label: localized('Name Generator'),
             subject: {
               entity: 'node',
-              type: 'person',
+              types: ['person'],
             },
             form: {
               title: localized('Add person'),
@@ -2606,7 +2578,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             label: localized('Complex Stage'),
             subject: {
               entity: 'node',
-              type: 'person',
+              types: ['person'],
             },
             form: {
               title: localized('Add person'),
@@ -2664,7 +2636,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
             label: localized('Error Stage'),
             subject: {
               entity: 'node',
-              type: 'nonexistentNodeType', // Error 1: Invalid subject
+              types: ['nonexistentNodeType'], // Error 1: Invalid subject
             },
             form: {
               title: localized('Add person'),
@@ -2755,7 +2727,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
           label: localized('Geospatial Stage'),
           subject: {
             entity: 'node',
-            type: 'person',
+            types: ['person'],
           },
           mapOptions: {
             tokenAssetId: 'asset-token-123',
@@ -2998,7 +2970,7 @@ describe('Protocol Schema V8 - Superrefine Validation', () => {
           type: 'FamilyPedigree' as const,
           wording: familyPedigreeWordingIn(),
           label: localized('Family Pedigree'),
-          subject: { entity: 'node' as const, type: 'person' },
+          subject: { entity: 'node' as const, types: ['person'] },
           prompt: localized('Build your family'),
           nodeConfiguration: {
             nameAttribute: 'name',

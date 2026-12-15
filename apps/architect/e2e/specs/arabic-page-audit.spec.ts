@@ -52,7 +52,7 @@ test('accepts Latin text set apart in its own direction', async ({ page }) => {
       [
         '<p>المرحلة: <span dir="auto">Name Generator</span></p>',
         '<p>المرحلة: <bdi>Roster</bdi></p>',
-        '<p>المرحلة: <code>removeAfterConsideration</code></p>',
+        '<p>المرحلة: <code>allowRepositioning</code></p>',
         '<p>المرحلة: <span style="unicode-bidi: isolate">Sociogram</span></p>',
         '<p style="unicode-bidi: plaintext">Family Pedigree</p>',
         '<p>المرحلة: ⁨Alter Form⁩</p>',
