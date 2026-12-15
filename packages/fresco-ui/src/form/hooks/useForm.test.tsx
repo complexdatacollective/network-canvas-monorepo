@@ -618,3 +618,78 @@ describe('useForm while a submission is in flight', () => {
     });
   });
 });
+
+describe('useForm submitted through the store', () => {
+  it('runs the onSubmit of the latest render, not the one the form mounted with', async () => {
+    const submitted: string[] = [];
+    let submitThroughStore: (() => Promise<unknown>) | undefined;
+
+    function Harness({ version }: { version: string }) {
+      useForm({
+        onSubmit: () => {
+          submitted.push(version);
+          return { success: true };
+        },
+      });
+      const submitHandler = useFormStore((state) => state.submitHandler);
+      submitThroughStore = () => Promise.resolve(submitHandler?.({}));
+      return null;
+    }
+
+    const { rerender } = render(
+      <FormStoreProvider>
+        <Harness version="mounted" />
+      </FormStoreProvider>,
+    );
+    rerender(
+      <FormStoreProvider>
+        <Harness version="latest" />
+      </FormStoreProvider>,
+    );
+
+    await act(async () => {
+      await submitThroughStore?.();
+    });
+
+    expect(submitted).toEqual(['latest']);
+  });
+});
+
+describe('useForm submitted through the store, with invalid answers', () => {
+  it('runs the onSubmitInvalid of the latest render, not the one the form mounted with', () => {
+    const reported: string[] = [];
+    let reportInvalid: (() => void) | undefined;
+
+    function Harness({ version }: { version: string }) {
+      useForm({
+        onSubmit: () => ({ success: true }),
+        onSubmitInvalid: () => {
+          reported.push(version);
+        },
+      });
+      const submitInvalidHandler = useFormStore(
+        (state) => state.submitInvalidHandler,
+      );
+      reportInvalid = () =>
+        submitInvalidHandler?.({ formErrors: [], fieldErrors: {} });
+      return null;
+    }
+
+    const { rerender } = render(
+      <FormStoreProvider>
+        <Harness version="mounted" />
+      </FormStoreProvider>,
+    );
+    rerender(
+      <FormStoreProvider>
+        <Harness version="latest" />
+      </FormStoreProvider>,
+    );
+
+    act(() => {
+      reportInvalid?.();
+    });
+
+    expect(reported).toEqual(['latest']);
+  });
+});

@@ -16,7 +16,7 @@ vi.mock('../../hooks/useMediaQuery', () => ({ default: () => false }));
 vi.mock('../../interfaces', async () => {
   const { default: PassphraseNotice } =
     await import('../../interfaces/Anonymisation/PassphraseNotice');
-  const LockedInterface = () => <PassphraseNotice status="locked" />;
+  const LockedInterface = () => <PassphraseNotice />;
 
   return { default: () => LockedInterface };
 });

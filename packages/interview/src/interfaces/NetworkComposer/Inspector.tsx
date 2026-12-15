@@ -34,15 +34,11 @@ import type {
 } from '@codaco/protocol-validation';
 import type { entityAttributesProperty, NcNode } from '@codaco/shared-consts';
 
-import { formValuesToAttributePatch } from '../../forms/formValuesToAttributePatch';
 import useProtocolForm from '../../forms/useProtocolForm';
 import { rejectedWriteMessage } from '../../forms/writeSubmissionResult';
 import useBeforeNext from '../../hooks/useBeforeNext';
 import useSavesInOrder from '../../hooks/useSavesInOrder';
 import type { AttributePatch } from '../../store/entityAttributePatch';
-import PassphraseNotice, {
-  type PassphraseNoticeStatus,
-} from '../Anonymisation/PassphraseNotice';
 import discardChangesDialog, {
   failedCheckReason,
 } from '../discardChangesDialog';
@@ -54,17 +50,12 @@ export type InspectorProps = {
   entityId: string;
   form: ComposerForm | undefined;
   subject: ResolvedSubject;
+  /**
+   * The entity's stored attributes, with encrypted answers decrypted and any
+   * answer that cannot be shown left out (see `useProtectedFormValues`). The
+   * form itself shows such an answer as locked or unavailable.
+   */
   attributes: Attributes;
-  /**
-   * The attributes whose stored value can never be shown, which are left out
-   * of `attributes` and kept as stored unless a new value is entered.
-   */
-  unavailable?: readonly string[];
-  /**
-   * Set while the entity's values cannot be shown or saved because they are
-   * encrypted; the form is replaced by an explanation.
-   */
-  passphraseStatus?: PassphraseNoticeStatus;
   /**
    * Saves the entity's answers. The patch is built when the save is made,
    * after every change asked for before it, and building it returns `null`
@@ -115,8 +106,6 @@ type OwnWrite = { stored: Record<string, FieldValue>; done: boolean };
 // since: the stored answer it was made from, and the value the form showed
 // for it then.
 type HeldEdit = { from: FieldValue; shown: FieldValue };
-
-const NO_UNAVAILABLE: readonly string[] = [];
 
 const ownValue = (values: Record<string, FieldValue>, name: string) =>
   Object.hasOwn(values, name) ? values[name] : undefined;
@@ -189,16 +178,12 @@ function AttributeFormInner({
   form,
   subject,
   attributes,
-  unavailable,
   onSave,
   guardDraft,
   overtakenEditNotice,
   leaveRef,
   stacked,
-}: Omit<
-  InspectorProps,
-  'form' | 'onDelete' | 'onReverse' | 'reverseLabel' | 'passphraseStatus'
-> & {
+}: Omit<InspectorProps, 'form' | 'onDelete' | 'onReverse' | 'reverseLabel'> & {
   form: ComposerForm;
   // Set to the form's own leave check, for an action that replaces the
   // entity the form edits.
@@ -218,16 +203,16 @@ function AttributeFormInner({
     [attributes],
   );
 
-  const { fieldComponents, coerceValues, passphraseNeeded } = useProtocolForm({
-    fields: form.fields ?? [],
-    initialValues,
-    subject,
-    currentEntityId: entityId,
-    unavailableVariables: unavailable,
-    // A node entry's form is about its own node, whose type is not the
-    // stage's subject (a Network Composer has none).
-    describesOwnNode: subject.entity === 'node',
-  });
+  const { fieldComponents, coerceValues, toAttributePatch, passphraseNeeded } =
+    useProtocolForm({
+      fields: form.fields ?? [],
+      initialValues,
+      subject,
+      currentEntityId: entityId,
+      // A node entry's form is about its own node, whose type is not the
+      // stage's subject (a Network Composer has none).
+      describesOwnNode: subject.entity === 'node',
+    });
   const storeApi = useContext(FormStoreContext);
   const { confirm } = useDialog();
   const pendingSaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -361,11 +346,7 @@ function AttributeFormInner({
                 fieldState?.([variable])?.value,
               ),
           );
-        const patchResult = formValuesToAttributePatch(
-          coerceValues(values),
-          savable,
-          { keepWhenUnanswered: unavailable ?? NO_UNAVAILABLE },
-        );
+        const patchResult = toAttributePatch(values, savable);
         if (!patchResult.success) {
           failure = formMessages.submitFailed;
           return null;
@@ -414,7 +395,7 @@ function AttributeFormInner({
       savedRef.current = saved;
       return undefined;
     },
-    [onSave, entityId, coerceValues, form.fields, unavailable, storeApi],
+    [onSave, entityId, coerceValues, toAttributePatch, form.fields, storeApi],
   );
   // A save that takes longer, as encrypting an answer can, never lands after
   // a newer one.
@@ -544,8 +525,6 @@ export default function Inspector({
   form,
   subject,
   attributes,
-  unavailable,
-  passphraseStatus,
   onSave,
   onDelete,
   onReverse,
@@ -564,19 +543,13 @@ export default function Inspector({
 
   return (
     <div className={stacked ? 'flex flex-col' : 'flex min-h-0 flex-1 flex-col'}>
-      {hasFields && passphraseStatus ? (
-        <PassphraseNotice
-          status={passphraseStatus}
-          className={stacked ? 'text-text/60' : 'text-text/60 min-h-0 flex-1'}
-        />
-      ) : hasFields ? (
+      {hasFields ? (
         <FormStoreProvider>
           <AttributeFormInner
             entityId={entityId}
             form={form}
             subject={subject}
             attributes={attributes}
-            unavailable={unavailable}
             onSave={onSave}
             guardDraft={guardDraft}
             overtakenEditNotice={overtakenEditNotice}

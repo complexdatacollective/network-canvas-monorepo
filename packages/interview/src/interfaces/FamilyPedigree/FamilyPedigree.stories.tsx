@@ -3849,7 +3849,7 @@ const PASSPHRASE = 'blue whale lighthouse';
 /**
  * The study encrypts names, and no passphrase has been chosen yet in this
  * interview. Until the participant chooses one (typing it twice, through the
- * interview's passphrase prompter), the family cannot be changed, and a
+ * interview's passphrase prompter), nobody can be added to the family, and a
  * notice says why. Once it is chosen, a name typed for a new relative is
  * stored encrypted and shown on the canvas decrypted. Leaving, the unnamed
  * parents are given labels, stored encrypted too; coming back, those labels
@@ -3954,7 +3954,7 @@ export const EncryptedNames: Story = {
 /**
  * The study encrypts one of its own questions, but not names, and no
  * passphrase has been chosen yet in this interview. Until the participant
- * chooses one, nobody can be added or changed, and a notice says why. Once
+ * chooses one, nobody can be added, and a notice says why. Once
  * it is chosen, an answer to that question is stored encrypted, while the
  * name is stored as typed, and the answer opens decrypted in the question
  * again.
@@ -4075,10 +4075,11 @@ const returningFamily = (args: StoryArgs): StoryOptions => ({
  * The mother's name, Julie, was saved encrypted on an earlier visit, under
  * the passphrase chosen then. Returning, the participant enters another
  * passphrase: the dialog turns it away, saying it does not match the one
- * used earlier, and nothing is unlocked. The family stays as it was: it
- * cannot be changed, people are shown by how they are related, and the stage
- * writes nothing, not even the labels it would save on leaving. The right
- * passphrase shows her name, and lets the family be changed.
+ * used earlier, and nothing is unlocked. Nobody can be added or connected,
+ * people are shown by how they are related, and the stage writes nothing,
+ * not even the labels it would save on leaving. Her details still open, with
+ * her name shown as a disabled password field. The right passphrase shows
+ * her name, and lets people be added and connected.
  */
 export const WrongPassphrase: Story = {
   args: { requirement: 'none' },
@@ -4130,7 +4131,7 @@ export const WrongPassphrase: Story = {
     await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
 
     // Nothing was unlocked: the family still waits for the passphrase, and
-    // cannot be changed.
+    // nobody can be added or connected.
     await expect(await notice()).toHaveTextContent(lockedNotice);
     await expect(canvas.getByTestId('pedigree-tool-connect')).toHaveAttribute(
       'aria-disabled',
@@ -4141,6 +4142,18 @@ export const WrongPassphrase: Story = {
     // She is shown by how she is related.
     await canvas.findByRole('button', { name: /^Mother/ });
     await expect(canvas.queryByRole('button', { name: /^Julie/ })).toBeNull();
+
+    // Her details open, with her name locked: a disabled password field
+    // that shows a stand-in, never her name.
+    await userEvent.click(canvas.getByRole('button', { name: /^Mother/ }));
+    await waitFor(() => expect(panelOf(canvasElement)).not.toBeNull());
+    const lockedName = body.getByLabelText(/^Name/, { selector: 'input' });
+    await expect(lockedName).toBeDisabled();
+    await expect(lockedName).toHaveAttribute('type', 'password');
+    await expect(lockedName).not.toHaveValue('');
+    await expect(lockedName).not.toHaveValue('Julie');
+    await userEvent.click(body.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(panelOf(canvasElement)).toBeNull());
 
     // Going on waits for the passphrase, and nothing is written: her name
     // keeps its ciphertext, and the father is given no label.

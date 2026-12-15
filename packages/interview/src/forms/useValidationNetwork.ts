@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { useSelector } from 'react-redux';
 
 import { createMessageError } from '@codaco/app-i18n/messages';
@@ -79,23 +79,34 @@ function comparesEncryptedValues(
   );
 }
 
+/** The network a field's validation rules compare with. */
+export type ValidationNetwork = Pick<
+  ValidationContext,
+  'network' | 'resolveNetwork'
+>;
+
 /**
- * The network that the validation rules of these variables' fields compare
- * against, as `context`, to spread into their validation context, for the
- * person `currentEntityId` names, or a new person when it is undefined. When
- * a rule compares with values stored encrypted, the nodes come back with
- * those values decrypted, and the passphrase is asked for if it is not known
- * yet. Until they are decrypted the network leaves them out: while they are
- * being decrypted, `resolveNetwork` makes a validation run wait for them, and
- * while the key is not in force it fails the run with an error asking for the
- * passphrase, so a value is never checked against ciphertext. That is when
- * `passphraseNeeded` is true, for a modal form to offer the passphrase that
- * the navigation cannot while the modal is open. A stored value its key
- * cannot read is left out, as if unanswered: each comparison with it is
- * skipped as it is for an unanswered one. A run that waited
- * compares with the network as it is once the wait is over, since people can
- * be added or changed elsewhere on the stage meanwhile. For every other form
- * it is the network as stored.
+ * The network that the validation rules of each of these variables' fields
+ * compare against, as `contextFor(variableId)`, to spread into that field's
+ * validation context, for the person `currentEntityId` names, or a new person
+ * when it is undefined. When a rule compares with values stored encrypted,
+ * the nodes come back with those values decrypted, and the passphrase is
+ * asked for if it is not known yet. Until they are decrypted the network
+ * leaves them out: while they are being decrypted, `resolveNetwork` makes a
+ * validation run wait for them, and while the key is not in force it fails
+ * the run with an error asking for the passphrase, so a value is never
+ * checked against ciphertext. That is when `passphraseNeeded` is true, for a
+ * modal form to offer the passphrase that the navigation cannot while the
+ * modal is open. A stored value its key cannot read is left out, as if
+ * unanswered: each comparison with it is skipped as it is for an unanswered
+ * one. A run that waited compares with the network as it is once the wait is
+ * over, since people can be added or changed elsewhere on the stage
+ * meanwhile.
+ *
+ * Only a field whose own rules compare with a value stored encrypted waits
+ * for the decryption or fails while the key is not in force. Every other
+ * field, including the other fields of the same form, compares with the
+ * network as stored, or as decrypted once that is done.
  */
 export function useValidationNetwork(
   { codebook, network }: { codebook: Codebook; network: NcNetwork },
@@ -103,7 +114,7 @@ export function useValidationNetwork(
   variableIds: readonly string[],
   currentEntityId: string | undefined,
 ): {
-  context: Pick<ValidationContext, 'network' | 'resolveNetwork'>;
+  contextFor: (variableId: string) => ValidationNetwork;
   passphraseNeeded: boolean;
 } {
   // Only node variables can be encrypted, and a rule compares with nodes of
@@ -111,18 +122,21 @@ export function useValidationNetwork(
   const nodeType = subject?.entity === 'node' ? subject.type : undefined;
   const nodeVariables =
     nodeType === undefined ? undefined : codebook.node?.[nodeType]?.variables;
-  const comparesEncrypted = useMemo(() => {
+  const comparingVariables = useMemo(() => {
     const variables = nodeVariables ?? {};
     const nodesOfType = network.nodes.filter((node) => node.type === nodeType);
-    return variableIds.some((variableId) =>
-      comparesEncryptedValues(
-        variables,
-        variableId,
-        nodesOfType,
-        currentEntityId,
+    return new Set(
+      variableIds.filter((variableId) =>
+        comparesEncryptedValues(
+          variables,
+          variableId,
+          nodesOfType,
+          currentEntityId,
+        ),
       ),
     );
   }, [network.nodes, nodeType, nodeVariables, variableIds, currentEntityId]);
+  const comparesEncrypted = comparingVariables.size > 0;
 
   const decrypted = useDecryptedNodes(
     comparesEncrypted ? network.nodes : NO_NODES,
@@ -141,7 +155,7 @@ export function useValidationNetwork(
     latestNetwork.current = network;
   });
 
-  const context = useMemo(() => {
+  const comparingContext = useMemo((): ValidationNetwork => {
     if (status === 'ready') {
       const nodes = comparesEncrypted ? readyNodes : network.nodes;
       return {
@@ -189,5 +203,20 @@ export function useValidationNetwork(
     getCodebookVariablesForNodeType,
   ]);
 
-  return { context, passphraseNeeded: status === 'locked' };
+  // For the fields whose rules read no value stored encrypted: the stored
+  // network while the others wait, and the same network as theirs once the
+  // values are decrypted.
+  const storedContext = useMemo(
+    (): ValidationNetwork =>
+      status === 'ready' ? comparingContext : { network },
+    [status, comparingContext, network],
+  );
+
+  const contextFor = useCallback(
+    (variableId: string) =>
+      comparingVariables.has(variableId) ? comparingContext : storedContext,
+    [comparingVariables, comparingContext, storedContext],
+  );
+
+  return { contextFor, passphraseNeeded: status === 'locked' };
 }

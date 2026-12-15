@@ -78,8 +78,13 @@ afterEach(() => {
 
 type AnonymisationStage = StageProps<'Anonymisation'>['stage'];
 
+// Shown above the field when the passphrase chosen earlier is asked for again.
 const VERIFY_LINE =
-  'Some answers on this screen are protected by a passphrase. Keep it safe: you will need it to see or change these answers later, and it cannot be recovered if it is forgotten.';
+  'Some answers here are protected by your passphrase. Enter your passphrase to see and change them.';
+
+// The advice given while a passphrase is chosen in the passphrase dialog. The
+// stage never shows it: it gives the protocol's explanation instead.
+const CHOOSING_ADVICE = /Keep it safe/;
 
 /**
  * Holds every key derivation until released, so the check of a passphrase
@@ -231,6 +236,7 @@ describe('Anonymisation in an interview without a passphrase', () => {
     expect(await passphraseField()).toHaveAttribute('autocomplete', 'off');
     expect(confirmField()).toHaveAttribute('autocomplete', 'off');
     expect(screen.queryByText(VERIFY_LINE)).not.toBeInTheDocument();
+    expect(screen.queryByText(CHOOSING_ADVICE)).not.toBeInTheDocument();
 
     const deriveKey = vi.spyOn(crypto.subtle, 'deriveKey');
     const { first } = await enter(user, 'seven77');
@@ -344,6 +350,7 @@ describe('Anonymisation in an interview whose passphrase has been chosen', () =>
     });
 
     expect(await screen.findByText(VERIFY_LINE)).toBeInTheDocument();
+    expect(screen.queryByText(CHOOSING_ADVICE)).not.toBeInTheDocument();
     const field = await passphraseField();
     expect(field).toHaveAttribute('type', 'password');
     expect(field).toHaveAttribute('autocomplete', 'off');

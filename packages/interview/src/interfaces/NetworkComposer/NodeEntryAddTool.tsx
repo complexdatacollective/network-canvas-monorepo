@@ -99,7 +99,7 @@ function NodeEntryAddTool({
   );
   const quickAddVariables = useMemo(() => [entry.quickAdd], [entry.quickAdd]);
   // A new person, so the rules read only the others' stored answers.
-  const { context: validationNetwork } = useValidationNetwork(
+  const { contextFor: validationNetworkFor } = useValidationNetwork(
     baseValidationContext,
     subject,
     quickAddVariables,
@@ -107,7 +107,7 @@ function NodeEntryAddTool({
   );
   const validationContext: ValidationContext = {
     codebook: baseValidationContext.codebook,
-    ...validationNetwork,
+    ...validationNetworkFor(entry.quickAdd),
     stageSubject: subject,
     variableLabels,
   };
@@ -141,7 +141,7 @@ function NodeEntryAddTool({
       }
     >
       {entry.locked ? (
-        <PassphraseNotice status="locked" className="w-72" />
+        <PassphraseNotice className="w-72" />
       ) : (
         <AddNodeInput
           placeholder={placeholder}

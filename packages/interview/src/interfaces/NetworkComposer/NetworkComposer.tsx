@@ -54,7 +54,7 @@ import { getCodebook } from '../../store/modules/protocol';
 import { useAppDispatch } from '../../store/store';
 import { useInterviewToast } from '../../toast/useInterviewToast';
 import type { StageProps } from '../../types';
-import type { PassphraseNoticeStatus } from '../Anonymisation/PassphraseNotice';
+import { LOCKED_LABEL } from '../Anonymisation/nodeLabel';
 import { useNodeLabel } from '../Anonymisation/useNodeLabel';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
 import { useProtectedFormValues } from '../Anonymisation/useProtectedFormValues';
@@ -87,8 +87,6 @@ type EditorSection = {
   entityId: string;
   heading?: string;
   attributes: NcNode[typeof entityAttributesProperty];
-  unavailable?: readonly string[];
-  passphraseStatus?: PassphraseNoticeStatus;
   // A directed edge whose opposite does not exist can be turned round.
   reversible?: boolean;
 };
@@ -101,15 +99,12 @@ type DrawerEditor = {
   sections: readonly EditorSection[];
 };
 
-const NO_ATTRIBUTES: EditorSection['attributes'] = {};
 const NO_VARIABLES: Record<string, Variable> = {};
 
 const sameSection = (a: EditorSection, b: EditorSection) =>
   a.entityId === b.entityId &&
   a.heading === b.heading &&
   a.attributes === b.attributes &&
-  a.unavailable === b.unavailable &&
-  a.passphraseStatus === b.passphraseStatus &&
   a.reversible === b.reversible;
 
 const sameEditor = (a: DrawerEditor, b: DrawerEditor) =>
@@ -736,10 +731,6 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
     drawerFields,
     selectedNode !== null ? nodeVariablesOf(selectedNode.type) : NO_VARIABLES,
   );
-  const selectedNodePassphraseStatus: PassphraseNoticeStatus | undefined =
-    selectedNodeValues.status === 'ready'
-      ? undefined
-      : selectedNodeValues.status;
 
   const selectedEdgeFormEntry =
     selectedEdge !== undefined
@@ -777,17 +768,20 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
   // no form to edit (it then shows an empty state).
   const currentEditor: DrawerEditor | null = (() => {
     if (selectedNode !== null) {
-      const ready =
-        selectedNodeValues.status === 'ready' ? selectedNodeValues : undefined;
-      const attributes = ready?.values ?? NO_ATTRIBUTES;
+      const { values: attributes, unavailable, locked } = selectedNodeValues;
       const quickAdd = selectedNodeEntry?.quickAdd;
       const rawName = quickAdd !== undefined ? attributes[quickAdd] : undefined;
+      // A locked name is labelled as the canvas labels a locked person.
       const title =
-        quickAdd !== undefined && ready?.unavailable.includes(quickAdd)
-          ? intl.formatMessage(runtimeMessages.answerUnavailable)
-          : typeof rawName === 'string' && rawName.trim() !== ''
-            ? rawName
-            : intl.formatMessage(runtimeMessages.unnamed);
+        quickAdd !== undefined &&
+        Object.hasOwn(locked, quickAdd) &&
+        locked[quickAdd] === 'answered'
+          ? LOCKED_LABEL
+          : quickAdd !== undefined && unavailable.includes(quickAdd)
+            ? intl.formatMessage(runtimeMessages.answerUnavailable)
+            : typeof rawName === 'string' && rawName.trim() !== ''
+              ? rawName
+              : intl.formatMessage(runtimeMessages.unnamed);
       return {
         kind: 'node',
         title,
@@ -797,8 +791,6 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
           {
             entityId: selectedNode[entityPrimaryKeyProperty],
             attributes,
-            unavailable: ready?.unavailable,
-            passphraseStatus: selectedNodePassphraseStatus,
           },
         ],
       };
@@ -848,8 +840,6 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
       form={shown.form}
       subject={shown.subject}
       attributes={section.attributes}
-      unavailable={section.unavailable}
-      passphraseStatus={section.passphraseStatus}
       onSave={(id, data) =>
         shown.kind === 'node'
           ? actions.updateNodeAttributes(id, data, `node-attr:${id}`)
