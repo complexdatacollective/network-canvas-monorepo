@@ -3,7 +3,7 @@ title: Diccionario de datos de exportación
 navOrder: 2
 toc: true
 date: 5th October 2026
-translatedFrom: cbe2a2b8eb269f4f8cbc83f6e92e15db2a295653
+translatedFrom: 7360b8fa04c00ef37f1e63dd82d3767f8cfaf46b
 ---
 
 <Definition>
@@ -157,6 +157,13 @@ activada la opción **Usar coordenadas de la pantalla**).
 
 Un nodo que nunca se colocó genera celdas vacías en CSV y ningún valor en
 GraphML.
+
+En un protocolo del esquema 9, las posiciones se guardan en
+[disposiciones](/es/design-protocols/key-concepts/codebook#layouts) en lugar de
+en variables de disposición. Cada disposición se exporta de la misma manera que
+una variable de disposición, con columnas que llevan el nombre de la
+disposición. Un nodo solo tiene valores en las disposiciones en las que se
+colocó.
 
 ### Ubicación {#location}
 

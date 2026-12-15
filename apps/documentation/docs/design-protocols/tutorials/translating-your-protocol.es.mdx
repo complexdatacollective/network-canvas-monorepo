@@ -2,7 +2,7 @@
 title: Traducir tu protocolo
 navOrder: 4
 date: 22nd October 2026
-translatedFrom: 382d0bc62ba70aac5fa3f06ce2d437f83a80da9b
+translatedFrom: 1a0d4e6fe7da57847d69eecd9c2384d99c8dbced
 ---
 
 <Definition>
@@ -55,8 +55,8 @@ Se puede traducir todo el texto que leen quienes participan. Esto incluye:
 - las etiquetas de las opciones de respuesta, y las etiquetas de cada extremo de un control deslizante
 - el texto de las etapas «Información», incluidas las descripciones de sus imágenes, audio y vídeo
 - el texto de otras interfaces, como la explicación de una etapa de [anonimización](/es/design-protocols/interface-documentation/anonymisation)
-- las etiquetas de los atributos y los tipos de vínculo que resalta y dibuja una vista predefinida de una etapa [«Narrativa»](/es/design-protocols/interface-documentation/narrative) (una configuración de visualización de la red que defines en esa etapa; consulta [Etiquetas en la leyenda de una etapa «Narrativa»](#labels-in-a-narrative-stages-legend))
-- las etiquetas de los tipos de vínculo que una etapa [«Compositor de redes»](/es/design-protocols/interface-documentation/network-composer) permite trazar a quienes participan (consulta [Etiquetas de los tipos de vínculo de «Compositor de redes»](#labels-for-network-composer-edge-types))
+- las etiquetas de los resaltados y los tipos de vínculo de una vista predefinida de una etapa [«Narrativa»](/es/design-protocols/interface-documentation/narrative) (una configuración de visualización de la red que defines en esa etapa; consulta [Etiquetas en la leyenda de una etapa «Narrativa»](#labels-in-a-narrative-stages-legend))
+- las etiquetas de los tipos de vínculo que una etapa [«Compositor de redes»](/es/design-protocols/interface-documentation/network-composer) permite trazar a quienes participan, y las etiquetas de los botones de sus tipos de nodo (consulta [Etiquetas de los tipos de vínculo de «Compositor de redes»](#labels-for-network-composer-edge-types))
 - la redacción que muestra una etapa alrededor de su contenido, como el botón de la etapa «Pantalla de finalización», los avisos de mínimo y máximo de una etapa «Generador de nombres» o la información emergente de las herramientas de una etapa «Compositor de redes» (consulta [Redacción de las etapas](#stage-wording))
 - los botones y mensajes comunes a todas las etapas, como «Volver», «Continuar» y los mensajes que se muestran cuando una respuesta no es válida, y las palabras que muestran por igual todas las etapas de un mismo tipo, como los botones de zoom de una etapa «Genealogía familiar» (consulta [Redacción de la entrevista](#interview-text))
 
@@ -261,11 +261,13 @@ Un protocolo con un solo idioma no muestra menús de idioma.
 
 ### Etiquetas en la leyenda de una etapa «Narrativa» {#labels-in-a-narrative-stages-legend}
 
-Una vista predefinida de una etapa [«Narrativa»](/es/design-protocols/interface-documentation/narrative) puede resaltar los nodos que tienen uno o varios atributos de verdadero o falso, y dibujar uno o varios tipos de vínculo. Durante la entrevista, el selector de vistas predefinidas enumera estos atributos y tipos de vínculo por su etiqueta. En el editor de la etapa «Narrativa», cada atributo y tipo de vínculo marcado en **Resaltado de nodos** y **Vínculos mostrados** tiene un campo **Etiqueta para «…»**, que inicialmente contiene el nombre del atributo o del tipo de vínculo y tiene un menú de idioma como cualquier otro campo de texto. Cada atributo resaltado y cada tipo de vínculo dibujado necesita una etiqueta.
+Una vista predefinida de una etapa [«Narrativa»](/es/design-protocols/interface-documentation/narrative) puede tener uno o varios resaltados, y puede dibujar uno o varios tipos de vínculo. Durante la entrevista, el selector de vistas predefinidas enumera estos resaltados y tipos de vínculo por su etiqueta. En el editor de la etapa «Narrativa», cada resaltado que añades con **Añadir un resaltado** tiene un campo **Etiqueta del resaltado**, que rellenas tú. Cada tipo de vínculo que eliges en **Vínculos mostrados** tiene un campo de etiqueta, que inicialmente contiene el nombre del tipo de vínculo. Ambos campos tienen un menú de idioma, como cualquier otra cadena traducible. Cada resaltado y cada tipo de vínculo dibujado necesita una etiqueta.
 
 ### Etiquetas de los tipos de vínculo de «Compositor de redes» {#labels-for-network-composer-edge-types}
 
 Cada tipo de vínculo que una etapa [«Compositor de redes»](/es/design-protocols/interface-documentation/network-composer) permite trazar a quienes participan tiene una etiqueta, con la que quienes participan eligen el tipo de vínculo en la barra de herramientas de la etapa y que sirve de título al formulario para ese tipo de vínculo. La etiqueta se escribe en el editor de etapas, debajo del tipo de vínculo. Mientras no se escriba una etiqueta, se usa como etiqueta el nombre del tipo de vínculo. La etiqueta tiene un menú de idioma como cualquier otro campo de texto.
+
+Cada entrada de tipo de nodo de una etapa «Compositor de redes» también tiene una **Etiqueta del botón**, que es la etiqueta del botón **Añadir un elemento** de la etapa para ese tipo de nodo. La etiqueta es inicialmente el nombre del tipo de nodo, y tiene un menú de idioma como cualquier otra cadena traducible.
 
 ## Palabras que aporta Network Canvas {#words-network-canvas-supplies}
 

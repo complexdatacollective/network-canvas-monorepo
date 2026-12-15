@@ -1,12 +1,12 @@
 ---
 title: Classement par catégories
 navOrder: 13
-translatedFrom: 6883e69b34ca7524c7fbe4ddc7fea28d6ce6abe7
+translatedFrom: 876297af3a25fd98947f97b7078711fe123a4905
 ---
 
 <InterfaceSummary type="CategoricalBin">
 
-<InterfaceMeta type="Interpréteur de noms" creates="Attributs catégoriels" usesprompts="true">
+<InterfaceMeta type="Interpréteur de noms" creates="Attributs catégoriels sur un seul type de nœud" usesprompts="true">
 
 </InterfaceMeta>
 
@@ -17,6 +17,12 @@ L’interface « Classement par catégories » est une interface de type inter
 ## Configurer une étape « Classement par catégories » {#configuring-categorical-bin}
 
 Une étape « Classement par catégories » peut comporter plusieurs [consignes](/fr/design-protocols/key-concepts/prompts), chacune portant sur un seul attribut catégoriel.
+
+<AppOnly app="current">
+
+Dans un protocole de schéma 9, une étape « Classement par catégories » utilise un seul type de nœud. Seules les étapes « Sociogramme », « Narration » et « Compositeur de réseau », ainsi que les consignes des étapes de recensement, peuvent utiliser plusieurs types de nœuds.
+
+</AppOnly>
 
 <AppOnly app="current">
 

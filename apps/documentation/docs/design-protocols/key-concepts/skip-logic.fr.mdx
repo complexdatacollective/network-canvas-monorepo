@@ -1,7 +1,7 @@
 ---
 title: Logique de saut
 navOrder: 10
-translatedFrom: 7793617b565a9f796cc346f10c6a8a2ad5ee49c6
+translatedFrom: 6e288f38ac5e77f76c6e237fbb163f4da1c3c633
 ---
 
 <Definition>
@@ -50,6 +50,12 @@ La construction des règles est la partie la plus fondamentale de la création d
 - **Règles d’« attribut »** : ces règles vous permettent d’interroger la valeur d’un attribut sur un type d’entité donné. Par exemple, vous pouvez interroger la valeur d’un attribut appelé `age` sur un type d’alter appelé « Person » (personne). Vous pouvez évaluer le résultat à l’aide de l’un des opérateurs logiques proposés, qui varient selon le type d’attribut. Par exemple, les attributs numériques vous permettent d’utiliser des opérateurs comme _est supérieur à_ et _est inférieur à_. Ce type de règle ne s’applique qu’aux règles portant sur les alters et sur l’ego.
 
 Les opérateurs disponibles pour une règle d’attribut dépendent du type de l’attribut, exactement comme pour le [filtrage du réseau](/fr/design-protocols/key-concepts/network-filtering). Les attributs de texte peuvent être comparés avec _est exactement_, _n’est pas_ et, à partir du schéma 8, _contient_ et _ne contient pas_. Pour les attributs ordinaux et catégoriels, les opérateurs _inclut_ et _exclut_ acceptent **plusieurs** valeurs sélectionnées, de sorte qu’une seule règle peut correspondre à n’importe laquelle de plusieurs options de réponse.
+
+<AppOnly app="current">
+
+Dans un protocole de schéma 9, une règle sur les liens ne tient pas compte de l’orientation d’un type de lien [orienté](/fr/design-protocols/key-concepts/codebook#directed-edge-types) : elle vérifie si un lien de ce type existe ou quels sont ses attributs, mais ne peut pas vérifier quel nœud est sa source. Les évolutions prévues sur ce point sont suivies dans le [ticket n° 2725](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2725).
+
+</AppOnly>
 
 ## L’opérateur de jonction {#the-join-operator}
 
