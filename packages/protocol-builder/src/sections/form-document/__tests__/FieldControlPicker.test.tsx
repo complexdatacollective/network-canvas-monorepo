@@ -2,8 +2,8 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
   fixtureTypeId,
@@ -188,7 +188,9 @@ const openForm = async (
     [FLAGGED]: { ...flagged, options: ANSWERS },
   });
   await harness.opened();
-  const editor = await formEditor();
+  const editor = await formEditor(
+    options.locale === 'es' ? 'Contenido del formulario' : undefined,
+  );
   // Every field with an attribute is drawn with it.
   await waitFor(() => {
     for (const field of fields) {
@@ -587,7 +589,8 @@ describe('the input control popup of a field with an attribute', () => {
     expect(
       screen.getByRole('dialog', { name: 'Input control' }),
     ).toBeInTheDocument();
-    const list = await openControlList(harness, popup);
+    // The select's label is shown, so it is in the interface language.
+    const list = await openControlList(harness, popup, 'Control de entrada');
     expect(
       list.getByRole('option', { name: 'Área de texto' }),
     ).toBeInTheDocument();

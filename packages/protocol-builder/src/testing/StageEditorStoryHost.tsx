@@ -4,16 +4,16 @@ import { Button } from '@codaco/fresco-ui/Button';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import {
+  sectionId,
+  type ProtocolSectionId,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   creationIndex,
   isProtocolObjectId,
   type StageType,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import {
-  sectionId,
-  type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
 
 import {
   type ProtocolLocalization,

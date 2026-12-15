@@ -1,10 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { expect } from 'vitest';
 
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import {
+  sectionId,
+  type SectionRef,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { Codebook, StageType } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId, type SectionRef } from '@codaco/studio-sync/taxonomy';
 
 import {
   blockFor,

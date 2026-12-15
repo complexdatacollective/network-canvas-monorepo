@@ -1,6 +1,7 @@
 import { get, set } from 'es-toolkit/compat';
 import { describe, expect, it } from 'vitest';
 
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   dynamicValueNameFor,
   type InterfaceTextUpdate,
@@ -9,7 +10,6 @@ import {
   validateProtocol,
 } from '@codaco/protocol-validation';
 import base from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { newStageFields } from '../../../interfaces/templates.ts';
 import { isStageType, STAGE_TYPES } from '../../../stage-types.ts';

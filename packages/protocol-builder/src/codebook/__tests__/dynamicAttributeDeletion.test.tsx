@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { ProtocolLocalizationProvider } from '../../localization/ProtocolLocalization.tsx';
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';

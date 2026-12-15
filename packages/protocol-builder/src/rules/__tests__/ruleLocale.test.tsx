@@ -226,14 +226,14 @@ describe('a rule being written when the language changes', () => {
     // reading in the new language, which is the point of changing it.
     expect(
       await screen.findByRole('radio', {
-        name: 'Ego: comprobar uno de los atributos de ego.',
+        name: 'Participante: comparar uno de los atributos de la persona participante.',
       }),
     ).toBeChecked();
     // Found by the field's Spanish label, and still holding the attribute the
     // researcher chose: the picker shows the codebook's own name for it, which
     // is the researcher's and is never translated.
     expect(
-      within(attributeField('Atributo de ego')).getByText('EgoName'),
+      within(attributeField('Atributo de participante')).getByText('EgoName'),
     ).toBeVisible();
   });
 });

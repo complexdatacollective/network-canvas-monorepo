@@ -5,7 +5,12 @@ import { SuperJSON } from 'superjson';
 
 import { exitOffsetOf } from '../../storybook-support/drawerExit';
 import StoryInterviewShell from '../../storybook-support/StoryInterviewShell';
-import { buildInterview, type Family } from './FamilyPedigree.stories';
+import {
+  buildInterview,
+  type Family,
+  nextFrame,
+  settled,
+} from './FamilyPedigree.stories';
 
 /**
  * The family tree's canvas: what stays in view, and where, as the family is
@@ -71,22 +76,6 @@ const inside = (inner: Box, outer: Box) =>
 const isDisabled = (button: HTMLElement) =>
   button.getAttribute('aria-disabled') === 'true' ||
   (button as HTMLButtonElement).disabled;
-
-const nextFrame = () =>
-  new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
-
-/** Waits for the canvas to stop moving: the same transform for five frames. */
-async function settled(canvasElement: HTMLElement) {
-  const content = within(canvasElement).getByTestId('pedigree-canvas-content');
-  let last = '';
-  let steady = 0;
-  for (let frame = 0; frame < 300 && steady < 5; frame++) {
-    await nextFrame();
-    const now = getComputedStyle(content).transform;
-    steady = now === last ? steady + 1 : 0;
-    last = now;
-  }
-}
 
 const personSymbol = (canvasElement: HTMLElement, personId: string) => {
   const person = canvasElement.querySelector(

@@ -1,8 +1,8 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { dynamicValueNameFor } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { composerHolding } from '../../editors/network-composer/__tests__/composerFixtures.tsx';
 import {

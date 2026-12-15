@@ -100,9 +100,7 @@ import {
 import { type RootState, useAppDispatch } from '../../store/store';
 import { useInterviewToast } from '../../toast/useInterviewToast';
 import type { Direction, StageProps } from '../../types';
-import { getDecryptionScope } from '../Anonymisation/decryptionScope';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
-import { useReportUnreadable } from '../Anonymisation/useReportUnreadable';
 import { interfaceMessages } from '../messages';
 import {
   createUndoStore,
@@ -153,7 +151,7 @@ import PersonForm, {
   type PersonFormResult,
 } from './components/PersonForm';
 import PersonNode from './components/PersonNode';
-import { decryptDetails, useDecryptedNames } from './encryptedNames';
+import { useDecryptedNames } from './encryptedNames';
 import {
   changeBetween,
   type FamilyHistoryPoint,
@@ -478,18 +476,18 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
 
   // When the study encrypts the name attribute, names are written with the
   // interview's key and decrypted with it to be shown. Until the passphrase
-  // is entered, people are shown by labels, and nothing that could write a
-  // name can be done: the participant is asked for it, as other stages with
-  // encrypted names ask.
+  // is entered, people are shown by labels, and nobody can be added: the
+  // participant is asked for it, as other stages with encrypted names ask.
+  // Someone already in the family can still be edited, with each protected
+  // answer locked.
   const { unlocked, passphraseChosen, requirePassphrase } = usePassphrase();
-  const reportUnreadable = useReportUnreadable();
   const personVariables = useMemo(
     () => codebook.node?.[config.personType]?.variables ?? {},
     [codebook, config.personType],
   );
   // Every attribute the stage writes from what the participant types — the
   // name and the researcher's own fields — that the study encrypts. Adding
-  // or changing someone writes them, so either waits for the passphrase.
+  // someone writes them, so it waits for the passphrase.
   const encryptedAttributes = useMemo(
     () =>
       [
@@ -505,7 +503,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   const encryptNames = encryptedAttributes.includes(config.nameAttribute);
   // Names that cannot be read yet are shown as labels.
   const namesLocked = encryptNames && !unlocked;
-  // Nobody can be added or changed.
+  // Nobody can be added, connected or disconnected.
   const detailsLocked = encryptDetails && !unlocked;
   // When the stage leaves the wording to the participant, the question is
   // asked, and held open, until they answer it (below). While it is held
@@ -528,7 +526,16 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   useEffect(() => {
     if (encryptDetails) requirePassphrase();
   }, [encryptDetails, requirePassphrase]);
-  const [passphraseOpen, setPassphraseOpen] = useState(false);
+  // Whether a new passphrase is being chosen is fixed when the dialog opens,
+  // so accepting one does not change the dialog while it closes.
+  const [passphraseDialog, setPassphraseDialog] = useState({
+    show: false,
+    choosing: false,
+  });
+  const closePassphraseDialog = useCallback(
+    () => setPassphraseDialog((current) => ({ ...current, show: false })),
+    [],
+  );
   const decryption = useDecryptedNames({
     nodes,
     nameAttribute: config.nameAttribute,
@@ -1407,7 +1414,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   const askForPassphrase = () => {
     requirePassphrase();
     setAnnouncement(intl.formatMessage(passphraseNotice));
-    setPassphraseOpen(true);
+    setPassphraseDialog({ show: true, choosing: !passphraseChosen });
   };
 
   const openAddPanel = (relation: Relation, anchor: Person) => {
@@ -1708,7 +1715,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     if (item.kind === 'parents') {
       openAddPanel('parent', person);
     } else {
-      void openEdit(
+      openEdit(
         person.id,
         item.kind === 'siblings'
           ? 'sibling'
@@ -1719,58 +1726,20 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     }
   };
 
-  const openEdit = async (
-    personId: string,
-    addAfterwards?: 'sibling' | 'child',
-  ) => {
-    if (detailsLocked) {
-      askForPassphrase();
-      return;
-    }
+  // Editing opens while the passphrase is not in force too: the form shows
+  // each answer it protects as a locked field, and the other answers can be
+  // changed (see `PersonForm`).
+  const openEdit = (personId: string, addAfterwards?: 'sibling' | 'child') => {
     if (framingUnanswered) {
       setFramingOpen(true);
       return;
     }
-    const recorded = family.byId.get(personId);
-    if (!recorded) return;
-    // The researcher's encrypted fields open on what was typed. One that can
-    // never be read opens unavailable, and is kept as stored unless the
-    // participant answers it again.
-    const node = nodes.find(
-      (candidate) => candidate[entityPrimaryKeyProperty] === personId,
-    );
-    const details = node
-      ? await decryptDetails(
-          node,
-          formFields.map((field) => field.variable),
-          personVariables,
-          // oxlint-disable-next-line typescript/unbound-method -- the scope registry is keyed by this exact function, so it cannot be wrapped; Redux's getState does not read `this`
-          getDecryptionScope(store.getState),
-        )
-      : undefined;
-    if (details?.status === 'locked') {
-      askForPassphrase();
-      return;
-    }
-    for (const reason of details?.unreadable ?? []) reportUnreadable(reason);
-    const unavailable = details?.unavailable ?? [];
-    const attributes = Object.fromEntries(
-      Object.entries(recorded.attributes).filter(
-        ([variable]) => !unavailable.includes(variable),
-      ),
-    );
-    for (const [variable, value] of details?.values ?? []) {
-      writeOwnProperty(attributes, variable, value);
-    }
-    const person = { ...recorded, attributes };
+    const person = family.byId.get(personId);
+    if (!person) return;
     setPanel({
       open: true,
       key: uuid(),
-      mode: {
-        kind: 'edit',
-        person,
-        unavailable,
-      },
+      mode: { kind: 'edit', person },
       ...(addAfterwards ? { addAfterwards } : {}),
     });
   };
@@ -1916,7 +1885,9 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
   // Selecting a person (click, tap, Enter or Space) opens their details. The
   // panel returns focus to them when it closes.
   const handleActivate = (personId: string) => {
-    if (detailsLocked) {
+    // Without the passphrase, selecting still opens a person's details, but
+    // nominating, connecting and disconnecting wait for it.
+    if (detailsLocked && (nomination || tool !== 'pointer')) {
       setLastFocusedId(personId);
       askForPassphrase();
       return;
@@ -1951,7 +1922,7 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     setLastFocusedId(personId);
     if (lastPointerType.current === 'touch') setFocusedId(personId);
     lastPointerType.current = null;
-    void openEdit(personId);
+    openEdit(personId);
   };
 
   // Roving focus: the family is a single tab stop, and the arrow keys move
@@ -2262,13 +2233,15 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
     result: PersonFormResult,
   ): Promise<FormSubmissionResult> => {
     if (!panel) return { success: true };
-    // Without the key (it went while the panel was open) nothing typed could
-    // be saved, so the panel stays open until the passphrase is entered.
-    if (detailsLocked) {
+    const { mode } = panel;
+    // Without the key (it went while the panel was open) a new person's
+    // details could not be saved, so the panel stays open until the
+    // passphrase is entered. An edit saves without it: the form leaves out
+    // every answer that the key protects.
+    if (detailsLocked && mode.kind === 'add') {
       askForPassphrase();
       return { success: false };
     }
-    const { mode } = panel;
     const typedName = readOwnProperty(result.set, config.nameAttribute);
 
     if (mode.kind === 'edit') {
@@ -3301,10 +3274,10 @@ const FamilyPedigree = ({ stage }: StageProps<'FamilyPedigree'>) => {
           {announcement}
         </div>
         <PassphraseOverlay
-          show={passphraseOpen}
-          choosing={!passphraseChosen}
-          onAccepted={() => setPassphraseOpen(false)}
-          onClose={() => setPassphraseOpen(false)}
+          show={passphraseDialog.show}
+          choosing={passphraseDialog.choosing}
+          onAccepted={closePassphraseDialog}
+          onClose={closePassphraseDialog}
         />
         <PersonDrawer
           popupRef={drawerRef}

@@ -538,16 +538,13 @@ describe('TranslationTable', () => {
     await user.selectOptions(filterMenu(), 'Missing in any shown language');
 
     // Neither stage's name or content is translated into every language.
-    // Network Canvas supplies the default label of a node only in English
-    // until its wording is translated, so it is missing in Spanish too.
-    expect(shownCount()).toHaveTextContent('Showing 6 of 30 strings');
+    expect(shownCount()).toHaveTextContent('Showing 5 of 30 strings');
     expect(rowHeaders().map(rowName)).toEqual([
       'Stage name',
       'Content',
       'Stage name',
       'Content',
       'closeness › Option 1 label',
-      'Messages › Default node label',
     ]);
     const thanks = screen
       .getByRole('link', { name: 'Thanks' })
@@ -573,10 +570,8 @@ describe('TranslationTable', () => {
 
     await user.selectOptions(filterMenu(), 'Missing Spanish');
 
-    // The two of the second stage, and the default label of a node, which
-    // Network Canvas supplies only in English until its wording is
-    // translated.
-    expect(shownCount()).toHaveTextContent('Showing 3 of 30 strings');
+    // The two of the second stage.
+    expect(shownCount()).toHaveTextContent('Showing 2 of 30 strings');
     expect(screen.getByRole('link', { name: 'Thanks' })).toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Welcome' }),
@@ -598,7 +593,7 @@ describe('TranslationTable', () => {
     renderTable();
 
     expect(filterMenu()).toHaveDisplayValue('Missing Spanish');
-    expect(shownCount()).toHaveTextContent('Showing 3 of 30 strings');
+    expect(shownCount()).toHaveTextContent('Showing 2 of 30 strings');
   });
 
   it('opens on one language beside the default language when a link asks for it', () => {

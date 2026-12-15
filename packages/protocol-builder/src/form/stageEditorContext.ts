@@ -1,8 +1,8 @@
 import { type ContextType, createContext, useContext } from 'react';
 
 import type { FormStoreContext } from '@codaco/fresco-ui/form/store/formStoreProvider';
+import type { Command } from '@codaco/protocol-builder-core/sections/apply';
 import type { InterfaceTextUpdate } from '@codaco/protocol-validation';
-import type { Command } from '@codaco/studio-sync/apply';
 
 import type {
   StageCreation,

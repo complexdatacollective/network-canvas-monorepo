@@ -50,7 +50,7 @@ function AnonymisationInner(props: AnonymisationProps) {
   const {
     stage: { explanationText, validation },
   } = props;
-  const { unlocked, passphraseChosen, unlock } = usePassphrase();
+  const { unlocked, passphraseChosen, unlock, lockedNotice } = usePassphrase();
   // Once a passphrase has been chosen in this interview, this stage only asks
   // for it again: it is checked, not chosen, so it needs no confirmation and
   // the length rules do not apply to it.
@@ -206,9 +206,7 @@ function AnonymisationInner(props: AnonymisationProps) {
                     >
                       {!choosing && (
                         <Paragraph>
-                          <AppMessage
-                            message={runtimeMessages.choosePassphraseHelp}
-                          />
+                          <AppMessage message={lockedNotice} />
                         </Paragraph>
                       )}
                       <Field

@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { useGoToProblem } from '../../../localization/ProtocolLocalization.tsx';
 import {

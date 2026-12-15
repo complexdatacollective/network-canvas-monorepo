@@ -6,9 +6,9 @@ import { describe, expect, it } from 'vitest';
 import { ecosystemLocales, loadCatalog } from '@codaco/app-i18n/locales';
 import { AppI18nProvider } from '@codaco/app-i18n/react';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import StageEditorShell from '../../form/StageEditorShell.tsx';
 import { protocolBuilderCatalogLoaders } from '../../locales/catalogs.ts';

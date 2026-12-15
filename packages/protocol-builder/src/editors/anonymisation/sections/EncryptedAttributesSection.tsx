@@ -12,6 +12,7 @@ import UnconnectedField from '@codaco/fresco-ui/form/Field/UnconnectedField';
 import CheckboxGroupField from '@codaco/fresco-ui/form/fields/CheckboxGroup';
 import Section from '@codaco/fresco-ui/Section';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   attributesReadByFunction,
   type ConditionRule,
@@ -24,7 +25,6 @@ import {
   type Variable,
   VariableTypes,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { documentWithUpdatedVariable } from '../../../codebook/editing.ts';
 import { useCodebookSectionWrite } from '../../../codebook/writes.ts';

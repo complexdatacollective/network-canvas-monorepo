@@ -36,7 +36,6 @@
     "@codaco/protocol-validation": "workspace:^",
     "@codaco/protocols": "workspace:^",
     "@codaco/shared-consts": "workspace:^",
-    "@codaco/studio-sync": "workspace:^",
     "@codaco/tailwind-config": "workspace:^",
     "@codaco/tsconfig": "workspace:^",
     "@reduxjs/toolkit": "catalog:",

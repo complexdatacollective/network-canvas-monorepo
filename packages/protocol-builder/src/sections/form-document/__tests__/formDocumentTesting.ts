@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { expect } from 'vitest';
 
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import {
   fixtureTypeId,
@@ -11,9 +11,12 @@ import type { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 
 type Harness = ReturnType<typeof renderStageEditor>;
 
-/** The form's editor. */
-export const formEditor = () =>
-  screen.findByRole('textbox', { name: 'Form content' });
+/**
+ * The form's editor, found by its label: 'Form content' in English, or the
+ * label in the interface language that the editor was rendered in.
+ */
+export const formEditor = (label = 'Form content') =>
+  screen.findByRole('textbox', { name: label });
 
 /** The frame of the block for `fieldId`. */
 export const blockFor = (editor: HTMLElement, fieldId: string): HTMLElement => {
@@ -262,16 +265,23 @@ export const openControlPopup = async (
   return controlPopup();
 };
 
-/** The select of the input control popup `popup`. */
-export const controlSelectIn = (popup: ReturnType<typeof within>) =>
-  popup.getByRole('combobox', { name: 'Input control' });
+/**
+ * The select of the input control popup `popup`, found by its label:
+ * 'Input control' in English, or the label in the interface language that
+ * the editor was rendered in.
+ */
+export const controlSelectIn = (
+  popup: ReturnType<typeof within>,
+  label = 'Input control',
+) => popup.getByRole('combobox', { name: label });
 
 /** Opens the list of input controls of the popup `popup`. */
 export const openControlList = async (
   harness: Harness,
   popup: ReturnType<typeof within>,
+  label?: string,
 ) => {
-  await harness.user.click(controlSelectIn(popup));
+  await harness.user.click(controlSelectIn(popup, label));
   return within(await screen.findByRole('listbox'));
 };
 

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import { Button } from '@codaco/fresco-ui/Button';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { useCodebookDefinitionSlot } from '../../fields/dynamicText/codebookDefinitionSlot.ts';
 import { fixtureTypeId } from '../../testing/protocolFixture.ts';

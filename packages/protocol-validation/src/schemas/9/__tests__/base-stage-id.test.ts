@@ -4,8 +4,7 @@ import { testId } from '../../../__tests__/testIds.ts';
 import { localized } from '../../../utils/test-utils.ts';
 import { baseStageSchema } from '../stages/base.ts';
 
-// Hosts store stage ids in bounded columns (Studio's interview records accept
-// 1 to 128 characters); a UUID always fits.
+// Hosts store stage ids in bounded columns; a UUID always fits.
 describe('baseStageSchema id', () => {
   const idIssue = (id: unknown) => {
     const result = baseStageSchema.safeParse({

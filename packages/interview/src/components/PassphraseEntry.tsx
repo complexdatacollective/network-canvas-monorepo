@@ -16,17 +16,20 @@ import PassphraseOverlay from './PassphraseOverlay';
 
 type PassphraseEntryProps = {
   /**
-   * Whether saving the form needs the passphrase, which has not been entered:
-   * `passphraseNeeded` from the form's validation network.
+   * Whether the form needs the passphrase, which has not been entered: to
+   * save (`passphraseNeeded` from the form's validation network), or to show
+   * and change a locked answer (`lockedForPassphrase` from
+   * `useProtocolForm`).
    */
   needed: boolean;
 };
 
 /**
- * Takes the passphrase from inside a modal form whose save needs it. The
+ * Takes the passphrase from inside a modal form that needs it. The
  * navigation's prompter can't be reached while the modal is open, and leaving
  * the modal discards its answers, so a save refused for want of the
- * passphrase could otherwise never be retried. Render it whether or not it is
+ * passphrase could otherwise never be retried, and a locked answer could not
+ * be changed without losing the others. Render it whether or not it is
  * needed: the passphrase dialog it opens stays mounted to close once the
  * passphrase is accepted, which is when the button goes.
  */

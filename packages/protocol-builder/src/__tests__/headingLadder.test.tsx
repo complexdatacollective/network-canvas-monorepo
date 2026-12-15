@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 
 import Dialog from '@codaco/fresco-ui/dialogs/Dialog';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { CodebookEditorHost } from '../codebook/__tests__/codebookEditorHost.tsx';
 import CodebookEntityEditor from '../codebook/components/CodebookEntityEditor.tsx';

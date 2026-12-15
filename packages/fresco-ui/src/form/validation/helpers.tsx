@@ -16,6 +16,7 @@ import type {
   ValidationResult,
 } from '../store/types';
 import { validations } from './functions';
+import isUnanswered from './utils/isUnanswered';
 
 let defaultHelperIntl: IntlShape | undefined;
 
@@ -184,7 +185,11 @@ export function makeValidationFunction(
     z.unknown().check(
       z.superRefine(async (fieldValue, ctx) => {
         let context = validationContext;
-        if (validationContext?.resolveNetwork) {
+        // Every check that compares with the network passes an unanswered
+        // field, so the network is not resolved for one. A network that
+        // cannot be resolved (answers it holds are locked) then fails only
+        // the fields that have an answer to compare.
+        if (validationContext?.resolveNetwork && !isUnanswered(fieldValue)) {
           try {
             context = {
               ...validationContext,

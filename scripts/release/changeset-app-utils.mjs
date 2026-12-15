@@ -60,29 +60,18 @@ export const GATED_PRODUCT_PACKAGES = [
   '@codaco/documentation',
   'networkcanvas.com',
   '@codaco/protocol-review-worker',
-  '@codaco/studio-api',
-  '@codaco/studio-contract',
-  '@codaco/studio-sync',
-  '@codaco/studio-web',
 ];
 
 export const GATED_PRODUCT_DIRS = {
   '@codaco/documentation': 'apps/documentation',
   'networkcanvas.com': 'apps/networkcanvas.com',
   '@codaco/protocol-review-worker': 'workers/protocol-review',
-  '@codaco/studio-api': 'apps/studio/api',
-  '@codaco/studio-contract': 'packages/studio-contract',
-  '@codaco/studio-sync': 'packages/studio-sync',
-  '@codaco/studio-web': 'apps/studio/web',
 };
 
-// Documentation, Website, the protocol review Worker, and Studio keep
-// separately generated release PRs because they release independently from
-// the normal Changesets lane. Architect and Interviewer are private packages
-// in that normal lane alongside libraries. The Studio lane spans all four
-// Studio workspace packages — the two deployable halves plus their private
-// boundary packages — so a Studio changeset can name any of them without
-// touching the normal lane.
+// Documentation, Website, and the protocol review Worker keep separately
+// generated release PRs because they release independently from the normal
+// Changesets lane. Architect and Interviewer are private packages in that
+// normal lane alongside libraries.
 //
 // The protocol review Worker has a lane of its own rather than a place in the
 // normal one because it is a service with a budget, not an app: merging its
@@ -93,12 +82,6 @@ export const GATED_PRODUCT_RELEASE_LANES = {
   'documentation': ['@codaco/documentation'],
   'website': ['networkcanvas.com'],
   'protocol-review': ['@codaco/protocol-review-worker'],
-  'studio': [
-    '@codaco/studio-api',
-    '@codaco/studio-contract',
-    '@codaco/studio-sync',
-    '@codaco/studio-web',
-  ],
 };
 
 export function releaseLaneForProduct(
@@ -161,8 +144,7 @@ export function missingBundlingApps(
 // Being private is not the qualifying property on its own: `@codaco/architect`,
 // `@codaco/interviewer`, `fresco` and `@codaco/background-creator` are private
 // and deploy from the normal lane; `@codaco/art` and `@codaco/interface-images`
-// are private and versioned in it on purpose (both carry a `CHANGELOG.md`); and
-// the Studio packages are private and released by the Studio lane. What
+// are private and versioned in it on purpose (both carry a `CHANGELOG.md`). What
 // qualifies is having none of those paths, which every manifest already says —
 // so this is read from the workspace rather than typed out. A hand list is what
 // goes quiet at exactly the wrong moment: #1842 split

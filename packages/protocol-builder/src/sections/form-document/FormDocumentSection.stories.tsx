@@ -3,9 +3,9 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { fieldBlockMarkdown } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { alterFormStageEditor } from '../../editors/alter-form/AlterFormStageEditor.ts';
 import { egoFormStageEditor } from '../../editors/ego-form/EgoFormStageEditor.ts';

@@ -6,7 +6,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
 import ToggleField from '@codaco/fresco-ui/form/fields/ToggleField';
 import type { FieldValue } from '@codaco/fresco-ui/form/store/types';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
 import { LocalizedInputField } from '../../../fields/LocalizedStringField.tsx';
 import type { RowPreviewProps } from '../../../form/rowDialog.tsx';

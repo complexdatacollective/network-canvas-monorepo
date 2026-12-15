@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import isUnanswered from '@codaco/fresco-ui/form/validation/utils/isUnanswered';
 import { withInterfaceText } from '@codaco/interview/supplied-wording';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   createDefaultFinishSessionStage,
   createProtocolObjectId,
@@ -17,8 +19,6 @@ import {
   fieldBlockMarkdown,
 } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
   attributeField,

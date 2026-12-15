@@ -8,11 +8,11 @@ import {
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   fieldBlockMarkdown,
   isProtocolObjectId,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import type { RowValues } from '../../form/rowDialog.tsx';
 import { translationText } from '../../localization/localizedText.ts';

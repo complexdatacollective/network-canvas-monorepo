@@ -1,3 +1,4 @@
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   collectLocalizedStringsFromSchema,
   dynamicValueReferencesIn,
@@ -7,7 +8,6 @@ import {
   withoutUnusedTextDefinitions,
   withoutVersionsForRemovedOptions,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import {
   savedStageFields,

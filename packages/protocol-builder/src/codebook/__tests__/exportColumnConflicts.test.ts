@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { DEFAULT_LABEL, DEFAULT_NODE_LABEL } from '@codaco/protocol-validation';
 import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import type { ProtocolLocalization } from '../../localization/localizedText.ts';
 import type { ProtocolBuilderProtocolContext } from '../../protocol-context.ts';
@@ -384,7 +384,7 @@ describe('changing an attribute that is already in the codebook', () => {
   });
 
   describe('where the codebook already holds a clash', () => {
-    // Written when names were narrower, or by a collaborator's older Studio.
+    // Written when names were narrower, or by a collaborator's older editor.
     // Refusing every later save of the attributes involved would stop the
     // researcher changing anything but the thing they are asked to fix.
     const section = sectionOf({

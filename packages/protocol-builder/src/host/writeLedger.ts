@@ -2,7 +2,7 @@ import type {
   ResourceDescriptor,
   Revision,
 } from '@codaco/protocol-builder-core/contract/schemas';
-import type { ProtocolSectionId } from '@codaco/studio-sync/taxonomy';
+import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 /** What one write already did, for the retry that asks about it again. */
 export type CompletedWrite = Readonly<{

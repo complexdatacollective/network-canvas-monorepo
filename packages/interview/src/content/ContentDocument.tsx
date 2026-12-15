@@ -90,13 +90,20 @@ type ContentDocumentProps = Readonly<{
   blockImages?: MarkdownBlockImages;
   /**
    * Draws a form's field, by its id. Only a form's text places fields.
-   * `first` marks the field shown first when the document was first drawn,
-   * which a form that takes the focus gives it to.
+   * `first` marks the first field shown when the document was first drawn
+   * that can take the focus (see `canTakeFocus`), which a form that takes
+   * the focus gives it to.
    */
   renderField?: (
     fieldId: string,
     placement: Readonly<{ first: boolean }>,
   ) => ReactNode;
+  /**
+   * Whether a field can take the focus when the document is first drawn. A
+   * field whose answer is locked cannot. Every field can when this is not
+   * given.
+   */
+  canTakeFocus?: (fieldId: string) => boolean;
   /**
    * Told, before the document is painted and again whenever that changes,
    * whether the blocks it shows leave nothing to see (see `showsNothing`),
@@ -117,6 +124,7 @@ export function ContentDocument({
   allowedElements,
   blockImages,
   renderField,
+  canTakeFocus,
   onEmptyChange,
 }: ContentDocumentProps) {
   const resolveSource = useResolveLocalizedSource();
@@ -144,7 +152,9 @@ export function ContentDocument({
       ),
     [blocks],
   );
-  const [firstField] = useState(() => fieldIds[0]);
+  const [firstField] = useState(() =>
+    canTakeFocus === undefined ? fieldIds[0] : fieldIds.find(canTakeFocus),
+  );
 
   return (
     <>

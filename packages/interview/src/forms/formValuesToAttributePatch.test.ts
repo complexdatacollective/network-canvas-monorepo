@@ -194,4 +194,35 @@ describe('formValuesToAttributePatch', () => {
       patch: { set: { name: 'Amara' }, unset: [] },
     });
   });
+
+  it('never sets or unsets a locked field, whatever value the form holds for it', () => {
+    const result = formValuesToAttributePatch(
+      { name: undefined, nickname: 'Al', age: 34 },
+      {
+        ...allShown(['name', 'nickname', 'age']),
+        locked: ['name', 'nickname'],
+      },
+    );
+
+    expect(result).toEqual({
+      success: true,
+      patch: { set: { age: 34 }, unset: [] },
+    });
+  });
+
+  it('leaves a locked answer as it is stored when logic hides its field', () => {
+    const result = formValuesToAttributePatch(
+      { employed: 'no' },
+      {
+        fields: ['employed', 'employer', 'salary'],
+        shown: new Set(['employed']),
+        locked: ['salary'],
+      },
+    );
+
+    expect(result).toEqual({
+      success: true,
+      patch: { set: { employed: 'no' }, unset: ['employer'] },
+    });
+  });
 });

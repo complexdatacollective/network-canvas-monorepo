@@ -8,10 +8,10 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { withMod } from '@codaco/fresco-ui/testing/modKey';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { type Codebook, fieldBlockMarkdown } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
   attributeField,

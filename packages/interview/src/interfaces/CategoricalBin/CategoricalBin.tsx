@@ -155,12 +155,14 @@ function OtherResponse({
   // other Field (codebook + network + this stage's subject), scoped to the
   // dropped node via currentEntityId.
   const baseValidationContext = useStageSelector(getValidationContext);
-  const { context: validationNetwork, passphraseNeeded } = useValidationNetwork(
-    baseValidationContext,
-    baseValidationContext.stageSubject,
-    [variable],
-    nodeId,
-  );
+  const { contextFor: validationNetworkFor, passphraseNeeded } =
+    useValidationNetwork(
+      baseValidationContext,
+      baseValidationContext.stageSubject,
+      [variable],
+      nodeId,
+    );
+  const validationNetwork = validationNetworkFor(variable);
   const labelText = label.text;
 
   // Context-dependent rules (unique, sameAs, differentFrom,

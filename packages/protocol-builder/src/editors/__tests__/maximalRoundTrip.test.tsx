@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   collectLocalizedStringsFromSchema,
   dynamicValueNameFor,
@@ -9,7 +10,6 @@ import {
   type StageType,
 } from '@codaco/protocol-validation';
 import { formOf } from '@codaco/protocol-validation/testing';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { stageEditorRegistry } from '../../stageEditorRegistry.ts';
 import {

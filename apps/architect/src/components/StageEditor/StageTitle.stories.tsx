@@ -5,11 +5,11 @@ import { expect, waitFor, within } from 'storybook/test';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { EnclosingHeadingLevel } from '@codaco/fresco-ui/typography/EnclosingHeadingLevel';
 import Heading from '@codaco/fresco-ui/typography/Heading';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import StageEditor from '@codaco/protocol-builder/StageEditor';
 import { createInMemoryHost } from '@codaco/protocol-builder/testing/host/createInMemoryHost';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import StageTitle from './StageTitle';
 

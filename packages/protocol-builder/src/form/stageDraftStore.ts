@@ -2,8 +2,8 @@ import { isEqual } from 'es-toolkit';
 import { isEqual as isEqualDeep } from 'es-toolkit/compat';
 import { useMemo } from 'react';
 
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import type { InterfaceTextUpdate } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
 import { useStandingStageNameProposal } from '../naming/useStandingStageNameProposal.ts';

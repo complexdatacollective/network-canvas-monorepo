@@ -135,6 +135,31 @@ import type {
   VariableOptionInput,
 } from './types.ts';
 
+// Annotated so the published declaration names `Experiments` instead of
+// inlining its zod-inferred shape, which would import `zod` from a package
+// that does not depend on it.
+type SyntheticInterviewPayload = {
+  id: string;
+  startTime: Date;
+  finishTime: null;
+  exportTime: null;
+  lastUpdated: Date;
+  currentStep: number;
+  stageMetadata: Record<number, unknown> | null;
+  network: NcNetwork;
+  protocol: Omit<
+    ReturnType<SyntheticInterview['getProtocol']>,
+    'name' | 'description'
+  > & {
+    name: string;
+    description: null;
+    importedAt: Date;
+    isPreview: boolean;
+    isPending: boolean;
+    experiments?: Experiments;
+  };
+};
+
 const omittedAttributeValue = Symbol('omittedAttributeValue');
 import { ValueGenerator } from './ValueGenerator.ts';
 
@@ -2314,7 +2339,7 @@ export class SyntheticInterview {
     return network;
   }
 
-  getInterviewPayload(opts?: GetSessionInput) {
+  getInterviewPayload(opts?: GetSessionInput): SyntheticInterviewPayload {
     const now = new Date(2025, 0, 1);
     const protocol = this.getProtocol();
     const network = this.getNetwork();

@@ -5,10 +5,13 @@ import { describe, expect, it } from 'vitest';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { useFormValue } from '@codaco/fresco-ui/form/hooks/useFormValue';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import {
+  parseSectionId,
+  sectionId,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
 import { isProtocolObjectId } from '@codaco/protocol-validation';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { parseSectionId, sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { RuleEditorHost } from '../../rules/__tests__/ruleEditorHost.tsx';
 import type { RuleDraft } from '../../rules/rule.ts';

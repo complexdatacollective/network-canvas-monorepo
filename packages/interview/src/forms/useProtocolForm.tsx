@@ -25,6 +25,12 @@ import {
   type ProtocolObjectId,
   type StageSubject,
 } from '@codaco/protocol-validation';
+import {
+  entityPrimaryKeyProperty,
+  type NcEdge,
+  type NcNode,
+  writeOwnProperty,
+} from '@codaco/shared-consts';
 
 import { assetBlockImages } from '../components/AssetBlock';
 import { ContentDocument } from '../content/ContentDocument';
@@ -37,22 +43,39 @@ import {
   type LabelNode,
 } from '../dynamicValues/FormDynamicValues';
 import { useStageSelector } from '../hooks/useStageSelector';
+import { readEncryptedAttribute } from '../interfaces/Anonymisation/decryptionScope';
 import {
+  type LockedAnswers,
+  useProtectedFormValues,
+} from '../interfaces/Anonymisation/useProtectedFormValues';
+import {
+  getCodebookVariablesForProvidedSubject,
   getValidationContext,
   type Subject,
   selectFieldMetadataFromVariables,
   selectFieldMetadataWithSubject,
 } from '../selectors/forms';
 import { getCodebookVariablesForSubjectType } from '../selectors/protocol';
+import { getNetwork } from '../selectors/session';
+import type { RootState } from '../store/store';
 import { useVariableLabels } from './buildVariableLabels';
 import { coerceFormValues } from './coerceFormValues';
 import { formValuesToAttributePatch } from './formValuesToAttributePatch';
 import type { ProtocolFieldDefinition } from './ProtocolField';
 import ProtocolFormField from './ProtocolFormField';
 import { useFormDocument } from './useFormDocument';
-import { useValidationNetwork } from './useValidationNetwork';
+import {
+  useValidationNetwork,
+  type ValidationNetwork,
+} from './useValidationNetwork';
 
 const NO_VARIABLES: readonly string[] = [];
+
+const lockedAnswerOf = (locked: LockedAnswers, variable: string) =>
+  Object.hasOwn(locked, variable) ? locked[variable] : undefined;
+
+/** A form's validation context, without the network its fields compare with. */
+type FormValidationContext = Omit<ValidationContext, keyof ValidationNetwork>;
 
 /**
  * Narrow a loosely-typed form Subject into a valid StageSubject for the
@@ -77,8 +100,8 @@ type FieldDefinition = ProtocolFieldDefinition & { id: ProtocolObjectId };
  */
 function useFieldValidationContext(
   fields: readonly FieldDefinition[],
-  validationContext: ValidationContext | null,
-): ValidationContext | undefined {
+  validationContext: FormValidationContext | null,
+): FormValidationContext | undefined {
   /**
    * The participant-facing text for each variable this form asks about, for
    * the variable-comparison validators to name their target with. Shared with
@@ -107,9 +130,15 @@ function useFieldValidationContext(
 
 type FieldRendering = Readonly<{
   unavailableVariables: readonly string[];
+  lockedVariables: LockedAnswers;
   initialValues: Record<string, FieldValue> | undefined;
-  /** Everything but `variableLabels`, which is added here. */
-  validationContext: ValidationContext | null;
+  /**
+   * Everything but `variableLabels`, which is added here, and the network,
+   * which `validationNetworkFor` gives for each field.
+   */
+  validationContext: FormValidationContext | null;
+  /** The network the rules of the field for a variable compare with. */
+  validationNetworkFor: (variable: string) => ValidationNetwork;
 }>;
 
 const initialValueOf = (
@@ -126,25 +155,54 @@ const initialValueOf = (
 function ProtocolFormFields({
   fields,
   unavailableVariables,
+  lockedVariables,
   initialValues,
   autoFocus,
+  entityId,
   validationContext,
+  validationNetworkFor,
 }: FieldRendering & {
   fields: readonly FieldDefinition[];
   autoFocus: boolean;
+  /** The entity the form describes, if it is stored. */
+  entityId: string | undefined;
 }) {
   const fieldContext = useFieldValidationContext(fields, validationContext);
 
+  // A locked question cannot take the focus, so the first one that can is
+  // given it. It is chosen once, when the form opens for its entity: a
+  // question that becomes answerable later (its answer decrypted, or the
+  // passphrase entered) mounts a new input, which must not take the focus
+  // from wherever the participant is.
+  const firstFocusable = (): string | undefined =>
+    autoFocus
+      ? fields.find(
+          (field) =>
+            lockedAnswerOf(lockedVariables, field.variable) === undefined,
+        )?.variable
+      : undefined;
+  const [focusTarget, setFocusTarget] = useState(() => ({
+    entityId,
+    variable: firstFocusable(),
+  }));
+  if (focusTarget.entityId !== entityId) {
+    setFocusTarget({ entityId, variable: firstFocusable() });
+  }
+
   return (
     <>
-      {fields.map((field, index) => (
+      {fields.map((field) => (
         <ProtocolFormField
           key={field.id}
           field={field}
           unavailable={unavailableVariables.includes(field.variable)}
+          locked={lockedAnswerOf(lockedVariables, field.variable)}
           initialValue={initialValueOf(initialValues, field.variable)}
-          autoFocus={autoFocus && index === 0}
+          autoFocus={field.variable === focusTarget.variable}
           validationContext={fieldContext}
+          // A field waits for or fails from the network only when its own
+          // rules compare with a value stored encrypted.
+          validationNetwork={validationNetworkFor(field.variable)}
         />
       ))}
     </>
@@ -184,9 +242,11 @@ function ProtocolFormDocument({
   fields,
   shown,
   unavailableVariables,
+  lockedVariables,
   initialValues,
   autoFocus,
   validationContext,
+  validationNetworkFor,
   onEmptyChange,
 }: FieldRendering & {
   content: LocalizedString;
@@ -214,14 +274,40 @@ function ProtocolFormDocument({
           <ProtocolFormField
             field={field}
             unavailable={unavailableVariables.includes(field.variable)}
+            locked={lockedAnswerOf(lockedVariables, field.variable)}
             initialValue={initialValueOf(initialValues, field.variable)}
             autoFocus={autoFocus && first}
             validationContext={fieldContext}
+            // A field waits for or fails from the network only when its own
+            // rules compare with a value stored encrypted.
+            validationNetwork={validationNetworkFor(field.variable)}
           />
         </ShownField>
       );
     },
-    [byId, shown, unavailableVariables, initialValues, autoFocus, fieldContext],
+    [
+      byId,
+      shown,
+      unavailableVariables,
+      lockedVariables,
+      initialValues,
+      autoFocus,
+      fieldContext,
+      validationNetworkFor,
+    ],
+  );
+
+  // A locked question cannot take the focus, so the first one shown that can
+  // is given it when the document is first drawn (see `ContentDocument`).
+  const canTakeFocus = useCallback(
+    (fieldId: string) => {
+      const field = byId.get(fieldId);
+      return (
+        field !== undefined &&
+        lockedAnswerOf(lockedVariables, field.variable) === undefined
+      );
+    },
+    [byId, lockedVariables],
   );
 
   return (
@@ -230,6 +316,7 @@ function ProtocolFormDocument({
       allowedElements={ALLOWED_MARKDOWN_SECTION_TAGS}
       blockImages={assetBlockImages}
       renderField={renderField}
+      canTakeFocus={canTakeFocus}
       onEmptyChange={onEmptyChange}
     />
   );
@@ -254,10 +341,19 @@ function ProtocolFormDocument({
  *                    avoid collisions when multiple instances share a form store.
  * @param formValueAliases - Maps codebook variable IDs to interface-owned form
  *                    keys while preserving the original ID for metadata lookup.
- * @param unavailableVariables - Variables whose stored answer can never be
- *                    shown (see `useProtectedFormValues`). Each is shown as
- *                    unavailable, and `toAttributePatch` leaves it as stored
- *                    unless the participant enters a new answer.
+ * @param currentEntityId - The entity the form describes, when it is stored.
+ *                    The form reads that entity's answers to its questions
+ *                    from the interview, as `useProtectedFormValues` reads
+ *                    them, and starts from those when no `initialValues` are
+ *                    given. Either way, an encrypted answer is decrypted; a
+ *                    question whose answer cannot be shown or changed yet
+ *                    is shown as a disabled password field that is never
+ *                    checked or submitted, and `toAttributePatch` never sets
+ *                    or clears it; and a question whose answer can never be
+ *                    shown is shown as unavailable and kept as stored unless
+ *                    the participant enters a new answer. Every form that
+ *                    edits a stored person therefore protects their answers,
+ *                    without anything from the host.
  * @param precedingVariables - Variables the interface's own controls ask in
  *                    the same form before these fields (Family Pedigree's
  *                    name, gender identity and sex assigned at birth). The
@@ -289,7 +385,6 @@ export default function useProtocolForm({
   namespace,
   currentEntityId,
   formValueAliases,
-  unavailableVariables = NO_VARIABLES,
   precedingVariables = NO_VARIABLES,
   newEntityAttributes,
   labelNode,
@@ -321,7 +416,6 @@ export default function useProtocolForm({
   namespace?: string;
   currentEntityId?: string;
   formValueAliases?: Readonly<Record<string, string>>;
-  unavailableVariables?: readonly string[];
   precedingVariables?: readonly string[];
   newEntityAttributes?: Readonly<
     NonNullable<ValidationContext['currentEntityAttributes']>
@@ -377,12 +471,27 @@ export default function useProtocolForm({
     [subjectFieldsMetadata, stageVariables, fields],
   );
 
-  const { context: validationNetwork, passphraseNeeded } = useValidationNetwork(
-    stageValidationContext,
-    subjectToStageSubject(stableSubject) ?? stageValidationContext.stageSubject,
-    fieldsMetadata.map((field) => field.variable),
-    currentEntityId,
+  // The stored entity the form describes, and its answers to the form's
+  // questions as they can be shown now.
+  const entity = useSelector((state: RootState): NcNode | NcEdge | null => {
+    if (currentEntityId === undefined) return null;
+    const { nodes, edges } = getNetwork(state);
+    const isEntity = (candidate: NcNode | NcEdge) =>
+      candidate[entityPrimaryKeyProperty] === currentEntityId;
+    return nodes.find(isEntity) ?? edges.find(isEntity) ?? null;
+  });
+  const subjectVariables = useSelector((state: RootState) =>
+    stableSubject !== undefined
+      ? getCodebookVariablesForProvidedSubject(state, stableSubject)
+      : null,
   );
+  const codebookVariables = subjectVariables ?? stageVariables;
+  const {
+    values: storedValues,
+    unavailable: unavailableVariables,
+    locked: lockedVariables,
+    needsPassphrase: lockedForPassphrase,
+  } = useProtectedFormValues(entity, fieldsMetadata, codebookVariables);
 
   // The variables whose answers this form gives: its fields' in the language
   // shown, whether or not logic shows them now, and those of the controls its
@@ -399,7 +508,65 @@ export default function useProtocolForm({
     [precedingVariables, fieldsMetadata],
   );
 
-  const validationContext = useMemo<ValidationContext | null>(() => {
+  // The form starts from the host's values, or from the entity's stored
+  // answers to its questions when the host gives none. Whichever it is, a
+  // question whose answer is stored encrypted starts from the decrypted
+  // answer, and one whose answer is locked or unavailable starts empty, so
+  // ciphertext never reaches a field.
+  const formInitialValues = useMemo(() => {
+    if (entity === null) return initialValues;
+    const protectedQuestions = new Set(
+      fieldsMetadata.flatMap(({ variable }) =>
+        Object.hasOwn(lockedVariables, variable) ||
+        unavailableVariables.includes(variable) ||
+        (!('from' in entity) &&
+          readEncryptedAttribute(entity, variable, codebookVariables) !==
+            undefined)
+          ? [variable]
+          : [],
+      ),
+    );
+    const values: Record<string, FieldValue> = {};
+    if (initialValues !== undefined) {
+      for (const [variable, value] of Object.entries(initialValues)) {
+        if (!protectedQuestions.has(variable)) {
+          writeOwnProperty(values, variable, value);
+        }
+      }
+    }
+    for (const { variable } of fieldsMetadata) {
+      const fromStore =
+        initialValues === undefined || protectedQuestions.has(variable);
+      if (fromStore && Object.hasOwn(storedValues, variable)) {
+        writeOwnProperty(values, variable, storedValues[variable]);
+      }
+    }
+    return values;
+  }, [
+    entity,
+    initialValues,
+    fieldsMetadata,
+    lockedVariables,
+    unavailableVariables,
+    codebookVariables,
+    storedValues,
+  ]);
+
+  const { contextFor: validationNetworkFor, passphraseNeeded } =
+    useValidationNetwork(
+      stageValidationContext,
+      subjectToStageSubject(stableSubject) ??
+        stageValidationContext.stageSubject,
+      // A locked question is not checked, so its rules compare with nothing.
+      fieldsMetadata.flatMap((field) =>
+        lockedAnswerOf(lockedVariables, field.variable) === undefined
+          ? [field.variable]
+          : [],
+      ),
+      currentEntityId,
+    );
+
+  const validationContext = useMemo<FormValidationContext | null>(() => {
     if (!baseValidationContext) return null;
 
     // Stages without a top-level subject (e.g. Information) leave
@@ -410,9 +577,13 @@ export default function useProtocolForm({
     const resolvedSubject = subjectToStageSubject(stableSubject);
     const stageSubject = resolvedSubject ?? baseValidationContext.stageSubject;
 
+    const {
+      network: _network,
+      resolveNetwork: _resolveNetwork,
+      ...formContext
+    } = baseValidationContext;
     return {
-      ...baseValidationContext,
-      ...validationNetwork,
+      ...formContext,
       stageSubject,
       formVariables,
       ...(currentEntityId !== undefined ? { currentEntityId } : {}),
@@ -430,7 +601,6 @@ export default function useProtocolForm({
     formValueAliases,
     formVariables,
     stableSubject,
-    validationNetwork,
   ]);
 
   // Names of fields whose codebook variable is a number, so the submit
@@ -456,16 +626,20 @@ export default function useProtocolForm({
   const shownFieldIds = useRef(new Set<string>());
 
   /**
-   * The change a submission of `values` makes to the entity's attributes. A
-   * stored answer the form could not show is never part of it unless the
-   * participant entered a new one, while the question is shown. A question
-   * that logic hides is cleared; a question only another language's text
-   * asks is left as it is.
+   * The change a submission of `values` makes to the entity's attributes, for
+   * the form's fields or the given `variables` among them. A stored answer
+   * the form could not show is never part of it unless the participant
+   * entered a new one, while the question is shown, and a locked answer is
+   * never part of it. A question that logic hides is cleared; a question
+   * only another language's text asks is left as it is.
    */
   const toAttributePatch = useCallback(
-    (values: Record<string, FieldValue>) =>
+    (
+      values: Record<string, FieldValue>,
+      variables: readonly string[] = fields.map((field) => field.variable),
+    ) =>
       formValuesToAttributePatch(coerceValues(values), {
-        fields: fields.map((field) => field.variable),
+        fields: variables,
         shown: new Set(
           fields
             .filter(
@@ -475,8 +649,9 @@ export default function useProtocolForm({
             .map((field) => field.variable),
         ),
         keepWhenUnanswered: unavailableVariables,
+        locked: Object.keys(lockedVariables),
       }),
-    [coerceValues, fields, form, unavailableVariables],
+    [coerceValues, fields, form, unavailableVariables, lockedVariables],
   );
 
   // Audit sweep: the input control each field actually renders with, keyed by
@@ -524,9 +699,12 @@ export default function useProtocolForm({
       <ProtocolFormFields
         fields={fieldsMetadata}
         unavailableVariables={unavailableVariables}
-        initialValues={initialValues}
+        lockedVariables={lockedVariables}
+        initialValues={formInitialValues}
         autoFocus={autoFocus}
+        entityId={currentEntityId}
         validationContext={validationContext}
+        validationNetworkFor={validationNetworkFor}
       />
     ) : (
       <ProtocolFormDocument
@@ -534,9 +712,11 @@ export default function useProtocolForm({
         fields={fieldsMetadata}
         shown={shownFieldIds}
         unavailableVariables={unavailableVariables}
-        initialValues={initialValues}
+        lockedVariables={lockedVariables}
+        initialValues={formInitialValues}
         autoFocus={autoFocus}
         validationContext={validationContext}
+        validationNetworkFor={validationNetworkFor}
         onEmptyChange={setIsEmpty}
       />
     );
@@ -555,7 +735,7 @@ export default function useProtocolForm({
         }
         stageSubject={stageValidationContext.stageSubject}
         entityId={currentEntityId}
-        initialValues={initialValues}
+        initialValues={formInitialValues}
         variables={formVariables}
         {...(newEntityAttributes !== undefined && { newEntityAttributes })}
         {...(labelNode !== undefined && { labelNode })}
@@ -601,5 +781,16 @@ export default function useProtocolForm({
      * name): a rule naming one of them compares only with the form's answer.
      */
     formVariables,
+    /**
+     * The questions whose stored answer cannot be shown or changed yet (see
+     * `useProtectedFormValues`), by variable.
+     */
+    locked: lockedVariables,
+    /**
+     * Whether a question is locked until the passphrase is entered. A modal
+     * form offers the passphrase while it is, as the navigation's prompter
+     * cannot be reached.
+     */
+    lockedForPassphrase,
   };
 }

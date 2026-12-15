@@ -164,6 +164,25 @@ describe('NodeForm editing a person with an encrypted answer', () => {
     ).resolves.toBe('Alicia');
   });
 
+  it('leaves the focus where it is when an answer still being decrypted is shown', async () => {
+    await renderNodeForm({
+      selected: await makeEncryptedPerson('n1', 'Alice', 'pw'),
+      unlocked: true,
+    });
+
+    // The name is still being decrypted when the form opens, so the first
+    // question that can be answered is given the focus.
+    const age = await screen.findByRole('spinbutton', { name: 'Age' });
+    await waitFor(() => expect(age).toHaveFocus());
+
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue(
+        'Alice',
+      ),
+    );
+    expect(age).toHaveFocus();
+  });
+
   it('keeps an edit in progress through a re-render and an unrelated change to the interview', async () => {
     const { store, rerender } = await renderNodeForm({
       selected: await makeEncryptedPerson('n1', 'Alice', 'pw'),
@@ -244,14 +263,79 @@ describe('NodeForm editing a person with an encrypted answer', () => {
     ).resolves.toBe('Alicia');
   });
 
-  it('does not open without a passphrase, and asks for one', async () => {
-    const { store, onClose } = await renderNodeForm({
-      selected: await makeEncryptedPerson('n1', 'Alice', 'pw'),
-    });
+  it('opens without a passphrase with the protected answer locked, asks for one, and saves the other answers', async () => {
+    const person = await makeEncryptedPerson('n1', 'Alice', 'pw');
+    const { store, onClose } = await renderNodeForm({ selected: person });
+    const user = userEvent.setup();
+
+    const name = await screen.findByLabelText('Name');
+    expect(name).toBeDisabled();
+    expect(name).toHaveAttribute('type', 'password');
+    expect(name).not.toHaveValue('');
+    expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+    expect(store.getState().ui.showPassphrasePrompter).toBe(true);
+
+    const age = screen.getByRole('spinbutton', { name: 'Age' });
+    await user.clear(age);
+    await user.type(age, '41');
+    await user.click(screen.getByRole('button', { name: 'Done' }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(store.getState().ui.showPassphrasePrompter).toBe(true);
-    expect(screen.queryByRole('textbox', { name: 'Name' })).toBeNull();
+    const [saved] = store.getState().session.network.nodes;
+    expect(saved?.[entityAttributesProperty]).toEqual({
+      ...person[entityAttributesProperty],
+      [AGE_VARIABLE]: 41,
+    });
+    expect(saved?.[entitySecureAttributesMeta]).toEqual(
+      person[entitySecureAttributesMeta],
+    );
+  });
+
+  it('offers the passphrase inside the form while a question is locked, and shows the answer once it is entered', async () => {
+    const alice = await makeEncryptedPerson('n1', 'Alice', 'pw');
+    const bob = await makeEncryptedPerson('n2', 'Bob', 'pw');
+    await renderNodeForm({
+      selected: alice,
+      stored: [alice, bob],
+      variables: {
+        ...encryptedVariables,
+        [NAME_VARIABLE]: {
+          name: 'name',
+          type: 'text',
+          component: 'Text',
+          encrypted: true,
+          validation: { unique: true },
+        },
+      },
+    });
+
+    const user = userEvent.setup();
+    const form = await screen.findByRole('dialog');
+    expect(within(form).getByLabelText('Name')).toBeDisabled();
+    const age = within(form).getByRole('spinbutton', { name: 'Age' });
+    expect(age).toBeEnabled();
+    await user.clear(age);
+    await user.type(age, '41');
+
+    // The navigation's prompter cannot be reached past the dialog.
+    await user.click(within(form).getByRole('button', { name: 'Passphrase' }));
+    const prompt = await screen.findByRole('dialog', { name: 'Passphrase' });
+    await user.type(
+      within(prompt).getByLabelText(/^Passphrase/, { selector: 'input' }),
+      'pw',
+    );
+    await user.click(within(prompt).getByRole('button', { name: 'Continue' }));
+
+    await waitFor(() =>
+      expect(within(form).getByRole('textbox', { name: 'Name' })).toHaveValue(
+        'Alice',
+      ),
+    );
+    expect(
+      within(form).queryByRole('button', { name: 'Passphrase' }),
+    ).toBeNull();
+    // What was entered before the passphrase is kept.
+    expect(age).toHaveValue(41);
   });
 
   it('shows an answer whose encryption metadata is missing as unavailable, and keeps it when the form is finished', async () => {

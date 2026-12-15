@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { PromotionFailed } from '@codaco/protocol-builder-core/contract/errors';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import type { CodebookSubject } from '../../protocol-context.ts';
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';

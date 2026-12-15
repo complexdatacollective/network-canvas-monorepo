@@ -1,8 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { writeInto } from '../../editors/__tests__/writeInto.ts';
 import TieStrengthCensusPromptsSection from '../../editors/tie-strength-census/sections/TieStrengthCensusPromptsSection.tsx';

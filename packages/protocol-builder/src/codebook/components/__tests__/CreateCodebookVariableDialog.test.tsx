@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { useDialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { ProtocolBuilder } from '../../../ProtocolBuilder.tsx';
 import { createResourceHost } from '../../../resources/components/__tests__/resourceHost.ts';

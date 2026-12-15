@@ -2,11 +2,11 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   escapeMessageText,
   getLocaleMetadata,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import type { ProtocolLocalization } from '../../../localization/localizedText.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';

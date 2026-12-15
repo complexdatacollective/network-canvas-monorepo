@@ -11,13 +11,13 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { ProtocolEventSchema } from '@codaco/protocol-builder-core/contract/schemas';
-import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
-import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
+import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import { revealed } from '../../testing/host/__tests__/revealed.ts';

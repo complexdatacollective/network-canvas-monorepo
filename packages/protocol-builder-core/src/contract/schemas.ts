@@ -4,12 +4,13 @@ import {
   isProtocolObjectId,
   isSafeAssetSource,
 } from '@codaco/protocol-validation';
+
 import {
   isCodebookSectionId,
   parseSectionId,
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '../sections/taxonomy.ts';
 
 const NonEmptyString = Schema.String.check(Schema.isMinLength(1));
 
@@ -314,11 +315,11 @@ const EditIdSchema = NonEmptyString;
  * An idempotency key: stable across an uncertain retry, so a host makes the
  * write once and tells a client whose answer was lost what that attempt wrote.
  *
- * Bounded because a host files the key: Studio's `protocol_write_receipts`
- * holds it in a column checked `BETWEEN 1 AND 512`, so a longer one would
- * reach the database and come back as a server fault rather than as the bad
- * request it is. The bound belongs here, where every host inherits it, rather
- * than in the one host that happens to have a column.
+ * Bounded because a host files the key: a host that stores it in a column
+ * checked `BETWEEN 1 AND 512` would otherwise pass a longer one to the
+ * database and return a server fault rather than the bad request it is. The
+ * bound belongs here, where every host inherits it, rather than in the one host
+ * that happens to have a column.
  */
 const RequestIdSchema = Schema.String.check(Schema.isBetweenLength(1, 512));
 

@@ -168,7 +168,6 @@ describe('NavList', () => {
   it('keeps a component that renders a destination in the surrounding list', () => {
     // A component's element hides what it renders, and for a destination that
     // does not matter: it is a row, which is what an ungrouped run is made of.
-    // This is the shape Studio's `ManifestNav` uses.
     const Destination = ({ label }: { label: string }) => (
       <NavItem href={`/team/1/${label}`} label={label} />
     );

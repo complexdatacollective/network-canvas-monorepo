@@ -3,9 +3,12 @@ import { Effect, Redacted } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Revision } from '@codaco/protocol-builder-core/contract/schemas';
+import {
+  contentHash,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import { contentHash, type SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
   createInMemoryHost,

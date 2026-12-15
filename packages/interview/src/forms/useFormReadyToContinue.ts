@@ -21,9 +21,16 @@ import isUnanswered from '@codaco/fresco-ui/form/validation/utils/isUnanswered';
  * answers already given (or typed into the last question without leaving it)
  * would never count.
  *
+ * A form whose only questions are locked (see `useProtectedFormValues`) has
+ * nothing left to answer, so it is finished too; pass `hasLockedQuestions`
+ * for a form that shows any.
+ *
  * Call inside the form's `FormStoreProvider`.
  */
-export default function useFormReadyToContinue(hasScrolledToBottom: boolean) {
+export default function useFormReadyToContinue(
+  hasScrolledToBottom: boolean,
+  hasLockedQuestions = false,
+) {
   const storeApi = useContext(FormStoreContext);
   const fieldValues = useFormStore(
     useShallow((s) => Array.from(s.fields.values(), (field) => field.value)),
@@ -72,7 +79,7 @@ export default function useFormReadyToContinue(hasScrolledToBottom: boolean) {
   }, [storeApi, fieldValues]);
 
   return (
-    fieldValues.length > 0 &&
+    (fieldValues.length > 0 || hasLockedQuestions) &&
     answersPass &&
     !hasErrors &&
     (allAnswered || hasScrolledToBottom)

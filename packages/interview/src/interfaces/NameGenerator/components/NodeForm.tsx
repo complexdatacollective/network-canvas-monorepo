@@ -45,19 +45,16 @@ import { addButtonName } from '../../../components/addButtonName';
 import PassphraseEntry from '../../../components/PassphraseEntry';
 import { StageChrome } from '../../../components/StageChrome';
 import { useCurrentStep } from '../../../contexts/CurrentStepContext';
-import { useFormDocument } from '../../../forms/useFormDocument';
 import useProtocolForm from '../../../forms/useProtocolForm';
 import { writeSubmissionResult } from '../../../forms/writeSubmissionResult';
 import { useCelebrate } from '../../../hooks/useCelebrate';
 import { useStageSelector } from '../../../hooks/useStageSelector';
 import { LocalizedText } from '../../../localization/LocalizedText';
 import { getNodeIconName } from '../../../selectors/name-generator';
-import { getCodebookVariablesForSubjectType } from '../../../selectors/protocol';
 import { getPromptAdditionalAttributes } from '../../../selectors/session';
 import type { AttributePatch } from '../../../store/entityAttributePatch';
 import { updateNode as updateNodeAction } from '../../../store/modules/session';
 import { useAppDispatch } from '../../../store/store';
-import { useProtectedFormValues } from '../../Anonymisation/useProtectedFormValues';
 
 type NodeFormProps = {
   selectedNode: NcNode | null;
@@ -93,7 +90,6 @@ const NodeForm = (props: NodeFormProps) => {
 
   const newNodeAttributes = useStageSelector(getPromptAdditionalAttributes);
   const icon = useStageSelector(getNodeIconName);
-  const variables = useStageSelector(getCodebookVariablesForSubjectType);
 
   const [show, setShow] = useState(false);
   // Leaving would be read as not saving while the save still lands, and a
@@ -153,32 +149,18 @@ const NodeForm = (props: NodeFormProps) => {
     onClose();
   }, [onClose, selectedNode, track]);
 
-  // An edited person's encrypted answers are decrypted before the form opens,
-  // and the form does not open at all until the passphrase has been entered.
-  // Only the questions the form asks in the language shown count: one that
-  // only another language's text asks is neither shown nor saved.
-  const { fields } = useFormDocument(form);
-  const editing = useProtectedFormValues(selectedNode, fields, variables);
-  const editingLocked = selectedNode !== null && editing.status === 'locked';
-  // Closed during render, so a locked person's form is never shown open; the
-  // host is told once that commits.
-  if (editingLocked && show) {
-    setShow(false);
-  }
-  useEffect(() => {
-    if (!editingLocked) return;
-    onClose();
-  }, [editingLocked, onClose]);
-
-  const edited =
-    selectedNode && editing.status === 'ready' ? editing : undefined;
-
-  const { formContent, toAttributePatch, passphraseNeeded } = useProtocolForm({
+  // An edited person's encrypted answers are decrypted for the form. Until
+  // the passphrase has been entered, or while they are still being decrypted,
+  // they are shown locked and the person's other answers can be changed.
+  const {
+    formContent,
+    toAttributePatch,
+    passphraseNeeded,
+    lockedForPassphrase,
+  } = useProtocolForm({
     form,
     autoFocus: true,
-    initialValues: edited?.values,
     currentEntityId: selectedNode?.[entityPrimaryKeyProperty],
-    unavailableVariables: edited?.unavailable,
     // A new person is created with the prompt's attributes, which the
     // form's text can show while they are added.
     newEntityAttributes: newNodeAttributes,
@@ -266,7 +248,7 @@ const NodeForm = (props: NodeFormProps) => {
         </button>
       </StageChrome>
       <Dialog
-        open={show && editing.status === 'ready'}
+        open={show}
         title={<LocalizedText value={form.title} render={<span />} />}
         closeDialog={handleClose}
         dismissible={!submitting}
@@ -289,7 +271,8 @@ const NodeForm = (props: NodeFormProps) => {
           className="phone-landscape:min-w-sm desktop:min-w-md w-full"
         >
           <SubmittingObserver onChange={setSubmitting} />
-          <PassphraseEntry needed={passphraseNeeded} />
+          {/* The navigation's prompter cannot be reached past the dialog. */}
+          <PassphraseEntry needed={passphraseNeeded || lockedForPassphrase} />
           {formContent}
         </Form>
       </Dialog>

@@ -5,6 +5,8 @@ import { useLayoutEffect } from 'react';
 import { Provider } from 'react-redux';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import type {
   StageCheck,
@@ -28,8 +30,6 @@ import {
   validateProtocol,
 } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
 import { architectStageEditors } from '~/components/StageEditor/architectStageEditors';
 import StageEditorChrome, {

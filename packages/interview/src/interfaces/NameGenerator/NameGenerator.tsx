@@ -256,19 +256,15 @@ const NameGenerator = (props: NameGeneratorProps) => {
     dropSound: promptListDropSound,
   };
 
-  // When a node is tapped, trigger editing. The form decrypts what it shows,
-  // and is not opened at all while answers it would encrypt could not be saved
-  // until a passphrase is entered.
+  // When a node is tapped, trigger editing. The form decrypts what it shows;
+  // until the passphrase is entered, the answers it would encrypt are shown
+  // locked and the others can still be changed.
   const handleSelectNode = useCallback(
     (node: NcNode) => {
       if (!form) return;
-      if (encryptionLocked) {
-        requirePassphrase();
-        return;
-      }
       setSelectedNode(node);
     },
-    [form, encryptionLocked, requirePassphrase],
+    [form],
   );
 
   const clearSelectedNode = useCallback(() => setSelectedNode(null), []);

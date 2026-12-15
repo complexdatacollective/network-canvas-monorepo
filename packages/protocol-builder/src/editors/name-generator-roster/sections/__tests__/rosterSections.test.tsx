@@ -2,9 +2,9 @@ import { screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { Codebook } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import ColumnMappingSection from '../../../../sections/data-file-columns/ColumnMappingSection.tsx';
 import NameGeneratorPromptsSection from '../../../../sections/name-generator-prompts/NameGeneratorPromptsSection.tsx';

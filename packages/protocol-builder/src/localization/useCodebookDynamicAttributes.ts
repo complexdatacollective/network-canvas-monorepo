@@ -1,8 +1,8 @@
 import { useCallback, useMemo } from 'react';
 
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import type { Label, LocalizedString } from '@codaco/protocol-validation';
 import { normalizeCodebookName } from '@codaco/shared-consts';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import {
   documentWithEntityProperties,

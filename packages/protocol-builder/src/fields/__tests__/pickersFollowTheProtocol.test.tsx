@@ -3,8 +3,8 @@ import { useMemo } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import Field from '@codaco/fresco-ui/form/Field/Field';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { nodeTypeFixture } from '@codaco/protocol-validation/testing';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { addFamilyMemberVariables } from '../../editors/family-pedigree/__tests__/pedigreeFixtures.ts';
 import { REQUIRED } from '../../form/requiredField.ts';

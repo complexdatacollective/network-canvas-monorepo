@@ -7,12 +7,12 @@ import {
   ProtocolEventSchema,
   type Presence,
 } from '@codaco/protocol-builder-core/contract/schemas';
-import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
-import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import {
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import { withDefaultNodeLabel } from '@codaco/protocol-validation/testing';
+import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import {

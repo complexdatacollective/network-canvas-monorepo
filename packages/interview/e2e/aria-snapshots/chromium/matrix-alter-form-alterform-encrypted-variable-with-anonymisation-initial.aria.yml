@@ -1,6 +1,7 @@
 - main:
   - button "Node 1"
-  - status: "Information: Some answers here are protected by your passphrase. Enter your passphrase to see and change them."
+  - text: Secret This answer is protected. Enter your passphrase to see or change it.
+  - textbox "Secret" [disabled]: protected
   - progressbar "Progress indicator": x
   - button "Display options"
   - button "Some answers here are protected by your passphrase. Enter your passphrase to see and change them."
@@ -10,5 +11,5 @@
       - group "Move through the interview":
         - button "Previous Step"
         - button "Next Step"
-    - status
+    - status: You can continue to the next step.
   - region "Interview notifications"

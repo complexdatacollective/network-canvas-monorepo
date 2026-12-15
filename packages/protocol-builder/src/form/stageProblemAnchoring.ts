@@ -1,3 +1,4 @@
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 /**
  * Where a problem the protocol found inside the open stage is said: the text
  * that contains the logic it is about, the language whose wording has it, and
@@ -12,7 +13,6 @@ import {
   type LocalizationDeclaration,
   stageSchema,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import type { SectionValidationIssue } from './outlineStore.ts';
 import { EDITOR_PROBLEM_CODES } from './schemaProblems.ts';

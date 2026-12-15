@@ -981,7 +981,6 @@ test('short quality checks share one setup without joining the critical path', (
     /pnpm check:changesets/,
     /pnpm check:compat-protocols/,
     /pnpm check:mapbox-tokens/,
-    /pnpm --filter @codaco\/studio-api check:schema-docs/,
     // Through turbo, so the guard suite is cached like every other test task.
     /turbo run \/\/#test:scripts/,
     /turbo run \/\/#test:invariants/,
@@ -1049,14 +1048,13 @@ test('unit tests use affected task selection for PRs and skip merge groups', () 
   );
   // Deliberately not `--affected`. Turbo 2.10.4 ignores every `--filter`
   // for task selection when `--affected` is present, while still printing a
-  // "Packages in scope" line that honours it — so the Studio-server
-  // exclusion and the per-shard bucket would both read as working while
-  // every shard ran the whole affected set, the Studio suite included. The
-  // explicit `...[<base>]` selector that `--affected` is sugar for obeys
-  // every filter, and was verified selection-equivalent to `--affected`
-  // across several bases. Pin the explicit form, and refuse any turbo
-  // invocation that reaches for `--affected` again, so neither the exclusion
-  // nor the sharding can be quietly re-broken.
+  // "Packages in scope" line that honours it — so the per-shard bucket
+  // negations would read as working while every shard ran the whole
+  // affected set. The explicit `...[<base>]` selector that `--affected` is
+  // sugar for obeys every filter, and was verified selection-equivalent to
+  // `--affected` across several bases. Pin the explicit form, and refuse any
+  // turbo invocation that reaches for `--affected` again, so the sharding
+  // cannot be quietly re-broken.
   assert.match(
     code,
     /pnpm exec turbo run test \\\n\s+--filter="\.\.\.\[\$DIFF_BASE_SHA\]" \\\n\s+"\$\{SHARD_FILTERS\[@\]\}"/,
@@ -1137,20 +1135,6 @@ test('the test matrix runs exactly the shards scripts/ci/test-shards.mjs defines
     testJob.strategy['fail-fast'],
     false,
     'a red shard must not cancel its siblings and hide their verdicts',
-  );
-
-  // Only the bucket holding @codaco/studio-sync starts a database, and it is
-  // started by a step because `services:` cannot vary per matrix leg.
-  const postgresLegs = legs.filter((leg) => leg.postgres === true);
-  assert.equal(postgresLegs.length, 1, 'one leg declares Postgres');
-  assert.equal(
-    postgresLegs[0].shard,
-    TEST_SHARDS.find((s) => s.postgres === true)?.shard,
-    'the Postgres leg is the bucket that holds the Postgres-dependent suite',
-  );
-  assert.ok(
-    !('services' in testJob),
-    'no leg pays the 24s container init it does not need',
   );
 
   // Three secrets reach only the shard whose bucket holds the one package
@@ -1251,29 +1235,6 @@ test('the test matrix runs exactly the shards scripts/ci/test-shards.mjs defines
     assert.equal(report.env[outcome], `\${{ steps.${step.id}.outcome }}`);
     assert.match(report.run, new RegExp(`"[^"=]+=\\$${outcome}" \\\\`));
   }
-
-  // Ordering, not just presence. The `services:` block this replaced made
-  // Actions block every step on the container's healthcheck, so a container
-  // that could not start failed the job before a checkout or an install had
-  // been paid for. Both Postgres steps must therefore precede turbo-ci-setup.
-  const start = getStep(testJob, { name: /^Start Postgres/ });
-  const wait = getStep(testJob, { name: 'Wait for Postgres' });
-  assert.equal(start.if, 'matrix.postgres');
-  assert.equal(wait.if, 'matrix.postgres');
-  const startAt = stepIndex(testJob, { name: /^Start Postgres/ });
-  const waitAt = stepIndex(testJob, { name: 'Wait for Postgres' });
-  const setupAt = stepIndex(testJob, {
-    uses: './.github/actions/turbo-ci-setup',
-  });
-  assert.ok(
-    startAt < waitAt && waitAt < setupAt,
-    'a Postgres that cannot start fails the shard before the install is paid for',
-  );
-  assert.match(
-    wait.run,
-    /The Postgres container stopped before accepting connections/,
-    'a stopped container is reported at once rather than waited out',
-  );
 });
 
 test('the storybook matrix runs exactly the legs scripts/ci/test-shards.mjs defines', () => {
@@ -1354,8 +1315,8 @@ test('every CI browser install goes through the shared install action', () => {
     (step) => step.uses === './.github/actions/playwright-browsers',
   );
   assert.ok(
-    installs.length >= 6,
-    'the native E2E lanes, Storybook, Studio and the cache warm use the action',
+    installs.length >= 5,
+    'the native E2E lanes, Storybook and the cache warm use the action',
   );
 });
 
@@ -1553,12 +1514,11 @@ test('every CI turbo invocation is capped at one task, job-wide', () => {
 });
 
 test('turbo runs at the one version the root package.json pins', () => {
-  // A step that fetches its own turbo drifts from the installed one: the
-  // Studio image pruned with 2.10.4, change detection listed packages with
-  // 2.9.6 and the Netlify deploy-preview ignore commands queried with 2.10.4,
-  // so a turbo.json key that only the installed 2.11.5 knew failed the Studio
-  // stack build, silently emptied change detection, and built every preview
-  // the ignore commands should have skipped.
+  // A step that fetches its own turbo drifts from the installed one: change
+  // detection listed packages with 2.9.6 and the Netlify deploy-preview
+  // ignore commands queried with 2.10.4, so a turbo.json key that only the
+  // installed 2.11.5 knew silently emptied change detection and built every
+  // preview the ignore commands should have skipped.
   const pinned = rootPackage.devDependencies.turbo;
   assert.match(
     pinned,
@@ -1567,7 +1527,6 @@ test('turbo runs at the one version the root package.json pins', () => {
   );
 
   const actionDir = new URL('../../.github/actions/', import.meta.url);
-  const dockerfile = new URL('../../apps/studio/Dockerfile', import.meta.url);
   const appsDir = new URL('../../apps/', import.meta.url);
   const netlifyConfigs = readdirSync(appsDir)
     .map((app) => new URL(`${app}/netlify.toml`, appsDir))
@@ -1581,7 +1540,6 @@ test('turbo runs at the one version the root package.json pins', () => {
     ...readdirSync(actionDir, { recursive: true })
       .filter((file) => file.endsWith('.yml'))
       .map((file) => new URL(file, actionDir)),
-    dockerfile,
     ...netlifyConfigs,
     netlifyIgnore,
   ];
@@ -1596,9 +1554,6 @@ test('turbo runs at the one version the root package.json pins', () => {
 
   // The callers without an install must read the pin, not drop turbo.
   const readsPin = /require\('\.\/package\.json'\)\.devDependencies\.turbo/;
-  const dockerCode = codeOf(readFileSync(dockerfile, 'utf8'));
-  assert.match(dockerCode, readsPin);
-  assert.match(dockerCode, /dlx "turbo@\$\(node -p/);
   const detectCode = getStep(ciJob('detect'), { id: 'flags' }).run;
   assert.match(detectCode, readsPin);
   assert.match(detectCode, /npx --yes "turbo@\$\{TURBO_VERSION\}" ls/);
@@ -1686,6 +1641,13 @@ test('release job prunes ignored-lane changesets before changesets/action', () =
     true,
     "the working-tree prune depends on the Git CLI push path's reset",
   );
+});
+
+test('release job does not run the local git hooks', () => {
+  // `version-packages` runs `pnpm install` with lifecycle scripts, so the root
+  // `prepare: husky` would install the hooks and the action's Git CLI push
+  // would run pre-push knip against the job's built dist/ folders.
+  assert.equal(ciJob('release').env?.HUSKY, '0');
 });
 
 test('release job uses the changesets/action v2 input names', () => {
@@ -1805,7 +1767,6 @@ test('release-sensitive app builds run before merge', () => {
   );
   assert.match(build.run, /^pnpm --filter=@codaco\/architect build$/m);
   assert.match(build.run, /^pnpm --filter=@codaco\/interviewer build$/m);
-  assert.match(build.run, /^pnpm --filter=@codaco\/studio-web build$/m);
 });
 
 // Every check in quality-support is `continue-on-error`, so the job's own
@@ -2428,191 +2389,6 @@ function assertTipGuard(job) {
   return stepIndex(job, { id: 'tip' });
 }
 
-test('Studio releases publish signed, attested images under the app-lane guard', () => {
-  const detect = ciJob('apps-release-detect');
-  assert.equal(
-    getStep(detect, { id: 'studio' }).run,
-    'node scripts/release/studio-release.mjs plan',
-  );
-  assert.equal(
-    detect.outputs.studio_released,
-    '${{ steps.studio.outputs.released }}',
-  );
-
-  const studio = ciJob('apps-release-studio');
-  assert.deepEqual(studio.needs, ['apps-release-detect', 'studio-upgrade']);
-  assert.equal(
-    studio.if,
-    "needs.apps-release-detect.outputs.studio_released == 'true'",
-  );
-  assert.deepEqual(studio.concurrency, {
-    'group': 'apps-release-studio',
-    'cancel-in-progress': false,
-  });
-  assert.deepEqual(studio.permissions, {
-    'contents': 'write',
-    'packages': 'write',
-    'id-token': 'write',
-  });
-  assert.equal(
-    studio.env.CERT_IDENTITY,
-    'https://github.com/${{ github.workflow_ref }}',
-  );
-  assert.equal(
-    studio.env.CERT_ISSUER,
-    'https://token.actions.githubusercontent.com',
-  );
-
-  assert.equal(
-    liveSteps(studio).length,
-    studio.steps.length,
-    'no Studio release step is switched off',
-  );
-  const [checkout, guard, ...rest] = studio.steps;
-  assert.match(checkout.uses, /^actions\/checkout@/);
-  assert.equal(checkout.with['fetch-depth'], 0);
-  assert.equal(checkout.with['fetch-tags'], true);
-  assert.equal(guard.id, 'guard');
-  assert.equal(guard.env.PKG_NAME, 'studio');
-  assert.equal(guard.run, 'bash .github/scripts/app-release-guard.sh');
-  for (const step of rest) {
-    assert.equal(
-      step.if,
-      "steps.guard.outputs.skip != 'true'",
-      `${step.name ?? step.uses} is gated on the guard`,
-    );
-  }
-
-  for (const [id, target] of [
-    ['api', 'studio-api'],
-    ['web', 'studio-web'],
-  ]) {
-    const build = getStep(studio, { id });
-    assert.match(build.uses, /^docker\/build-push-action@[0-9a-f]{40}$/);
-    assert.equal(build.with.file, 'apps/studio/Dockerfile');
-    assert.equal(build.with.target, target);
-    assert.equal(build.with.platforms, 'linux/amd64,linux/arm64');
-    assert.equal(build.with.push, true);
-    assert.equal(
-      build.with.tags.trim(),
-      `ghcr.io/complexdatacollective/${target}:\${{ env.VERSION }}\nghcr.io/complexdatacollective/${target}:\${{ github.sha }}`,
-    );
-    assert.match(
-      build.with.secrets,
-      /posthog_personal_api_key=\$\{\{ secrets\.POSTHOG_PERSONAL_API_KEY \}\}\nposthog_project_id=\$\{\{ secrets\.POSTHOG_PROJECT_ID \}\}/,
-    );
-    assert.equal(build.with['build-args'], 'SOURCE_MAPS_TARGET=codaco-studio');
-  }
-
-  const order = [
-    'Generate the SBOMs',
-    'Sign the images and attest their SBOMs',
-    'Verify the signatures and attestations',
-    'Confirm both images pull without credentials',
-    'Write the release notes and studio-release.json',
-    'Create the studio@${{ env.VERSION }} release',
-    'Point latest at this release',
-  ].map((name) => stepIndex(studio, { name }));
-  assert.deepEqual(
-    order,
-    order.toSorted((a, b) => a - b),
-    'nothing is tagged before the images verify and pull anonymously, and latest moves only once the release is published',
-  );
-
-  const step = (name) => getStep(studio, { name }).run;
-  assert.match(
-    step('Sign the images and attest their SBOMs'),
-    /cosign sign --yes --recursive "\$API_REF" "\$WEB_REF"/,
-  );
-  assert.equal(
-    studio.env.SBOM_REFERENCE_TYPE,
-    'https://networkcanvas.com/studio/sbom-reference/v1',
-  );
-  for (const image of ['api', 'web']) {
-    assert.match(
-      step('Sign the images and attest their SBOMs'),
-      new RegExp(
-        `cosign attest --yes --type "\\$SBOM_REFERENCE_TYPE" --predicate "\\$RUNNER_TEMP/studio-${image}\\.sbom-reference\\.json" "\\$${image.toUpperCase()}_REF"`,
-      ),
-    );
-  }
-  assert.doesNotMatch(
-    raw(getStep(studio, { name: 'Sign the images and attest their SBOMs' }))
-      .run,
-    /--predicate "[^"]*\.cdx\.json"/,
-    'no SBOM goes to the public transparency log whole',
-  );
-  assert.match(
-    step('Generate the SBOMs'),
-    /studio-release\.mjs bundle --out "\$sboms\/web-bundle\.json"/,
-  );
-  assert.match(
-    step('Generate the SBOMs'),
-    /--runtime "\$sboms\/web-bundle\.json" --out "\$RUNNER_TEMP\/studio-web\.cdx\.json"/,
-  );
-  const verify = step('Verify the signatures and attestations');
-  assert.match(
-    verify,
-    /cosign verify --certificate-identity "\$CERT_IDENTITY" --certificate-oidc-issuer "\$CERT_ISSUER" "\$ref"/,
-  );
-  assert.match(
-    verify,
-    /cosign verify-attestation --type "\$SBOM_REFERENCE_TYPE" --certificate-identity "\$CERT_IDENTITY" --certificate-oidc-issuer "\$CERT_ISSUER" "\$ref"/,
-  );
-  assert.match(verify, /sha256sum "\$sbom"/);
-  const release = step('Create the studio@${{ env.VERSION }} release');
-  assert.match(release, /gh release create "studio@\$VERSION"/);
-  const draft = release.search(
-    /select\(\.draft and \.tag_name == \\"studio@\$VERSION\\"\)[\s\S]*gh api -X DELETE "repos\/\$GITHUB_REPOSITORY\/releases\/\$draft"/,
-  );
-  assert.ok(
-    draft !== -1 && draft < release.indexOf('gh release create'),
-    'a retry deletes the draft a failed run left before creating the release again',
-  );
-  assert.match(release, /--target "\$GITHUB_SHA"/);
-  assert.match(release, /--latest=false/);
-  for (const asset of [
-    'studio-release.json',
-    'studio-api.cdx.json',
-    'studio-web.cdx.json',
-  ]) {
-    assert.match(
-      release,
-      new RegExp(`"\\$RUNNER_TEMP/${escapeRegExp(asset)}"`),
-    );
-  }
-
-  // On every pull request, so the Studio release PR is refused before it
-  // merges rather than when the upgrade lane runs on main.
-  const support = ciJob('quality-support');
-  const check = stepIndex(support, {
-    run: 'node scripts/release/studio-release.mjs check',
-  });
-  const setup = stepIndex(support, {
-    uses: './.github/actions/turbo-ci-setup',
-  });
-  assert.ok(
-    check > setup,
-    'every pull request checks that studio-api moves with every Studio package, once Node is set up',
-  );
-  assert.equal(support.steps[check].id, 'studio-release');
-  const verdict = getStep(support, { name: 'Verify support checks passed' });
-  assert.equal(
-    verdict.env.STUDIO_RELEASE_OUTCOME,
-    '${{ steps.studio-release.outcome }}',
-  );
-  assert.match(
-    verdict.run,
-    /"studio-release=\$STUDIO_RELEASE_OUTCOME"/,
-    'quality-support fails when the check fails',
-  );
-  // Full history: the check compares with the newest release tag.
-  assert.equal(
-    getStep(support, { uses: 'actions/checkout' }).with['fetch-depth'],
-    0,
-  );
-});
-
 test('release-side jobs stop once their main commit has been superseded', () => {
   const releaseJob = ciJob('release');
   const tipIndex = assertTipGuard(releaseJob);
@@ -2683,7 +2459,6 @@ test('release-side jobs stop once their main commit has been superseded', () => 
     'interviewer',
     'background-creator',
     'fresco',
-    'studio',
   ]) {
     assert.doesNotMatch(
       JSON.stringify(raw(ciJob(`apps-release-${app}`))),
@@ -3078,342 +2853,6 @@ test('the Version Packages merge check refuses generated app release notes', () 
   );
 });
 
-// ── The Studio deployment stack (#1909) ───────────────────────────────────
-//
-// `apps/studio/stack-test` is four bash scripts and a directory of Compose
-// overrides, run by the `studio-stack` job. Nothing in that job names them
-// generically — every script and every variant is spelled out — so these tests
-// read the directory and the workflow together. A script renamed on disk, or a
-// variant added and not run, is then a red test in seconds rather than
-// coverage that quietly narrowed.
-
-const stackTestDirectory = new URL(
-  '../../apps/studio/stack-test/',
-  import.meta.url,
-);
-
-function stackTestVariants() {
-  return readdirSync(new URL('variants/', stackTestDirectory))
-    .filter((entry) => entry.endsWith('.yml'))
-    .map((entry) => entry.replace(/\.yml$/, ''))
-    .toSorted();
-}
-
-/** The studio-stack leg a step is gated to, read from its `if:`. */
-function legOf(step) {
-  return /matrix\.leg == '(?<leg>[^']+)'/.exec(step.if ?? '')?.groups?.leg;
-}
-
-function egressVariants() {
-  const variants = ciJob('studio-egress').strategy?.matrix?.variant;
-  assert.ok(Array.isArray(variants), 'studio-egress has a variant matrix');
-  return variants.map(String).toSorted((a, b) => a.localeCompare(b));
-}
-
-/** A live step of `job` runs `command` as a whole line of its script. */
-function runsLine(job, command) {
-  return (
-    findSteps(job, {
-      run: new RegExp(`^${escapeRegExp(command)}$`, 'm'),
-    }).length > 0
-  );
-}
-
-const qualityStep = () =>
-  getStep(ciJob('quality'), { name: 'Verify all quality checks passed' });
-
-test('the studio-stack job runs every stack-test script that exists', () => {
-  const studioStack = ciJob('studio-stack');
-
-  for (const script of ['build.sh', 'up.sh', 'assert.sh', 'down.sh']) {
-    assert.ok(
-      existsSync(new URL(script, stackTestDirectory)),
-      `apps/studio/stack-test/${script} exists on disk`,
-    );
-    assert.ok(
-      findSteps(studioStack, {
-        run: new RegExp(
-          `^${escapeRegExp(`apps/studio/stack-test/${script}`)}(?: |$)`,
-          'm',
-        ),
-      }).length > 0,
-      `the studio-stack job runs ${script}`,
-    );
-  }
-});
-
-test('the studio-stack job runs every variant through up, assert and down', () => {
-  const studioStack = ciJob('studio-stack');
-
-  const egress = egressVariants();
-  const variants = stackTestVariants().filter(
-    (variant) => !egress.includes(variant),
-  );
-  // The reference stack, every swap docs/self-host/swap.md documents, and the
-  // stack with a second API replica (docs/self-host/run.md).
-  assert.deepEqual(variants, [
-    'external-bucket',
-    'external-bucket-azure',
-    'external-postgres',
-    'external-redis',
-    'own-proxy',
-    'reference',
-    'two-api',
-  ]);
-
-  for (const variant of variants) {
-    for (const script of ['up.sh', 'assert.sh', 'down.sh']) {
-      assert.ok(
-        runsLine(
-          studioStack,
-          `apps/studio/stack-test/${script} --variant ${variant}`,
-        ),
-        `the studio-stack job runs ${script} for the ${variant} variant`,
-      );
-    }
-  }
-
-  // Every teardown runs whatever the assertions did. A variant that failed
-  // half way through otherwise leaves containers holding the fixed subnets and
-  // ports the next one needs, and every later variant then fails for a reason
-  // that is not its own.
-  const teardowns = findSteps(studioStack, { run: /down\.sh --variant \S+/ });
-  assert.equal(teardowns.length, variants.length);
-  for (const step of teardowns) {
-    assert.match(step.if ?? '', /^always\(\)/, `${step.name} is if: always()`);
-  }
-  assert.equal(
-    liveSteps(studioStack).filter((step) =>
-      String(step.if ?? '').startsWith('always()'),
-    ).length,
-    variants.length,
-    'each down.sh step is if: always()',
-  );
-});
-
-// The variants run on three legs because on one host they can only take
-// turns. A variant whose steps name no leg, or a leg the matrix lacks, would
-// never run, and the up/assert/down test above would still pass.
-test('every studio-stack variant runs on exactly one leg, with its teardown', () => {
-  const studioStack = ciJob('studio-stack');
-  const { strategy } = studioStack;
-  assert.equal(strategy['fail-fast'], false, 'a failed leg hides no other');
-  const legs = strategy.matrix.include.map((entry) => entry.leg);
-
-  const ran = new Map();
-  for (const step of liveSteps(studioStack)) {
-    const variant = /--variant (?<v>\S+)/.exec(step.run ?? '')?.groups?.v;
-    if (!variant) continue;
-    const leg = legOf(step);
-    assert.ok(legs.includes(leg), `${step.name} runs on a leg the matrix has`);
-    const legsForVariant = ran.get(variant) ?? new Set();
-    legsForVariant.add(leg);
-    ran.set(variant, legsForVariant);
-    if (/down\.sh/.test(step.run)) {
-      assert.match(step.if, /^always\(\) && /, `${step.name} always runs`);
-    }
-  }
-  for (const [variant, onLegs] of ran) {
-    assert.equal(onLegs.size, 1, `${variant} runs on one leg`);
-  }
-  for (const leg of legs) {
-    assert.ok(
-      [...ran.values()].some((onLegs) => onLegs.has(leg)),
-      `the ${leg} leg runs a variant`,
-    );
-  }
-
-  // The walk-through is the one step that needs the workspace and a browser,
-  // so the leg that runs it is the one that installs them.
-  const participantsLeg = legOf(
-    getStep(studioStack, { run: /participants\.sh/ }),
-  );
-  assert.ok(participantsLeg, 'the walk-through runs on one named leg');
-  for (const action of [
-    './.github/actions/turbo-ci-setup',
-    './.github/actions/playwright-browsers',
-  ]) {
-    const installs = findSteps(studioStack, { uses: action });
-    assert.ok(installs.length > 0, `studio-stack uses ${action}`);
-    for (const step of installs) {
-      assert.equal(legOf(step), participantsLeg);
-    }
-  }
-});
-
-const writesCache = (step) => step.env?.BUILD_CACHE_TO !== undefined;
-
-// Pull requests read the Studio image cache and never write it: a write from a
-// pull request is readable by that pull request alone, and the Actions cache
-// is at its ceiling. `version=2` because buildx otherwise asks the retired
-// version 1 service, which refuses every import and export.
-test('pull requests read the Studio image cache that only main writes', () => {
-  for (const name of ['studio-stack', 'studio-egress']) {
-    const build = getStep(ciJob(name), { name: 'Build the stack images' });
-    assert.equal(
-      build.env.BUILD_CACHE_FROM,
-      'type=gha,version=2,scope=studio-stack-{target}',
-      `${name} reads the version 2 cache`,
-    );
-    assert.ok(!('BUILD_CACHE_TO' in build.env), `${name} does not write it`);
-  }
-
-  const warm = ciJob('warm-studio-image-cache');
-  assert.match(warm.if, /github\.ref == 'refs\/heads\/main'/);
-  assert.equal(warm['continue-on-error'], true);
-  const write = getStep(warm, writesCache);
-  assert.equal(
-    write.env.BUILD_CACHE_TO,
-    'type=gha,version=2,scope=studio-stack-{target},mode=max',
-  );
-  assert.equal(write.if, "steps.decide.outputs.warm == 'true'");
-
-  // The marker that stops later pushes rewriting the cache is saved only
-  // after the export, so an export that failed is retried on the next push.
-  const decide = getStep(warm, { id: 'decide' });
-  assert.match(decide.env.MARKER, /^studio-image-deps-\$\{\{ hashFiles\(/);
-  const save = { uses: 'actions/cache/save' };
-  assert.ok(
-    stepIndex(warm, save) > stepIndex(warm, writesCache),
-    'the marker follows the export',
-  );
-  assert.equal(
-    getStep(warm, save).with.key,
-    '${{ steps.decide.outputs.marker }}',
-  );
-});
-
-test('the studio-egress job runs each egress variant through up, egress and down', () => {
-  const egressJob = ciJob('studio-egress');
-  assert.deepEqual(egressVariants(), ['telemetry-off', 'telemetry-on']);
-
-  const lib = readFileSync(new URL('lib.sh', stackTestDirectory), 'utf8');
-  assert.match(
-    lib,
-    /^egress_variant\(\) \{\n {2}case "\$VARIANT" in\n {4}telemetry-off \| telemetry-on\) return 0 ;;$/m,
-    'lib.sh treats exactly the matrix variants as egress variants',
-  );
-
-  for (const script of ['build.sh', 'up.sh', 'egress.sh', 'down.sh']) {
-    assert.ok(
-      existsSync(new URL(script, stackTestDirectory)),
-      `apps/studio/stack-test/${script} exists on disk`,
-    );
-  }
-  assert.ok(
-    runsLine(egressJob, 'apps/studio/stack-test/build.sh'),
-    'the studio-egress job builds the images',
-  );
-  for (const script of ['up.sh', 'egress.sh', 'down.sh']) {
-    assert.ok(
-      runsLine(
-        egressJob,
-        `apps/studio/stack-test/${script} --variant \${{ matrix.variant }}`,
-      ),
-      `the studio-egress job runs ${script} for its variant`,
-    );
-  }
-  const teardown = getStep(egressJob, { name: 'Tear down' });
-  assert.equal(
-    teardown.if,
-    'always()',
-    'the teardown runs whatever the egress proof did',
-  );
-  assert.match(teardown.run, /^apps\/studio\/stack-test\/down\.sh /);
-  assert.ok(
-    stepIndex(egressJob, { run: /^apps\/studio\/stack-test\/egress\.sh /m }) <
-      stepIndex(egressJob, { name: 'Tear down' }),
-    'the teardown follows the egress proof',
-  );
-  assert.equal(egressJob.strategy['fail-fast'], false);
-});
-
-test('studio-egress is selected by the studio flag and required by the quality gate', () => {
-  const egressJob = ciJob('studio-egress');
-  assert.match(
-    egressJob.if,
-    /needs\.detect\.outputs\.studio == 'true'/,
-    'the job is gated on the studio flag',
-  );
-  for (const excluded of ['merge_group', 'push']) {
-    assert.match(
-      egressJob.if,
-      new RegExp(`github\\.event_name != '${excluded}'`),
-      `the job never runs on ${excluded}`,
-    );
-  }
-
-  assert.ok(
-    needsOf(ciJob('quality')).includes('studio-egress'),
-    'quality needs the job',
-  );
-  const verify = qualityStep();
-  assert.equal(
-    verify.env.STUDIO_EGRESS_RESULT,
-    '${{ needs.studio-egress.result }}',
-    'quality receives the job result',
-  );
-  assert.match(
-    verify.run,
-    /^if \[\[ "\$STUDIO_STACK_REQUIRED" == "true" \]\]; then\n\s+if \[\[ "\$STUDIO_EGRESS_RESULT" != "success" \]\]; then\n\s+echo "::error::quality gate failed[^\n]*\n\s+exit 1$/m,
-    'quality fails when a required studio-egress did not succeed',
-  );
-});
-
-// The object-store contract suite inside @codaco/studio-api#test refuses to
-// skip under CI, so every job that runs that suite has to start the dev Garage
-// and Azurite before it — in the job, ahead of the suite, not merely somewhere.
-test('every job running the Studio server suite starts its object stores first', () => {
-  for (const name of ['test-studio-server', 'seed-turbo-cache']) {
-    const body = ciJob(name);
-    const start = stepIndex(body, {
-      run: /^pnpm --filter @codaco\/studio-api dev:object-stores$/m,
-    });
-    const suite = stepIndex(body, {
-      run: /^pnpm exec turbo run '@codaco\/studio-api#test'$/m,
-    });
-    assert.ok(start < suite, `${name} starts them before the suite runs`);
-  }
-});
-
-test('the stack-test scripts and the workflow agree on the variant list', () => {
-  const lib = readFileSync(new URL('lib.sh', stackTestDirectory), 'utf8');
-  const declared = /^VARIANTS=\((?<names>[^)]*)\)$/m.exec(lib)?.groups?.names;
-  assert.ok(declared, 'lib.sh declares VARIANTS');
-  assert.deepEqual(
-    declared.trim().split(/\s+/).toSorted(),
-    stackTestVariants(),
-    'lib.sh accepts exactly the variants that have an override file',
-  );
-});
-
-test('own-proxy has a guide block to extract its configuration from', () => {
-  // That variant reads its nginx configuration out of the guide at run time,
-  // so that what an institution pastes is what was tested. `up.sh` fails
-  // loudly when the block stops parsing; this fails in seconds rather than
-  // twenty minutes into a CI job.
-  const swap = readFileSync(
-    new URL('../../apps/studio/docs/self-host/swap.md', import.meta.url),
-    'utf8',
-  );
-  const block = /^```nginx$\n(?<config>[\s\S]*?)^```$/m.exec(swap)?.groups
-    ?.config;
-  assert.ok(block, 'swap.md carries a fenced nginx block');
-  for (const required of [
-    'upstream studio_api { server api:3000; }',
-    'upstream studio_web { server web:80; }',
-    'location = /readyz',
-    'location = /ws',
-    'location @maintenance',
-    'server_name studio.example.org;',
-  ]) {
-    assert.ok(
-      block.includes(required),
-      `the nginx block still has: ${required}`,
-    );
-  }
-});
-
 /** The script of detect's `flags` step, which computes every detect output. */
 const detectFlagsScript = () => getStep(ciJob('detect'), { id: 'flags' }).run;
 
@@ -3484,9 +2923,10 @@ test('detect fails closed on a flag naming no workspace package', () => {
 // whole pull request. A push-to-push flag would let an unrelated push after a
 // failing run skip the job and pass the gate.
 
-// The detect outputs `quality` requires a job on, each proved cumulative by
-// `runGateSelection` below.
-const GATE_FLAGS = ['studio'];
+// The detect outputs `quality` requires a job on. There are none today; a flag
+// added here must first be proved cumulative by a test that runs its detect
+// block through `runDetectBlock`, as the publications flag is.
+const GATE_FLAGS = [];
 
 const detectOutputsIn = (text) =>
   [...String(text ?? '').matchAll(/needs\.detect\.outputs\.(\w+)/g)].map(
@@ -3508,10 +2948,6 @@ test('every job quality requires on a detect flag is decided by a cumulative fla
       JSON.stringify([qualityJob.if, qualityJob.env, liveSteps(qualityJob)]),
     ),
   );
-  assert.ok(
-    required.has('studio'),
-    'quality reads the studio flag from its live steps',
-  );
   assert.deepEqual(
     [...selecting].toSorted((a, b) => a.localeCompare(b)),
     GATE_FLAGS,
@@ -3524,10 +2960,8 @@ test('every job quality requires on a detect flag is decided by a cumulative fla
   );
 });
 
-// Runs one block of detect's flags step against a throwaway repository.
-// `flag` is stubbed by the package's paths — studio-api and studio-sync stand
-// in for its dependency closure — and diffs over whatever PREV it is handed,
-// so a block's merge-base range is exercised for real. Each entry of `pushes`
+// Runs one block of detect's flags step against a throwaway repository, so a
+// block's merge-base range is exercised for real. Each entry of `pushes`
 // is one commit; PREV is the last push's parent, as on a `synchronize`, and
 // origin/main is the commit before the first push. `preamble` sets the values
 // that earlier lines of the step would have computed, and the result has the
@@ -3535,14 +2969,7 @@ test('every job quality requires on a detect flag is decided by a cumulative fla
 function runDetectBlock({ pattern, pushes = [], preamble = [], outputs }) {
   const block = detectFlagsScript().match(pattern);
   assert.ok(block, `detect contains the block ${pattern}`);
-  const stub = [
-    'flag() {',
-    '  [[ -z "$PREV" ]] && { echo true; return; }',
-    '  git diff --quiet "$PREV" "$CURR" -- apps/studio/api packages/studio-sync && echo false || echo true',
-    '}',
-  ].join('\n');
   const body = [
-    stub,
     ...preamble,
     block[0]
       .split('\n')
@@ -3595,15 +3022,6 @@ function runDetectBlock({ pattern, pushes = [], preamble = [], outputs }) {
     rmSync(repo, { recursive: true, force: true });
   }
 }
-
-// Runs detect's gate block: the merge base and the studio flag.
-const runGateSelection = ({ pushes }) =>
-  runDetectBlock({
-    pattern:
-      /^(?<indent> *)gate_base="\$PREV"\n[\s\S]*?^\k<indent>studio=false\n[\s\S]*?^\k<indent>fi$/m,
-    pushes,
-    outputs: GATE_FLAGS,
-  });
 
 const PUBLICATIONS_CSV = 'apps/networkcanvas.com/content/publications.csv';
 
@@ -3784,205 +3202,6 @@ test('a pull request that changes the publications crawls the website preview an
       'github.base_ref': 'schema-9',
     }),
   );
-});
-
-test('detect selects studio-stack on the whole pull request', () => {
-  // Anything in the api image's package graph, the stack's files outside it,
-  // and the workflow that defines the job — each on its own.
-  for (const file of [
-    'apps/studio/api/src/server.ts',
-    'packages/studio-sync/src/jobs.ts',
-    'apps/studio/Dockerfile',
-    'apps/studio/docker-compose.yml',
-    'apps/studio/docker-compose.local.yml',
-    'apps/studio/.env.example',
-    'apps/studio/stack-test/run.sh',
-    'apps/studio/docs/self-host/upgrade.md',
-    '.github/workflows/ci-and-release.yml',
-    '.dockerignore',
-    'package.json',
-    'pnpm-lock.yaml',
-    'pnpm-workspace.yaml',
-    'patches/some-package.patch',
-    'turbo.json',
-  ]) {
-    assert.equal(
-      runGateSelection({ pushes: [[file]] }).studio,
-      'true',
-      `a change to ${file} selects studio-stack`,
-    );
-    // The gap this guards: a later push that touches nothing the stack reads
-    // still runs it, so a failed stack test cannot be skipped past.
-    assert.equal(
-      runGateSelection({ pushes: [[file], ['README.md']] }).studio,
-      'true',
-      `an unrelated push after a change to ${file} still selects studio-stack`,
-    );
-  }
-  // Studio's web app is not in the api image's graph and does not select it,
-  // nor do the upgrade lane's own inputs.
-  for (const file of [
-    'apps/studio/web/src/main.tsx',
-    'apps/studio/release-test/run.sh',
-  ]) {
-    assert.equal(runGateSelection({ pushes: [[file]] }).studio, 'false');
-  }
-  assert.equal(
-    runGateSelection({ pushes: [['apps/architect/x.ts'], ['README.md']] })
-      .studio,
-    'false',
-  );
-}, 120_000);
-
-test('studio-stack is selected by detect and required by the quality gate', () => {
-  const detectJob = ciJob('detect');
-  assert.equal(
-    detectJob.outputs?.studio,
-    '${{ steps.flags.outputs.studio }}',
-    'detect publishes the studio flag',
-  );
-  assert.match(
-    detectFlagsScript(),
-    /^echo "studio=\$studio" >> "\$GITHUB_OUTPUT"$/m,
-    'the flags step writes the studio output',
-  );
-  // The package flag alone cannot see these: none of them is inside a package
-  // `turbo ls` walks, so a change confined to one would leave the job unrun on
-  // exactly the commit that needed it.
-  const stackPaths = /^studio_stack_paths=\(\n(?<list>[\s\S]*?)\n\)$/m
-    .exec(detectFlagsScript())
-    ?.groups?.list.split('\n')
-    .map((line) => line.trim());
-  assert.ok(stackPaths, 'detect lists the stack paths in studio_stack_paths');
-  assert.match(
-    detectFlagsScript(),
-    /git diff --quiet "\$gate_base" "\$CURR" -- \\\n\s+"\$\{studio_stack_paths\[@\]\}"/,
-    'the studio flag diffs the listed paths',
-  );
-  for (const path of [
-    'apps/studio/Dockerfile',
-    "'apps/studio/docker-compose*.yml'",
-    'apps/studio/.env.example',
-    'apps/studio/stack-test',
-    'apps/studio/docs/self-host',
-  ]) {
-    assert.ok(
-      stackPaths.includes(path),
-      `detect watches ${path} for the studio flag`,
-    );
-  }
-
-  const studioStack = ciJob('studio-stack');
-  assert.match(
-    studioStack.if,
-    /needs\.detect\.outputs\.studio == 'true'/,
-    'the job is gated on the flag',
-  );
-  for (const excluded of ['merge_group', 'push']) {
-    assert.match(
-      studioStack.if,
-      new RegExp(`github\\.event_name != '${excluded}'`),
-      `the job never runs on ${excluded}`,
-    );
-  }
-
-  assert.ok(
-    needsOf(ciJob('quality')).includes('studio-stack'),
-    'quality needs the job',
-  );
-  const verify = qualityStep();
-  assert.equal(
-    verify.env.STUDIO_STACK_REQUIRED,
-    '${{ needs.detect.outputs.studio }}',
-    'quality receives the flag that selected the job',
-  );
-  assert.equal(
-    verify.env.STUDIO_STACK_RESULT,
-    '${{ needs.studio-stack.result }}',
-    'quality receives the job result',
-  );
-  // Keyed on the flag, never on the result alone: a job that never ran must
-  // not read as a pass on a change that needed it.
-  assert.match(
-    verify.run,
-    /^if \[\[ "\$STUDIO_STACK_REQUIRED" == "true" \]\]; then\n\s+if \[\[ "\$STUDIO_STACK_RESULT" != "success" \]\]; then\n\s+echo "::error::quality gate failed[^\n]*\n\s+exit 1$/m,
-    'quality fails when a required studio-stack did not succeed',
-  );
-});
-
-// ── The Studio upgrade lane (#1901) ────────────────────────────────────────
-//
-// `apps/studio/release-test/run.sh` is the whole lane; the job runs it and
-// nothing else, so these tests pin when it runs, what it is given, and that
-// a Studio release cannot publish without it.
-
-test('studio-upgrade deployments run with telemetry off', () => {
-  const runScript = readFileSync(
-    new URL('../../apps/studio/release-test/run.sh', import.meta.url),
-    'utf8',
-  );
-  const env = /cat > "\$DEPLOY_DIR\/\.env" <<ENV\n([\s\S]*?)\nENV\n/.exec(
-    runScript,
-  )?.[1];
-  assert.ok(env, 'run.sh writes the deployment .env from one heredoc');
-  assert.deepEqual(
-    env.split('\n').filter((line) => line.startsWith('STUDIO_TELEMETRY=')),
-    ['STUDIO_TELEMETRY=false'],
-  );
-});
-
-test('studio-upgrade runs the lane only once a Studio release is authorised, and gates its publish', () => {
-  const upgrade = ciJob('studio-upgrade');
-  assert.ok(
-    existsSync(
-      new URL('../../apps/studio/release-test/run.sh', import.meta.url),
-    ),
-    'apps/studio/release-test/run.sh exists on disk',
-  );
-  const lane = getStep(upgrade, {
-    run: 'apps/studio/release-test/run.sh --runs A,B',
-  });
-  // apps-release-detect runs only on a push to main, and `studio_released`
-  // is true only for a Studio version the release PR moved and no tag holds.
-  assert.deepEqual(needsOf(upgrade), ['apps-release-detect']);
-  assert.equal(
-    upgrade.if,
-    "needs.apps-release-detect.outputs.studio_released == 'true'",
-  );
-  assert.match(
-    ciJob('apps-release-detect').if,
-    /^github\.ref == 'refs\/heads\/main' && github\.event_name == 'push'$/,
-  );
-  // Run C pulls a tagged release's images from ghcr.io, logging in with the
-  // job's token, which needs the permission to read packages.
-  assert.equal(upgrade.permissions?.packages, 'read');
-  assert.equal(lane.env?.GITHUB_TOKEN, '${{ secrets.GITHUB_TOKEN }}');
-  // build-next.sh seals against history and run C checks out a tag.
-  const checkout = getStep(upgrade, { uses: 'actions/checkout' });
-  assert.equal(checkout.with?.['fetch-depth'], 0);
-  assert.ok(
-    stepIndex(upgrade, { uses: 'actions/checkout' }) <
-      upgrade.steps.indexOf(lane),
-    'the lane runs on the full checkout',
-  );
-
-  // Nothing is published until the lane has passed.
-  const release = ciJob('apps-release-studio');
-  assert.deepEqual(needsOf(release), ['apps-release-detect', 'studio-upgrade']);
-  assert.doesNotMatch(
-    release.if,
-    /always\(\)|failure\(\)|cancelled\(\)/,
-    'the release runs only when the lane succeeded',
-  );
-
-  // Never on a pull request, so the gate neither waits for it nor reads it.
-  const qualityJob = ciJob('quality');
-  assert.ok(!needsOf(qualityJob).includes('studio-upgrade'));
-  assert.doesNotMatch(
-    JSON.stringify(raw(qualityJob)),
-    /studio-upgrade|STUDIO_UPGRADE/,
-  );
-  assert.doesNotMatch(JSON.stringify(raw(ciJob('detect'))), /studio_upgrade/);
 });
 
 // PostHog resolves a minified stack frame by matching the chunk ID injected
@@ -4187,6 +3406,15 @@ const stepsReading = (steps, credential) =>
 
 // The protocol review Worker spends money every time it is called, so what
 // deploys it, and what can read its credentials, are pinned here.
+/** A live step of `job` runs `command` as a whole line of its script. */
+function runsLine(job, command) {
+  return (
+    findSteps(job, {
+      run: new RegExp(`^${escapeRegExp(command)}$`, 'm'),
+    }).length > 0
+  );
+}
+
 test('the protocol review Worker deploys only from its own release lane', () => {
   const NAME = 'apps-release-protocol-review';
   const worker = ciJob(NAME);

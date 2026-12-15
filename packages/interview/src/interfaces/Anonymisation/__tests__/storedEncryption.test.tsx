@@ -156,7 +156,7 @@ describe('a value stored encrypted under a variable the codebook does not mark',
     });
   });
 
-  it('keeps a form locked until the passphrase is entered, then starts it from the name, never the ciphertext', async () => {
+  it('keeps the name in a form locked until the passphrase is entered, then starts it from the name, never the ciphertext', async () => {
     const alice = await makeEncryptedPerson('n1', 'Alice', 'pw');
     const store = await unmarkedStore([alice]);
     const fields = [{ variable: NAME_VARIABLE }, { variable: AGE_VARIABLE }];
@@ -165,13 +165,13 @@ describe('a value stored encrypted under a variable the codebook does not mark',
       useProtectedFormValues(alice, fields, unmarkedVariables),
     );
 
-    expect(result.current).toEqual({ status: 'locked' });
+    expect(result.current.locked).toEqual({ [NAME_VARIABLE]: 'answered' });
+    expect(result.current.values).toEqual({ [AGE_VARIABLE]: 40 });
     expect(store.getState().ui.showPassphrasePrompter).toBe(true);
 
     await unlockWith(store, 'pw');
-    await waitFor(() => expect(result.current.status).toBe('ready'));
+    await waitFor(() => expect(result.current.locked).toEqual({}));
     const ready = result.current;
-    if (ready.status !== 'ready') throw new Error('expected ready values');
     expect(ready.values).toEqual({
       [NAME_VARIABLE]: 'Alice',
       [AGE_VARIABLE]: 40,
@@ -196,9 +196,10 @@ describe('a value stored encrypted under a variable the codebook does not mark',
     );
 
     expect(result.current).toEqual({
-      status: 'ready',
       values: { [NAME_VARIABLE]: 'Bob', [PETS_VARIABLE]: [1] },
       unavailable: [],
+      locked: {},
+      needsPassphrase: false,
     });
     expect(store.getState().ui.showPassphrasePrompter).toBe(false);
   });

@@ -2,12 +2,12 @@ import { useCallback, type ReactNode } from 'react';
 import { v4 as uuid } from 'uuid';
 
 import { useDialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   createOptionId,
   createVariableId,
   type VariableType,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import VariableEditorDialog from '../../codebook/components/VariableEditorDialog.tsx';
 import {

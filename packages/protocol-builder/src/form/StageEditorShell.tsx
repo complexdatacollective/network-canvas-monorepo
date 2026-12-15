@@ -42,15 +42,15 @@ import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { UnorderedList } from '@codaco/fresco-ui/typography/UnorderedList';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
+  applyCommands,
+  type Command,
+  contentHash,
+} from '@codaco/protocol-builder-core/sections/apply';
+import {
   collectProtocolObjectIdsFromSchema,
   type InterfaceTextUpdate,
   stageSchema,
 } from '@codaco/protocol-validation';
-import {
-  applyCommands,
-  type Command,
-  contentHash,
-} from '@codaco/studio-sync/apply';
 
 import { EditorOwnerContext } from '../fields/dynamicText/editorEnvironment.ts';
 import { useLanguageNaming } from '../localization/LanguageNaming.tsx';
@@ -792,7 +792,7 @@ function StageEditorFormBody({
       }
       if (outcome.status === 'saved') {
         // A save is the only thing that may move the baselines the form's
-        // dirty flag is measured against, and Studio's discard prompt reads
+        // dirty flag is measured against, and a host's discard prompt reads
         // that flag. A structural write and a refused save both advance the
         // working document out of values nobody has stored, so a baseline
         // taking those would let a researcher leave without being asked,

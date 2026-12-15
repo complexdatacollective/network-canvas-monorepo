@@ -29,6 +29,10 @@ import { isInterviewerIconName } from '@codaco/fresco-ui/Icon';
 import Surface from '@codaco/fresco-ui/layout/Surface';
 import Section from '@codaco/fresco-ui/Section';
 import {
+  canonicalize,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
+import {
   EdgeColorSequence,
   NodeColorSequence,
   type NodeShapeReference,
@@ -39,7 +43,6 @@ import {
   normalizeCodebookName,
   normalizeForComparison,
 } from '@codaco/shared-consts';
-import { canonicalize, type SectionDoc } from '@codaco/studio-sync/apply';
 
 import NodeShapeField from '../../fields/NodeShapeField.tsx';
 import { useDiscardDraftGuard } from '../../form/discardDraftGuard.ts';

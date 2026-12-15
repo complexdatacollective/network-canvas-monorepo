@@ -1,9 +1,9 @@
 import Field from '@codaco/fresco-ui/form/Field/Field';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   dynamicValueNameFor,
   informationStage,
 } from '@codaco/protocol-validation';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import DynamicTextField from '../fields/DynamicTextField.tsx';
 import { markdownTextShapeAt } from '../localization/textShape.ts';

@@ -22,13 +22,9 @@
 // selects, so adding `--filter=@codaco/art` beside the affected selector
 // `--filter=...[<base>]` would run art on every pull request whether or not
 // the diff touched it. Negations subtract from that union instead, which is
-// exactly the intersection a shard needs — the same mechanism that already
-// keeps `@codaco/studio-api` out of the workspace run. So a shard passes a
+// exactly the intersection a shard needs. So a shard passes a
 // `--filter=!<pkg>` for every test-carrying package it does NOT own, and the
 // affected selector stays untouched and authoritative.
-//
-// `@codaco/studio-api` gets its exclusion for free: it belongs to no
-// bucket (it has its own `test-studio-server` job), so every shard negates it.
 //
 // Verified by EXECUTING turbo 2.10.4, not with `--dry` — `--dry`'s `packages`
 // field reports a filtered scope even when the run ignores the filter. Against
@@ -62,14 +58,9 @@
 // protocol-builder 540s against 405-436s), so the packing is built for the
 // ordering, not the decimals.
 //
-// Two hand placements override the packing:
-//
-//   * `@codaco/studio-sync` is pinned to the shard that starts Postgres, since
-//     it is the only workspace suite outside `@codaco/studio-api` that
-//     needs a database.
-//   * `@codaco/site-navigation-element` pays a fixed `playwright install
-//     chromium` before its (tiny) suite, so it is weighted by that install
-//     rather than by its tests.
+// One hand placement overrides the packing: `@codaco/site-navigation-element`
+// pays a fixed `playwright install chromium` before its (tiny) suite, so it is
+// weighted by that install rather than by its tests.
 //
 // Five shards rather than four, even though four would give the same wall
 // time today. The job cannot finish sooner than its largest single package
@@ -110,14 +101,10 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
  * one of these were ever added to it.
  * @type {Record<string, string>}
  */
-const NOT_SHARDED = {
-  // Wall-clock-budgeted conformance suite with its own dedicated runner; see
-  // the `test-studio-server` job.
-  '@codaco/studio-api': 'runs in the test-studio-server job',
-};
+const NOT_SHARDED = {};
 
 /**
- * @typedef {{ shard: number, parts?: number, postgres?: true, browsers?: string, releaseBrowsers?: string, packages: { name: string, seconds: number }[] }} Bucket
+ * @typedef {{ shard: number, parts?: number, browsers?: string, releaseBrowsers?: string, packages: { name: string, seconds: number }[] }} Bucket
  */
 
 /**
@@ -142,7 +129,6 @@ export const TEST_SHARDS = [
       // local measurement (one file, 0.5s) scaled for CI rather than read off
       // a sharded run, because this shard had not run it yet.
       { name: '@codaco/protocol-builder-core', seconds: 4 },
-      { name: '@codaco/studio-contract', seconds: 4 },
       { name: '@codaco/effect-query', seconds: 4 },
       // Private e2e helpers; one unit-test file of pure string parsing, so the
       // weight is a local estimate like the entries above.
@@ -156,12 +142,10 @@ export const TEST_SHARDS = [
   },
   {
     shard: 3,
-    postgres: true,
     packages: [
       { name: '@codaco/interview', seconds: 189.5 },
       { name: '@codaco/interviewer-classic', seconds: 96.8 },
       { name: '@codaco/protocol-validation', seconds: 41.7 },
-      { name: '@codaco/studio-sync', seconds: 20.5 },
       { name: '@codaco/network-exporters', seconds: 4.5 },
     ],
   },
@@ -183,7 +167,6 @@ export const TEST_SHARDS = [
     packages: [
       { name: '@codaco/interviewer', seconds: 100.9 },
       { name: 'fresco', seconds: 66.9 },
-      { name: '@codaco/studio-web', seconds: 48.8 },
       { name: '@codaco/site-navigation-element', seconds: 27.7 },
       { name: '@codaco/art', seconds: 10.3 },
       { name: '@codaco/documentation', seconds: 7.9 },

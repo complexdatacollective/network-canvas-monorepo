@@ -11,7 +11,6 @@ import Field from '../Field/Field';
 import FieldNamespace from '../FieldNamespace';
 import InputField from '../fields/InputField';
 import { FormFeedbackListener } from '../FormFeedbackListener';
-import type { FormStore } from '../store/formStore';
 import FormStoreProvider from '../store/formStoreProvider';
 import type { FormSubmissionResult, FormSubmitHandler } from '../store/types';
 import { focusFirstError } from '../utils/focusFirstError';
@@ -620,47 +619,77 @@ describe('useForm while a submission is in flight', () => {
   });
 });
 
-describe('useForm registration', () => {
-  it('registers handlers that call the ones the form is rendered with now, not the ones it mounted with', async () => {
-    let store: FormStore | undefined;
-    function Harness({
-      onSubmit,
-      onSubmitInvalid,
-    }: {
-      onSubmit: FormSubmitHandler;
-      onSubmitInvalid: () => void;
-    }) {
-      useForm({ onSubmit, onSubmitInvalid });
-      store = useFormStore((state) => state);
+describe('useForm submitted through the store', () => {
+  it('runs the onSubmit of the latest render, not the one the form mounted with', async () => {
+    const submitted: string[] = [];
+    let submitThroughStore: (() => Promise<unknown>) | undefined;
+
+    function Harness({ version }: { version: string }) {
+      useForm({
+        onSubmit: () => {
+          submitted.push(version);
+          return { success: true };
+        },
+      });
+      const submitHandler = useFormStore((state) => state.submitHandler);
+      submitThroughStore = () => Promise.resolve(submitHandler?.({}));
       return null;
     }
-    const mounted = vi.fn(async () => ({ success: true }) as const);
-    const current = vi.fn(async () => ({ success: true }) as const);
-    const mountedInvalid = vi.fn();
-    const currentInvalid = vi.fn();
 
-    const view = render(
+    const { rerender } = render(
       <FormStoreProvider>
-        <Harness onSubmit={mounted} onSubmitInvalid={mountedInvalid} />
+        <Harness version="mounted" />
       </FormStoreProvider>,
     );
-    view.rerender(
+    rerender(
       <FormStoreProvider>
-        <Harness onSubmit={current} onSubmitInvalid={currentInvalid} />
+        <Harness version="latest" />
       </FormStoreProvider>,
     );
-    if (store === undefined) throw new Error('The form store was not read');
-    const { submitHandler, submitInvalidHandler, submitForm } = store;
 
     await act(async () => {
-      await submitHandler?.({});
-      await submitForm();
+      await submitThroughStore?.();
     });
-    submitInvalidHandler?.({ formErrors: [], fieldErrors: {} });
 
-    expect(current).toHaveBeenCalledTimes(2);
-    expect(mounted).not.toHaveBeenCalled();
-    expect(currentInvalid).toHaveBeenCalledOnce();
-    expect(mountedInvalid).not.toHaveBeenCalled();
+    expect(submitted).toEqual(['latest']);
+  });
+});
+
+describe('useForm submitted through the store, with invalid answers', () => {
+  it('runs the onSubmitInvalid of the latest render, not the one the form mounted with', () => {
+    const reported: string[] = [];
+    let reportInvalid: (() => void) | undefined;
+
+    function Harness({ version }: { version: string }) {
+      useForm({
+        onSubmit: () => ({ success: true }),
+        onSubmitInvalid: () => {
+          reported.push(version);
+        },
+      });
+      const submitInvalidHandler = useFormStore(
+        (state) => state.submitInvalidHandler,
+      );
+      reportInvalid = () =>
+        submitInvalidHandler?.({ formErrors: [], fieldErrors: {} });
+      return null;
+    }
+
+    const { rerender } = render(
+      <FormStoreProvider>
+        <Harness version="mounted" />
+      </FormStoreProvider>,
+    );
+    rerender(
+      <FormStoreProvider>
+        <Harness version="latest" />
+      </FormStoreProvider>,
+    );
+
+    act(() => {
+      reportInvalid?.();
+    });
+
+    expect(reported).toEqual(['latest']);
   });
 });

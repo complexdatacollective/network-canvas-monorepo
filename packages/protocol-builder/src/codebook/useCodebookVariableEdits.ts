@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { defineMessages, formatMessageError } from '@codaco/app-i18n/messages';
 import type { IntlShape } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   createVariableId,
   VARIABLE_TYPE_COMPONENTS,
@@ -13,7 +14,6 @@ import {
   CodebookNameSchema,
   normalizeCodebookName,
 } from '@codaco/shared-consts';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
 import {

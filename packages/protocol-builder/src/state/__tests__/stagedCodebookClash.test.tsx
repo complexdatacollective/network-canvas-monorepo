@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import { InvalidShape } from '@codaco/protocol-builder-core/contract/errors';
 import type { StageCodebookSection } from '@codaco/protocol-builder-core/contract/schemas';
-import type { ProtocolSectionId } from '@codaco/studio-sync/taxonomy';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import SubjectSection from '../../sections/subject-picker/SubjectSection.tsx';
 import type { InMemoryHost } from '../../testing/host/createInMemoryHost.ts';

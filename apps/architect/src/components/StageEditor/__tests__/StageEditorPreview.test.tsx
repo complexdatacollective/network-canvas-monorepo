@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { ProtocolBuilder } from '@codaco/protocol-builder/ProtocolBuilder';
 import type {
   StageCheck,
@@ -16,7 +17,6 @@ import {
   createProtocolObjectId,
   ProtocolObjectIdSchema,
 } from '@codaco/protocol-validation';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 import { launchPreview } from '~/components/PreviewHost/launchPreview';
 import { ActionToolbarProvider } from '~/components/ProjectNav/ActionToolbar';
 import { setActiveProtocol } from '~/ducks/modules/activeProtocol';

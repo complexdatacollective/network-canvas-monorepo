@@ -156,12 +156,13 @@ const QuickNodeForm = ({
   // validators' complete label-free sentences are the correct output.
   const baseValidationContext = useStageSelector(getValidationContext);
   // A new person, so the rules read only the others' stored answers.
-  const { context: validationNetwork } = useValidationNetwork(
+  const { contextFor: validationNetworkFor } = useValidationNetwork(
     baseValidationContext,
     baseValidationContext.stageSubject,
     [targetVariable],
     undefined,
   );
+  const validationNetwork = validationNetworkFor(targetVariable);
   const validationContext: ValidationContext | undefined =
     baseValidationContext.stageSubject
       ? {

@@ -1,15 +1,15 @@
 import { interfaceTextWithUpdates } from '@codaco/interview/supplied-wording';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import {
+  assembleProtocolSections,
+  withPlaceholderAssetKeyEntries,
+} from '@codaco/protocol-builder-core/sections/protocol-document';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   creationIndex,
   type InterfaceTextUpdate,
   withoutVersionsForRemovedOptions,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import {
-  assembleProtocolSections,
-  withPlaceholderAssetKeyEntries,
-} from '@codaco/studio-sync/protocol-document';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
   ASSETS_SECTION,

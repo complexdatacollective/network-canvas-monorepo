@@ -7,11 +7,11 @@ import {
 } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   formOf,
   withDefaultNodeLabel,
 } from '@codaco/protocol-validation/testing';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import {
   chooseIn,

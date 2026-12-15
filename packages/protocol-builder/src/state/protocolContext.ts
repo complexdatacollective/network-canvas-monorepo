@@ -1,8 +1,8 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Redacted } from 'effect';
 
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import type { ProtocolSectionId } from '@codaco/studio-sync/taxonomy';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import {
   protocolContextFromSections,

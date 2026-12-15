@@ -9,6 +9,7 @@ import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
 import Form from '@codaco/fresco-ui/form/Form';
 
 import { TestProtocolLocalization } from '../../interfaces/__tests__/TestProtocolLocalization';
+import { LockedAnswerField } from '../ProtocolFormField';
 import QuestionFlow from '../QuestionFlow';
 
 // Every step change is animated through this hook; recording its calls says
@@ -277,12 +278,15 @@ describe('QuestionFlow with a required question left unanswered', () => {
 function CompletingFlow({
   onComplete,
   withText = false,
+  withLocked = false,
   initialFirst,
   initialSecond,
   focusFirst,
 }: {
   onComplete: () => void;
   withText?: boolean;
+  /** Adds an unanswered question whose answer is locked. */
+  withLocked?: boolean;
   initialFirst?: string;
   initialSecond?: string;
   focusFirst?: boolean;
@@ -311,6 +315,9 @@ function CompletingFlow({
           />
           {withText && (
             <Field component={InputField} name="note" label="Note" />
+          )}
+          {withLocked && (
+            <LockedAnswerField name="secret" label="Secret" answered={false} />
           )}
         </QuestionFlow>
       </Form>
@@ -349,6 +356,19 @@ describe('QuestionFlow moving on from a complete form', () => {
     }
     await pause();
     expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it('moves on when the only question still unanswered is locked', async () => {
+    const user = userEvent.setup();
+    const onComplete = vi.fn();
+    render(<CompletingFlow onComplete={onComplete} withLocked />);
+
+    expect(screen.getByLabelText('Secret')).toBeDisabled();
+    for (const name of ['First colour', 'Second colour']) {
+      const group = screen.getByRole('radiogroup', { name });
+      await user.click(within(group).getByRole('radio', { name: 'Red' }));
+    }
+    await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
   });
 
   it('stays when an answer already given is changed', async () => {

@@ -5,12 +5,12 @@ import type { MessageDescriptor } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import type { DialogProps } from '@codaco/fresco-ui/dialogs/Dialog';
 import type { DialogSession } from '@codaco/fresco-ui/dialogs/useDialogSession';
+import { parseSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   DEFAULT_LABEL,
   EdgeColorSequence,
   NodeColorSequence,
 } from '@codaco/protocol-validation';
-import { parseSectionId } from '@codaco/studio-sync/taxonomy';
 
 import type { CodebookSubject } from '../../protocol-context.ts';
 import type { RuleEntityTarget } from '../../rules/ruleCodebook.ts';

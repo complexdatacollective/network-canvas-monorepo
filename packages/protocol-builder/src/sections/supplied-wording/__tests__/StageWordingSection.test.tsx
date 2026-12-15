@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { selectIsFormDirty } from '@codaco/fresco-ui/form/store/formStoreProvider';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { InterfaceTextUpdate } from '@codaco/protocol-validation';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { familyPedigreeStageEditor } from '../../../editors/family-pedigree/FamilyPedigreeStageEditor.ts';
 import { fixtureStageId } from '../../../testing/protocolFixture.ts';

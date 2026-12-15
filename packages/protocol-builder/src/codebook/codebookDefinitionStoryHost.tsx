@@ -2,12 +2,12 @@ import { type ComponentType, type ReactNode, useState } from 'react';
 
 import { Button } from '@codaco/fresco-ui/Button';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type {
   DynamicValueRole,
   DynamicValueSiteContext,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import type { ValuePopoverProps } from '../fields/dynamicText/codebookDefinitionSlot.ts';
 import { DynamicTextEnvironmentContext } from '../fields/dynamicText/editorEnvironment.ts';

@@ -34,17 +34,33 @@ type FormValuesToAttributePatchOptions = {
    * answer replaces it.
    */
   keepWhenUnanswered?: readonly string[];
+  /**
+   * Fields whose stored answer is locked (see `useProtectedFormValues`). They
+   * are never part of the patch, shown or not, so a locked answer is never
+   * overwritten or cleared.
+   */
+  locked?: readonly string[];
 };
 
 export function formValuesToAttributePatch(
   values: Readonly<Record<string, FieldValue>>,
-  { fields, shown, keepWhenUnanswered = [] }: FormValuesToAttributePatchOptions,
+  {
+    fields,
+    shown,
+    keepWhenUnanswered = [],
+    locked = [],
+  }: FormValuesToAttributePatchOptions,
 ): FormValuesToAttributePatchResult {
   const set: Record<string, VariableValue> = {};
   const unset: string[] = [];
   const invalidFieldNames: string[] = [];
 
   for (const fieldName of fields) {
+    // Checked before whether the field is shown: a locked answer is left as
+    // it is stored even when logic hides its field, since that logic may read
+    // answers that are locked too.
+    if (locked.includes(fieldName)) continue;
+
     if (!shown.has(fieldName)) {
       unset.push(fieldName);
       continue;

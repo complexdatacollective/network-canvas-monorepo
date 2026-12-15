@@ -97,8 +97,8 @@ const messages = defineMessages({
  *
  * Every interface is edited by `@codaco/protocol-builder`, over a client that
  * serves the package's host contract from this tab's own Redux store — so the
- * editor reads and writes the protocol through the same procedures Studio
- * serves over a wire. What stays Architect's is what surrounds one stage:
+ * editor reads and writes the protocol through the same procedures that any
+ * host serves. What stays Architect's is what surrounds one stage:
  * where this route goes next, the toolbar, the preview, the guards that ask
  * about unsaved work, and the recovery flow for a protocol another tab has
  * taken over.

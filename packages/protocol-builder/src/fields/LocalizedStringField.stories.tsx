@@ -7,8 +7,8 @@ import {
 } from '@codaco/app-i18n/messages';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { informationStage } from '@codaco/protocol-validation';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { REQUIRED } from '../form/requiredField.ts';
 import { LanguageNamingProvider } from '../localization/LanguageNaming.tsx';

@@ -44,6 +44,7 @@ import {
 
 import PassphraseEntry from '../../../components/PassphraseEntry';
 import type { LabelNode } from '../../../dynamicValues/FormDynamicValues';
+import { LockedAnswerField } from '../../../forms/ProtocolFormField';
 import QuestionFlow from '../../../forms/QuestionFlow';
 import { useFormDocument } from '../../../forms/useFormDocument';
 import useProtocolForm from '../../../forms/useProtocolForm';
@@ -56,6 +57,8 @@ import {
   validationPropsFor,
 } from '../../../selectors/forms';
 import { getCodebookVariablesForSubjectType } from '../../../selectors/protocol';
+import { getNetworkNodes } from '../../../selectors/session';
+import { useProtectedFormValues } from '../../Anonymisation/useProtectedFormValues';
 import { interfaceMessages } from '../../messages';
 import { RELATIVES_NOT_RECORDED } from '../completeness';
 import { formatOwnedLabel, parentTermFrom } from '../kinship';
@@ -151,9 +154,6 @@ export type PersonFormMode =
   | {
       kind: 'edit';
       person: Person;
-      /** The researcher's questions whose stored answer can never be shown.
-       * Each is left as stored unless a new answer is given. */
-      unavailable: readonly string[];
     };
 
 export type PersonFormResult = {
@@ -393,13 +393,66 @@ export default function PersonForm({
   const contentFormat = useContentFormat();
   const resolve = useResolveLocalizedString();
   const person = mode.kind === 'edit' ? mode.person : undefined;
+  const personId = person?.id;
+  const stageVariables = useStageSelector(getCodebookVariablesForSubjectType);
+
+  // The person's stored name, read as every interview form reads its answers
+  // (`useProtectedFormValues`; `useProtocolForm` reads the researcher's
+  // questions the same way). A name that the passphrase protects is locked
+  // until it is entered, or while it is being decrypted: it is shown as a
+  // disabled password field, and saving leaves it as stored. A name that can
+  // never be read is unavailable.
+  const nodes = useStageSelector(getNetworkNodes);
+  const personNode = useMemo(
+    () =>
+      personId === undefined
+        ? null
+        : (nodes.find(
+            (candidate) => candidate[entityPrimaryKeyProperty] === personId,
+          ) ?? null),
+    [nodes, personId],
+  );
+  const nameFields = useMemo(
+    () => [{ variable: config.nameAttribute }],
+    [config.nameAttribute],
+  );
+  const {
+    values: storedValues,
+    unavailable,
+    locked,
+    needsPassphrase: nameNeedsPassphrase,
+  } = useProtectedFormValues(personNode, nameFields, stageVariables);
 
   const isEgo = person?.isEgo ?? false;
   // The participant is never asked their own name: they are shown as "You",
   // and only what the family tree needs is asked about them. Nor is anyone
-  // whose name the stage cannot read, which it would otherwise show as blank
-  // and clear.
-  const asksName = !isEgo && person?.hasUnreadableName !== true;
+  // whose name can never be read, which the form would otherwise show as
+  // blank and clear.
+  const asksName = !isEgo && !unavailable.includes(config.nameAttribute);
+  const nameLocked = Object.hasOwn(locked, config.nameAttribute);
+  const writesName = asksName && !nameLocked;
+  // Asked for in the form while a question shown in it is locked until the
+  // passphrase is entered.
+  const nameLockedForPassphrase = asksName && nameNeedsPassphrase;
+  // A label that the stage saved for someone left unnamed is not a name, so
+  // the question opens empty, and a locked one shows no answer.
+  const holdsLabel =
+    personId !== undefined &&
+    holdsGeneratedLabel(
+      generatedLabels,
+      personId,
+      personNode
+        ? readOwnProperty(
+            personNode[entityAttributesProperty],
+            config.nameAttribute,
+          )
+        : undefined,
+    );
+  const storedName = readOwnProperty(storedValues, config.nameAttribute);
+  const initialName =
+    !holdsLabel && typeof storedName === 'string' && storedName.trim() !== ''
+      ? storedName
+      : undefined;
 
   // A typed name follows whatever validation the codebook gives the name
   // attribute (unique, length…), by the same mapping the interview's other
@@ -409,7 +462,6 @@ export default function PersonForm({
   // network, leaving out the person being edited, so their own saved name is
   // not a duplicate, and the labels saved for anyone else, which are given
   // afresh. Encrypted names are compared as decrypted.
-  const stageVariables = useStageSelector(getCodebookVariablesForSubjectType);
   const nameValidation = selectValidationMetadataForVariable(
     stageVariables,
     config.nameAttribute,
@@ -422,48 +474,38 @@ export default function PersonForm({
   // that only another language's document places is neither shown nor saved.
   const { fields: formFields } = useFormDocument(form);
 
-  const initialResearcherValues = useMemo(() => {
-    if (!person) return undefined;
-    const values: Record<string, FieldValue> = {};
-    for (const field of formFields) {
-      const value = readOwnProperty(person.attributes, field.variable);
-      if (value !== null && value !== undefined) {
-        writeOwnProperty(values, field.variable, value);
-      }
-    }
-    return values;
-  }, [person, formFields]);
-
   // The name, gender identity and sex questions come before the
   // researcher's fields, whose text can show their answers as given.
   const builtInVariables = useMemo(
     () => [
-      ...(asksName ? [config.nameAttribute] : []),
+      ...(writesName ? [config.nameAttribute] : []),
       ...(config.genderIdentity ? [config.genderIdentity.attribute] : []),
       config.sexAssignedAtBirthAttribute,
     ],
     [
-      asksName,
+      writesName,
       config.nameAttribute,
       config.genderIdentity,
       config.sexAssignedAtBirthAttribute,
     ],
   );
 
-  const { formContent, toAttributePatch, passphraseNeeded, formVariables } =
-    useProtocolForm({
-      form,
-      subject: { entity: 'node', type: config.personType },
-      initialValues: initialResearcherValues,
-      currentEntityId: person?.id,
-      unavailableVariables: mode.kind === 'edit' ? mode.unavailable : undefined,
-      precedingVariables: builtInVariables,
-      labelNode,
-      isParticipant: isEgo,
-    });
+  const {
+    formContent,
+    toAttributePatch,
+    passphraseNeeded,
+    lockedForPassphrase,
+    formVariables,
+  } = useProtocolForm({
+    form,
+    subject: { entity: 'node', type: config.personType },
+    currentEntityId: person?.id,
+    precedingVariables: builtInVariables,
+    labelNode,
+    isParticipant: isEgo,
+  });
 
   const baseValidationContext = useStageSelector(getValidationContext);
-  const personId = person?.id;
   const nameValidationContext = useMemo<ValidationContext | undefined>(() => {
     const { codebook, network, stageSubject } = baseValidationContext;
     if (!stageSubject) return undefined;
@@ -726,14 +768,29 @@ export default function PersonForm({
           }
         >
           <section data-question-step className="flex flex-col">
-            {asksName && (
+            {/* The navigation's prompter cannot be reached past the drawer. */}
+            <PassphraseEntry
+              needed={nameLockedForPassphrase || lockedForPassphrase}
+            />
+            {asksName && nameLocked && (
+              <LockedAnswerField
+                name={config.nameAttribute}
+                label={resolve(nameField.prompt).text}
+                hint={resolve(nameField.hint).text}
+                answered={
+                  readOwnProperty(locked, config.nameAttribute) ===
+                    'answered' && !holdsLabel
+                }
+              />
+            )}
+            {writesName && (
               <Field
                 component={InputField}
                 name={config.nameAttribute}
                 nameMode="opaque"
                 label={resolve(nameField.prompt).text}
                 hint={resolve(nameField.hint).text}
-                initialValue={person?.name}
+                initialValue={initialName}
                 autoComplete="off"
                 // Someone new is named first, so the panel opens ready to type.
                 {...(mode.kind === 'add' ? { 'data-initial-focus': true } : {})}
@@ -802,7 +859,13 @@ export default function PersonForm({
           )}
           {formFields.length > 0 && (
             <section data-question-step className="flex flex-col">
-              <PassphraseEntry needed={passphraseNeeded} />
+              <PassphraseEntry
+                needed={
+                  passphraseNeeded &&
+                  !nameLockedForPassphrase &&
+                  !lockedForPassphrase
+                }
+              />
               {formContent}
             </section>
           )}

@@ -42,7 +42,7 @@ const messages = defineMessages({
 //
 // White text rather than Architect's `text-sortable-contrast`: that utility is
 // built from `--color-sortable-contrast`, which only Architect's own theme
-// declares, so in every other host — Storybook, Studio — Tailwind emitted no
+// declares, so in every other host, such as Storybook, Tailwind emitted no
 // rule at all and the row's labels inherited the page's dark text over a
 // slate-blue row: 2.67:1. Architect's token IS white, so this renders what
 // Architect already renders, and the package stops depending on an app theme.
