@@ -5,7 +5,7 @@ import Field from '@codaco/fresco-ui/form/Field/Field';
 import { messageRuleValidation } from '@codaco/fresco-ui/form/validation/helpers';
 import { awaitPassiveEffects } from '@codaco/fresco-ui/storybook-support/awaitPassiveEffects';
 import { suppliedStageText } from '@codaco/interview/supplied-wording';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { FieldStoryHost } from '../testing/FieldStoryHost.tsx';
 import type { InMemoryHost } from '../testing/host/createInMemoryHost.ts';

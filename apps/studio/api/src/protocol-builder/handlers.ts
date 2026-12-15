@@ -29,11 +29,11 @@ import {
   SectionsLocked,
 } from '@codaco/protocol-builder-core/contract/errors';
 import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schemas';
-import { createEntityTypeId } from '@codaco/protocol-validation';
 import {
   sectionId as makeSectionId,
   parseSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import { createEntityTypeId } from '@codaco/protocol-validation';
 
 import { provideCaller } from '../audit/actor.ts';
 import { type AuthService } from '../auth/service.ts';

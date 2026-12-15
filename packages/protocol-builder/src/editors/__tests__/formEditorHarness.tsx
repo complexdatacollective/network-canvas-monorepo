@@ -7,9 +7,12 @@ import {
 } from '@testing-library/react';
 import { expect } from 'vitest';
 
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import {
+  sectionId,
+  type SectionRef,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { Codebook, StageType } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId, type SectionRef } from '@codaco/studio-sync/taxonomy';
 
 import type { StageEditorComponent } from '../../stage-editor-contract.ts';
 import {

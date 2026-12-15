@@ -14,7 +14,8 @@ import { Reactivity } from 'effect/reactivity';
 import type { SqlClient } from 'effect/sql';
 import pg from 'pg';
 
-import type { SectionDoc } from '../apply.ts';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+
 import { TEAM_GUC, TENANT_ROLES } from '../rls.ts';
 import { SYNC_SIDECAR_SQL, SYNC_TABLES } from '../schema.ts';
 import {

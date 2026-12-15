@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { NotLockHolder } from '@codaco/protocol-builder-core/contract/errors';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { createInMemoryHost } from '@codaco/protocol-builder/testing/host/createInMemoryHost';
 import { fixtureProtocolSections } from '@codaco/protocol-builder/testing/protocolFixture';
 import type { ResearcherLogEntry } from '@codaco/studio-contract/schema/browser-logs';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { NO_TEAM, type ResearcherLogScope, teamScope } from '../browserLogs.ts';
 import {

@@ -17,16 +17,16 @@ import type {
   SectionHolderSchema,
   SectionIssueSchema,
 } from '@codaco/protocol-builder-core/contract/schemas';
-import type {
-  InterfaceTextUpdate,
-  NodeShapeReference,
-} from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   parseSectionId,
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import type {
+  InterfaceTextUpdate,
+  NodeShapeReference,
+} from '@codaco/protocol-validation';
 
 import {
   type CustomShapes,

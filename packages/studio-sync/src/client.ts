@@ -7,7 +7,8 @@ import {
   type Command,
   contentHash,
   type SectionDoc,
-} from './apply.ts';
+} from '@codaco/protocol-builder-core/sections/apply';
+
 import type {
   CommitParams,
   CommitResult,

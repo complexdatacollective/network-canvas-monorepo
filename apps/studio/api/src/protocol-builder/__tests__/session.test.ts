@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { Cause, Context, Effect, Exit, Option, Redacted, Struct } from 'effect';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { sectionId as makeSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import { sectionId as makeSectionId } from '@codaco/studio-sync/taxonomy';
 
 import { authServiceStub } from '../../__tests__/support/auth.ts';
 import {

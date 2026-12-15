@@ -1,7 +1,7 @@
 import { createElement, useMemo } from 'react';
 
+import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { StageType } from '@codaco/protocol-validation';
-import type { ProtocolSectionId } from '@codaco/studio-sync/taxonomy';
 
 import { ResourceClientProvider } from './resources/client.tsx';
 import type {

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { validateProtocol } from '@codaco/protocol-validation';
-import { assembleProtocolSections } from '@codaco/studio-sync/protocol-document';
+import { assembleProtocolSections } from '@codaco/protocol-builder-core/sections/protocol-document';
 import {
   sectionShapeIssues,
   validateSection,
   validateStageSectionIdentity,
-} from '@codaco/studio-sync/section-validation';
+} from '@codaco/protocol-builder-core/sections/validation';
+import { validateProtocol } from '@codaco/protocol-validation';
 
 import { sectionizeProtocol } from '../sectionize.ts';
 import { BASE_CODEBOOK_IDS, baseProtocol, testTypeId } from './helpers.ts';

@@ -2,8 +2,8 @@ import { Redacted, Schema } from 'effect';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schemas';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { sectionsFromProtocol } from '../../testing/host/sectionsFromProtocol.ts';
 import {

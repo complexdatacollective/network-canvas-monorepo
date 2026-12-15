@@ -9,11 +9,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   applyCommands,
-  canonicalize,
   type Command,
   contentHash,
   type SectionDoc,
-} from '../apply.ts';
+} from '@codaco/protocol-builder-core/sections/apply';
+
 import {
   dbAvailable,
   makeDraft,
@@ -96,52 +96,5 @@ describe.skipIf(!dbAvailable)('golden transcripts', () => {
       GOLDEN_BASE,
     );
     expect(contentHash(replayed)).toBe(serverHash);
-  });
-});
-
-describe('canonical serialization', () => {
-  it('is key-order independent', () => {
-    const a: SectionDoc = { x: 1, y: { b: 2, a: [1, 2, 3] }, z: null };
-    const b: SectionDoc = { z: null, y: { a: [1, 2, 3], b: 2 }, x: 1 };
-    expect(contentHash(a)).toBe(contentHash(b));
-  });
-
-  it('follows JSON array semantics for non-JSON elements', () => {
-    // JSONB stores [undefined] as [null]; the hash must agree, and must not
-    // collide with a genuinely empty array (which would let ON CONFLICT
-    // DO NOTHING silently retain the wrong document).
-    expect(contentHash({ list: [undefined] })).toBe(
-      contentHash({ list: [null] }),
-    );
-    expect(contentHash({ list: [undefined] })).not.toBe(
-      contentHash({ list: [] }),
-    );
-    expect(contentHash({ list: [1, undefined, 2] })).toBe(
-      contentHash({ list: [1, null, 2] }),
-    );
-  });
-
-  it('renders sparse array slots as null, like JSON', () => {
-    // A hole is not an absent element: JSON.stringify(Array(1)) is "[null]",
-    // and node-postgres stores the same. Hashing it as an empty array would
-    // both disagree with the stored row and collide with a genuinely empty
-    // list.
-    // oxlint-disable-next-line no-sparse-arrays -- the case under test
-    const sparse = [1, , 3];
-    expect(contentHash({ list: sparse })).toBe(
-      contentHash({ list: [1, null, 3] }),
-    );
-    expect(contentHash({ list: Array(2) })).toBe(
-      contentHash({ list: [null, null] }),
-    );
-    expect(contentHash({ list: Array(1) })).not.toBe(contentHash({ list: [] }));
-    expect(canonicalize({ list: sparse })).toBe(
-      JSON.stringify({ list: sparse }),
-    );
-  });
-
-  it('follows JSON object semantics for non-JSON values', () => {
-    // JSON.stringify drops undefined-valued properties entirely.
-    expect(contentHash({ a: 1, b: undefined })).toBe(contentHash({ a: 1 }));
   });
 });

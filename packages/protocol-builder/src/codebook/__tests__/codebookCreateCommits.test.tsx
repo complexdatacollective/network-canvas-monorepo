@@ -7,8 +7,11 @@ import { describe, expect, it } from 'vitest';
 import { Button } from '@codaco/fresco-ui/Button';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { HostUnauthorized } from '@codaco/protocol-builder-core/contract/session';
+import {
+  parseSectionId,
+  sectionId,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import { parseSectionId, sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import type { ProtocolBuilderAdapter } from '../../state/context.ts';

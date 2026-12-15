@@ -3,15 +3,13 @@
 The Studio sync protocol's core, promoted from the ADR acceptance-gate spike
 ([#1247](https://github.com/complexdatacollective/network-canvas-monorepo/issues/1247),
 [spike findings](https://github.com/complexdatacollective/network-canvas-monorepo/issues/1247#issuecomment-5219652417)).
-Per the ADR, the apply engine is a shared, isomorphic workspace package
-versioned in lockstep with the `studio.sync.v1` subprotocol.
+The section model that both sides use (the apply engine, section IDs,
+section validation and reference checks) is in `@codaco/protocol-builder-core`
+under `./sections/*`, because Architect uses it as well. This package contains
+only the parts of the sync protocol that are specific to Studio.
 
 ## Modules (per-subpath imports, no barrel)
 
-- `@codaco/studio-sync/apply` — the shared apply engine both sides run:
-  section-document commands (`set`/`unset`/`insertItem`/`removeItem`/`moveItem`),
-  canonical key-sorted serialization, and sha256 content/manifest hashing
-  (via `@noble/hashes`, so it runs identically in the browser and Node).
 - `@codaco/studio-sync/server` — the server half: the lease state machine
   (every transition one atomic conditional statement; epoch fencing), the
   idempotent commit path (client_seq + log unique constraint, per-draft
@@ -30,7 +28,7 @@ versioned in lockstep with the `studio.sync.v1` subprotocol.
   that never run a job and still need the payload shapes and the policy table.
 
 The server/schema modules depend on `pg`; client code must import only
-`./apply` and `./client`.
+`./client` from this package.
 
 ## Conformance suite
 
@@ -38,8 +36,8 @@ The server/schema modules depend on `pg`; client code must import only
 pnpm --filter @codaco/studio-sync test
 ```
 
-Pure suites (apply-engine properties, canonicalization) always run. The
-DB-backed suites — every specified failure mode: sleep/wake takeover, late
+The apply-engine and canonicalization suites moved to
+`@codaco/protocol-builder-core` with the section model. The DB-backed suites — every specified failure mode: sleep/wake takeover, late
 heartbeats, expiry-window writes, duplicate-tab takeover,
 disconnect-during-commit, manifest linearity under concurrency, golden
 transcripts, and a randomized interleaving property — need a reachable

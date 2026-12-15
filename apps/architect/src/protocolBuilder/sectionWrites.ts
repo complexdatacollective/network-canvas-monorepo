@@ -4,6 +4,26 @@ import type { z } from 'zod';
 import { interfaceTextWithUpdates } from '@codaco/interview/supplied-wording';
 import type { StageCodebookSection } from '@codaco/protocol-builder-core/contract/schemas';
 import { retirableAssets } from '@codaco/protocol-builder-core/retired-assets';
+import {
+  canonicalize,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
+import {
+  stageReferences,
+  type SectionReference,
+} from '@codaco/protocol-builder-core/sections/references';
+import {
+  parseSectionId,
+  sectionId,
+  type ProtocolSectionId,
+  type SectionRef,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  SettingsSectionSchema,
+  StageOrderSectionSchema,
+  toSectionIssues,
+  type SectionIssue,
+} from '@codaco/protocol-builder-core/sections/validation';
 import { STAGE_ORDER_SECTION } from '@codaco/protocol-builder/host/protocolSections';
 import {
   createEntityTypeId,
@@ -17,23 +37,6 @@ import {
   type EntityDefinition,
   type InterfaceTextUpdate,
 } from '@codaco/protocol-validation';
-import { canonicalize, type SectionDoc } from '@codaco/studio-sync/apply';
-import {
-  stageReferences,
-  type SectionReference,
-} from '@codaco/studio-sync/section-references';
-import {
-  SettingsSectionSchema,
-  StageOrderSectionSchema,
-  toSectionIssues,
-  type SectionIssue,
-} from '@codaco/studio-sync/section-validation';
-import {
-  parseSectionId,
-  sectionId,
-  type ProtocolSectionId,
-  type SectionRef,
-} from '@codaco/studio-sync/taxonomy';
 import { actionCreators as protocolActionCreators } from '~/ducks/modules/activeProtocol';
 import { deleteAsset } from '~/ducks/modules/protocol/assetManifest';
 import {

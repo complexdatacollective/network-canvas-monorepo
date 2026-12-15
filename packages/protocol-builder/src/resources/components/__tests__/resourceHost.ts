@@ -3,9 +3,9 @@ import { Effect, Schema } from 'effect';
 import type { SuccessOf } from '@codaco/effect-query/types';
 import type { ProtocolBuilderRpcs } from '@codaco/protocol-builder-core/contract';
 import { ResourceDescriptorSchema } from '@codaco/protocol-builder-core/contract/schemas';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { StageType } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import type { ProtocolBuilderAdapter } from '../../../state/context.ts';
 import {

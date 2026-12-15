@@ -12,8 +12,8 @@ import * as TestClock from 'effect/testing/TestClock';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { ProtocolBuilderGroup } from '@codaco/protocol-builder-core/contract';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { createInMemoryHost } from '@codaco/protocol-builder/testing/host/createInMemoryHost';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { FakeWebSocket, installSocketHost } from '../../test/hostHarness.ts';
 import { HostClient } from '../hostClient.ts';

@@ -12,8 +12,8 @@ import { describe, expect, it } from 'vitest';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import useFormStore from '@codaco/fresco-ui/form/hooks/useFormStore';
 import { selectIsFormDirty } from '@codaco/fresco-ui/form/store/formStoreProvider';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import { isProtocolObjectId } from '@codaco/protocol-validation';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { LocalizedInputField } from '../../fields/LocalizedStringField.tsx';
 import { translationText } from '../../localization/localizedText.ts';

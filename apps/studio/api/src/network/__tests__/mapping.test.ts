@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { canonicalize } from '@codaco/studio-sync/apply';
+import { canonicalize } from '@codaco/protocol-builder-core/sections/apply';
 
 import {
   edgeRow,

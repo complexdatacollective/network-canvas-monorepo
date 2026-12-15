@@ -94,7 +94,6 @@
     "@codaco/protocol-builder-core": "workspace:^",
     "@codaco/protocol-validation": "workspace:^",
     "@codaco/shared-consts": "workspace:^",
-    "@codaco/studio-sync": "workspace:^",
     "@tanstack/react-query": "catalog:",
     "effect": "catalog:",
     "es-toolkit": "catalog:",

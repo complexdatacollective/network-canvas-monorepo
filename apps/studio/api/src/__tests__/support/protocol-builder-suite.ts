@@ -21,13 +21,13 @@ import {
   ResourceDescriptorSchema,
   ResourcePreviewSchema,
 } from '@codaco/protocol-builder-core/contract/schemas';
-import { type CurrentProtocol } from '@codaco/protocol-validation';
-import { TEAM_GUC } from '@codaco/studio-sync/rls';
 import {
   sectionId as makeSectionId,
   parseSectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import { type CurrentProtocol } from '@codaco/protocol-validation';
+import { TEAM_GUC } from '@codaco/studio-sync/rls';
 
 import { createStudio, type Studio } from '../../app.ts';
 import { type SessionPrincipal } from '../../auth/service.ts';

@@ -1,13 +1,19 @@
 import { Predicate } from 'effect';
 
 import {
+  type SectionDoc,
+  canonicalize,
+} from '@codaco/protocol-builder-core/sections/apply';
+import {
+  parseSectionId,
+  sectionId,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
   CurrentProtocolSchema,
   type LocalizationDeclaration,
   messageText,
   resolveLocalizedString,
 } from '@codaco/protocol-validation';
-import { type SectionDoc, canonicalize } from '@codaco/studio-sync/apply';
-import { parseSectionId, sectionId } from '@codaco/studio-sync/taxonomy';
 
 export type SectionSet = Record<string, string>;
 

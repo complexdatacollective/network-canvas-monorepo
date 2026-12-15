@@ -3,7 +3,7 @@ import { verifyPassword } from 'better-auth/crypto';
 import { Context, Effect, Layer, Redacted } from 'effect';
 import { describe, expect } from 'vitest';
 
-import { canonicalize } from '@codaco/studio-sync/apply';
+import { canonicalize } from '@codaco/protocol-builder-core/sections/apply';
 
 import { seedTime, sha256Hex } from '../../../scripts/seed/rng.ts';
 import {

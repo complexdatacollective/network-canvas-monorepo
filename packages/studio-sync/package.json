@@ -2,7 +2,7 @@
   "name": "@codaco/studio-sync",
   "version": "1.0.1",
   "private": true,
-  "description": "Studio sync protocol core: shared apply engine, lease state machine, idempotent commit path, and manifest-hash resume.",
+  "description": "Studio sync protocol core: lease state machine, idempotent commit path, manifest-hash resume, and the Postgres schema. The section model it applies is in @codaco/protocol-builder-core.",
   "author": "Complex Data Collective <hello@complexdatacollective.org>",
   "repository": {
     "type": "git",
@@ -11,17 +11,12 @@
   },
   "type": "module",
   "exports": {
-    "./apply": "./src/apply.ts",
     "./client": "./src/client.ts",
     "./jobs": "./src/jobs.ts",
-    "./protocol-document": "./src/protocol-document.ts",
     "./server": "./src/server.ts",
     "./rls": "./src/rls.ts",
     "./schema": "./src/schema.ts",
-    "./taxonomy": "./src/taxonomy.ts",
-    "./tenant": "./src/tenant.ts",
-    "./section-references": "./src/section-references.ts",
-    "./section-validation": "./src/section-validation.ts"
+    "./tenant": "./src/tenant.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -29,12 +24,10 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@codaco/interview": "workspace:^",
+    "@codaco/protocol-builder-core": "workspace:^",
     "@codaco/protocol-validation": "workspace:^",
-    "@noble/hashes": "^2.4.0",
     "drizzle-orm": "catalog:",
-    "effect": "catalog:",
-    "zod": "catalog:"
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@codaco/tsconfig": "workspace:^",

@@ -24,6 +24,7 @@ import {
   type ResourcePreviewSchema,
   type StageResourceInputSchema,
 } from '@codaco/protocol-builder-core/contract/schemas';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   oversizeFileMessage,
   resourceFailureMessages,
@@ -40,7 +41,6 @@ import {
 } from '@codaco/shared-consts';
 import { MAX_UPLOAD_BYTES } from '@codaco/studio-contract/limits';
 import type { Forbidden } from '@codaco/studio-contract/schema/errors';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
 
 import { provideCaller } from '../audit/actor.ts';
 import { noAuditTransaction } from '../audit/no-audit.ts';

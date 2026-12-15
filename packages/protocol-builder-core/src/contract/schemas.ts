@@ -4,12 +4,13 @@ import {
   isProtocolObjectId,
   isSafeAssetSource,
 } from '@codaco/protocol-validation';
+
 import {
   isCodebookSectionId,
   parseSectionId,
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '../sections/taxonomy.ts';
 
 const NonEmptyString = Schema.String.check(Schema.isMinLength(1));
 

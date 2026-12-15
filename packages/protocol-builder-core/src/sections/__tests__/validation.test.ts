@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { validateSection } from '../section-validation.ts';
 import { sectionId } from '../taxonomy.ts';
+import { validateSection } from '../validation.ts';
 
 const settings = (name: string) => ({
   name,

@@ -7,14 +7,20 @@ import type { Effect } from 'effect';
 import { ManagedRuntime } from 'effect';
 
 import {
+  type SectionDoc,
+  canonicalize,
+} from '@codaco/protocol-builder-core/sections/apply';
+import {
+  parseSectionId,
+  sectionId,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
   type CurrentProtocol,
   CurrentProtocolSchema,
   type LocalizedString,
   escapeMessageText,
   messageText,
 } from '@codaco/protocol-validation';
-import { type SectionDoc, canonicalize } from '@codaco/studio-sync/apply';
-import { parseSectionId, sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { Database } from '../src/db/client.ts';
 import { createOwnerPool, createPool } from '../src/db/pool.ts';

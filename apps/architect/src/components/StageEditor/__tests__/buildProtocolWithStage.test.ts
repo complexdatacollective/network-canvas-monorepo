@@ -4,6 +4,7 @@ import {
   interfaceTextAsShown,
   withInterfaceText,
 } from '@codaco/interview/supplied-wording';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   testTypeId,
   testVariableId,
@@ -18,7 +19,6 @@ import {
   ProtocolObjectIdSchema,
 } from '@codaco/protocol-validation';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { buildProtocolWithStage } from '../buildProtocolWithStage';
 

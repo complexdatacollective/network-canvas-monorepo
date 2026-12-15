@@ -21,7 +21,8 @@ import {
   contentHash,
   manifestHash,
   type SectionDoc,
-} from './apply.ts';
+} from '@codaco/protocol-builder-core/sections/apply';
+
 import { SYNC_TABLES } from './schema.ts';
 import { Transaction } from './tenant.ts';
 

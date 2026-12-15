@@ -3,8 +3,7 @@
 import { Exit, Schema } from 'effect';
 import { describe, expect, it } from 'vitest';
 
-import { sectionId } from '@codaco/studio-sync/taxonomy';
-
+import { sectionId } from '../../sections/taxonomy.ts';
 import { SubmitInputSchema } from '../schemas.ts';
 
 const decode = Schema.decodeUnknownExit(SubmitInputSchema);

@@ -1,14 +1,14 @@
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import { parseSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   assertSectionValid,
   SectionValidationFailedError,
-} from '@codaco/studio-sync/section-validation';
+} from '@codaco/protocol-builder-core/sections/validation';
 import {
   makeSyncServer,
   type SectionValidator,
   type SyncServer,
 } from '@codaco/studio-sync/server';
-import { parseSectionId } from '@codaco/studio-sync/taxonomy';
 
 import type { NoAuditTransactionOperation } from '../audit/transaction-policy.ts';
 import {

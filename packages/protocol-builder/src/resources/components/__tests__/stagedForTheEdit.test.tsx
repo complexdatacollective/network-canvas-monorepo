@@ -6,11 +6,11 @@ import { expect, it } from 'vitest';
 import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import SubmitButton from '@codaco/fresco-ui/form/SubmitButton';
-import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 import {
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
 
 import AssetPickerField from '../../../fields/AssetPickerField.tsx';
 import { LocalizedInputField } from '../../../fields/LocalizedStringField.tsx';

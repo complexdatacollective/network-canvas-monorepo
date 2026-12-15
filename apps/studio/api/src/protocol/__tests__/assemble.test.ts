@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protocol';
-import { canonicalize } from '@codaco/studio-sync/apply';
+import { canonicalize } from '@codaco/protocol-builder-core/sections/apply';
 import {
   assembleProtocolSections,
   ProtocolAssemblyError,
-} from '@codaco/studio-sync/protocol-document';
+} from '@codaco/protocol-builder-core/sections/protocol-document';
 
 import { sectionizeProtocol } from '../sectionize.ts';
 import { BASE_PROTOCOL_IDS, baseProtocol } from './helpers.ts';

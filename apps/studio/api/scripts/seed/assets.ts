@@ -7,7 +7,7 @@
 import { faker } from '@faker-js/faker';
 import { Effect } from 'effect';
 
-import { canonicalize } from '@codaco/studio-sync/apply';
+import { canonicalize } from '@codaco/protocol-builder-core/sections/apply';
 
 import { insertRows, type SeedRowValue } from './insert.ts';
 import type { SeededProtocolLine, SeededVersion } from './protocols.ts';

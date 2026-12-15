@@ -17,11 +17,11 @@ import {
   SectionsLocked,
 } from '@codaco/protocol-builder-core/contract/errors';
 import { HostUnauthorized } from '@codaco/protocol-builder-core/contract/session';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   type InterfaceTextUpdate,
   type LocalizedString,
 } from '@codaco/protocol-validation';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { categoricalBinStageEditor } from '../../../editors/categorical-bin/CategoricalBinStageEditor.ts';
 import { geospatialSections } from '../../../editors/geospatial/__tests__/geospatialFixtures.tsx';

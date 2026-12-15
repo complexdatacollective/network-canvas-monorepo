@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { withInterfaceText } from '@codaco/interview/supplied-wording';
 import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protocol';
+import { contentHash } from '@codaco/protocol-builder-core/sections/apply';
+import { assembleProtocolSections } from '@codaco/protocol-builder-core/sections/protocol-document';
+import { validateSection } from '@codaco/protocol-builder-core/sections/validation';
 import {
   isProtocolObjectId,
   validateProtocol,
 } from '@codaco/protocol-validation';
-import { contentHash } from '@codaco/studio-sync/apply';
-import { assembleProtocolSections } from '@codaco/studio-sync/protocol-document';
-import { validateSection } from '@codaco/studio-sync/section-validation';
 
 import { sectionizeProtocol } from '../sectionize.ts';
 import { versionContentHash } from '../version-hash.ts';

@@ -5,12 +5,15 @@ import { v4 as uuid } from 'uuid';
 
 import type { ProtocolBuilderTag } from '@codaco/protocol-builder-core/contract';
 import type { Presence } from '@codaco/protocol-builder-core/contract/schemas';
-import { createEntityTypeId } from '@codaco/protocol-validation';
-import { contentHash, type SectionDoc } from '@codaco/studio-sync/apply';
+import {
+  contentHash,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
 import {
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import { createEntityTypeId } from '@codaco/protocol-validation';
 
 import { READ_ONLY_MESSAGE } from '../form/readOnlyRefusal.ts';
 import { attempt, type Refusal } from '../state/attempt.ts';

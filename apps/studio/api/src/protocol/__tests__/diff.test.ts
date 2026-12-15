@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  type SectionDoc,
+  contentHash,
+} from '@codaco/protocol-builder-core/sections/apply';
+import {
   type CurrentProtocol,
   escapeMessageText,
   ProtocolObjectIdSchema,
 } from '@codaco/protocol-validation';
-import { type SectionDoc, contentHash } from '@codaco/studio-sync/apply';
 
 import { type SectionSet, diffProtocolSections } from '../diff.ts';
 import { sectionizeProtocol } from '../sectionize.ts';

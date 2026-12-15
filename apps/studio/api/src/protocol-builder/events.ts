@@ -6,12 +6,12 @@ import type {
   Presence,
   ProtocolEvent,
 } from '@codaco/protocol-builder-core/contract/schemas';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   sectionId as makeSectionId,
   parseSectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { sqlErrorsOnly } from '../db/errors.ts';
 import { Transaction } from '../db/tenant.ts';

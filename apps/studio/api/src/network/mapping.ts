@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 
 import { Schema } from 'effect';
 
+import { canonicalize } from '@codaco/protocol-builder-core/sections/apply';
 import type { FinishOutcome } from '@codaco/protocol-validation';
-import { canonicalize } from '@codaco/studio-sync/apply';
 
 export const decodeAttributes = Schema.decodeUnknownSync(
   Schema.Record(Schema.String, Schema.Unknown),

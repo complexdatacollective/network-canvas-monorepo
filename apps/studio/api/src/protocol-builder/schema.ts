@@ -26,7 +26,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import { teamIsolationPolicy, tenantTablesSql } from '@codaco/studio-sync/rls';
 import { drafts } from '@codaco/studio-sync/schema';
 

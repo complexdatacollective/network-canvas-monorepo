@@ -13,7 +13,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { Effect, Redacted } from 'effect';
 import type { SqlError } from 'effect/sql';
 
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
 import { sqlErrorsOnly } from '../db/errors.ts';
 import { Transaction } from '../db/tenant.ts';

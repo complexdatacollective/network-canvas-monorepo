@@ -33,6 +33,12 @@ import { getValue } from '@codaco/fresco-ui/form/utils/objectPath';
 import isUnanswered from '@codaco/fresco-ui/form/validation/utils/isUnanswered';
 import { cx } from '@codaco/fresco-ui/utils/cva';
 import {
+  applyCommands,
+  type Command,
+  contentHash,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
+import {
   collectLocalizedStringsFromSchema,
   collectProtocolObjectIdsFromSchema,
   dynamicValueReferencesIn,
@@ -45,12 +51,6 @@ import {
   stageSchema,
   withoutRemovedOptionVersions,
 } from '@codaco/protocol-validation';
-import {
-  applyCommands,
-  type Command,
-  contentHash,
-  type SectionDoc,
-} from '@codaco/studio-sync/apply';
 
 import { useProtocolLocalization } from '../localization/ProtocolLocalization.tsx';
 import {

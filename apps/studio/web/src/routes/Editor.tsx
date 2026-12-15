@@ -32,6 +32,8 @@ import Spinner from '@codaco/fresco-ui/Spinner';
 import Heading from '@codaco/fresco-ui/typography/Heading';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import type { ProtocolBuilderRpcs } from '@codaco/protocol-builder-core/contract';
+import { assembleProtocolSections } from '@codaco/protocol-builder-core/sections/protocol-document';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import StageNameField from '@codaco/protocol-builder/fields/StageNameField';
 import { interfaceDisplayName } from '@codaco/protocol-builder/interfaces/interfaceNames';
 import { useStageName } from '@codaco/protocol-builder/naming/useStageName';
@@ -63,8 +65,6 @@ import {
   type ProtocolId,
   type TeamId,
 } from '@codaco/studio-contract/schema/ids';
-import { assembleProtocolSections } from '@codaco/studio-sync/protocol-document';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import LockAnnouncer from '../editor/LockAnnouncer.tsx';
 import OutlineStageRow from '../editor/OutlineStageRow.tsx';

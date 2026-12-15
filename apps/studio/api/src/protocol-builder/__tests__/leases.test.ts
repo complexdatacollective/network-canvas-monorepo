@@ -9,7 +9,7 @@ import {
 } from 'effect';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import type { ProtocolSectionId } from '@codaco/studio-sync/taxonomy';
+import type { ProtocolSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 
 import { ownerAffected, testDb } from '../../__tests__/support/database.ts';
 import { memoryObjectStore } from '../../__tests__/support/object-store.ts';

@@ -4,9 +4,9 @@ import { eq } from 'drizzle-orm';
 import { Effect, Exit, Redacted } from 'effect';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { SectionValidationFailedError } from '@codaco/protocol-builder-core/sections/validation';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import { SYNC_TABLES } from '@codaco/studio-sync/schema';
-import { SectionValidationFailedError } from '@codaco/studio-sync/section-validation';
 import {
   LeaseRejectedError,
   SectionRejectedError,

@@ -8,8 +8,8 @@ import {
   ResourceDescriptorSchema,
   type ProtocolEvent,
 } from '@codaco/protocol-builder-core/contract/schemas';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { committedSource } from '../../testing/host/__tests__/committedSource.ts';
 import {

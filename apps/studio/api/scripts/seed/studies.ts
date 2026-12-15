@@ -10,7 +10,7 @@ import { faker } from '@faker-js/faker';
 import { Effect } from 'effect';
 import type { SqlError } from 'effect/sql';
 
-import { canonicalize } from '@codaco/studio-sync/apply';
+import { canonicalize } from '@codaco/protocol-builder-core/sections/apply';
 
 import { Transaction } from '../../src/db/tenant.ts';
 import { insertRows, type SeedRowValue } from './insert.ts';

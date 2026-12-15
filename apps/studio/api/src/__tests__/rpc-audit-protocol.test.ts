@@ -3,13 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { Effect, Exit, Option, Redacted } from 'effect';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { sectionId as sectionIdOf } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   DraftId,
   ProtocolId,
   StageId,
   TeamId,
 } from '@codaco/studio-contract/schema/ids';
-import { sectionId as sectionIdOf } from '@codaco/studio-sync/taxonomy';
 
 import { createStudio } from '../app.ts';
 import type { SessionPrincipal } from '../auth/service.ts';

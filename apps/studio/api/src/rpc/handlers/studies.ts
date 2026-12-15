@@ -1,6 +1,7 @@
 import { Effect, Schema } from 'effect';
 import type { SqlError } from 'effect/sql';
 
+import type { SectionValidationFailedError } from '@codaco/protocol-builder-core/sections/validation';
 import { Principal } from '@codaco/studio-contract/middleware/authenticated';
 import { StudiesRpcs } from '@codaco/studio-contract/rpc/studies';
 import { Forbidden, NotFound } from '@codaco/studio-contract/schema/errors';
@@ -10,7 +11,6 @@ import {
   StudyDetail,
   StudySummary,
 } from '@codaco/studio-contract/schema/study';
-import type { SectionValidationFailedError } from '@codaco/studio-sync/section-validation';
 
 import { TenantScope } from '../../db/tenant.ts';
 import type { ProtocolStoreError } from '../../protocol/store.ts';

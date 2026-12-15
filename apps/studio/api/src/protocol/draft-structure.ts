@@ -3,21 +3,21 @@ import { Effect, Result, Schema } from 'effect';
 import type { SqlError } from 'effect/sql';
 
 import {
+  type SectionDoc,
+  contentHash,
+  manifestHash,
+} from '@codaco/protocol-builder-core/sections/apply';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  assertSectionValid,
+  SectionValidationFailedError,
+} from '@codaco/protocol-builder-core/sections/validation';
+import {
   findTimelineStructureProblems,
   isEntityTypeId,
   isFinishSessionStage,
 } from '@codaco/protocol-validation';
-import {
-  type SectionDoc,
-  contentHash,
-  manifestHash,
-} from '@codaco/studio-sync/apply';
 import { SYNC_TABLES } from '@codaco/studio-sync/schema';
-import {
-  assertSectionValid,
-  SectionValidationFailedError,
-} from '@codaco/studio-sync/section-validation';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { sqlErrorsOnly, sqlErrorsOnlyBeside } from '../db/errors.ts';
 import { Transaction } from '../db/tenant.ts';

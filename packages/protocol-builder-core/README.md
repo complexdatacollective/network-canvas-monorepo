@@ -13,3 +13,10 @@ regardless of which exports they import.
 It also exports `createEmptyProtocol` (`./empty-protocol`), the protocol every
 authoring host starts a researcher with, so that Architect and Studio create
 the same one.
+
+The package also contains the section model (`./sections/*`). A host stores a
+protocol as section documents and the editors write commands against them, so
+both sides need the same apply engine (`./sections/apply`), section IDs
+(`./sections/taxonomy`), shape validation (`./sections/validation`), reference
+checks (`./sections/references`) and protocol assembly
+(`./sections/protocol-document`).

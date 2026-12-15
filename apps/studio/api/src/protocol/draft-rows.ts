@@ -6,7 +6,7 @@ import {
   type SectionDoc,
   contentHash,
   manifestHash,
-} from '@codaco/studio-sync/apply';
+} from '@codaco/protocol-builder-core/sections/apply';
 import { SYNC_TABLES } from '@codaco/studio-sync/schema';
 
 import { sqlErrorsOnly } from '../db/errors.ts';

@@ -13,8 +13,8 @@ import {
   SectionNotFound,
   SectionsLocked,
 } from '@codaco/protocol-builder-core/contract/errors';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import allInterfaces from '@codaco/protocols/e2e/all-interfaces/protocol.json';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { ProtocolBuilder } from '../../ProtocolBuilder.tsx';
 import type { Refusal } from '../../state/attempt.ts';

@@ -10,18 +10,21 @@ import type {
   StageCodebookSection,
 } from '@codaco/protocol-builder-core/contract/schemas';
 import { retirableAssetsInSections } from '@codaco/protocol-builder-core/retired-assets';
-import { type InterfaceTextUpdate } from '@codaco/protocol-validation';
-import { contentHash, type SectionDoc } from '@codaco/studio-sync/apply';
 import {
-  validateSection,
-  validateStageSectionIdentity,
-  type SectionIssue,
-} from '@codaco/studio-sync/section-validation';
+  contentHash,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
 import {
   parseSectionId,
   sectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  validateSection,
+  validateStageSectionIdentity,
+  type SectionIssue,
+} from '@codaco/protocol-builder-core/sections/validation';
+import { type InterfaceTextUpdate } from '@codaco/protocol-validation';
 
 import { EventQueue } from './eventQueue.ts';
 import {

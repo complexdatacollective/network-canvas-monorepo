@@ -3,17 +3,17 @@ import {
   stageWithSuppliedText,
 } from '@codaco/interview/supplied-wording';
 import {
+  canonicalize,
+  commandTarget,
+  type Command,
+  type SectionDoc,
+} from '@codaco/protocol-builder-core/sections/apply';
+import {
   createProtocolObjectId,
   isExclusiveVariantContainer,
   type LocalizationDeclaration,
   type StageType,
 } from '@codaco/protocol-validation';
-import {
-  canonicalize,
-  commandTarget,
-  type Command,
-  type SectionDoc,
-} from '@codaco/studio-sync/apply';
 
 import { isStageType } from './stage-types.ts';
 

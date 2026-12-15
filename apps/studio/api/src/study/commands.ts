@@ -5,6 +5,7 @@ import { Effect, Redacted, Schema } from 'effect';
 import type { SqlError } from 'effect/sql';
 
 import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protocol';
+import type { SectionValidationFailedError } from '@codaco/protocol-builder-core/sections/validation';
 import type { AuditActor } from '@codaco/studio-contract/middleware/audit-actor';
 import { Principal } from '@codaco/studio-contract/middleware/authenticated';
 import type { NotFound } from '@codaco/studio-contract/schema/errors';
@@ -12,7 +13,6 @@ import {
   StudyName,
   StudyParticipationMode,
 } from '@codaco/studio-contract/schema/study';
-import type { SectionValidationFailedError } from '@codaco/studio-sync/section-validation';
 
 import {
   audited,

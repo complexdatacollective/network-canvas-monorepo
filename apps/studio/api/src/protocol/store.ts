@@ -15,27 +15,27 @@ import { QueryBuilder } from 'drizzle-orm/pg-core';
 import { Effect, Schema } from 'effect';
 import type { SqlError } from 'effect/sql';
 
-import {
-  type CurrentProtocol,
-  type ProtocolValidationIssue,
-  validateProtocol,
-} from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   assembleProtocolSections,
   ProtocolAssemblyError,
-} from '@codaco/studio-sync/protocol-document';
-import { SYNC_TABLES } from '@codaco/studio-sync/schema';
+} from '@codaco/protocol-builder-core/sections/protocol-document';
+import {
+  parseSectionId,
+  sectionId as makeSectionId,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   type SectionIssue,
   SectionValidationFailedError,
   validateSection,
   validateStageSectionIdentity,
-} from '@codaco/studio-sync/section-validation';
+} from '@codaco/protocol-builder-core/sections/validation';
 import {
-  parseSectionId,
-  sectionId as makeSectionId,
-} from '@codaco/studio-sync/taxonomy';
+  type CurrentProtocol,
+  type ProtocolValidationIssue,
+  validateProtocol,
+} from '@codaco/protocol-validation';
+import { SYNC_TABLES } from '@codaco/studio-sync/schema';
 
 import { rowsOf } from '../audit/store.ts';
 import { sqlErrorsOnly, sqlErrorsOnlyBeside } from '../db/errors.ts';

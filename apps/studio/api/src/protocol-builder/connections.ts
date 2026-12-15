@@ -33,11 +33,11 @@ import { Context, Effect, Redacted } from 'effect';
 import type { SqlError } from 'effect/sql';
 
 import type { Presence } from '@codaco/protocol-builder-core/contract/schemas';
-import { SYNC_TABLES } from '@codaco/studio-sync/schema';
 import {
   parseSectionId,
   sectionId as makeSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import { SYNC_TABLES } from '@codaco/studio-sync/schema';
 
 import { noAuditTransaction } from '../audit/no-audit.ts';
 import type { Database } from '../db/client.ts';

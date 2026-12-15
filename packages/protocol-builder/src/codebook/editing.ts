@@ -1,4 +1,9 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import {
+  sectionId,
+  type ProtocolSectionId,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   EdgeDefinitionSchema,
   EgoDefinitionSchema,
@@ -13,11 +18,6 @@ import {
   normalizeCodebookName,
   normalizeForComparison,
 } from '@codaco/shared-consts';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import {
-  sectionId,
-  type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
 
 import { exportColumnRefusals } from '../fields/variableNameRules.ts';
 import {

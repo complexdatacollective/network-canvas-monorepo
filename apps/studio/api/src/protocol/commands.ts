@@ -3,6 +3,8 @@ import { Effect, Redacted, Schema } from 'effect';
 import type { SqlError } from 'effect/sql';
 
 import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protocol';
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
+import type { SectionValidationFailedError } from '@codaco/protocol-builder-core/sections/validation';
 import {
   escapeMessageText,
   headingMarkdown,
@@ -16,8 +18,6 @@ import type {
   NotFound,
 } from '@codaco/studio-contract/schema/errors';
 import { ProtocolName } from '@codaco/studio-contract/schema/protocol';
-import type { SectionValidationFailedError } from '@codaco/studio-sync/section-validation';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { audited, changed, unchanged } from '../audit/audited.ts';
 import type { AuditSignal } from '../audit/signal.ts';

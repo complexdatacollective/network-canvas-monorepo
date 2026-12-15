@@ -33,13 +33,13 @@ import {
   type ProtocolBuilderRpcs,
 } from '@codaco/protocol-builder-core/contract';
 import type { ProtocolEvent } from '@codaco/protocol-builder-core/contract/schemas';
+import { sectionId as makeSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
 import {
   CLIENT_SESSION_HEADER,
   CLIENT_SESSION_PARAM,
 } from '@codaco/studio-contract/client-session';
 import { MAX_SOCKET_FRAME_BYTES } from '@codaco/studio-contract/limits';
-import { sectionId as makeSectionId } from '@codaco/studio-sync/taxonomy';
 
 import { createStudio } from '../app.ts';
 import type { SessionPrincipal } from '../auth/service.ts';

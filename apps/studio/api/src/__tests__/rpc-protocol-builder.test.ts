@@ -12,12 +12,12 @@ import {
 } from 'effect';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import { parseSectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   CurrentProtocolSchema,
   createVariableId,
   isEntityTypeId,
 } from '@codaco/protocol-validation';
-import { parseSectionId } from '@codaco/studio-sync/taxonomy';
 
 import { createStudio, type Studio } from '../app.ts';
 import { resolve as resolveEnv } from '../env/resolve.ts';

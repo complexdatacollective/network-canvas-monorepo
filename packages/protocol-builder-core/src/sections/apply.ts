@@ -1,11 +1,10 @@
-// The shared, isomorphic apply engine — the module both the client (optimistic
-// echo) and the server (authoritative commit) run. Per #1247, this is "the
-// hidden protocol surface where drift would actually occur"; the golden-
-// transcript tests guard it by hash equality.
+// The shared, isomorphic apply engine: the module that both a client's
+// optimistic echo and a host's authoritative commit run. Per #1247, this is
+// "the hidden protocol surface where drift would actually occur"; the
+// golden-transcript test guards it by hash equality.
 //
 // Hashing uses @noble/hashes rather than node:crypto so this module runs
-// identically in the browser (where the client's optimistic echo lives) and
-// in Node — isomorphism is this package's reason to exist.
+// identically in the browser and in Node, wherever a host runs.
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 
@@ -99,7 +98,7 @@ export function formatTarget(target: CommandTarget): string {
  * What a document holds at one segment of a path, and nothing it merely
  * inherits.
  *
- * A section document is data — the JSONB a row stores — so the only values on
+ * A section document is data — stored as JSON — so the only values on
  * the way to a command's target are the ones that document HOLDS. Read off the
  * object instead, every plain object answers for `toString`, `valueOf`,
  * `hasOwnProperty` and their siblings with a function it inherited, and those
@@ -262,12 +261,12 @@ export function applyCommands(
 // Non-JSON values follow JSON.stringify semantics exactly — array elements
 // JSON cannot represent (undefined, functions, symbols) serialize as null,
 // and object properties holding them are dropped — so a document always
-// hashes identically to the JSONB representation Postgres stores.
+// hashes identically to its JSON representation in any store.
 function canon(value: unknown): string | undefined {
   if (Array.isArray(value)) {
     // Indexed, not `map`: map skips holes, so a sparse array would serialize
-    // as if the holes were not there, while JSON (and therefore the JSONB the
-    // row stores) renders every hole as null.
+    // as if the holes were not there, while JSON (and therefore any store of
+    // the document) renders every hole as null.
     const items: string[] = [];
     for (let i = 0; i < value.length; i++) {
       items.push(canon(value[i]) ?? 'null');

@@ -18,6 +18,12 @@ import {
   HostSession,
   HostUnauthorized,
 } from '@codaco/protocol-builder-core/contract/session';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import {
+  parseSectionId,
+  sectionId,
+  type ProtocolSectionId,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   createInMemoryHost,
   hostSessionFor,
@@ -40,12 +46,6 @@ import {
 } from '@codaco/studio-contract/schema/ids';
 import type { InstanceStatus } from '@codaco/studio-contract/schema/status';
 import { type StudyDetail } from '@codaco/studio-contract/schema/study';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import {
-  parseSectionId,
-  sectionId,
-  type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
 
 import { closeStudioEditorSessions } from '../../editor/sessionLifecycle.ts';
 import { authClient } from '../../lib/auth.ts';

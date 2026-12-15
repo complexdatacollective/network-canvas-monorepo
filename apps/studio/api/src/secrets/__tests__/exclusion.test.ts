@@ -2,8 +2,8 @@
 // an assembled protocol document never leaves the store carrying an API key.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { sectionId } from '@codaco/protocol-builder-core/sections/taxonomy';
 import type { CurrentProtocol } from '@codaco/protocol-validation';
-import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { testCipher } from '../../__tests__/support/secrets.ts';
 import {

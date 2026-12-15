@@ -21,11 +21,7 @@ import type {
   StageCodebookSection,
 } from '@codaco/protocol-builder-core/contract/schemas';
 import { retirableAssetsInSections } from '@codaco/protocol-builder-core/retired-assets';
-import { type InterfaceTextUpdate } from '@codaco/protocol-validation';
-import { Principal } from '@codaco/studio-contract/middleware/authenticated';
-import type { Forbidden } from '@codaco/studio-contract/schema/errors';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import { SYNC_TABLES } from '@codaco/studio-sync/schema';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 import {
   assembledProtocol,
   entityTypeReferences,
@@ -34,17 +30,21 @@ import {
   variableReferences,
   type CodebookSubject,
   type SectionReference,
-} from '@codaco/studio-sync/section-references';
-import {
-  sectionShapeIssues,
-  type SectionIssue,
-} from '@codaco/studio-sync/section-validation';
-import type { Lease, UnknownSectionError } from '@codaco/studio-sync/server';
+} from '@codaco/protocol-builder-core/sections/references';
 import {
   parseSectionId,
   sectionId as makeSectionId,
   type ProtocolSectionId,
-} from '@codaco/studio-sync/taxonomy';
+} from '@codaco/protocol-builder-core/sections/taxonomy';
+import {
+  sectionShapeIssues,
+  type SectionIssue,
+} from '@codaco/protocol-builder-core/sections/validation';
+import { type InterfaceTextUpdate } from '@codaco/protocol-validation';
+import { Principal } from '@codaco/studio-contract/middleware/authenticated';
+import type { Forbidden } from '@codaco/studio-contract/schema/errors';
+import { SYNC_TABLES } from '@codaco/studio-sync/schema';
+import type { Lease, UnknownSectionError } from '@codaco/studio-sync/server';
 
 import { provideCaller } from '../audit/actor.ts';
 import {

@@ -14,9 +14,9 @@ import {
 } from '@codaco/protocol-validation';
 
 import type { SectionDoc } from './apply.ts';
-import { assembleProtocolSections } from './protocol-document.ts';
-import { sectionShapeIssues } from './section-validation.ts';
+import { assembleProtocolSections } from './protocolDocument.ts';
 import { sectionId, type ProtocolSectionId } from './taxonomy.ts';
+import { sectionShapeIssues } from './validation.ts';
 
 type DocumentPath = (string | number)[];
 

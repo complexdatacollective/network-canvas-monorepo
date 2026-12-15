@@ -449,9 +449,6 @@ importers:
       '@codaco/shared-consts':
         specifier: workspace:^
         version: link:../../packages/shared-consts
-      '@codaco/studio-sync':
-        specifier: workspace:^
-        version: link:../../packages/studio-sync
       '@codaco/tailwind-config':
         specifier: workspace:^
         version: link:../../tooling/tailwind
@@ -3157,9 +3154,6 @@ importers:
       '@codaco/shared-consts':
         specifier: workspace:^
         version: link:../shared-consts
-      '@codaco/studio-sync':
-        specifier: workspace:^
-        version: link:../studio-sync
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.104.5(@types/react@19.3.0)(react@19.3.1)
@@ -3293,22 +3287,31 @@ importers:
 
   packages/protocol-builder-core:
     dependencies:
+      '@codaco/interview':
+        specifier: workspace:^
+        version: link:../interview
       '@codaco/protocol-validation':
         specifier: workspace:^
         version: link:../protocol-validation
       '@codaco/shared-consts':
         specifier: workspace:^
         version: link:../shared-consts
-      '@codaco/studio-sync':
-        specifier: workspace:^
-        version: link:../studio-sync
+      '@noble/hashes':
+        specifier: ^2.4.0
+        version: 2.4.0
       effect:
         specifier: 'catalog:'
         version: 4.1.6
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@codaco/tsconfig':
         specifier: workspace:^
         version: link:../../tooling/typescript
+      fast-check:
+        specifier: ^4.10.2
+        version: 4.10.2
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -3584,24 +3587,18 @@ importers:
 
   packages/studio-sync:
     dependencies:
-      '@codaco/interview':
+      '@codaco/protocol-builder-core':
         specifier: workspace:^
-        version: link:../interview
+        version: link:../protocol-builder-core
       '@codaco/protocol-validation':
         specifier: workspace:^
         version: link:../protocol-validation
-      '@noble/hashes':
-        specifier: ^2.4.0
-        version: 2.4.0
       drizzle-orm:
         specifier: 1.0.0-rc.5
         version: 1.0.0-rc.5(@effect/sql-pg@4.1.6(effect@4.1.6))(@electric-sql/pglite@0.4.3)(@neondatabase/serverless@1.1.0)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(effect@4.1.6)(mssql@11.0.1(supports-color@10.2.2))(mysql2@3.24.2(@types/node@24.19.2))(pg@8.23.1)(postgres@3.4.7)(valibot@1.4.2(typescript@7.0.2))(zod@4.6.7)
       effect:
         specifier: 'catalog:'
         version: 4.1.6
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
     devDependencies:
       '@codaco/tsconfig':
         specifier: workspace:^

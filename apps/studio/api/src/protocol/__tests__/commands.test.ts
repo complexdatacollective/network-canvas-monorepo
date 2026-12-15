@@ -4,10 +4,10 @@ import { assert } from '@effect/vitest';
 import { Cause, Effect, Exit, Layer, Redacted, Schema } from 'effect';
 import { describe, it } from 'vitest';
 
+import { sectionShapeIssues } from '@codaco/protocol-builder-core/sections/validation';
 import { AuditActor } from '@codaco/studio-contract/middleware/audit-actor';
 import { Principal } from '@codaco/studio-contract/middleware/authenticated';
 import { UserId } from '@codaco/studio-contract/schema/ids';
-import { sectionShapeIssues } from '@codaco/studio-sync/section-validation';
 
 import { testCipher } from '../../__tests__/support/secrets.ts';
 import { userAuditActor } from '../../audit/actor.ts';

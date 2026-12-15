@@ -1,5 +1,11 @@
 import { createMessageError, defineMessages } from '@codaco/app-i18n/messages';
 import { interfaceTextAsShown } from '@codaco/interview/supplied-wording';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
+import {
+  parseSectionId,
+  sectionId,
+  UnknownSectionIdError,
+} from '@codaco/protocol-builder-core/sections/taxonomy';
 import {
   type Asset,
   assetSchema,
@@ -17,12 +23,6 @@ import {
   type Variable,
   type Variables,
 } from '@codaco/protocol-validation';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
-import {
-  parseSectionId,
-  sectionId,
-  UnknownSectionIdError,
-} from '@codaco/studio-sync/taxonomy';
 
 import type { ProtocolLocalization } from './localization/localizedText.ts';
 

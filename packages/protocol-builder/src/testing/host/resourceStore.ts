@@ -8,7 +8,7 @@ import type {
   ResourcePreviewSchema,
   StageResourceInputSchema,
 } from '@codaco/protocol-builder-core/contract/schemas';
-import type { SectionDoc } from '@codaco/studio-sync/apply';
+import type { SectionDoc } from '@codaco/protocol-builder-core/sections/apply';
 
 import { readRosterFacts } from '../../resources/rosterFacts.ts';
 
