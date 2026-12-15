@@ -69,9 +69,11 @@ regenerated, then regenerate them and commit the updated `assets/` and
 
 The **Regenerate Interface Images** workflow
 (`.github/workflows/regenerate-interface-images.yml`) runs the same command on
-a GitHub runner. The run has the `STORYBOOK_MAPBOX_TOKEN` repository secret, so
-the Geospatial images include map tiles. The run stops before it captures
-anything if Mapbox does not accept the token.
+a GitHub runner. It sets `STORYBOOK_MAPBOX_TOKEN` to the sandbox testing token
+(`TESTING_MAPBOX_TOKEN` in `@codaco/shared-consts`), so the Geospatial images
+include map tiles. The token is restricted to a few domains, including
+`localhost`, which is where the capture serves the storybook. The run stops
+before it captures anything if Mapbox does not accept the token.
 
 Start the workflow in one of two ways:
 
@@ -95,5 +97,14 @@ This runs on the host, without Docker. It needs a Chromium browser
 (`pnpm exec playwright install chromium`). The Geospatial map also needs
 `STORYBOOK_MAPBOX_TOKEN` to be set, because the token is included in the
 storybook when it is built. Without the token, the Geospatial capture shows no
-map tiles. Commit the regenerated `src/generated/assets/` and
+map tiles. You can use the same sandbox testing token as the CI run. From the
+repository root, run:
+
+```sh
+STORYBOOK_MAPBOX_TOKEN="$(node --input-type=module -e \
+  "import { TESTING_MAPBOX_TOKEN } from './packages/shared-consts/src/mapbox.ts'; process.stdout.write(TESTING_MAPBOX_TOKEN)")" \
+  pnpm generate:interface-images
+```
+
+Commit the regenerated `src/generated/assets/` and
 `src/generated/manifest.ts` together.

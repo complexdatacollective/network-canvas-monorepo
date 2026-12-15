@@ -1,9 +1,9 @@
 name: Regenerate Interface Images
 
-# Captures the @codaco/interface-images stage images on a runner that has the
-# Mapbox token, which the Geospatial capture needs for its map tiles. The run
-# only generates and uploads the images; a maintainer downloads the artifact
-# and commits the files they intend to change.
+# Captures the @codaco/interface-images stage images, with the Mapbox testing
+# token that the Geospatial capture needs for its map tiles. The run only
+# generates and uploads the images; a maintainer downloads the artifact and
+# commits the files they intend to change.
 #
 # The push trigger lets a branch run this before the workflow reaches main:
 # push the commit to `interface-images/<name>`, then delete that branch.
@@ -28,26 +28,30 @@ jobs:
         with:
           persist-credentials: false
 
-      # Without a token Mapbox serves no tiles and the Geospatial images show
-      # an empty map, so the run stops here instead of producing them.
-      - name: Check that Mapbox accepts the token
-        env:
-          STORYBOOK_MAPBOX_TOKEN: ${{ secrets.STORYBOOK_MAPBOX_TOKEN }}
+      - uses: ./.github/actions/turbo-ci-setup
+
+      # The sandbox token from @codaco/shared-consts is URL-restricted to
+      # localhost among others, and the capture serves the storybook on
+      # localhost. If Mapbox refuses it, the Geospatial images would show an
+      # empty map, so the run stops here instead of producing them.
+      - name: Use the Mapbox testing token
         run: |
-          if [[ -z "$STORYBOOK_MAPBOX_TOKEN" ]]; then
-            echo "::error::The STORYBOOK_MAPBOX_TOKEN secret is not available to this run."
+          token="$(node --input-type=module -e \
+            "import { TESTING_MAPBOX_TOKEN } from './packages/shared-consts/src/mapbox.ts'; process.stdout.write(TESTING_MAPBOX_TOKEN)")"
+          if [[ -z "$token" ]]; then
+            echo "::error::Could not read TESTING_MAPBOX_TOKEN from @codaco/shared-consts."
             exit 1
           fi
           status="$(curl --silent --show-error --output /dev/null \
             --write-out '%{http_code}' \
-            "https://api.mapbox.com/styles/v1/mapbox/streets-v12?access_token=${STORYBOOK_MAPBOX_TOKEN}")"
+            -H 'Referer: http://localhost/' \
+            "https://api.mapbox.com/styles/v1/mapbox/streets-v12?access_token=${token}")"
           echo "Mapbox answered HTTP $status"
           if [[ "$status" != "200" ]]; then
-            echo "::error::Mapbox refused the STORYBOOK_MAPBOX_TOKEN secret (HTTP $status)."
+            echo "::error::Mapbox refused the testing token (HTTP $status)."
             exit 1
           fi
-
-      - uses: ./.github/actions/turbo-ci-setup
+          echo "STORYBOOK_MAPBOX_TOKEN=$token" >> "$GITHUB_ENV"
 
       - uses: ./.github/actions/playwright-browsers
         with:
@@ -55,8 +59,6 @@ jobs:
           package: '@codaco/interface-images'
 
       - name: Generate the interface images
-        env:
-          STORYBOOK_MAPBOX_TOKEN: ${{ secrets.STORYBOOK_MAPBOX_TOKEN }}
         run: pnpm generate:interface-images
 
       # upload-artifact stores paths relative to the common parent of what it
