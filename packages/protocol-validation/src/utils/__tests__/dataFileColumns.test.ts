@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   collectDataFileColumns,
+  commonColumnType,
   DataFileColumnsError,
   dataFileKindOf,
   inferColumnType,
@@ -416,6 +417,44 @@ describe('inferColumnType', () => {
 
   it('gives number for a column of years, because a year is a number', () => {
     expect(inferColumnType(['1990', '2001'], 'csv')).toEqual(NUMBER);
+  });
+});
+
+describe('commonColumnType', () => {
+  // Columns that each have a value that is not empty, one of each type that
+  // `inferColumnType` gives, and one that is text because it mixes types.
+  const columns: Record<string, string[]> = {
+    numbers: ['42', '', '-3.5'],
+    years: ['1990'],
+    dates: ['2020-01-31'],
+    months: ['2020-02'],
+    words: ['unknown'],
+    mixed: ['42', '2020-01-31'],
+  };
+  const pairs = Object.entries(columns).flatMap((first) =>
+    Object.entries(columns).map((second) => [first, second] as const),
+  );
+
+  it('gives the type that `inferColumnType` gives the values of both columns together', () => {
+    expect(pairs).toHaveLength(36);
+    for (const [[firstName, first], [secondName, second]] of pairs) {
+      expect(
+        commonColumnType(
+          inferColumnType(first, 'csv'),
+          inferColumnType(second, 'csv'),
+        ),
+        `${firstName} and ${secondName}`,
+      ).toEqual(inferColumnType([...first, ...second], 'csv'));
+    }
+  });
+
+  it('gives text when one column has only empty values', () => {
+    expect(
+      commonColumnType(
+        inferColumnType(['', ' '], 'csv'),
+        inferColumnType(['42'], 'csv'),
+      ),
+    ).toEqual(TEXT);
   });
 });
 

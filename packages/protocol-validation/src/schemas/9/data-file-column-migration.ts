@@ -5,6 +5,7 @@ import {
 
 import { labelComparisonKey } from '../../localization/duplicateLabels.ts';
 import {
+  commonColumnType,
   type DataFileColumn,
   type InferredColumnType,
   matchColumnsToVariables,
@@ -98,7 +99,39 @@ const suppliedColumns = (
 };
 
 /**
- * A new attribute called `name`, of the type inferred for its column. A date
+ * The type inferred for a column (`inferColumnType`), or `undefined` for a
+ * column that a file that could be read does not have, which has no values.
+ */
+type ColumnType = InferredColumnType | undefined;
+
+/**
+ * Each attribute that the migration created, with the type inferred from the
+ * values of every column mapped to it so far. Columns of several files are
+ * mapped to one created attribute when their headings give it the same name.
+ */
+type CreatedAttributes = Map<Record<string, unknown>, ColumnType>;
+
+/**
+ * The type of a column of a file whose columns are `supplied`
+ * (`suppliedColumns`): text when the file could not be read, so its values
+ * are not known.
+ */
+const columnTypeIn =
+  (supplied: ReadonlyMap<string, InferredColumnType> | undefined) =>
+  (column: string): ColumnType =>
+    supplied === undefined ? TEXT : supplied.get(column);
+
+/**
+ * The type inferred from the values of every column mapped to an attribute,
+ * from the type inferred so far and the type of one more column.
+ */
+const withColumnType = (current: ColumnType, column: ColumnType): ColumnType =>
+  current === undefined || column === undefined
+    ? (current ?? column)
+    : commonColumnType(current, column);
+
+/**
+ * A new attribute called `name`, of the type inferred for its columns. A date
  * at month resolution is entered with a date picker that asks for a month.
  */
 const createdVariable = (
@@ -371,18 +404,23 @@ const newVariableName = (
  * attribute is left unmapped, because a data file is stored without
  * encryption, and so is a column that matches a layout (`isLayoutVariable`).
  * Every other column that matches nothing gets a new attribute
- * named after its heading (`newVariableName`), of the type inferred from the
- * column's values (`typeOf`, text for a column that the file does not have),
- * whose id names the file, the node type and the column, so a second stage
- * reading the same file for the same node type maps the column to the same
- * attribute. A heading that cannot be a name is left unmapped.
+ * named after its heading (`newVariableName`), whose id names the file, the
+ * node type and the column, so a second stage reading the same file for the
+ * same node type maps the column to the same attribute. A heading that cannot
+ * be a name is left unmapped.
+ *
+ * A column of another file whose heading is the name of a new attribute is
+ * mapped to it too, so `created` records, for each new attribute, the type
+ * inferred from every column mapped to it (`typeOf`), which it is given once
+ * every stage is mapped.
  */
 const mapColumns = (
   assetId: string,
   type: string,
   definition: Record<string, unknown>,
   columns: readonly string[],
-  typeOf: (column: string) => InferredColumnType,
+  typeOf: (column: string) => ColumnType,
+  created: CreatedAttributes,
 ): MappedColumn[] => {
   if (!isRecord(definition.variables)) definition.variables = {};
   const variables = definition.variables;
@@ -391,6 +429,16 @@ const mapColumns = (
   const matched = matchColumnsToVariables(columns, namedVariables(variables));
   const taken = new Set(Object.values(matched));
   const mapping: MappedColumn[] = [];
+  const map = (column: string, id: string) => {
+    mapping.push({ column, variable: id });
+    const variable = variables[id];
+    if (isRecord(variable) && created.has(variable)) {
+      created.set(
+        variable,
+        withColumnType(created.get(variable), typeOf(column)),
+      );
+    }
+  };
 
   for (const column of columns) {
     const match = Object.hasOwn(matched, column) ? matched[column] : undefined;
@@ -400,7 +448,7 @@ const mapColumns = (
         !(isRecord(variable) && variable.encrypted === true) &&
         !isLayoutVariable(variable)
       ) {
-        mapping.push({ column, variable: match });
+        map(column, match);
       }
       continue;
     }
@@ -410,10 +458,12 @@ const mapColumns = (
     if (!Object.hasOwn(variables, id)) {
       const name = newVariableName(column, variables);
       if (name === undefined) continue;
-      variables[id] = createdVariable(name, typeOf(column));
+      const variable = { name };
+      variables[id] = variable;
+      created.set(variable, undefined);
     }
     taken.add(id);
-    mapping.push({ column, variable: id });
+    map(column, id);
   }
   return mapping;
 };
@@ -426,7 +476,19 @@ const mapColumns = (
  * column on the node, under its heading, whether or not the codebook declared
  * it; schema 9 keeps only mapped columns, so every column is mapped
  * (`mapColumns`), and a column that the codebook did not declare gets an
- * attribute named after its heading, of the type inferred from its values.
+ * attribute named after its heading. Columns of several files can be mapped
+ * to one new attribute, as they were kept under one heading in schema 8, so
+ * its type is inferred from the values of all of them (`commonColumnType`),
+ * and it stores every one of them. Text is inferred for a column of a file
+ * that could not be read, whose values are not known, and a column that a
+ * file that could be read does not have adds no values.
+ *
+ * A column whose heading matches an attribute that the codebook declares is
+ * mapped to it whatever its values. Schema 8 read such a column by the
+ * attribute's type, and the migration does not change a declared type. A
+ * value that the type cannot store (`dataFileAnswer`) is left out of the node
+ * during the interview, and Architect marks the column when the stage is
+ * edited.
  *
  * A roster's card, sort and search settings named headings in schema 8. Each
  * now names the attribute that its column is mapped to. A column that a
@@ -459,6 +521,7 @@ export const mapDataFileColumns = (
 ) => {
   if (!isRecord(protocol) || !Array.isArray(protocol.stages)) return;
   const { codebook } = protocol;
+  const created: CreatedAttributes = new Map();
 
   for (const stage of protocol.stages) {
     if (!isRecord(stage)) continue;
@@ -479,7 +542,8 @@ export const mapDataFileColumns = (
         type,
         definition,
         columns,
-        (column) => supplied?.get(column) ?? TEXT,
+        columnTypeIn(supplied),
+        created,
       );
       stage.columnMapping = mapping;
       const variableOf = new Map(
@@ -508,7 +572,8 @@ export const mapDataFileColumns = (
         type,
         definition,
         unique([...(supplied?.keys() ?? []), ...named]),
-        (column) => supplied?.get(column) ?? TEXT,
+        columnTypeIn(supplied),
+        created,
       );
       panel.columnMapping = mapping;
       dropUnmappedFilterRules(
@@ -518,5 +583,12 @@ export const mapDataFileColumns = (
         new Set(mapping.map(({ variable }) => variable)),
       );
     }
+  }
+
+  for (const [variable, inferred] of created) {
+    Object.assign(
+      variable,
+      createdVariable(String(variable.name), inferred ?? TEXT),
+    );
   }
 };

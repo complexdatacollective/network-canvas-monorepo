@@ -90,6 +90,25 @@ export const inferColumnType = (
   return TEXT;
 };
 
+/**
+ * The type that `inferColumnType` gives the values of two columns together,
+ * from the type that it gives each column: that type when both columns have
+ * it, and text otherwise. A number and a date, or a whole date and a month,
+ * give text, as they do in one column. This is exact when both columns have a
+ * value that is not empty. A column with only empty values is inferred as
+ * text, so it makes the result text, which still stores every value.
+ */
+export const commonColumnType = (
+  first: InferredColumnType,
+  second: InferredColumnType,
+): InferredColumnType => {
+  if (first.type !== second.type) return TEXT;
+  if (first.type === 'datetime' && second.type === 'datetime') {
+    return first.resolution === second.resolution ? first : TEXT;
+  }
+  return first;
+};
+
 /** A value of a data file as text: a JSON value that is not text as JSON. */
 const sampleText = (value: unknown): string =>
   typeof value === 'string' ? value : JSON.stringify(value);

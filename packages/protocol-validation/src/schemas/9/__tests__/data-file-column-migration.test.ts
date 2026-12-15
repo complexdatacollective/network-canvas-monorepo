@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import { withOriginalCodebookKeys } from '../../../__tests__/testIds.ts';
 import { migrateProtocol } from '../../../migration/migrate-protocol.ts';
-import { collectDataFileColumns } from '../../../utils/dataFileColumns.ts';
+import {
+  columnCanBeStoredIn,
+  dataFileAnswer,
+} from '../../../utils/dataFileAnswers.ts';
+import {
+  collectDataFileColumns,
+  type DataFileColumn,
+  readDataFileColumns,
+} from '../../../utils/dataFileColumns.ts';
 import { valueAt } from '../../../utils/protocolObjectIdRewrite.ts';
 import { isVariableId } from '../codebook-ids.ts';
 import { mapDataFileColumns } from '../data-file-column-migration.ts';
@@ -591,5 +599,261 @@ describe('mapDataFileColumns', () => {
       { dataSource: 'file' },
       { dataSource: 'existing' },
     ]);
+  });
+});
+
+// Under schema 8 a column that the codebook did not declare was kept on each
+// node under its heading, with a type inferred from the values of that one
+// file. Columns with the same heading in several files are mapped to one new
+// attribute, so its type must be the one inferred from the values of all of
+// them (`inferColumnType`), or the interview drops the values that the type
+// cannot store (`dataFileAnswer`).
+describe('columns of several data files that are mapped to one new attribute', () => {
+  type Source = Readonly<{
+    file: string;
+    place: 'roster' | 'panel';
+    sortBy?: string;
+  }>;
+  const subject = { entity: 'node', type: 'person' };
+
+  const protocolReading = (
+    sources: readonly Source[],
+    variables: Record<string, unknown> = {},
+  ) => ({
+    codebook: { node: { person: { name: 'Person', variables } } },
+    stages: sources.map(({ file, place, sortBy }, index) =>
+      place === 'roster'
+        ? {
+            id: `stage-${index}`,
+            type: 'NameGeneratorRoster',
+            subject,
+            dataSource: file,
+            ...(sortBy === undefined
+              ? {}
+              : {
+                  sortOptions: {
+                    sortOrder: [{ property: sortBy, direction: 'asc' }],
+                  },
+                }),
+          }
+        : {
+            id: `stage-${index}`,
+            type: 'NameGenerator',
+            subject,
+            panels: [{ dataSource: file }],
+          },
+    ),
+  });
+
+  const readFiles = async (files: Record<string, string>) =>
+    Object.fromEntries(
+      await Promise.all(
+        Object.entries(files).map(
+          async ([id, content]) =>
+            [id, await readDataFileColumns({ content, kind: 'csv' })] as const,
+        ),
+      ),
+    );
+
+  /** Each column mapping of the protocol, with the file that it reads. */
+  const mappingsOf = (protocol: unknown) => {
+    const stages = valueAt(protocol, ['stages']);
+    if (!Array.isArray(stages)) throw new Error('No stages');
+    return stages.flatMap((stage: unknown) => {
+      if (!isRecord(stage)) return [];
+      const panels = Array.isArray(stage.panels) ? stage.panels : [];
+      return [stage, ...panels].flatMap((holder: unknown) =>
+        isRecord(holder) &&
+        typeof holder.dataSource === 'string' &&
+        Array.isArray(holder.columnMapping)
+          ? (
+              holder.columnMapping as { column: string; variable: string }[]
+            ).map((entry) => ({ file: String(holder.dataSource), ...entry }))
+          : [],
+      );
+    });
+  };
+
+  /**
+   * Each mapped column whose attribute cannot store every one of its values
+   * (`columnCanBeStoredIn`, the rule by which Architect maps a column).
+   */
+  const unstorableColumns = (
+    protocol: unknown,
+    columns: Record<string, readonly DataFileColumn[]>,
+  ) => {
+    const variables = recordAt(protocol, [
+      'codebook',
+      'node',
+      'person',
+      'variables',
+    ]);
+    const mappings = mappingsOf(protocol);
+    expect(mappings.length).toBeGreaterThan(0);
+    return mappings.flatMap(({ file, column, variable }) => {
+      const read = columns[file]?.find(({ heading }) => heading === column);
+      const target = variables[variable];
+      if (
+        read === undefined ||
+        !isRecord(target) ||
+        typeof target.type !== 'string'
+      ) {
+        throw new Error(`Cannot read the mapping of ${file}: ${column}`);
+      }
+      return columnCanBeStoredIn(read, { type: target.type })
+        ? []
+        : [`${file}: ${column} in a ${target.type} attribute`];
+    });
+  };
+
+  const createdAttribute = (protocol: unknown) => {
+    const variables = Object.values(
+      recordAt(protocol, ['codebook', 'node', 'person', 'variables']),
+    );
+    expect(variables).toHaveLength(1);
+    return variables[0];
+  };
+
+  const twoRosters: Source[] = [
+    { file: 'first', place: 'roster' },
+    { file: 'second', place: 'roster' },
+  ];
+
+  it.each([
+    [
+      'two roster stages',
+      twoRosters,
+      'Age\n42\n',
+      'Age\nunknown\n',
+      { name: 'Age', type: 'text' },
+    ],
+    [
+      'a roster stage and a side panel',
+      [
+        { file: 'first', place: 'roster' },
+        { file: 'second', place: 'panel' },
+      ],
+      'Age\n42\n',
+      'Age\nunknown\n',
+      { name: 'Age', type: 'text' },
+    ],
+    [
+      'two side panels',
+      [
+        { file: 'first', place: 'panel' },
+        { file: 'second', place: 'panel' },
+      ],
+      'Age\n42\n',
+      'Age\nunknown\n',
+      { name: 'Age', type: 'text' },
+    ],
+    [
+      'a column of numbers and a column of dates',
+      twoRosters,
+      'Age\n42\n',
+      'Age\n2020-01-02\n',
+      { name: 'Age', type: 'text' },
+    ],
+    [
+      'a column of whole dates and a column of months, as one column with both is',
+      twoRosters,
+      'Born\n2020-01-02\n',
+      'Born\n2020-03\n',
+      { name: 'Born', type: 'text' },
+    ],
+    [
+      'headings that become the same name',
+      twoRosters,
+      ' Age \n42\n',
+      'Age\nunknown\n',
+      { name: 'Age', type: 'text' },
+    ],
+    [
+      'two columns of numbers',
+      twoRosters,
+      'Age\n42\n',
+      'Age\n7\n',
+      { name: 'Age', type: 'number' },
+    ],
+  ] satisfies [string, Source[], string, string, unknown][])(
+    'gives the attribute a type that stores the values of both: %s',
+    async (_case, sources, first, second, expected) => {
+      const columns = await readFiles({ first, second });
+      const protocol = protocolReading(sources);
+      mapDataFileColumns(protocol, columns);
+
+      expect(
+        new Set(mappingsOf(protocol).map(({ variable }) => variable)),
+      ).toHaveLength(1);
+      expect(createdAttribute(protocol)).toEqual(expected);
+      expect(unstorableColumns(protocol, columns)).toEqual([]);
+    },
+  );
+
+  it('keeps every value of the second file on its nodes, as schema 8 did', async () => {
+    const columns = await readFiles({
+      first: 'Age\n42\n',
+      second: 'Age\nunknown\n',
+    });
+    const protocol = protocolReading(twoRosters);
+    mapDataFileColumns(protocol, columns);
+    const target = createdAttribute(protocol) as { type: string };
+
+    expect(dataFileAnswer(target, 'unknown', 'csv')).toBe('unknown');
+    expect(dataFileAnswer(target, '42', 'csv')).toBe('42');
+  });
+
+  it('gives the attribute the text type when a stage that maps a column to it reads a file that could not be read', async () => {
+    const protocol = protocolReading([
+      { file: 'first', place: 'roster' },
+      { file: 'second', place: 'roster', sortBy: 'Age' },
+    ]);
+    mapDataFileColumns(protocol, await readFiles({ first: 'Age\n42\n' }));
+    expect(createdAttribute(protocol)).toEqual({ name: 'Age', type: 'text' });
+  });
+
+  it('keeps the inferred type when the other file has no such column', async () => {
+    const protocol = protocolReading([
+      { file: 'first', place: 'roster' },
+      { file: 'second', place: 'roster', sortBy: 'Age' },
+    ]);
+    mapDataFileColumns(
+      protocol,
+      await readFiles({ first: 'Age\n42\n', second: 'Name\nAda\n' }),
+    );
+    expect(mappingsOf(protocol)).toEqual([
+      { file: 'first', column: 'Age', variable: expect.any(String) },
+      { file: 'second', column: 'Name', variable: expect.any(String) },
+      { file: 'second', column: 'Age', variable: expect.any(String) },
+    ]);
+    const variables = recordAt(protocol, [
+      'codebook',
+      'node',
+      'person',
+      'variables',
+    ]);
+    expect(
+      Object.values(variables).find(
+        (variable) => isRecord(variable) && variable.name === 'Age',
+      ),
+    ).toEqual({ name: 'Age', type: 'number' });
+  });
+
+  // Schema 8 read a column of a declared attribute by the attribute's type, so
+  // a value that the type could not store was not kept as it was written.
+  it("maps a column to the declared attribute that it matches, and leaves that attribute's type as it is", async () => {
+    const columns = await readFiles({
+      first: 'Age\n42\n',
+      second: 'Age\nunknown\n',
+    });
+    const protocol = protocolReading(twoRosters, {
+      age: { name: 'Age', type: 'number' },
+    });
+    mapDataFileColumns(protocol, columns);
+    expect(mappingsOf(protocol)).toEqual([
+      { file: 'first', column: 'Age', variable: 'age' },
+      { file: 'second', column: 'Age', variable: 'age' },
+    ]);
+    expect(createdAttribute(protocol)).toEqual({ name: 'Age', type: 'number' });
   });
 });
