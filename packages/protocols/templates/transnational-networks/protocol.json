@@ -1364,11 +1364,6 @@
         "en": "Language",
         "es": "Idioma",
         "hu": "Nyelv"
-      },
-      "displayOptions": {
-        "en": "Display options",
-        "es": "Opciones de visualización",
-        "hu": "Megjelenítési beállítások"
       }
     },
     "interviewer": {
@@ -1386,16 +1381,6 @@
         "en": "Changes made during this review will not be saved.",
         "es": "Los cambios realizados durante esta revisión no se guardarán.",
         "hu": "Az áttekintés során végzett változtatások nem kerülnek mentésre."
-      },
-      "hiddenScreen": {
-        "en": "Hidden by answers",
-        "es": "Oculta por las respuestas",
-        "hu": "A válaszok alapján elrejtve"
-      },
-      "outsidePath": {
-        "en": "Outside current path",
-        "es": "Fuera del recorrido actual",
-        "hu": "Kívül esik a jelenlegi útvonalon"
       },
       "showScreenTitle": {
         "en": "Show this screen?",

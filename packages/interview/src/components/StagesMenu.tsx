@@ -1,8 +1,9 @@
 'use client';
 
+import { Drawer } from '@base-ui/react/drawer';
 import { EyeOff, LayoutTemplate, RouteOff } from 'lucide-react';
 import { motion, type Variants } from 'motion/react';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 
 import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
@@ -11,6 +12,7 @@ import { CollectionFilterInput } from '@codaco/fresco-ui/collection/components/C
 import { ListLayout } from '@codaco/fresco-ui/collection/layout/ListLayout';
 import type { ItemProps, Key } from '@codaco/fresco-ui/collection/types';
 import { reduced, springs } from '@codaco/fresco-ui/motion';
+import { usePortalContainer } from '@codaco/fresco-ui/PortalContainer';
 import { usePrefersReducedMotion } from '@codaco/fresco-ui/reducedMotion';
 import Paragraph from '@codaco/fresco-ui/typography/Paragraph';
 import { cx } from '@codaco/fresco-ui/utils/cva';
@@ -31,18 +33,22 @@ import {
 import { getStages } from '../store/modules/protocol';
 
 type StagesMenuProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /**
+   * Called with the index of the screen the participant chose, once the
+   * drawer has closed.
+   */
+  onNavigate: (index: number) => void;
+};
+
+type StageListProps = {
   onSelect: (index: number) => void;
   /**
-   * Whether the menu content should be shown. Toggling this drives the
-   * staggered enter/exit of the timeline and stage cards; the host sets it
-   * `true` once the drawer has finished opening and `false` to begin closing.
+   * Whether the timeline and the stage cards are shown. Turning it on plays
+   * their staggered reveal.
    */
-  open: boolean;
-  /**
-   * Called once the exit animation has finished, so the host can dismiss the
-   * drawer only after the cards have animated out.
-   */
-  onClosed: () => void;
+  revealed: boolean;
 };
 
 type StageItem = {
@@ -57,9 +63,9 @@ type StageItem = {
   availability: StageAvailability;
 };
 
-// Stable id for the listbox so the host drawer can move initial focus onto it
-// when the menu opens (the collection then focuses the current stage).
-export const STAGES_MENU_LIST_ID = 'stages-menu-list';
+// Stable id for the listbox so the drawer can move initial focus onto it when
+// it opens (the collection then focuses the current stage).
+const STAGES_MENU_LIST_ID = 'stages-menu-list';
 
 const isInterfaceType = (type: string): type is InterfaceType =>
   Object.hasOwn(manifest, type);
@@ -83,13 +89,11 @@ const WIPE_DURATION = 0.16;
 const NODE_LEAD = 0.05;
 const CONTENT_LEAD = 0.02;
 const CARD_DURATION = 0.2;
-const EXIT_DURATION = 0.1;
-const EXIT_BUFFER = 0.04;
 
 const clampStep = (base: number, count: number, maxWindow: number) =>
   count > 1 ? Math.min(base, maxWindow / (count - 1)) : 0;
 
-type Steps = { wipe: number; content: number; exit: number };
+type Steps = { wipe: number; content: number };
 
 type MenuVariants = {
   card: Variants;
@@ -98,100 +102,69 @@ type MenuVariants = {
   content: Variants;
 };
 
-const makeVariants = (steps: Steps, reduce: boolean): MenuVariants => {
-  const hidden = { scaleX: 0 };
-  const shown = { scaleX: 1 };
+// The cards only ever reveal: when the drawer closes, they leave with it.
+// `closed` is the state they start in, before the drawer has opened.
+const makeVariants = (steps: Steps, reduce: boolean): MenuVariants => ({
+  // The whole card fades as one unit, so the selected/hover background is
+  // never visible ahead of the staggered reveal.
+  card: {
+    open: (i: number) => ({
+      opacity: 1,
+      transition: reduced(
+        {
+          delay: i * steps.content + CONTENT_LEAD,
+          duration: CARD_DURATION,
+          ease: 'easeOut',
+        },
+        reduce,
+      ),
+    }),
+    closed: { opacity: 0 },
+  },
+  line: {
+    open: (i: number) => ({
+      scaleX: 1,
+      transition: reduced(
+        {
+          delay: i * steps.wipe,
+          duration: WIPE_DURATION,
+          ease: 'easeInOut',
+        },
+        reduce,
+      ),
+    }),
+    closed: { scaleX: 0 },
+  },
+  node: {
+    open: (i: number) => ({
+      scale: 1,
+      transition: reduced(
+        {
+          delay: i * steps.wipe + NODE_LEAD,
+          duration: 0.26,
+          ease: 'easeOut',
+        },
+        reduce,
+      ),
+    }),
+    closed: { scale: 0 },
+  },
+  content: {
+    open: (i: number) => ({
+      y: 0,
+      transition: reduced(
+        {
+          delay: i * steps.content + CONTENT_LEAD,
+          ...springs.pop,
+        },
+        reduce,
+      ),
+    }),
+    closed: { y: reduce ? 0 : 16 },
+  },
+});
 
-  return {
-    // The whole card fades as one unit, so the selected/hover background is
-    // never visible ahead of the staggered reveal.
-    card: {
-      open: (i: number) => ({
-        opacity: 1,
-        transition: reduced(
-          {
-            delay: i * steps.content + CONTENT_LEAD,
-            duration: CARD_DURATION,
-            ease: 'easeOut',
-          },
-          reduce,
-        ),
-      }),
-      closed: (i: number) => ({
-        opacity: 0,
-        transition: reduced(
-          { delay: i * steps.exit, duration: EXIT_DURATION, ease: 'easeIn' },
-          reduce,
-        ),
-      }),
-    },
-    line: {
-      open: (i: number) => ({
-        ...shown,
-        transition: reduced(
-          {
-            delay: i * steps.wipe,
-            duration: WIPE_DURATION,
-            ease: 'easeInOut',
-          },
-          reduce,
-        ),
-      }),
-      closed: (i: number) => ({
-        ...hidden,
-        transition: reduced(
-          { delay: i * steps.exit, duration: EXIT_DURATION, ease: 'easeIn' },
-          reduce,
-        ),
-      }),
-    },
-    node: {
-      open: (i: number) => ({
-        scale: 1,
-        transition: reduced(
-          {
-            delay: i * steps.wipe + NODE_LEAD,
-            duration: 0.26,
-            ease: 'easeOut',
-          },
-          reduce,
-        ),
-      }),
-      closed: (i: number) => ({
-        scale: 0,
-        transition: reduced(
-          { delay: i * steps.exit, duration: EXIT_DURATION, ease: 'easeIn' },
-          reduce,
-        ),
-      }),
-    },
-    content: {
-      open: (i: number) => ({
-        y: 0,
-        transition: reduced(
-          {
-            delay: i * steps.content + CONTENT_LEAD,
-            ...springs.pop,
-          },
-          reduce,
-        ),
-      }),
-      closed: (i: number) => ({
-        y: reduce ? 0 : 16,
-        transition: reduced(
-          { delay: i * steps.exit, duration: EXIT_DURATION, ease: 'easeIn' },
-          reduce,
-        ),
-      }),
-    },
-  };
-};
-
-export default function StagesMenu({
-  onSelect,
-  open,
-  onClosed,
-}: StagesMenuProps) {
+function StageList({ onSelect, revealed }: StageListProps) {
   const intl = useAppIntl();
   const resolve = useResolveLocalizedString();
   const stages = useSelector(getStages);
@@ -254,7 +227,6 @@ export default function StagesMenu({
     () => ({
       wipe: clampStep(0.07, count, 0.5),
       content: clampStep(0.09, count, 0.65),
-      exit: clampStep(0.02, count, 0.18),
     }),
     [count],
   );
@@ -264,40 +236,18 @@ export default function StagesMenu({
     [steps, reduceMotion],
   );
 
-  // Signal the host once the staggered exit has played out, so the drawer only
-  // slides away after the cards are gone. Timings are deterministic tweens on
-  // exit, so a single timeout is enough. Keep dependencies to `open` alone: the
-  // exit time and callback are read through effect events so a mid-close
-  // filter change can't cancel (and never re-arm) the pending timeout.
-  const exitMs = reduceMotion
-    ? 0
-    : (Math.max(0, count - 1) * steps.exit + EXIT_DURATION + EXIT_BUFFER) *
-      1000;
-  const readExitMs = useEffectEvent(() => exitMs);
-  const notifyClosed = useEffectEvent(() => onClosed());
-  const prevOpen = useRef(open);
+  // Centre the current stage once the drawer has opened. The collection's own
+  // focus scroll only brings it to the nearest edge, which leaves an end stage
+  // flush against the edge; a frame later we recentre it.
   useEffect(() => {
-    const wasOpen = prevOpen.current;
-    prevOpen.current = open;
-    if (wasOpen && !open) {
-      const id = setTimeout(() => notifyClosed(), readExitMs());
-      return () => clearTimeout(id);
-    }
-    return undefined;
-  }, [open]);
-
-  // Centre the current stage when the menu opens. The collection's own focus
-  // scroll only brings it to the nearest edge, which leaves an end stage flush
-  // against the edge; a frame later we recentre it.
-  useEffect(() => {
-    if (!open || currentId === undefined) return undefined;
+    if (!revealed || currentId === undefined) return undefined;
     const id = requestAnimationFrame(() => {
       document
         .getElementById(`${STAGES_MENU_LIST_ID}-item-${currentId}`)
         ?.scrollIntoView({ inline: 'center', block: 'nearest' });
     });
     return () => cancelAnimationFrame(id);
-  }, [open, currentId]);
+  }, [revealed, currentId]);
 
   const handleSelectionChange = (keys: Set<Key>) => {
     const [key] = keys;
@@ -310,10 +260,10 @@ export default function StagesMenu({
     }
   };
 
-  // `initial` matches `animate`, so the staggered reveal only plays on the
-  // open→"open" transition — cards that mount later (as filter results change)
-  // appear instantly rather than replaying the entrance.
-  const animate = open ? 'open' : 'closed';
+  // `initial` matches `animate`, so the staggered reveal only plays when
+  // `revealed` turns on: cards that mount later (as filter results change)
+  // appear at once rather than replaying the entrance.
+  const animate = revealed ? 'open' : 'closed';
 
   const renderItem = (item: StageItem, itemProps: ItemProps) => {
     const isFirst = item.id === firstId;
@@ -348,14 +298,8 @@ export default function StagesMenu({
       </motion.span>
     );
 
-    const availabilityStatus =
-      item.availability.kind === 'available'
-        ? null
-        : item.availability.kind === 'bypassed'
-          ? intl.formatMessage(messages.outsideCurrentPath)
-          : intl.formatMessage(messages.hiddenByAnswers);
-    const AvailabilityIcon =
-      item.availability.kind === 'bypassed' ? RouteOff : EyeOff;
+    const isBypassed = item.availability.kind === 'bypassed';
+    const AvailabilityIcon = isBypassed ? RouteOff : EyeOff;
 
     const label = (
       <motion.span
@@ -366,16 +310,15 @@ export default function StagesMenu({
         // A stage name may be one long word: `wrap-anywhere` breaks it inside
         // the card, where `break-word` lets it widen a centred flex item and
         // run across the cards beside it.
-        className={cx(
-          'flex flex-col gap-1 text-sm leading-tight font-bold wrap-anywhere',
-          'items-center text-center',
-        )}
+        className="flex flex-col items-center text-center text-sm leading-tight font-bold wrap-anywhere"
       >
         <span className="line-clamp-2">{item.label}</span>
-        {availabilityStatus && (
-          <span className="text-text/75 flex items-center gap-1 text-xs font-medium">
-            <AvailabilityIcon className="size-3.5 shrink-0" aria-hidden />
-            <span>{availabilityStatus}</span>
+        {/* The badge on the picture shows this, so it is only read out. The
+            comma keeps it apart from the name when the two are read as one. */}
+        {item.isUnavailable && (
+          <span className="sr-only" lang="en">
+            {/* oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English */}
+            {isBypassed ? ', outside current path' : ', hidden by answers'}
           </span>
         )}
       </motion.span>
@@ -469,8 +412,8 @@ export default function StagesMenu({
       layout={layout}
       renderItem={renderItem}
       // Plain (unanimated) collection path: filter changes apply instantly with
-      // no enter/exit/reposition animation. The open/close reveal is driven
-      // separately by the per-item variants above.
+      // no enter/exit/reposition animation. The reveal once the drawer has
+      // opened is driven separately by the per-item variants above.
       animate={false}
       orientation="horizontal"
       selectionMode="single"
@@ -517,5 +460,74 @@ export default function StagesMenu({
         </div>
       )}
     </Collection>
+  );
+}
+
+/**
+ * The drawer of the interview's screens, which slides up from the bottom of
+ * the screen. Swiping it down, pressing Escape or tapping outside it closes
+ * it, and so does choosing a screen, which the interview then goes to once
+ * the drawer has closed.
+ */
+export default function StagesMenu({
+  open,
+  onOpenChange,
+  onNavigate,
+}: StagesMenuProps) {
+  const portalContainer = usePortalContainer();
+  // The cards reveal once the drawer has finished opening, and stay until it
+  // has finished closing, so they leave with it.
+  const [settled, setSettled] = useState(false);
+  const chosenIndexRef = useRef<number | null>(null);
+
+  return (
+    <Drawer.Root
+      open={open}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={(next) => {
+        setSettled(next);
+        // A screen chosen before the drawer was opened again is forgotten.
+        const chosenIndex = chosenIndexRef.current;
+        chosenIndexRef.current = null;
+        if (!next && chosenIndex !== null) onNavigate(chosenIndex);
+      }}
+      swipeDirection="down"
+    >
+      <Drawer.Portal container={portalContainer ?? undefined}>
+        <Drawer.Backdrop
+          className={cx(
+            'bg-overlay publish-colors fixed inset-0 backdrop-blur-xs',
+            // Fades as the drawer is swiped away.
+            'opacity-[calc(1-var(--drawer-swipe-progress,0))] data-ending-style:opacity-0 data-starting-style:opacity-0',
+            // Base UI gives only the popup the swipe strength, so the
+            // backdrop always fades at the same speed.
+            'transition-opacity duration-300 data-swiping:duration-0 motion-reduce:transition-none',
+          )}
+        />
+        <Drawer.Viewport className="fixed inset-x-0 bottom-0">
+          <Drawer.Popup
+            // oxlint-disable-next-line formatjs/no-literal-string-in-jsx -- screen-reader text stays English
+            aria-label="Go to another screen"
+            initialFocus={() => document.getElementById(STAGES_MENU_LIST_ID)}
+            className={cx(
+              'bg-surface elevation-medium flex max-h-[85vh] w-full flex-col overflow-hidden',
+              'transform-[translateY(var(--drawer-swipe-movement-y,0px))] data-ending-style:transform-[translateY(100%)] data-starting-style:transform-[translateY(100%)]',
+              // A swipe that lets go quickly closes it quickly.
+              'transition-transform duration-300 ease-out data-ending-style:duration-[calc(var(--drawer-swipe-strength,1)*300ms)] data-swiping:duration-0 motion-reduce:transition-none',
+            )}
+          >
+            {/* No `Drawer.Content` here: Base UI never starts a mouse or pen
+                swipe inside it, and it would fill the whole drawer. */}
+            <StageList
+              revealed={settled}
+              onSelect={(index) => {
+                chosenIndexRef.current = index;
+                onOpenChange(false);
+              }}
+            />
+          </Drawer.Popup>
+        </Drawer.Viewport>
+      </Drawer.Portal>
+    </Drawer.Root>
   );
 }
