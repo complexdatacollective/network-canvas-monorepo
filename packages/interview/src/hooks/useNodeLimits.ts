@@ -41,15 +41,14 @@ function useNodeLimits({
     ? resolveMessage(minNodesNotice, { count: minNodes, subject }).text
     : undefined;
 
-  const { showToast, closeToast } = useStageValidation({
+  const { showHint, closeHint } = useStageValidation({
     constraints: [
       {
         direction: 'forwards',
         isMet: minNodesMet,
-        toast: {
+        hint: {
           description: minNodesMessage,
           variant: 'destructive',
-          anchor: 'forward',
           timeout: 4000,
         },
       },
@@ -62,36 +61,36 @@ function useNodeLimits({
     ? resolveMessage(maxNodesNotice, { count: maxNodes, subject }).text
     : undefined;
 
-  const maxToastRef = useRef<string | null>(null);
+  const maxHintRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!maxNodesReached) {
-      if (maxToastRef.current) {
-        closeToast(maxToastRef.current);
-        maxToastRef.current = null;
+      if (maxHintRef.current) {
+        closeHint(maxHintRef.current);
+        maxHintRef.current = null;
       }
       return undefined;
     }
 
-    // Defer toast creation so StrictMode's cleanup (clearTimeout) cancels
-    // the pending timer rather than closing an already-rendered toast.
+    // Defer showing the hint so StrictMode's cleanup (clearTimeout) cancels
+    // the pending timer rather than closing a hint already on screen.
     const timeout = setTimeout(() => {
-      maxToastRef.current = showToast({
+      maxHintRef.current = showHint({
+        target: 'forward',
         description: maxNodesMessage,
         variant: 'success',
-        anchor: 'forward',
         timeout: 0,
       });
     }, 0);
 
     return () => {
       clearTimeout(timeout);
-      if (maxToastRef.current) {
-        closeToast(maxToastRef.current);
-        maxToastRef.current = null;
+      if (maxHintRef.current) {
+        closeHint(maxHintRef.current);
+        maxHintRef.current = null;
       }
     };
-  }, [maxNodesReached, maxNodesMessage, showToast, closeToast]);
+  }, [maxNodesReached, maxNodesMessage, showHint, closeHint]);
 
   useEffect(() => {
     updateReady(minNodesMet || maxNodesReached);

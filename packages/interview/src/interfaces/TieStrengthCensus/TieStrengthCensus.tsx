@@ -251,10 +251,9 @@ export default function TieStrengthCensus(props: TieStrengthCensusProps) {
         direction: 'forwards',
         isMet: !hasPairs || hasEdge !== null,
         kind: 'comparison_response_required',
-        toast: {
+        hint: {
           description: <AppMessage message={validationMessages.required} />,
           variant: 'destructive',
-          anchor: 'forward',
         },
       },
     ],

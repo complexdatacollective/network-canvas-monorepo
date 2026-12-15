@@ -93,6 +93,7 @@ const createMockStore = () => {
   const mockUiState = {
     encryptionKeyId: null,
     showPassphrasePrompter: false,
+    passphrasePrompterDismissed: false,
   };
 
   return configureStore({

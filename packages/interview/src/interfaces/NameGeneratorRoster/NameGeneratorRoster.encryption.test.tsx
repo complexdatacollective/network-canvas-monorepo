@@ -22,7 +22,6 @@ import { testId, testVariableId } from '../../__tests__/testIds';
 import type { DropTargetProp } from '../../components/dragAndDropProps';
 import { CurrentStepProvider } from '../../contexts/CurrentStepContext';
 import { InterviewI18nProvider } from '../../i18n/InterviewI18nProvider';
-import { runtimeMessages } from '../../i18n/runtimeMessages';
 import { interviewToastManager } from '../../toast/interviewToastManager';
 import type { StageProps } from '../../types';
 import { TestInterviewAssets } from '../__tests__/TestInterviewAssets';
@@ -353,12 +352,14 @@ describe('NameGeneratorRoster while a dropped person is being added', () => {
     expect(toast).not.toHaveBeenCalled();
   });
 
-  it('puts them back in the roster, and says why, when they could not be added', async () => {
+  it('puts them back in the roster, and leaves the interview to report it, when they could not be added', async () => {
     const toast = vi.spyOn(interviewToastManager, 'add');
     const { store, startDroppingAlice } = await renderRoster({
       resumed: true,
       locked: false,
     });
+    const refused = vi.fn();
+    const stopListening = store.onWriteRefused(refused);
     const [alice] = roster.items;
     if (!alice) throw new Error('The roster lists Alice');
     // The key their answers were being protected with stopped being in force.
@@ -373,10 +374,10 @@ describe('NameGeneratorRoster while a dropped person is being added', () => {
       expect(roster.items.map((item) => item.id)).toEqual([alice.id]),
     );
     expect(store.getState().session.network.nodes).toEqual([]);
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        description: runtimeMessages.protectedAnswersNotSaved.defaultMessage,
-      }),
-    );
+    // The interview's own report of the refusal (RefusedWriteDialog) hears
+    // of it; the stage shows nothing of its own.
+    expect(refused).toHaveBeenCalledTimes(1);
+    expect(toast).not.toHaveBeenCalled();
+    stopListening();
   });
 });

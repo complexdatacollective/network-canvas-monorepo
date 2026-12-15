@@ -31,7 +31,6 @@ import EdgeSheet from '../../components/EdgeSheet';
 import { useCurrentStep } from '../../contexts/CurrentStepContext';
 import { useVariableLabels } from '../../forms/buildVariableLabels';
 import { useValidationNetwork } from '../../forms/useValidationNetwork';
-import { rejectedWriteMessage } from '../../forms/writeSubmissionResult';
 import { useNodeMeasurement } from '../../hooks/useNodeMeasurement';
 import { useStageSelector } from '../../hooks/useStageSelector';
 import { runtimeMessages } from '../../i18n/runtimeMessages';
@@ -50,7 +49,6 @@ import {
 } from '../../selectors/session';
 import { getCodebook } from '../../store/modules/protocol';
 import { useAppDispatch } from '../../store/store';
-import { useInterviewToast } from '../../toast/useInterviewToast';
 import type { StageProps } from '../../types';
 import { LOCKED_LABEL } from '../Anonymisation/nodeLabel';
 import { usePassphrase } from '../Anonymisation/usePassphrase';
@@ -241,7 +239,6 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
     );
   const { unlocked, requirePassphrase } = usePassphrase();
   const addNodeLocked = quickAddEncrypted && !unlocked;
-  const { showToast } = useInterviewToast();
 
   useEffect(() => {
     if (writesEncrypted) requirePassphrase();
@@ -350,16 +347,12 @@ const NetworkComposer = (stageProps: NetworkComposerProps) => {
       try {
         await actions.createNodeAt(name, nextGridPosition);
         return true;
-      } catch (error) {
-        showToast({
-          description: intl.formatMessage(rejectedWriteMessage(error)),
-          variant: 'destructive',
-          anchor: 'forward',
-        });
+      } catch {
+        // The interview reports the refused write.
         return false;
       }
     },
-    [actions, showToast, intl],
+    [actions],
   );
 
   const handleBackgroundTap = useCallback(() => {

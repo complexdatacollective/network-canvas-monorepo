@@ -99,6 +99,7 @@ const PROMPT_ID = testId('prompt-1');
 const OTHER_BIN_INDEX = 1;
 const CATEGORY_VARIABLE = testVariableId('category');
 const OTHER_REASON_VARIABLE = testVariableId('otherReason');
+const NICKNAME_VARIABLE = testVariableId('nickname');
 
 const variables: Record<string, Variable> = {
   [NAME_VARIABLE]: { name: 'name', type: 'text', component: 'Text' },
@@ -236,27 +237,79 @@ async function renderCategoricalBin({
     });
   };
 
-  return { store, dropIntoOther };
+  // Whether a bin is taking drops at all: a disabled bin is not registered
+  // as a drop target.
+  const binTakesDrops = (binIndex: number) =>
+    !!dndStore
+      ?.getState()
+      .dropTargets.has(getCatBinDropTargetId(STAGE_ID, PROMPT_ID, binIndex));
+  const otherBinTakesDrops = () => binTakesDrops(OTHER_BIN_INDEX);
+
+  return { store, dropIntoOther, binTakesDrops, otherBinTakesDrops };
 }
 
+const FAMILY_BIN_INDEX = 0;
+
 describe('CategoricalBin asking for an encrypted "other" answer', () => {
-  it('asks for the passphrase instead of taking an answer it could not save', async () => {
+  it('takes nobody in the "other" bin, and asks for the passphrase, until an answer could be saved', async () => {
     const toast = vi.spyOn(interviewToastManager, 'add');
-    const { store, dropIntoOther } = await renderCategoricalBin();
-    const before = store.getState().session.network;
+    const { store, binTakesDrops, otherBinTakesDrops } =
+      await renderCategoricalBin();
 
-    await dropIntoOther();
-
-    expect(store.getState().ui.showPassphrasePrompter).toBe(true);
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        description: expect.stringContaining(
-          'Some answers here are protected by your passphrase.',
-        ),
-      }),
+    await waitFor(() =>
+      expect(store.getState().ui.showPassphrasePrompter).toBe(true),
     );
-    expect(screen.queryByRole('textbox')).toBeNull();
-    expect(store.getState().session.network).toBe(before);
+    // The "other" bin is disabled rather than refusing a drop with a notice.
+    // A category is never protected, so the other bins take people.
+    await waitFor(() => expect(binTakesDrops(FAMILY_BIN_INDEX)).toBe(true));
+    expect(otherBinTakesDrops()).toBe(false);
+    expect(toast).not.toHaveBeenCalled();
+
+    await act(() => unlockWith(store, 'pw'));
+    await waitFor(() => expect(otherBinTakesDrops()).toBe(true));
+  });
+
+  it('takes nobody in any bin while the names shown are locked', async () => {
+    const namedVariables: Record<string, Variable> = {
+      ...variables,
+      [NAME_VARIABLE]: {
+        name: 'name',
+        type: 'text',
+        component: 'Text',
+        encrypted: true,
+      },
+      [OTHER_REASON_VARIABLE]: {
+        name: 'Other reason',
+        type: 'text',
+        component: 'Text',
+      },
+    };
+    const { encryptedAttributes, secureAttributes } =
+      await generateSecureAttributes(
+        { [NAME_VARIABLE]: 'Alice' },
+        namedVariables,
+        (await encryptionFor('pw')).key,
+        person[entityPrimaryKeyProperty],
+      );
+    const { store, binTakesDrops, otherBinTakesDrops } =
+      await renderCategoricalBin({
+        subject: {
+          ...person,
+          [entityAttributesProperty]: encryptedAttributes,
+          [entitySecureAttributesMeta]: secureAttributes,
+        },
+        stageVariables: namedVariables,
+      });
+
+    await waitFor(() =>
+      expect(store.getState().ui.showPassphrasePrompter).toBe(true),
+    );
+    expect(binTakesDrops(FAMILY_BIN_INDEX)).toBe(false);
+    expect(otherBinTakesDrops()).toBe(false);
+
+    await act(() => unlockWith(store, 'pw'));
+    await waitFor(() => expect(binTakesDrops(FAMILY_BIN_INDEX)).toBe(true));
+    expect(otherBinTakesDrops()).toBe(true);
   });
 
   it('saves the answer encrypted once the passphrase is in force', async () => {
@@ -496,12 +549,13 @@ describe('CategoricalBin validating an encrypted "other" answer', () => {
   });
 
   it('takes the passphrase inside the dialog when the answer is checked against a protected one', async () => {
-    // The answer is not encrypted, but must differ from the person's name,
-    // which is.
+    // The answer is not encrypted, but must differ from the person's
+    // nickname, which is. Their name, which labels them, is not protected,
+    // so they can be placed before the passphrase is entered.
     const comparedVariables: Record<string, Variable> = {
       ...variables,
-      [NAME_VARIABLE]: {
-        name: 'name',
+      [NICKNAME_VARIABLE]: {
+        name: 'Nickname',
         type: 'text',
         component: 'Text',
         encrypted: true,
@@ -511,13 +565,13 @@ describe('CategoricalBin validating an encrypted "other" answer', () => {
         type: 'text',
         component: 'Text',
         validation: {
-          differentFrom: asEntityAttributeReference(NAME_VARIABLE),
+          differentFrom: asEntityAttributeReference(NICKNAME_VARIABLE),
         },
       },
     };
     const { encryptedAttributes, secureAttributes } =
       await generateSecureAttributes(
-        { [NAME_VARIABLE]: 'Alice' },
+        { [NAME_VARIABLE]: 'Alice', [NICKNAME_VARIABLE]: 'Ally' },
         comparedVariables,
         (await encryptionFor('pw')).key,
         person[entityPrimaryKeyProperty],
@@ -535,7 +589,7 @@ describe('CategoricalBin validating an encrypted "other" answer', () => {
     const dialog = await screen.findByRole('dialog');
     const input = within(dialog).getByRole('textbox');
     const submit = within(dialog).getByTestId('dialog-submit');
-    fireEvent.change(input, { target: { value: 'Alice' } });
+    fireEvent.change(input, { target: { value: 'Ally' } });
     fireEvent.click(submit);
     await waitFor(() =>
       expect(input).toHaveAccessibleDescription(
@@ -557,7 +611,7 @@ describe('CategoricalBin validating an encrypted "other" answer', () => {
       within(dialog).queryByRole('button', { name: 'Passphrase' }),
     ).toBeNull();
 
-    // Now compared with the name as the participant gave it.
+    // Now compared with the nickname as the participant gave it.
     fireEvent.click(submit);
     await waitFor(() =>
       expect(input).toHaveAccessibleDescription(

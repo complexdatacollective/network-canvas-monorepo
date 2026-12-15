@@ -481,15 +481,19 @@ const expectInside = async (rect: DOMRect, outer: DOMRect, where: string) => {
   await expect(rect.bottom, where).toBeLessThanOrEqual(outer.bottom);
 };
 
-// The interview's controls: the session controls at the top start, the
-// passphrase banner, and the navigation cluster.
+// The interview's controls: the session controls at the top start, the toast
+// that asks for the passphrase, and the navigation cluster.
 const interviewControls = (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
   return [
     ...canvas.queryAllByRole('button', {
       name: /^(Exit interview|Exit review|Passphrase|Display options)$/,
     }),
-    ...canvas.queryAllByTestId('passphrase-banner'),
+    ...canvas
+      .queryAllByTestId('passphrase-banner')
+      .map(
+        (button) => button.closest<HTMLElement>('[role="dialog"]') ?? button,
+      ),
     canvas.getByRole('button', { name: /previous step/i }),
     canvas.getByRole('button', { name: /next step/i }),
   ];
@@ -580,7 +584,7 @@ const PASSPHRASE_NEEDED =
 const enterPassphraseAndAddPerson = async (canvasElement: HTMLElement) => {
   const canvas = within(canvasElement);
 
-  // The banner at the top centre asks for the passphrase.
+  // The toast at the top centre asks for the passphrase.
   const banner = await canvas.findByTestId(
     'passphrase-banner',
     {},
@@ -593,7 +597,7 @@ const enterPassphraseAndAddPerson = async (canvasElement: HTMLElement) => {
 
   await expectControlsFitAtEveryTextSize(canvasElement);
 
-  // Dismissed, the banner leaves a key button among the session controls,
+  // Closed, the toast leaves a key button among the session controls,
   // which says the same for screen readers. Keyboard only: it follows Exit
   // and Display options.
   await userEvent.click(
@@ -672,7 +676,7 @@ export const PassphrasePrompt: Story = {
   parameters: {
     controls: { exclude: ['stageCount'] },
     // The narrowest supported screen, where the controls have the least room
-    // for the passphrase banner.
+    // for the toast that asks for the passphrase.
     viewport: {
       options: {
         smallTablet: {
@@ -731,7 +735,7 @@ const expectEveryButton = async (canvasElement: HTMLElement) => {
 };
 
 /**
- * Every control the interview can show: Exit at the top start, the banner
+ * Every control the interview can show: Exit at the top start, the toast
  * that asks for the passphrase of an interview with protected answers at the
  * top centre, and Back, Display options (text size and language) and Next in
  * the navigation cluster.

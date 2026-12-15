@@ -359,23 +359,26 @@ export const finishSessionScenarios: InterfaceScenarios = {
         );
 
         await page.getByRole('button', { name: 'Finish' }).click();
-        const dialog = page.getByRole('dialog');
+        const dialog = page.getByRole('dialog', {
+          name: 'Are you sure you want to finish the interview?',
+        });
         const primary = dialog.getByTestId('dialog-primary');
         await primary.click();
 
         // A rejection closes the question and returns to the closing screen,
-        // where a toast gives the protocol's guidance without exposing raw
-        // host diagnostics; Finish can be pressed again.
+        // where an error dialog gives the protocol's guidance without
+        // exposing raw host diagnostics; Finish can be pressed again.
         await expect(dialog).toBeHidden();
-        await expect(
-          page.getByText(
+        const error = page.getByRole('dialog').filter({
+          hasText:
             'The interview could not be finished. Please try again. If the problem continues, contact the study organizer.',
-            { exact: true },
-          ),
-        ).toBeVisible();
+        });
+        await expect(error).toBeVisible();
         await expect(
           page.getByText('finish failed', { exact: true }),
         ).toHaveCount(0);
+        await error.getByTestId('dialog-primary').click();
+        await expect(error).toBeHidden();
         await expect(
           page.getByRole('heading', { name: 'Finish Interview' }),
         ).toBeVisible();
@@ -495,12 +498,13 @@ export const finishSessionScenarios: InterfaceScenarios = {
         );
         await interview.nextButton.click();
 
-        await expect(
-          page.getByText(
+        const error = page.getByRole('dialog').filter({
+          hasText:
             'The interview could not be finished. Please try again. If the problem continues, contact the study organizer.',
-            { exact: true },
-          ),
-        ).toBeVisible();
+        });
+        await expect(error).toBeVisible();
+        await error.getByTestId('dialog-primary').click();
+        await expect(error).toBeHidden();
         // Neither way out: the interview has started to end.
         await expect(interview.nextButton).toBeDisabled();
         await expect(page.getByTestId('previous-button')).toBeDisabled();

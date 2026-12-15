@@ -136,13 +136,15 @@ export const anonymisationScenarios: InterfaceScenarios = {
         await anon.fillPassphrase('my secret phrase');
         await anon.submit();
 
-        await expect(anon.successAlert()).toBeVisible();
+        await expect(anon.acceptedToast()).toBeVisible();
         await interview.expectReadyToContinue();
 
         await interview.next();
         await expect(
           page.getByRole('heading', { name: 'Thank you' }),
         ).toBeVisible();
+        // That the toast goes with the stage is checked by the stage's unit
+        // tests: here it would also go when its time was up.
       },
     },
 
@@ -183,7 +185,7 @@ export const anonymisationScenarios: InterfaceScenarios = {
         await expect(anon.passphraseError()).toContainText(
           /answer this question/i,
         );
-        await expect(anon.successAlert()).toHaveCount(0);
+        await expect(anon.acceptedToast()).toHaveCount(0);
         await expect(page).toHaveURL(/step=1/);
         await interview.expectNotReadyToContinue();
 
@@ -203,7 +205,7 @@ export const anonymisationScenarios: InterfaceScenarios = {
         await anon.submit();
         await expect(anon.confirmError()).toBeVisible();
         await expect(anon.confirmError()).toContainText(/same as/i);
-        await expect(anon.successAlert()).toHaveCount(0);
+        await expect(anon.acceptedToast()).toHaveCount(0);
         await expect(anon.passphraseField()).toBeVisible();
 
         // validation.minLength.default: the stage sets no minimum, so a
@@ -213,19 +215,20 @@ export const anonymisationScenarios: InterfaceScenarios = {
         await expect(anon.passphraseError()).toContainText(
           /enter at least 8 characters/i,
         );
-        await expect(anon.successAlert()).toHaveCount(0);
+        await expect(anon.acceptedToast()).toHaveCount(0);
 
         // A valid, matching passphrase releases the gate: the stage becomes
         // ready and advancement succeeds. Ending on the closing Information
         // stage keeps the final aria snapshot off the animated background.
         await anon.fillPassphrase('matching-passphrase');
         await anon.submit();
-        await expect(anon.successAlert()).toBeVisible();
+        await expect(anon.acceptedToast()).toBeVisible();
         await interview.expectReadyToContinue();
         await interview.next();
         await expect(
           page.getByRole('heading', { name: 'Complete' }),
         ).toBeVisible();
+        await expect(anon.acceptedToast()).toHaveCount(0);
       },
     },
 
@@ -265,14 +268,14 @@ export const anonymisationScenarios: InterfaceScenarios = {
         await expect(anon.passphraseError()).toContainText(
           /enter at least 4 characters/i,
         );
-        await expect(anon.successAlert()).toHaveCount(0);
+        await expect(anon.acceptedToast()).toHaveCount(0);
 
         await anon.fillPassphrase('this passphrase is far too long');
         await anon.submit();
         await expect(anon.passphraseError()).toContainText(
           /enter at most 20 characters/i,
         );
-        await expect(anon.successAlert()).toHaveCount(0);
+        await expect(anon.acceptedToast()).toHaveCount(0);
 
         // The stated maximum is inclusive: exactly 20 characters passes the
         // passphrase field. The confirmation differs, so the form is refused
@@ -286,18 +289,19 @@ export const anonymisationScenarios: InterfaceScenarios = {
           'false',
         );
         await expect(anon.passphraseError()).toHaveCount(0);
-        await expect(anon.successAlert()).toHaveCount(0);
+        await expect(anon.acceptedToast()).toHaveCount(0);
 
         // validation.minLength.belowDefault: exactly the researcher's minimum
         // of 4 is accepted, though it is shorter than the default of 8.
         await anon.fillPassphrase('abcd');
         await anon.submit();
-        await expect(anon.successAlert()).toBeVisible();
+        await expect(anon.acceptedToast()).toBeVisible();
 
         await interview.next();
         await expect(
           page.getByRole('heading', { name: 'Complete' }),
         ).toBeVisible();
+        await expect(anon.acceptedToast()).toHaveCount(0);
       },
     },
 
@@ -337,17 +341,22 @@ export const anonymisationScenarios: InterfaceScenarios = {
 
         await anon.fillPassphrase('remember-me-1234');
         await anon.submit();
-        await expect(anon.successAlert()).toBeVisible();
+        await expect(anon.acceptedToast()).toBeVisible();
 
         await interview.next(); // Anonymisation -> Complete
         await expect(
           page.getByRole('heading', { name: 'Complete' }),
         ).toBeVisible();
 
-        // passphrase.persistOnRevisit: navigating back re-enters the stage in
-        // its success state (the key stays in force; the form is NOT re-shown).
+        // passphrase.persistOnRevisit: navigating back re-enters the stage
+        // with the key still in force: the stage shows its explanation, and
+        // not the form. That it does not say again that the passphrase was
+        // accepted is checked by the stage's unit tests and stories, which
+        // can wait until the stage has had its chance to say so.
         await page.getByTestId('previous-button').click();
-        await expect(anon.successAlert()).toBeVisible();
+        await expect(
+          page.getByRole('heading', { name: 'Protect your data' }),
+        ).toBeVisible();
         await expect(anon.passphraseField()).toHaveCount(0);
 
         // End on the background-free closing Information stage.
@@ -394,7 +403,7 @@ export const anonymisationScenarios: InterfaceScenarios = {
 
         await anon.fillPassphrase('correct-horse-battery');
         await anon.submit();
-        await expect(anon.successAlert()).toBeVisible();
+        await expect(anon.acceptedToast()).toBeVisible();
         await interview.next(); // Anonymisation -> NameGeneratorQuickAdd
 
         await stage.quickAdd.addNode('Alice');
@@ -456,7 +465,7 @@ export const anonymisationScenarios: InterfaceScenarios = {
         // pre-seeded node has no real secure attributes to decrypt).
         await anon.fillPassphrase('first-phrase');
         await anon.submit();
-        await expect(anon.successAlert()).toBeVisible();
+        await expect(anon.acceptedToast()).toBeVisible();
         await interview.next(); // -> NameGeneratorQuickAdd (step 2)
 
         await stage.quickAdd.addNode('Alice');
@@ -486,10 +495,10 @@ export const anonymisationScenarios: InterfaceScenarios = {
         // encryptedVariable.missingPassphrase.prompter
         await expect.poll(() => stage.quickAdd.isDisabled()).toBe(true);
         await expect(
-          anon.prompterBanner().locator('svg.lucide-key-round'),
+          anon.prompterToast().locator('svg.lucide-key-round'),
         ).toBeVisible();
 
-        // Dismissing the banner leaves the key button, which still opens it.
+        // Closing the toast leaves the key button, which still opens it.
         await anon.dismissPrompterBanner();
         await expect(anon.prompterBanner()).toHaveCount(0);
         await expect(
@@ -568,7 +577,7 @@ export const anonymisationScenarios: InterfaceScenarios = {
 
         await anon.fillPassphrase('first-phrase');
         await anon.submit();
-        await expect(anon.successAlert()).toBeVisible();
+        await expect(anon.acceptedToast()).toBeVisible();
         await interview.next(); // -> NameGeneratorQuickAdd (step 2)
 
         await stage.quickAdd.addNode('Alice');
@@ -582,11 +591,11 @@ export const anonymisationScenarios: InterfaceScenarios = {
         await expect(page.getByRole('option', { name: '🔒' })).toBeVisible();
         await expect.poll(() => stage.quickAdd.isDisabled()).toBe(true);
 
-        // encryptedVariable.missingPassphrase.portraitPrompter: the banner
+        // encryptedVariable.missingPassphrase.portraitPrompter: the toast
         // that asks for the passphrase is wholly on screen.
-        const banner = anon.prompterBanner();
-        await expect(banner.locator('svg.lucide-key-round')).toBeVisible();
-        await expect(banner).toBeInViewport({ ratio: 1 });
+        const toast = anon.prompterToast();
+        await expect(toast.locator('svg.lucide-key-round')).toBeVisible();
+        await expect(toast).toBeInViewport({ ratio: 1 });
 
         // A passphrase was chosen in this interview, so the prompter asks for
         // it once, and entering it unlocks the answer.
@@ -648,7 +657,7 @@ export const anonymisationScenarios: InterfaceScenarios = {
         await expect(anon.chosenEarlierNotice()).toHaveCount(0);
         await anon.fillPassphrase('first-phrase');
         await anon.submit();
-        await expect(anon.successAlert()).toBeVisible();
+        await expect(anon.acceptedToast()).toBeVisible();
 
         // passphrase.resume.anyAcceptedBeforeAnyAnswer: the participant
         // leaves before answering anything that is encrypted. Nothing about
@@ -666,7 +675,7 @@ export const anonymisationScenarios: InterfaceScenarios = {
         await expect(anon.chosenEarlierNotice()).toHaveCount(0);
         await anon.fillPassphrase('second-phrase');
         await anon.submit();
-        await expect(anon.successAlert()).toBeVisible();
+        await expect(anon.acceptedToast()).toBeVisible();
 
         // An answer encrypted under the second passphrase.
         await interview.next(); // -> NameGeneratorQuickAdd (step 2)
@@ -678,9 +687,13 @@ export const anonymisationScenarios: InterfaceScenarios = {
           'Alice',
         );
 
-        // Back on the passphrase stage, the participant leaves and resumes.
+        // Back on the passphrase stage, where the key in force leaves no form
+        // to fill in, the participant leaves and resumes.
         await page.getByTestId('previous-button').click();
-        await expect(anon.successAlert()).toBeVisible();
+        await expect(
+          page.getByRole('heading', { name: 'Protect your data' }),
+        ).toBeVisible();
+        await expect(anon.passphraseField()).toHaveCount(0);
         await interview.resume();
 
         // passphrase.resume.verifyMode: the stage asks for the passphrase
@@ -688,7 +701,7 @@ export const anonymisationScenarios: InterfaceScenarios = {
         await expect(anon.chosenEarlierNotice()).toBeVisible();
         await expect(anon.passphraseField()).toBeVisible();
         await expect(anon.confirmField()).toHaveCount(0);
-        await expect(anon.successAlert()).toHaveCount(0);
+        await expect(anon.acceptedToast()).toHaveCount(0);
 
         // passphrase.resume.wrongRejectedByStoredAnswer: a passphrase whose
         // key does not decrypt the stored answer is refused, even the one
@@ -709,7 +722,7 @@ export const anonymisationScenarios: InterfaceScenarios = {
           'aria-invalid',
           'true',
         );
-        await expect(anon.successAlert()).toHaveCount(0);
+        await expect(anon.acceptedToast()).toHaveCount(0);
 
         // beforeNext.submitsPassphrase: Next checks the entered passphrase
         // too, shows the same check under way, and stays on the stage when
@@ -724,14 +737,19 @@ export const anonymisationScenarios: InterfaceScenarios = {
         await expect(anon.passphraseError()).toHaveText(PASSPHRASE_MISMATCH);
 
         // The passphrase the answer was encrypted with, submitted through
-        // Next, is accepted and moves on, and the answer can be read.
+        // Next, is accepted and moves on, and the answer can be read. That
+        // Next shows no toast saying to press it is checked by the stage's
+        // unit tests: here the stage has gone, and its toast with it.
         await anon.passphraseField().fill('second-phrase');
         await interview.next();
         await expect(page.getByRole('option', { name: 'Alice' })).toBeVisible();
 
-        // The key is in force: on a revisit the stage shows its success state.
+        // The key is in force: on a revisit the stage asks for nothing.
         await page.getByTestId('previous-button').click();
-        await expect(anon.successAlert()).toBeVisible();
+        await expect(
+          page.getByRole('heading', { name: 'Protect your data' }),
+        ).toBeVisible();
+        await expect(anon.passphraseField()).toHaveCount(0);
         await interview.next(); // -> NameGeneratorQuickAdd (step 2)
         await interview.next(); // -> Complete (step 3)
         await expect(
@@ -817,7 +835,7 @@ export const anonymisationScenarios: InterfaceScenarios = {
         await expect(anon.chosenEarlierNotice()).toHaveCount(0);
         await anon.fillPassphrase('fresh-phrase');
         await anon.submit();
-        await expect(anon.successAlert()).toBeVisible();
+        await expect(anon.acceptedToast()).toBeVisible();
 
         // encryptedVariable.schema8.newAnswerCurrentFormat: a new answer is
         // stored under the key of the new passphrase, with only its IV beside
@@ -837,7 +855,10 @@ export const anonymisationScenarios: InterfaceScenarios = {
         // was stored.
         expect(after?.nodes[0]).toEqual(storedAlice);
         await page.getByTestId('previous-button').click();
-        await expect(anon.successAlert()).toBeVisible();
+        await expect(
+          page.getByRole('heading', { name: 'Protect your data' }),
+        ).toBeVisible();
+        await expect(anon.passphraseField()).toHaveCount(0);
         await page.getByTestId('previous-button').click();
         await expect(
           page.getByRole('option', { name: 'Answer unavailable' }),

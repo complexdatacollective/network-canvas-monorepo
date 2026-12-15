@@ -15,7 +15,7 @@ import {
 } from 'react';
 
 import Surface, { type SurfaceVariants } from './layout/Surface';
-import { springs } from './motion';
+import { popupPresence } from './motion';
 import {
   POPOVER_ARROW_CLASS_NAME,
   POPOVER_ARROW_PADDING,
@@ -25,16 +25,11 @@ import { usePortalContainer } from './PortalContainer';
 import { cx } from './utils/cva';
 
 const popupAnimations = {
-  spring: {
-    initial: { opacity: 0, scale: 0.96 },
-    animate: { opacity: 1, scale: 1 },
-    exit: { opacity: 0, scale: 0.96 },
-    transition: springs.pop,
-  },
+  spring: popupPresence,
   enter: {
-    initial: { opacity: 0, scale: 0.96 },
-    animate: { opacity: 1, scale: 1 },
-    transition: springs.pop,
+    initial: popupPresence.initial,
+    animate: popupPresence.animate,
+    transition: popupPresence.transition,
   },
   none: {},
 } satisfies Record<string, MotionProps>;

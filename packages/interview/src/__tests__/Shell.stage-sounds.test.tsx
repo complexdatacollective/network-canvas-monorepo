@@ -798,20 +798,24 @@ describe('the sound of a drop that needs the passphrase', () => {
   const otherQuestion = () =>
     screen.queryByRole('dialog', { name: 'Some other way' });
 
-  it('plays nothing for a drop refused until the passphrase is entered, and the bin’s sound once for one made after', async () => {
+  it('plays no drop sound while the "other" bin waits for the passphrase, and the bin’s sound once for a drop made after', async () => {
     const { heard } = await renderInterview([protectedCategoricalBin]);
 
     // Without the passphrase the "other" answer cannot be stored, so the
-    // drop places nobody and asks for it instead.
-    expect(
-      await keyboardDrag(
-        heard,
-        await personNamed('Alex'),
-        'Category: Some other way',
-      ),
-    ).toEqual({ pickedUp: ['pick-up'], dropped: [] });
-    // The banner at the top asks for it.
+    // "other" bin takes nobody, and the notice at the top asks for it. A
+    // category is never protected, so a person can still be picked up for
+    // the other bins.
     const lock = await screen.findByTestId('passphrase-banner');
+    const alex = await personNamed('Alex');
+    await expect(
+      keyboardDrag(heard, alex, 'Category: Some other way'),
+    ).rejects.toThrow('No drop target Category: Some other way');
+    // The drag was under way, and the other bins were offered.
+    expect(announced()).toContain('Category: ');
+    await act(async () => {
+      fireEvent.keyDown(alex, { key: 'Escape' });
+    });
+    expect(await heard()).toEqual([]);
     expect(otherQuestion()).toBeNull();
 
     // Asked for the passphrase, the participant closes the question.

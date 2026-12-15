@@ -811,8 +811,8 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
 
         await roster.addNode('Cara Chen');
 
-        // With only one node, forward navigation is blocked and a destructive
-        // toast appears; the roster panel is still on screen.
+        // With only one node, forward navigation is blocked and a hint on
+        // Next says why; the roster panel is still on screen.
         await interview.nextButton.click();
         await expect(
           page.getByText(
@@ -858,30 +858,30 @@ export const nameGeneratorRosterScenarios: InterfaceScenarios = {
       assets: [rosterSmallAsset('jsonRoster')],
       run: async ({ page }) => {
         const roster = new NameGeneratorRosterFixture(page);
-        const successToast = page.getByText(
+        const maxNodesHint = page.getByText(
           'You have completed this task. Click the next arrow to continue.',
         );
 
         await roster.addNode('Cara Chen');
         await roster.addNode('Amy Adams');
 
-        // Reaching maxNodes surfaces the success toast and disables every
+        // Reaching maxNodes shows the hint on Next and disables every
         // remaining source card so no more can be added.
-        await expect(successToast).toBeVisible();
+        await expect(maxNodesHint).toBeVisible();
         await expect(
           roster.sourceListbox.locator(
             '[role="option"]:not([aria-disabled="true"])',
           ),
         ).toHaveCount(0);
 
-        // Removing a node drops back below the limit: the success toast clears
+        // Removing a node drops back below the limit: the hint closes
         // (driven by the recomputed node count) AND the source cards re-enable
         // so more can be added again. Both signals exercise the disabledKeys
         // fix in fresco-ui's useSelectionState, which now calls setDisabledKeys
         // on every prop change — including back to an empty set — so the stale
         // disabled Set no longer persists after the limit is released.
         await roster.removeNode('Cara Chen');
-        await expect(successToast).toBeHidden();
+        await expect(maxNodesHint).toBeHidden();
         await expect(
           roster.sourceListbox.locator(
             '[role="option"]:not([aria-disabled="true"])',

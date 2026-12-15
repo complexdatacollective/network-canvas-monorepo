@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector, useStore } from 'react-redux';
 
 import { commonMessages } from '@codaco/app-i18n/common';
-import { AppMessage, useAppIntl } from '@codaco/app-i18n/react';
+import { AppMessage } from '@codaco/app-i18n/react';
 import useDialog from '@codaco/fresco-ui/dialogs/useDialog';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import InputField from '@codaco/fresco-ui/form/fields/InputField';
@@ -39,8 +39,8 @@ import { buildVariableLabels } from '../../forms/buildVariableLabels';
 import { shownLabel } from '../../forms/ProtocolField';
 import { useValidationNetwork } from '../../forms/useValidationNetwork';
 import {
-  writeFailureMessage,
   writeSubmissionResult,
+  writeSucceeded,
 } from '../../forms/writeSubmissionResult';
 import { useBinSelection } from '../../hooks/useBinSelection';
 import useCompletePlacement from '../../hooks/useCompletePlacement';
@@ -68,7 +68,6 @@ import { useInteractionSound } from '../../sounds/InteractionSounds';
 import { getCodebook } from '../../store/modules/protocol';
 import { updateNode } from '../../store/modules/session';
 import { type RootState, useAppDispatch } from '../../store/store';
-import { useInterviewToast } from '../../toast/useInterviewToast';
 import type { StageProps } from '../../types';
 import {
   decryptInScope,
@@ -78,7 +77,7 @@ import {
 import { readNodeLabelSource } from '../Anonymisation/nodeLabel';
 import { useCachedOutcomes } from '../Anonymisation/useDecryptionScope';
 import { useNodeLabel, useNodeLabeller } from '../Anonymisation/useNodeLabel';
-import { usePassphrase } from '../Anonymisation/usePassphrase';
+import { usePlacementLocked } from '../Anonymisation/usePlacementLocked';
 import CategoricalBinItem, {
   BIN_NODE_DRAG_SOURCE,
 } from './components/CategoricalBinItem';
@@ -324,23 +323,14 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
   const nodeTypeDefinition = useStageSelector(getNodeTypeDefinition);
   const shapeSvgs = useCustomShapeSvgs();
   const stageVariables = useStageSelector(getCodebookVariablesForSubjectType);
-  const intl = useAppIntl();
-  const { unlocked, requirePassphrase, lockedNotice } = usePassphrase();
-  const { showToast } = useInterviewToast();
-
-  // A refused write leaves the person where they were; say why.
-  const committed = (
-    updateResult: Parameters<typeof writeFailureMessage>[0],
-  ) => {
-    const failure = writeFailureMessage(updateResult);
-    if (!failure) return true;
-    showToast({
-      description: intl.formatMessage(failure),
-      variant: 'destructive',
-      anchor: 'forward',
-    });
-    return false;
-  };
+  // While the passphrase is needed for the names shown, nobody is placed
+  // until it is entered. While it is needed only for the "other" answer,
+  // only the "other" bin waits for it: the other bins save a category, which
+  // is never protected.
+  const { namesLocked: placementLocked, answerLocked: otherAnswerLocked } =
+    usePlacementLocked(stageNodes, prompt.otherVariable);
+  const binLocked = (binIndex: number) =>
+    placementLocked || (otherAnswerLocked && !!bins[binIndex]?.isOther);
   const resolve = useResolveLocalizedString();
   const resolveIn = useResolveLocalizedStringIn();
   const dynamicValueSources = useDynamicValueSources();
@@ -378,6 +368,7 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
   };
 
   const handleDropNode = async (node: NcNode, binIndex: number) => {
+    if (binLocked(binIndex)) return false;
     const nodeId = node[entityPrimaryKeyProperty];
     const bin = bins[binIndex]!;
     // The bin they are in now, read from their stored answer so that a move
@@ -417,17 +408,6 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
     // proves otherVariablePrompt exists whenever otherVariable is set.
     if (bin.isOther && prompt.otherVariable !== undefined) {
       const { otherVariable, otherVariablePrompt, otherOptionLabel } = prompt;
-      // An answer that would be encrypted is not asked for until it could be
-      // saved.
-      if (stageVariables[otherVariable]?.encrypted && !unlocked) {
-        requirePassphrase();
-        showToast({
-          description: intl.formatMessage(lockedNotice),
-          variant: 'info',
-          anchor: 'forward',
-        });
-        return false;
-      }
 
       // Derive the other variable's validation props directly from its
       // codebook definition — the other-input renders its own Field/component
@@ -537,7 +517,8 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
       }),
     );
 
-    if (!committed(updateResult)) return false;
+    // A refused write leaves the person where they were.
+    if (!writeSucceeded(updateResult)) return false;
 
     recordCommittedDrop();
     return true;
@@ -567,7 +548,7 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
    */
   const handleSelectBin = async (binIndex: number) => {
     const node = focalNode;
-    if (!node) return false;
+    if (!node || binLocked(binIndex)) return false;
     const nodeId = node[entityPrimaryKeyProperty];
     const holdsNode = (bin: (typeof bins)[number]) =>
       bin.nodes.some((binNode) => binNode[entityPrimaryKeyProperty] === nodeId);
@@ -630,6 +611,7 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
                   isExpanded
                   onToggleExpand={() => setExpandedBinIndex(null)}
                   catColor={getCatColor(expandedBinIndex)}
+                  disabled={binLocked(expandedBinIndex)}
                   onDropNodes={(nodes) =>
                     handleDropNodes(nodes, expandedBinIndex)
                   }
@@ -660,6 +642,7 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
                         isClosingFromPanel={index === closingBinIndex}
                         onToggleExpand={() => setExpandedBinIndex(index)}
                         catColor={getCatColor(index)}
+                        disabled={binLocked(index)}
                         onDropNodes={(nodes) => handleDropNodes(nodes, index)}
                         select={selectFor(index)}
                         nodes={bin.nodes}
@@ -681,11 +664,14 @@ const CategoricalBin = ({ stage }: CategoricalBinStageProps) => {
         )}
         <NodeDrawer
           nodes={uncategorisedNodes}
-          // In select mode the participant taps people instead of dragging them.
-          dragSource={selectMode ? undefined : BIN_NODE_DRAG_SOURCE}
+          // In select mode the participant taps people instead of dragging
+          // them, and nobody can be taken while placement is locked.
+          dragSource={
+            selectMode || placementLocked ? undefined : BIN_NODE_DRAG_SOURCE
+          }
           collapsible={!selectMode}
           selectedNodeId={focalNode?.[entityPrimaryKeyProperty]}
-          onNodeClick={selectMode ? choose : undefined}
+          onNodeClick={selectMode && !placementLocked ? choose : undefined}
           selectionKey={prompt.id}
         />
       </div>

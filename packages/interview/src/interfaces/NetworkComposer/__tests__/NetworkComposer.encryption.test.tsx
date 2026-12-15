@@ -860,7 +860,7 @@ describe('NetworkComposer saving edits in the order they were made', () => {
 
     expect(
       await screen.findByRole('dialog', { name: 'Discard changes?' }),
-    ).toHaveTextContent('An error occurred while submitting the form.');
+    ).toHaveTextContent('Do you want to discard your changes?');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
       expect(

@@ -1,5 +1,7 @@
+import { Toast } from '@base-ui/react/toast';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { Provider } from 'react-redux';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +14,10 @@ import { CurrentStepProvider } from '../../../contexts/CurrentStepContext';
 import { StageMetadataProvider } from '../../../contexts/StageMetadataContext';
 import useInterviewNavigation from '../../../hooks/useInterviewNavigation';
 import { InterviewI18nProvider } from '../../../i18n/InterviewI18nProvider';
+import {
+  InterviewToastProvider,
+  InterviewToastViewport,
+} from '../../../toast/InterviewToast';
 import type { StageProps } from '../../../types';
 import { TestProtocolLocalization } from '../../__tests__/TestProtocolLocalization';
 import Anonymisation from '../Anonymisation';
@@ -133,22 +139,30 @@ function renderStage({
 
   const onStepChange = vi.fn();
   let moveForward: () => Promise<void> = () => Promise.resolve();
+  let setStageShown: (shown: boolean) => void = () => {};
 
+  // The stage, and the Shell's toast stack, which outlasts it.
   function Harness() {
     const navigation = useInterviewNavigation(0);
     moveForward = navigation.moveForward;
+    const [stageShown, setShown] = useState(true);
+    setStageShown = setShown;
     return (
       <StageMetadataProvider value={navigation.registerBeforeNext}>
-        <Anonymisation
-          stage={stage}
-          getNavigationHelpers={() => ({
-            moveForward: () => void navigation.moveForward(),
-            moveBackward: () => void navigation.moveBackward(),
-          })}
-        />
+        {stageShown && (
+          <Anonymisation
+            stage={stage}
+            getNavigationHelpers={() => ({
+              moveForward: () => void navigation.moveForward(),
+              moveBackward: () => void navigation.moveBackward(),
+            })}
+          />
+        )}
       </StageMetadataProvider>
     );
   }
+
+  const toastManager = Toast.createToastManager();
 
   const captureException = vi.fn<Tracker['captureException']>();
   const tracker: Tracker = { track: vi.fn(), captureException };
@@ -159,7 +173,12 @@ function renderStage({
         <TestProtocolLocalization>
           <InterviewI18nProvider>
             <CurrentStepProvider currentStep={0} onStepChange={onStepChange}>
-              <Harness />
+              <InterviewToastProvider toastManager={toastManager}>
+                <Harness />
+                <Toast.Provider toastManager={toastManager}>
+                  <InterviewToastViewport />
+                </Toast.Provider>
+              </InterviewToastProvider>
             </CurrentStepProvider>
           </InterviewI18nProvider>
         </TestProtocolLocalization>
@@ -182,11 +201,15 @@ function renderStage({
     return leaving;
   };
 
+  /** Takes the stage away, as leaving it does, and keeps the toast stack. */
+  const leaveStage = () => act(() => setStageShown(false));
+
   return {
     store,
     onStepChange,
     next,
     startNext,
+    leaveStage,
     unmount,
     captureException,
     user: userEvent.setup(),
@@ -201,7 +224,9 @@ const confirmField = () =>
 const submitButton = () => screen.getByRole('button', { name: 'Submit' });
 const PASSPHRASE_ACCEPTED = 'Passphrase accepted! Click "Next" to continue.';
 
-const successMessage = (text: string) => screen.findByText(text);
+/** The toast that says the passphrase was accepted. */
+const acceptedToast = () =>
+  screen.findByRole('dialog', { description: PASSPHRASE_ACCEPTED });
 const anySuccessMessage = () =>
   screen.queryByText((content) => content === PASSPHRASE_ACCEPTED);
 
@@ -251,7 +276,9 @@ describe('Anonymisation in an interview without a passphrase', () => {
     await enter(user, 'eight888');
     await user.click(submitButton());
 
-    expect(await successMessage(PASSPHRASE_ACCEPTED)).toBeInTheDocument();
+    // A toast says so; it does not take focus.
+    const toast = await acceptedToast();
+    expect(toast).not.toContainElement(document.activeElement as HTMLElement);
     expect(store.getState().ui.encryptionKeyId).not.toBeNull();
     expect(store.getState().ui.FORM_IS_READY).toBe(true);
     expect(deriveKey).toHaveBeenCalledTimes(1);
@@ -285,7 +312,7 @@ describe('Anonymisation in an interview without a passphrase', () => {
     await enter(user, 'abcd');
     await user.click(submitButton());
 
-    expect(await successMessage(PASSPHRASE_ACCEPTED)).toBeInTheDocument();
+    expect(await acceptedToast()).toBeInTheDocument();
     expect(store.getState().ui.encryptionKeyId).not.toBeNull();
   });
 
@@ -344,7 +371,7 @@ describe('Anonymisation in an interview without a passphrase', () => {
 
 describe('Anonymisation in an interview whose passphrase has been chosen', () => {
   it('asks for it once, without length rules, turns away any other that does not decrypt its answers, and lets the participant try again', async () => {
-    const { store, onStepChange, next, user } = renderStage({
+    const { store, onStepChange, next, leaveStage, user } = renderStage({
       nodes: await protectedAnswers(),
       validation: { minLength: 12 },
     });
@@ -402,13 +429,18 @@ describe('Anonymisation in an interview whose passphrase has been chosen', () =>
     await user.type(field, 'pw');
     await user.click(submitButton());
 
-    expect(await successMessage(PASSPHRASE_ACCEPTED)).toBeInTheDocument();
+    expect(await acceptedToast()).toBeInTheDocument();
     observer.disconnect();
     expect([...shown]).toEqual([PASSPHRASE_ACCEPTED]);
     expect(store.getState().ui.encryptionKeyId).not.toBeNull();
 
     await next();
     expect(onStepChange).toHaveBeenCalledWith(1, expect.anything());
+
+    // It tells the participant to press Next, so it goes with the stage.
+    expect(await acceptedToast()).toBeInTheDocument();
+    leaveStage();
+    expect(anySuccessMessage()).toBeNull();
   });
 
   it('says it is checking the passphrase, and checks it once when Next is pressed during the check', async () => {
@@ -441,8 +473,10 @@ describe('Anonymisation in an interview whose passphrase has been chosen', () =>
       await leaving;
     });
 
-    expect(await successMessage(PASSPHRASE_ACCEPTED)).toBeInTheDocument();
+    // Next takes the participant on, so no toast says to press it.
     expect(onStepChange).toHaveBeenCalledWith(1, expect.anything());
+    expect(store.getState().ui.encryptionKeyId).not.toBeNull();
+    expect(anySuccessMessage()).toBeNull();
 
     // Attempts on one store run one after another, so this one settles only
     // after any the stage started; it derives the key once itself.
@@ -452,15 +486,13 @@ describe('Anonymisation in an interview whose passphrase has been chosen', () =>
 });
 
 describe('Anonymisation once the passphrase is in force', () => {
-  it('says the passphrase is accepted instead of asking for it, on a return visit', async () => {
+  it('neither asks for the passphrase nor says again that it was accepted, on a return visit', async () => {
     const { store, onStepChange, next } = renderStage({
       nodes: await protectedAnswers(),
     });
     await act(() => unlockWith(store, 'pw'));
 
-    const success = await successMessage(PASSPHRASE_ACCEPTED);
-    expect(success).toBeInTheDocument();
-    expect(store.getState().ui.FORM_IS_READY).toBe(true);
+    await waitFor(() => expect(store.getState().ui.FORM_IS_READY).toBe(true));
     // The form leaves with an exit animation, which a loaded machine slows.
     await waitFor(() =>
       expect(
@@ -468,6 +500,7 @@ describe('Anonymisation once the passphrase is in force', () => {
       ).toBeNull(),
     );
     expect(screen.queryByText(VERIFY_LINE)).toBeNull();
+    expect(anySuccessMessage()).toBeNull();
 
     await next();
     expect(onStepChange).toHaveBeenCalledWith(1, expect.anything());
@@ -496,5 +529,49 @@ describe('Anonymisation left while the passphrase is being checked', () => {
 
     expect(store.getState().ui.encryptionKeyId).not.toBeNull();
     expect(store.getState().ui.FORM_IS_READY).toBe(false);
+  });
+
+  it('does not say that the passphrase was accepted once the participant has gone back', async () => {
+    const { store, leaveStage, user } = renderStage({
+      nodes: await protectedAnswers(),
+    });
+    const field = await passphraseField();
+
+    const { deriveKey, release } = holdKeyDerivation();
+    await user.type(field, 'pw');
+    await user.click(submitButton());
+    await waitFor(() => expect(deriveKey).toHaveBeenCalledTimes(1));
+
+    // The toast stack stays, as the Shell's does when the stage changes.
+    leaveStage();
+
+    // Attempts on one store run one after another, so this settles only once
+    // the stage's own check has, and the stage has had its chance to show
+    // the toast.
+    await act(async () => {
+      release();
+      await unlockEncryption(store, 'pw');
+    });
+
+    expect(store.getState().ui.encryptionKeyId).not.toBeNull();
+    expect(anySuccessMessage()).toBeNull();
+  });
+
+  it('moves focus from the form to the stage when the passphrase is accepted', async () => {
+    const { user } = renderStage({ nodes: await protectedAnswers() });
+    const field = await passphraseField();
+
+    await user.type(field, 'pw');
+    await user.click(submitButton());
+    await acceptedToast();
+
+    // The form has gone; focus is on the stage, not on the page.
+    await waitFor(() => expect(submitButton).toThrow());
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).toBe(
+      screen
+        .getByRole('heading', { name: 'Protect your answers' })
+        .closest('[tabindex="-1"]'),
+    );
   });
 });

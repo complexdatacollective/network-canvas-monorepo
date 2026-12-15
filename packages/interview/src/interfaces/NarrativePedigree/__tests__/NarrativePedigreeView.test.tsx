@@ -387,6 +387,7 @@ function makeStore({
         FORM_IS_READY: false,
         encryptionKeyId: null,
         showPassphrasePrompter: false,
+        passphrasePrompterDismissed: false,
         localePreference: null,
       },
     },
