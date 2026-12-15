@@ -91,9 +91,7 @@ describe('the nominations in the summary of a sociogram prompt', () => {
       'value',
       'hasConditionX',
     );
-    expect(
-      screen.getByText('Records nominations of each node type in'),
-    ).toBeVisible();
+    expect(screen.getByText('Nominates')).toBeVisible();
   });
 
   it('shows only the node types that have nomination turned on', async () => {

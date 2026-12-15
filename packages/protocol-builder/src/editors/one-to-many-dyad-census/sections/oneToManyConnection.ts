@@ -49,7 +49,7 @@ const hasPartner = (
  * The node types that can be at each end of the connection, when the other
  * end may be any of the connection's node types. In codebook order.
  */
-export const oneToManyCandidates = (
+const oneToManyCandidates = (
   connection: OneToManyConnection,
 ): OneToManySelection => {
   const { codebook, edgeType, nodeTypes, focalRole } = connection;

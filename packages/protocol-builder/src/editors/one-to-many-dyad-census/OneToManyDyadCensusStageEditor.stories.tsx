@@ -115,11 +115,12 @@ export const OneTypeDirected: Story = {
     const dialog = await openPrompt(canvasElement, 1);
     const role = within(await dialog.findByRole('radiogroup', { name: ROLE }));
     await expect(role.getByRole('radio', { name: 'The Target' })).toBeChecked();
+    const summary =
+      'Each node of type person is shown in turn. The participant selects nodes of type person from a list. Each selection creates an edge of type asks_for_advice from the selected node to the node that is shown.';
+    await expect(dialog.getByText(summary)).toBeVisible();
     await expect(
-      dialog.getByText(
-        'Each node of type person is shown in turn. The participant selects nodes of type person from a list. Each selection creates an edge of type asks_for_advice from the selected node to the node that is shown.',
-      ),
-    ).toBeVisible();
+      dialog.getByRole('textbox', { name: 'Prompt text' }),
+    ).toHaveAccessibleDescription(expect.stringContaining(summary));
     await expect(
       dialog.queryByRole('radiogroup', { name: REPEATED_PAIRS }),
     ).toBeNull();

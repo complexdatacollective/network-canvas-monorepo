@@ -904,8 +904,8 @@
     "description": "Placeholder shown in the empty box where a researcher writes a One-to-Many Dyad Census prompt. The trailing dots are an ellipsis written as three full stops."
   },
   "protocolBuilder.censusPrompts.oneToManyRoleHint": {
-    "defaultMessage": "The “{edgeType}” edge type is directed, which means it has a source and a target. The focal node is the node that is shown, and the listed nodes are the nodes that the participant selects from.",
-    "description": "Guidance under the control that decides whether the focal node is the source or the target of a directed edge, in the One-to-Many Dyad Census prompt dialog. edgeType is the name of the chosen edge type, shown between curly quotation marks."
+    "defaultMessage": "The “{edgeType}” edge type is directed, which means it has a source and a target. You need to determine if the focal node (the node shown at the top of the screen, which can be referenced in the prompt text) is the source or the target.",
+    "description": "Guidance under the control that decides whether the focal node is the source or the target of a directed edge, in the One-to-Many Dyad Census prompt dialog. edgeType is the name of the chosen edge type, shown between curly quotation marks. The focal node is shown to the participant at the top of the screen, one at a time, and the researcher can refer to it in the prompt text through piped text."
   },
   "protocolBuilder.censusPrompts.oneToManyRoleLabel": {
     "defaultMessage": "Is the focal node the source or the target?",
@@ -927,21 +927,17 @@
     "defaultMessage": "Edges are created <em>to</em> the focal node <em>from</em> the nodes highlighted in the list.",
     "description": "Explanation shown under the answer “The Target” in the One-to-Many Dyad Census prompt dialog. The em tags mark the two words that give the direction of the edges, and are shown in italics. Keep each tag around the word that carries that meaning. The nodes highlighted in the list are the nodes that the participant has selected."
   },
-  "protocolBuilder.censusPrompts.oneToManyRoleTypes": {
-    "defaultMessage": "Focal node types: {focalTypes}. Listed node types: {listedTypes}.",
-    "description": "Shown under each answer to “Is the focal node the source or the target?” in the One-to-Many Dyad Census prompt dialog. It names the node types that can be focal and the node types that can be listed with that answer. focalTypes and listedTypes are lists of node type names."
-  },
   "protocolBuilder.censusPrompts.oneToManySummaryFromFocal": {
     "defaultMessage": "{focalCount, plural, one {Each node of type {focalTypes} is shown in turn.} other {Each node of the types {focalTypes} is shown in turn.}} {listedCount, plural, one {The participant selects nodes of type {listedTypes} from a list.} other {The participant selects nodes of the types {listedTypes} from a list.}} Each selection creates an edge of type {edgeType} from the node that is shown to the selected node.",
-    "description": "Summary shown above the prompt text in the One-to-Many Dyad Census prompt dialog when the edge type is directed and the focal node is its source. focalTypes and listedTypes are lists of node type names; focalCount and listedCount are how many names each list has. edgeType is the name of the edge type."
+    "description": "Guidance under the label of the prompt text field, above the box, in the One-to-Many Dyad Census prompt dialog when the edge type is directed and the focal node is its source. It is shown once the prompt has an edge type and node types at both ends. focalTypes and listedTypes are lists of node type names; focalCount and listedCount are how many names each list has. edgeType is the name of the edge type."
   },
   "protocolBuilder.censusPrompts.oneToManySummaryToFocal": {
     "defaultMessage": "{focalCount, plural, one {Each node of type {focalTypes} is shown in turn.} other {Each node of the types {focalTypes} is shown in turn.}} {listedCount, plural, one {The participant selects nodes of type {listedTypes} from a list.} other {The participant selects nodes of the types {listedTypes} from a list.}} Each selection creates an edge of type {edgeType} from the selected node to the node that is shown.",
-    "description": "Summary shown above the prompt text in the One-to-Many Dyad Census prompt dialog when the edge type is directed and the focal node is its target. focalTypes and listedTypes are lists of node type names; focalCount and listedCount are how many names each list has. edgeType is the name of the edge type."
+    "description": "Guidance under the label of the prompt text field, above the box, in the One-to-Many Dyad Census prompt dialog when the edge type is directed and the focal node is its target. It is shown once the prompt has an edge type and node types at both ends. focalTypes and listedTypes are lists of node type names; focalCount and listedCount are how many names each list has. edgeType is the name of the edge type."
   },
   "protocolBuilder.censusPrompts.oneToManySummaryUndirected": {
     "defaultMessage": "{focalCount, plural, one {Each node of type {focalTypes} is shown in turn.} other {Each node of the types {focalTypes} is shown in turn.}} {listedCount, plural, one {The participant selects nodes of type {listedTypes} from a list.} other {The participant selects nodes of the types {listedTypes} from a list.}} Each selection creates an edge of type {edgeType} between the node that is shown and the selected node.",
-    "description": "Summary shown above the prompt text in the One-to-Many Dyad Census prompt dialog when the edge type is undirected. focalTypes and listedTypes are lists of node type names; focalCount and listedCount are how many names each list has. edgeType is the name of the edge type."
+    "description": "Guidance under the label of the prompt text field, above the box, in the One-to-Many Dyad Census prompt dialog when the edge type is undirected. It is shown once the prompt has an edge type and node types at both ends. focalTypes and listedTypes are lists of node type names; focalCount and listedCount are how many names each list has. edgeType is the name of the edge type."
   },
   "protocolBuilder.censusPrompts.ordinalBinColorDescription": {
     "defaultMessage": "Choose the gradient used to distinguish ordinal options.",
@@ -5144,8 +5140,8 @@
     "description": "Error shown under the nomination settings of a Sociogram prompt in Architect's stage editor when the researcher saves a Nominate nodes prompt with nomination turned off for every node type. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.networkCanvas.promptNominationsByTypeLabel": {
-    "defaultMessage": "Records nominations of each node type in",
-    "description": "Shown in the collapsed row of a Nominate nodes prompt in the prompt list of a Sociogram stage in Architect's stage editor, when the stage shows several node types. It comes before a list of pairs, each a node type followed by the pill of the Boolean attribute that records which nodes of that type the participant nominates. Records is a verb, and its subject is the prompt. Read by the researcher who designs the protocol."
+    "defaultMessage": "Nominates",
+    "description": "Short label shown in the collapsed row of a Nominate nodes prompt in the prompt list of a Sociogram stage in Architect's stage editor, when the stage shows several node types. It comes before a list of pairs, each a node type followed by the pill of the Boolean attribute that records which nodes of that type the participant nominates. Nominates is a verb, and the label means that the prompt asks the participant to nominate nodes of each type in the list. Use a short verb form that can stand alone as a label. Read by the researcher who designs the protocol."
   },
   "protocolBuilder.networkCanvas.promptNominationsDescription": {
     "defaultMessage": "Records nominations in the attribute {attribute}.",

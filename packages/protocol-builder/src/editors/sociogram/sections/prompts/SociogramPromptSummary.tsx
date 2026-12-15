@@ -25,9 +25,9 @@ const messages = defineMessages({
   },
   nominationsByTypeLabel: {
     id: 'protocolBuilder.networkCanvas.promptNominationsByTypeLabel',
-    defaultMessage: 'Records nominations of each node type in',
+    defaultMessage: 'Nominates',
     description:
-      "Shown in the collapsed row of a Nominate nodes prompt in the prompt list of a Sociogram stage in Architect's stage editor, when the stage shows several node types. It comes before a list of pairs, each a node type followed by the pill of the Boolean attribute that records which nodes of that type the participant nominates. Records is a verb, and its subject is the prompt. Read by the researcher who designs the protocol.",
+      "Short label shown in the collapsed row of a Nominate nodes prompt in the prompt list of a Sociogram stage in Architect's stage editor, when the stage shows several node types. It comes before a list of pairs, each a node type followed by the pill of the Boolean attribute that records which nodes of that type the participant nominates. Nominates is a verb, and the label means that the prompt asks the participant to nominate nodes of each type in the list. Use a short verb form that can stand alone as a label. Read by the researcher who designs the protocol.",
   },
   nominationsDescription: {
     id: 'protocolBuilder.networkCanvas.promptNominationsDescription',

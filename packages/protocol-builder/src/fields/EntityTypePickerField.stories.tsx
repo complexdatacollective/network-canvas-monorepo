@@ -470,6 +470,88 @@ export const NodeTypesThatCannotBeChosen: Story = {
   },
 };
 
+const CABIN_SHAPE =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="6" y="34" width="88" height="58" rx="6" fill="#f2b84b"/><path d="M50 6 L50 34 M50 8 L72 16 L50 24" fill="#d9483b" stroke="#5b3a1e" stroke-width="4" stroke-linejoin="round"/><rect id="label-area" x="14" y="46" width="72" height="36" fill="#3b2a12"/></svg>';
+const CABIN = testTypeId('cabin');
+
+/** The opacity that a drawn element is shown at, with that of every ancestor. */
+function shownOpacity(element: Element): number {
+  let opacity = 1;
+  for (
+    let current: Element | null = element;
+    current !== null;
+    current = current.parentElement
+  ) {
+    opacity *= Number(getComputedStyle(current).opacity);
+  }
+  return opacity;
+}
+
+/**
+ * A node type that draws itself with a custom shape and cannot be chosen is
+ * faded the way a type with a built-in shape is: the shape's artwork, which
+ * brings its own colours, and the label are shown at the same reduced
+ * opacity as the rest of the chip.
+ */
+export const ACustomShapeThatCannotBeChosen: Story = {
+  args: {
+    stageId: fixtureStageId('one-to-many-dyad-census-1'),
+    assetContent: {
+      'cabin.svg': new Blob([CABIN_SHAPE], { type: 'image/svg+xml' }),
+    },
+    seedEdit: (host) => {
+      host.store.applyAsCollaborator(sectionId({ kind: 'assets' }), {
+        ...host.store.read(sectionId({ kind: 'assets' })).document,
+        'cabin-image': {
+          type: 'image',
+          name: 'cabin.svg',
+          source: 'cabin.svg',
+        },
+      });
+      host.store.applyAsCollaborator(
+        sectionId({ kind: 'codebookNode', typeId: CABIN }),
+        {
+          name: 'cabin',
+          color: 'node-color-seq-3',
+          customShapes: { cabin: { name: 'Cabin', asset: 'cabin-image' } },
+          shape: { default: 'custom:cabin' },
+        },
+      );
+    },
+    children: (
+      <Field<typeof NodeTypeListPickerField>
+        name="focalTypes"
+        component={NodeTypeListPickerField}
+        unavailableReason={(typeId) =>
+          typeId === PERSON || typeId === CABIN ? NOT_FOCAL_REASON : undefined
+        }
+        initialValue={[]}
+        label="Focal node types"
+      />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await awaitPassiveEffects();
+
+    const cabin = await canvas.findByRole('checkbox', { name: 'cabin' });
+    await expect(cabin).toHaveAttribute('aria-disabled', 'true');
+    const cabinChip = cabin.closest('label');
+    if (cabinChip === null) {
+      throw new Error('A type is drawn inside its own label.');
+    }
+    const artwork = await waitFor(() => {
+      const drawn = cabinChip.querySelector('[data-node-shape-artwork]');
+      if (drawn === null) throw new Error('The custom shape is not drawn yet.');
+      return drawn;
+    });
+
+    await expect(shownOpacity(artwork)).toBe(0.5);
+    const label = within(cabinChip).getByText('cabin');
+    await expect(shownOpacity(label)).toBe(0.5);
+  },
+};
+
 /**
  * Each edge type's pill shows whether its edges have a direction, with a line
  * or an arrow between two endpoints, and whether its allowed connections limit

@@ -13,7 +13,6 @@ import {
   type MessageDescriptor,
 } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
-import { Alert, AlertDescription } from '@codaco/fresco-ui/Alert';
 import Field from '@codaco/fresco-ui/form/Field/Field';
 import BooleanField from '@codaco/fresco-ui/form/fields/Boolean';
 import RadioGroupField from '@codaco/fresco-ui/form/fields/RadioGroup';
@@ -61,7 +60,6 @@ import {
   cascadeOneToManySelection,
   fitOneToManySelection,
   type OneToManyConnection,
-  oneToManyCandidates,
   type OneToManySelection,
   type OneToManySide,
   oneToManyTypesWithoutPartner,
@@ -112,9 +110,9 @@ const messages = defineMessages({
   roleHint: {
     id: 'protocolBuilder.censusPrompts.oneToManyRoleHint',
     defaultMessage:
-      'The “{edgeType}” edge type is directed, which means it has a source and a target. The focal node is the node that is shown, and the listed nodes are the nodes that the participant selects from.',
+      'The “{edgeType}” edge type is directed, which means it has a source and a target. You need to determine if the focal node (the node shown at the top of the screen, which can be referenced in the prompt text) is the source or the target.',
     description:
-      'Guidance under the control that decides whether the focal node is the source or the target of a directed edge, in the One-to-Many Dyad Census prompt dialog. edgeType is the name of the chosen edge type, shown between curly quotation marks.',
+      'Guidance under the control that decides whether the focal node is the source or the target of a directed edge, in the One-to-Many Dyad Census prompt dialog. edgeType is the name of the chosen edge type, shown between curly quotation marks. The focal node is shown to the participant at the top of the screen, one at a time, and the researcher can refer to it in the prompt text through piped text.',
   },
   roleSource: {
     id: 'protocolBuilder.censusPrompts.oneToManyRoleSource',
@@ -141,13 +139,6 @@ const messages = defineMessages({
       'Edges are created <em>to</em> the focal node <em>from</em> the nodes highlighted in the list.',
     description:
       'Explanation shown under the answer “The Target” in the One-to-Many Dyad Census prompt dialog. The em tags mark the two words that give the direction of the edges, and are shown in italics. Keep each tag around the word that carries that meaning. The nodes highlighted in the list are the nodes that the participant has selected.',
-  },
-  roleTypes: {
-    id: 'protocolBuilder.censusPrompts.oneToManyRoleTypes',
-    defaultMessage:
-      'Focal node types: {focalTypes}. Listed node types: {listedTypes}.',
-    description:
-      'Shown under each answer to “Is the focal node the source or the target?” in the One-to-Many Dyad Census prompt dialog. It names the node types that can be focal and the node types that can be listed with that answer. focalTypes and listedTypes are lists of node type names.',
   },
   focalTypesLabel: {
     id: 'protocolBuilder.censusPrompts.oneToManyFocalTypesLabel',
@@ -229,21 +220,21 @@ const messages = defineMessages({
     defaultMessage:
       '{focalCount, plural, one {Each node of type {focalTypes} is shown in turn.} other {Each node of the types {focalTypes} is shown in turn.}} {listedCount, plural, one {The participant selects nodes of type {listedTypes} from a list.} other {The participant selects nodes of the types {listedTypes} from a list.}} Each selection creates an edge of type {edgeType} from the node that is shown to the selected node.',
     description:
-      'Summary shown above the prompt text in the One-to-Many Dyad Census prompt dialog when the edge type is directed and the focal node is its source. focalTypes and listedTypes are lists of node type names; focalCount and listedCount are how many names each list has. edgeType is the name of the edge type.',
+      'Guidance under the label of the prompt text field, above the box, in the One-to-Many Dyad Census prompt dialog when the edge type is directed and the focal node is its source. It is shown once the prompt has an edge type and node types at both ends. focalTypes and listedTypes are lists of node type names; focalCount and listedCount are how many names each list has. edgeType is the name of the edge type.',
   },
   summaryToFocal: {
     id: 'protocolBuilder.censusPrompts.oneToManySummaryToFocal',
     defaultMessage:
       '{focalCount, plural, one {Each node of type {focalTypes} is shown in turn.} other {Each node of the types {focalTypes} is shown in turn.}} {listedCount, plural, one {The participant selects nodes of type {listedTypes} from a list.} other {The participant selects nodes of the types {listedTypes} from a list.}} Each selection creates an edge of type {edgeType} from the selected node to the node that is shown.',
     description:
-      'Summary shown above the prompt text in the One-to-Many Dyad Census prompt dialog when the edge type is directed and the focal node is its target. focalTypes and listedTypes are lists of node type names; focalCount and listedCount are how many names each list has. edgeType is the name of the edge type.',
+      'Guidance under the label of the prompt text field, above the box, in the One-to-Many Dyad Census prompt dialog when the edge type is directed and the focal node is its target. It is shown once the prompt has an edge type and node types at both ends. focalTypes and listedTypes are lists of node type names; focalCount and listedCount are how many names each list has. edgeType is the name of the edge type.',
   },
   summaryUndirected: {
     id: 'protocolBuilder.censusPrompts.oneToManySummaryUndirected',
     defaultMessage:
       '{focalCount, plural, one {Each node of type {focalTypes} is shown in turn.} other {Each node of the types {focalTypes} is shown in turn.}} {listedCount, plural, one {The participant selects nodes of type {listedTypes} from a list.} other {The participant selects nodes of the types {listedTypes} from a list.}} Each selection creates an edge of type {edgeType} between the node that is shown and the selected node.',
     description:
-      'Summary shown above the prompt text in the One-to-Many Dyad Census prompt dialog when the edge type is undirected. focalTypes and listedTypes are lists of node type names; focalCount and listedCount are how many names each list has. edgeType is the name of the edge type.',
+      'Guidance under the label of the prompt text field, above the box, in the One-to-Many Dyad Census prompt dialog when the edge type is undirected. It is shown once the prompt has an edge type and node types at both ends. focalTypes and listedTypes are lists of node type names; focalCount and listedCount are how many names each list has. edgeType is the name of the edge type.',
   },
   edgesFromFocal: {
     id: 'protocolBuilder.censusPrompts.oneToManyEdgesFromFocal',
@@ -768,14 +759,6 @@ function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
   const roleOptions = useMemo(() => {
     if (connection === undefined || !directed) return [];
     const option = (role: FocalRole) => {
-      const candidates = oneToManyCandidates({
-        ...connection,
-        focalRole: role,
-      });
-      const types = intl.formatMessage(messages.roleTypes, {
-        focalTypes: intl.formatList(candidates.focal.map(names.nodeType)),
-        listedTypes: intl.formatList(candidates.listed.map(names.nodeType)),
-      });
       const descriptionMessage =
         role === 'source'
           ? messages.roleSourceDescription
@@ -783,8 +766,8 @@ function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
       const plainDescription = intl.formatMessage(descriptionMessage, {
         em: (chunks: string[]) => chunks.join(''),
       });
-      // The explanation and types are the option's description, so that its
-      // name stays the answer itself. They are shown under it for sighted
+      // The explanation is the option's description, so that its name stays
+      // the answer itself. It is shown under the answer for sighted
       // researchers.
       return {
         value: role,
@@ -798,16 +781,13 @@ function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
             <span aria-hidden="true" className="text-sm">
               {intl.formatMessage(descriptionMessage, { em: renderEmphasis })}
             </span>
-            <span aria-hidden="true" className="text-sm text-current/70">
-              {types}
-            </span>
           </span>
         ),
-        description: `${plainDescription} ${types}`,
+        description: plainDescription,
       };
     };
     return [option('source'), option('target')];
-  }, [connection, directed, intl, names]);
+  }, [connection, directed, intl]);
 
   const removalOptions = useMemo(
     () => [
@@ -837,22 +817,18 @@ function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
       selection.listed,
     );
 
-  const summary = complete ? (
-    <Alert variant="info" className="mb-6">
-      <AlertDescription>
-        {intl.formatMessage(
-          SUMMARY_MESSAGES[connectionDirection(directed, focalRole)],
-          {
-            edgeType: names.edgeType(edgeType),
-            focalCount: selection.focal.length,
-            focalTypes: intl.formatList(selection.focal.map(names.nodeType)),
-            listedCount: selection.listed.length,
-            listedTypes: intl.formatList(selection.listed.map(names.nodeType)),
-          },
-        )}
-      </AlertDescription>
-    </Alert>
-  ) : undefined;
+  const summary = complete
+    ? intl.formatMessage(
+        SUMMARY_MESSAGES[connectionDirection(directed, focalRole)],
+        {
+          edgeType: names.edgeType(edgeType),
+          focalCount: selection.focal.length,
+          focalTypes: intl.formatList(selection.focal.map(names.nodeType)),
+          listedCount: selection.listed.length,
+          listedTypes: intl.formatList(selection.listed.map(names.nodeType)),
+        },
+      )
+    : undefined;
 
   const sortTypes = (types: readonly string[]) =>
     types.length > 0 ? types : codebookTypes;
@@ -861,7 +837,7 @@ function OneToManyDyadCensusPromptEditor({ item }: RowEditorProps) {
     <>
       <PromptTextField
         item={item}
-        guidance={summary}
+        {...(summary === undefined ? {} : { hint: summary })}
         placeholder={intl.formatMessage(messages.placeholder)}
         title={intl.formatMessage(censusMessages.promptTextTitle)}
         description={intl.formatMessage(censusMessages.promptTextDescription)}

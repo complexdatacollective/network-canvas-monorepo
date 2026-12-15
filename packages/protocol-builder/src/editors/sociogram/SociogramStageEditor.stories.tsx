@@ -570,8 +570,6 @@ export const NominationSummarySeveralNodeTypes: Story = {
         'Records nominations of nodes of type family member in the attribute hasConditionX.',
       ),
     ).toBeInTheDocument();
-    await expect(
-      canvas.getByText('Records nominations of each node type in'),
-    ).toBeVisible();
+    await expect(canvas.getByText('Nominates')).toBeVisible();
   },
 };

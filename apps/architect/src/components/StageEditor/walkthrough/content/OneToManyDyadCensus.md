@@ -62,7 +62,7 @@ When the edge type is directed, choose whether the focal node is the source or t
 
 Choose the **Focal node types** and the **Listed node types** from the node types in the codebook. Each prompt has its own node types. Only alters of a focal node type take a turn as the focal node, and only alters of a listed node type appear in the list. A node type that the edge type cannot connect to any node type at the other end cannot be chosen, and the reason is shown in a popup when you point to it or move to it with the keyboard. A new prompt starts with the node types of the prompt before it. If the codebook has only one node type, the first prompt starts with that type at both ends.
 
-A summary above the prompt text says which alters are shown, which alters are listed, and which way each edge goes.
+Once the prompt has an edge type and node types at both ends, the hint under the **Prompt text** label says which alters are shown, which alters are listed, and which way each edge goes.
 
 **Order of focal nodes** sets the order in which the focal nodes are shown, and **Order of the list** sets the order of the alters in the list. Each contains one list of sort rules that covers every node type. The **Attribute** picker groups the attributes by node type, and a rule about an attribute applies only to alters of that type. To set the order of the node types themselves, choose **Node type**: all the alters of the first type then come before the alters of the next. The rules apply in the order that they are listed, so put the **Node type** rule first if you want it to decide the order of the types.
 

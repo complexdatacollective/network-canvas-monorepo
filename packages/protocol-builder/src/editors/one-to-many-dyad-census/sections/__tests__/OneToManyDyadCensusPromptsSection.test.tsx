@@ -340,7 +340,7 @@ describe('the end of a directed edge that the focal node is at', () => {
     expect(role.getByRole('radio', { name: 'The Target' })).toBeChecked();
   });
 
-  it('names the node types that each answer makes focal and listed', async () => {
+  it('describes the direction of the edges under each answer', async () => {
     const harness = renderStageEditor(
       twoTypeStage({ createEdge: ASKS_FOR_ADVICE, listedTypes: [PERSON] }),
     );
@@ -350,12 +350,12 @@ describe('the end of a directed edge that the focal node is at', () => {
     expect(
       role.getByRole('radio', { name: 'The Source' }),
     ).toHaveAccessibleDescription(
-      'Edges are created from the focal node to the nodes highlighted in the list. Focal node types: person. Listed node types: person and family member.',
+      'Edges are created from the focal node to the nodes highlighted in the list.',
     );
     expect(
       role.getByRole('radio', { name: 'The Target' }),
     ).toHaveAccessibleDescription(
-      'Edges are created to the focal node from the nodes highlighted in the list. Focal node types: person and family member. Listed node types: person.',
+      'Edges are created to the focal node from the nodes highlighted in the list.',
     );
   });
 
@@ -580,17 +580,27 @@ describe('the focal and the listed node types of a one-to-many prompt', () => {
 });
 
 describe('what a one-to-many prompt says about itself', () => {
-  it('sums up the prompt above the prompt text', async () => {
+  it('sums up the prompt in the hint of the prompt text', async () => {
     const harness = renderStageEditor(
       twoTypeStage({ createEdge: ASKS_FOR_ADVICE, focalTypes: [PERSON] }),
     );
     await editPrompt(harness);
 
-    expect(
-      await screen.findByText(
+    const text = await screen.findByRole('textbox', { name: 'Prompt text' });
+    expect(text).toHaveAccessibleDescription(
+      expect.stringContaining(
         'Each node of type person is shown in turn. The participant selects nodes of the types person and family member from a list. Each selection creates an edge of type asks_for_advice from the node that is shown to the selected node.',
       ),
-    ).toBeInTheDocument();
+    );
+
+    await harness.user.click(screen.getByRole('radio', { name: 'The Target' }));
+    await waitFor(() =>
+      expect(text).toHaveAccessibleDescription(
+        expect.stringContaining(
+          'Each node of type person is shown in turn. The participant selects nodes of type person from a list. Each selection creates an edge of type asks_for_advice from the selected node to the node that is shown.',
+        ),
+      ),
+    );
   });
 
   it('draws the edge of each prompt in the list of prompts', async () => {
