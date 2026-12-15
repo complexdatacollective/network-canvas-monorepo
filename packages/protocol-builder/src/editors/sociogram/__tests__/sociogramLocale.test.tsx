@@ -93,7 +93,7 @@ describe('the canvas sections, read in Spanish', () => {
 
     const prompt = await openPrompt(harness, 0, 'Edit pregunta');
     // The fixture's first prompt is a connect task.
-    expect(prompt.getByText('Tipo de vínculo creado')).toBeInTheDocument();
+    expect(prompt.getByText('Tipo de vínculo que se crea')).toBeInTheDocument();
   });
 
   /**
