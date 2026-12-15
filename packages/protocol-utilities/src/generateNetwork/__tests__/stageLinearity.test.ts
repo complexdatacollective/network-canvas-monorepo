@@ -221,7 +221,6 @@ describe('stage-linear node writes', () => {
         node: new Map([['person', buildEntityConstraints(variables, TODAY)]]),
         edge: new Map(),
       },
-      edgeVariablesAskedWhenShown: new Map(),
     };
     const person = (id: string, close: boolean): NcNode => ({
       [entityPrimaryKeyProperty]: id,
@@ -301,7 +300,6 @@ describe('stage-linear node writes', () => {
           ['knows', buildEntityConstraints(edgeVariables, TODAY)],
         ]),
       },
-      edgeVariablesAskedWhenShown: new Map(),
     };
     const person = (id: string): NcNode => ({
       [entityPrimaryKeyProperty]: id,

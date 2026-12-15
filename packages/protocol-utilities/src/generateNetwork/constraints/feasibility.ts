@@ -17,9 +17,10 @@ import {
 } from './dependencyOrder.ts';
 import { describeValue } from './describeValue.ts';
 import {
-  edgeCounter,
   nodeCountFor,
-  worstCaseEntityCounts,
+  type NodeCounts,
+  requiredAddedAt,
+  requiredEntityCounts,
 } from './entityCounts.ts';
 import type { ConstraintConflict, ConstraintReasonCode } from './error.ts';
 import { comparatorFoldEmptied } from './generateEntityAttributes.ts';
@@ -39,6 +40,7 @@ import { solvableComponents, solveComponent } from './solver.ts';
 import {
   edgeWriteLineages,
   egoWrites,
+  type NodeLineage,
   nodeWriteLineages,
   variablesNoFormAsks,
 } from './stageWrites.ts';
@@ -48,6 +50,7 @@ import {
   type EntityConstraints,
   type VariableConstraints,
 } from './types.ts';
+import { valueKey } from './uniqueRegistry.ts';
 import { delegatedValidationContradictions } from './validationContradictions.ts';
 import {
   booleanDomainValues,
@@ -76,14 +79,16 @@ type EntityScope = {
   /** The index of the stage that creates the entities of each lineage. */
   lineageStages: readonly number[];
   /**
-   * How many entities of this type a form asks one of `variableIds` on, in a
-   * field that it always shows: the entities whose answers a `unique` rule of
-   * one of them is checked on, and which each need a value of their own.
-   * Roster rows are read across `rowIds`, the whole equality group
-   * (`variableIds` unless the caller says otherwise): rows repeating one of
-   * the group's values spend it once between them (`nodeCountFor`).
+   * How many entities of this type a form must ask one of `variableIds` on
+   * in every interview, in a field that it always shows: the entities whose
+   * answers a `unique` rule of one of them is checked on, and which each need
+   * a value of their own. Each stage is counted at the fewest entities that it
+   * must create (`requiredEntityCounts`). Roster rows are read across
+   * `rowIds`, the whole equality group (`variableIds` unless the caller says
+   * otherwise): rows repeating one of the group's values spend it once between
+   * them (`nodeCountFor`).
    */
-  worstCaseCountFor: (
+  requiredCountFor: (
     variableIds: readonly string[],
     rowIds?: readonly string[],
   ) => number;
@@ -92,6 +97,15 @@ type EntityScope = {
    * given them, with what the stages write on those nodes.
    */
   fixedAssignments: readonly FixedAssignment[];
+  /**
+   * The fewest people that the stage at `stageIndex` must add without a row
+   * (`requiredAddedAt`), and how many prompts it has. Absent for a scope that
+   * no prompt creates.
+   */
+  creationAt?: (stageIndex: number) => Readonly<{
+    count: number;
+    prompts: number;
+  }>;
 };
 
 /**
@@ -101,6 +115,7 @@ type EntityScope = {
 type FixedAssignment = Readonly<{
   values: Readonly<Record<string, VariableValue>>;
   stageIndex: number;
+  promptIndex: number | undefined;
   lineage: readonly StageWrite[];
 }>;
 
@@ -673,6 +688,274 @@ type Report = (
   reasonCode: ConstraintReasonCode,
 ) => void;
 
+/**
+ * The values that a `unique` variable's answers can take, as feasibility
+ * reads them, and the entities that must hold one.
+ */
+export type UniqueSpace = Readonly<{
+  /** The variable that declares `unique`. */
+  id: string;
+  /**
+   * The variables that a checked rule holds equal to it on every lineage
+   * that asks it, itself among them (`membersOnEveryAsker`).
+   */
+  members: readonly string[];
+  /** How many entities must hold a value of their own (`requiredCountFor`). */
+  holders: number;
+  /** How many of its values prompts give before any form asks it. */
+  taken: number;
+  /**
+   * How many values are left for the answers, or `unbounded` once there are
+   * at least as many as `holders` and `taken` need. A text answer that the
+   * generator leaves blank claims no value, so its space is read as unbounded
+   * (`textAnswerLeftBlank`).
+   */
+  size: number | 'unbounded';
+  /** How many values the generator can draw for it in all, or `unbounded`. */
+  values: number | 'unbounded';
+  /** The prompts whose values fix the answer (`PromptPin`). */
+  pins: readonly PromptPin[];
+}>;
+
+/**
+ * A prompt whose values fix a `unique` answer of every person that it adds.
+ * The prompt gives a variable that a checked rule holds equal to the answer
+ * (`sameAs`), and the form that adds the people does not ask that variable.
+ * So each of them can only give that value, and only one of them can hold
+ * it.
+ */
+export type PromptPin = Readonly<{
+  stageIndex: number;
+  promptIndex: number;
+  /** The variables that the prompt gives, which are held equal to the answer. */
+  given: readonly string[];
+  /**
+   * The value, as `valueKey` reads it, or null where the prompt gives those
+   * variables different values and no answer can match both.
+   */
+  value: string | null;
+}>;
+
+/**
+ * Reads the `unique` value space of each variable of `entity`
+ * (`UniqueSpace`).
+ *
+ * `unique` is a variable's own rule, so it is checked on the entities that a
+ * form asks it on, and each of them needs a value of its own: the variable
+ * is `required`, or no rule here would apply (`AskedFields`). A value that an
+ * entity is given without a form is never checked against it, but it is
+ * present, so a value given before every form that asks the variable is one
+ * that none of those answers can take (`givenValues`). A roster row is
+ * counted for the values it carries, so three rows all carrying `a` build
+ * one node between them.
+ *
+ * Measured against the rules of the variables that are present with it,
+ * because a variable held equal to a narrower one reaches only the narrower
+ * value space, however wide its own is. Only the members that a checked rule
+ * joins to it on every lineage that asks it are read: the entities of a
+ * lineage that does not join them are not held to the narrower space
+ * (`membersOnEveryAsker`).
+ */
+function uniqueSpaceReader(
+  scope: EntityScope,
+  config: ResolvedGenerationConfig,
+  declared: EntityConstraints,
+  entity: EntityConstraints,
+  membersOf: ReadonlyMap<string, readonly string[]>,
+  groupOf: ReadonlyMap<string, string>,
+): (id: string) => UniqueSpace {
+  /** Whether a lineage asks `id` in a field that every route answers. */
+  const asksOn = (lineage: readonly StageWrite[], id: string): boolean =>
+    askedVariables(declared, [lineage], ALWAYS_ASKED).has(id);
+
+  /**
+   * The members of `id`'s group that a checked rule joins to it on every
+   * lineage that asks it (`checkedConstraints` over that lineage alone).
+   */
+  const membersOnEveryAsker = (id: string): string[] => {
+    const all = membersOf.get(groupOf.get(id) ?? id) ?? [id];
+    if (all.length === 1) return [...all];
+    let common = new Set(all);
+    for (const lineage of scope.lineages) {
+      if (!asksOn(lineage, id)) continue;
+      const own = resolveGenerationOrder(
+        checkedConstraints(declared, [lineage], ALWAYS_ASKED),
+      );
+      const joined = new Set(own.membersOf.get(own.groupOf.get(id) ?? id));
+      common = new Set([...common].filter((member) => joined.has(member)));
+    }
+    return all.filter((member) => member === id || common.has(member));
+  };
+
+  /**
+   * How many distinct values of `id` prompts give before any form asks it, on
+   * people that no form ever asks it: the values that no answer to a form that
+   * asks it can take. Counted only where each is certain to be a value that
+   * the answers could otherwise take: one of the Boolean or ordinal values of
+   * every member of the group.
+   */
+  const givenValues = (
+    id: string,
+    groupVariable: ConstrainedVariable,
+    members: readonly string[],
+  ): number => {
+    const firstAsker = Math.min(
+      ...scope.lineages.flatMap((lineage, index) =>
+        asksOn(lineage, id) ? [scope.lineageStages[index] ?? -1] : [],
+      ),
+    );
+    const domain = enumerableValues(groupVariable, members);
+    if (domain === undefined) return 0;
+    const given = new Set<string>();
+    for (const { values, stageIndex, lineage } of scope.fixedAssignments) {
+      const value = values[id];
+      if (value === undefined || value === null) continue;
+      if (stageIndex >= firstAsker) continue;
+      if (askedVariables(declared, [lineage], ASKED_WHEN_SHOWN).has(id)) {
+        continue;
+      }
+      if (domain.some((candidate) => candidate === value)) {
+        given.add(JSON.stringify(value));
+      }
+    }
+    return given.size;
+  };
+
+  /**
+   * The values of a Boolean or ordinal variable that every member of its group
+   * offers, or undefined for any other variable.
+   */
+  const enumerableValues = (
+    groupVariable: ConstrainedVariable,
+    members: readonly string[],
+  ): (string | number | boolean)[] | undefined => {
+    let domain = enumerableValuesOf(groupVariable);
+    for (const member of members) {
+      const offered = enumerableValuesOf(entity.get(member));
+      if (domain === undefined || offered === undefined) return undefined;
+      domain = domain.filter((value) => offered.includes(value));
+    }
+    return domain;
+  };
+
+  /**
+   * The prompts whose values fix the answer to `id` of every person that they
+   * add (`PromptPin`). Read from the form that adds the people alone, because
+   * that form checks the answer against the people who exist then, whatever a
+   * later form asks.
+   */
+  const pinsOf = (id: string): PromptPin[] => {
+    const pins: PromptPin[] = [];
+    for (const assignment of scope.fixedAssignments) {
+      const { values, stageIndex, promptIndex, lineage } = assignment;
+      const adding = lineage[0];
+      if (adding === undefined || promptIndex === undefined) continue;
+      const form = [[adding]];
+      const own = buildEntityConstraints(
+        scope.variables,
+        config.today,
+        variablesNotAlwaysAsked(scope.variables, form, config.today),
+      );
+      const checked = checkedConstraints(own, form, ALWAYS_ASKED);
+      if (checked.get(id)?.constraints.unique !== true) continue;
+      if (!askedVariables(own, form, ALWAYS_ASKED).has(id)) continue;
+
+      const asked = askedVariables(own, form, ASKED_WHEN_SHOWN);
+      const order = resolveGenerationOrder(checked);
+      const group = order.membersOf.get(order.groupOf.get(id) ?? id) ?? [];
+      const given: string[] = [];
+      const fixed = new Set<string>();
+      for (const member of group) {
+        if (member === id || asked.has(member)) continue;
+        const value = values[member];
+        if (value === undefined || value === null) continue;
+        given.push(member);
+        fixed.add(valueKey(value));
+      }
+      if (given.length === 0) continue;
+      pins.push({
+        stageIndex,
+        promptIndex,
+        given,
+        value: fixed.size === 1 ? [...fixed][0]! : null,
+      });
+    }
+    return pins;
+  };
+
+  return (id) => {
+    const variable = entity.get(id);
+    const members = membersOnEveryAsker(id);
+    const pins = pinsOf(id);
+    const holders = scope.requiredCountFor([id], members);
+    const groupVariable =
+      intersectGroupConstraints(entity, new Map([[id, [...members]]])).get(
+        id,
+      ) ?? variable;
+    if (
+      groupVariable === undefined ||
+      textAnswerLeftBlank(groupVariable.constraints)
+    ) {
+      return {
+        id,
+        members,
+        holders,
+        taken: 0,
+        size: 'unbounded',
+        values: 'unbounded',
+        pins,
+      };
+    }
+    const taken = givenValues(id, groupVariable, members);
+    const spaceSize = valueSpaceSize(groupVariable, holders + taken);
+    const size =
+      spaceSize === 'unbounded' ? spaceSize : Math.max(0, spaceSize - taken);
+    return {
+      id,
+      members,
+      holders,
+      taken,
+      size,
+      values: valueSpaceSize(groupVariable, Number.MAX_SAFE_INTEGER),
+      pins,
+    };
+  };
+}
+
+/**
+ * Where prompts fix a `unique` answer (`PromptPin`), whether the people that
+ * their stages must add need more values than the prompts give: each of them
+ * can only give the value of their prompt, and only one of them can hold
+ * each value. A stage is read only where every one of its prompts fixes the
+ * answer, because its people may be added through any prompt. Each such
+ * stage is checked alone and all of them together. Undefined where the values
+ * are enough.
+ */
+function pinnedShortfall(
+  scope: EntityScope,
+  pins: readonly PromptPin[],
+): Readonly<{ holders: number; values: number }> | undefined {
+  if (scope.creationAt === undefined || pins.length === 0) return undefined;
+  const byStage = new Map<number, PromptPin[]>();
+  for (const pin of pins) {
+    byStage.set(pin.stageIndex, [...(byStage.get(pin.stageIndex) ?? []), pin]);
+  }
+
+  let holders = 0;
+  const all = new Set<string>();
+  for (const [stageIndex, stagePins] of byStage) {
+    const { count, prompts } = scope.creationAt(stageIndex);
+    if (count === 0 || stagePins.length < prompts) continue;
+    const values = new Set(
+      stagePins.flatMap(({ value }) => (value === null ? [] : [value])),
+    );
+    if (count > values.size) return { holders: count, values: values.size };
+    holders += count;
+    for (const value of values) all.add(value);
+  }
+  return holders > all.size ? { holders, values: all.size } : undefined;
+}
+
 function analyseEntity(
   scope: EntityScope,
   config: ResolvedGenerationConfig,
@@ -757,79 +1040,14 @@ function analyseEntity(
     );
   }
 
-  /** Whether a lineage asks `id` in a field that every route answers. */
-  const asksOn = (lineage: readonly StageWrite[], id: string): boolean =>
-    askedVariables(declared, [lineage], ALWAYS_ASKED).has(id);
-
-  /**
-   * The members of `id`'s group that a checked rule joins to it on every
-   * lineage that asks it (`checkedConstraints` over that lineage alone).
-   */
-  const membersOnEveryAsker = (id: string): string[] => {
-    const all = membersOf.get(groupOf.get(id) ?? id) ?? [id];
-    if (all.length === 1) return all;
-    let common = new Set(all);
-    for (const lineage of scope.lineages) {
-      if (!asksOn(lineage, id)) continue;
-      const own = resolveGenerationOrder(
-        checkedConstraints(declared, [lineage], ALWAYS_ASKED),
-      );
-      const joined = new Set(own.membersOf.get(own.groupOf.get(id) ?? id));
-      common = new Set([...common].filter((member) => joined.has(member)));
-    }
-    return all.filter((member) => member === id || common.has(member));
-  };
-
-  /**
-   * How many distinct values of `id` prompts give before any form asks it, on
-   * people that no form ever asks it: the values that no answer to a form that
-   * asks it can take. Counted only where each is certain to be a value that
-   * the answers could otherwise take: one of the Boolean or ordinal values of
-   * every member of the group.
-   */
-  const givenValues = (
-    id: string,
-    groupVariable: ConstrainedVariable,
-    members: readonly string[],
-  ): number => {
-    const firstAsker = Math.min(
-      ...scope.lineages.flatMap((lineage, index) =>
-        asksOn(lineage, id) ? [scope.lineageStages[index] ?? -1] : [],
-      ),
-    );
-    const domain = enumerableValues(groupVariable, members);
-    if (domain === undefined) return 0;
-    const given = new Set<string>();
-    for (const { values, stageIndex, lineage } of scope.fixedAssignments) {
-      const value = values[id];
-      if (value === undefined || value === null) continue;
-      if (stageIndex >= firstAsker) continue;
-      if (askedVariables(declared, [lineage], ASKED_WHEN_SHOWN).has(id)) {
-        continue;
-      }
-      if (domain.some((candidate) => candidate === value)) {
-        given.add(JSON.stringify(value));
-      }
-    }
-    return given.size;
-  };
-
-  /**
-   * The values of a Boolean or ordinal variable that every member of its group
-   * offers, or undefined for any other variable.
-   */
-  const enumerableValues = (
-    groupVariable: ConstrainedVariable,
-    members: readonly string[],
-  ): (string | number | boolean)[] | undefined => {
-    let domain = enumerableValuesOf(groupVariable);
-    for (const member of members) {
-      const offered = enumerableValuesOf(entity.get(member));
-      if (domain === undefined || offered === undefined) return undefined;
-      domain = domain.filter((value) => offered.includes(value));
-    }
-    return domain;
-  };
+  const uniqueSpaceOf = uniqueSpaceReader(
+    scope,
+    config,
+    declared,
+    entity,
+    membersOf,
+    groupOf,
+  );
 
   for (const [id, variable] of entity) {
     const { constraints } = variable;
@@ -854,46 +1072,30 @@ function analyseEntity(
       continue;
     }
 
-    // `unique` is this variable's own rule, so it is checked on the entities
-    // that a form asks it on, and each of them needs a value of its own: the
-    // variable is `required`, or no rule here would apply (`AskedFields`). A
-    // value that an entity is given without a form is never checked against
-    // it, but it is present, so a value given before every form that asks the
-    // variable is one that none of those answers can take (`givenValues`). A
-    // roster row is counted for the values it carries, so three rows all
-    // carrying `a` build one node between them.
-    //
-    // Measured against the rules of the variables that are present with it,
-    // because a variable held equal to a narrower one reaches only the
-    // narrower value space, however wide its own is. Only the members that a
-    // checked rule joins to it on every lineage that asks it are read: the
-    // entities of a lineage that does not join them are not held to the
-    // narrower space (`membersOnEveryAsker`).
-    const members = membersOnEveryAsker(id);
-    const holders = scope.worstCaseCountFor([id], members);
-    const groupVariable =
-      intersectGroupConstraints(entity, new Map([[id, members]])).get(id) ??
-      variable;
-    const taken = givenValues(id, groupVariable, members);
-    const spaceSize = valueSpaceSize(groupVariable, holders + taken);
-    const size =
-      spaceSize === 'unbounded' ? spaceSize : Math.max(0, spaceSize - taken);
-
-    // A text answer that the generator leaves blank claims no value, so its
-    // empty value space runs out for nobody (`textAnswerLeftBlank`).
-    if (
-      size !== 'unbounded' &&
-      !textAnswerLeftBlank(groupVariable.constraints) &&
-      size < holders &&
-      !uniqueReported.has(id)
-    ) {
+    const { members, holders, taken, size, pins } = uniqueSpaceOf(id);
+    if (size !== 'unbounded' && size < holders && !uniqueReported.has(id)) {
       uniqueReported.add(id);
       report(
-        members,
+        [...members],
         ['unique'],
         taken > 0
-          ? `only ${size} distinct values are left once prompts give ${taken} of them, but up to ${holders} ${scope.entity}s of this type can be generated`
-          : `only ${size} distinct values are possible${members.length > 1 ? ' once these attributes are held equal' : ''}, but up to ${holders} ${scope.entity}s of this type can be generated`,
+          ? `only ${size} distinct values are left once prompts give ${taken} of them, but ${holders} ${scope.entity}s of this type must be added`
+          : `only ${size} distinct values are possible${members.length > 1 ? ' once these attributes are held equal' : ''}, but ${holders} ${scope.entity}s of this type must be added`,
+        'insufficientUniqueValues',
+      );
+      continue;
+    }
+
+    const pinned = pinnedShortfall(scope, pins);
+    if (pinned !== undefined && !uniqueReported.has(id)) {
+      uniqueReported.add(id);
+      const given = new Set(pins.flatMap((pin) => pin.given));
+      report(
+        Object.keys(scope.variables ?? {}).filter(
+          (candidate) => candidate === id || given.has(candidate),
+        ),
+        ['unique', 'additionalAttributes'],
+        `prompts give ${pinned.values} distinct values to attributes that must be the same as this one, but ${pinned.holders} ${scope.entity}s that those prompts add must answer it`,
         'insufficientUniqueValues',
       );
     }
@@ -1225,8 +1427,8 @@ function solvedComponentRules(
 
 /**
  * `externalData` is the roster rows generation will draw from, keyed by stage
- * id. Omitting it reads every roster stage as fabricating people, which counts
- * more entities rather than fewer — see {@link worstCaseEntityCounts}.
+ * id. Omitting it reads every roster stage as making up its people — see
+ * {@link requiredEntityCounts}.
  *
  * A protocol is refused only where no participant could complete the
  * interview. The interview checks a variable's rules only when a form that
@@ -1246,6 +1448,35 @@ export function analyseFeasibility(
   externalData?: Record<string, NcNode[]>,
   respectSkipLogicAndFiltering = false,
 ): ConstraintConflict[] {
+  return readFeasibility(
+    codebook,
+    stages,
+    config,
+    externalData,
+    respectSkipLogicAndFiltering,
+  ).conflicts;
+}
+
+/**
+ * What feasibility reads of a protocol: its refusals (`analyseFeasibility`),
+ * the people of each node type that the stages must add when they run
+ * (`counts`), and the
+ * `unique` value space of each node and edge variable whose rule the
+ * interview checks on every route, keyed by `node:<type>` or `edge:<type>`
+ * (`uniqueSpaces`). The generator reads the last two to add no more people
+ * or edges than the values left allow.
+ */
+export function readFeasibility(
+  codebook: StructuralCodebook,
+  stages: Stage[],
+  config: ResolvedGenerationConfig,
+  externalData?: Record<string, NcNode[]>,
+  respectSkipLogicAndFiltering = false,
+): Readonly<{
+  conflicts: ConstraintConflict[];
+  counts: NodeCounts;
+  uniqueSpaces: ReadonlyMap<string, readonly UniqueSpace[]>;
+}> {
   const unasked = variablesNoFormAsks(codebook, stages);
   // The map the draw judges a roster row against, so a row the counts include
   // is one `createNodesForStage` would really build a node from. Per type on
@@ -1269,7 +1500,7 @@ export function analyseFeasibility(
     builtConstraints.set(type, built);
     return built;
   };
-  const counts = worstCaseEntityCounts(
+  const counts = requiredEntityCounts(
     stages,
     config,
     externalData,
@@ -1283,7 +1514,13 @@ export function analyseFeasibility(
   );
   const referenced = collectReferencedScopes(stages);
   const lineages = nodeWriteLineages(stages);
+  // The generator asks a stage's form of every person that it makes up,
+  // including on a stage with a data file's panel, whose people from the panel
+  // are asked nothing. So the value spaces that it reads are those of the
+  // nodes as it creates them (`uniqueSpaces`).
+  const drawnLineages = nodeWriteLineages(stages, true);
   const scopes: EntityScope[] = [];
+  const drawnScopes: EntityScope[] = [];
 
   // The network always carries an ego entity, but only an Ego Form asks its
   // variables, and the interview checks the rules of only the variables that
@@ -1308,7 +1545,7 @@ export function analyseFeasibility(
       unvalidated: egoUnvalidated,
       lineages: egoLineages,
       lineageStages: [-1],
-      worstCaseCountFor: () => 1,
+      requiredCountFor: () => 1,
       // No stage fixes a value on ego: `additionalAttributes` belongs to a
       // name-generator prompt, whose subject is always a node.
       fixedAssignments: NO_FIXED_ASSIGNMENTS,
@@ -1326,7 +1563,7 @@ export function analyseFeasibility(
   // analysis on the strength of one unasked variable.
   //
   // Both readers have to agree the type is absent. The schema's tags and
-  // `worstCaseEntityCounts`' own field reads see the same stage list
+  // `requiredEntityCounts`' own field reads see the same stage list
   // independently, so neither a tag dropped from the schema nor a creating
   // stage the counter does not model can on its own delete a refusal.
   //
@@ -1343,8 +1580,11 @@ export function analyseFeasibility(
   ): boolean => !referenced[entity].has(type) && !counted;
 
   // Each prompt's values, with what the stages write on the nodes it creates.
-  const assignmentsFor = (type: string): FixedAssignment[] => {
-    const forType = lineages.get(type) ?? [];
+  const assignmentsFor = (
+    type: string,
+    from: ReadonlyMap<string, readonly NodeLineage[]> = lineages,
+  ): FixedAssignment[] => {
+    const forType = from.get(type) ?? [];
     return (promptAssignments.get(type) ?? []).flatMap(
       ({ stageIndex, promptIndex, values }) => {
         const lineage = forType.find(
@@ -1354,7 +1594,7 @@ export function analyseFeasibility(
         );
         return lineage === undefined
           ? []
-          : [{ values, stageIndex, lineage: lineage.steps }];
+          : [{ values, stageIndex, promptIndex, lineage: lineage.steps }];
       },
     );
   };
@@ -1364,7 +1604,7 @@ export function analyseFeasibility(
     const forType = lineages.get(type) ?? [];
     const nodeLineages = forType.map(({ steps }) => steps);
 
-    scopes.push({
+    const scope: EntityScope = {
       entity: 'node',
       entityType: type,
       ...(definition.name !== undefined
@@ -1381,20 +1621,36 @@ export function analyseFeasibility(
       // Count only the nodes that a form asks the variable on: those whose
       // creating stage asks it, plus earlier nodes that a later form asks it
       // on. Roster values remain row-driven.
-      worstCaseCountFor: (variableIds, rowIds) =>
+      requiredCountFor: (variableIds, rowIds) =>
         nodeCountFor(counts.node, type, variableIds, rowIds),
       fixedAssignments: assignmentsFor(type),
+      creationAt: (stageIndex) => {
+        const stage = stages[stageIndex];
+        return {
+          count: requiredAddedAt(counts.node, type, stageIndex),
+          prompts:
+            stage !== undefined && 'prompts' in stage
+              ? stage.prompts.length
+              : 0,
+        };
+      },
+    };
+    scopes.push(scope);
+
+    const drawn = (drawnLineages.get(type) ?? []).map(({ steps }) => steps);
+    drawnScopes.push({
+      ...scope,
+      unvalidated: variablesNotAlwaysAsked(
+        definition.variables,
+        drawn,
+        config.today,
+      ),
+      lineages: drawn,
+      fixedAssignments: assignmentsFor(type, drawnLineages),
     });
   }
 
   const edgeLineages = edgeWriteLineages(stages);
-  const edgeCount = edgeCounter(
-    stages,
-    config,
-    externalData,
-    nodeConstraints,
-    respectSkipLogicAndFiltering,
-  );
   for (const [type, definition] of Object.entries(codebook.edge ?? {})) {
     if (carriesNothing('edge', type, counts.edge.has(type))) continue;
     const forType = edgeLineages.get(type) ?? [];
@@ -1404,7 +1660,7 @@ export function analyseFeasibility(
       config.today,
     );
 
-    scopes.push({
+    const scope: EntityScope = {
       entity: 'edge',
       entityType: type,
       ...(definition.name !== undefined
@@ -1414,22 +1670,69 @@ export function analyseFeasibility(
       unvalidated,
       lineages: forType.map(({ steps }) => steps),
       lineageStages: forType.map(({ stageIndex }) => stageIndex),
-      // Only the edges that a form asks the variable on, in a field that it
-      // always shows: those that exist when an Alter Edge Form asks it, and
-      // those that a Network Composer's edge form asks it on (`edgeCounter`).
-      // A field inside a logic block may never be shown, so no edge is
-      // counted for it: when it is shown and its rules leave it no value, the
-      // draw leaves it blank (`answerForm`).
-      worstCaseCountFor: (variableIds) =>
-        edgeCount(
-          type,
-          variableIds.filter((id) => !unvalidated.has(id)),
-        ),
+      // No stage requires an edge, so no interview must give any edge a
+      // value (`requiredEntityCounts`). The generator creates no more edges
+      // than the values left allow (`createEdgesForPairs`).
+      requiredCountFor: () => 0,
       // No prompt gives an edge a value: `additionalAttributes` belongs to a
       // name-generator prompt, whose subject is always a node.
       fixedAssignments: NO_FIXED_ASSIGNMENTS,
-    });
+    };
+    scopes.push(scope);
+    drawnScopes.push(scope);
   }
 
-  return scopes.flatMap((scope) => analyseEntity(scope, config));
+  return {
+    conflicts: scopes.flatMap((scope) => analyseEntity(scope, config)),
+    // The generator keeps values for the people that a later stage requires
+    // if it runs (`uniqueRoom`). A stage with skip logic may run, so it is
+    // counted at its `minNodes` here even where the refusal above counts it
+    // as skipped.
+    counts: respectSkipLogicAndFiltering
+      ? requiredEntityCounts(
+          stages,
+          config,
+          externalData,
+          nodeConstraints,
+          false,
+        ).node
+      : counts.node,
+    uniqueSpaces: new Map(
+      drawnScopes.flatMap((scope) =>
+        scope.entityType === undefined
+          ? []
+          : [
+              [
+                `${scope.entity}:${scope.entityType}`,
+                uniqueSpacesOf(scope, config),
+              ] as const,
+            ],
+      ),
+    ),
+  };
+}
+
+/** The `unique` value spaces of the variables of `scope` (`UniqueSpace`). */
+function uniqueSpacesOf(
+  scope: EntityScope,
+  config: ResolvedGenerationConfig,
+): UniqueSpace[] {
+  const declared = buildEntityConstraints(
+    scope.variables,
+    config.today,
+    scope.unvalidated,
+  );
+  const entity = checkedConstraints(declared, scope.lineages, ALWAYS_ASKED);
+  const { membersOf, groupOf } = resolveGenerationOrder(entity);
+  const spaceOf = uniqueSpaceReader(
+    scope,
+    config,
+    declared,
+    entity,
+    membersOf,
+    groupOf,
+  );
+  return [...entity]
+    .filter(([, variable]) => variable.constraints.unique)
+    .map(([id]) => spaceOf(id));
 }

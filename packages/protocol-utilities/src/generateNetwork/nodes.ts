@@ -26,7 +26,6 @@ import {
 } from './constraints/generateEntityAttributes.ts';
 import {
   declaresNodeCollection,
-  nodeValuesGivenAfterForm,
   nodeVariablesDrawnOnCreation,
   valuesNoLaterFormAsks,
 } from './constraints/stageWrites.ts';
@@ -131,11 +130,9 @@ function isPromptedNodeStage(stage: Stage): stage is PromptedNodeStage {
  * the prompts before it drew generously — and its `additionalAttributes` reach
  * no node at all.
  *
- * This is both the reachability test and the prompt-specific feasibility
- * ceiling. Keeping the arithmetic here means the creation write tally and the
- * fixed-value tally cannot disagree about how much stage capacity remains.
+ * This is the reachability test of a prompt (`promptCanDraw`).
  */
-export function fabricatedPromptNodeCeiling(
+function fabricatedPromptNodeCeiling(
   index: number,
   { minNodes, maxNodes }: { minNodes: number; maxNodes: number },
 ): number {
@@ -445,7 +442,28 @@ export function getNodeCountBounds(
   return { minNodes, maxNodes: Math.max(maxNodes, minNodes) };
 }
 
-/** The variables drawn on a person that a roster adds from a row: none. */
+/**
+ * The fewest people that `stage` must add in every interview: its `minNodes`,
+ * as the interview reads it (`useNodeLimits`), or none where it declares
+ * none. A Network Composer requires nobody. With
+ * `respectSkipLogicAndFiltering`, a stage with skip logic may be skipped, so
+ * it requires nobody either.
+ */
+export function requiredNodeCount(
+  stage: NodeCreationStage,
+  respectSkipLogicAndFiltering = false,
+): number {
+  if (respectSkipLogicAndFiltering && stage.skipLogic !== undefined) return 0;
+  const behaviours = 'behaviours' in stage ? stage.behaviours : undefined;
+  return behaviours && 'minNodes' in behaviours
+    ? (behaviours.minNodes ?? 0)
+    : 0;
+}
+
+/**
+ * The variables drawn on a person added from a row of a data file, by a
+ * roster or from a panel: none.
+ */
 const NOTHING_DRAWN: ReadonlySet<string> = new Set();
 
 export function createNodesForStage(
@@ -456,9 +474,10 @@ export function createNodesForStage(
   stageNodeCount: number,
   roster: RosterDraw,
   /**
-   * Settles each new node's attributes before the node is built, given the
-   * node's id, the values that the node was given rather than drawn, the nodes that this
-   * call built before it (not yet in the network), and `draw`, which draws
+   * Settles the attributes of each new node that is not added from a row
+   * before the node is built, given the node's id, the values that the node
+   * was given rather than drawn, the nodes that this call built before it
+   * (not yet in the network), and `draw`, which draws
    * the variables it is given, except those that the node was given, with
    * the rules that compare them with another variable reading `answers`, and
    * the rules of `shown`, the answers that the form shows: a name generator's
@@ -502,10 +521,27 @@ export function createNodesForStage(
     ctx.valueGen.randomInt(minNodes, maxNodes),
     remaining,
   );
-  const count =
+  const available =
     hasRoster && !roster.allowFabrication
       ? Math.min(requested, pool.length)
       : requested;
+  // The stage adds no more people than the values left allow for the
+  // `unique` answers that they must give (`uniqueRoom`), but never fewer than
+  // it requires (`requiredNodeCount`). The stage is running, so its skip
+  // logic did not skip it, and it requires its `minNodes`.
+  const required = Math.min(
+    Math.max(requiredNodeCount(stage) - stageNodeCount, 0),
+    available,
+  );
+  const room = ctx.room?.nodeRoom(nodeType, prompt.id);
+  const count = Math.max(
+    Math.min(available, room?.people ?? available),
+    required,
+  );
+  // The people that the generator makes up are asked the stage's form, so
+  // it makes up no more of them than the values left allow (`NodeRoom`).
+  const madeUpRoom = room?.madeUp ?? Infinity;
+  let madeUp = 0;
 
   const promptId = prompt.id ?? uuid();
   const additionalAttrs = getPromptAdditionalAttributes(
@@ -526,18 +562,14 @@ export function createNodesForStage(
   const stageWrites = declaresNodeCollection(stage, prompt)
     ? nodeVariablesDrawnOnCreation(stage, prompt)
     : new Set(variableIds);
-  // A roster adds a person from a row with the row's values for the mapped
-  // attributes and nothing drawn: the interview stores nothing for a column
-  // that the row leaves empty (`applyColumnMapping`).
+  // A person added from a row, by a roster or from a panel, has the row's
+  // values for the mapped attributes and the prompt's values, and nothing
+  // drawn: the interview asks such a person nothing, and stores nothing for a
+  // column that the row leaves empty (`applyColumnMapping`).
   const drawnFor = (row: NcNode | undefined): ReadonlySet<string> =>
-    row !== undefined && stage.type === 'NameGeneratorRoster'
-      ? NOTHING_DRAWN
-      : stageWrites;
+    row === undefined ? stageWrites : NOTHING_DRAWN;
   const constraints: EntityConstraints =
     ctx.entityConstraints.node.get(nodeType) ?? new Map();
-  // The values that the prompt gives the person once the form is submitted,
-  // which the form's rules do not compare with.
-  const unseen = nodeValuesGivenAfterForm(stage, prompt);
 
   /** Every value the node is given rather than drawn, settled before the draw. */
   const fixedValuesFor = (
@@ -650,9 +682,11 @@ export function createNodesForStage(
   for (let i = 0; i < count; i++) {
     const nodeIndex = existingNodeCount + i;
 
+    const madeUpSpent = madeUp >= madeUpRoom;
     const wantsRosterRow =
       drawn < pool.length &&
       (!roster.allowFabrication ||
+        madeUpSpent ||
         ctx.valueGen.randomFloat(0, 1) < ctx.config.rosterDrawRatio);
     const picked = wantsRosterRow
       ? takeDrawableRosterRow(ctx, pool, drawn, rowUse)
@@ -664,6 +698,10 @@ export function createNodesForStage(
     if (wantsRosterRow && picked === undefined && !roster.allowFabrication) {
       break;
     }
+    // Once the values are spent, the stage takes only rows, and stops when
+    // none is left, unless it has not yet added the people that it requires.
+    if (picked === undefined && madeUpSpent && i >= required) break;
+    if (picked === undefined) madeUp += 1;
 
     let primaryKey = uuid();
     const fixed = fixedValuesFor(picked);
@@ -683,8 +721,7 @@ export function createNodesForStage(
     // fixed and a drawn variable broken on the finished node. No form shows
     // those values, so their own rules are not checked (`StageWrite`): the
     // draw names no value as `checked`, and only the rules of the variables
-    // that it draws compare against them, except where the form cannot read
-    // them (`unseen`).
+    // that it draws compare against them.
     // The given values are recorded before the draw, so an answer that the
     // draw gives a variable held equal to one of them replaces the
     // reservation that the given value made for it (`claimFixedValues`).
@@ -703,7 +740,6 @@ export function createNodesForStage(
             (id) => drawnFor(picked).has(id) && !(id in fixed),
           ),
         ),
-        unseen,
       },
     );
 
@@ -711,29 +747,31 @@ export function createNodesForStage(
       ...generated,
       ...definedFixed,
     };
-    settleAttributes?.(
-      primaryKey,
-      attrs,
-      definedFixed,
-      newNodes,
-      (variables, answers, shown) => {
-        const only = new Set(
-          variableIds.filter((id) => variables.has(id) && !(id in fixed)),
-        );
-        if (only.size === 0) return new Set();
-        return drawAnswers(ctx, scope, nodeIndex, primaryKey, attrs, {
-          existing: answers,
-          only,
-          // The form checks the rules of the fields that it shows. The values
-          // that the node was given without a form are present, and the
-          // rules of the fields compare against them, but their own rules are
-          // never checked (`StageWrite`).
-          checked: shown,
-          unseen,
-          answers: new Set([...shown].filter((id) => !(id in fixed))),
-        });
-      },
-    );
+    // A person added from a row answers no form.
+    if (picked === undefined) {
+      settleAttributes?.(
+        primaryKey,
+        attrs,
+        definedFixed,
+        newNodes,
+        (variables, answers, shown) => {
+          const only = new Set(
+            variableIds.filter((id) => variables.has(id) && !(id in fixed)),
+          );
+          if (only.size === 0) return new Set();
+          return drawAnswers(ctx, scope, nodeIndex, primaryKey, attrs, {
+            existing: answers,
+            only,
+            // The form checks the rules of the fields that it shows. The values
+            // that the node was given without a form are present, and the
+            // rules of the fields compare against them, but their own rules are
+            // never checked (`StageWrite`).
+            checked: shown,
+            answers: new Set([...shown].filter((id) => !(id in fixed))),
+          });
+        },
+      );
+    }
 
     const node: NcNode = {
       [entityPrimaryKeyProperty]: primaryKey,

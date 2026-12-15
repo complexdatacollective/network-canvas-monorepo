@@ -45,34 +45,35 @@ function promptFixedVariables(stage: Stage, prompt?: CreationPrompt): string[] {
 }
 
 /**
- * Whether participants can add people to `stage` from a panel that lists the
- * rows of a data file. Such a person is added without the stage's form or
- * quick-add field, with the values of the row.
+ * The attributes that the panels of `stage` that list the rows of a data
+ * file store on each person whom a participant adds from them: those that the
+ * columns of the panel's data file are mapped to (`columnMapping`). Such a
+ * person is added without the stage's form or quick-add field, with the
+ * values of the row and of the prompt. Undefined when no panel of the stage
+ * lists the rows of a data file.
  */
-function addsPeopleFromDataFile(stage: Stage): boolean {
+function dataFilePanelVariables(stage: Stage): Set<string> | undefined {
   if (
     stage.type !== 'NameGenerator' &&
     stage.type !== 'NameGeneratorQuickAdd'
   ) {
-    return false;
+    return undefined;
   }
-  return (stage.panels ?? []).some((panel) => panel.dataSource !== 'existing');
+  const panels = (stage.panels ?? []).filter(
+    (panel) => panel.dataSource !== 'existing',
+  );
+  if (panels.length === 0) return undefined;
+  return setOf(
+    panels.flatMap((panel) =>
+      // Read as possibly absent, as a roster's mapping is.
+      (panel.columnMapping ?? []).map(({ variable }) => variable),
+    ),
+  );
 }
 
-/**
- * The variables whose values a creating stage gives a new person after its
- * form is submitted (`StageWrite`): the values of a Name Generator prompt's
- * `additionalAttributes`. The Name Generator's form does not read them, so
- * the rules of its fields do not compare with them. A quick-add field does
- * read them (`QuickNodeForm`), so for a quick-add stage they are given.
- */
-export function nodeValuesGivenAfterForm(
-  stage: Stage,
-  prompt?: CreationPrompt,
-): Set<string> {
-  return stage.type === 'NameGenerator'
-    ? setOf(promptFixedVariables(stage, prompt))
-    : new Set();
+/** Whether participants can add people to `stage` from a data file's panel. */
+function addsPeopleFromDataFile(stage: Stage): boolean {
+  return dataFilePanelVariables(stage) !== undefined;
 }
 
 /**
@@ -117,8 +118,9 @@ function rosterMappedVariables(
  *
  * For a roster, these are the attributes of its mapping and its prompt's
  * values: the values of a person that the generator makes up when it has no
- * rows. A person added from a row has only the row's values for the mapped
- * attributes (`createNodesForStage`).
+ * rows. A person added from a row, by a roster or from a panel that lists the
+ * rows of a data file, has only the row's values for the mapped attributes
+ * and the prompt's values (`createNodesForStage`).
  */
 export function nodeVariablesDrawnOnCreation(
   stage: Stage,
@@ -187,66 +189,6 @@ export function declaresNodeCollection(
     nodeVariablesDrawnOnCreation(stage, prompt).size > 0 ||
     (creationFormFields(stage)?.whenShown.size ?? 0) > 0
   );
-}
-
-/** Adds `variables` to the set of `type` in `byType`. */
-function addForType(
-  byType: Map<string, Set<string>>,
-  type: string,
-  variables: Iterable<string>,
-): void {
-  const forType = byType.get(type) ?? new Set<string>();
-  for (const variable of variables) forType.add(variable);
-  byType.set(type, forType);
-}
-
-/**
- * The variables of each edge type that an edge is not given when it is
- * created, because every form that asks them asks them inside a logic block:
- * an Alter Edge Form answers such a field only when the block shows it
- * (`answerForm`). Every other variable of an edge type is drawn on each edge
- * when the edge is created, as before forms had logic blocks: one that no
- * form asks, one that a form always shows (a Network Composer edge form
- * has no logic blocks, so it always shows each of its fields), and one that
- * a Tie Strength Census prompt answers on every edge that it creates.
- *
- * Read by both the draw (`createEdgesForPairs`) and the feasibility count, so
- * neither counts a value that the other does not draw.
- */
-export function edgeVariablesAskedWhenShown(
-  stages: readonly Stage[],
-): Map<string, Set<string>> {
-  const whenShown = new Map<string, Set<string>>();
-  const drawn = new Map<string, Set<string>>();
-
-  for (const stage of stages) {
-    if (stage.type === 'AlterEdgeForm') {
-      const type = getSubjectType(stage.subject, 'edge');
-      if (type === undefined) continue;
-      const asked = askedFieldsOf(readAskedForm(stage.form));
-      addForType(whenShown, type, asked.whenShown);
-      addForType(drawn, type, asked.always);
-    } else if (stage.type === 'TieStrengthCensus') {
-      for (const prompt of stage.prompts) {
-        if (prompt.createEdge && prompt.edgeVariable) {
-          addForType(drawn, prompt.createEdge, [prompt.edgeVariable]);
-        }
-      }
-    } else if (stage.type === 'NetworkComposer') {
-      for (const edge of stage.edges ?? []) {
-        addForType(
-          drawn,
-          edge.subject.type,
-          askedFieldsOf(readAskedForm(edge.form)).always,
-        );
-      }
-    }
-  }
-
-  for (const [type, variables] of whenShown) {
-    for (const variable of drawn.get(type) ?? []) variables.delete(variable);
-  }
-  return whenShown;
 }
 
 const NO_VARIABLES: ReadonlySet<string> = new Set();
@@ -382,10 +324,18 @@ export function lastExistingAskerByType(
  * through a field of its form or its quick-add field (`StageWrite`): `always`,
  * those that it asks of every node, and `whenShown`, those that only a field
  * inside a logic block asks.
+ *
+ * A person added from a data file's panel is asked nothing, so on a stage
+ * with such a panel no field is asked of every person. With `throughForm`,
+ * only the people whom a participant adds through the form or the quick-add
+ * field are read, and they are asked the fields as on any other stage. The
+ * generator asks these of the people that it makes up rather than takes from
+ * a row.
  */
 export function nodeVariablesAskedOnCreation(
   stage: Stage,
   writes?: ProtocolWrites,
+  throughForm = false,
 ): Readonly<{
   always: ReadonlySet<string>;
   whenShown: ReadonlySet<string>;
@@ -397,9 +347,7 @@ export function nodeVariablesAskedOnCreation(
       : [];
   const always = setOf([...quickAdd, ...(fields?.always ?? [])]);
   const whenShown = fields?.whenShown ?? NO_VARIABLES;
-  // A person added from a data file's panel is asked nothing, so no field of
-  // the stage is asked of every person that it adds.
-  if (addsPeopleFromDataFile(stage)) {
+  if (!throughForm && addsPeopleFromDataFile(stage)) {
     return {
       always: NO_VARIABLES,
       whenShown: new Set([...always, ...whenShown]),
@@ -422,32 +370,21 @@ export function nodeVariablesAskedOnCreation(
 function nodeWritesOnCreation(
   stage: Stage,
   writes?: ProtocolWrites,
+  throughForm = false,
 ): { type: string; written: StageWrite }[] {
   const type = nodeTypeOf(stage);
   if (type === undefined) return [];
 
   const writtenFor = (prompt?: CreationPrompt): StageWrite => {
-    const after = nodeValuesGivenAfterForm(stage, prompt);
-    const given = setOf(
-      promptFixedVariables(stage, prompt).filter((id) => !after.has(id)),
-    );
+    const given = setOf(promptFixedVariables(stage, prompt));
     if (!declaresNodeCollection(stage, prompt)) {
-      return {
-        asked: 'remaining',
-        askedWhenShown: NO_VARIABLES,
-        given: new Set([...given, ...after]),
-      };
+      return { asked: 'remaining', askedWhenShown: NO_VARIABLES, given };
     }
-    const asked = nodeVariablesAskedOnCreation(stage, writes);
+    const asked = nodeVariablesAskedOnCreation(stage, writes, throughForm);
     for (const id of nodeVariablesDrawnOnCreation(stage, prompt)) {
-      if (!asked.always.has(id) && !after.has(id)) given.add(id);
+      if (!asked.always.has(id)) given.add(id);
     }
-    return {
-      asked: asked.always,
-      askedWhenShown: asked.whenShown,
-      given,
-      givenAfterForm: after,
-    };
+    return { asked: asked.always, askedWhenShown: asked.whenShown, given };
   };
 
   if (
@@ -469,9 +406,8 @@ function nodeWritesOnCreation(
 /**
  * The variables that some stage of a protocol asks or gives, on the
  * participant and on the nodes of each type; `all` for a node type that a
- * panel that lists the rows of a data file, or a stage that declares no
- * collection, creates, since each may write every variable
- * (`declaresNodeCollection`). Undefined for a protocol with a Family
+ * stage that declares no collection creates, since it may write every
+ * variable (`declaresNodeCollection`). Undefined for a protocol with a Family
  * Pedigree, whose writes the generator does not read.
  */
 type ProtocolWrites =
@@ -498,7 +434,6 @@ export function protocolWrites(stages: readonly Stage[]): ProtocolWrites {
       ...written.asked,
       ...written.askedWhenShown,
       ...written.given,
-      ...(written.givenAfterForm ?? []),
     ]) {
       known.add(id);
     }
@@ -507,8 +442,16 @@ export function protocolWrites(stages: readonly Stage[]): ProtocolWrites {
   for (const stage of stages) {
     for (const { type, written } of nodeWritesOnCreation(stage)) {
       addOnNodes(type, written);
-      // A person added from a data file's panel has the values of its row.
-      if (addsPeopleFromDataFile(stage)) node.set(type, 'all');
+      // A person added from a data file's panel has the values of its row
+      // for the attributes that the panel's columns are mapped to.
+      const fromPanels = dataFilePanelVariables(stage);
+      if (fromPanels !== undefined) {
+        addOnNodes(type, {
+          asked: NO_VARIABLES,
+          askedWhenShown: NO_VARIABLES,
+          given: fromPanels,
+        });
+      }
     }
     for (const { ref, written } of writesOnExisting(stage)) {
       if (ref.entity === 'node') addOnNodes(ref.type, written);
@@ -526,9 +469,7 @@ export function protocolWrites(stages: readonly Stage[]): ProtocolWrites {
  * The values that are missing in every interview on a form that describes a
  * node of `nodeType`, or no node: the participant's values and the node's
  * values that no stage asks or gives (`protocolWrites`). Without `writes`,
- * no value is read as always missing. Values of edges are not read so: the
- * generator gives an edge a value of each variable that no form asks inside
- * a logic block when it creates the edge (`edgeVariablesAskedWhenShown`).
+ * no value is read as always missing. Values of edges are not read so.
  */
 function alwaysMissingOn(
   writes: ProtocolWrites,
@@ -631,6 +572,10 @@ function writesOnExisting(
  * Each lineage names the stage that creates its nodes and, for a prompted
  * stage, the prompt, so a prompt's `additionalAttributes` can be read with
  * the rules that are checked on the nodes it creates.
+ *
+ * With `throughForm`, a stage with a data file's panel is read as asking its
+ * form of the nodes that it creates, as it asks the people whom a participant
+ * adds through the form (`nodeVariablesAskedOnCreation`).
  */
 export type NodeLineage = Readonly<{
   stageIndex: number;
@@ -640,6 +585,7 @@ export type NodeLineage = Readonly<{
 
 export function nodeWriteLineages(
   stages: readonly Stage[],
+  throughForm = false,
 ): Map<string, NodeLineage[]> {
   const lineages = new Map<string, NodeLineage[]>();
   const open: { type: string; steps: StageWrite[] }[] = [];
@@ -652,7 +598,7 @@ export function nodeWriteLineages(
         if (type === ref.type) steps.push(written);
       }
     }
-    const created = nodeWritesOnCreation(stage, protocol);
+    const created = nodeWritesOnCreation(stage, protocol, throughForm);
     for (const [index, { type, written }] of created.entries()) {
       const steps: StageWrite[] = [written];
       open.push({ type, steps });
@@ -733,6 +679,22 @@ function edgeWritesOnCreation(
   }
   // No other stage creates an edge.
   return [];
+}
+
+/**
+ * The variables that a Network Composer draws on each edge that it creates,
+ * for each of its edge definitions in order: those that the definition's edge
+ * form always shows (`edgeWritesOnCreation`). An edge that any other stage
+ * creates is drawn nothing: a census or a Sociogram asks no form about it,
+ * and a Tie Strength Census gives its answer once the edge exists. An edge
+ * has a value only for a variable that some stage writes on it.
+ */
+export function edgeVariablesDrawnOnCreation(
+  stage: StageOfType<'NetworkComposer'>,
+): ReadonlySet<string>[] {
+  return edgeWritesOnCreation(stage).map(({ written }) =>
+    written.asked === 'remaining' ? NO_VARIABLES : written.asked,
+  );
 }
 
 /**
@@ -873,8 +835,9 @@ type VariablesByType = Map<string, ReadonlySet<string>>;
  * asks, not even inside a logic block (`StageWrite`): those that only a
  * prompt, a roster, a bin, a layout, a highlight or a Tie Strength Census
  * gives, and those that no stage writes. The interview never checks their
- * rules, so the draw gives them values without their rules, and feasibility
- * does not analyse them. A rule of a variable that a form asks still compares
+ * rules, so the values that a stage gives them are given without their
+ * rules, and feasibility does not analyse them. A variable that no stage
+ * writes has no value. A rule of a variable that a form asks still compares
  * with their values.
  *
  * No node variable is named for a protocol with a Family Pedigree, whose

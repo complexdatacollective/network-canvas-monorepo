@@ -9,15 +9,14 @@ import {
 import type { GenerationConfig } from '../config.ts';
 import type { StageOfType } from '../context.ts';
 import {
-  fabricatedPromptNodeCeiling,
   getNodeCountBounds,
   type NodeCreationStage,
+  requiredNodeCount,
 } from '../nodes.ts';
 import { getSubjectType } from '../subject.ts';
 import { ruleBrokenByFixedValues } from './brokenRules.ts';
 import {
   declaresNodeCollection,
-  edgeAskersByType,
   lastExistingAskerByType,
   nodeVariablesAskedOnCreation,
   nodeVariablesDrawnOnCreation,
@@ -28,73 +27,60 @@ import {
 import type { EntityConstraints } from './types.ts';
 import { valueKey } from './uniqueRegistry.ts';
 
-type WorstCaseCounts = {
+type RequiredCounts = {
   node: NodeCounts;
-  edge: EdgeCounts;
+  /**
+   * The edge types that some stage may create. No stage requires an edge: a
+   * participant may answer "no" for every pair of a census, and draw no edge
+   * on a Sociogram or a Network Composer. So the fewest edges that a run must
+   * create is none, and no edge is counted.
+   */
+  edge: ReadonlySet<string>;
 };
 
 /**
- * What the stages pairing a node type's whole population reach for one edge
- * type: the largest pair set any of them walks, and the last of them to run.
- */
-type PopulationPairing = { maxPairs: number; lastIndex: number };
-
-/**
- * Edges a stage creates among only the nodes it builds itself — a
- * NetworkComposer's — held until the whole stage list is
- * known, because whether they are already inside a population pair set depends
- * on what runs after them.
- */
-type OwnNodeEdges = {
-  edgeType: string;
-  nodeType: string;
-  count: number;
-  stageIndex: number;
-};
-
-/** How many edges of each type the run can create, at the most. */
-type EdgeCounts = Map<string, number>;
-
-/**
- * How many nodes of one type the run can build, split by what bounds them.
+ * The people that one stage must add, of one node type.
  *
  * Roster-drawn nodes are counted apart from fabricated ones because their
- * ceiling is shared: rows are drawn without replacement across every prompt and
- * stage, so two stages reading one roster cannot each have all of it.
+ * values come from rows that are shared: rows are drawn without replacement
+ * across every prompt and stage, so two stages reading one roster cannot each
+ * have all of it.
  */
 type NodeCreation = {
+  /** The fewest people the stage must add (`requiredNodeCount`). */
   count: number;
   stageIndex: number;
   /**
-   * The variables that the stage asks on the nodes that each prompt creates
-   * (`nodeVariablesAskedOnCreation`) and their remaining capacities, or the
-   * conservative whole-type fallback.
+   * The variables that the stage asks, in a field that its form always
+   * shows, of every person that it adds through any prompt
+   * (`nodeVariablesAskedOnCreation`), or the conservative whole-type
+   * fallback.
    */
-  writes:
-    | readonly {
-        count: number;
-        variables: ReadonlySet<string> | 'all';
-      }[]
-    | 'all';
+  writes: ReadonlySet<string> | 'all';
   /**
-   * For a roster that has no rows, the values that it gives each person that
-   * the generator makes up for it, with the remaining capacity of each
-   * prompt: the attributes of its column mapping, less those that the prompt
-   * gives. No form checks them, but the `unique` rule of a later form reads
-   * every person's value, so they are counted where a later stage asks one of
-   * them ({@link nodeCountFor}).
+   * The variables that the stage asks, in a field that its form always
+   * shows, of every person whom a participant adds through its form or
+   * quick-add field (`nodeVariablesAskedOnCreation`). These are `writes`,
+   * except on a stage with a data file's panel, whose people from the panel
+   * are asked nothing. The generator makes up the people whom it does not take
+   * from a row, so it asks them these.
    */
-  given?: readonly { count: number; variables: ReadonlySet<string> }[];
+  askedThroughForm: ReadonlySet<string> | 'all';
+  /**
+   * For a roster that has no rows, the values that it gives every person
+   * that the generator makes up for it, through any prompt: the attributes
+   * of its column mapping, less those that the prompt gives. No form checks
+   * them, but the `unique` rule of a later form reads every person's value,
+   * so they are counted where a later stage must ask one of them
+   * ({@link nodeCountFor}).
+   */
+  given?: ReadonlySet<string>;
 };
 
 type NodeTally = {
-  /** From stages nothing external bounds, at their configured maxima. */
+  /** From stages nothing external bounds. */
   fabricated: NodeCreation[];
-  /** From roster-bounded stages, before the shared rows are accounted for. */
-  rosterDrawn: number;
-  /** Rows those stages offer between them, keyed by primary key. */
-  rosterRows: RosterRows;
-  /** The same, for each roster-bounded stage. */
+  /** For each roster-bounded stage, its drawable rows and the fewest people it must add from them. */
   rosterStages: { stageIndex: number; drawn: number; pool: NcNode[] }[];
   /** Last stage index asking each variable on pre-existing nodes. */
   asked: Map<string, number>;
@@ -120,8 +106,7 @@ type RosterRows = Map<string, NcNode[]>;
  * The constraints one node type's values are judged against: the map
  * `generateNetwork` hands the draw, built over the same `unvalidated` set so a
  * rule the interview never applies is absent from both. Answering `undefined`
- * counts that type's rows unfiltered, the same conservative direction as
- * omitting `externalData` — see {@link worstCaseEntityCounts}.
+ * counts every row of that type — see {@link requiredEntityCounts}.
  *
  * Asked per type as it is reached, rather than handed over as a whole map, so
  * a type nothing draws from is never built. `buildEntityConstraints` refuses a
@@ -139,28 +124,59 @@ export type NodeConstraintsFor = (
 type AskedAfter = ReturnType<typeof writtenAfter>;
 
 /**
- * The values that a roster with no rows gives each person that the generator
- * makes up for it, per prompt (`NodeCreation.given`). These are drawn as
- * `createNodesForStage` draws them: the mapped attributes, less those that the
- * prompt gives, whose one value is counted with the prompt's values instead.
+ * The values that a roster with no rows gives every person that the
+ * generator makes up for it, through any of its prompts (`NodeCreation.given`).
+ * These are drawn as `createNodesForStage` draws them: the mapped attributes,
+ * less those that the prompt gives, whose one value is counted with the
+ * prompt's values instead.
  */
 function madeUpRosterValues(
   stage: StageOfType<'NameGeneratorRoster'>,
-  bounds: { minNodes: number; maxNodes: number },
-): NonNullable<NodeCreation['given']> {
-  return stage.prompts
-    .map((prompt, promptIndex) => {
+): ReadonlySet<string> {
+  return intersectionOf(
+    stage.prompts.map((prompt) => {
       const fixed = promptFixedValues(prompt);
-      return {
-        count: fabricatedPromptNodeCeiling(promptIndex, bounds),
-        variables: new Set(
-          [...nodeVariablesDrawnOnCreation(stage, prompt)].filter(
-            (id) => !(id in fixed),
-          ),
+      return new Set(
+        [...nodeVariablesDrawnOnCreation(stage, prompt)].filter(
+          (id) => !(id in fixed),
         ),
-      };
-    })
-    .filter(({ count }) => count > 0);
+      );
+    }),
+  );
+}
+
+/** The variables that every set of `sets` names: none when there are none. */
+function intersectionOf(
+  sets: readonly ReadonlySet<string>[],
+): ReadonlySet<string> {
+  const [first, ...rest] = sets;
+  if (first === undefined) return new Set();
+  return new Set(
+    [...first].filter((id) => rest.every((other) => other.has(id))),
+  );
+}
+
+/**
+ * What a name generator asks of every person that it adds, whichever prompt
+ * adds them: the fields that its form always shows, or every variable where
+ * no prompt declares a collection (`declaresNodeCollection`).
+ */
+function askedOfEveryPerson(
+  stage: NodeCreationStage,
+  protocol: ReturnType<typeof protocolWrites>,
+): ReadonlySet<string> | 'all' {
+  if (stage.type === 'NetworkComposer') {
+    return nodeVariablesAskedOnCreation(stage, protocol).always;
+  }
+  if (stage.type === 'NameGeneratorRoster') return new Set();
+  // A prompt that declares no collection asks every variable, so it asks
+  // whatever the others ask too.
+  const declares = stage.prompts.some((prompt) =>
+    declaresNodeCollection(stage, prompt),
+  );
+  return declares || stage.prompts.length === 0
+    ? nodeVariablesAskedOnCreation(stage, protocol).always
+    : 'all';
 }
 
 /** The values one prompt writes onto every node it creates. */
@@ -241,53 +257,6 @@ function drawableRosterRows(
   );
 }
 
-/** Per node type, the tallies {@link nodeCountFor} combines. */
-export type NodeCounts = Map<string, NodeTally>;
-
-/**
- * Stages whose prompts each name a single edge type to create for every
- * subject-node pair considered.
- */
-type PairEdgeStage = StageOfType<
-  'DyadCensus' | 'OneToManyDyadCensus' | 'TieStrengthCensus'
->;
-
-function isNodeCreationStage(stage: Stage): stage is NodeCreationStage {
-  return (
-    stage.type === 'NameGenerator' ||
-    stage.type === 'NameGeneratorQuickAdd' ||
-    stage.type === 'NameGeneratorRoster' ||
-    stage.type === 'NetworkComposer'
-  );
-}
-
-function isPairEdgeStage(stage: Stage): stage is PairEdgeStage {
-  return (
-    stage.type === 'DyadCensus' ||
-    stage.type === 'OneToManyDyadCensus' ||
-    stage.type === 'TieStrengthCensus'
-  );
-}
-
-function add(counts: Map<string, number>, key: string, value: number): void {
-  counts.set(key, (counts.get(key) ?? 0) + value);
-}
-
-function tallyFor(tallies: NodeCounts, nodeType: string): NodeTally {
-  const existing = tallies.get(nodeType);
-  if (existing) return existing;
-
-  const tally: NodeTally = {
-    fabricated: [],
-    rosterDrawn: 0,
-    rosterRows: new Map(),
-    rosterStages: [],
-    asked: new Map(),
-  };
-  tallies.set(nodeType, tally);
-  return tally;
-}
-
 /**
  * Folds one stage's drawable roster rows into the rows already counted for its
  * node type. Neither a key two stages offer nor a key one pool repeats is
@@ -306,11 +275,6 @@ function addRosterRows(rows: RosterRows, pool: NcNode[]): void {
     group.push(row);
     rows.set(key, group);
   }
-}
-
-/** Every node the rows can build between them: one per key. */
-function totalRows(rows: RosterRows): number {
-  return rows.size;
 }
 
 /**
@@ -450,88 +414,117 @@ function rosterCarrierCount(
   return bound;
 }
 
-/** Every node of a type, whatever variable is being asked about. */
-function nodeTotal(tally: NodeTally): number {
-  const fabricated = tally.fabricated.reduce(
-    (sum, creation) => sum + creation.count,
-    0,
+/** Per node type, the tallies {@link nodeCountFor} combines. */
+export type NodeCounts = Map<string, NodeTally>;
+
+function isNodeCreationStage(stage: Stage): stage is NodeCreationStage {
+  return (
+    stage.type === 'NameGenerator' ||
+    stage.type === 'NameGeneratorQuickAdd' ||
+    stage.type === 'NameGeneratorRoster' ||
+    stage.type === 'NetworkComposer'
   );
-  return fabricated + Math.min(tally.rosterDrawn, totalRows(tally.rosterRows));
+}
+
+function tallyFor(tallies: NodeCounts, nodeType: string): NodeTally {
+  const existing = tallies.get(nodeType);
+  if (existing) return existing;
+
+  const tally: NodeTally = {
+    fabricated: [],
+    rosterStages: [],
+    asked: new Map(),
+  };
+  tallies.set(nodeType, tally);
+  return tally;
 }
 
 /**
- * How many distinct values of `variableIds` nodes of `type` can spend between
- * them — one variable, or every member of a group held to a single value.
+ * Which of a node type's people hold a value of one of `variableIds` that a
+ * `unique` rule of them reads: `fabricated` says it of the people that one
+ * stage adds without rows, and `roster` of the people that a roster adds from
+ * its rows (`asked`, where a later form asks one of them of every person;
+ * `holding`, where only the people that a later stage adds are asked, and
+ * the rows' values are read by their rule).
  *
- * Fabricated nodes each draw their own value, so they spend one apiece, and
- * are counted where a form asks one of `variableIds` on them, in a field that
- * it always shows: the interview checks a variable's `unique` rule only when a
- * form that shows its field is submitted (`StageWrite`). A value that a prompt
- * gives is not counted.
- *
- * A roster asks nothing, so the values of its people spend nothing until a
- * later stage asks one of `variableIds`. Where a later form asks it on the
- * roster's people, every one of them is counted: each either holds a value
- * or is drawn one. Where later stages ask it only on the people that they
- * add, the roster's people are not asked it, but the `unique` rule of those
- * stages reads every person's value, so the people that hold a value are
- * counted. The people of a roster with rows are counted by
- * {@link rosterCarrierCount}, which counts them as the rows the run could
- * actually draw rather than as the rows it was handed, read across `rowIds`
- * (the whole equality group, where it differs). The people that the generator
- * makes up for a roster with no rows hold a value for each mapped attribute
- * (`NodeCreation.given`).
- *
- * Per group rather than per type, because which rows repeat a value is a
- * question about the variables in play — a roster whose `nickname` column is
- * unique and whose `consented` column is a boolean offers a different number of
- * each.
+ * The people that a stage adds hold a value where it asks one of them in a
+ * field that its form always shows, or a later form asks one of them of every
+ * person who exists by then. A roster with no rows gives the people that the
+ * generator makes up a value for each mapped attribute, which is read where a
+ * later stage that must add people asks one of them.
  */
-export function nodeCountFor(
-  counts: NodeCounts,
-  type: string,
+function holdersOf(
+  tally: NodeTally,
   variableIds: readonly string[],
-  rowIds: readonly string[] = variableIds,
-): number {
-  const tally = counts.get(type);
-  if (tally === undefined) return 0;
-
+): {
+  fabricated: (creation: NodeCreation) => boolean;
+  roster: (stageIndex: number) => 'asked' | 'holding' | undefined;
+} {
   const names = (variables: ReadonlySet<string> | 'all'): boolean =>
     variables === 'all' || variableIds.some((id) => variables.has(id));
 
   // The last stage that asks one of them on the people who were there before
-  // it ran, and the last that asks one of them on the people that it adds.
+  // it ran, and the last that must ask one of them on the people that it adds.
   let askedAt = -1;
   for (const id of variableIds) {
     const at = tally.asked.get(id);
     if (at !== undefined) askedAt = Math.max(askedAt, at);
   }
   let askedOnCreationAt = -1;
-  for (const { stageIndex, writes } of tally.fabricated) {
-    if (writes === 'all' || writes.some(({ variables }) => names(variables))) {
+  for (const { count, stageIndex, writes } of tally.fabricated) {
+    if (count > 0 && names(writes)) {
       askedOnCreationAt = Math.max(askedOnCreationAt, stageIndex);
     }
   }
 
+  return {
+    fabricated: ({ stageIndex, writes, given }) =>
+      names(writes) ||
+      stageIndex <= askedAt ||
+      (stageIndex < askedOnCreationAt && given !== undefined && names(given)),
+    roster: (stageIndex) =>
+      stageIndex <= askedAt
+        ? 'asked'
+        : stageIndex < askedOnCreationAt
+          ? 'holding'
+          : undefined,
+  };
+}
+
+/**
+ * How many distinct values of `variableIds` the people of `type` must hold
+ * between them in every interview — one variable, or every member of a group
+ * held to a single value. Only the stages after `after` are counted.
+ *
+ * Each stage is counted at the fewest people that it must add
+ * (`requiredNodeCount`), not the most that it can: a protocol is refused only
+ * when no interview can be completed, and a participant may add only the
+ * people that a stage requires. A stage's people are counted where they hold
+ * a value (`holdersOf`): the interview checks a variable's `unique` rule only
+ * when a form that shows its field is submitted (`StageWrite`). A value that
+ * a prompt gives is not counted.
+ *
+ * The people of a roster with rows are counted by {@link rosterCarrierCount},
+ * which counts them as the rows the run could actually draw rather than as the
+ * rows it was handed, read across `rowIds` (the whole equality group, where it
+ * differs).
+ */
+export function nodeCountFor(
+  counts: NodeCounts,
+  type: string,
+  variableIds: readonly string[],
+  rowIds: readonly string[] = variableIds,
+  after = -1,
+): number {
+  const tally = counts.get(type);
+  if (tally === undefined) return 0;
+  const holders = holdersOf(tally, variableIds);
+
   let fabricated = 0;
   for (const creation of tally.fabricated) {
-    const { writes, stageIndex } = creation;
-    if (writes === 'all' || stageIndex <= askedAt) {
+    if (creation.stageIndex > after && holders.fabricated(creation)) {
       fabricated += creation.count;
-      continue;
     }
-
-    // Prompts consume one shared stage capacity in order. The largest window
-    // writing any member of the equality group is therefore the earliest such
-    // prompt's remaining capacity; summing windows would count the same stage
-    // capacity more than once.
-    const given = stageIndex < askedOnCreationAt ? (creation.given ?? []) : [];
-    fabricated += Math.max(
-      0,
-      ...[...writes, ...given]
-        .filter(({ variables }) => names(variables))
-        .map(({ count }) => count),
-    );
   }
 
   // Every person of a roster that a later form asks one of them on, and the
@@ -543,10 +536,12 @@ export function nodeCountFor(
   const holding: RosterRows = new Map();
   let holdingDrawn = 0;
   for (const { stageIndex, drawn, pool } of tally.rosterStages) {
-    if (stageIndex <= askedAt) {
+    if (stageIndex <= after) continue;
+    const use = holders.roster(stageIndex);
+    if (use === 'asked') {
       addRosterRows(asked, pool);
       askedDrawn += drawn;
-    } else if (stageIndex < askedOnCreationAt) {
+    } else if (use === 'holding') {
       addRosterRows(holding, pool);
       holdingDrawn += drawn;
     }
@@ -560,30 +555,68 @@ export function nodeCountFor(
   );
 }
 
-/** Unordered pairs over `count` entities, as `createEdgesForPairs` walks them. */
-function pairCount(count: number): number {
-  return (count * (count - 1)) / 2;
+/**
+ * Whether the people that the stage at `stageIndex` adds, of `type`, hold a
+ * value of one of `variableIds` that a `unique` rule of them reads
+ * (`holdersOf`). The generator adds no more of them than the values left
+ * allow.
+ */
+export function stageAddsHolders(
+  counts: NodeCounts,
+  type: string,
+  variableIds: readonly string[],
+  stageIndex: number,
+): boolean {
+  const tally = counts.get(type);
+  if (tally === undefined) return false;
+  const holders = holdersOf(tally, variableIds);
+  return (
+    tally.fabricated.some(
+      (creation) =>
+        creation.stageIndex === stageIndex && holders.fabricated(creation),
+    ) ||
+    tally.rosterStages.some(
+      (roster) =>
+        roster.stageIndex === stageIndex &&
+        holders.roster(stageIndex) !== undefined,
+    )
+  );
 }
 
 /**
- * The unordered pairs a subject node type reaches with the nodes counted so
- * far — which, walking the stage list in order, is the population a stage at
- * this point in the run can pair.
- *
- * Read from the type's whole node count rather than from any one variable's:
- * an edge is created for a pair of people, whatever values those people hold,
- * so a roster row passed over for repeating one variable's value still pairs
- * with everyone for a stage reading another.
- *
- * For the stages that pair whatever the network holds when they run — the
- * censuses and the Sociogram, which read `getStageFilteredNodes` over the whole
- * draft. A NetworkComposer pairs only the nodes it built itself, and is counted
- * from its own ceiling instead.
+ * Whether the stage at `stageIndex` asks one of `variableIds`, in a field
+ * that its form always shows, of the people of `type` whom it adds without a
+ * row (`NodeCreation.askedThroughForm`). The generator makes up no more of
+ * them than the values left allow.
  */
-function pairsSoFar(nodeType: string | undefined, node: NodeCounts): number {
-  if (nodeType === undefined) return 0;
-  const tally = node.get(nodeType);
-  return pairCount(tally === undefined ? 0 : nodeTotal(tally));
+export function stageAsksMadeUpPeople(
+  counts: NodeCounts,
+  type: string,
+  variableIds: readonly string[],
+  stageIndex: number,
+): boolean {
+  return (counts.get(type)?.fabricated ?? []).some(
+    ({ stageIndex: at, askedThroughForm }) =>
+      at === stageIndex &&
+      (askedThroughForm === 'all' ||
+        variableIds.some((id) => askedThroughForm.has(id))),
+  );
+}
+
+/**
+ * The fewest people of `type` that the stage at `stageIndex` must add
+ * without a row (`requiredNodeCount`).
+ */
+export function requiredAddedAt(
+  counts: NodeCounts,
+  type: string,
+  stageIndex: number,
+): number {
+  let count = 0;
+  for (const creation of counts.get(type)?.fabricated ?? []) {
+    if (creation.stageIndex === stageIndex) count += creation.count;
+  }
+  return count;
 }
 
 /**
@@ -601,30 +634,17 @@ function createsEdges(probability: { min: number; max: number }): boolean {
 }
 
 /**
- * Worst-case entity counts per node/edge type across a protocol's stages, used
- * to decide `unique` feasibility. Every stage's contribution is an upper
- * bound, not its actual random draw: name-generator variants and
- * NetworkComposer use `getNodeCountBounds`'s ceiling. For edges, DyadCensus,
- * TieStrengthCensus, OneToManyDyadCensus and Sociogram bound an edge type by
- * the pair count over each subject node type any of them pairs it for — a run
- * creates at most one edge of a type per unordered node pair, however many
- * prompts and stages ask about it, because `createEdgesForPairs` reuses the
- * pair's existing edge the way the interview does. A NetworkComposer bounds
- * each of its edge types by the pairs of its own node ceiling instead, since it
- * pairs only the people it built itself; those are folded into a later pairing
- * of the same node type where one exists, and counted on their own where it
- * does not. Node counts sum across stages producing the same type, since a
- * `unique` constraint spans the whole run.
+ * The people of each node type that a protocol's stages must add in every
+ * interview, used to decide `unique` feasibility, and the edge types that
+ * they may create.
  *
- * The stage list is read in the order `generateNetwork` runs it, because every
- * one of these bounds is about what a stage can reach rather than about what
- * the protocol eventually holds. A census pairs the people standing when it
- * runs, so a name generator after it adds nobody to its pair set. That reading
- * is sound because the run only ever moves forward —
- * `resolveSkipLogicDestinationIndex` resolves a skip destination only when it
- * is strictly after the owning stage, so no stage is revisited and no node is
- * ever removed — and because a skipped stage or an early drop-out leaves fewer
- * entities than counted here, never more.
+ * Every stage is counted at the fewest people that it must add
+ * (`requiredNodeCount`): its `minNodes`, or none where it declares none. A
+ * participant may add only those people, and a protocol is refused only when
+ * no interview can be completed. The generator adds more people only where
+ * the values left allow it (`createNodesForStage`). Node counts sum across
+ * stages producing the same type, since a `unique` constraint spans the whole
+ * run.
  *
  * Nodes are counted as the value space they spend, not as every node the run
  * creates, because spending values is the only thing the count is asked about:
@@ -635,18 +655,13 @@ function createsEdges(probability: { min: number; max: number }): boolean {
  *
  * `externalData` is `generateNetwork`'s own roster argument, read here for the
  * same three-way meaning `createNodesForStage` gives it: a roster stage with no
- * entry fabricates (so it reaches its configured maximum), one with an empty
- * entry produces nothing, and one with rows produces at most that many. Leaving
- * it out therefore reads every roster stage as fabricating, which is the
- * stricter count — a protocol whose rosters are unknown here must still refuse
- * up front rather than run out of values partway through the draw.
+ * entry makes up its people, one with an empty entry produces nothing, and
+ * one with rows produces at most that many.
  *
  * `nodeConstraints` is what tells a row the run could draw from one it could
  * not: a row whose own values the type's rules already reject builds no node on
- * any seed, so counting it claims people, pairs and value spends that nothing
- * reaches — see {@link drawableRosterRows}. It is asked only of the node types
- * a roster stage draws people of, and omitting it counts every row, in the same
- * direction as omitting `externalData`.
+ * any seed — see {@link drawableRosterRows}. It is asked only of the node types
+ * a roster stage draws people of, and omitting it counts every row.
  *
  * `askedAfter` says which variables the forms after each stage ask, which
  * decides the values that a roster row is judged by (`valuesNoLaterFormAsks`).
@@ -654,21 +669,21 @@ function createsEdges(probability: { min: number; max: number }): boolean {
  * a protocol gives the one read from the whole protocol, since a form after the
  * counted stages still lets the participant change a row's value.
  */
-export function worstCaseEntityCounts(
+export function requiredEntityCounts(
   stages: Stage[],
   config: GenerationConfig,
   externalData?: Record<string, NcNode[]>,
   nodeConstraints?: NodeConstraintsFor,
   respectSkipLogicAndFiltering = false,
   askedAfter: AskedAfter = writtenAfter(stages, new Set(stages)),
-): WorstCaseCounts {
-  const base = new Map<string, number>();
+): RequiredCounts {
   const node: NodeCounts = new Map();
+  const edge = new Set<string>();
 
   const constraintsByType = new Map<string, EntityConstraints | undefined>();
   /**
    * A roster stage's drawable rows, keeping `externalData`'s three-way meaning:
-   * `undefined` is a stage with no roster entry, which fabricates.
+   * `undefined` is a stage with no roster entry, which makes up its people.
    */
   const drawableRosterPool = (
     stage: StageOfType<'NameGeneratorRoster'>,
@@ -692,60 +707,24 @@ export function worstCaseEntityCounts(
     );
   };
 
-  // The node types whose whole population is paired for each edge type, and
-  // the stages that pair only the people they build themselves.
-  //
-  // One pair count per node type rather than per prompt, because
-  // `createEdgesForPairs` now looks the pair up on `draft.edges` before drawing
-  // and reuses whatever it finds, exactly as the interview's `edgeExists` does.
-  // Edges carry no stage or prompt provenance, so that lookup spans the whole
-  // run: two prompts of one census, two censuses, and a Sociogram elsewhere in
-  // the protocol all draw from the same set of pairs and leave at most one edge
-  // of the type on each. Summing them would count edges the draw cannot create.
-  //
-  // Node types are summed against each other, not unioned: a pair is two nodes
-  // of one type, so a stage over `person` and a stage over `place` reach
-  // disjoint sets of pairs even when both create the same edge type.
-  const paired = new Map<string, Map<string, PopulationPairing>>();
-  const ownNodeEdges: OwnNodeEdges[] = [];
-
-  function pairsWith(
-    edgeType: string,
-    nodeType: string,
-    stageIndex: number,
-  ): void {
-    const byNodeType =
-      paired.get(edgeType) ?? new Map<string, PopulationPairing>();
-    const existing = byNodeType.get(nodeType);
-    // The largest pair set and the latest stage reaching it, which for a
-    // population that only ever grows are the same stage. Recorded apart all
-    // the same: the maximum is what bounds the type, while the index is what
-    // says which stage-local edge sets are inside that bound.
-    byNodeType.set(nodeType, {
-      maxPairs: Math.max(existing?.maxPairs ?? 0, pairsSoFar(nodeType, node)),
-      lastIndex: Math.max(existing?.lastIndex ?? -1, stageIndex),
-    });
-    paired.set(edgeType, byNodeType);
-  }
-
   const protocol = protocolWrites(stages);
   for (let stageIndex = 0; stageIndex < stages.length; stageIndex++) {
     const stage = stages[stageIndex]!;
-    // One pass, in stage order, because a pair set is bounded by the population
-    // standing when its stage runs rather than by the one the protocol ends
-    // with. `generateNetwork` walks this same list once and only forwards —
-    // `resolveSkipLogicDestinationIndex` resolves a destination only when it is
-    // strictly after the owning stage — so nodes accumulate monotonically and
-    // the tally read at a stage is that stage's whole candidate pool. A skipped
-    // stage or an early drop-out leaves fewer nodes than counted here, never
-    // more, so the reading stays an upper bound either way.
     if (isNodeCreationStage(stage)) {
       const nodeType = getSubjectType(stage.subject, 'node');
       if (nodeType === undefined) continue;
 
       const tally = tallyFor(node, nodeType);
-      const bounds = getNodeCountBounds(stage, config);
-      const { maxNodes } = bounds;
+      // A stage adds at most its ceiling, so it must add no more than that.
+      const required = Math.min(
+        requiredNodeCount(stage, respectSkipLogicAndFiltering),
+        getNodeCountBounds(stage, config).maxNodes,
+      );
+      // A stage without a prompt adds nobody.
+      const count =
+        stage.type !== 'NetworkComposer' && stage.prompts.length === 0
+          ? 0
+          : required;
       // Only a roster stage is held to its rows. Every other node-creation
       // stage may fabricate, so a roster it also draws from lowers nothing. Of
       // those rows, only the ones the rules admit bound it — a pool none of
@@ -761,126 +740,61 @@ export function worstCaseEntityCounts(
           : undefined;
 
       if (pool === undefined) {
-        const writes =
-          stage.type === 'NetworkComposer'
-            ? [
-                {
-                  count: maxNodes,
-                  variables: nodeVariablesAskedOnCreation(stage, protocol)
-                    .always,
-                },
-              ]
-            : stage.type === 'NameGeneratorRoster'
-              ? []
-              : stage.prompts
-                  .map((prompt, promptIndex) => ({
-                    count: fabricatedPromptNodeCeiling(promptIndex, bounds),
-                    variables: declaresNodeCollection(stage, prompt)
-                      ? nodeVariablesAskedOnCreation(stage, protocol).always
-                      : ('all' as const),
-                  }))
-                  .filter(({ count }) => count > 0);
+        const writes = askedOfEveryPerson(stage, protocol);
         tally.fabricated.push({
-          count: maxNodes,
+          count,
           stageIndex,
           writes,
+          askedThroughForm:
+            writes === 'all' || stage.type === 'NameGeneratorRoster'
+              ? writes
+              : nodeVariablesAskedOnCreation(stage, protocol, true).always,
           ...(stage.type === 'NameGeneratorRoster'
-            ? { given: madeUpRosterValues(stage, bounds) }
+            ? { given: madeUpRosterValues(stage) }
             : {}),
         });
       } else {
-        const drawn = Math.min(maxNodes, pool.length);
-        tally.rosterDrawn += drawn;
-        addRosterRows(tally.rosterRows, pool);
-        tally.rosterStages.push({ stageIndex, drawn, pool });
+        tally.rosterStages.push({
+          stageIndex,
+          drawn: Math.min(count, pool.length),
+          pool,
+        });
       }
 
-      if (stage.type === 'NetworkComposer') {
-        // Pairs of the stage's own new nodes, not of the type's whole
-        // population: `handleNetworkComposer` hands `createEdgesForPairs` the
-        // `newNodes` it just built, so people an earlier stage added are never
-        // among them. The protocol-wide total would count pairs the handler
-        // cannot form — a five-person name generator ahead of a composer capped
-        // at two claims 21 edges for a stage able to create one.
-        //
-        // The ceiling is `getNodeCountBounds`'s, which is what
-        // `createNodesForStage` caps the stage at, and it reads an inverted
-        // configured range as the draw does. A composer never draws from a
-        // roster — `handleNetworkComposer` passes no pool and allows
-        // fabrication — so nothing narrows the stage below it.
-        const pairs = createsEdges(config.networkComposerEdgeProbability)
-          ? pairCount(maxNodes)
-          : 0;
-        // Once per distinct type, not once per definition: the handler pushes
-        // each definition's edges onto the draft before the next one runs, so
-        // two definitions naming one type share the stage's pairs between them.
-        // Mirrors `handleNetworkComposer`'s read exactly (no `entity` check),
-        // so this count can never be lower than what the generator produces.
-        const edgeTypes = new Set<string>();
+      if (
+        stage.type === 'NetworkComposer' &&
+        createsEdges(config.networkComposerEdgeProbability)
+      ) {
+        // Mirrors `handleNetworkComposer`'s read exactly (no `entity` check).
         for (const edgeDef of stage.edges ?? []) {
           const edgeType = edgeDef.subject?.type;
-          if (edgeType !== undefined) edgeTypes.add(edgeType);
-        }
-        for (const edgeType of edgeTypes) {
-          ownNodeEdges.push({ edgeType, nodeType, count: pairs, stageIndex });
+          if (edgeType !== undefined) edge.add(edgeType);
         }
       }
       continue;
     }
 
-    if (isPairEdgeStage(stage)) {
-      const nodeType = getSubjectType(stage.subject, 'node');
-      if (nodeType === undefined) continue;
+    if (
+      stage.type === 'DyadCensus' ||
+      stage.type === 'OneToManyDyadCensus' ||
+      stage.type === 'TieStrengthCensus'
+    ) {
       // A census whose configured probability cannot rise above zero creates
-      // nothing at all, so it puts no pair of its own into the count. It may
-      // still WRITE onto a pair it meets — `handleTieStrengthCensus` fills its
-      // `edgeVariable` over reused edges as well as new ones — but every edge
-      // it could meet was created by some other stage, and is counted there.
+      // nothing at all.
       if (!createsEdges(config.censusEdgeProbability)) continue;
       for (const prompt of stage.prompts) {
-        const edgeType = prompt.createEdge;
-        if (edgeType) pairsWith(edgeType, nodeType, stageIndex);
+        if (prompt.createEdge) edge.add(prompt.createEdge);
       }
       continue;
     }
 
     if (stage.type === 'Sociogram') {
-      const nodeType = getSubjectType(stage.subject, 'node');
-      if (nodeType === undefined) continue;
       if (!createsEdges(config.sociogramEdgeProbability)) continue;
       for (const prompt of stage.prompts) {
         const edgeType = prompt.edges?.create;
-        if (edgeType) pairsWith(edgeType, nodeType, stageIndex);
+        if (edgeType) edge.add(edgeType);
       }
-      continue;
     }
-  }
-
-  for (const [edgeType, byNodeType] of paired) {
-    for (const { maxPairs } of byNodeType.values()) {
-      add(base, edgeType, maxPairs);
-    }
-  }
-
-  for (const { edgeType, nodeType, count, stageIndex } of ownNodeEdges) {
-    // A composer's people are part of their type's population, so where a
-    // census or Sociogram pairs that whole population for this edge type LATER
-    // in the run, this stage's edges are inside that pair set and the census
-    // reuses whichever of them it meets — `createEdgesForPairs` looks the pair
-    // up before drawing. Counting them again would double a pair.
-    //
-    // Strictly later, because a pairing stage that ran BEFORE this one never
-    // saw these people: they did not exist yet, so its pair set excludes them
-    // and cannot hold these edges. Where nothing pairs the type afterwards,
-    // each composer contributes its own edges and they sum — two composers
-    // build disjoint sets of people — and that sum can never exceed the type's
-    // whole pair count, since every ceiling is inside `nodeTotal` and pairs
-    // grow faster than nodes.
-    if ((paired.get(edgeType)?.get(nodeType)?.lastIndex ?? -1) > stageIndex) {
-      continue;
-    }
-
-    add(base, edgeType, count);
   }
 
   for (const [nodeType, askers] of lastExistingAskerByType(
@@ -890,70 +804,5 @@ export function worstCaseEntityCounts(
     tallyFor(node, nodeType).asked = askers;
   }
 
-  return {
-    node,
-    edge: base,
-  };
-}
-
-/**
- * How many edges of `type` a form asks one of `variableIds` on, in a field
- * that it always shows: the edges that exist when the last Alter Edge Form
- * that asks one of them runs, and the edges that each later Network Composer
- * whose edge form asks one of them creates (`edgeAskersByType`). An edge that
- * a stage creates after the last form that asks the variable is never asked
- * it, so the interview checks its `unique` rule on none of those edges.
- *
- * Returns a function of the edge type and the variables, which keeps the
- * counts that it reads.
- */
-export function edgeCounter(
-  stages: Stage[],
-  config: GenerationConfig,
-  externalData?: Record<string, NcNode[]>,
-  nodeConstraints?: NodeConstraintsFor,
-  respectSkipLogicAndFiltering = false,
-): (type: string, variableIds: readonly string[]) => number {
-  const askers = edgeAskersByType(stages, respectSkipLogicAndFiltering);
-  const before = new Map<number, EdgeCounts>();
-  // Read from the whole protocol, so the rows counted before a stage are judged
-  // as the draw judges them (`worstCaseEntityCounts`).
-  const askedAfter = writtenAfter(stages, new Set(stages));
-  const edgesBefore = (stageIndex: number): EdgeCounts => {
-    const known = before.get(stageIndex);
-    if (known !== undefined) return known;
-    const counted = worstCaseEntityCounts(
-      stages.slice(0, stageIndex),
-      config,
-      externalData,
-      nodeConstraints,
-      respectSkipLogicAndFiltering,
-      askedAfter,
-    ).edge;
-    before.set(stageIndex, counted);
-    return counted;
-  };
-  const total = edgesBefore(stages.length);
-
-  return (type, variableIds) => {
-    const asking = (askers.get(type) ?? []).filter(({ variables }) =>
-      variableIds.some((id) => variables.has(id)),
-    );
-    const lastOnExisting = Math.max(
-      -1,
-      ...asking
-        .filter(({ onExisting }) => onExisting)
-        .map(({ stageIndex }) => stageIndex),
-    );
-    let count =
-      lastOnExisting < 0 ? 0 : (edgesBefore(lastOnExisting).get(type) ?? 0);
-    for (const { stageIndex, onExisting } of asking) {
-      if (onExisting || stageIndex < lastOnExisting) continue;
-      const stage = stages[stageIndex];
-      if (stage === undefined || !isNodeCreationStage(stage)) continue;
-      if (!createsEdges(config.networkComposerEdgeProbability)) continue;
-      count += pairCount(getNodeCountBounds(stage, config).maxNodes);
-    }
-    return Math.min(count, total.get(type) ?? 0);
-  };
+  return { node, edge };
 }

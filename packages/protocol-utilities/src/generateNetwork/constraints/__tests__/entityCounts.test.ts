@@ -20,7 +20,7 @@ import { buildEntityConstraints } from '../buildConstraints.ts';
 import {
   nodeCountFor,
   type NodeConstraintsFor,
-  worstCaseEntityCounts,
+  requiredEntityCounts,
 } from '../entityCounts.ts';
 import { SyntheticDataConstraintError } from '../error.ts';
 
@@ -72,6 +72,32 @@ function edgeFormAsking(variable: string, edgeType = 'knows'): Stage {
   } as unknown as Stage;
 }
 
+/**
+ * Asserts that every `knows` edge holds its own value of `variable`, and that
+ * there are no more of them than the `values` it has: the generator creates
+ * no more edges than the values left allow (`uniqueRoom`).
+ */
+function expectEdgesWithinValues(
+  network: {
+    edges: readonly {
+      type: string;
+      [entityAttributesProperty]: Record<string, VariableValue>;
+    }[];
+  },
+  variable: string,
+  values: number,
+): void {
+  const edges = network.edges.filter((edge) => edge.type === 'knows');
+  const held = edges.map((edge) => edge[entityAttributesProperty][variable]);
+  expect(edges.length).toBeLessThanOrEqual(values);
+  expect(held.every((value) => value !== undefined && value !== null)).toBe(
+    true,
+  );
+  expect(new Set(held.map((value) => JSON.stringify(value))).size).toBe(
+    edges.length,
+  );
+}
+
 /** Every variable whose count the roster tests read. */
 const COUNTED = [
   'name',
@@ -86,21 +112,21 @@ const COUNTED = [
 ];
 
 /**
- * `worstCaseEntityCounts`, with an Alter Form for people and one for
+ * `requiredEntityCounts`, with an Alter Form for people and one for
  * organizations after `stages`, asking every variable that the roster tests
  * count. A roster asks nothing, so the people that it adds are counted for a
  * variable only where a later form asks it of them.
  */
 function countsAskedLater(
   stages: Stage[],
-  ...rest: Parameters<typeof worstCaseEntityCounts> extends [
+  ...rest: Parameters<typeof requiredEntityCounts> extends [
     Stage[],
     ...infer Rest,
   ]
     ? Rest
     : never
-): ReturnType<typeof worstCaseEntityCounts> {
-  return worstCaseEntityCounts(
+): ReturnType<typeof requiredEntityCounts> {
+  return requiredEntityCounts(
     [
       ...stages,
       nodeAlterForm('person', ...COUNTED),
@@ -154,24 +180,56 @@ function networkComposer(overrides: Record<string, unknown> = {}): Stage {
   } as unknown as Stage;
 }
 
-describe('worstCaseEntityCounts', () => {
-  it('uses the config node maximum when a stage declares no behaviours', () => {
-    const counts = worstCaseEntityCounts([nameGenerator()], config);
-    expect(nodeCountFor(counts.node, 'person', ['name'])).toBe(
-      config.nodeCount.max,
-    );
-  });
-
-  it('uses the stage maxNodes when declared', () => {
-    const counts = worstCaseEntityCounts(
-      [nameGenerator({ behaviours: { maxNodes: 20 } })],
+describe('requiredEntityCounts', () => {
+  it('counts nobody for a stage that declares no minimum, whatever the configured maximum', () => {
+    // A participant may add nobody, so the interview can be completed with no
+    // person holding a value (`requiredNodeCount`).
+    const counts = requiredEntityCounts(
+      [
+        nameGenerator({
+          form: {
+            fields: [{ id: 'field-1', variable: 'name', prompt: 'Name?' }],
+          },
+        }),
+      ],
       config,
     );
-    expect(nodeCountFor(counts.node, 'person', ['name'])).toBe(20);
+    expect(config.nodeCount.max).toBeGreaterThan(0);
+    expect(nodeCountFor(counts.node, 'person', ['name'])).toBe(0);
+  });
+
+  it('counts a stage at its minNodes, not its maxNodes', () => {
+    const counts = requiredEntityCounts(
+      [nameGenerator({ behaviours: { minNodes: 3, maxNodes: 20 } })],
+      config,
+    );
+    expect(nodeCountFor(counts.node, 'person', ['name'])).toBe(3);
+  });
+
+  it('counts nobody for a stage with skip logic when skip logic is respected', () => {
+    const stage = nameGenerator({
+      behaviours: { minNodes: 3, maxNodes: 3 },
+      skipLogic: {
+        action: 'SKIP',
+        filter: { join: 'AND', rules: [] },
+      },
+    });
+    expect(
+      nodeCountFor(
+        requiredEntityCounts([stage], config, undefined, undefined, true).node,
+        'person',
+        ['name'],
+      ),
+    ).toBe(0);
+    expect(
+      nodeCountFor(requiredEntityCounts([stage], config).node, 'person', [
+        'name',
+      ]),
+    ).toBe(3);
   });
 
   it('counts a minNodes floor above the config maximum, as the generator does', () => {
-    const counts = worstCaseEntityCounts(
+    const counts = requiredEntityCounts(
       [nameGenerator({ behaviours: { minNodes: 20 } })],
       config,
     );
@@ -179,10 +237,10 @@ describe('worstCaseEntityCounts', () => {
   });
 
   it('sums across every stage producing the same node type', () => {
-    const counts = worstCaseEntityCounts(
+    const counts = requiredEntityCounts(
       [
-        nameGenerator({ id: 'a', behaviours: { maxNodes: 5 } }),
-        nameGenerator({ id: 'b', behaviours: { maxNodes: 7 } }),
+        nameGenerator({ id: 'a', behaviours: { minNodes: 5, maxNodes: 9 } }),
+        nameGenerator({ id: 'b', behaviours: { minNodes: 7, maxNodes: 9 } }),
       ],
       config,
     );
@@ -201,7 +259,7 @@ describe('worstCaseEntityCounts', () => {
       behaviours: { minNodes: 7, maxNodes: 7 },
     });
 
-    const counts = worstCaseEntityCounts([first, second], config);
+    const counts = requiredEntityCounts([first, second], config);
 
     expect(nodeCountFor(counts.node, 'person', ['name'])).toBe(5);
     expect(nodeCountFor(counts.node, 'person', ['age'])).toBe(7);
@@ -228,10 +286,10 @@ describe('worstCaseEntityCounts', () => {
           additionalAttributes: [{ variable: 'thirdFlag', value: true }],
         },
       ],
-      behaviours: { minNodes: 2, maxNodes: 5 },
+      behaviours: { minNodes: 5, maxNodes: 5 },
     });
 
-    const counts = worstCaseEntityCounts([stage], config);
+    const counts = requiredEntityCounts([stage], config);
 
     // Every prompt shares the form, so it asks `name` of every node the stage
     // creates. A prompt gives its flag without a form, so no node is counted
@@ -242,10 +300,11 @@ describe('worstCaseEntityCounts', () => {
     expect(nodeCountFor(counts.node, 'person', ['thirdFlag'])).toBe(0);
   });
 
-  it('counts a prompt read as asking every variable against the capacity left when it runs', () => {
+  it('counts nobody for a variable that only one prompt asks, since the participant may add everyone through another', () => {
     // A stage with no form: the first prompt gives a flag and asks nothing,
     // and the second declares nothing, so it is read as asking every variable
-    // of the nodes it creates, after the first has spent at least two.
+    // of the people that it adds. The stage's minimum is checked against all
+    // of its people, so a participant may add both through the first prompt.
     const stage = nameGenerator({
       prompts: [
         {
@@ -258,10 +317,10 @@ describe('worstCaseEntityCounts', () => {
       behaviours: { minNodes: 2, maxNodes: 5 },
     });
 
-    const counts = worstCaseEntityCounts([stage], config);
+    const counts = requiredEntityCounts([stage], config);
 
-    expect(nodeCountFor(counts.node, 'person', ['name'])).toBe(3);
-    expect(nodeCountFor(counts.node, 'person', ['firstFlag'])).toBe(3);
+    expect(nodeCountFor(counts.node, 'person', ['name'])).toBe(0);
+    expect(nodeCountFor(counts.node, 'person', ['firstFlag'])).toBe(0);
   });
 
   it('applies a later writer only to nodes that already exist', () => {
@@ -277,91 +336,15 @@ describe('worstCaseEntityCounts', () => {
       behaviours: { minNodes: 7, maxNodes: 7 },
     });
 
-    const counts = worstCaseEntityCounts([before, writeAge, after], config);
+    const counts = requiredEntityCounts([before, writeAge, after], config);
 
     expect(nodeCountFor(counts.node, 'person', ['name'])).toBe(12);
     expect(nodeCountFor(counts.node, 'person', ['age'])).toBe(5);
   });
 
-  it('bounds an edge type by the pair count over its node type', () => {
-    const stages = [
-      nameGenerator({ behaviours: { maxNodes: 4 } }),
-      {
-        id: 'stage-2',
-        type: 'DyadCensus',
-        label: 'Census',
-        subject: { entity: 'node', type: 'person' },
-        prompts: [
-          { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
-        ],
-      } as unknown as Stage,
-    ];
-
-    // C(4, 2) = 6
-    const counts = worstCaseEntityCounts(stages, config);
-    expect(counts.edge.get('knows') ?? 0).toBe(6);
-  });
-
-  it('bounds a NetworkComposer edge by the composer own node ceiling', () => {
-    // `handleNetworkComposer` pairs the `newNodes` it just built, so the five
-    // people the name generator added are never among them: C(2, 2) = 1, where
-    // the protocol-wide total would claim C(7, 2) = 21.
-    const twoNodes = resolveGenerationConfig({
-      today: '2026-07-27',
-      nodeCount: { min: 2, max: 2 },
-    });
-
-    const counts = worstCaseEntityCounts(
-      [
-        nameGenerator({ behaviours: { minNodes: 5, maxNodes: 5 } }),
-        networkComposer(),
-      ],
-      twoNodes,
-    );
-    expect(counts.edge.get('knows') ?? 0).toBe(1);
-  });
-
-  it('counts an inverted composer node range as the generator draws it', () => {
-    // `randomInt` collapses an inverted range to its `min`, so the composer
-    // builds six people and pairs C(6, 2) = 15 of them. Reading the configured
-    // `max` alone would report a single pair and let a `unique` edge variable
-    // through for which the draw then runs out of values, leaving answers
-    // blank.
-    const inverted = resolveGenerationConfig({
-      today: '2026-07-27',
-      nodeCount: { min: 6, max: 2 },
-    });
-
-    const counts = worstCaseEntityCounts([networkComposer()], inverted);
-    expect(nodeCountFor(counts.node, 'person', ['name'])).toBe(6);
-    expect(counts.edge.get('knows') ?? 0).toBe(15);
-  });
-
-  it('sums the pairs of every composer creating one edge type', () => {
-    // Each composer pairs only its own people, but a `unique` value is claimed
-    // once for the whole run, so the two stages' pairs add up.
-    const threeNodes = resolveGenerationConfig({
-      today: '2026-07-27',
-      nodeCount: { min: 3, max: 3 },
-    });
-
-    const counts = worstCaseEntityCounts(
-      [networkComposer(), networkComposer({ id: 'second' })],
-      threeNodes,
-    );
-    // C(3, 2) = 3 apiece.
-    expect(counts.edge.get('knows') ?? 0).toBe(6);
-  });
-
-  it('leaves a census reading the whole node total, composer people included', () => {
-    // Only the composer is stage-local. A DyadCensus pairs whatever the draft
-    // holds when it runs, so the people a composer added are among its
-    // candidates and narrowing it the same way would under-count it.
-    const twoNodes = resolveGenerationConfig({
-      today: '2026-07-27',
-      nodeCount: { min: 2, max: 2 },
-    });
-
+  it('counts no edge, since no stage requires one, but records the types that stages may create', () => {
+    // A participant may answer "no" for every pair of a census and draw no
+    // edge on a Sociogram or a Network Composer.
     const census = {
       id: 'stage-census',
       type: 'DyadCensus',
@@ -371,177 +354,33 @@ describe('worstCaseEntityCounts', () => {
         { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
       ],
     } as unknown as Stage;
-
-    const counts = worstCaseEntityCounts(
-      [
-        nameGenerator({ behaviours: { minNodes: 5, maxNodes: 5 } }),
-        networkComposer(),
-        census,
-      ],
-      twoNodes,
-    );
-    // C(7, 2) = 21 for the census over all seven people, and nothing more for
-    // the composer: its own pair is one of those 21, and the census reuses
-    // whichever edge the composer already left on it.
-    expect(counts.edge.get('knows') ?? 0).toBe(21);
-  });
-
-  it('counts one census pair set however many prompts and stages ask for it', () => {
-    // Every prompt of every census and Sociogram naming an edge type draws from
-    // the same set of pairs, and `createEdgesForPairs` reuses the edge already
-    // on a pair rather than drawing another, so the type is bounded once.
-    const census = {
-      id: 'stage-census',
-      type: 'DyadCensus',
-      label: 'Census',
-      subject: { entity: 'node', type: 'person' },
-      prompts: [
-        { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
-        { id: 'p2', text: 'Are they close?', createEdge: 'knows' },
-      ],
-    } as unknown as Stage;
-
-    const sociogram = {
-      id: 'stage-sociogram',
-      type: 'Sociogram',
-      label: 'Link them',
-      subject: { entity: 'node', type: 'person' },
-      prompts: [
-        { id: 'p1', text: 'Who knows who?', edges: { create: 'knows' } },
-      ],
-    } as unknown as Stage;
-
-    const counts = worstCaseEntityCounts(
+    const counts = requiredEntityCounts(
       [
         nameGenerator({ behaviours: { minNodes: 4, maxNodes: 4 } }),
         census,
-        sociogram,
-      ],
-      config,
-    );
-    // C(4, 2) = 6, not 6 per prompt across the three of them.
-    expect(counts.edge.get('knows') ?? 0).toBe(6);
-  });
-
-  it('sums the pair sets of two node types creating one edge type', () => {
-    // A pair is two nodes of one type, so a census over `person` and a census
-    // over `place` reach disjoint pairs even though both create `knows`.
-    const people = {
-      id: 'stage-people',
-      type: 'DyadCensus',
-      label: 'People',
-      subject: { entity: 'node', type: 'person' },
-      prompts: [
-        { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
-      ],
-    } as unknown as Stage;
-
-    const places = {
-      id: 'stage-places',
-      type: 'DyadCensus',
-      label: 'Places',
-      subject: { entity: 'node', type: 'place' },
-      prompts: [
-        { id: 'p1', text: 'Are these connected?', createEdge: 'knows' },
-      ],
-    } as unknown as Stage;
-
-    const counts = worstCaseEntityCounts(
-      [
-        nameGenerator({ behaviours: { minNodes: 4, maxNodes: 4 } }),
-        nameGenerator({
-          id: 'stage-places-ng',
-          subject: { entity: 'node', type: 'place' },
-          behaviours: { minNodes: 3, maxNodes: 3 },
-        }),
-        people,
-        places,
-      ],
-      config,
-    );
-    // C(4, 2) = 6 plus C(3, 2) = 3.
-    expect(counts.edge.get('knows') ?? 0).toBe(9);
-  });
-
-  it('counts a composer pairing one type twice only once', () => {
-    // `handleNetworkComposer` pushes each definition's edges onto the draft
-    // before the next definition runs, so the second finds the first's edge on
-    // the pair and reuses it.
-    const threeNodes = resolveGenerationConfig({
-      today: '2026-07-27',
-      nodeCount: { min: 3, max: 3 },
-    });
-
-    const counts = worstCaseEntityCounts(
-      [
         networkComposer({
           edges: [
             {
               id: 'e1',
-              subject: { entity: 'edge', type: 'knows' },
-              label: { en: 'Connection' },
-            },
-            {
-              id: 'e2',
-              subject: { entity: 'edge', type: 'knows' },
+              subject: { entity: 'edge', type: 'likes' },
               label: { en: 'Connection' },
             },
           ],
         }),
       ],
-      threeNodes,
+      config,
     );
-    // C(3, 2) = 3, not 3 per definition.
-    expect(counts.edge.get('knows') ?? 0).toBe(3);
+    expect([...counts.edge].toSorted()).toEqual(['knows', 'likes']);
   });
 
   it('counts nothing for a composer whose subject names no node type', () => {
     // `handleNetworkComposer` returns before building anything, so neither its
     // people nor its edges exist.
-    const counts = worstCaseEntityCounts(
+    const counts = requiredEntityCounts(
       [networkComposer({ subject: { entity: 'edge', type: 'knows' } })],
       config,
     );
     expect(counts.edge.size).toBe(0);
-  });
-
-  it('still counts a filtered census at its unfiltered pair count', () => {
-    // Whether a node passes a stage's filter depends on values no analysis has
-    // drawn yet, so the only sound ceiling is the one where every node passes.
-    // Narrowing this by reading the filter would be an under-count wherever the
-    // reading is wrong, and an under-count lets a `unique` variable through and
-    // runs the draw out of values partway. Deliberately the same number the
-    // same census without a filter reaches.
-    const filtered = {
-      id: 'stage-census',
-      type: 'DyadCensus',
-      label: 'Census',
-      subject: { entity: 'node', type: 'person' },
-      filter: {
-        rules: [
-          {
-            id: 'r1',
-            type: 'node',
-            options: {
-              type: 'person',
-              attribute: 'band',
-              operator: 'EXACTLY',
-              value: 1,
-            },
-          },
-        ],
-      },
-      prompts: [
-        { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
-      ],
-    } as unknown as Stage;
-
-    const counts = worstCaseEntityCounts(
-      [nameGenerator({ behaviours: { minNodes: 3, maxNodes: 3 } }), filtered],
-      config,
-    );
-    // C(3, 2) = 3.
-    expect(counts.edge.get('knows') ?? 0).toBe(3);
   });
 
   it('returns empty maps for a protocol with no entity-producing stages', () => {
@@ -552,7 +391,7 @@ describe('worstCaseEntityCounts', () => {
       items: [],
     } as unknown as Stage;
 
-    const counts = worstCaseEntityCounts([stage], config);
+    const counts = requiredEntityCounts([stage], config);
     expect(counts.node.size).toBe(0);
     expect(counts.edge.size).toBe(0);
   });
@@ -570,7 +409,7 @@ function rosterStage(overrides: Record<string, unknown> = {}): Stage {
     subject: { entity: 'node', type: 'person' },
     dataSource: 'roster-asset',
     prompts: [{ id: 'p1', text: 'Pick people' }],
-    behaviours: { maxNodes: 3 },
+    behaviours: { minNodes: 3, maxNodes: 3 },
     ...overrides,
   } as unknown as Stage;
 }
@@ -594,7 +433,7 @@ function valuedRow(
   };
 }
 
-describe('worstCaseEntityCounts with roster rows', () => {
+describe('requiredEntityCounts with roster rows', () => {
   it('counts nothing for a roster stage whose roster is known to be empty', () => {
     const counts = countsAskedLater([rosterStage()], config, {
       'stage-roster': [],
@@ -637,7 +476,7 @@ describe('worstCaseEntityCounts with roster rows', () => {
     // A NameGenerator draws from its panel but is not bounded by it: it
     // fabricates the rest of its nodes.
     const counts = countsAskedLater(
-      [nameGenerator({ behaviours: { maxNodes: 4 } })],
+      [nameGenerator({ behaviours: { minNodes: 4, maxNodes: 4 } })],
       config,
       { 'stage-1': [] },
     );
@@ -662,8 +501,8 @@ describe('worstCaseEntityCounts with roster rows', () => {
     // and neither can spend the rows the other was given.
     const counts = countsAskedLater(
       [
-        rosterStage({ behaviours: { maxNodes: 5 } }),
-        rosterStage({ id: 'second', behaviours: { maxNodes: 1 } }),
+        rosterStage({ behaviours: { minNodes: 5, maxNodes: 5 } }),
+        rosterStage({ id: 'second', behaviours: { minNodes: 1, maxNodes: 1 } }),
       ],
       config,
       {
@@ -676,36 +515,18 @@ describe('worstCaseEntityCounts with roster rows', () => {
 
   it('adds a fabricating stage to a roster stage capped by its rows', () => {
     const counts = countsAskedLater(
-      [rosterStage(), nameGenerator({ id: 'ng', behaviours: { maxNodes: 4 } })],
+      [
+        rosterStage(),
+        nameGenerator({ id: 'ng', behaviours: { minNodes: 4, maxNodes: 4 } }),
+      ],
       config,
       { 'stage-roster': [rosterRow('a')] },
     );
     expect(nodeCountFor(counts.node, 'person', ['name'])).toBe(5);
   });
-
-  it('bounds an edge type by the pairs a roster-capped node count reaches', () => {
-    const stages = [
-      rosterStage(),
-      {
-        id: 'stage-census',
-        type: 'DyadCensus',
-        label: 'Census',
-        subject: { entity: 'node', type: 'person' },
-        prompts: [
-          { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
-        ],
-      } as unknown as Stage,
-    ];
-
-    // C(2, 2) = 1, where the uncapped stage maximum would claim C(3, 2) = 3.
-    const counts = countsAskedLater(stages, config, {
-      'stage-roster': [rosterRow('a'), rosterRow('b')],
-    });
-    expect(counts.edge.get('knows') ?? 0).toBe(1);
-  });
 });
 
-describe('worstCaseEntityCounts with roster rows carrying values', () => {
+describe('requiredEntityCounts with roster rows carrying values', () => {
   it('counts rows repeating one value as the single value they spend', () => {
     // The third row's `true` is already in the network by the time it comes up,
     // so `rosterRowIsDrawable` passes it over: two of the three rows are all
@@ -762,7 +583,10 @@ describe('worstCaseEntityCounts with roster rows carrying values', () => {
 
   it('adds a fabricating stage to what the roster can spend', () => {
     const counts = countsAskedLater(
-      [rosterStage(), nameGenerator({ id: 'ng', behaviours: { maxNodes: 2 } })],
+      [
+        rosterStage(),
+        nameGenerator({ id: 'ng', behaviours: { minNodes: 2, maxNodes: 2 } }),
+      ],
       config,
       {
         'stage-roster': [
@@ -792,29 +616,6 @@ describe('worstCaseEntityCounts with roster rows carrying values', () => {
     expect(nodeCountFor(counts.node, 'person', ['nickname'])).toBe(1);
   });
 
-  it('holds a repeated key to one node for the pairs it can reach', () => {
-    const stages = [
-      rosterStage(),
-      {
-        id: 'stage-census',
-        type: 'DyadCensus',
-        label: 'Census',
-        subject: { entity: 'node', type: 'person' },
-        prompts: [
-          { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
-        ],
-      } as unknown as Stage,
-    ];
-
-    // Two keys among three rows are two people, so C(2, 2) = 1 pair — where
-    // counting the repeat as its own person would claim C(3, 2) = 3.
-    const counts = countsAskedLater(stages, config, {
-      'stage-roster': [rosterRow('a'), rosterRow('a'), rosterRow('b')],
-    });
-
-    expect(counts.edge.get('knows') ?? 0).toBe(1);
-  });
-
   it('counts one row per primary key when two stages offer the same value', () => {
     // Rows are drawn without replacement across stages, so the second stage
     // never sees a key the first took — and the value it carries is spent once.
@@ -829,38 +630,9 @@ describe('worstCaseEntityCounts with roster rows carrying values', () => {
     );
     expect(nodeCountFor(counts.node, 'person', ['consented'])).toBe(1);
   });
-
-  it('holds a repeated value against the pairs its rows can still reach', () => {
-    // An edge is created for a pair of people whatever they hold, so the pair
-    // count reads the whole roster: `consented` sending two rows to the same
-    // value takes nothing away from a stage pairing all three of them.
-    const stages = [
-      rosterStage(),
-      {
-        id: 'stage-census',
-        type: 'DyadCensus',
-        label: 'Census',
-        subject: { entity: 'node', type: 'person' },
-        prompts: [
-          { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
-        ],
-      } as unknown as Stage,
-    ];
-
-    const counts = countsAskedLater(stages, config, {
-      'stage-roster': [
-        valuedRow('a', { consented: true }),
-        valuedRow('b', { consented: false }),
-        valuedRow('c', { consented: true }),
-      ],
-    });
-    // C(3, 2) = 3, over every row rather than the two `consented` can tell
-    // apart.
-    expect(counts.edge.get('knows') ?? 0).toBe(3);
-  });
 });
 
-describe('worstCaseEntityCounts across a unique equality group', () => {
+describe('requiredEntityCounts across a unique equality group', () => {
   it('counts rows a group member repeats as the one node they build', () => {
     // Every row carries `consented` and none carries the variable held equal
     // to it. Read one member at a time, `mirror` is three people the draw must
@@ -913,7 +685,10 @@ describe('worstCaseEntityCounts across a unique equality group', () => {
     // The roster's three rows build one person between them; the name
     // generator's two are drawn against the same slot and spend one apiece.
     const counts = countsAskedLater(
-      [rosterStage(), nameGenerator({ id: 'ng', behaviours: { maxNodes: 2 } })],
+      [
+        rosterStage(),
+        nameGenerator({ id: 'ng', behaviours: { minNodes: 2, maxNodes: 2 } }),
+      ],
       config,
       {
         'stage-roster': [
@@ -941,7 +716,7 @@ describe('worstCaseEntityCounts across a unique equality group', () => {
  * every ceiling it used to raise, while every row only the seed would have
  * passed over keeps being counted.
  */
-describe('worstCaseEntityCounts with roster rows the rules reject', () => {
+describe('requiredEntityCounts with roster rows the rules reject', () => {
   const TODAY = '2026-07-27';
 
   /** The lookup `analyseFeasibility` supplies, over a single node type. */
@@ -965,8 +740,11 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
    * How many people the roster stages are counted to add, whichever form asks
    * their variables.
    */
-  function rosterDrawn(counts: ReturnType<typeof worstCaseEntityCounts>) {
-    return counts.node.get('person')?.rosterDrawn ?? 0;
+  function rosterDrawn(counts: ReturnType<typeof requiredEntityCounts>) {
+    return (counts.node.get('person')?.rosterStages ?? []).reduce(
+      (total, { drawn }) => total + drawn,
+      0,
+    );
   }
 
   const adult = personConstraints({
@@ -1001,7 +779,7 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
     const counts = countsAskedLater([rosterStage(), census], config, underage);
 
     expect(nodeCountFor(counts.node, 'person', ['age'])).toBe(3);
-    expect(counts.edge.get('knows') ?? 0).toBe(3);
+    expect(counts.edge.has('knows')).toBe(true);
   });
 
   it('counts no node and no pair for rows the variable’s own bounds reject', () => {
@@ -1010,7 +788,7 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
     // and the stage builds nobody. Counting them claimed three people and
     // C(3, 2) = 3 pairs, which refused a two-value `unique` edge domain over
     // edges the run never creates.
-    const counts = worstCaseEntityCounts(
+    const counts = requiredEntityCounts(
       [rosterStage(), census],
       config,
       underage,
@@ -1018,7 +796,6 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
     );
 
     expect(rosterDrawn(counts)).toBe(0);
-    expect(counts.edge.get('knows') ?? 0).toBe(0);
   });
 
   it('counts the rows whose value a later form asks, which the participant can change there', () => {
@@ -1033,7 +810,7 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
     );
 
     expect(nodeCountFor(counts.node, 'person', ['age'])).toBe(3);
-    expect(counts.edge.get('knows') ?? 0).toBe(3);
+    expect(counts.edge.has('knows')).toBe(true);
   });
 
   it('keeps counting rows whose values their own rules accept', () => {
@@ -1048,12 +825,12 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
     });
 
     expect(nodeCountFor(counts.node, 'person', ['age'])).toBe(3);
-    expect(counts.edge.get('knows') ?? 0).toBe(3);
+    expect(counts.edge.has('knows')).toBe(true);
   });
 
   it('counts the rows the rules admit out of a mixed roster', () => {
-    const counts = worstCaseEntityCounts(
-      [rosterStage({ behaviours: { maxNodes: 5 } }), census],
+    const counts = requiredEntityCounts(
+      [rosterStage({ behaviours: { minNodes: 5, maxNodes: 5 } }), census],
       config,
       {
         'stage-roster': [
@@ -1067,7 +844,7 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
     );
 
     expect(rosterDrawn(counts)).toBe(2);
-    expect(counts.edge.get('knows') ?? 0).toBe(1);
+    expect(counts.edge.has('knows')).toBe(true);
   });
 
   it('counts no node for a row breaking a rule between two of its own values', () => {
@@ -1082,7 +859,7 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
       },
     });
 
-    const counts = worstCaseEntityCounts(
+    const counts = requiredEntityCounts(
       [rosterStage()],
       config,
       {
@@ -1115,7 +892,7 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
       },
     });
 
-    const counts = worstCaseEntityCounts(
+    const counts = requiredEntityCounts(
       [rosterStage()],
       config,
       {
@@ -1169,7 +946,7 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
       // says `consented: true`, which the two cannot both be. No later form
       // asks either. Judging the row on its own would have counted a person
       // the stage never adds.
-      const counts = worstCaseEntityCounts(
+      const counts = requiredEntityCounts(
         [promptedRoster(['flag'])],
         config,
         { 'stage-roster': [valuedRow('a', { consented: true })] },
@@ -1239,7 +1016,7 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
       );
 
       expect(nodeCountFor(counts.node, 'person', ['nickname'])).toBe(1);
-      expect(counts.edge.get('knows') ?? 0).toBe(1);
+      expect(counts.edge.has('knows')).toBe(true);
     });
 
     it('counts every shared row for a later node type', () => {
@@ -1354,7 +1131,7 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
     // ceiling is its own whatever the panel holds — and its prompt, not its
     // row, wins a collision. Nothing about its rows is read here.
     const counts = countsAskedLater(
-      [nameGenerator({ behaviours: { maxNodes: 4 } })],
+      [nameGenerator({ behaviours: { minNodes: 4, maxNodes: 4 } })],
       config,
       { 'stage-1': [valuedRow('a', { age: 5 }), valuedRow('b', { age: 6 })] },
       adult,
@@ -1435,7 +1212,7 @@ describe('generateNetwork with a roster-capped unique variable', () => {
       });
 
     expect(generate).toThrow(SyntheticDataConstraintError);
-    expect(generate).toThrow(/up to 3 nodes of this type can be generated/);
+    expect(generate).toThrow(/3 nodes of this type must be added/);
   });
 
   it('still refuses when a fabricating stage needs what the roster left', () => {
@@ -1459,7 +1236,7 @@ describe('generateNetwork with a roster-capped unique variable', () => {
           ],
         },
       }),
-    ).toThrow(/up to 3 nodes of this type can be generated/);
+    ).toThrow(/3 nodes of this type must be added/);
   });
 
   it('still refuses when the roster cannot be resolved', () => {
@@ -1512,7 +1289,7 @@ describe('generateNetwork with a filtered writer on existing nodes', () => {
   ];
 
   it('does not promote a filtered write to every earlier node', () => {
-    const counts = worstCaseEntityCounts(
+    const counts = requiredEntityCounts(
       stages,
       config,
       undefined,
@@ -1678,29 +1455,31 @@ describe('generateNetwork with a unique variable on a composer edge type', () =>
     expect(network.edges.length).toBeLessThanOrEqual(1);
   });
 
-  it('still refuses when the composer own people do exhaust it', () => {
-    // Four people pair six ways and two booleans cannot tell six edges apart,
-    // so this has to refuse up front rather than run out partway through the
-    // composer's own pass.
-    const generate = (): unknown =>
-      generateNetwork({
+  it('generates when the composer own people could exhaust it, with no more edges than the values allow', () => {
+    // Four people pair six ways, and two booleans cannot tell six edges apart.
+    // No stage requires an edge, so the composer stops once the values are
+    // spent instead of the protocol being refused.
+    for (const seed of [1, 2, 3, 4]) {
+      const { network } = generateNetwork({
         ...ENGLISH_FORMS,
-        seed: 1,
+        seed,
         codebook,
         stages: [networkComposer(), edgeFormAsking('strength')],
-        config: { nodeCount: { min: 4, max: 4 } },
+        config: {
+          nodeCount: { min: 4, max: 4 },
+          networkComposerEdgeProbability: { min: 1, max: 1 },
+        },
       });
 
-    expect(generate).toThrow(SyntheticDataConstraintError);
-    expect(generate).toThrow(/up to 6 edges of this type can be generated/);
+      expect(network.nodes).toHaveLength(4);
+      expect(network.edges).toHaveLength(2);
+      expectEdgesWithinValues(network, 'strength', 2);
+    }
   });
 
-  it('still refuses when a later census pairs everyone the composer added', () => {
-    // The census reads the whole draft, composer people included, so the count
-    // that matters there is the protocol-wide one — C(3, 2) = 3 rather than the
-    // composer's own single pass. The composer's edges are inside that number
-    // rather than added to it, since the census meets them on the pairs it
-    // walks and reuses them.
+  it('generates when a later census pairs everyone the composer added, with no more edges than the values allow', () => {
+    // The census reads the whole draft, composer people included, and joins
+    // all three pairs, but stops once the two booleans are spent.
     const census = {
       id: 'stage-census',
       type: 'DyadCensus',
@@ -1711,15 +1490,21 @@ describe('generateNetwork with a unique variable on a composer edge type', () =>
       ],
     } as unknown as Stage;
 
-    expect(() =>
-      generateNetwork({
+    for (const seed of [1, 2, 3, 4]) {
+      const { network } = generateNetwork({
         ...ENGLISH_FORMS,
-        seed: 1,
+        seed,
         codebook,
         stages: [networkComposer(), census, edgeFormAsking('strength')],
-        config: { nodeCount: { min: 3, max: 3 } },
-      }),
-    ).toThrow(/up to 3 edges of this type can be generated/);
+        config: {
+          nodeCount: { min: 3, max: 3 },
+          censusEdgeProbability: { min: 1, max: 1 },
+        },
+      });
+
+      expect(network.edges).toHaveLength(2);
+      expectEdgesWithinValues(network, 'strength', 2);
+    }
   });
 });
 
@@ -1789,24 +1574,10 @@ describe('generateNetwork with a filtered pair-edge stage', () => {
     expect(network.edges).toHaveLength(0);
   });
 
-  it('refuses it anyway, counting the pairs the filter is not read to exclude', () => {
-    // A deliberate over-count, and the one the count above proves is wide: this
-    // stage creates no edges at all, yet three pairs are counted against the
-    // two booleans and the protocol is refused.
-    //
-    // Kept because no bound tighter than this is sound. Whether a node passes a
-    // filter depends on values the analysis has not drawn, so the filtered set
-    // is genuinely unknown here; the narrowing this case invites — "the
-    // attribute is `unique`, so one node can hold the value the rule names" —
-    // reads the conclusion of the very check being run, and would silently
-    // become an under-count the moment the `unique` check gains an exemption
-    // (as it has twice already, for roster rows and for bin-assigned
-    // variables). Deferring the capacity check to the draw instead is the same
-    // under-count by another route: the protocol would pass analysis and refuse
-    // partway through, on whichever seeds reached it.
-    //
-    // An over-count costs a refusal that should not stand. An under-count costs
-    // a run that throws mid-draw, which this whole pass exists to prevent.
+  it('generates, since no stage requires an edge, and creates none here', () => {
+    // A census that the filter leaves with one person creates no edges. No
+    // stage requires an edge, so the unique booleans are not counted against
+    // its pairs and the protocol is not refused.
     const generate = (): unknown =>
       generateNetwork({
         ...ENGLISH_FORMS,
@@ -1831,8 +1602,20 @@ describe('generateNetwork with a filtered pair-edge stage', () => {
         respectSkipLogicAndFiltering: true,
       });
 
-    expect(generate).toThrow(SyntheticDataConstraintError);
-    expect(generate).toThrow(/up to 3 edges of this type can be generated/);
+    expect(generate).not.toThrow();
+    const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
+      seed: 1,
+      codebook: {
+        node: { person },
+        edge: {
+          knows: { name: 'Knows', color: 'edge-color-seq-1', variables: {} },
+        },
+      } as unknown as Parameters<typeof generateNetwork>[0]['codebook'],
+      stages,
+      respectSkipLogicAndFiltering: true,
+    });
+    expect(network.edges).toHaveLength(0);
   });
 });
 
@@ -1886,15 +1669,6 @@ describe('generateNetwork with stage order deciding what a stage can reach', () 
     behaviours: { minNodes: 8, maxNodes: 8 },
   });
 
-  it('counts a census over the people who exist when it runs', () => {
-    const counts = worstCaseEntityCounts(
-      [twoPeople, census, eightPeople],
-      config,
-    );
-    // C(2, 2) = 1, not the C(10, 2) = 45 the protocol's final tally reaches.
-    expect(counts.edge.get('knows') ?? 0).toBe(1);
-  });
-
   it('generates when a later name generator cannot reach an earlier census', () => {
     // The eight people the third stage adds are never among the census's
     // candidates, so one pair is all it can join and two booleans cover it.
@@ -1910,45 +1684,23 @@ describe('generateNetwork with stage order deciding what a stage can reach', () 
     expect(network.edges.length).toBeLessThanOrEqual(1);
   });
 
-  it('still refuses when those people are added before the census', () => {
-    // The same three stages, reordered so the census does see all ten. Nothing
-    // about the count is blanket-narrowed: the pair set is genuinely 45 here.
-    const generate = (): unknown =>
-      generateNetwork({
+  it('generates when those people are added before the census, with no more edges than the values allow', () => {
+    // The census sees all ten people, and 45 pairs. No stage requires an
+    // edge, so the protocol is not refused: the census stops creating edges
+    // once the two booleans are spent.
+    for (const seed of [1, 2, 3, 4]) {
+      const { network } = generateNetwork({
         ...ENGLISH_FORMS,
-        seed: 1,
+        seed,
         codebook: uniqueBooleanEdge,
         stages: [twoPeople, eightPeople, census, edgeFormAsking('strength')],
+        config: { censusEdgeProbability: { min: 1, max: 1 } },
       });
 
-    expect(generate).toThrow(SyntheticDataConstraintError);
-    expect(generate).toThrow(/up to 45 edges of this type can be generated/);
-  });
-
-  it('still refuses when the census own people exhaust the value space', () => {
-    const generate = (): unknown =>
-      generateNetwork({
-        ...ENGLISH_FORMS,
-        seed: 1,
-        codebook: uniqueBooleanEdge,
-        stages: [
-          nameGenerator({ behaviours: { minNodes: 3, maxNodes: 3 } }),
-          census,
-          edgeFormAsking('strength'),
-        ],
-      });
-
-    expect(generate).toThrow(/up to 3 edges of this type can be generated/);
-  });
-
-  it('keeps a composer pairing its own people when the census ran first', () => {
-    // The composer builds its people after the census has walked an empty
-    // draft, so its pair is outside the census's pair set rather than inside
-    // it. Folding it in on stage existence alone would report nothing at all
-    // for an edge the composer really does create.
-    const counts = worstCaseEntityCounts([census, networkComposer()], config);
-    // C(8, 2) = 28 over the composer's own configured ceiling.
-    expect(counts.edge.get('knows') ?? 0).toBe(28);
+      expect(network.nodes).toHaveLength(10);
+      expect(network.edges).toHaveLength(2);
+      expectEdgesWithinValues(network, 'strength', 2);
+    }
   });
 });
 
@@ -1996,14 +1748,14 @@ describe('generateNetwork with a census configured to create no edges', () => {
     edgeFormAsking('strength'),
   ];
 
-  it('counts no pair for a census whose probability ceiling is zero', () => {
+  it('records no edge type for a census whose probability ceiling is zero', () => {
     const never = resolveGenerationConfig({
       today: '2026-07-27',
       censusEdgeProbability: { min: 0, max: 0 },
     });
 
-    const counts = worstCaseEntityCounts(stages, never);
-    expect(counts.edge.get('knows') ?? 0).toBe(0);
+    expect(requiredEntityCounts(stages, never).edge.has('knows')).toBe(false);
+    expect(requiredEntityCounts(stages, config).edge.has('knows')).toBe(true);
   });
 
   it('generates, rather than refusing, and creates the nothing it counted', () => {
@@ -2019,31 +1771,33 @@ describe('generateNetwork with a census configured to create no edges', () => {
     expect(network.edges).toHaveLength(0);
   });
 
-  it('still refuses when the ceiling is above zero at all', () => {
-    expect(() =>
-      generateNetwork({
+  it('generates, with no more edges than the values allow, when every pair is joined', () => {
+    // Three pairs and two booleans: no stage requires an edge, so the census
+    // stops once the values are spent instead of the protocol being refused.
+    for (const seed of [1, 2, 3, 4]) {
+      const { network } = generateNetwork({
         ...ENGLISH_FORMS,
-        seed: 1,
+        seed,
         codebook,
         stages,
-        config: { censusEdgeProbability: { min: 0, max: 0.001 } },
-      }),
-    ).toThrow(/up to 3 edges of this type can be generated/);
+        config: { censusEdgeProbability: { min: 1, max: 1 } },
+      });
+
+      expect(network.nodes).toHaveLength(3);
+      expect(network.edges).toHaveLength(2);
+      expectEdgesWithinValues(network, 'strength', 2);
+    }
   });
 
-  it('still refuses for an inverted range whose larger end is above zero', () => {
+  it('records the edge type for an inverted range whose larger end is above zero', () => {
     // `randomFloat` is handed the range as written, so a `max` of zero says
-    // nothing on its own: reading it alone would call this stage edgeless and
-    // let a protocol through that draws at up to a half per pair.
-    expect(() =>
-      generateNetwork({
-        ...ENGLISH_FORMS,
-        seed: 1,
-        codebook,
-        stages,
-        config: { censusEdgeProbability: { min: 0.5, max: 0 } },
-      }),
-    ).toThrow(/up to 3 edges of this type can be generated/);
+    // nothing on its own: reading it alone would call this stage edgeless.
+    const inverted = resolveGenerationConfig({
+      today: '2026-07-27',
+      censusEdgeProbability: { min: 0.5, max: 0 },
+    });
+
+    expect(requiredEntityCounts(stages, inverted).edge.has('knows')).toBe(true);
   });
 });
 
@@ -2052,7 +1806,7 @@ describe('generateNetwork with a census configured to create no edges', () => {
  * `edgeExists({ from, to, type })` on the shared graph — and the generator now
  * does the same: `createEdgesForPairs` looks the pair up on `draft.edges`
  * before drawing, so a second prompt over the same people leaves the first
- * prompt's edge alone. These pin that, and the count in `worstCaseEntityCounts`
+ * prompt's edge alone. These pin that, and the count in `requiredEntityCounts`
  * that follows from it: one pair set per node type, not one per prompt.
  */
 describe('generateNetwork with two prompts sharing one edge type', () => {
@@ -2124,11 +1878,12 @@ describe('generateNetwork with two prompts sharing one edge type', () => {
   }
 
   it('creates one edge per pair, whichever prompt reached it first', () => {
+    // The edge form gives each edge its band, which tells the edges apart.
     const { network } = generateNetwork({
       ...ENGLISH_FORMS,
       seed: 3,
       codebook,
-      stages: [threePeople, census],
+      stages: [threePeople, census, edgeFormAsking('band')],
       config: { censusEdgeProbability: { min: 1, max: 1 } },
     });
 
@@ -2176,16 +1931,17 @@ describe('generateNetwork with two prompts sharing one edge type', () => {
     );
   });
 
-  it('refuses a value space that cannot cover the pairs even once', () => {
-    expect(() =>
-      generateNetwork({
-        ...ENGLISH_FORMS,
-        seed: 3,
-        codebook: bandsOf(2),
-        stages: [threePeople, census, edgeFormAsking('band')],
-        config: { censusEdgeProbability: { min: 1, max: 1 } },
-      }),
-    ).toThrow(/up to 3 edges of this type can be generated/);
+  it('creates no more edges than a value space too small for the pairs allows', () => {
+    const { network } = generateNetwork({
+      ...ENGLISH_FORMS,
+      seed: 3,
+      codebook: bandsOf(2),
+      stages: [threePeople, census, edgeFormAsking('band')],
+      config: { censusEdgeProbability: { min: 1, max: 1 } },
+    });
+
+    expect(network.edges).toHaveLength(2);
+    expectEdgesWithinValues(network, 'band', 2);
   });
 });
 
@@ -2197,7 +1953,7 @@ describe('generateNetwork with two prompts sharing one edge type', () => {
  * first stage offering it: an earlier stage is not guaranteed to draw anything,
  * so a later type really can reach every shared row.
  */
-describe('worstCaseEntityCounts with roster rows shared across node types', () => {
+describe('requiredEntityCounts with roster rows shared across node types', () => {
   const sharedRows = ['a', 'b', 'c'].map(rosterRow);
 
   function orgRoster(overrides: Record<string, unknown> = {}): Stage {

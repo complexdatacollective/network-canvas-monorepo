@@ -157,7 +157,7 @@ export const constraintReasonMessages = defineMessages({
   insufficientUniqueValues: {
     id: 'protocolUtilities.constraint.insufficientUniqueValues',
     defaultMessage:
-      'Too few distinct values are available for all the nodes or links this protocol can create. Allow more values or change the uniqueness rule.',
+      'Too few distinct values are available for the nodes that this protocol must add. Allow more values, lower the minimum number of nodes on a stage, or change the uniqueness rule.',
     description:
       'Researcher-facing explanation and repair guidance when synthetic interview data cannot be generated: insufficientUniqueValues.',
   },

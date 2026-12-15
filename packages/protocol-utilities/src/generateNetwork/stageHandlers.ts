@@ -19,6 +19,7 @@ import {
 
 import { drawAnswers } from './attributes.ts';
 import type { EntityScopeRef } from './constraints/generateEntityAttributes.ts';
+import { edgeVariablesDrawnOnCreation } from './constraints/stageWrites.ts';
 import { valueKey } from './constraints/uniqueRegistry.ts';
 import type {
   GenerationContext,
@@ -734,7 +735,8 @@ export function handleNetworkComposer(
   );
   draft.nodes.push(...newNodes);
 
-  for (const edgeDef of stage.edges ?? []) {
+  const drawnOnEdges = edgeVariablesDrawnOnCreation(stage);
+  for (const [index, edgeDef] of (stage.edges ?? []).entries()) {
     const edgeType = edgeDef.subject?.type;
     if (!edgeType) continue;
     const { created } = createEdgesForPairs(
@@ -749,6 +751,8 @@ export function handleNetworkComposer(
         ctx.config.networkComposerEdgeProbability.max,
       ),
       draft.edges,
+      // The fields that the definition's edge form asks on each edge.
+      drawnOnEdges[index],
     );
     // Pushed inside the loop so two edge definitions naming one type see each
     // other's edges, the way the composer's own canvas would.

@@ -516,8 +516,19 @@ export function answerForm(
     // The answers that the draw does not read: those that the form hides,
     // and those of the fields that it shows but has not answered yet, which
     // the participant can still change. Each of those is drawn when its turn
-    // comes, with the answers that a rule ties to it.
+    // comes, with the answers that a rule ties to it. The form reads a value
+    // that the entity keeps (`kept`) only while it shows that value's field,
+    // as it reads any variable that it asks only from its own answers
+    // (`formVariables` in the interview's validation context).
     const unread = new Set(cleared);
+    const showingVariables = new Set(
+      showing.map((fieldId) => reading.fieldVariables.get(fieldId)),
+    );
+    for (const variable of reading.fieldVariables.values()) {
+      if (kept.has(variable) && !showingVariables.has(variable)) {
+        unread.add(variable);
+      }
+    }
     for (const fieldId of showing) {
       if (answered.has(fieldId)) continue;
       const variable = reading.fieldVariables.get(fieldId);

@@ -418,7 +418,7 @@ function mixedShape(rand: Rand): NodeFamily {
  * own, and nothing references it, because it is appended after the rules are
  * wired and every rule points backwards. So the values a run can reach for it
  * are exactly its own domain, whatever the rest of the type says, and
- * {@link oracleUniqueRoom} can count them without a search. That keeps this
+ * {@link oracleUniqueValues} can count them without a search. That keeps this
  * half of the oracle a statement about how many EDGES the run builds, which is
  * the thing nothing else here measures; how narrow propagation leaves a value
  * space is what the node families already cover.
@@ -659,16 +659,12 @@ function oracleSatisfiable(
  * Every part of that sentence is a committed behaviour rather than a reading of
  * the analysis:
  *
- * - The population is the name generator's own ceiling, and a stage declaring
- *   `maxNodes` is held to it — entityCounts.test.ts, "uses the stage maxNodes
- *   when declared".
- * - A census bounds its edge type by the pairs over that population —
- *   entityCounts.test.ts, "bounds an edge type by the pair count over its node
- *   type" (four people, C(4, 2) = 6).
+ * - The population is the name generator's own count: each shape's stage
+ *   declares `minNodes` and `maxNodes` equal to it ({@link stagesFor}).
  * - One edge per unordered pair, however many prompts and stages ask about it,
  *   because `createEdgesForPairs` looks the pair up before drawing —
- *   entityCounts.test.ts, "counts one census pair set however many prompts and
- *   stages ask for it", and edgeReuse.test.ts, "leaves one edge per pair when
+ *   entityCounts.test.ts, "creates one edge per pair, whichever prompt reached
+ *   it first", and edgeReuse.test.ts, "leaves one edge per pair when
  *   two census stages share an edge type". A TieStrengthCensus meeting an edge
  *   it did not create writes onto it rather than adding one — edgeReuse.test.ts,
  *   "writes its edge variable onto the reused edge instead of drawing another".
@@ -682,39 +678,31 @@ function pairCount(nodeCount: number): number {
 }
 
 /**
- * Whether the edge type's `unique` variable has a value for every edge the run
- * builds.
+ * How many values the edge type's `unique` variable has, or `Infinity` where
+ * the type has no `unique` variable.
  *
- * A `unique` rule is the only thing that makes an entity COUNT part of
- * satisfiability, and it makes it part of it by pigeonhole alone: every edge a
- * census creates is born holding a value for every variable its type declares
- * (entityCounts.test.ts, "counts an unnamed variable on edges another stage
- * creates"), so N edges hold N values of the variable, and no two of them may
- * be equal. Fewer than N reachable values therefore has no satisfying run —
- * a fact about the draw, not about how the analysis counts, which is what makes
- * disagreement here a report about the analysis rather than about this checker.
- *
- * That the generator really does refuse exactly this is pinned by
- * entityCounts.test.ts, "still refuses when the composer own people do exhaust
- * it" and "refuses it anyway, counting the pairs the filter is not read to
- * exclude" — a three-person DyadCensus against a `unique` boolean, refused for
- * "up to 3 edges of this type can be generated".
+ * A `unique` rule is the only thing that makes an entity count matter, and it
+ * does so by pigeonhole alone: every edge that a census creates is asked the
+ * variable by the later edge form, so no two of them may hold one value. No
+ * stage requires an edge, since a participant may answer "no" for every pair,
+ * so a value space smaller than the pairs never makes a shape unsatisfiable:
+ * the generator creates no more edges than the values allow
+ * (entityCounts.test.ts, "creates no more edges than a value space too small
+ * for the pairs allows").
  *
  * The reachable values are the variable's own domain because
  * {@link edgeVariablesFor} declares it isolated; see the note there.
  */
-function oracleUniqueRoom(shape: CorpusShape): boolean {
+function oracleUniqueValues(shape: CorpusShape): number {
   const unique = shape.edgeVariables.find(
     (variable) => variable.id === shape.uniqueEdgeId,
   );
-  if (unique === undefined) return true;
+  if (unique === undefined) return Infinity;
   // Every hundredth between a number's bounds is a value the generator can
   // draw, as the interview accepts it.
-  const room =
-    unique.type === 'number'
-      ? ((unique.maxValue ?? 0) - (unique.minValue ?? 0)) * 100 + 1
-      : oracleDomain(unique, 0).length;
-  return room >= pairCount(shape.nodeCount);
+  return unique.type === 'number'
+    ? ((unique.maxValue ?? 0) - (unique.minValue ?? 0)) * 100 + 1
+    : oracleDomain(unique, 0).length;
 }
 
 type Codebook = Parameters<typeof generateNetwork>[0]['codebook'];
@@ -897,10 +885,10 @@ function corpus(): CorpusEntry[] {
     entries.push({
       shape,
       feasible: conflicts.length === 0,
-      // Two scopes and one count. Node and edge rules are per-entity and
-      // independent of each other, so each is satisfiable on its own terms;
-      // what spans entities is the `unique` slot, which is the only place the
-      // pair count can be read off.
+      // Two scopes. Node and edge rules are per-entity and independent of
+      // each other, so each is satisfiable on its own terms. The `unique`
+      // slot spans edges, but no stage requires an edge, so it only limits
+      // how many edges the run creates (`oracleUniqueValues`).
       satisfiable:
         oracleSatisfiable(
           shape.variables,
@@ -909,8 +897,7 @@ function corpus(): CorpusEntry[] {
         oracleSatisfiable(
           shape.edgeVariables,
           `Shape ${index} (${shape.family}) edges`,
-        ) &&
-        oracleUniqueRoom(shape),
+        ),
       conflictCount: conflicts.length,
       delegatedRejection,
     });
@@ -958,8 +945,9 @@ function corpus(): CorpusEntry[] {
         edgeVariableTypes: Object.fromEntries(edgeTypeCounts),
         pairsPerShape: Object.fromEntries(pairCounts),
         uniqueEdgeShapes: withUnique.length,
-        uniqueEdgeRefused: withUnique.filter(
-          (entry) => !oracleUniqueRoom(entry.shape),
+        uniqueEdgeCapped: withUnique.filter(
+          (entry) =>
+            oracleUniqueValues(entry.shape) < pairCount(entry.shape.nodeCount),
         ).length,
         tieStrengthShapes: entries.filter(
           (entry) => entry.shape.tieStrengthEdgeId !== undefined,
@@ -1024,7 +1012,10 @@ describe(`solver acceptance corpus (${SHAPES} shapes, shard ${SHARD})`, () => {
         const { shape } = entry;
         const codebook = codebookFor(shape);
         const stages = stagesFor(shape);
-        const expectedEdges = pairCount(shape.nodeCount);
+        const expectedEdges = Math.min(
+          pairCount(shape.nodeCount),
+          oracleUniqueValues(shape),
+        );
 
         /** Every entity of one scope, checked against that scope's rules. */
         const checkEntities = (

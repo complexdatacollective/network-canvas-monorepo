@@ -23,11 +23,10 @@ import {
   COMPOSER_RENDERING_CONFLICT,
 } from './generateNetwork/constraints/composerRenderings.ts';
 import { SyntheticDataConstraintError } from './generateNetwork/constraints/error.ts';
-import { analyseFeasibility } from './generateNetwork/constraints/feasibility.ts';
+import { readFeasibility } from './generateNetwork/constraints/feasibility.ts';
 import { checkedConstraints } from './generateNetwork/constraints/presence.ts';
 import { reachableStagesForFeasibility } from './generateNetwork/constraints/reachableStages.ts';
 import {
-  edgeVariablesAskedWhenShown,
   nodeWriteLineages,
   variablesNoFormAsks,
   writtenAfter,
@@ -60,6 +59,7 @@ import {
   handleSociogram,
   handleTieStrengthCensus,
 } from './generateNetwork/stageHandlers.ts';
+import { uniqueRoom } from './generateNetwork/uniqueRoom.ts';
 import { ValueGenerator } from './ValueGenerator.ts';
 
 export type GenerateNetworkParams = {
@@ -184,15 +184,15 @@ export function generateNetwork(
   // every seed rather than only on the ones that happen to reach the
   // contradiction. The roster rows go in because they bound how many people a
   // roster stage can add, and a stage that adds none needs no values at all.
-  const conflicts = analyseFeasibility(
+  const feasibility = readFeasibility(
     renderedCodebook,
     feasibilityStages,
     resolvedConfig,
     externalData,
     respectSkipLogicAndFiltering,
   );
-  if (conflicts.length > 0) {
-    throw new SyntheticDataConstraintError(conflicts);
+  if (feasibility.conflicts.length > 0) {
+    throw new SyntheticDataConstraintError(feasibility.conflicts);
   }
 
   const runSeed = seed ?? Math.floor(Math.random() * 100000);
@@ -262,10 +262,17 @@ export function generateNetwork(
       ]),
     ),
     writtenLater: (ref) => later(ref, running),
-    // From the stages that feasibility read, so the edges' draw and the
-    // feasibility count agree about which variables a new edge is given. A
-    // stage that feasibility left out is one that no route reaches.
-    edgeVariablesAskedWhenShown: edgeVariablesAskedWhenShown(feasibilityStages),
+    // Read from the stages that feasibility read, so the generator adds no
+    // more people than the values that feasibility counted allow.
+    room: uniqueRoom({
+      stages: feasibilityStages,
+      counts: feasibility.counts,
+      uniqueSpaces: feasibility.uniqueSpaces,
+      respectSkipLogicAndFiltering,
+      running: () => stages[running],
+      nodes: () => draft.nodes,
+      edges: () => draft.edges,
+    }),
   };
 
   // Before the first stage runs, so a value a later prompt fixes is out of the

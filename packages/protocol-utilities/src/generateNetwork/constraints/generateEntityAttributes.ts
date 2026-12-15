@@ -832,8 +832,6 @@ type EntityDrawOptions = Readonly<{
   existing?: Readonly<Record<string, VariableValue>>;
   only?: Set<string>;
   checked?: ReadonlySet<string>;
-  /** The values of `existing` that the form cannot read (`presentConstraints`). */
-  unseen?: ReadonlySet<string>;
   answers?: ReadonlySet<string>;
   owner?: string;
 }>;
@@ -1141,7 +1139,6 @@ function presentDraw(
     drawn: only,
     held,
     checked: options?.checked ?? NO_CHECKED_VALUES,
-    ...(options?.unseen === undefined ? {} : { unseen: options.unseen }),
     ...(later === undefined ? {} : { later }),
   });
 

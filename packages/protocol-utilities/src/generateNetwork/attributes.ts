@@ -94,8 +94,7 @@ function checkedConstraintsFor(
  * both, or a rule whose target sits outside the subset has nothing to resolve
  * against. A partial regeneration applies only the rules between the values
  * that are present, as `generateEntityAttributes` says, with `checked` and
- * `answers` saying which of `existing` a form checks and can change, and
- * `unseen` which of them it cannot read.
+ * `answers` saying which of `existing` a form checks and can change.
  * `owner` is the id of the entity, whose claims in the `unique` slots the
  * draw replaces.
  */
@@ -108,7 +107,6 @@ export function generateAttributesForEntity(
     existing?: Readonly<Record<string, VariableValue>>;
     only?: Set<string>;
     checked?: ReadonlySet<string>;
-    unseen?: ReadonlySet<string>;
     answers?: ReadonlySet<string>;
   },
 ): Record<string, VariableValue> {
@@ -133,7 +131,6 @@ export function drawAnswers(
     existing: Readonly<Record<string, VariableValue>>;
     only: Set<string>;
     checked?: ReadonlySet<string>;
-    unseen?: ReadonlySet<string>;
     answers?: ReadonlySet<string>;
   },
 ): ReadonlySet<string> {

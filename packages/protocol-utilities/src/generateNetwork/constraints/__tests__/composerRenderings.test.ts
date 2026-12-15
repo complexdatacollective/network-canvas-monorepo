@@ -299,11 +299,11 @@ describe('NetworkComposer field renderings', () => {
     );
   });
 
-  // The count has to read the same window the draw does, or feasibility spends
-  // values the generator cannot reach. A one-day window holds one value, and
-  // the stage can create more people than that.
+  // The count has to read the same window the draw does, or the generator
+  // adds people for whom no value is left. A one-day window holds one value,
+  // and the stage requires nobody, so it adds one person.
   it('counts a unique value space against the composer window', () => {
-    const generate = () =>
+    const generate = (seed = 11) =>
       generateNetwork({
         ...ENGLISH_FORMS,
         codebook: codebookWith({
@@ -320,19 +320,13 @@ describe('NetworkComposer field renderings', () => {
             ],
           }),
         ],
-        seed: 11,
-        config: { today: TODAY },
+        seed,
+        config: { today: TODAY, nodeCount: { min: 3, max: 3 } },
       });
 
-    expect(generate).toThrow(SyntheticDataConstraintError);
-    try {
-      generate();
-    } catch (error) {
-      if (!(error instanceof SyntheticDataConstraintError)) throw error;
-      expect(error.conflicts).toHaveLength(1);
-      expect(error.conflicts[0]?.variableNames).toEqual(['Born']);
-      expect(error.conflicts[0]?.rules).toEqual(['unique']);
-      expect(error.conflicts[0]?.reason).toContain('only 1 distinct values');
+    for (const seed of [11, 12, 13]) {
+      const { network } = generate(seed);
+      expect(valuesOf(network.nodes, 'born')).toEqual(['2020-06-15']);
     }
   });
 
@@ -675,10 +669,11 @@ describe('NetworkComposer field renderings', () => {
           }),
         ],
         seed: 7,
-        config: { today: TODAY },
+        config: { today: TODAY, nodeCount: { min: 3, max: 3 } },
       });
 
-    expect(generate).toThrow(SyntheticDataConstraintError);
-    expect(generate).toThrow('only 1 distinct values');
+    // The stage requires nobody, so it adds the one person whom the one
+    // choice allows.
+    expect(valuesOf(generate().network.nodes, 'flag')).toEqual([true]);
   });
 });

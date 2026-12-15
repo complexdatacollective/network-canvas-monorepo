@@ -7,7 +7,7 @@ import {
   type NcNode,
 } from '@codaco/shared-consts';
 
-import { constraintsFor, generateAttributesForEntity } from './attributes.ts';
+import { generateAttributesForEntity } from './attributes.ts';
 import type { EntityScopeRef } from './constraints/generateEntityAttributes.ts';
 import type { GenerationContext } from './context.ts';
 
@@ -51,7 +51,10 @@ export type PairEdge = {
 
 /**
  * Considers every unordered pair of nodes, creating an edge of `edgeType` with
- * the given per-pair `probability`.
+ * the given per-pair `probability`. Each new edge is drawn the variables of
+ * `drawn`, those that the creating stage asks on it, and no others: an edge
+ * has a value only for a variable that some stage writes on it, and a later
+ * stage writes its own (`edgeVariablesDrawnOnCreation`).
  *
  * A pair `existingEdges` already joins with an edge of the type is reused
  * rather than drawn again, because that is what the interview does: every
@@ -67,6 +70,7 @@ export function createEdgesForPairs(
   edgeType: string,
   probability: number,
   existingEdges: NcEdge[],
+  drawn: ReadonlySet<string> = new Set(),
 ): {
   created: PairEdge[];
   reused: PairEdge[];
@@ -76,19 +80,11 @@ export function createEdgesForPairs(
   const reused: PairEdge[] = [];
   const negativeIndices: [number, number][] = [];
 
-  // A field that an Alter Edge Form asks only inside a logic block is
-  // answered by that form when the block shows it (`answerForm`), so a new
-  // edge is not given it. Every other variable of the type is drawn here.
   const scope: EntityScopeRef = { entity: 'edge', type: edgeType };
-  const askedWhenShown = ctx.edgeVariablesAskedWhenShown.get(edgeType);
-  const only =
-    askedWhenShown === undefined || askedWhenShown.size === 0
-      ? undefined
-      : new Set(
-          [...constraintsFor(ctx, scope).keys()].filter(
-            (variable) => !askedWhenShown.has(variable),
-          ),
-        );
+  const only = new Set(drawn);
+  // No more edges than the values left allow for the `unique` answers that
+  // they must give (`uniqueRoom`). No stage requires an edge.
+  const room = ctx.room?.edgeRoom(edgeType) ?? Infinity;
 
   for (let i = 0; i < nodes.length; i++) {
     for (let j = i + 1; j < nodes.length; j++) {
@@ -113,15 +109,17 @@ export function createEdgesForPairs(
         continue;
       }
 
-      if (ctx.valueGen.randomFloat(0, 1) < probability) {
+      if (
+        ctx.valueGen.randomFloat(0, 1) < probability &&
+        created.length < room
+      ) {
         const id = uuid();
-        const attrs = generateAttributesForEntity(
-          ctx,
-          scope,
-          created.length,
-          id,
-          only === undefined ? undefined : { only },
-        );
+        const attrs =
+          only.size === 0
+            ? {}
+            : generateAttributesForEntity(ctx, scope, created.length, id, {
+                only,
+              });
 
         created.push({
           indices: [i, j],

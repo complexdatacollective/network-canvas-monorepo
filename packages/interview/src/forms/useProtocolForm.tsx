@@ -266,7 +266,9 @@ function ProtocolFormDocument({
  * @param newEntityAttributes - What a new entity is created with besides the
  *                    form's answers (a Name Generator prompt's additional
  *                    attributes), which the fields' text can show while the
- *                    entity is being created.
+ *                    entity is being created, and which the fields' rules
+ *                    compare with, as a quick-add field's do
+ *                    (`QuickNodeForm`).
  * @param labelNode - How the interface names the node the form describes,
  *                    when it shows its nodes by labels of its own (Family
  *                    Pedigree's), given the node's attributes as the form's
@@ -321,7 +323,9 @@ export default function useProtocolForm({
   formValueAliases?: Readonly<Record<string, string>>;
   unavailableVariables?: readonly string[];
   precedingVariables?: readonly string[];
-  newEntityAttributes?: Readonly<Record<string, unknown>>;
+  newEntityAttributes?: Readonly<
+    NonNullable<ValidationContext['currentEntityAttributes']>
+  >;
   labelNode?: LabelNode;
   isParticipant?: boolean;
 }) {
@@ -412,11 +416,17 @@ export default function useProtocolForm({
       stageSubject,
       formVariables,
       ...(currentEntityId !== undefined ? { currentEntityId } : {}),
+      // A new entity is created with these values, so the rules of the
+      // fields compare with them while it is being created.
+      ...(currentEntityId === undefined && newEntityAttributes !== undefined
+        ? { currentEntityAttributes: newEntityAttributes }
+        : {}),
       ...(formValueAliases !== undefined ? { formValueAliases } : {}),
     };
   }, [
     baseValidationContext,
     currentEntityId,
+    newEntityAttributes,
     formValueAliases,
     formVariables,
     stableSubject,

@@ -276,7 +276,6 @@ describe('answerClaims', () => {
         ]),
         edge: new Map(),
       },
-      edgeVariablesAskedWhenShown: new Map(),
     };
   };
 

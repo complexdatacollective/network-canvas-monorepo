@@ -331,12 +331,12 @@ describe('a rule never compares with an answer that the form hides', () => {
     }
   });
 
-  it('never compares with a prompt’s attribute on a name generator form', () => {
-    // The interview gives each person the prompt's attributes only once the
-    // form is submitted, and the form compares only with its own answers. So
-    // the person keeps Close, and Not close may take either value, whatever
-    // the form shows. Not close is asked in a block that is always shown, so
-    // the form draws it, not the person's creation.
+  it('never compares with a prompt’s attribute whose field the name generator form hides', () => {
+    // The form reads a variable that it asks only from its own answers, so
+    // while it hides Close it does not read the value that the prompt gives
+    // Close. So the person keeps Close, and Not close may take either value.
+    // Not close is asked in a block that is always shown, so the form draws
+    // it, not the person's creation.
     const stages = [
       nameGenerator(
         [

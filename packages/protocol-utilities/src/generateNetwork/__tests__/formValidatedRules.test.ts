@@ -453,14 +453,16 @@ const nodesOf = (network: NcNetwork) =>
 const edgesOf = (network: NcNetwork) =>
   network.edges.map((edge) => edge[entityAttributesProperty]);
 
-describe('a Name Generator form does not compare with the values that its prompt gives', () => {
-  it('is not refused for a rule against those values', () => {
+describe('a Name Generator form compares with the values that its prompt gives, as a quick-add field does', () => {
+  it('is refused for a rule that no answer can meet against those values', () => {
     const stages = [
       nameGenerator('ng', [field(NAME, 'ng-'), field(ONLY_TRUE, 'ng-')], 2, {
         given: { [K2]: true },
       }),
     ];
-    expect(reasonsOf(stages)).toEqual([]);
+    expect(reasonsOf(stages)).toEqual([
+      { reasonCode: 'fixedCompletion', variableNames: ['k2', 'only_true'] },
+    ]);
   });
 
   it('is still refused where a later form compares with the stored value', () => {
@@ -473,15 +475,15 @@ describe('a Name Generator form does not compare with the values that its prompt
     ]);
   });
 
-  it('draws an answer for every person, as no rule ties it to the prompt value', () => {
+  it('draws an answer that meets the rule against the prompt value', () => {
     const stages = [
-      nameGenerator('ng', [field(NAME, 'ng-'), field(SAME_AS_K1, 'ng-')], 2, {
+      nameGenerator('ng', [field(NAME, 'ng-'), field(SAME_AS_K1, 'ng-')], 1, {
         given: { [K1]: true },
       }),
     ];
     for (const network of networks(stages)) {
       const answers = nodesOf(network).map((node) => node[SAME_AS_K1]);
-      expect(new Set(answers)).toEqual(new Set([false, true]));
+      expect(answers).toEqual([true]);
     }
   });
 });
@@ -498,7 +500,10 @@ describe('a unique edge answer is counted only on the edges that a form asks', (
     expect(reasonsOf(stages)).toEqual([]);
   });
 
-  it('counts every edge that exists when the form runs', () => {
+  it('counts every edge that exists when the form runs, and creates no more than its values allow', () => {
+    // No stage requires an edge, so the protocol is not refused. The two
+    // censuses create no more edges than the form's two values allow, and the
+    // form gives each of them its own value.
     const stages = [
       nameGenerator('ng1', [field(NAME, 'ng1-')], 2),
       dyadCensus('dc1'),
@@ -506,12 +511,12 @@ describe('a unique edge answer is counted only on the edges that a form asks', (
       dyadCensus('dc2'),
       alterEdgeForm('aef', [field(EDGE_UNIQUE, 'aef-')]),
     ];
-    expect(reasonsOf(stages)).toEqual([
-      {
-        reasonCode: 'insufficientUniqueValues',
-        variableNames: ['edge_unique'],
-      },
-    ]);
+    expect(reasonsOf(stages)).toEqual([]);
+    for (const network of networks(stages)) {
+      const answers = edgesOf(network).map((edge) => edge[EDGE_UNIQUE]);
+      expect(answers).toHaveLength(2);
+      expect(new Set(answers)).toEqual(new Set([true, false]));
+    }
   });
 });
 
@@ -543,17 +548,38 @@ describe('a sameAs rule narrows the unique values only of the people whose form 
 });
 
 describe('a value that people added from a data file may carry', () => {
-  const panel = { id: testId('panel'), title: en('Known'), dataSource: 'file' };
+  const panelMapping = (variables: string[]) => ({
+    id: testId('panel'),
+    title: en('Known'),
+    dataSource: 'file',
+    columnMapping: variables.map((variable) => ({
+      column: `column-${variable}`,
+      variable,
+    })),
+  });
+  const panel = panelMapping([X]);
   const hiddenWhenX = alterForm('alter', [
     whenMissing(X, [field(U, 'alter-')]),
   ]);
 
-  it('is not read as always missing', () => {
+  it('is not read as always missing where a column of the panel is mapped to it', () => {
     const stages = [
       nameGenerator('ng', [field(NAME, 'ng-')], 3, { panels: [panel] }),
       hiddenWhenX,
     ];
     expect(reasonsOf(stages)).toEqual([]);
+  });
+
+  it('is always missing where no column of the panel is mapped to it', () => {
+    const stages = [
+      nameGenerator('ng', [field(NAME, 'ng-')], 3, {
+        panels: [panelMapping([K1])],
+      }),
+      hiddenWhenX,
+    ];
+    expect(reasonsOf(stages)).toEqual([
+      { reasonCode: 'insufficientUniqueValues', variableNames: ['u'] },
+    ]);
   });
 
   it('is always missing without the panel, so the field is asked of everyone', () => {
@@ -830,6 +856,297 @@ describe('a value that a later form asks again', () => {
       expect(second[SAME_AS_K1]).toBe(false);
       expect(first[K1]).toBe(true);
       expect(first[SAME_AS_K1]).toBe(true);
+    }
+  });
+});
+
+describe('an entity carries only the values that some stage writes', () => {
+  it('leaves empty every edge variable that no stage writes', () => {
+    // The Tie Strength Census writes Strength, and nothing writes the other
+    // edge variables, so a census edge carries Strength alone.
+    const stages = [
+      nameGenerator('ng', [field(NAME, 'ng-')], 3),
+      tieStrengthCensus('tsc', STRENGTH),
+    ];
+    for (const network of networks(stages)) {
+      expect(network.edges.length).toBeGreaterThan(0);
+      for (const edge of edgesOf(network)) {
+        expect(Object.keys(edge)).toEqual([STRENGTH]);
+      }
+    }
+  });
+
+  it('gives a person from a data-file panel exactly the mapped attributes and the prompt values', () => {
+    // The interview adds a panel row's attributes and the prompt's values,
+    // and shows no form for that person.
+    const rows: NcNode[] = ['r1', 'r2', 'r3'].map((uid) => ({
+      [entityPrimaryKeyProperty]: uid,
+      type: PERSON,
+      [entityAttributesProperty]: { [X]: true },
+    }));
+    const stage = nameGenerator('ng', [field(NAME, 'ng-')], 3, {
+      given: { [K1]: true },
+      panels: [
+        {
+          id: testId('panel'),
+          title: en('Known'),
+          dataSource: 'file',
+          columnMapping: [{ column: 'column-x', variable: X }],
+        },
+      ],
+    });
+    let picked = 0;
+    for (const seed of SEEDS) {
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages: [stage],
+        seed,
+        externalData: { [stage.id]: rows },
+      });
+      for (const node of network.nodes) {
+        if (!['r1', 'r2', 'r3'].includes(node[entityPrimaryKeyProperty])) {
+          continue;
+        }
+        picked += 1;
+        expect(node[entityAttributesProperty]).toEqual({
+          [X]: true,
+          [K1]: true,
+        });
+      }
+    }
+    expect(picked).toBeGreaterThan(0);
+  });
+});
+
+describe('a stage adds no more people than the unique values allow, and never fewer than it requires', () => {
+  const askingFlag = (id: string, minNodes: number, maxNodes: number) =>
+    ({
+      ...nameGenerator(id, [field(NAME, `${id}-`), field(FLAG, `${id}-`)], 0),
+      behaviours: { minNodes, maxNodes },
+    }) as unknown as Stage;
+
+  const flagsOf = (network: NcNetwork) =>
+    nodesOf(network).map((node) => node[FLAG]);
+
+  it('is not refused, and stops once the values are spent, where the stage requires nobody', () => {
+    // A unique Boolean has two values, and the stage may add up to eight
+    // people.
+    const stages = [askingFlag('ng', 0, 8)];
+    expect(reasonsOf(stages)).toEqual([]);
+    for (const network of networks(stages)) {
+      const flags = flagsOf(network);
+      expect(flags.length).toBeLessThanOrEqual(2);
+      expect(new Set(flags).size).toBe(flags.length);
+      expect(flags.every((flag) => typeof flag === 'boolean')).toBe(true);
+    }
+  });
+
+  it('adds the people that it requires when the values allow them', () => {
+    const stages = [askingFlag('ng', 2, 8)];
+    expect(reasonsOf(stages)).toEqual([]);
+    for (const network of networks(stages)) {
+      expect(new Set(flagsOf(network))).toEqual(new Set([true, false]));
+    }
+  });
+
+  it('is refused where the people that it requires need more values than there are', () => {
+    expect(reasonsOf([askingFlag('ng', 3, 8)])).toEqual([
+      { reasonCode: 'insufficientUniqueValues', variableNames: ['flag'] },
+    ]);
+  });
+
+  it('keeps a value for each person whom a later stage requires', () => {
+    // The second stage requires one person, so the first stops after one.
+    const stages = [askingFlag('first', 0, 8), askingFlag('second', 1, 1)];
+    expect(reasonsOf(stages)).toEqual([]);
+    for (const network of networks(stages)) {
+      const second = network.nodes.filter(
+        (node) => node.stageId === testId('second'),
+      );
+      expect(second).toHaveLength(1);
+      const flags = flagsOf(network);
+      expect(flags.length).toBeLessThanOrEqual(2);
+      expect(new Set(flags).size).toBe(flags.length);
+      expect(flags.every((flag) => typeof flag === 'boolean')).toBe(true);
+    }
+  });
+});
+
+describe('a stage that has skip logic and runs', () => {
+  const askingFlag = (
+    id: string,
+    minNodes: number,
+    maxNodes: number,
+    skipLogic?: unknown,
+  ) =>
+    ({
+      ...nameGenerator(id, [field(NAME, `${id}-`), field(FLAG, `${id}-`)], 0),
+      behaviours: { minNodes, maxNodes },
+      ...(skipLogic === undefined ? {} : { skipLogic }),
+    }) as unknown as Stage;
+  // Shows the stage in every interview: no rule can fail.
+  const alwaysShown = {
+    action: 'SHOW',
+    filter: { join: 'AND', rules: [] },
+  };
+
+  it('adds the people that it requires, and an earlier stage keeps a value for each of them', () => {
+    const stages = [
+      askingFlag('first', 0, 8),
+      askingFlag('second', 2, 2, alwaysShown),
+    ];
+    for (const seed of SEEDS) {
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages,
+        seed,
+        respectSkipLogicAndFiltering: true,
+      });
+      const second = network.nodes.filter(
+        (node) => node.stageId === testId('second'),
+      );
+      expect(second).toHaveLength(2);
+      const flags = nodesOf(network).map((node) => node[FLAG]);
+      expect(new Set(flags).size).toBe(flags.length);
+      expect(flags.every((flag) => typeof flag === 'boolean')).toBe(true);
+    }
+  });
+
+  it('adds the people that it requires even once the values are spent', () => {
+    // Feasibility reads the second stage as one that may be skipped, so the
+    // protocol is not refused. The first stage requires one person, and
+    // leaves one value for the two people whom the second requires.
+    const stages = [
+      askingFlag('first', 1, 8),
+      askingFlag('second', 2, 2, alwaysShown),
+    ];
+    for (const seed of SEEDS) {
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages,
+        seed,
+        respectSkipLogicAndFiltering: true,
+      });
+      const second = network.nodes.filter(
+        (node) => node.stageId === testId('second'),
+      );
+      expect(second).toHaveLength(2);
+    }
+  });
+});
+
+describe('a Name Generator with a data-file panel', () => {
+  const stage = {
+    ...nameGenerator('ng', [field(NAME, 'ng-'), field(FLAG, 'ng-')], 0, {
+      panels: [
+        {
+          id: testId('panel'),
+          title: en('Known'),
+          dataSource: 'file',
+          columnMapping: [{ column: 'column-x', variable: X }],
+        },
+      ],
+    }),
+    behaviours: { minNodes: 0, maxNodes: 8 },
+  } as unknown as Stage;
+  const rows: NcNode[] = ['r1', 'r2', 'r3', 'r4'].map((uid) => ({
+    [entityPrimaryKeyProperty]: uid,
+    type: PERSON,
+    [entityAttributesProperty]: { [X]: true },
+  }));
+  const isRow = (node: NcNode) =>
+    rows.some(
+      (row) => row[entityPrimaryKeyProperty] === node[entityPrimaryKeyProperty],
+    );
+
+  it('makes up no more people than the unique values allow for the answers that its form asks', () => {
+    // The participant may add everyone from the panel, so the protocol is
+    // not refused. A person whom the generator makes up is asked the form.
+    expect(reasonsOf([stage])).toEqual([]);
+    for (const network of networks([stage])) {
+      const flags = nodesOf(network).map((node) => node[FLAG]);
+      expect(flags.length).toBeLessThanOrEqual(2);
+      expect(new Set(flags).size).toBe(flags.length);
+      expect(flags.every((flag) => typeof flag === 'boolean')).toBe(true);
+    }
+  });
+
+  it('still adds people from the panel, who answer nothing, once the values are spent', () => {
+    let fromPanel = 0;
+    for (const seed of SEEDS) {
+      const { network } = generateNetwork({
+        ...ENGLISH_FORMS,
+        codebook,
+        stages: [stage],
+        seed,
+        externalData: { [stage.id]: rows },
+      });
+      const madeUp = network.nodes.filter((node) => !isRow(node));
+      const flags = madeUp.map((node) => node[entityAttributesProperty][FLAG]);
+      expect(flags.length).toBeLessThanOrEqual(2);
+      expect(new Set(flags).size).toBe(flags.length);
+      expect(flags.every((flag) => typeof flag === 'boolean')).toBe(true);
+      fromPanel += network.nodes.length - madeUp.length;
+    }
+    expect(fromPanel).toBeGreaterThan(SEEDS.length * 2);
+  });
+});
+
+describe('a unique answer held equal to a value that the prompt gives', () => {
+  const quickAdd = (people: [number, number]): Stage =>
+    ({
+      id: testId('qa'),
+      label: en('Quick add'),
+      type: 'NameGeneratorQuickAdd',
+      subject: { entity: 'node', type: PERSON },
+      quickAdd: SAME_AS_K1,
+      prompts: [
+        {
+          id: testId('qa-prompt'),
+          text: en('Who?'),
+          additionalAttributes: [{ variable: K1, value: true }],
+        },
+      ],
+      behaviours: { minNodes: people[0], maxNodes: people[1] },
+    }) as unknown as Stage;
+  const asking = (people: [number, number]): Stage =>
+    ({
+      ...nameGenerator(
+        'ng',
+        [field(NAME, 'ng-'), field(SAME_AS_K1, 'ng-')],
+        0,
+        {
+          given: { [K1]: true },
+        },
+      ),
+      behaviours: { minNodes: people[0], maxNodes: people[1] },
+    }) as unknown as Stage;
+
+  it.each([
+    ['a Name Generator form', asking],
+    ['a quick-add field', quickAdd],
+  ])('is refused in %s when the stage requires two people', (_, stage) => {
+    expect(reasonsOf([stage([2, 2])])).toEqual([
+      {
+        reasonCode: 'insufficientUniqueValues',
+        variableNames: ['k1', 'same_as_k1'],
+      },
+    ]);
+  });
+
+  it.each([
+    ['a Name Generator form', asking],
+    ['a quick-add field', quickAdd],
+  ])('adds one person in %s when the stage requires nobody', (_, stage) => {
+    const stages = [stage([0, 8])];
+    expect(reasonsOf(stages)).toEqual([]);
+    for (const network of networks(stages)) {
+      const answers = nodesOf(network).map((node) => node[SAME_AS_K1]);
+      expect(answers.length).toBeLessThanOrEqual(1);
+      expect(answers.every((answer) => answer === true)).toBe(true);
     }
   });
 });

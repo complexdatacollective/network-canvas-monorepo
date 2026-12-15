@@ -465,7 +465,6 @@ describe('the registry claims the unique values of the answers that a form keeps
       ]),
       edge: new Map(),
     },
-    edgeVariablesAskedWhenShown: new Map(),
   });
 
   /** A network of `people` people, each with a name. */

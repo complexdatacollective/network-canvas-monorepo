@@ -25,15 +25,12 @@ const ruleKey = (id: string, rule: string): string =>
  * `asked` when the form always shows it, and `askedWhenShown` when it is
  * inside a logic block, which shows it only when the block's condition is
  * met. A value that the stage writes without a form is `given`: a prompt's
- * `additionalAttributes`, the mapped columns of a roster row, a bin, a
- * layout or a highlight. A
- * given value is present, so the rules of the variables that a form asks with
- * it or after it compare against it, but its own rules are never checked.
- *
- * `givenAfterForm` are the values that the stage gives a new entity once its
- * form is submitted: a Name Generator's form does not read the values that its
- * prompt gives the new person, so its rules do not compare against them. They
- * are present from the next stage on.
+ * `additionalAttributes`, the mapped columns of a data file's row, a bin, a
+ * layout or a highlight. A given value is present, so the rules of the
+ * variables that a form asks with it or after it compare against it, but its
+ * own rules are never checked. The form that a Name Generator or a quick-add
+ * field asks about a new person reads the values that the prompt gives that
+ * person (`currentEntityAttributes` in the interview's validation context).
  *
  * `asked` is `'remaining'` for a hand-built stage that declares no fields
  * and no values: it is read as asking every variable that it does not give.
@@ -42,7 +39,6 @@ export type StageWrite = Readonly<{
   asked: ReadonlySet<string> | 'remaining';
   askedWhenShown: ReadonlySet<string>;
   given: ReadonlySet<string>;
-  givenAfterForm?: ReadonlySet<string>;
 }>;
 
 /**
@@ -72,8 +68,8 @@ function givenBy(entity: EntityConstraints, step: StageWrite): string[] {
 /**
  * The variables of `entity` that `step` asks (`asked`), those that have a
  * value when its form is submitted (`written`: the variables that it asks and
- * those that it gives), those that it gives once its form is submitted
- * (`after`), and those whose values it may leave blank or clear (`uncertain`).
+ * those that it gives), and those whose values it may leave blank or clear
+ * (`uncertain`).
  */
 function readStep(
   entity: EntityConstraints,
@@ -82,7 +78,6 @@ function readStep(
 ): {
   asked: string[];
   written: string[];
-  after: string[];
   uncertain: string[];
 } {
   const given = givenBy(entity, step);
@@ -97,8 +92,7 @@ function readStep(
   const uncertain = whenShown
     ? []
     : [...fields.filter((id) => !isRequired(entity, id)), ...inBlocks];
-  const after = [...(step.givenAfterForm ?? [])].filter((id) => entity.has(id));
-  return { asked, written: [...asked, ...given], after, uncertain };
+  return { asked, written: [...asked, ...given], uncertain };
 }
 
 /**
@@ -130,12 +124,6 @@ type Presence = Readonly<{
    * drawn ones.
    */
   checked: ReadonlySet<string>;
-  /**
-   * The variables of `held` that the form cannot read, so that the rules of
-   * the drawn variables do not compare against them now: the values that a
-   * Name Generator's prompt gives the new person (`givenAfterForm`).
-   */
-  unseen?: ReadonlySet<string>;
   /**
    * What each later stage may ask on the entity, in interview order: one set
    * for each form (`writtenAfter`).
@@ -173,8 +161,7 @@ const restricted = new WeakMap<EntityConstraints, Map<string, PresentRules>>();
  * the variables that are drawn, and of those that are `checked`. A value that
  * the entity holds from an earlier stage keeps its own rules out of the draw:
  * a form that asks only one variable of a `sameAs` pair is not held to the
- * rule that the other variable declares. A value that the form cannot read
- * (`unseen`) is compared with nothing now.
+ * rule that the other variable declares.
  *
  * A variable that a later stage may write (`later`) and that has no value is
  * to come (`toCome`). The values drawn now should leave it a value, so the
@@ -207,7 +194,7 @@ const restricted = new WeakMap<EntityConstraints, Map<string, PresentRules>>();
  */
 export function presentConstraints(
   entity: EntityConstraints,
-  { drawn, held, checked, unseen, later = [] }: Presence,
+  { drawn, held, checked, later = [] }: Presence,
 ): PresentRules {
   const askedLater = (id: string) => later.some((step) => step.has(id));
 
@@ -225,10 +212,6 @@ export function presentConstraints(
   /** Whether the interview checks the rule `rule` of `id` against `target`. */
   const isChecked = (id: string, rule: string, target: string): boolean => {
     if (absent.has(target)) return false;
-    const askedNow = drawn.has(id) || checked.has(id);
-    if (askedNow && unseen?.has(target) === true) {
-      return later.some((step) => step.has(id) && !step.has(target));
-    }
     if (drawn.has(id)) {
       return (
         !toCome.has(target) ||
@@ -334,11 +317,7 @@ export function checkedConstraints(
   for (const lineage of lineages) {
     const present = new Set<string>();
     for (const step of lineage) {
-      const { asked, written, after, uncertain } = readStep(
-        entity,
-        step,
-        fields,
-      );
+      const { asked, written, uncertain } = readStep(entity, step, fields);
       for (const id of uncertain) present.delete(id);
       for (const id of written) present.add(id);
       for (const id of asked) {
@@ -350,7 +329,6 @@ export function checkedConstraints(
           }
         }
       }
-      for (const id of after) present.add(id);
     }
   }
 

@@ -3637,7 +3637,7 @@ describe('validation rules on generated edges', () => {
   });
 
   it('leaves blank the answer of an edge that no unique value is left for, rather than refusing', () => {
-    // No feasibility pass runs for edges either: `worstCaseEntityCounts` models
+    // No feasibility pass runs for edges either: `requiredEntityCounts` models
     // what a `generateNetwork` run fabricates from stage behaviours, while
     // these edges are the ones the caller asked for by name. A boolean holds
     // two values and this asks for three distinct ones, so the third edge is

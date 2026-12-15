@@ -16,7 +16,6 @@ import {
 import { ENGLISH_FORMS } from '../../__tests__/englishForms.ts';
 import { testId } from '../../__tests__/testId.ts';
 import { generateNetwork } from '../../generateNetwork.ts';
-import { SyntheticDataConstraintError } from '../constraints/error.ts';
 
 // A form's fields outside every logic block are always asked, so their
 // answers must be possible for every entity that the form describes, and the
@@ -275,16 +274,6 @@ const run = (stages: Stage[], book: Codebook, seed = 1): NcNetwork =>
     },
   }).network;
 
-/** The network, or the conflicts that refused it. */
-const attempt = (stages: Stage[], book: Codebook, seed: number) => {
-  try {
-    return { network: run(stages, book, seed) } as const;
-  } catch (error) {
-    if (!(error instanceof SyntheticDataConstraintError)) throw error;
-    return { conflicts: error.conflicts } as const;
-  }
-};
-
 const attributesOf = (network: NcNetwork) =>
   network.nodes.map((node) => node[entityAttributesProperty]);
 
@@ -407,8 +396,7 @@ describe('a field that logic never shows', () => {
     // Three edges, and one value of Edge number between them: Edge number is
     // shown only when an ego value that no form asks is true, so it is never
     // shown, and no edge is given it, neither when the edge is created nor by
-    // the form. (Every edge is given an edge variable that no form asks when
-    // it is created, so such a variable could show the block.)
+    // the form.
     const stages = threeEdges(
       alterEdgeForm(
         [whenTrue('ego', EGO_NEVER_ASKED, [field(EDGE_NUMBER)])],
@@ -420,8 +408,8 @@ describe('a field that logic never shows', () => {
       expect(edges).toHaveLength(3);
       for (const attributes of edges) {
         expect(attributes).not.toHaveProperty(EDGE_NUMBER);
-        // A variable that no form asks is still given when the edge is made.
-        expect(attributes[EDGE_NOTE]).toBeTypeOf('string');
+        // An edge has no value for a variable that no stage writes.
+        expect(attributes).not.toHaveProperty(EDGE_NOTE);
       }
     }
   });
@@ -604,8 +592,9 @@ describe('a field of an alter edge form that logic shows for some edges', () => 
 });
 
 describe('an edge variable that a form asks inside a logic block, and another stage asks of every edge', () => {
-  // Three edges and one value of Edge number: the protocol is refused before
-  // anything is drawn, because the other stage asks it of every edge.
+  // Three pairs and one value of Edge number. No stage requires an edge, so
+  // the protocol is not refused: because the other stage asks it of every
+  // edge, the generator creates only the one edge that its value allows.
   const hidesEdgeNumber = alterEdgeForm(
     [whenTrue('ego', EGO_NEVER_ASKED, [field(EDGE_NUMBER)])],
     [EDGE_NUMBER],
@@ -617,14 +606,10 @@ describe('an edge variable that a form asks inside a logic block, and another st
       hidesEdgeNumber,
       alterEdgeForm([field(EDGE_NUMBER)], [EDGE_NUMBER], 'asks-edge-number'),
     );
-    expect(attempt(stages, codebook(1), 1)).toMatchObject({
-      conflicts: [
-        {
-          reasonCode: 'insufficientUniqueValues',
-          variableNames: ['edge_number'],
-        },
-      ],
-    });
+    for (const seed of SEEDS) {
+      const edges = edgeAttributesOf(run(stages, codebook(1), seed));
+      expect(edges).toEqual([expect.objectContaining({ [EDGE_NUMBER]: 1 })]);
+    }
   });
 
   it('is not counted when only a Tie Strength Census answers it', () => {
@@ -656,20 +641,16 @@ describe('an edge variable that a form asks inside a logic block, and another st
   });
 
   it('is counted when a Network Composer edge form asks it', () => {
-    expect(
-      attempt(
+    for (const seed of SEEDS) {
+      const network = run(
         [networkComposer([EDGE_NUMBER]), hidesEdgeNumber],
         codebook(1),
-        1,
-      ),
-    ).toMatchObject({
-      conflicts: [
-        {
-          reasonCode: 'insufficientUniqueValues',
-          variableNames: ['edge_number'],
-        },
-      ],
-    });
+        seed,
+      );
+      // The composer's edge form checks the one value, so the composer
+      // creates one edge. The later form hides Edge number and clears it.
+      expect(edgeAttributesOf(network)).toEqual([{}]);
+    }
   });
 
   it('is given to every edge that a Network Composer creates when its edge form asks it', () => {

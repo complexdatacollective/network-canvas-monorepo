@@ -55,7 +55,6 @@ function makeContext(seed = 1): GenerationContext {
     // These tests pass their constraints to `generateEntityAttributes`
     // directly, so the context's per-type maps are never read.
     entityConstraints: { ego: new Map(), node: new Map(), edge: new Map() },
-    edgeVariablesAskedWhenShown: new Map(),
   };
 }
 

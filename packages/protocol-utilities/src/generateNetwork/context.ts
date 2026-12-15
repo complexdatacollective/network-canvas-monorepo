@@ -10,6 +10,7 @@ import type { ResolvedGenerationConfig } from './config.ts';
 import type { EntityScopeRef } from './constraints/generateEntityAttributes.ts';
 import type { EntityConstraints } from './constraints/types.ts';
 import type { UniqueRegistry } from './constraints/uniqueRegistry.ts';
+import type { UniqueRoom } from './uniqueRoom.ts';
 
 /**
  * The concrete member of the {@link Stage} discriminated union for a given
@@ -53,13 +54,6 @@ export type GenerationContext = {
     edge: Map<string, EntityConstraints>;
   };
   /**
-   * The variables of each edge type that an edge is not given when it is
-   * created, because the forms that ask them ask them only inside a logic
-   * block (`edgeVariablesAskedWhenShown`). An edge type without an entry is
-   * given every variable.
-   */
-  edgeVariablesAskedWhenShown: ReadonlyMap<string, ReadonlySet<string>>;
-  /**
    * Each node type's rules that the interview checks at some point
    * (`checkedConstraints`), which say which `unique` slots a value that a node
    * is given rather than drawn is held in (`uniqueSlotsHeldEqual`). A type
@@ -73,6 +67,13 @@ export type GenerationContext = {
    * (`presentConstraints`). Absent outside a run of the stages.
    */
   writtenLater?: (ref: EntityScopeRef) => readonly ReadonlySet<string>[];
+  /**
+   * How many more people or edges of a type the stage that is running may
+   * add before a `unique` answer that they must give runs out of values
+   * (`uniqueRoom`). Absent outside a run of the stages, where nothing limits
+   * them.
+   */
+  room?: UniqueRoom;
 };
 
 /**

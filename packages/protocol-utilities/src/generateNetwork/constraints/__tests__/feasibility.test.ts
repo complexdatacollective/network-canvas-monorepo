@@ -66,6 +66,16 @@ const egoFormAsking = (variable: string): Stage =>
  * An Alter Form that asks `variables` of every person who exists by then, so
  * the interview checks their rules on each of them.
  */
+/**
+ * The name generator, required to add as many people as it can (8): the
+ * protocol is refused only when the people that a stage must add need more
+ * values than there are.
+ */
+const requiredNameGenerator = {
+  ...nameGenerator,
+  behaviours: { minNodes: 8, maxNodes: 8 },
+} as unknown as Stage;
+
 const alterFormAsking = (...variables: string[]): Stage =>
   ({
     id: 'stage-alter-form',
@@ -1076,7 +1086,7 @@ describe('analyseFeasibility', () => {
     expect(conflicts[0]?.rules).toEqual(['differentFrom']);
   });
 
-  it('reports unique against a value space smaller than the worst-case count', () => {
+  it('reports unique against a value space smaller than the number of people that a stage must add', () => {
     const codebook = codebookWith({
       band: {
         name: 'Band',
@@ -1090,8 +1100,12 @@ describe('analyseFeasibility', () => {
       },
     });
 
-    // maxNodes 8 against a 3-value space.
-    const conflicts = analyseFeasibility(codebook, [nameGenerator], config);
+    // minNodes 8 against a 3-value space.
+    const conflicts = analyseFeasibility(
+      codebook,
+      [requiredNameGenerator],
+      config,
+    );
 
     expect(conflicts).toHaveLength(1);
     expect(conflicts[0]?.rules).toEqual(['unique']);
@@ -1101,7 +1115,7 @@ describe('analyseFeasibility', () => {
     // `p` alone is unbounded, so its own value space is unbounded too. The
     // generator draws the group once against the intersection, where `q` caps
     // it at three values (0, 0.01 and 0.02) — which the 8 nodes this stage
-    // can produce exhaust.
+    // must add exhaust.
     const codebook = codebookWith({
       p: {
         name: 'P',
@@ -1120,7 +1134,11 @@ describe('analyseFeasibility', () => {
       },
     });
 
-    const conflicts = analyseFeasibility(codebook, [nameGenerator], config);
+    const conflicts = analyseFeasibility(
+      codebook,
+      [requiredNameGenerator],
+      config,
+    );
 
     expect(conflicts).toHaveLength(1);
     expect(conflicts[0]?.rules).toEqual(['unique']);
@@ -1230,7 +1248,7 @@ describe('a unique group whose members a roster populates unevenly', () => {
     subject: { entity: 'node', type: 'person' },
     dataSource: 'roster-asset',
     prompts: [{ id: 'p1', text: 'Pick people' }],
-    behaviours: { maxNodes: 3 },
+    behaviours: { minNodes: 3, maxNodes: 3 },
   } as unknown as Stage;
 
   function row(id: string, attributes: Record<string, unknown>): NcNode {
@@ -1274,7 +1292,9 @@ describe('a unique group whose members a roster populates unevenly', () => {
     expect(conflicts).toHaveLength(1);
     expect(conflicts[0]?.rules).toEqual(['unique']);
     expect(conflicts[0]?.variableNames).toEqual(['A', 'B']);
-    expect(conflicts[0]?.reason).toContain('up to 3 nodes');
+    expect(conflicts[0]?.reason).toContain(
+      '3 nodes of this type must be added',
+    );
   });
 });
 
@@ -1345,7 +1365,9 @@ describe('roster values that a later stage asks on the people that it adds', () 
 
     expect(conflicts).toHaveLength(1);
     expect(conflicts[0]?.rules).toEqual(['unique']);
-    expect(conflicts[0]?.reason).toContain('up to 5 nodes');
+    expect(conflicts[0]?.reason).toContain(
+      '5 nodes of this type must be added',
+    );
     expect(() =>
       generateNetwork({
         ...ENGLISH_FORMS,
@@ -3390,6 +3412,11 @@ describe('roster rows whose values a later form asks, at the seam the counts fee
         color: 'node-color-seq-1',
         variables: {
           age: { name: 'Age', type: 'number', validation: { minValue: 18 } },
+          member: {
+            name: 'Member',
+            type: 'boolean',
+            validation: { required: true, unique: true },
+          },
         },
       },
     },
@@ -3419,7 +3446,7 @@ describe('roster rows whose values a later form asks, at the seam the counts fee
     subject: { entity: 'node', type: 'person' },
     dataSource: 'roster-asset',
     prompts: [{ id: 'p1', text: 'Pick people' }],
-    behaviours: { maxNodes: 3 },
+    behaviours: { minNodes: 3, maxNodes: 3 },
   } as unknown as Stage;
 
   const census = {
@@ -3458,35 +3485,44 @@ describe('roster rows whose values a later form asks, at the seam the counts fee
 
   it('counts the people that rows below the floor become', () => {
     // The ages are below the floor that Age declares, but the later form lets
-    // the participant change them. Three people make three pairs, and a
-    // two-value unique domain cannot cover them.
+    // the participant change them. The roster must add three people, and the
+    // later form asks each of them a unique Boolean, which has two values.
     const conflicts = analyseFeasibility(
       codebook,
-      [roster, alterFormAsking('age'), census, strengthForm],
+      [roster, alterFormAsking('age', 'member'), census, strengthForm],
       config,
       ages(5, 6, 7),
     );
 
     expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]?.reason).toMatch(
-      /up to 3 edges of this type can be generated/,
-    );
+    expect(conflicts[0]?.variableNames).toEqual(['Member']);
+    expect(conflicts[0]?.reason).toMatch(/3 nodes of this type must be added/);
   });
 
   it('refuses when the rows give ages that the floor admits', () => {
-    // Three admitted rows make three pairs, and a two-value unique domain
-    // cannot cover them.
     const conflicts = analyseFeasibility(
       codebook,
-      [roster, alterFormAsking('age'), census, strengthForm],
+      [roster, alterFormAsking('age', 'member'), census, strengthForm],
       config,
       ages(21, 22, 23),
     );
 
     expect(conflicts).toHaveLength(1);
-    expect(conflicts[0]?.reason).toMatch(
-      /up to 3 edges of this type can be generated/,
-    );
+    expect(conflicts[0]?.variableNames).toEqual(['Member']);
+    expect(conflicts[0]?.reason).toMatch(/3 nodes of this type must be added/);
+  });
+
+  it('does not refuse a unique edge answer, since no stage requires an edge', () => {
+    // Three people make three pairs and a two-value unique domain cannot
+    // cover them, but a participant may answer "no" for every pair.
+    expect(
+      analyseFeasibility(
+        codebook,
+        [roster, alterFormAsking('age'), census, strengthForm],
+        config,
+        ages(21, 22, 23),
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -3766,7 +3802,7 @@ describe('email addresses and text patterns', () => {
           },
         },
       }),
-      [nameGenerator],
+      [requiredNameGenerator],
       config,
     );
 

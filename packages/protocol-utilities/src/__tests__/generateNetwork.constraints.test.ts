@@ -791,6 +791,17 @@ describe('generateNetwork constraint conformance', () => {
           subject: { entity: 'node', type: 'person' },
           prompts: [{ id: 'p-dyad', text: 'Know?', createEdge: 'knows' }],
         } as unknown as Stage,
+        // An edge has a value only for a variable that some stage writes, so
+        // an earlier form gives each edge its Since.
+        {
+          id: 'stage-alter-edge-since',
+          type: 'AlterEdgeForm',
+          label: 'Alter edge form',
+          subject: { entity: 'edge', type: 'knows' },
+          form: {
+            fields: [{ id: 'field-0', variable: 'since', prompt: 'Since' }],
+          },
+        } as unknown as Stage,
         {
           id: 'stage-alter-edge',
           type: 'AlterEdgeForm',
@@ -3300,7 +3311,7 @@ describe('a unique value a prompt fixes', () => {
     expect(() =>
       flagsOn([fixingStage(3, 'stage-fix', ['flagged'])], 3),
     ).toThrow(
-      'only 2 distinct values are possible, but up to 3 nodes of this type can be generated',
+      'only 2 distinct values are possible, but 3 nodes of this type must be added',
     );
   });
 
