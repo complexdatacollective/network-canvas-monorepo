@@ -67,15 +67,15 @@ const messages = defineMessages({
   },
   answersWithVersions: {
     id: 'protocolBuilder.logicBlock.answersWithVersions',
-    defaultMessage: 'Answers with their own content',
+    defaultMessage: 'Answers that have separate content',
     description:
-      'Label of the list of the answers to an attribute, each with a checkbox: a ticked answer has content of its own in the logic block. Content for the other answers is under “Any other answer”.',
+      'Label of the list of the answers to an attribute, each with a checkbox: a ticked answer has separate content in the logic block, which is shown when the participant gives that answer. Content for the other answers is under “Any other answer”. The content is written by the researcher, not by the participant.',
   },
   answersWithWording: {
     id: 'protocolBuilder.inlineLogic.answersWithWording',
-    defaultMessage: 'Answers with their own wording',
+    defaultMessage: 'Answers that have separate wording',
     description:
-      'Label of the list of the answers to an attribute, each with a checkbox: a ticked answer has wording of its own in logic inside a sentence. Wording for the other answers is under “Any other answer”.',
+      'Label of the list of the answers to an attribute, each with a checkbox: for a ticked answer, the researcher writes separate wording in logic inside a sentence, which is shown when the participant gives that answer. Wording for the other answers is under “Any other answer”. The wording is written by the researcher, not by the participant.',
   },
   dropTitle: {
     id: 'protocolBuilder.logicBlock.dropTitle',

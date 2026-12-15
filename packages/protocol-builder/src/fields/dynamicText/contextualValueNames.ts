@@ -179,7 +179,8 @@ const nameMessages = defineMessages({
   },
   anchorIsParticipant: {
     id: 'protocolBuilder.contextualValues.anchorIsParticipant',
-    defaultMessage: 'The person they are added to is the participant',
+    defaultMessage:
+      'The person to whom the new relative is added is the participant',
     description:
       'Name of a Boolean contextual attribute: whether the family member to whom a new relative is added is the participant.',
   },
@@ -227,9 +228,10 @@ const nameMessages = defineMessages({
   },
   relation: {
     id: 'protocolBuilder.contextualValues.relation',
-    defaultMessage: 'Relation of the person being added or edited',
+    defaultMessage:
+      'Whether the person is being edited, or how the person is related to another family member',
     description:
-      'Name of a contextual attribute with several cases: how the family member being added or edited is related to the person they are added to, such as a parent or a sibling.',
+      'Name of a contextual attribute with several cases: whether the family member that a piece of wording is about is being edited, or how that family member is related to another family member. For example, a family member who is being added can be a parent or a sibling of the person to whom they are added, and a generated label can describe the partner of the relative whose name the label shows. One case is used when a generated label names the person whose relative it describes.',
   },
   sharedParents: {
     id: 'protocolBuilder.contextualValues.sharedParents',
@@ -335,15 +337,15 @@ const nameMessages = defineMessages({
   },
   anchorName: {
     id: 'protocolBuilder.contextualValues.anchorName',
-    defaultMessage: 'Name of the person they are added to',
+    defaultMessage: 'Name of the person to whom the new relative is added',
     description:
       'Name of a contextual attribute: the name of the family member to whom a new relative is added.',
   },
   ownerName: {
     id: 'protocolBuilder.contextualValues.ownerName',
-    defaultMessage: 'Name of the person whose relative they are',
+    defaultMessage: 'Name of the person whose relative the label describes',
     description:
-      'Name of a contextual attribute: the name of the family member whose relative is described by a generated label, as in “Ana’s mother”. “They” is the relative that the label describes.',
+      'Name of a contextual attribute: the name of the family member whose relative is described by a generated label, as in “Ana’s mother”.',
   },
   standInLabel: {
     id: 'protocolBuilder.contextualValues.standInLabel',
@@ -353,7 +355,7 @@ const nameMessages = defineMessages({
   },
   parentsChosen: {
     id: 'protocolBuilder.contextualValues.parentsChosen',
-    defaultMessage: 'Parents chosen',
+    defaultMessage: 'Parents that the participant chose',
     description:
       'Name of a contextual attribute: the names of the parents that the participant has chosen, shown as a list.',
   },
@@ -665,9 +667,10 @@ const caseMessages = defineMessages({
   },
   caseRelationOwner: {
     id: 'protocolBuilder.localizedMessage.caseRelationOwner',
-    defaultMessage: 'When the label names the person whose relative this is',
+    defaultMessage:
+      'When the label names the person whose relative it describes',
     description:
-      'Heading over the version of a generated label used when it names the family member whose relative it describes, as in “Ana’s mother”. “This” is the relative that the label describes.',
+      'Heading over the version of a generated label used when it names the family member whose relative it describes, as in “Ana’s mother”. “It” is the label.',
   },
   caseRelationChild: {
     id: 'protocolBuilder.localizedMessage.caseRelationChild',

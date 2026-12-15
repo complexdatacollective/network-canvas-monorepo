@@ -194,7 +194,7 @@ In the `simpsons-roster` example, the `name`, `occupation` and `gender` columns 
 
 The **Card display**, **Roster sorting** and **Roster search** sections offer only the attributes that columns are mapped to. If you change the stage's node type, the columns are mapped again for the new type.
 
-Each card, and each node created from it, is labeled with the node type's [Label](/en/design-protocols/key-concepts/node-labelling). By default, the Label shows the answer to an attribute whose name contains "name", so map the column that contains each item's name to an attribute such as `name`.
+Each card, and each node created from it, is labeled with the node type's [Label](/en/design-protocols/key-concepts/node-labelling). By default, the Label shows the answer to a Text attribute whose name contains "name", so map the column that contains each item's name to a Text attribute such as `name`.
 
 The settings of a side panel that adds nodes from a data file have **Data file columns** too, where you map the columns of the panel's file in the same way.
 

@@ -1,7 +1,7 @@
 ---
 title: Lógica de salto
 navOrder: 10
-translatedFrom: e4946284b695e3eabcd834702bb761ade89b0cd3
+translatedFrom: 5a58a68007d6487b310a51dbb76ffce91f0d450b
 ---
 
 <Definition>
@@ -51,7 +51,7 @@ Construir las reglas es la parte más fundamental de la creación de la lógica 
 
 Los operadores disponibles para una regla de atributo dependen del tipo de la variable, igual que en el [filtrado de la red](/es/design-protocols/key-concepts/network-filtering). Las variables de texto se pueden comparar con _es exactamente_, _no es_ y, en los protocolos del esquema 8 y posteriores, _contiene_ y _no contiene_. En las variables ordinales y categóricas, los operadores _incluye_ y _excluye_ admiten **varios** valores seleccionados, de modo que una sola regla puede coincidir con cualquiera de varias opciones.
 
-Para cualquier atributo, una regla también puede usar **existe** o **no existe** para comprobar si el atributo tiene respuesta. Un número igual a 0, o una respuesta de sí o no que sea «no», cuenta como respuesta. Una respuesta de texto vacía o que solo contiene espacios, y una respuesta categórica sin ninguna opción seleccionada, no cuentan como respuesta. Esta es la misma comprobación que determina si se ha respondido una pregunta obligatoria.
+Para cualquier atributo, una regla también puede usar **existe** o **no existe** para comprobar si el atributo tiene respuesta. Un número igual a 0, o una respuesta booleana que sea «no», cuenta como respuesta. Una respuesta de texto vacía o que solo contiene espacios, y una respuesta categórica sin ninguna opción seleccionada, no cuentan como respuesta. Esta es la misma comprobación que determina si se ha respondido una pregunta obligatoria.
 
 ## El operador de unión {#the-join-operator}
 

@@ -195,7 +195,7 @@ describe('the questions a tie-strength census asks about a pair', () => {
     ).toHaveAccessibleDescription(
       // The field's required marker is read out first, so the hint is matched
       // as the end of the description rather than the whole of it.
-      /Refer clearly to the two nodes shown, and phrase the prompt so that every point of the scale, and the decline response, is a sensible answer\. To show the two nodes’ labels in the prompt, choose “First node: Label” and “Second node: Label” from the Attribute menu in the toolbar\.\s*$/,
+      /Refer clearly to the two nodes shown\. Phrase the prompt so that every point of the scale is a sensible answer, and so is the decline response, which participants choose to say that the two nodes are not connected\. To show the two nodes’ labels in the prompt, choose “First node: Label” and “Second node: Label” from the Attribute menu in the toolbar\.\s*$/,
     );
   });
 

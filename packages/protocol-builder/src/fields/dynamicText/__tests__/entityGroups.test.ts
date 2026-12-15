@@ -249,7 +249,8 @@ describe('the groups of the Insert attribute menu', () => {
     const node = groups.find((group) => group.id === 'node-dynamic');
     expect(node?.action).toMatchObject({
       label: 'Create dynamic attribute',
-      description: 'Adds it to the Person node type.',
+      description:
+        'The new dynamic attribute is added to the Person node type.',
     });
     node?.action?.onAction();
     expect(create).toHaveBeenCalledWith({
@@ -262,7 +263,9 @@ describe('the groups of the Insert attribute menu', () => {
     const ego = groups.find((group) => group.id === 'ego-dynamic');
     expect(ego).toMatchObject({
       options: [],
-      action: { description: 'Adds it to the participant.' },
+      action: {
+        description: 'The new dynamic attribute is added to the participant.',
+      },
     });
   });
 

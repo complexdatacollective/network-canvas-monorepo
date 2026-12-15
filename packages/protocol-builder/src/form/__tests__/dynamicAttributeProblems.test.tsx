@@ -118,12 +118,12 @@ describe('codebookDefinitionProblems', () => {
       [
         NICKNAME,
         undefined,
-        'Each “If” needs at least one rule. Select the logic to add a rule, or delete the logic.',
+        'Each “If” needs at least one rule. Select the logic to open its settings, then add a rule or delete the logic.',
       ],
       [
         LABEL_DEFINITION_KEY,
         undefined,
-        'Each “If” needs at least one rule. Select the logic to add a rule, or delete the logic.',
+        'Each “If” needs at least one rule. Select the logic to open its settings, then add a rule or delete the logic.',
       ],
     ]);
   });

@@ -253,7 +253,7 @@ export const CreateADynamicAttribute: Story = {
       name: /Create dynamic attribute/,
     });
     await expect(create).toHaveAccessibleDescription(
-      'Adds it to the participant.',
+      'The new dynamic attribute is added to the participant.',
     );
     await userEvent.click(create);
 

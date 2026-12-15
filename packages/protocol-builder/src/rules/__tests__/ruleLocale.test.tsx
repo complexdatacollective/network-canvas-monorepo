@@ -211,7 +211,7 @@ describe('a rule being written when the language changes', () => {
     // store loses both, which is the loss a researcher would see.
     await user.click(
       screen.getByRole('radio', {
-        name: 'Participant - match one of the participant’s attributes.',
+        name: 'Participant - compare one of the participant’s attributes.',
       }),
     );
     await chooseAttributeById(

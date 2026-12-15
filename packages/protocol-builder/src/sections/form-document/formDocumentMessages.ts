@@ -240,7 +240,7 @@ export const formDocumentMessages = defineMessages({
   },
   datetimeType: {
     id: 'protocolBuilder.formDocument.datetimeType',
-    defaultMessage: 'A date on the calendar.',
+    defaultMessage: 'A calendar date.',
     description: 'Explains the Date type of attribute, in the list of types.',
   },
   booleanType: {

@@ -163,7 +163,7 @@ describe('the rules of a logic block in a form', () => {
     );
     if (flagged === null) throw new Error('flagged is not listed');
     expect(flagged).toHaveTextContent(
-      'A field inside this logic block collects this attribute, so it cannot be used to choose which version of the block is shown.',
+      'A field inside this logic block collects the answer to this attribute, so this attribute cannot be used to choose which version of the block is shown.',
     );
     await closeAttributePicker(harness.user);
   });

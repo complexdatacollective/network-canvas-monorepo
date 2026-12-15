@@ -2,7 +2,7 @@
 navOrder: 1
 title: Construire un protocole
 toc: true
-translatedFrom: bc97865a5bf9cbc68cd597331293ea2634edb3c3
+translatedFrom: 42d32b3cb9ca6cb87035a6ab95b688c57d2a09a9
 ---
 
 <SummaryCard duration="2 heures">
@@ -70,7 +70,7 @@ La section **Contenu** contient ce que les personnes participantes verront sur c
 
 ### Ajouter des images, des vidéos et des fichiers audio {#adding-images-video-and-audio}
 
-Une page peut aussi afficher des images, des vidéos et des fichiers audio. Pour ajouter un fichier, placez le curseur à l’endroit voulu et choisissez, dans la barre d’outils de l’éditeur, le bouton image (**Insert image**), vidéo (**Insert video**) ou audio (**Insert audio**). Choisissez ensuite le fichier, soit depuis votre appareil, soit dans la [bibliothèque de ressources](/fr/design-protocols/key-concepts/resources). Le fichier est ajouté au texte sous forme de bloc, que vous pouvez faire glisser à un autre endroit. Sélectionnez un bloc pour ouvrir ses paramètres, où vous pouvez rédiger une **Description** pour les personnes participantes qui utilisent un lecteur d’écran, et choisir la taille d’affichage du fichier ainsi que sa position sur la page.
+Une page peut aussi afficher des images, des vidéos et des fichiers audio. Pour ajouter un fichier, placez le curseur à l’endroit voulu et choisissez, dans la barre d’outils de l’éditeur, le bouton image (**Insert image**), vidéo (**Insert video**) ou audio (**Insert audio**). Choisissez ensuite le fichier, soit depuis votre appareil, soit dans la [bibliothèque de ressources](/fr/design-protocols/key-concepts/resources). Le fichier est ajouté au texte sous forme de bloc, que vous pouvez faire glisser à un autre endroit. Pour ouvrir les paramètres d’un bloc, sélectionnez le bloc, puis choisissez son bouton de paramètres ou appuyez sur Entrée. Dans les paramètres, vous pouvez rédiger une **Description** pour les personnes participantes qui utilisent un lecteur d’écran. Pour modifier la taille d’une image ou d’une vidéo, sélectionnez-la et faites glisser la poignée située dans son coin inférieur.
 
 </AppOnly>
 
@@ -168,11 +168,11 @@ Cliquez sur **Save and Return** (enregistrer et revenir) pour créer le type de 
 
 <AppOnly app="current">
 
-Créez ensuite un attribut d’ajout rapide, qui enregistrera les données saisies pour chaque alter (chaque personne que la personne participante cite pendant l’entretien). Sauf si vous avez une bonne raison de faire autrement, cet attribut devrait s’appeler « name ». Interviewer utilisera cet attribut comme libellé de chaque nœud créé dans cette étape.
+Créez ensuite un attribut d’ajout rapide, qui enregistrera les données saisies pour chaque alter (chaque personne que la personne participante cite pendant l’entretien). Sauf si vous avez une bonne raison de faire autrement, cet attribut devrait s’appeler « name ». Le [Libellé](/fr/design-protocols/key-concepts/node-labelling) du type de nœud affiche alors la réponse à cet attribut sur chaque nœud créé dans cette étape.
 
 Pour le créer, cliquez sur la zone située sous **Sélectionnez un attribut**. Une liste s’ouvre en dessous, avec un champ de recherche, **Rechercher ou créer un attribut**, au-dessus des attributs que ce type de nœud possède déjà. Saisissez le nom de votre attribut (par exemple « name »). Comme rien ne correspond encore, la première ligne propose **Créer « name »**, avec **Nouvel attribut de type « Texte »** en dessous. Choisissez-la : le nouvel attribut est créé et sélectionné comme attribut d’ajout rapide.
 
-Ce que la personne participante saisit dans le champ d’ajout rapide est la seule information qu’elle fournit pour chaque nœud ; un attribut créé ici est donc **obligatoire** par défaut. Si vous souhaitez permettre aux personnes participantes de laisser le champ vide, désactivez **Réponse obligatoire** dans la section **Validation**, sous le sélecteur.
+Ce que la personne participante saisit dans le champ d’ajout rapide est la seule information qu’elle fournit pour chaque nœud ; un attribut créé ici est donc **obligatoire** par défaut. Si vous souhaitez permettre aux personnes participantes de laisser le champ vide, décochez **Réponse obligatoire** dans la section **Validation**, sous le sélecteur.
 
 </AppOnly>
 
@@ -253,7 +253,7 @@ Les champs recueillent des données sur les alters ou sur l’ego (la personne p
 
 Commencez par donner un titre au formulaire, afin d’indiquer à la personne participante quelles informations vous souhaitez recueillir. Dans le champ **Titre de la boîte de dialogue**, saisissez « Add a Clinic or Health Care Provider. » (ajoutez un établissement ou un professionnel de santé). La personne participante le voit comme titre de la boîte de dialogue dans laquelle elle ajoute un établissement.
 
-Définissez ensuite les champs du formulaire. Le formulaire se rédige dans l’éditeur **Contenu du formulaire**, sous la forme d’un seul texte dans lequel chaque question est un champ. Placez le curseur dans l’éditeur et choisissez **Champ** dans sa barre d’outils. Un nouveau champ apparaît dans le texte, avec un contour en pointillés, et une liste d’attributs s’ouvre près du bouton **Champ**.
+Définissez ensuite les champs du formulaire. Le formulaire se rédige dans l’éditeur **Contenu du formulaire**, sous la forme d’un texte continu dans lequel chaque question est un champ. Placez le curseur dans l’éditeur et choisissez **Champ** dans sa barre d’outils. Un nouveau champ apparaît dans le texte, avec un contour en tirets, et une liste d’attributs s’ouvre sous le champ, ou au-dessus s’il y a plus de place de ce côté.
 
 Pour le premier champ, vous voulez connaître le nom de l’établissement de santé que la personne participante cite. Choisissez « name » dans la liste ou, si le type de nœud « Clinic » n’a pas encore d’attribut « name », saisissez « name » dans le champ de recherche, choisissez **Créer « name »**, puis choisissez **Texte** comme type. Saisissez ensuite la question à l’endroit où le champ affiche **Saisissez la question**. Dans cet exemple, utilisez la question « What is the name of this clinic? » (comment s’appelle cet établissement de santé ?).
 
@@ -311,7 +311,7 @@ Sinon, cliquez sur une variable existante dans la liste.
 
 <AppOnly app="current">
 
-Sélectionnez ensuite le champ pour ouvrir ses paramètres : cliquez sur son contour ou sur sa commande de saisie. Les paramètres s’ouvrent à côté du champ. Sous **Commande de saisie**, choisissez la commande de saisie qui s’affichera pour recueillir cet attribut.
+Cliquez ensuite sur la commande de saisie du champ. Dans la fenêtre contextuelle qui s’ouvre, ouvrez le menu **Commande de saisie** et choisissez la commande de saisie qui s’affichera pour recueillir cet attribut.
 
 </AppOnly>
 
@@ -333,11 +333,11 @@ Comme vous demandez le nom de l’établissement de santé (un simple attribut d
 
 <AppOnly app="current">
 
-![Les paramètres d’un champ de formulaire dans Architect, avec la liste Commande de saisie.](/assets/img/architect-guide/input-control.png)
+![La fenêtre contextuelle qui s’ouvre lorsque vous cliquez sur la commande de saisie d’un champ dans Architect, dont le menu « Commande de saisie » est ouvert et affiche les commandes de saisie disponibles pour un attribut texte.](/assets/img/architect-guide/input-control.png)
 
 </AppOnly>
 
-Enfin, définissez les exigences de validation de ce champ<AppOnly app="current"> sous **Validation**, dans les paramètres du champ</AppOnly>. Indiquez que ce champ de texte est obligatoire. Les options de validation disponibles varient selon le type d’attribut. Si vous ajoutez une validation « obligatoire », la personne participante doit renseigner ce champ avant de pouvoir continuer. Pour en savoir plus, consultez le [guide de validation des champs](/fr/design-protocols/key-concepts/field-validation).
+Enfin, définissez les exigences de validation de ce champ<AppOnly app="current"> sous **Validation**, dans les paramètres du champ, qui s’ouvrent avec le bouton de paramètres situé à côté de l’attribut du champ, en haut du champ</AppOnly>. Indiquez que ce champ de texte est obligatoire. Les options de validation disponibles varient selon le type d’attribut. Si vous ajoutez une validation « obligatoire », la personne participante doit renseigner ce champ avant de pouvoir continuer. Pour en savoir plus, consultez le [guide de validation des champs](/fr/design-protocols/key-concepts/field-validation).
 
 <Screenshot axis="architect" name="validation"></Screenshot>
 
@@ -345,7 +345,7 @@ Enfin, définissez les exigences de validation de ce champ<AppOnly app="current"
 
 Architect propose aussi l’option **Afficher les indications de validation**. Lorsqu’elle est activée, elle montre automatiquement aux personnes participantes une indication tirée des règles de validation du champ, pour qu’elles comprennent ce qui est attendu de leur réponse.
 
-La commande de saisie, les options et la validation appartiennent à l’attribut : elles s’appliquent donc partout où cet attribut est recueilli. Elles sont enregistrées avec l’étape, lorsque vous l’enregistrez. Pour revenir à la rédaction du formulaire, cliquez de nouveau dans le texte.
+La commande de saisie, les options et la validation appartiennent à l’attribut : elles s’appliquent donc partout où cet attribut est recueilli. La seule exception est la commande de saisie des formulaires d’attributs d’une étape « Compositeur de réseau », qui se choisit dans cette étape. Les modifications de la commande de saisie, des options et de la validation sont enregistrées lorsque vous enregistrez cette étape. Pour revenir à la rédaction du formulaire, cliquez de nouveau dans le texte.
 
 En suivant la procédure que vous venez d’apprendre, créez maintenant les deux autres champs de ce formulaire. Placez le curseur après le premier champ avant de choisir **Champ**, pour que les champs se suivent.
 
@@ -378,19 +378,25 @@ Nous allons ensuite sélectionner la source de données externes à importer dan
 
 Comme pour l’ajout de ressources à l’interface « Information » plus haut, vous allez parcourir la bibliothèque de ressources du protocole pour trouver votre source de données externes si vous l’y avez enregistrée, ou sinon un autre emplacement de votre appareil.
 
+<AppOnly app="current">
+
+Une fois le fichier sélectionné, la section **Colonnes du fichier de données** liste chacune de ses colonnes. Pour chaque colonne, choisissez l’attribut du type de nœud « Classmate » qui l’enregistre. Une colonne dont l’en-tête est déjà le nom d’un attribut est associée immédiatement à cet attribut. Pour les autres colonnes, choisissez **Créer un nouvel attribut nommé** suivi de l’en-tête de la colonne. Associez chaque colonne que vous voulez afficher sur les cartes, utiliser pour trier ou rechercher, ou conserver dans vos données, car les colonnes qui ne sont associées à aucun attribut ne sont pas enregistrées. Consultez [Associer les colonnes d’un fichier de données](/fr/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file).
+
+</AppOnly>
+
 Nous allons ensuite définir les propriétés d’affichage qui permettent d’identifier les nœuds de la liste tels que la personne participante les voit. Nous sélectionnons d’abord la variable définie dans le fichier de données externes, ici « first_name ». Nous définissons ensuite comment cette variable doit apparaître pour la personne participante dans la liste : dans cet exemple, nous saisissons « First Name » (prénom). Nous répétons la même procédure pour la variable last_name.
 
 <Screenshot axis="architect" name="adding-roster"></Screenshot>
 
 Nous pouvons, si nous le souhaitons, ajouter des commandes de tri. Les commandes de tri sont particulièrement utiles lorsqu’une liste est assez longue pour qu’il soit difficile d’y trouver quelqu’un au premier coup d’œil. Dans cet exemple, nous choisissons de mettre en place un ordre de tri initial qui utilise la variable « first_name » pour trier les cartes de la liste par ordre croissant.
 
-Par défaut, les cartes de la liste utilisent l’attribut « name » de votre fichier de données externes comme titre principal de la carte.
+Par défaut, les cartes de la liste utilisent l’attribut « name » de votre fichier de données externes comme titre principal de la carte. Dans Architect, le titre de chaque carte est le Libellé du type de nœud, qui affiche la réponse à l’attribut auquel la colonne « name » est associée.
 
 <Screenshot axis="architect" name="roster-sort"></Screenshot>
 
 Nous allons ensuite configurer la façon dont la personne participante peut faire des recherches dans le fichier de la liste. Cette interface permet notamment aux personnes participantes de rechercher des attributs précis dans la base de données, afin de trouver les alters qu’elles veulent sélectionner.
 
-Les options de recherche proposées dépendent des variables décrites dans votre fichier de données. Ici, nous pouvons sélectionner « name », « first_name », « last_name » et « first_language », et nous choisissons d’inclure les quatre.
+Les options de recherche proposées dépendent des variables décrites dans votre fichier de données ou, dans Architect, des attributs auxquels ses colonnes sont associées. Ici, nous pouvons sélectionner « name », « first_name », « last_name » et « first_language », et nous choisissons d’inclure les quatre.
 
 Nous pouvons aussi restreindre les options présentées à une personne participante lorsqu’elle fait une recherche dans l’étape, en sélectionnant « Exacte » ou « Précision élevée ». Ici, nous sélectionnons « Précision élevée ».
 
@@ -420,7 +426,7 @@ L’étape suivante de ce protocole d’exemple utilise l’interface « Formul
 
 ### Présenter le formulaire {#introducing-the-form}
 
-Commencez le formulaire en le présentant à la personne participante. Vous pouvez expliquer quelles données vous demandez, et pourquoi. Dans l’éditeur **Contenu du formulaire**, saisissez un titre, appliquez-lui le style **Titre 1** dans la liste des styles de texte de la barre d’outils, puis rédigez un paragraphe en dessous. Dans notre cas, nous expliquons à quoi sert l’interface « Formulaire ego ».
+Commencez le formulaire en le présentant à la personne participante. Vous pouvez expliquer quelles données vous demandez, et pourquoi. Dans l’éditeur **Contenu du formulaire**, saisissez un titre, puis appliquez-lui le style **Titre 1** depuis la liste des styles de texte de la barre d’outils. Rédigez ensuite un paragraphe en dessous. Dans notre cas, nous expliquons à quoi sert l’interface « Formulaire ego ».
 
 </AppOnly>
 
@@ -481,22 +487,23 @@ Ajoutez seulement deux champs à ce formulaire. Voici les informations dont vous
 
 ### Nommer l’université dans la question {#naming-the-university-in-the-question}
 
-Les deux questions parlent de « this university » (cette université). La personne participante voit un formulaire pour chaque université qu’elle a sélectionnée : la question peut donc plutôt nommer l’université sur laquelle porte le formulaire. Architect le fait en insérant le libellé du nœud dans le texte de la question, une technique appelée texte dynamique (piped text : des réponses ou des informations de l’entretien insérées automatiquement dans un texte).
+Les deux questions parlent de « this university » (cette université). La personne participante voit un formulaire pour chaque université qu’elle a sélectionnée : la question peut donc plutôt nommer l’université sur laquelle porte le formulaire. Architect le fait en insérant le Libellé du nœud dans le texte de la question, une technique appelée texte dynamique (piped text : des réponses ou des informations de l’entretien insérées automatiquement dans un texte).
 
-Dans le formulaire, remplacez la question du champ `visit_or_study` par « Did you visit » (suivi d’une espace), puis cliquez sur **Attribut** dans la barre d’outils de l’éditeur, ou saisissez `{`. Une liste présente les valeurs que cette question peut afficher. Choisissez **Libellé du nœud**, sous **Attributs du nœud**, et complétez la question avec « or study there? » (précédé d’une espace). La valeur apparaît dans la question sous la forme d’une pastille **Libellé du nœud**. La question `overall_review` peut nommer l’université de la même façon.
+Dans le formulaire, remplacez la question du champ `visit_or_study` par « Did you visit » (suivi d’une espace), puis cliquez sur **Attribut** dans la barre d’outils de l’éditeur, ou saisissez `{`. Une liste présente les valeurs que cette question peut afficher. Choisissez **Libellé**, la première entrée du groupe **Nœud**, et complétez la question avec « or study there? » (précédé d’une espace). La valeur apparaît dans la question sous la forme d’une pastille **Libellé**. La question `overall_review` peut nommer l’université de la même façon.
 
-![Un champ de formulaire dont la question est « Did you visit [Node label] or study there? » (Avez-vous visité [Libellé du nœud] ou y avez-vous étudié ?).](/assets/img/piped-text/value-in-question.png)
+![Un champ de formulaire dont la question est « Did you visit [Label] or study there? » (Avez-vous visité [Libellé] ou y avez-vous étudié ?).](/assets/img/piped-text/value-in-question.png)
 
 Pendant l’entretien, la pastille est remplacée par le texte affiché sur chaque nœud d’université, qui, pour cette liste, est le nom de l’université : « Did you visit Universidad Francisco Marroquín or study there? ». Le protocole d’exemple à télécharger nomme ainsi l’université dans les deux questions.
 
 <KeyConcept title="Concept clé : le texte dynamique">
 
-Le texte dynamique insère des informations déjà enregistrées pendant l’entretien dans le
-texte que lit une personne participante : le libellé d’un nœud, un attribut du nœud ou du lien sur
-lequel porte une question, un attribut de la personne participante ou la date du jour. Le libellé d’un
-nœud ne manque jamais. N’importe quel attribut peut être manquant au moment où la
-question s’affiche, et une valeur manquante n’affiche rien : rédigez donc la question
-pour qu’elle se lise bien sans elle, ou utilisez la logique pour lui donner une autre version dans ce cas.
+Le texte dynamique insère des informations déjà enregistrées pendant l’entretien dans la
+formulation que lit une personne participante : le libellé d’un nœud, un attribut du nœud ou du lien sur
+lequel porte une question, un attribut de la personne participante ou la date du jour. N’importe quel
+attribut peut manquer au moment où la question s’affiche, et une valeur manquante
+n’affiche rien : rédigez donc la question pour qu’elle se lise bien sans elle, ou utilisez
+la logique pour donner à la question une autre version dans ce cas. Le libellé d’un nœud n’est vide
+que lorsqu’un Libellé que vous avez rédigé pour son type de nœud donne un résultat vide pour ce nœud.
 Pour une présentation complète, consultez [Texte dynamique](/fr/design-protocols/key-concepts/piped-text).
 
 </KeyConcept>
@@ -612,9 +619,9 @@ Nous avons créé plus tôt, dans le sociogramme, deux types de liens que nous p
 
 <AppOnly app="current">
 
-Comme dans l’étape « Formulaire par alter », le texte dynamique permet à cette question de nommer les deux camarades sur lesquels elle porte. Écrivez « To the best of your knowledge, do » (suivi d’une espace), puis cliquez sur **Attribut** et choisissez **Premier nœud : libellé**. Saisissez « and » (entouré d’espaces), choisissez **Second nœud : libellé**, et terminez par « spend time together outside of class? » (précédé d’une espace). Pour chaque paire, la personne participante lit alors une question comme « To the best of your knowledge, do Corbett and Rebecka spend time together outside of class? », avec les noms affichés sur les deux nœuds.
+Comme dans l’étape « Formulaire par alter », le texte dynamique permet à cette question de nommer les deux camarades sur lesquels elle porte. Écrivez « To the best of your knowledge, do » (suivi d’une espace), puis cliquez sur **Attribut** et choisissez **Libellé** dans le groupe **Premier nœud**. Le Libellé apparaît dans le texte sous la forme d’une pastille nommée **Premier nœud : Libellé**. Saisissez « and » (entouré d’espaces), choisissez **Libellé** dans le groupe **Second nœud**, et terminez par « spend time together outside of class? » (précédé d’une espace). Pour chaque paire, la personne participante lit alors une question comme « To the best of your knowledge, do Corbett and Rebecka spend time together outside of class? », avec les noms affichés sur les deux nœuds.
 
-![Le texte de la consigne de l’étape « Recensement des dyades », dont le texte est « To the best of your knowledge, do [Premier nœud : libellé] and [Second nœud : libellé] spend time together outside of class? » (à votre connaissance, est-ce que [Premier nœud : libellé] et [Second nœud : libellé] passent du temps ensemble en dehors des cours ?)](/assets/img/piped-text/pair-prompt.png)
+![La consigne de l’étape « Recensement des dyades », dont le texte est « To the best of your knowledge, do [First node: Label] and [Second node: Label] spend time together outside of class? » (à votre connaissance, est-ce que [Premier nœud : Libellé] et [Second nœud : Libellé] passent du temps ensemble en dehors des cours ?)](/assets/img/piped-text/pair-prompt.png)
 
 </AppOnly>
 
@@ -792,7 +799,7 @@ Le dessin libre est une fonction de cette interface qui permet à une personne p
 
 Le repositionnement dans l’interface « Narration » permet à une personne participante de faire glisser ses alters vers de nouvelles positions, en conservant les liens affichés.
 
-<AppOnly app="current">Cliquez sur **Modification terminée**</AppOnly><AppOnly app="classic">Cliquez sur « Save and Return » (enregistrer et revenir)</AppOnly>, et l’étape « Narration » configurée est désormais visible dans notre chronologie.
+<AppOnly app="current">Cliquez sur **Modification terminée**</AppOnly><AppOnly app="classic">Cliquez sur « Save and Return » (enregistrer et revenir)</AppOnly>. L’étape « Narration » configurée apparaît désormais dans la chronologie.
 
 ## Proposer le protocole dans plusieurs langues {#offering-the-protocol-in-more-than-one-language}
 

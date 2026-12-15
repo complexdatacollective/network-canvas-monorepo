@@ -1,7 +1,7 @@
 ---
 title: Narrativa
 navOrder: 10
-translatedFrom: 62963754489791bcc47e42f176f62c3a47080149
+translatedFrom: b22e037f2d4d088c74e8baed7b4de72e9359032d
 ---
 
 <InterfaceSummary type="Narrative">
@@ -87,7 +87,7 @@ Tres comportamientos de la etapa cambian la forma en que quienes participan pued
 
 La sección **Personalizar la redacción predeterminada** del editor de etapas contiene los encabezados de los paneles, en **Específica de esta etapa**. Cada encabezado empieza con la redacción de Network Canvas, en todos los idiomas para los que Network Canvas la tiene, y puedes cambiarla y traducirla como cualquier otra cadena traducible. Tu protocolo solo conserva la redacción que cambias (consulta [Palabras que aporta Network Canvas](/es/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies)). Un encabezado solo está en la sección mientras alguna vista predefinida resalta atributos, muestra vínculos o agrupa nodos, y se elimina cuando ninguna lo hace.
 
-La información emergente de las herramientas de dibujo es la misma en todas las etapas «Narrativa», así que está en **Compartida por todas las etapas de este tipo**, en la misma sección, mientras **Dibujo libre** está activado. Un cambio en ella se aplica a todas esas etapas, y se guarda en cuanto sales del campo. Hay tres: **Información emergente de activar o desactivar el dibujo** nombra el botón que activa y desactiva el dibujo; **Información emergente de congelar o descongelar las anotaciones**, el botón que congela y descongela las anotaciones, y **Información emergente de restablecer las anotaciones**, el botón que las borra.
+La información emergente de las herramientas de dibujo es la misma en todas las etapas «Narrativa», así que sus cadenas están en **Compartida por todas las etapas de este tipo**, en la misma sección, cuando **Dibujo libre** está activado. Un cambio en ellas se aplica a todas esas etapas y se guarda cuando guardas la etapa. Son tres cadenas: **Información emergente de activar o desactivar el dibujo** es la del botón que activa y desactiva el dibujo; **Información emergente de congelar o descongelar las anotaciones**, la del botón que congela y descongela las anotaciones, y **Información emergente de restablecer las anotaciones**, la del botón que las borra.
 
 La información emergente de los botones que pausan y reanudan la disposición automática forma parte de la [redacción de la entrevista](/es/design-protocols/tutorials/translating-your-protocol#interview-text), compartida con la interfaz «Sociograma», y se reformula y traduce en la tabla de traducciones, en **Botones**.
 

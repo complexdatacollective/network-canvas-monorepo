@@ -2,7 +2,7 @@
 navOrder: 1
 title: Crear un protocolo
 toc: true
-translatedFrom: bc97865a5bf9cbc68cd597331293ea2634edb3c3
+translatedFrom: 42d32b3cb9ca6cb87035a6ab95b688c57d2a09a9
 ---
 
 <SummaryCard duration="2 horas">
@@ -70,7 +70,7 @@ La sección **Contenido** contiene lo que quienes participan verán en esta pant
 
 ### Añadir imágenes, vídeo y audio {#adding-images-video-and-audio}
 
-Una página también puede mostrar imágenes, vídeo y audio. Para añadir un archivo, coloca el cursor donde deba ir y elige el botón de imagen, de vídeo o de audio de la barra de herramientas del editor (**Insert image**, **Insert video** o **Insert audio** para quienes usan lectores de pantalla). Después elige el archivo, ya sea desde una ubicación de tu dispositivo o desde la [biblioteca de recursos](/es/design-protocols/key-concepts/resources). El archivo se añade al texto como un bloque, que puedes arrastrar a otro lugar. Selecciona un bloque para abrir sus ajustes, donde puedes escribir una **Descripción** para las personas participantes que usan un lector de pantalla, y elegir a qué tamaño se muestra el archivo y dónde se sitúa en la página.
+Una página también puede mostrar imágenes, vídeo y audio. Para añadir un archivo, coloca el cursor donde deba ir y elige el botón de imagen, de vídeo o de audio de la barra de herramientas del editor (**Insert image**, **Insert video** o **Insert audio** para quienes usan lectores de pantalla). Después elige el archivo, ya sea desde una ubicación de tu dispositivo o desde la [biblioteca de recursos](/es/design-protocols/key-concepts/resources). El archivo se añade al texto como un bloque, que puedes arrastrar a otro lugar. Para abrir los ajustes de un bloque, selecciona el bloque y, después, elige su botón de ajustes o pulsa Intro. En los ajustes, puedes escribir una **Descripción** para las personas participantes que usan un lector de pantalla. Para cambiar el tamaño de una imagen o de un vídeo, selecciónalo y arrastra el tirador de su esquina inferior.
 
 </AppOnly>
 
@@ -168,11 +168,11 @@ Haz clic en **Save and Return** (guardar y volver) para crear el tipo de nodo y 
 
 <AppOnly app="current">
 
-A continuación, crea un atributo de adición rápida que guardará los datos introducidos para cada álter (cada persona a la que se nombra durante la entrevista) que nombre la persona participante. Salvo que tengas un buen motivo para no hacerlo, este atributo debería llamarse «name». Interviewer usará este atributo como etiqueta de cada nodo creado en esta etapa.
+A continuación, crea un atributo de adición rápida que guardará los datos introducidos para cada álter (cada persona que nombra quien participa). Salvo que tengas un buen motivo para no hacerlo, este atributo debería llamarse «name». Así, la [Etiqueta](/es/design-protocols/key-concepts/node-labelling) del tipo de nodo muestra la respuesta a este atributo en cada nodo creado en esta etapa.
 
 Para crearlo, haz clic en el cuadro que hay debajo de **Selecciona un atributo**. Se abre una lista justo debajo, con un cuadro de búsqueda, **Busca o crea un atributo**, encima de los atributos que ya tiene este tipo de nodo. Escribe el nombre de tu atributo (por ejemplo, «name»). Como todavía no hay ninguna coincidencia, la primera fila ofrece **Crear «name»**, con **Nuevo atributo de tipo Texto** debajo. Elígela y el nuevo atributo se crea y se selecciona como atributo de adición rápida.
 
-Lo que la persona participante escribe en el cuadro de adición rápida es lo único que aporta sobre cada nodo, así que un atributo creado aquí es **obligatorio** desde el principio. Si quieres que quienes participan puedan dejar el cuadro vacío, desactiva **Respuesta obligatoria** en la sección **Validación**, debajo del selector.
+Lo que la persona participante escribe en el cuadro de adición rápida es lo único que aporta sobre cada nodo, así que un atributo creado aquí es **obligatorio** desde el principio. Si quieres que quienes participan puedan dejar el cuadro vacío, desmarca **Respuesta obligatoria** en la sección **Validación**, debajo del selector.
 
 </AppOnly>
 
@@ -253,7 +253,7 @@ Los campos recogen datos sobre los álteres o sobre el ego (la persona entrevist
 
 Primero, da un título al formulario que oriente a la persona participante sobre la información que quieres recoger. En el campo **Título del cuadro de diálogo**, introduce «Add a Clinic or Health Care Provider.» (añade una clínica o un proveedor de servicios de salud). La persona participante lo ve como el encabezado del cuadro de diálogo en el que añade una clínica.
 
-A continuación, define los campos del formulario. El formulario se escribe en el editor **Contenido del formulario**, como un único texto en el que cada pregunta es un campo. Coloca el cursor en el editor y elige **Campo** en su barra de herramientas. Aparece un campo nuevo en el texto, con un contorno discontinuo, y se abre una lista de atributos junto al botón **Campo**.
+A continuación, define los campos del formulario. El formulario se escribe en el editor **Contenido del formulario**, como un único documento de texto en el que cada pregunta es un campo. Coloca el cursor en el editor y elige **Campo** en su barra de herramientas. Aparece un campo nuevo en el texto, con un contorno discontinuo, y se abre una lista de atributos debajo del campo, o encima si allí hay más espacio.
 
 Para el primer campo, quieres saber el nombre de la clínica que menciona la persona participante. Elige «name» en la lista o, si el tipo de nodo «Clinic» todavía no tiene un atributo «name», escribe «name» en el cuadro de búsqueda, elige **Crear «name»** y elige **Texto** como su tipo. Después, escribe la pregunta donde el campo dice **Escribe la pregunta**. En este ejemplo, usa la pregunta «What is the name of this clinic?» (¿cómo se llama esta clínica?).
 
@@ -311,7 +311,7 @@ Si no, haz clic en una variable existente de la lista.
 
 <AppOnly app="current">
 
-A continuación, selecciona el campo para abrir sus ajustes: haz clic en su contorno o en su control de entrada. Los ajustes se abren junto al campo. En **Control de entrada**, elige el control de entrada que se mostrará para recoger esta variable.
+A continuación, haz clic en el control de entrada del campo. En la ventana emergente que se abre, abre el menú **Control de entrada** y elige el control de entrada que se mostrará para recoger esta variable.
 
 </AppOnly>
 
@@ -333,11 +333,11 @@ Como preguntas por el nombre de la clínica (una variable de texto sencilla), un
 
 <AppOnly app="current">
 
-![Los ajustes de un campo de formulario en Architect, con la lista Control de entrada.](/assets/img/architect-guide/input-control.png)
+![La ventana emergente que se abre al hacer clic en el control de entrada de un campo en Architect, con su menú «Control de entrada» abierto, en el que se ven los controles de entrada de un atributo de texto.](/assets/img/architect-guide/input-control.png)
 
 </AppOnly>
 
-Por último, define los requisitos de validación de este campo<AppOnly app="current"> en **Validación**, dentro de los ajustes del campo</AppOnly>. Indica que este campo de texto es obligatorio. Las opciones de validación disponibles varían según el tipo de variable. Si añades una validación de campo obligatorio, la persona participante tendrá que rellenar este campo antes de poder continuar. Para obtener más información, consulta la [guía de validación de campos](/es/design-protocols/key-concepts/field-validation).
+Por último, define los requisitos de validación de este campo<AppOnly app="current"> en **Validación**, dentro de los ajustes del campo, que se abren con el botón de ajustes que hay junto al atributo del campo, en la parte superior del campo</AppOnly>. Indica que este campo de texto es obligatorio. Las opciones de validación disponibles varían según el tipo de variable. Si añades una validación de campo obligatorio, la persona participante tendrá que rellenar este campo antes de poder continuar. Para obtener más información, consulta la [guía de validación de campos](/es/design-protocols/key-concepts/field-validation).
 
 <Screenshot axis="architect" name="validation"></Screenshot>
 
@@ -345,7 +345,7 @@ Por último, define los requisitos de validación de este campo<AppOnly app="cur
 
 Architect también ofrece la opción **Mostrar indicaciones de validación**. Cuando está activada, muestra automáticamente a quienes participan una indicación derivada de las reglas de validación del campo, para que entiendan qué se les pide al responder.
 
-El control de entrada, las opciones y la validación pertenecen al atributo, así que se aplican en todos los lugares donde se recoge el atributo. Se guardan con la etapa, cuando la guardas. Para volver a escribir el formulario, haz clic de nuevo en el texto.
+El control de entrada, las opciones de respuesta y la validación pertenecen al atributo, así que se aplican en todos los lugares donde se recoge el atributo. La única excepción es el control de entrada de los formularios de atributos de una etapa «Compositor de redes», que se elige en esa etapa. Los cambios en el control de entrada, las opciones de respuesta y la validación se guardan al guardar esta etapa. Para seguir escribiendo el formulario, haz clic de nuevo en el texto.
 
 Ahora, siguiendo el proceso que acabas de aprender, crea los otros dos campos de este formulario. Coloca el cursor después del primer campo antes de elegir **Campo**, para que los campos queden uno a continuación del otro.
 
@@ -378,19 +378,25 @@ A continuación, seleccionaremos la fuente de datos externa que se incorporará 
 
 Igual que añadiste recursos a la interfaz «Información» más arriba, también buscarás tu fuente de datos externa en la biblioteca de recursos del protocolo, si la guardaste allí, o en otra ubicación de tu dispositivo.
 
+<AppOnly app="current">
+
+Una vez seleccionado el archivo, la sección **Columnas del archivo de datos** muestra cada una de sus columnas. Para cada columna, elige el atributo del tipo de nodo «Classmate» en el que se guardarán sus valores. Una columna cuyo encabezado ya es el nombre de un atributo se asigna automáticamente. Para las demás columnas, elige **Crear un nuevo atributo llamado** seguido del encabezado de la columna. Asigna todas las columnas que quieras mostrar en las tarjetas, usar para ordenar o buscar, o conservar en tus datos, porque las columnas que no se asignan no se guardan. Consulta [Asignar las columnas de un archivo de datos](/es/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file).
+
+</AppOnly>
+
 Después definiremos qué propiedades de visualización se usan para identificar los nodos de la lista tal como los ve la persona participante. Primero seleccionamos la variable definida en el archivo de datos externo, en este caso «first_name». A continuación, definimos cómo queremos que esa variable aparezca en la lista ante la persona participante; en este ejemplo, introducimos «First Name» (nombre). Repetimos el mismo proceso con la variable last_name.
 
 <Screenshot axis="architect" name="adding-roster"></Screenshot>
 
 Si queremos, podemos incluir controles de ordenación. Los controles de ordenación son especialmente útiles cuando una lista es lo bastante grande como para que cueste encontrar algo a primera vista. En este ejemplo, decidimos aplicar un orden inicial que usa la variable «first_name» para ordenar las tarjetas de la lista de forma ascendente.
 
-De forma predeterminada, las tarjetas de la lista usarán el atributo «name» de tu archivo de datos externo como título principal de la tarjeta.
+De forma predeterminada, las tarjetas de la lista usarán el atributo «name» de tu archivo de datos externo como título principal de la tarjeta. En Architect, el título de cada tarjeta es la Etiqueta del tipo de nodo, que muestra la respuesta al atributo al que está asignada la columna «name».
 
 <Screenshot axis="architect" name="roster-sort"></Screenshot>
 
 A continuación, configuraremos cómo puede buscar la persona participante en el archivo de la lista. Esta interfaz permite que quienes participan busquen en la base de datos por atributos concretos para localizar a los álteres que quieren seleccionar.
 
-Las opciones de búsqueda que aparecen dependen de las variables definidas en tu archivo de datos. Aquí podemos seleccionar «name», «first_name», «last_name» y «first_language», y decidimos incluir las cuatro.
+Las opciones de búsqueda que aparecen dependen de las variables definidas en tu archivo de datos o, en Architect, de los atributos a los que están asignadas sus columnas. Aquí podemos seleccionar «name», «first_name», «last_name» y «first_language», y decidimos incluir las cuatro.
 
 También podemos acotar las opciones que se muestran a la persona participante cuando busca en la etapa, seleccionando «Exacta» o «Precisión alta». En este caso, seleccionamos «Precisión alta».
 
@@ -420,7 +426,7 @@ La siguiente etapa de este protocolo de ejemplo usa la interfaz «Formulario del
 
 ### Presentar el formulario {#introducing-the-form}
 
-Empieza el formulario presentándolo a la persona participante. Puedes explicar qué datos pides y por qué. En el editor **Contenido del formulario**, escribe un encabezado, conviértelo en **Encabezado 1** con la lista de estilos de texto de la barra de herramientas y escribe un párrafo debajo. En nuestro caso, explicamos para qué está pensada la interfaz «Formulario del ego».
+Empieza el formulario presentándolo a la persona participante. Puedes explicar qué datos pides y por qué. En el editor **Contenido del formulario**, escribe un encabezado y elige **Encabezado 1** para él en la lista de estilos de texto de la barra de herramientas. Después, escribe un párrafo debajo. En nuestro caso, explicamos para qué está pensada la interfaz «Formulario del ego».
 
 </AppOnly>
 
@@ -481,22 +487,23 @@ Añade solo dos campos a este formulario. Estos son los datos que necesitas, sig
 
 ### Nombrar la universidad en la pregunta {#naming-the-university-in-the-question}
 
-Las dos preguntas se refieren a «this university» (esta universidad). La persona participante ve un formulario para cada universidad que ha seleccionado, así que la pregunta puede nombrar, en su lugar, la universidad a la que se refiere el formulario. Architect lo hace insertando la etiqueta del nodo en el texto de la pregunta, una técnica conocida como texto dinámico (piped text).
+Las dos preguntas se refieren a «this university» (esta universidad). La persona participante ve un formulario para cada universidad que ha seleccionado, así que la pregunta puede nombrar, en su lugar, la universidad a la que se refiere el formulario. Architect lo hace insertando la Etiqueta del nodo en el texto de la pregunta, una técnica conocida como texto dinámico (piped text).
 
-En el formulario, sustituye la pregunta del campo `visit_or_study` por «Did you visit » y, a continuación, haz clic en **Atributo** en la barra de herramientas del editor, o escribe `{`. Una lista muestra los valores que puede mostrar esta pregunta. Elige **Etiqueta del nodo**, en **Atributos del nodo**, y completa la pregunta con « or study there?». El valor aparece en la pregunta como una píldora **Etiqueta del nodo**. La pregunta `overall_review` puede nombrar la universidad de la misma forma.
+En el formulario, sustituye la pregunta del campo `visit_or_study` por «Did you visit » y, a continuación, haz clic en **Atributo** en la barra de herramientas del editor, o escribe `{`. Una lista muestra los valores que puede mostrar esta pregunta. Elige **Etiqueta**, la primera entrada del grupo **Nodo**, y completa la pregunta con « or study there?». El valor aparece en la pregunta como una píldora **Etiqueta**. La pregunta `overall_review` puede nombrar la universidad de la misma forma.
 
-![Un campo de formulario cuya pregunta dice «Did you visit [Node label] or study there?».](/assets/img/piped-text/value-in-question.png)
+![Un campo de formulario cuya pregunta dice «Did you visit [Label] or study there?».](/assets/img/piped-text/value-in-question.png)
 
 Durante la entrevista, la píldora se sustituye por el texto que muestra cada nodo de universidad, que en esta lista es el nombre de la universidad: «Did you visit Universidad Francisco Marroquín or study there?». El protocolo de ejemplo descargable nombra la universidad de esta forma en las dos preguntas.
 
 <KeyConcept title="Concepto clave: el texto dinámico">
 
-El texto dinámico inserta información ya registrada en la entrevista en el
-texto que lee la persona participante: la etiqueta de un nodo, un atributo del nodo o del vínculo
-al que se refiere una pregunta, un atributo de la persona participante o la fecha de hoy. La etiqueta de un
-nodo nunca falta. Cualquier atributo puede faltar cuando se muestra la pregunta,
-y un valor que falta no muestra nada, así que escribe la pregunta de modo que se
-lea bien sin él, o usa la lógica para darle otra versión para ese caso.
+El texto dinámico inserta información ya registrada en la entrevista en la
+redacción que lee la persona participante: la etiqueta de un nodo, un atributo del nodo o vínculo
+al que se refiere una pregunta, un atributo de la persona participante o la fecha de hoy. Cualquier
+atributo puede faltar cuando se muestra la pregunta, y un valor que falta no muestra
+nada, así que escribe la pregunta de modo que se lea bien sin él, o usa la lógica para darle
+otra versión para ese caso. La etiqueta de un nodo solo está en blanco cuando una Etiqueta
+que has escrito para su tipo de nodo resulta en blanco para ese nodo.
 Para ver la explicación completa, consulta [Texto dinámico](/es/design-protocols/key-concepts/piped-text).
 
 </KeyConcept>
@@ -612,9 +619,9 @@ Antes creamos dos tipos de vínculo en el sociograma, que aparecen disponibles p
 
 <AppOnly app="current">
 
-Como en la etapa «Formulario por álter», el texto dinámico puede hacer que esta pregunta nombre a las dos personas de la clase a las que se refiere. Escribe «To the best of your knowledge, do », haz clic en **Atributo** y elige **Primer nodo: etiqueta**. Escribe « and », elige **Segundo nodo: etiqueta** y termina con « spend time together outside of class?». Para cada par, la persona participante lee entonces una pregunta como «To the best of your knowledge, do Corbett and Rebecka spend time together outside of class?», con los nombres que muestran los dos nodos.
+Como en la etapa «Formulario por álter», el texto dinámico puede hacer que esta pregunta nombre a las dos personas de la clase a las que se refiere. Escribe «To the best of your knowledge, do », haz clic en **Atributo** y elige **Etiqueta** en el grupo **Primer nodo**. La Etiqueta aparece en el texto como una píldora llamada **Primer nodo: Etiqueta**. Escribe « and », elige **Etiqueta** en el grupo **Segundo nodo** y termina con « spend time together outside of class?». Para cada par, la persona participante lee entonces una pregunta como «To the best of your knowledge, do Corbett and Rebecka spend time together outside of class?», con los nombres que se muestran en los dos nodos.
 
-![El texto de la pregunta de la etapa «Censo de díadas»: «To the best of your knowledge, do [First node: label] and [Second node: label] spend time together outside of class?» (que tú sepas, ¿[First node: label] y [Second node: label] comparten tiempo fuera de clase?)](/assets/img/piped-text/pair-prompt.png)
+![El texto de la pregunta de la etapa «Censo de díadas»: «To the best of your knowledge, do [First node: Label] and [Second node: Label] spend time together outside of class?» (que tú sepas, ¿[First node: Label] y [Second node: Label] comparten tiempo fuera de clase?)](/assets/img/piped-text/pair-prompt.png)
 
 </AppOnly>
 
@@ -792,7 +799,7 @@ El dibujo libre es una función de esta interfaz que permite a la persona partic
 
 Cambiar la posición en la interfaz «Narrativa» permite a la persona participante arrastrar sus álteres a nuevas posiciones sin que se pierdan los vínculos que se muestran.
 
-<AppOnly app="current">Haz clic en **Finalizar edición**</AppOnly><AppOnly app="classic">Haz clic en «Save and Return» (guardar y volver)</AppOnly> y ya podemos ver la etapa «Narrativa» configurada en nuestra línea de tiempo.
+<AppOnly app="current">Haz clic en **Finalizar edición**</AppOnly><AppOnly app="classic">Haz clic en «Save and Return» (guardar y volver)</AppOnly>. La etapa «Narrativa» configurada se muestra ahora en la línea de tiempo.
 
 ## Ofrecer el protocolo en más de un idioma {#offering-the-protocol-in-more-than-one-language}
 

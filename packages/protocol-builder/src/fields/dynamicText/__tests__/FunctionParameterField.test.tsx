@@ -205,7 +205,7 @@ describe('the parameters of a function', () => {
     expect(lastUse(onChange)?.parameters.search).toEqual({ text: 'name' });
     expect(
       screen.getByText(
-        'Attributes of Person nodes that Find attribute finds now',
+        'Attributes that the Find attribute function currently finds for Person nodes',
       ),
     ).toBeVisible();
     expect(screen.queryByText('Enter the text to look for.')).toBeNull();

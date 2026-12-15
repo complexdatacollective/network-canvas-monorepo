@@ -1,7 +1,7 @@
 ---
 title: Classement ordinal
 navOrder: 12
-translatedFrom: bd5893b37ae4e305c92e6e451e67f90fe9055832
+translatedFrom: b2dada20421e65cec85c8b1e4da15b386c2546cc
 ---
 
 <InterfaceSummary type="OrdinalBin">
@@ -28,7 +28,7 @@ Une étape « Classement ordinal » peut comporter plusieurs [consignes](/fr/d
 
 ### Personnaliser la formulation intégrée {#customize-built-in-wording}
 
-Lorsque **Exiger le placement de chaque nœud** est activé dans la section **Placement des nœuds** de l’étape, les personnes participantes ne peuvent pas continuer tant que chaque nœud n’est pas dans une case. L’avis qu’elles voient lorsqu’elles essaient se trouve sous **Nœuds non placés**, dans la section **Personnaliser la formulation intégrée** de l’éditeur d’étape. Network Canvas fournit une formulation de départ, dans chaque langue pour laquelle il dispose de formulations, et vous pouvez la modifier et la traduire comme n’importe quelle autre chaîne traduisible (voir [Formulations fournies par Network Canvas](/fr/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies)). L’avis peut afficher le nom du type de nœud de l’étape, inséré sous forme de pastille à l’aide du bouton **Attribut** de la barre d’outils du champ, ou en saisissant `{`.
+Lorsque **Exiger le placement de chaque nœud** est activé dans la section **Placement des nœuds** de l’étape, les personnes participantes ne peuvent pas continuer tant que tous les nœuds ne sont pas dans une case. L’avis qu’elles voient lorsqu’elles essaient de continuer se trouve sous **Nœuds non placés**, dans la section **Personnaliser la formulation intégrée** de l’éditeur d’étape. Network Canvas fournit une formulation de départ, dans chaque langue pour laquelle il dispose de formulations, et vous pouvez la modifier et la traduire comme n’importe quelle autre chaîne traduisible (consultez [Formulations fournies par Network Canvas](/fr/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies)). L’avis peut afficher le nom du type de nœud de l’étape, qui est son [attribut contextuel](/fr/design-protocols/key-concepts/piped-text#contextual-attributes) **Type de nœud**. Pour l’insérer, choisissez le bouton **Attribut** de la barre d’outils du champ, ou saisissez `{`. La liste qui s’ouvre affiche d’abord les attributs contextuels de l’avis, sous **Attributs contextuels**.
 
 </AppOnly>
 

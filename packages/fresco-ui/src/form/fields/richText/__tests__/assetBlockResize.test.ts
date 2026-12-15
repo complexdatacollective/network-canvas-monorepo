@@ -98,6 +98,6 @@ describe('nameOfStep', () => {
   it('names every size in English', () => {
     expect(
       ([null, 'small', 'medium', 'large'] as const).map(nameOfStep),
-    ).toEqual(['Full size', 'Small', 'Medium', 'Large']);
+    ).toEqual(['Full width', 'Small', 'Medium', 'Large']);
   });
 });

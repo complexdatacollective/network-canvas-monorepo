@@ -1,7 +1,7 @@
 ---
 title: Générateur de noms à partir d’une liste
 navOrder: 4
-translatedFrom: 473e91fb078181e4e81db137f252e0acd9dfd59a
+translatedFrom: 24971ec3fc251dc4e8c6ff9de6f31e5326ab415e
 ---
 
 <InterfaceSummary type="NameGeneratorRoster">
@@ -43,6 +43,12 @@ L’interface de liste est divisée en deux panneaux. Un panneau affiche des «�
 
 Le panneau des cartes a un titre, que vous définissez dans la section **Panneau de la liste** de l’éditeur d’étape. Le titre reprend la formulation de Network Canvas (« Éléments disponibles » en français) dans chacune des langues de votre protocole pour lesquelles Network Canvas dispose de formulations, jusqu’à ce que vous le modifiiez ou le traduisiez comme n’importe quelle autre chaîne traduisible. L’entretien affiche toujours un titre de panneau : si Network Canvas ne dispose d’aucune formulation dans votre langue par défaut, rédigez donc le titre dans cette langue avant de télécharger le protocole. Lorsque vous ajoutez une langue pour laquelle Network Canvas dispose de formulations, le titre reprend la formulation de Network Canvas dans cette langue, même si vous avez modifié le titre dans vos autres langues (consultez [Ajouter des langues](/fr/design-protocols/tutorials/translating-your-protocol#adding-languages)).
 
+<AppOnly app="current">
+
+La section **Colonnes du fichier de données** de l’éditeur d’étape associe chaque colonne du fichier de données de la liste à un attribut du type de nœud de l’étape. Les colonnes qui ne sont associées à aucun attribut ne sont pas incluses dans les nœuds que crée l’étape, et les options d’affichage des cartes, de tri et de recherche ne proposent que les attributs auxquels des colonnes sont associées. Consultez [Associer les colonnes d’un fichier de données](/fr/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file).
+
+</AppOnly>
+
 Avec une petite liste de moins de 100 nœuds, les cartes de tous les membres de la liste s’affichent dans l’interface selon les options d’affichage et de tri que vous avez configurées. Vous pouvez définir à la fois l’ordre de tri par défaut des cartes et les propriétés que les personnes participantes peuvent utiliser pour trier elles-mêmes la liste. Les personnes participantes peuvent parcourir la liste affichée et sélectionner la ou les cartes à ajouter à leur réseau.
 
 Avec une grande liste de plus de 100 nœuds, les personnes participantes doivent utiliser la recherche pour que des cartes s’affichent. Pour désigner un alter dans une grande liste, on procède comme suit :
@@ -52,7 +58,7 @@ Avec une grande liste de plus de 100 nœuds, les personnes participantes doivent
 3. La personne participante fait glisser une carte correspondante dans le panneau des nœuds pour désigner ce membre de la liste.
 4. La personne participante peut ensuite lancer une nouvelle recherche, et répéter l’opération jusqu’à avoir désigné tous les membres de la liste sur lesquels porte la consigne.
 
-Par défaut, les cartes affichent l’attribut **name** des données de la liste comme titre de la carte. Les options d’affichage de ces cartes sont entièrement configurables. Vous devriez afficher tous les attributs dont une personne participante pourrait avoir besoin pour distinguer des nœuds de la liste portant des noms similaires.
+Chaque carte a pour titre le **Libellé** du type de nœud, qui affiche par défaut le nom de l’élément de la liste (consultez [Libellés des nœuds](/fr/design-protocols/key-concepts/node-labelling)). Avec le Libellé par défaut, la carte d’un élément qui n’a pas de nom affiche « Node » suivi de la position de l’élément dans la liste. Les options d’affichage de ces cartes sont entièrement configurables. Vous devriez afficher tous les attributs dont une personne participante pourrait avoir besoin pour distinguer des nœuds de la liste portant des noms similaires.
 
 La recherche est elle aussi très configurable : vous pouvez choisir les attributs de la liste qui sont indexés, ainsi que la précision (ou le degré de « flou ») de la correspondance. Ces options sont puissantes et doivent être configurées avec soin. Chaque attribut ajouté aux **Attributs de recherche** réduit les performances de la recherche et peut rendre les correspondances moins exactes. De même, une précision de recherche trop stricte ou trop souple nuira à la capacité des personnes participantes à retrouver des nœuds dans la liste.
 
@@ -66,12 +72,11 @@ En règle générale, la précision de la recherche doit augmenter avec la taill
 
 La section **Personnaliser la formulation intégrée** de l’éditeur d’étape contient les textes que les personnes participantes lisent dans cette étape. Chacun d’eux reprend au départ la formulation de Network Canvas, dans chaque langue pour laquelle Network Canvas en fournit une, et vous pouvez le modifier et le traduire comme n’importe quelle autre chaîne traduisible. Votre protocole ne conserve que les formulations que vous modifiez (consultez [Formulations fournies par Network Canvas](/fr/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies)). Un message ne figure dans la section que tant que la partie de l’étape à laquelle il se rapporte est configurée.
 
-Chaque message peut afficher le nom du type de nœud de l’étape, tel que le nomme le livre de codes (la définition des types de nœuds, de liens et de leurs attributs, comme le dictionnaire des codes d’une enquête), et les messages de limite peuvent aussi afficher la valeur de la limite (le nombre minimum ou maximum). Insérez l’un ou l’autre sous forme de pastille à l’aide du bouton **Attribut** de la barre d’outils du champ, ou en saisissant `{`.
+Chaque message peut afficher le nom du type de nœud de l’étape, tel que le nomme le livre de codes. Les messages sur le nombre minimal ou maximal de nœuds peuvent aussi afficher le nombre concerné. Ces valeurs sont les [attributs contextuels](/fr/design-protocols/key-concepts/piped-text#contextual-attributes) des messages : **Type de nœud**, **Nombre minimal de nœuds** et **Nombre maximal de nœuds**. Pour en insérer un, cliquez sur le bouton **Attribut** de la barre d’outils du champ, ou saisissez `{`. Dans la liste qui s’ouvre, les attributs contextuels du message apparaissent en tête, sous **Attributs contextuels**. Le message **Minimum non atteint** doit contenir le nombre minimal de nœuds.
 
 - **Minimum non atteint** s’affiche lorsque les personnes participantes essaient de continuer avant d’avoir ajouté le nombre minimum de nœuds demandé par l’étape. Il n’apparaît que lorsque l’étape a un minimum.
 - **Maximum atteint** s’affiche dès que les personnes participantes ont ajouté le nombre maximum de nœuds autorisé par l’étape. Il n’apparaît que lorsque l’étape a un maximum.
 - **Tout a été ajouté** s’affiche dans la liste lorsque toutes ses entrées ont déjà été ajoutées, ou lorsque la liste ne contient aucune entrée.
-- **Libellé des entrées sans nom** est le libellé donné à une entrée ajoutée sans nom. Il affiche un numéro, pour que les entrées sans nom puissent être distinguées.
 
 Le message affiché lorsque le fichier de données de la liste n’a pas pu être chargé, ainsi que le texte indicatif et le message d’absence de résultat de sa recherche, font partie de la [formulation de l’entretien](/fr/design-protocols/tutorials/translating-your-protocol#interview-text), sous **Messages** et **Recherche**.
 
@@ -81,9 +86,9 @@ Le message affiché lorsque le fichier de données de la liste n’a pas pu êtr
 
 <GoodPractice>
 
-Assurez-vous que le fichier de données de la liste comporte un attribut `name`, pour éviter de voir « No
-name variable! » sur vos cartes. Consultez notre article sur les [libellés des
-nœuds](/fr/design-protocols/key-concepts/node-labelling) pour en savoir plus à ce sujet.
+Associez la colonne du fichier de données de la liste qui contient le nom de chaque élément à un
+attribut de type texte comme `name`, afin que les cartes et les nœuds affichent des noms. Consultez notre
+article sur les [libellés des nœuds](/fr/design-protocols/key-concepts/node-labelling) pour en savoir plus à ce sujet.
 
 </GoodPractice>
 

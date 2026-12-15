@@ -886,7 +886,7 @@ describe('the side panels a name generator shows', () => {
     const dialog = await openPanel(harness, 'Edit panel');
     expect(
       dialog.queryByText(
-        'This rule is about the participant, which these rules cannot ask about. Edit or delete the rule.',
+        'This rule is about the participant, but the rules in this rule set cannot ask about the participant. Edit or delete the rule.',
       ),
     ).not.toBeInTheDocument();
 

@@ -1325,7 +1325,9 @@ describe('a rule that compares the result of a function', () => {
     }).problems;
     expect(problem).toMatchObject({
       code: 'targetNotOffered',
-      message: expect.stringContaining('which these rules cannot do'),
+      message: expect.stringContaining(
+        'but the rules in this rule set cannot compare the result of a function',
+      ),
     });
   });
 });

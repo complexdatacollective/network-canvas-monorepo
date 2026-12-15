@@ -37,7 +37,7 @@ const messages = defineMessages({
   description: {
     id: 'protocolBuilder.dynamicAttributesSection.description',
     defaultMessage:
-      '{entity, select, node {Values that every node of this type has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.} edge {Values that every edge of this type has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.} other {Values that the participant has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.}} For more information, see the <docs>documentation article about dynamic attributes</docs>.',
+      '{entity, select, node {Values that every node of this type has, which the text of any stage can show. Each one is a complete value that does not depend on the sentence around it, such as a name or a short phrase.} edge {Values that every edge of this type has, which the text of any stage can show. Each one is a complete value that does not depend on the sentence around it, such as a name or a short phrase.} other {Values that the participant has, which the text of any stage can show. Each one is a complete value that does not depend on the sentence around it, such as a name or a short phrase.}} For more information, see the <docs>documentation article about dynamic attributes</docs>.',
     description:
       'Explains the dynamic attributes section. entity is node, edge or ego (the participant, the person being interviewed). A stage is one screen of the interview. The docs tag wraps the link text that opens the documentation article about dynamic attributes in a new tab.',
   },
@@ -80,7 +80,7 @@ const messages = defineMessages({
   },
   inLabel: {
     id: 'protocolBuilder.dynamicAttributesSection.inLabel',
-    defaultMessage: 'the Label',
+    defaultMessage: 'the Label of this node type',
     description:
       'One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: the Label of the node type that it belongs to.',
   },

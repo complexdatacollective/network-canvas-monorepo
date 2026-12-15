@@ -1,7 +1,7 @@
 ---
 title: Formularios
 navOrder: 6
-translatedFrom: f3bd2cc4df2f2332ceee4c85b15287c3f89540da
+translatedFrom: adf9be4c31085b4c28d5f6c7f6cc34aae7961669
 ---
 
 <Definition>
@@ -32,28 +32,42 @@ Un formulario se escribe como un único texto, en el editor **Contenido del form
 
 1. Coloca el cursor donde debe ir el campo.
 2. Elige **Campo** en la barra de herramientas del editor, o pulsa Ctrl+Mayús+F (⌘+Mayús+F en un Mac).
-3. El campo nuevo aparece en el texto con un contorno discontinuo, y se abre una lista de atributos junto al botón **Campo**, o junto al campo nuevo si usas el atajo de teclado. Elige el atributo en el que se guardan las respuestas. Para crear un atributo nuevo, escribe su nombre en el cuadro de búsqueda, elige **Crear «…»** y, después, elige el tipo de respuesta que el atributo registra.
+3. El campo nuevo aparece en el texto con un contorno discontinuo, y la página se desplaza para mostrarlo en el centro de la ventana. Se abre una lista de atributos debajo del campo. Si la lista no cabe debajo del campo, la página se desplaza más y sube el campo, hasta que la lista cabe o el campo llega a la parte superior de la zona visible de la página. Cerca del final del formulario, donde la página no puede desplazarse lo suficiente para mostrar el campo en el centro de la ventana, la lista se abre encima del campo si ahí hay más espacio. Elige el atributo en el que se guardan las respuestas. Para crear un atributo nuevo, escribe su nombre en el cuadro de búsqueda, elige **Crear «…»** y, después, elige el tipo de respuesta que el atributo registra.
 4. Escribe la pregunta donde el campo dice **Escribe la pregunta**. Si quienes participan necesitan más orientación, escribe un texto de ayuda donde dice **Añade un texto de ayuda (opcional)**.
 
-La lista contiene los atributos de la persona participante, del nodo o del vínculo sobre el que pregunta el formulario. Un atributo que no se puede usar en el campo sigue en la lista, atenuado, con el motivo debajo. Por ejemplo, cada atributo solo puede recogerlo un campo de un formulario, así que no se puede elegir un atributo que otro campo ya recoge.
+La lista contiene los atributos de aquello sobre lo que pregunta el formulario: la persona participante, el nodo o el vínculo. Un atributo que no se puede usar en el campo aparece atenuado y figura en **No disponibles aquí**. Elígelo para ver por qué. Por ejemplo, cada atributo solo puede recogerlo un campo de un formulario, así que no se puede usar un atributo que otro campo ya recoge.
 
-Si cierras la lista sin elegir un atributo, se quita el campo si todavía está vacío. Un campo que ya tiene una pregunta o un texto de ayuda se queda en el texto y muestra **Elige un atributo** en lugar de su atributo: haz clic en **Elige un atributo** para volver a abrir la lista. La etapa no se puede guardar hasta que todos los campos tengan un atributo.
+Para escribir la pregunta antes de elegir el atributo, haz clic en **Escribe la pregunta** en el campo: la lista se cierra y el campo se queda en el texto. Si cierras la lista de otra manera sin elegir un atributo, se quita el campo si todavía está vacío. Un campo que ya tiene una pregunta o un texto de ayuda se queda en el texto y muestra **Elige un atributo** en lugar de su atributo: haz clic en **Elige un atributo** para volver a abrir la lista. La etapa no se puede guardar hasta que todos los campos tengan un atributo.
+
+Un campo que no tiene atributo muestra **Elegir un control de entrada** en lugar de su control de entrada. Puedes elegir primero el control de entrada: haz clic en **Elegir un control de entrada** y, después, elige un control en el menú **Control de entrada** del panel emergente que se abre. A partir de ese momento, la lista de atributos solo ofrece los atributos del tipo que ese control recoge, y un atributo que crees ahí recibe ese tipo y ese control de entrada.
 
 La pregunta y el texto de ayuda se escriben en el propio campo. Pueden ir en negrita o en cursiva, y pueden mostrar [texto dinámico](/es/design-protocols/key-concepts/piped-text), como la etiqueta del nodo sobre el que pregunta el formulario.
 
+### Elegir el control de entrada {#choosing-the-input-control}
+
+Para cambiar la forma en que quienes participan responden a una pregunta, haz clic en el control de entrada del campo. Se abre un panel emergente con un menú **Control de entrada**. Abre el menú para ver los controles de entrada disponibles para el tipo del atributo. Cada control del menú se muestra con una pequeña imagen de su aspecto y una frase que lo describe. Para usar otro control, elígelo en el menú.
+
+El panel emergente sigue abierto después de elegir un control. Debajo del menú, en **Ajustes del control**, se muestran los ajustes del propio control de entrada, si el control los tiene: por ejemplo, las etiquetas de los extremos de una Escala analógica visual, la precisión de un Selector de fecha o las etiquetas de las dos respuestas de una Elección booleana. Para cerrar el panel emergente, pulsa Esc o haz clic fuera de él.
+
+Con el teclado, pulsa Esc en la pregunta del campo para seleccionar el campo, pulsa Tab hasta que el control de entrada tenga el foco y, después, pulsa Intro.
+
+El control de entrada y sus ajustes pertenecen al atributo, así que un cambio en ellos se aplica a todos los formularios que usan el atributo. Los formularios de atributos de una etapa [«Compositor de redes»](/es/design-protocols/interface-documentation/network-composer) son la excepción: cada uno de sus campos tiene su propio control de entrada, que se elige en la etapa.
+
 ### Los ajustes de un campo {#the-settings-of-a-field}
 
-Para seleccionar un campo, haz clic en su contorno o en su control de entrada. Con el teclado, pulsa Esc mientras el cursor está en su pregunta o en su texto de ayuda. Los ajustes de un campo seleccionado se abren a su lado:
+Para abrir los ajustes de un campo, selecciona el campo y, después, elige su botón de ajustes o pulsa Intro. Para seleccionar un campo, haz clic en su asa. Con el teclado, pulsa Esc mientras el cursor está en su pregunta o en su texto de ayuda. El botón de ajustes está junto al atributo del campo, en la parte superior del campo. También aparece mientras el puntero está sobre el campo, así que puedes elegirlo sin seleccionar antes el campo. Los ajustes contienen:
 
 - **Atributo**: el atributo en el que se guardan las respuestas.
-- **Control de entrada**: cómo responde la persona participante a la pregunta. La lista contiene los controles de entrada que corresponden al tipo del atributo. Ese tipo se eligió al crear el atributo.
-- **Opciones**: las respuestas entre las que puede elegir la persona participante, si el atributo las tiene. **Editar opciones** abre un cuadro de diálogo en el que puedes cambiarlas. Para un control de entrada que tiene ajustes propios, como las etiquetas de los extremos de una escala, el botón dice **Editar ajustes del control**.
-- **Validación**: las [reglas de validación](/es/design-protocols/key-concepts/field-validation) del atributo.
+- **Opciones**: las respuestas entre las que puede elegir la persona participante, en un atributo categórico u ordinal. Puedes añadir, cambiar y quitar opciones en los propios ajustes.
+- **Validación**: las [reglas de validación](/es/design-protocols/key-concepts/field-validation) del atributo. Para una fecha que se recoge con un Selector de fecha, estas reglas incluyen la **Fecha más temprana** y la **Fecha más tardía** que puede elegir la persona participante.
 - **Mostrar indicaciones de validación**, que muestra a la persona participante, antes de que responda, las reglas que debe cumplir su respuesta, por ejemplo «Debes elegir al menos 1 opción».
-- Una nota que indica que el control de entrada, las opciones y la validación forman parte del atributo, así que los cambios que hagas aquí se aplican a todos los formularios que lo usan. La nota también nombra cualquier otra etapa que use el atributo.
-- **Eliminar campo**, que quita el campo del formulario.
+- **Mostrar la pregunta junto a la respuesta**, que muestra la pregunta del campo junto a la respuesta de la persona participante, en lugar de encima de ella. La pregunta y la respuesta ocupan cada una la mitad del ancho del formulario. Donde no hay espacio suficiente, como en una pantalla estrecha, la pregunta se muestra encima de la respuesta.
 
-Los cambios en el atributo se guardan con la etapa, cuando la guardas.
+Para eliminar un campo, elige el botón de eliminar, marcado con una papelera, que está junto al botón de ajustes del campo.
+
+![Los ajustes de un campo en el editor de formularios: el atributo en el que se guardan sus respuestas, sus reglas de validación y los interruptores «Mostrar indicaciones de validación» y «Mostrar la pregunta junto a la respuesta».](/assets/img/key-concepts/forms/field.png)
+
+Los cambios en el atributo se guardan cuando guardas la etapa.
 
 ### Organizar el formulario {#arranging-the-form}
 
@@ -67,6 +81,8 @@ Un formulario puede contener [bloques de lógica](/es/design-protocols/key-conce
 
 Cuando la persona participante envía el formulario, se borran las respuestas a los campos que oculta un bloque de lógica. Esto ocurre incluso si la persona participante respondió a un campo antes de que se ocultara.
 
+Para cambiar la redacción de una pregunta o de un texto de ayuda según el caso, usa la [lógica en línea](/es/design-protocols/key-concepts/piped-text#inline-logic): coloca el cursor en la pregunta o en el texto de ayuda y elige **Lógica** en la barra de herramientas del editor. La lógica en línea solo cambia la redacción, y no puede mostrar ni ocultar un campo.
+
 ### Formularios en más de un idioma {#forms-in-more-than-one-language}
 
 Cuando un protocolo tiene [más de un idioma](/es/design-protocols/tutorials/translating-your-protocol), cada idioma tiene su propio texto del formulario. Los formularios de los distintos idiomas pueden organizarse de forma distinta e incluso contener campos distintos. Un campo que está en los formularios de dos idiomas es el mismo campo: guarda sus respuestas en el mismo atributo y tiene los mismos ajustes, y solo se traducen su pregunta y su texto de ayuda.
@@ -75,11 +91,13 @@ Para escribir el formulario en otro idioma, elige ese idioma en el menú de idio
 
 Cuando el formulario del idioma que estás editando contiene campos distintos de los del formulario del idioma predeterminado, una nota encima del editor los nombra. Por ejemplo: «El formulario en español no incluye 1 campo que sí está en el formulario en inglés: employer. Los formularios de distintos idiomas pueden contener campos distintos». La nota es solo informativa. Aun así, el formulario de cada idioma debe contener al menos un campo.
 
-El texto de un formulario también se puede editar en la [tabla de traducciones](/es/design-protocols/tutorials/translating-your-protocol#editing-translations), donde la pregunta y el texto de ayuda de cada campo tienen sus propias filas. Allí solo se puede añadir un campo al texto de un idioma si el formulario ya lo tiene en otro idioma, y no se puede quitar un campo del formulario en todos los idiomas a la vez. Los campos nuevos se añaden, y los campos se quitan de todo el formulario, en el editor de la etapa.
+El texto de un formulario también se puede editar en la [tabla de traducciones](/es/design-protocols/tutorials/translating-your-protocol#editing-translations), donde la pregunta y el texto de ayuda de cada campo tienen sus propias filas. Allí solo se puede añadir un campo al texto de un idioma si el formulario ya lo tiene en otro idioma, y no se puede quitar un campo del formulario en todos los idiomas a la vez. Para añadir un campo nuevo, o para quitar un campo del formulario en todos los idiomas, usa el editor de la etapa.
 
 ### Formularios de las etapas «Generador de nombres» y «Compositor de redes» {#name-generator-and-network-composer-forms}
 
 El formulario de una etapa «Generador de nombres» también tiene un **Título del cuadro de diálogo**, que la persona participante ve como encabezado del cuadro de diálogo en el que añade a una persona.
+
+Como el formulario de una etapa «Generador de nombres» se muestra debajo del título del cuadro de diálogo, el texto del formulario solo puede contener **Encabezado 3** y **Encabezado 4**, y el menú **Estilo de texto** del editor solo ofrece estos encabezados. Lo mismo ocurre con los [campos adicionales de la persona](/es/design-protocols/interface-documentation/family-pedigree#additional-person-fields) de una etapa «Genealogía familiar», que se muestran debajo del título del panel lateral. Un encabezado más grande que ya está en el texto, por ejemplo en un texto copiado de otro formulario, se conserva tal como está escrito, y Architect indica **Esta redacción se muestra debajo de un título, así que solo puede contener Encabezado 3 y Encabezado 4. Cambia cada encabezado más grande por uno de ellos o por un párrafo.**
 
 Los formularios de una etapa [«Compositor de redes»](/es/design-protocols/interface-documentation/network-composer) no se escriben de esta manera. Sus campos se configuran en el editor de la etapa, como se describe en el apartado [Formularios de atributos](/es/design-protocols/interface-documentation/network-composer#attribute-forms) de esa página.
 
@@ -101,11 +119,9 @@ Una vez establecido el tipo de una variable (al elegir su tipo de entrada la pri
 
 </TipBox>
 
-</AppOnly>
-
 Después de establecer el control de entrada, configura las opciones propias de la variable y las [opciones de validación](/es/design-protocols/key-concepts/field-validation) que necesites. La validación ayuda a garantizar la calidad de los datos, ya que aplica reglas como campos obligatorios, restricciones de formato y rangos de valores. También puedes activar **Mostrar indicaciones de validación** en el campo, que muestra automáticamente indicaciones derivadas de sus reglas de validación y ayuda a quienes participan a entender qué se les pide sin que tengas que escribirlo a mano.
 
-![](/assets/img/key-concepts/forms/field.png)
+</AppOnly>
 
 ## Consideraciones {#considerations}
 

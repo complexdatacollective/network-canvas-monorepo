@@ -1,7 +1,7 @@
 ---
 title: Formulaires
 navOrder: 6
-translatedFrom: f3bd2cc4df2f2332ceee4c85b15287c3f89540da
+translatedFrom: adf9be4c31085b4c28d5f6c7f6cc34aae7961669
 ---
 
 <Definition>
@@ -32,28 +32,42 @@ Un formulaire s’écrit comme un seul texte, dans l’éditeur **Contenu du for
 
 1. Placez le curseur à l’endroit où le champ doit se trouver.
 2. Choisissez **Champ** dans la barre d’outils de l’éditeur, ou appuyez sur Ctrl+Maj+F (⌘+Maj+F sur un Mac).
-3. Le nouveau champ apparaît dans le texte avec un contour en pointillés, et une liste d’attributs s’ouvre près du bouton **Champ**, ou à côté du nouveau champ si vous utilisez le raccourci clavier. Choisissez l’attribut dans lequel les réponses sont enregistrées. Pour créer un nouvel attribut, saisissez son nom dans le champ de recherche, choisissez **Créer « … »**, puis choisissez le type de réponse qu’il enregistre.
+3. Le nouveau champ apparaît dans le texte avec un contour en pointillés, et la page défile pour l’afficher au milieu de la fenêtre. Une liste d’attributs s’ouvre sous le champ. Si la liste ne tient pas sous le champ, la page défile davantage et fait remonter le champ, jusqu’à ce que la liste tienne ou que le champ atteigne le haut de la partie visible de la page. Vers la fin du formulaire, là où la page ne peut pas défiler assez pour afficher le champ au milieu de la fenêtre, la liste s’ouvre au-dessus du champ s’il y a plus de place à cet endroit. Choisissez l’attribut dans lequel les réponses sont enregistrées. Pour créer un nouvel attribut, saisissez son nom dans le champ de recherche, choisissez **Créer « … »**, puis choisissez le type de réponse qu’il enregistre.
 4. Saisissez la question à l’endroit où le champ indique **Saisissez la question**. Si les personnes participantes ont besoin d’aide supplémentaire, saisissez une indication à l’endroit où s’affiche **Ajoutez une indication (facultatif)**.
 
-La liste contient les attributs de la personne participante, du nœud ou du lien sur lequel porte le formulaire. Un attribut qui ne peut pas être utilisé dans le champ reste dans la liste, grisé, avec la raison en dessous. Par exemple, chaque attribut ne peut être recueilli que par un seul champ d’un formulaire : un attribut déjà recueilli par un autre champ ne peut donc pas être choisi.
+La liste contient les attributs de la personne participante, du nœud ou du lien sur lequel porte le formulaire. Un attribut qui ne peut pas être utilisé dans le champ est grisé et listé sous **Non disponibles ici**. Choisissez-le pour savoir pourquoi. Par exemple, chaque attribut ne peut être recueilli que par un seul champ d’un formulaire : un attribut déjà recueilli par un autre champ ne peut donc pas être utilisé.
 
-Si vous fermez la liste sans choisir d’attribut, un champ encore vide est supprimé. Un champ qui a déjà une question ou une indication reste dans le texte et affiche **Choisissez un attribut** à la place de son attribut : sélectionnez cette mention pour rouvrir la liste. L’étape ne peut être enregistrée que lorsque chaque champ a un attribut.
+Pour saisir la question avant de choisir l’attribut, cliquez sur **Saisissez la question** dans le champ : la liste se ferme, et le champ reste dans le texte. Si vous fermez la liste d’une autre manière sans choisir d’attribut, un champ encore vide est supprimé. Un champ qui a déjà une question ou une indication reste dans le texte et affiche **Choisir un attribut** à la place de son attribut : cliquez sur **Choisir un attribut** pour rouvrir la liste. L’étape ne peut être enregistrée que lorsque chaque champ a un attribut.
+
+Un champ qui n’a pas d’attribut affiche **Choisir une commande de saisie** à la place de sa commande de saisie. Vous pouvez choisir d’abord la commande de saisie : cliquez sur **Choisir une commande de saisie**, puis choisissez une commande dans le menu **Commande de saisie** de la fenêtre contextuelle qui s’ouvre. La liste d’attributs ne propose alors que les attributs du type que recueille cette commande, et un attribut que vous y créez reçoit ce type et cette commande de saisie.
 
 La question et l’indication s’écrivent dans le champ lui-même. Elles peuvent être en gras ou en italique, et peuvent afficher du [texte dynamique](/fr/design-protocols/key-concepts/piped-text), comme le libellé du nœud sur lequel porte le formulaire.
 
+### Choisir la commande de saisie {#choosing-the-input-control}
+
+Pour changer la manière dont la personne participante répond à une question, cliquez sur la commande de saisie du champ. Une fenêtre contextuelle s’ouvre avec un menu **Commande de saisie**. Ouvrez le menu pour voir les commandes de saisie correspondant au type de l’attribut. Chaque commande du menu est présentée avec une petite image de son apparence et une phrase qui la décrit. Choisissez une autre commande pour l’utiliser.
+
+La fenêtre contextuelle reste ouverte une fois la commande de saisie choisie. Sous le menu, la section **Paramètres de la commande** contient les paramètres de la commande elle-même, si elle en a : par exemple, les libellés aux extrémités d’une commande « Échelle visuelle analogique », la précision d’une commande « Sélecteur de date » ou les libellés des deux réponses d’une commande « Choix booléen ». Pour fermer la fenêtre contextuelle, appuyez sur Échap ou cliquez en dehors de celle-ci.
+
+Au clavier, appuyez sur Échap dans la question du champ pour sélectionner le champ, appuyez sur la touche Tab jusqu’à ce que la commande de saisie ait le focus, puis appuyez sur Entrée.
+
+La commande de saisie et ses paramètres appartiennent à l’attribut : une modification qui les concerne s’applique donc à tous les formulaires qui utilisent l’attribut. Les formulaires d’attributs d’une étape [« Compositeur de réseau »](/fr/design-protocols/interface-documentation/network-composer) font exception : chacun de leurs champs a sa propre commande de saisie, qui se choisit dans l’étape.
+
 ### Les paramètres d’un champ {#the-settings-of-a-field}
 
-Pour sélectionner un champ, cliquez sur son contour ou sur sa commande de saisie. Au clavier, appuyez sur Échap lorsque le curseur se trouve dans sa question ou dans son indication. Les paramètres d’un champ sélectionné s’ouvrent à côté de lui :
+Pour ouvrir les paramètres d’un champ, sélectionnez le champ, puis choisissez son bouton de paramètres ou appuyez sur Entrée. Pour sélectionner un champ, cliquez sur sa poignée. Au clavier, appuyez sur Échap lorsque le curseur se trouve dans sa question ou dans son indication. Le bouton de paramètres se trouve à côté de l’attribut du champ, en haut du champ. Il apparaît aussi lorsque le pointeur survole le champ : vous pouvez donc le choisir sans sélectionner d’abord le champ. Les paramètres contiennent :
 
 - **Attribut** : l’attribut dans lequel les réponses sont enregistrées.
-- **Commande de saisie** : la manière dont la personne participante répond à la question. La liste contient les commandes de saisie qui correspondent au type de l’attribut. Ce type a été choisi lors de la création de l’attribut.
-- **Options** : les réponses parmi lesquelles la personne participante peut choisir, pour un attribut qui en a. **Modifier les options** ouvre une boîte de dialogue dans laquelle vous les modifiez. Pour une commande de saisie qui a ses propres paramètres, comme les libellés aux extrémités d’une échelle, le bouton indique **Modifier les paramètres de la commande de saisie**.
-- **Validation** : les [règles de validation](/fr/design-protocols/key-concepts/field-validation) de l’attribut.
+- **Options** : les réponses parmi lesquelles la personne participante peut choisir, pour un attribut catégoriel ou ordinal. Vous pouvez ajouter, modifier et supprimer des options directement dans les paramètres.
+- **Validation** : les [règles de validation](/fr/design-protocols/key-concepts/field-validation) de l’attribut. Pour une date recueillie avec un « Sélecteur de date », elles comprennent la **Date minimale** et la **Date maximale** que la personne participante peut choisir.
 - **Afficher les indications de validation**, qui montre à la personne participante, avant qu’elle réponde, les règles que sa réponse doit respecter, par exemple « Vous devez choisir au moins 1 option. »
-- Une note indiquant que la commande de saisie, les options et la validation font partie de l’attribut : les modifications faites ici s’appliquent donc à tous les formulaires qui l’utilisent. La note nomme aussi toute autre étape qui utilise l’attribut.
-- **Supprimer le champ**, qui retire le champ du formulaire.
+- **Afficher la question à côté de la réponse**, qui affiche la question du champ à côté de la réponse de la personne participante, plutôt qu’au-dessus. La question et la réponse occupent chacune la moitié de la largeur du formulaire. Lorsque la place manque, par exemple sur un écran étroit, la question est affichée au-dessus de la réponse.
 
-Les modifications de l’attribut sont enregistrées avec l’étape, lorsque vous l’enregistrez.
+Pour supprimer un champ, choisissez le bouton de suppression, marqué d’une corbeille, à côté du bouton de paramètres du champ.
+
+![Les paramètres d’un champ dans l’éditeur de formulaire : l’attribut dans lequel ses réponses sont enregistrées, ses règles de validation, et les interrupteurs « Afficher les indications de validation » et « Afficher la question à côté de la réponse ».](/assets/img/key-concepts/forms/field.png)
+
+Les modifications de l’attribut sont enregistrées lorsque vous enregistrez l’étape.
 
 ### Organiser le formulaire {#arranging-the-form}
 
@@ -67,6 +81,8 @@ Un formulaire peut contenir des [blocs de logique](/fr/design-protocols/key-conc
 
 Lorsque la personne participante envoie le formulaire, les réponses aux champs qu’un bloc de logique masque sont effacées. C’est le cas même si la personne participante a répondu à un champ avant qu’il soit masqué.
 
+Pour changer la formulation d’une question ou d’une indication selon les cas, utilisez la [logique intégrée au texte](/fr/design-protocols/key-concepts/piped-text#inline-logic) : placez le curseur dans la question ou dans l’indication, puis choisissez **Logique** dans la barre d’outils de l’éditeur. La logique intégrée au texte ne change que la formulation : elle ne peut ni afficher ni masquer un champ.
+
 ### Formulaires dans plusieurs langues {#forms-in-more-than-one-language}
 
 Lorsqu’un protocole est disponible dans [plusieurs langues](/fr/design-protocols/tutorials/translating-your-protocol), chaque langue a son propre texte du formulaire. Les formulaires des différentes langues peuvent être organisés différemment, et ils peuvent même contenir des champs différents. Un champ présent dans les formulaires de deux langues est le même champ : il enregistre ses réponses dans le même attribut et a les mêmes paramètres, et seules sa question et son indication sont traduites.
@@ -75,11 +91,13 @@ Pour écrire le formulaire dans une autre langue, choisissez cette langue dans l
 
 Lorsque le formulaire de la langue que vous modifiez contient des champs différents de ceux du formulaire de la langue par défaut, une note au-dessus de l’éditeur les nomme. Par exemple : « Le formulaire en espagnol ne comprend pas 1 champ que contient le formulaire en anglais : employer. Les formulaires de différentes langues peuvent contenir des champs différents. » Cette note est donnée à titre purement informatif. Le formulaire de chaque langue doit toutefois contenir au moins un champ.
 
-Le texte d’un formulaire peut aussi être modifié dans le [tableau des traductions](/fr/design-protocols/tutorials/translating-your-protocol#editing-translations), où la question et l’indication de chaque champ ont leurs propres lignes. Dans ce tableau, un champ ne peut être ajouté au texte d’une langue que si le formulaire le possède déjà dans une autre langue, et un champ ne peut pas être retiré du formulaire dans toutes les langues à la fois. C’est dans l’éditeur d’étape que l’on ajoute de nouveaux champs et que l’on retire des champs de l’ensemble du formulaire.
+Le texte d’un formulaire peut aussi être modifié dans le [tableau des traductions](/fr/design-protocols/tutorials/translating-your-protocol#editing-translations), où la question et l’indication de chaque champ ont leurs propres lignes. Dans ce tableau, un champ ne peut être ajouté au texte d’une langue que si le formulaire le possède déjà dans une autre langue, et un champ ne peut pas être retiré du formulaire dans toutes les langues à la fois. Pour ajouter un nouveau champ, ou pour retirer un champ du formulaire dans toutes les langues, utilisez l’éditeur d’étape.
 
 ### Formulaires des étapes « Générateur de noms » et « Compositeur de réseau » {#name-generator-and-network-composer-forms}
 
 Le formulaire d’une étape « Générateur de noms (avec formulaires) » a aussi un **Titre de la boîte de dialogue**, que la personne participante voit comme titre de la boîte de dialogue dans laquelle elle ajoute une personne.
+
+Comme le formulaire d’une étape « Générateur de noms (avec formulaires) » est affiché sous le titre de la boîte de dialogue, le texte du formulaire ne peut contenir que les styles **Titre 3** et **Titre 4**, et le menu **Style de texte** de l’éditeur ne propose que ces deux styles. Il en va de même pour les [champs supplémentaires sur les personnes](/fr/design-protocols/interface-documentation/family-pedigree#additional-person-fields) d’une étape « Arbre généalogique », qui sont affichés sous le titre du panneau latéral. Un titre plus grand qui se trouve déjà dans le texte, par exemple dans un texte copié depuis un autre formulaire, est conservé tel qu’il est écrit, et Architect signale **This wording is shown under a title, so it can contain only Heading 3 and Heading 4. Change each larger heading to one of these, or to a paragraph.** (cette formulation est affichée sous un titre : elle ne peut donc contenir que les styles Titre 3 et Titre 4 ; remplacez chaque titre plus grand par l’un de ces styles ou par un paragraphe).
 
 Les formulaires d’une étape [« Compositeur de réseau »](/fr/design-protocols/interface-documentation/network-composer) ne s’écrivent pas de cette manière. Leurs champs se configurent dans l’éditeur d’étape, comme l’explique la section [Formulaires d’attributs](/fr/design-protocols/interface-documentation/network-composer#attribute-forms) de la page consacrée à ce type d’étape.
 
@@ -101,11 +119,9 @@ Une fois le type d’une variable défini (en choisissant sa commande de saisie 
 
 </TipBox>
 
-</AppOnly>
-
 Après avoir défini la commande de saisie, réglez les options propres à la variable et configurez les [options de validation](/fr/design-protocols/key-concepts/field-validation) dont vous avez besoin. La validation contribue à la qualité des données en imposant des règles comme les champs obligatoires, les contraintes de format et les plages de valeurs. Vous pouvez aussi activer **Afficher les indications de validation** pour le champ : des indications tirées des règles de validation du champ s’affichent alors automatiquement, ce qui aide les personnes participantes à comprendre ce qui est attendu sans que vous ayez à le rédiger vous-même.
 
-![](/assets/img/key-concepts/forms/field.png)
+</AppOnly>
 
 ## Points à prendre en compte {#considerations}
 

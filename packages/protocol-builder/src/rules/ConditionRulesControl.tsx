@@ -38,7 +38,7 @@ const messages = defineMessages({
   },
   match: {
     id: 'protocolBuilder.conditionRules.match',
-    defaultMessage: 'Match',
+    defaultMessage: 'Rule matching',
     description:
       'Label of the control under the rules of an “If” where a researcher chooses whether all of the rules must match or any one rule can match.',
   },

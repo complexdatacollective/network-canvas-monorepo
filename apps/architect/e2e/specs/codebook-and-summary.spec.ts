@@ -675,7 +675,7 @@ test.describe('the Custom label section of a node type', () => {
       0,
     );
     await expect(section).toContainText(
-      'nodes of this type show the default label, which is the answer to a text attribute whose name contains “name” or “label”',
+      'nodes of this type show the default label. The default label is the answer to a text attribute whose name contains “name” or “label”',
     );
 
     // Switched on, it shows the default's logic, and the default is in use.
@@ -783,7 +783,7 @@ test.describe('the dynamic attributes of a node type', () => {
     });
     await expect(
       create.getByText(
-        'It is added to the Person node type, and you can use it in any stage.',
+        'The new dynamic attribute is added to the Person node type, and you can use it in any stage.',
       ),
     ).toBeVisible();
     await create.getByRole('textbox', { name: 'Name' }).fill('Greeting');

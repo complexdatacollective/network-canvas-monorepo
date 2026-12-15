@@ -33,7 +33,7 @@ const messages = defineMessages({
   rulesRequired: {
     id: 'protocolBuilder.dynamicAttributeProblem.rulesRequired',
     defaultMessage:
-      'Each “If” needs at least one rule. Select the logic to add a rule, or delete the logic.',
+      'Each “If” needs at least one rule. Select the logic to open its settings, then add a rule or delete the logic.',
     description:
       'Shown under the value of a dynamic attribute, or of a node type’s label, that contains logic with an “If” that has no rules. Logic is wording that changes with the participant’s answers; selecting it opens its settings, where rules are added. “Delete logic” is a button in those settings.',
   },

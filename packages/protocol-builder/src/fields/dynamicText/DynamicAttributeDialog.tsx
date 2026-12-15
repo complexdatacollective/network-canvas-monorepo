@@ -60,7 +60,7 @@ const dynamicAttributeMessages = defineMessages({
   addedTo: {
     id: 'protocolBuilder.dynamicAttributeDialog.addedTo',
     defaultMessage:
-      '{entity, select, node {It is added to the {type} node type, and you can use it in any stage.} edge {It is added to the {type} edge type, and you can use it in any stage.} other {It is added to the participant, and you can use it in any stage.}}',
+      '{entity, select, node {The new dynamic attribute is added to the {type} node type, and you can use it in any stage.} edge {The new dynamic attribute is added to the {type} edge type, and you can use it in any stage.} other {The new dynamic attribute is added to the participant, and you can use it in any stage.}}',
     description:
       'Says where a new dynamic attribute is created. entity is node, edge or ego (the participant, the person being interviewed). type is the name of the node or edge type, such as “Person” or “Friends”. A stage is one screen of the interview.',
   },
@@ -113,9 +113,9 @@ const dynamicAttributeMessages = defineMessages({
   nameReserved: {
     id: 'protocolBuilder.dynamicAttributeDialog.nameReserved',
     defaultMessage:
-      'Every node type has a dynamic attribute named “Label”. Choose another name.',
+      'The name “Label” is reserved for the label that every node type has. Choose another name.',
     description:
-      'Shown under the name field of a dynamic attribute of a node type when the researcher names it “Label”, which is the name of the label that every node type has.',
+      'Shown under the name field of a dynamic attribute of a node type when the researcher names it “Label”. Every node type has a dynamic attribute with that name, which is its label. The name that is refused is the English word “Label”, whatever language the interface is in, so keep “Label” in English; you may add the name under which the label is shown in your language.',
   },
   createAndInsert: {
     id: 'protocolBuilder.dynamicAttributeDialog.createAndInsert',

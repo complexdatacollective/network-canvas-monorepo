@@ -213,7 +213,7 @@ export const LeavingAColumnOut: Story = {
       ),
     );
     await expect(
-      canvas.getByText(/1 of 2 columns are mapped\./),
+      canvas.getByText(/1 of 2 columns is mapped\./),
     ).toBeInTheDocument();
   },
 };

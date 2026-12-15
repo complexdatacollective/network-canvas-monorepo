@@ -158,7 +158,7 @@ describe('the Preview button', () => {
 
     expect(previewButton()).toHaveAttribute('aria-disabled', 'true');
     expect(previewButton()).toHaveAccessibleDescription(
-      'This protocol has problems outside this stage, so it cannot be previewed.',
+      'This protocol has problems outside this stage, so this stage cannot be previewed.',
     );
   });
 

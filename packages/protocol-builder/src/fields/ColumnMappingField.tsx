@@ -71,9 +71,9 @@ const columnMappingMessages = defineMessages({
   summary: {
     id: 'protocolBuilder.columnMapping.summary',
     defaultMessage:
-      '<b>{mapped, number} of {total, plural, one {# column is mapped.} other {# columns are mapped.}}</b>',
+      '<b>{mapped, plural, one {# of {total, plural, one {# column} other {# columns}} is mapped.} other {# of {total, plural, one {# column} other {# columns}} are mapped.}}</b>',
     description:
-      'First sentence above the table that maps the columns of a data file to attributes. mapped is how many columns are stored in an attribute; total is how many columns the file has. The b tags make the sentence bold.',
+      'First sentence above the table that maps the columns of a data file to attributes, such as “1 of 5 columns is mapped.” mapped is how many columns are stored in an attribute, and the verb agrees with it; total is how many columns the file has. The b tags make the sentence bold.',
   },
   matchedSummary: {
     id: 'protocolBuilder.columnMapping.matchedSummary',

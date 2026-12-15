@@ -59,9 +59,9 @@ export const messages = defineMessages({
   },
   sizeFull: {
     id: 'protocolBuilder.contentBlock.sizeFull',
-    defaultMessage: 'Full size',
+    defaultMessage: 'Full width',
     description:
-      'Choice offered for how tall a picture or video on a page is drawn: however tall it naturally is, unconstrained.',
+      'Choice offered for the size at which a picture or video on a page is drawn: as wide as the page, with no limit on its height.',
   },
   sizeSmall: {
     id: 'protocolBuilder.contentBlock.sizeSmall',

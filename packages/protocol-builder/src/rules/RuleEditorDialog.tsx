@@ -261,7 +261,7 @@ const messages = defineMessages({
   refuseFunctionNotOffered: {
     id: 'protocolBuilder.ruleEditor.refuseFunctionNotOffered',
     defaultMessage:
-      'These rules cannot compare the result of a function. Choose another target, or delete the rule.',
+      'The rules in this rule set cannot compare the result of a function. Choose another option under “Entity”, or delete this rule.',
     description:
       'Refusal shown on the target control of the rule editor when the rule compares the result of a function in a set of rules that cannot compare one, such as skip logic or a filter.',
   },
@@ -515,21 +515,21 @@ const messages = defineMessages({
   refuseTargetEgo: {
     id: 'protocolBuilder.ruleEditor.refuseTargetEgo',
     defaultMessage:
-      'These rules cannot ask about the participant. Choose another target.',
+      'The rules in this rule set cannot ask about the participant. Choose another option under “Entity”.',
     description:
       'Refusal shown on the target control when the rule is about the ego — the interview participant themselves — and this kind of rule set is not allowed to ask about them.',
   },
   refuseTargetNode: {
     id: 'protocolBuilder.ruleEditor.refuseTargetNode',
     defaultMessage:
-      'These rules cannot ask about a node. Choose another target.',
+      'The rules in this rule set cannot ask about a node. Choose another option under “Entity”.',
     description:
       'Refusal shown on the target control when the rule is about a node — a member of the interview network — and this kind of rule set is not allowed to ask about one.',
   },
   refuseTargetEdge: {
     id: 'protocolBuilder.ruleEditor.refuseTargetEdge',
     defaultMessage:
-      'These rules cannot ask about an edge. Choose another target.',
+      'The rules in this rule set cannot ask about an edge. Choose another option under “Entity”.',
     description:
       'Refusal shown on the target control when the rule is about an edge — a relationship between network members — and this kind of rule set is not allowed to ask about one.',
   },
@@ -592,7 +592,7 @@ const messages = defineMessages({
   refuseMissingEgo: {
     id: 'protocolBuilder.ruleEditor.refuseMissingEgo',
     defaultMessage:
-      'This protocol no longer defines any participant attributes, so this rule cannot be about the participant. Choose another target.',
+      'This protocol no longer defines any participant attributes, so this rule cannot be about the participant. Choose another option under “Entity”.',
     description:
       'Refusal shown on the target control when the rule is about the ego — the interview participant themselves — and the protocol records nothing about them any more.',
   },

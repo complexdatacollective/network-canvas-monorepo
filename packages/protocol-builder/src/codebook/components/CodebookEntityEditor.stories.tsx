@@ -577,7 +577,7 @@ export const DynamicAttributes: Story = {
       canvas.getByRole('button', { name: 'Delete dynamic attribute Mood' }),
     );
     await expect(await canvas.findByRole('alert')).toHaveTextContent(
-      '“Mood” cannot be deleted, because it is shown by the Label. Remove it from there first.',
+      '“Mood” cannot be deleted, because it is shown by the Label of this node type. Remove it from there first.',
     );
 
     await userEvent.click(
@@ -636,7 +636,7 @@ export const Participant: Story = {
     // paragraph's own text is matched from its start.
     await expect(
       canvas.getByText(
-        /^Values that the participant has, which the text of any stage can show\. Each one stands on its own, such as a name or a short phrase\./,
+        /^Values that the participant has, which the text of any stage can show\. Each one is a complete value that does not depend on the sentence around it, such as a name or a short phrase\./,
       ),
     ).toBeVisible();
     await expect(

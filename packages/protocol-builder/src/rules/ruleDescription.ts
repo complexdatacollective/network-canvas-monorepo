@@ -1564,7 +1564,7 @@ const problemMessages = defineMessages({
   functionNotOffered: {
     id: 'protocolBuilder.ruleDescription.problemFunctionNotOffered',
     defaultMessage:
-      'This rule compares the result of a function, which these rules cannot do. Delete the rule.',
+      'This rule compares the result of a function, but the rules in this rule set cannot compare the result of a function. Delete the rule.',
     description:
       'Shown on a rule’s row in the rule list when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) in a set of rules that cannot compare one, such as skip logic or a filter.',
   },
@@ -1735,21 +1735,21 @@ const TARGET_NOT_OFFERED_MESSAGES = defineMessages({
   ego: {
     id: 'protocolBuilder.ruleDescription.targetNotOfferedEgo',
     defaultMessage:
-      'This rule is about the participant, which these rules cannot ask about. Edit or delete the rule.',
+      'This rule is about the participant, but the rules in this rule set cannot ask about the participant. Edit or delete the rule.',
     description:
       'Shown on a rule’s row in the rule list when the rule asks about the interview participant themselves (the ego) and this kind of rule set is not allowed to.',
   },
   node: {
     id: 'protocolBuilder.ruleDescription.targetNotOfferedNode',
     defaultMessage:
-      'This rule is about a node, which these rules cannot ask about. Edit or delete the rule.',
+      'This rule is about a node, but the rules in this rule set cannot ask about nodes. Edit or delete the rule.',
     description:
       'Shown on a rule’s row in the rule list when the rule asks about a node — a member of the interview network — and this kind of rule set is not allowed to.',
   },
   edge: {
     id: 'protocolBuilder.ruleDescription.targetNotOfferedEdge',
     defaultMessage:
-      'This rule is about an edge, which these rules cannot ask about. Edit or delete the rule.',
+      'This rule is about an edge, but the rules in this rule set cannot ask about edges. Edit or delete the rule.',
     description:
       'Shown on a rule’s row in the rule list when the rule asks about an edge — a relationship between two network members — and this kind of rule set is not allowed to.',
   },

@@ -80,7 +80,7 @@ const messages = defineMessages({
   previewProtocolProblems: {
     id: 'architect.projectNav.stageEditorNav.previewProtocolProblems',
     defaultMessage:
-      'This protocol has problems outside this stage, so it cannot be previewed.',
+      'This protocol has problems outside this stage, so this stage cannot be previewed.',
     description:
       'Shown when the researcher points at or focuses the Preview button in the stage editor toolbar while it is unavailable because parts of the protocol other than this stage have problems that were there before the stage was opened. Architect refuses changes that leave a protocol with problems, so this appears only for a protocol that was stored with problems. A stage is one step of an interview.',
   },

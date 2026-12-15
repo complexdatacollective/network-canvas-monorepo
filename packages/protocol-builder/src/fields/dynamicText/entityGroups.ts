@@ -49,19 +49,21 @@ const messages = defineMessages({
   },
   addsToNodeType: {
     id: 'protocolBuilder.entityGroups.addsToNodeType',
-    defaultMessage: 'Adds it to the {type} node type.',
+    defaultMessage:
+      'The new dynamic attribute is added to the {type} node type.',
     description:
       'Second line of the row that creates a dynamic attribute, naming where it is created. type is the name of the node type, such as “Person”.',
   },
   addsToEdgeType: {
     id: 'protocolBuilder.entityGroups.addsToEdgeType',
-    defaultMessage: 'Adds it to the {type} edge type.',
+    defaultMessage:
+      'The new dynamic attribute is added to the {type} edge type.',
     description:
       'Second line of the row that creates a dynamic attribute, naming where it is created. type is the name of the edge type, such as “Friends”.',
   },
   addsToParticipant: {
     id: 'protocolBuilder.entityGroups.addsToParticipant',
-    defaultMessage: 'Adds it to the participant.',
+    defaultMessage: 'The new dynamic attribute is added to the participant.',
     description:
       'Second line of the row that creates a dynamic attribute, when it is created for the participant (the person being interviewed).',
   },

@@ -243,7 +243,7 @@ describe('the rule set field', () => {
     await openRuleEditor(user);
     await user.click(
       screen.getByRole('radio', {
-        name: 'Participant - match one of the participant’s attributes.',
+        name: 'Participant - compare one of the participant’s attributes.',
       }),
     );
 

@@ -800,7 +800,7 @@
     "description": "Description of the group holding the question one Tie-Strength Census prompt shows the participant."
   },
   "protocolBuilder.censusPrompts.tieStrengthPromptTextHint": {
-    "defaultMessage": "Refer clearly to the two nodes shown, and phrase the prompt so that every point of the scale, and the decline response, is a sensible answer. To show the two nodes’ labels in the prompt, choose “First node: Label” and “Second node: Label” from the Attribute menu in the toolbar.",
+    "defaultMessage": "Refer clearly to the two nodes shown. Phrase the prompt so that every point of the scale is a sensible answer, and so is the decline response, which participants choose to say that the two nodes are not connected. To show the two nodes’ labels in the prompt, choose “First node: Label” and “Second node: Label” from the Attribute menu in the toolbar.",
     "description": "Guidance under the box where a researcher writes a Tie-Strength Census prompt, saying what the question has to name and what answers it has to suit: the points of the scale set by the response attribute, and the decline response that the participant uses to say the two nodes are not connected. A node is one entity in the network, which may not be a person. The two quoted names are entries in the list that the Attribute button in the toolbar opens, and must match those entries’ own translations. “Attribute” is that button’s label, and must match its own translation."
   },
   "protocolBuilder.censusPrompts.tieStrengthResponseDescription": {
@@ -1400,7 +1400,7 @@
     "description": "Choice in a row’s attribute list that adds an attribute to the codebook, named after the column’s heading, and stores the column in it. heading is the column’s heading in the data file and is not translated; the code tags show it in a monospaced font."
   },
   "protocolBuilder.columnMapping.description": {
-    "defaultMessage": "Choose the attribute of {type} nodes that stores each column of the data file. Columns that you do not map are not included in the nodes that this stage creates.",
+    "defaultMessage": "Choose the attribute of {type} nodes that stores the values of each column of the data file. Columns that you do not map are not included in the nodes that this stage creates.",
     "description": "Description of the section that maps the columns of a roster’s data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated."
   },
   "protocolBuilder.columnMapping.encrypted": {
@@ -1464,8 +1464,8 @@
     "description": "Refusal shown with the table that maps the columns of a data file to attributes, when the researcher saves after choosing a data file (or a node type) and before the file’s columns have been read, so the columns could not be mapped yet."
   },
   "protocolBuilder.columnMapping.summary": {
-    "defaultMessage": "<b>{mapped, number} of {total, plural, one {# column is mapped.} other {# columns are mapped.}}</b>",
-    "description": "First sentence above the table that maps the columns of a data file to attributes. mapped is how many columns are stored in an attribute; total is how many columns the file has. The b tags make the sentence bold."
+    "defaultMessage": "<b>{mapped, plural, one {# of {total, plural, one {# column} other {# columns}} is mapped.} other {# of {total, plural, one {# column} other {# columns}} are mapped.}}</b>",
+    "description": "First sentence above the table that maps the columns of a data file to attributes, such as “1 of 5 columns is mapped.” mapped is how many columns are stored in an attribute, and the verb agrees with it; total is how many columns the file has. The b tags make the sentence bold."
   },
   "protocolBuilder.columnMapping.title": {
     "defaultMessage": "Data file columns",
@@ -1580,7 +1580,7 @@
     "description": "Choice in the “Check rules against” control, for wording that refers to a pair of nodes: the second node of the two."
   },
   "protocolBuilder.conditionRules.match": {
-    "defaultMessage": "Match",
+    "defaultMessage": "Rule matching",
     "description": "Label of the control under the rules of an “If” where a researcher chooses whether all of the rules must match or any one rule can match."
   },
   "protocolBuilder.conditionRules.noRules": {
@@ -1608,8 +1608,8 @@
     "description": "Shown in the text of a page participants read, in place of an image, audio recording or video placed in that text, when it points at a file the protocol no longer holds, or at one a page cannot present — a roster of people, a map layer, a key."
   },
   "protocolBuilder.contentBlock.sizeFull": {
-    "defaultMessage": "Full size",
-    "description": "Choice offered for how tall a picture or video on a page is drawn: however tall it naturally is, unconstrained."
+    "defaultMessage": "Full width",
+    "description": "Choice offered for the size at which a picture or video on a page is drawn: as wide as the page, with no limit on its height."
   },
   "protocolBuilder.contentBlock.sizeLarge": {
     "defaultMessage": "Large",
@@ -1632,11 +1632,11 @@
     "description": "Name of a Boolean contextual attribute: whether a question is about one family member or about several."
   },
   "protocolBuilder.contextualValues.anchorIsParticipant": {
-    "defaultMessage": "The person they are added to is the participant",
+    "defaultMessage": "The person to whom the new relative is added is the participant",
     "description": "Name of a Boolean contextual attribute: whether the family member to whom a new relative is added is the participant."
   },
   "protocolBuilder.contextualValues.anchorName": {
-    "defaultMessage": "Name of the person they are added to",
+    "defaultMessage": "Name of the person to whom the new relative is added",
     "description": "Name of a contextual attribute: the name of the family member to whom a new relative is added."
   },
   "protocolBuilder.contextualValues.carrierName": {
@@ -1784,8 +1784,8 @@
     "description": "Name of a Boolean contextual attribute: whether removing a family member would also remove other family members."
   },
   "protocolBuilder.contextualValues.ownerName": {
-    "defaultMessage": "Name of the person whose relative they are",
-    "description": "Name of a contextual attribute: the name of the family member whose relative is described by a generated label, as in “Ana’s mother”. “They” is the relative that the label describes."
+    "defaultMessage": "Name of the person whose relative the label describes",
+    "description": "Name of a contextual attribute: the name of the family member whose relative is described by a generated label, as in “Ana’s mother”."
   },
   "protocolBuilder.contextualValues.parentIsParticipant": {
     "defaultMessage": "The parent is the participant",
@@ -1804,7 +1804,7 @@
     "description": "Name of a contextual attribute with two cases: whether the family tree calls parents “mother” and “father” or “egg parent” and “sperm parent”."
   },
   "protocolBuilder.contextualValues.parentsChosen": {
-    "defaultMessage": "Parents chosen",
+    "defaultMessage": "Parents that the participant chose",
     "description": "Name of a contextual attribute: the names of the parents that the participant has chosen, shown as a list."
   },
   "protocolBuilder.contextualValues.partnerIsParticipant": {
@@ -1836,8 +1836,8 @@
     "description": "Name of a contextual attribute: the name of the family member that a piece of wording is about."
   },
   "protocolBuilder.contextualValues.relation": {
-    "defaultMessage": "Relation of the person being added or edited",
-    "description": "Name of a contextual attribute with several cases: how the family member being added or edited is related to the person they are added to, such as a parent or a sibling."
+    "defaultMessage": "Whether the person is being edited, or how the person is related to another family member",
+    "description": "Name of a contextual attribute with several cases: whether the family member that a piece of wording is about is being edited, or how that family member is related to another family member. For example, a family member who is being added can be a parent or a sibling of the person to whom they are added, and a generated label can describe the partner of the relative whose name the label shows. One case is used when a generated label names the person whose relative it describes."
   },
   "protocolBuilder.contextualValues.relationshipWord": {
     "defaultMessage": "Relationship word",
@@ -1964,7 +1964,7 @@
     "description": "Button that dismisses the discard confirmation and leaves the editing dialog open with its unsaved work intact."
   },
   "protocolBuilder.dynamicAttributeDialog.addedTo": {
-    "defaultMessage": "{entity, select, node {It is added to the {type} node type, and you can use it in any stage.} edge {It is added to the {type} edge type, and you can use it in any stage.} other {It is added to the participant, and you can use it in any stage.}}",
+    "defaultMessage": "{entity, select, node {The new dynamic attribute is added to the {type} node type, and you can use it in any stage.} edge {The new dynamic attribute is added to the {type} edge type, and you can use it in any stage.} other {The new dynamic attribute is added to the participant, and you can use it in any stage.}}",
     "description": "Says where a new dynamic attribute is created. entity is node, edge or ego (the participant, the person being interviewed). type is the name of the node or edge type, such as “Person” or “Friends”. A stage is one screen of the interview."
   },
   "protocolBuilder.dynamicAttributeDialog.create": {
@@ -1996,8 +1996,8 @@
     "description": "Shown under the name field of a dynamic attribute when it is empty."
   },
   "protocolBuilder.dynamicAttributeDialog.nameReserved": {
-    "defaultMessage": "Every node type has a dynamic attribute named “Label”. Choose another name.",
-    "description": "Shown under the name field of a dynamic attribute of a node type when the researcher names it “Label”, which is the name of the label that every node type has."
+    "defaultMessage": "The name “Label” is reserved for the label that every node type has. Choose another name.",
+    "description": "Shown under the name field of a dynamic attribute of a node type when the researcher names it “Label”. Every node type has a dynamic attribute with that name, which is its label. The name that is refused is the English word “Label”, whatever language the interface is in, so keep “Label” in English; you may add the name under which the label is shown in your language."
   },
   "protocolBuilder.dynamicAttributeDialog.nameTaken": {
     "defaultMessage": "An attribute or a dynamic attribute named “{name}” already exists.",
@@ -2040,7 +2040,7 @@
     "description": "Shown under the editor of a node type’s own label when it is empty in every language. “Use the default label” is the button that gives the node type the label that Network Canvas provides."
   },
   "protocolBuilder.dynamicAttributeProblem.rulesRequired": {
-    "defaultMessage": "Each “If” needs at least one rule. Select the logic to add a rule, or delete the logic.",
+    "defaultMessage": "Each “If” needs at least one rule. Select the logic to open its settings, then add a rule or delete the logic.",
     "description": "Shown under the value of a dynamic attribute, or of a node type’s label, that contains logic with an “If” that has no rules. Logic is wording that changes with the participant’s answers; selecting it opens its settings, where rules are added. “Delete logic” is a button in those settings."
   },
   "protocolBuilder.dynamicAttributeProblem.showsItself": {
@@ -2060,7 +2060,7 @@
     "description": "Button beside one dynamic attribute in the list, which deletes it."
   },
   "protocolBuilder.dynamicAttributesSection.description": {
-    "defaultMessage": "{entity, select, node {Values that every node of this type has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.} edge {Values that every edge of this type has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.} other {Values that the participant has, which the text of any stage can show. Each one stands on its own, such as a name or a short phrase.}} For more information, see the <docs>documentation article about dynamic attributes</docs>.",
+    "defaultMessage": "{entity, select, node {Values that every node of this type has, which the text of any stage can show. Each one is a complete value that does not depend on the sentence around it, such as a name or a short phrase.} edge {Values that every edge of this type has, which the text of any stage can show. Each one is a complete value that does not depend on the sentence around it, such as a name or a short phrase.} other {Values that the participant has, which the text of any stage can show. Each one is a complete value that does not depend on the sentence around it, such as a name or a short phrase.}} For more information, see the <docs>documentation article about dynamic attributes</docs>.",
     "description": "Explains the dynamic attributes section. entity is node, edge or ego (the participant, the person being interviewed). A stage is one screen of the interview. The docs tag wraps the link text that opens the documentation article about dynamic attributes in a new tab."
   },
   "protocolBuilder.dynamicAttributesSection.edit": {
@@ -2072,7 +2072,7 @@
     "description": "One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: another dynamic attribute of the same type, whose value shows it. name is that dynamic attribute’s name."
   },
   "protocolBuilder.dynamicAttributesSection.inLabel": {
-    "defaultMessage": "the Label",
+    "defaultMessage": "the Label of this node type",
     "description": "One of the places that show a dynamic attribute, in the sentence that says why it cannot be deleted: the Label of the node type that it belongs to."
   },
   "protocolBuilder.dynamicAttributesSection.inStage": {
@@ -2252,15 +2252,15 @@
     "description": "Title of the dialog that lists the custom node shapes of one node type, where they can be renamed, deleted or added. A custom shape is an SVG image the researcher added to draw nodes of one node type."
   },
   "protocolBuilder.entityGroups.addsToEdgeType": {
-    "defaultMessage": "Adds it to the {type} edge type.",
+    "defaultMessage": "The new dynamic attribute is added to the {type} edge type.",
     "description": "Second line of the row that creates a dynamic attribute, naming where it is created. type is the name of the edge type, such as “Friends”."
   },
   "protocolBuilder.entityGroups.addsToNodeType": {
-    "defaultMessage": "Adds it to the {type} node type.",
+    "defaultMessage": "The new dynamic attribute is added to the {type} node type.",
     "description": "Second line of the row that creates a dynamic attribute, naming where it is created. type is the name of the node type, such as “Person”."
   },
   "protocolBuilder.entityGroups.addsToParticipant": {
-    "defaultMessage": "Adds it to the participant.",
+    "defaultMessage": "The new dynamic attribute is added to the participant.",
     "description": "Second line of the row that creates a dynamic attribute, when it is created for the participant (the person being interviewed)."
   },
   "protocolBuilder.entityGroups.attributes": {
@@ -2608,11 +2608,11 @@
     "description": "Heading of the section where a researcher chooses how an interview that ends on this screen is recorded as having ended."
   },
   "protocolBuilder.formAnswers.insideBlock": {
-    "defaultMessage": "A field inside this logic block collects this attribute, so it cannot be used to choose which version of the block is shown.",
+    "defaultMessage": "A field inside this logic block collects the answer to this attribute, so this attribute cannot be used to choose which version of the block is shown.",
     "description": "Why an attribute cannot be chosen for a rule of a logic block in a form: the question that collects it is inside the same logic block, so that question is shown only when the block shows the version that contains it."
   },
   "protocolBuilder.formAnswers.otherVersion": {
-    "defaultMessage": "This attribute is collected only by fields in another version of a logic block that contains this block, so those fields are never shown together with this logic block.",
+    "defaultMessage": "The answer to this attribute is collected only by fields in another version of the larger logic block that contains this one, so those fields are never shown together with this logic block.",
     "description": "Why an attribute cannot be chosen for a rule of a logic block in a form: the logic block is inside one version of a larger logic block, and the only question that collects the attribute is in a different version of that larger block. The participant sees only one version, so that question is never shown together with this logic block. A version is one of the alternative contents of a logic block."
   },
   "protocolBuilder.formDocument.attributeLabel": {
@@ -2660,7 +2660,7 @@
     "description": "Placeholder shown in the empty editor of a form. The ellipsis is one character."
   },
   "protocolBuilder.formDocument.datetimeType": {
-    "defaultMessage": "A date on the calendar.",
+    "defaultMessage": "A calendar date.",
     "description": "Explains the Date type of attribute, in the list of types."
   },
   "protocolBuilder.formDocument.description": {
@@ -2933,14 +2933,14 @@
   },
   "protocolBuilder.functions.exampleFullName": {
     "defaultMessage": "Alice Smith",
-    "description": "A first name and a family name used in an example of what the function Initials does, such as “Alice Smith becomes AS”. Use a common full name in your language."
+    "description": "A first name and a family name used in an example of what the function Initials does, such as “Alice Smith becomes AS”. Use a common full name in your language, with a space between the first name and the family name, because Initials takes the first letter of each part of an answer that is separated by spaces. In a language that is written without spaces between words, such as Chinese or Japanese, still put a space between the two names, or the example shows only one letter."
   },
   "protocolBuilder.functions.exampleName": {
     "defaultMessage": "Alice",
     "description": "A first name used in an example of what the function First letters does, such as “Alice becomes A”. Use a common first name in your language."
   },
   "protocolBuilder.functions.findAttributeDescription": {
-    "defaultMessage": "Shows the answer to the first of the node’s text attributes whose name contains the text to look for, or matches it as a regular expression, and that has an answer. An attribute whose whole name matches is tried first, then the others in the order in which the codebook lists them.",
+    "defaultMessage": "Shows the answer to the first of the node’s text attributes that has an answer and whose name contains the text to look for. When the text to look for is a regular expression, the attribute’s name must match the regular expression instead. Attributes whose whole name is the text to look for, or whose whole name matches the regular expression, are tried first. The other attributes are tried after them. Each group is tried in the order in which the codebook lists the attributes.",
     "description": "Explains the function Find attribute above its parameters. A regular expression is a pattern of text written in a standard notation. The codebook is where the protocol defines its node types and their attributes."
   },
   "protocolBuilder.functions.findValue": {
@@ -2952,8 +2952,8 @@
     "description": "Explains the function First letters above its parameters."
   },
   "protocolBuilder.functions.initialsDescription": {
-    "defaultMessage": "Shows the first letter of each word of the answer to an attribute.",
-    "description": "Explains the function Initials above its parameters."
+    "defaultMessage": "Shows the first letter of each word of the answer to an attribute. Words are separated by spaces.",
+    "description": "Explains the function Initials above its parameters. A word is any part of the answer between spaces, so an answer written without spaces, as Chinese and Japanese names usually are, gives only its first character."
   },
   "protocolBuilder.functions.languagesNote": {
     "defaultMessage": "The parameters are the same in every language.",
@@ -2972,8 +2972,8 @@
     "description": "Entry in the list of values for a parameter of a function, such as the text that the function Find attribute looks for: the parameter is text that the researcher types."
   },
   "protocolBuilder.functions.matchesNow": {
-    "defaultMessage": "Attributes of {nodeType} nodes that Find attribute finds now",
-    "description": "Heading above the attributes that the function Find attribute would look at today, in the order in which it looks at them. nodeType is the name of the node type, such as “Person”."
+    "defaultMessage": "Attributes that the Find attribute function currently finds for {nodeType} nodes",
+    "description": "Heading above the attributes that the function Find attribute would look at today, in the order in which it looks at them. “Find attribute” is the name of the function. nodeType is the name of the node type, such as “Person”."
   },
   "protocolBuilder.functions.noMatches": {
     "defaultMessage": "{search, select, pattern {No text attribute of {nodeType} nodes has a name that matches this regular expression.} other {No text attribute of {nodeType} nodes has a name that contains this text.}}",
@@ -3008,12 +3008,12 @@
     "description": "Heading of the list of node types in the menu of the parameter of the function Number of nodes, which counts the nodes of one type."
   },
   "protocolBuilder.functions.numberOfNodesDescription": {
-    "defaultMessage": "How many nodes of a type the network contains.",
+    "defaultMessage": "How many nodes of the chosen type the network contains.",
     "description": "Explains the function Number of nodes above its parameters."
   },
   "protocolBuilder.functions.parameterKind": {
-    "defaultMessage": "Typed value",
-    "description": "Heading of the first group in the list of values for a parameter of a function, whose entries choose how the parameter is typed: as text, as a regular expression or as a number."
+    "defaultMessage": "Value that you type",
+    "description": "Heading of the first group in the list of values for a parameter of a function. Its entries let the researcher type the value of the parameter: as text, as a regular expression or as a number."
   },
   "protocolBuilder.functions.patternInvalid": {
     "defaultMessage": "This regular expression is not valid.",
@@ -3360,8 +3360,8 @@
     "description": "Label of the field holding the button that lets the participant choose a place outside the areas the map allows."
   },
   "protocolBuilder.inlineLogic.answersWithWording": {
-    "defaultMessage": "Answers with their own wording",
-    "description": "Label of the list of the answers to an attribute, each with a checkbox: a ticked answer has wording of its own in logic inside a sentence. Wording for the other answers is under “Any other answer”."
+    "defaultMessage": "Answers that have separate wording",
+    "description": "Label of the list of the answers to an attribute, each with a checkbox: for a ticked answer, the researcher writes separate wording in logic inside a sentence, which is shown when the participant gives that answer. Wording for the other answers is under “Any other answer”. The wording is written by the researcher, not by the participant."
   },
   "protocolBuilder.inlineLogic.dropConfirm": {
     "defaultMessage": "Delete wording",
@@ -3568,7 +3568,7 @@
     "description": "Heading of the settings of a node type’s label, which open when the researcher selects a Label pill in a text editor. type is the name of the node type, such as “Person”."
   },
   "protocolBuilder.labelSection.confirmDescription": {
-    "defaultMessage": "The default label replaces the label that you wrote for {type} nodes, in every language. Each {type} node will then show the answer to a text attribute whose name contains “name” or “label”, or else its number.",
+    "defaultMessage": "The default label replaces the label that you wrote for {type} nodes, in every language. Each {type} node will then show the answer to a text attribute whose name contains “name” or “label”. If no such attribute has an answer, the node will show its number.",
     "description": "Explains the question asked before a node type’s own label is replaced with the default label. type is the name of the node type, such as “Person”. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated."
   },
   "protocolBuilder.labelSection.confirmTitle": {
@@ -3576,11 +3576,11 @@
     "description": "Title of the question asked before a node type’s own label is replaced with the label that Network Canvas provides, when the researcher switches off the “Custom label” section or selects “Use the default label”."
   },
   "protocolBuilder.labelSection.defaultExplanation": {
-    "defaultMessage": "This is the default label. It shows the answer to a text attribute whose name contains “name”. If no such attribute has an answer, it shows the answer to a text attribute whose name contains “label”. If neither has an answer, it shows the node’s number, such as “Node 3”. In the languages supplied by Network Canvas, the word “Node” is already translated.",
+    "defaultMessage": "This is the default label. It shows the answer to a text attribute whose name contains “name”. If no such attribute has an answer, it shows the answer to a text attribute whose name contains “label”. If neither has an answer, it shows the word “Node” followed by the node’s number, such as “Node 3”. In the languages supplied by Network Canvas, this word is already translated.",
     "description": "Explains the default label in the label section of the node type editor and in the printable protocol summary. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated. “Node 3” is an example of what it shows for a node with no such answer; translate “Node” as Network Canvas’s default label does in your language."
   },
   "protocolBuilder.labelSection.description": {
-    "defaultMessage": "Every node of this type shows a label: on the node, in lists of nodes, and wherever the wording of a stage includes the node’s Label. While this section is switched off, nodes of this type show the default label, which is the answer to a text attribute whose name contains “name” or “label”, or else the node’s number, such as “Node 3”. Switch this section on to write a label of your own. For more information, see the <docs>documentation article about node labels</docs>.",
+    "defaultMessage": "Every node of this type shows a label: on the node, in lists of nodes, and wherever the wording of a stage includes the node’s Label. While this section is switched off, nodes of this type show the default label. The default label is the answer to a text attribute whose name contains “name” or “label”. If no such attribute has an answer, the default label is the node’s number, such as “Node 3”. Switch this section on to write a label of your own. For more information, see the <docs>documentation article about node labels</docs>.",
     "description": "Explains the “Custom label” section of the node type editor, which is switched on and off. A node is a member of the interview network; a stage is one screen of the interview. “Label” with a capital L is the name of the dynamic attribute that can be inserted into the wording of a stage. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated. “Node 3” is an example of what the default label shows for a node with no such answer; translate “Node” as Network Canvas’s default label does in your language. The docs tag wraps the link text that opens the documentation article about node labels in a new tab."
   },
   "protocolBuilder.labelSection.logicHint": {
@@ -3784,8 +3784,8 @@
     "description": "Heading over the version of a message used when the family member being added is a former partner."
   },
   "protocolBuilder.localizedMessage.caseRelationOwner": {
-    "defaultMessage": "When the label names the person whose relative this is",
-    "description": "Heading over the version of a generated label used when it names the family member whose relative it describes, as in “Ana’s mother”. “This” is the relative that the label describes."
+    "defaultMessage": "When the label names the person whose relative it describes",
+    "description": "Heading over the version of a generated label used when it names the family member whose relative it describes, as in “Ana’s mother”. “It” is the label."
   },
   "protocolBuilder.localizedMessage.caseRelationParent": {
     "defaultMessage": "When the relation is a parent",
@@ -3876,7 +3876,7 @@
     "description": "Hint under the setting that contains the carries key entry, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.clearFocus": {
-    "defaultMessage": "Tooltip for the button that clears the selected family member.",
+    "defaultMessage": "Tooltip for the button that stops focusing the family tree on one family member.",
     "description": "Hint under the setting that contains the clear focus tooltip, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.connectHint": {
@@ -3969,11 +3969,11 @@
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.pointerTool": {
     "defaultMessage": "Name of the toolbar tool for selecting a family member to edit them or add relatives. Shown in its tooltip.",
-    "description": "Hint under the setting that contains the pointer tool button, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
+    "description": "Hint under the setting that contains the Add and edit tool button, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.pointerToolDescription": {
-    "defaultMessage": "Tooltip text for the pointer tool in the family tree toolbar.",
-    "description": "Hint under the setting that contains the select tool explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
+    "defaultMessage": "Tooltip text for the Add and edit tool in the family tree toolbar.",
+    "description": "Hint under the setting that contains the Add and edit tool explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextHint.quickAddHint": {
     "defaultMessage": "Tooltip that appears above the quick-add box after a few seconds without typing, telling the participant how to finish adding a node. No longer shown once the participant has added a node.",
@@ -4028,7 +4028,7 @@
     "description": "Hint under the setting that contains the zoom out explanation, among the words every stage of one kind shares, in the Customize built-in wording section of a stage editor. It tells the researcher where the participant sees this text and what it is for."
   },
   "protocolBuilder.localizedTextNames.interfaceTextName": {
-    "defaultMessage": "{key, select, exitInterview {Exit button} exitInterviewDescription {Exit explanation} stageError {Screen error message} itemUnavailable {Missing item message} back {Back button} continue {Continue button} cancel {Cancel button} done {Done button} delete {Delete button} yes {Yes answer} no {No answer} save {Save button} dontKnow {Don’t know answer} pauseLayout {Pause layout button} resumeLayout {Resume layout button} error {Error message} externalDataError {External data error message} searchLabel {Search field} searchNoMatch {No results message} passphrase {Passphrase field} choosePassphraseHelp {Passphrase advice} passphraseIncorrect {Wrong passphrase message} protectedAnswersLocked {Locked answers message} protectedAnswersNotSaved {Unsaved answers message} answerUnavailable {Unavailable answer label} answerUnavailableKept {Earlier answer message} confirmPassphrase {Confirm passphrase field} passphraseAccepted {Passphrase accepted message} discardChangesTitle {Discard question} discardChangesDescription {Discard explanation} required {Required answer message} email {Invalid email address message} minLength {Too short message} maxLength {Too long message} minValue {Too small message} maxValue {Too large message} minDate {Too early message} maxDate {Too late message} minSelected {Too few chosen message} maxSelected {Too many chosen message} unique {Repeated answer message} differentFrom {Must differ message} sameAs {Must match message} greaterThan {Must be greater message} lessThan {Must be less message} greaterThanOrEqual {Must be at least message} lessThanOrEqual {Must be at most message} copy {Copy button} copied {Copied message} loading {Loading message} defaultNodeLabel {Default node label} exitFailed {Exit failed message} textSize {Text size heading} language {Language heading} displayOptions {Display options tooltip} exitReview {Exit review button} exitReviewTitle {Exit review question} exitReviewDescription {Exit review explanation} hiddenScreen {Hidden screen label} outsidePath {Outside path label} showScreenTitle {Show screen question} hiddenScreenDescription {Hidden screen explanation} outsidePathDescription {Outside path explanation} showScreen {Show screen button} passwordPlaceholder {Passphrase field hint} zoomOut {Zoom out button} zoomOutDescription {Zoom out explanation} zoomIn {Zoom in button} zoomInDescription {Zoom in explanation} showWholeFamily {Whole family button} showWholeFamilyDescription {Whole family explanation} pointerToolDescription {Select tool explanation} connectToolDescription {Connect tool explanation} disconnectToolDescription {Disconnect tool explanation} framingControlDescription {Relationship words explanation} undo {Undo button} undoDescription {Undo explanation} redo {Redo button} redoDescription {Redo explanation} skip {Skip button} trackerAllDetails {All details checklist item} placeHere {Place here label} connection {Connection label} addNamePlaceholder {Name box placeholder} pointerTool {Pointer tool button} connectTool {Connect tool button} connectHint {Connect hint} disconnectTool {Disconnect tool button} disconnectHint {Disconnect hint} framingControlLabel {Wording control button} framingChoiceTitle {Wording question} framingChoiceDescription {Wording question explanation} quickAddHint {Quick-add hint} overtakenEditNotice {Warning about an edit that was replaced by an undo or redo} groupsHeading {Groups tool button} addNodeTooltip {Add node tooltip} automaticLayoutTooltip {Automatic layout tooltip} drawEdgeTooltip {Draw edge tooltip} toggleDrawing {Toggle drawing tooltip} toggleFreezing {Toggle freezing annotations tooltip} resetAnnotations {Reset annotations tooltip} keyHeading {Key heading} hasCondition {Has condition key entry} willDevelop {Will develop key entry} carries {Carries key entry} mayDevelop {May develop key entry} mayCarry {May carry key entry} notKnown {Not known key entry} clearFocus {Clear focus tooltip} offlineNotice {Offline message} mapUnavailable {Map unavailable message} searchFailed {Search failed message} other {{key}}}",
+    "defaultMessage": "{key, select, exitInterview {Exit interview button} exitInterviewDescription {Exit interview explanation} stageError {Screen error message} itemUnavailable {Missing item message} back {Back button} continue {Continue button} cancel {Cancel button} done {Done button} delete {Delete button} yes {Yes answer} no {No answer} save {Save button} dontKnow {Don’t know answer} pauseLayout {Pause layout button} resumeLayout {Resume layout button} error {Error message} externalDataError {External data error message} searchLabel {Search field} searchNoMatch {No results message} passphrase {Passphrase field} choosePassphraseHelp {Passphrase advice} passphraseIncorrect {Wrong passphrase message} protectedAnswersLocked {Locked answers message} protectedAnswersNotSaved {Unsaved answers message} answerUnavailable {Unavailable answer label} answerUnavailableKept {Earlier answer message} confirmPassphrase {Confirm passphrase field} passphraseAccepted {Passphrase accepted message} discardChangesTitle {Discard changes question} discardChangesDescription {Discard changes explanation} required {Required answer message} email {Invalid email address message} minLength {Too short message} maxLength {Too long message} minValue {Too small message} maxValue {Too large message} minDate {Too early message} maxDate {Too late message} minSelected {Too few chosen message} maxSelected {Too many chosen message} unique {Repeated answer message} differentFrom {Answer must be different message} sameAs {Answer must be the same message} greaterThan {Answer must be greater message} lessThan {Answer must be less message} greaterThanOrEqual {Answer must be the same or greater message} lessThanOrEqual {Answer must be the same or less message} copy {Copy button} copied {Copied message} loading {Loading message} defaultNodeLabel {Default node label} exitFailed {Exit failed message} textSize {Text size heading} language {Language heading} displayOptions {Display options tooltip} exitReview {Exit review button} exitReviewTitle {Exit review question} exitReviewDescription {Exit review explanation} hiddenScreen {Hidden screen label} outsidePath {Outside path label} showScreenTitle {Show screen question} hiddenScreenDescription {Hidden screen explanation} outsidePathDescription {Outside path explanation} showScreen {Show screen button} passwordPlaceholder {Passphrase field hint} zoomOut {Zoom out button} zoomOutDescription {Zoom out explanation} zoomIn {Zoom in button} zoomInDescription {Zoom in explanation} showWholeFamily {Whole family button} showWholeFamilyDescription {Whole family explanation} pointerToolDescription {Add and edit tool explanation} connectToolDescription {Connect tool explanation} disconnectToolDescription {Disconnect tool explanation} framingControlDescription {Relationship words explanation} undo {Undo button} undoDescription {Undo explanation} redo {Redo button} redoDescription {Redo explanation} skip {Skip button} trackerAllDetails {Checklist item about required details for all family members} placeHere {Place here label} connection {Connection label} addNamePlaceholder {Name box placeholder} pointerTool {Add and edit tool button} connectTool {Connect tool button} connectHint {Connect hint} disconnectTool {Disconnect tool button} disconnectHint {Disconnect hint} framingControlLabel {Relationship words button} framingChoiceTitle {Relationship words question} framingChoiceDescription {Relationship words question explanation} quickAddHint {Quick-add hint} overtakenEditNotice {Warning about an edit that was replaced by an undo or redo} groupsHeading {Groups tool button} addNodeTooltip {Add node tooltip} automaticLayoutTooltip {Automatic layout tooltip} drawEdgeTooltip {Draw edge tooltip} toggleDrawing {Toggle drawing tooltip} toggleFreezing {Toggle freezing annotations tooltip} resetAnnotations {Reset annotations tooltip} keyHeading {Key heading} hasCondition {Has condition key entry} willDevelop {Will develop key entry} carries {Carries key entry} mayDevelop {May develop key entry} mayCarry {May carry key entry} notKnown {Not known key entry} clearFocus {Clear focus tooltip} offlineNotice {Offline message} mapUnavailable {Map unavailable message} searchFailed {Search failed message} other {{key}}}",
     "description": "Names one of the built-in strings that are shown during the interview, such as a button, a field label or a message, where it is listed for translation. Each name says what the string is for. key says which string it is."
   },
   "protocolBuilder.localizedTextNames.itemPosition": {
@@ -4116,8 +4116,8 @@
     "description": "Button at the foot of a logic block that has a version for singular or plural numbers, shown when the block lacks versions for some of the number forms of the language being edited, which can happen when the block was copied from another language. It adds the missing versions, empty. language is the name of the language being edited, such as “Arabic”."
   },
   "protocolBuilder.logicBlock.answersWithVersions": {
-    "defaultMessage": "Answers with their own content",
-    "description": "Label of the list of the answers to an attribute, each with a checkbox: a ticked answer has content of its own in the logic block. Content for the other answers is under “Any other answer”."
+    "defaultMessage": "Answers that have separate content",
+    "description": "Label of the list of the answers to an attribute, each with a checkbox: a ticked answer has separate content in the logic block, which is shown when the participant gives that answer. Content for the other answers is under “Any other answer”. The content is written by the researcher, not by the participant."
   },
   "protocolBuilder.logicBlock.attribute": {
     "defaultMessage": "Attribute",
@@ -5424,7 +5424,7 @@
     "description": "Title of the dialog asking a researcher to confirm switching off the section that adds panels of people beside a name generator for the participant to nominate from."
   },
   "protocolBuilder.nodePanels.columnsGroupDescription": {
-    "defaultMessage": "Choose the attribute of {type} nodes that stores each column of the data file. Columns that you do not map are not included in the nodes that this panel creates.",
+    "defaultMessage": "Choose the attribute of {type} nodes that stores the values of each column of the data file. Columns that you do not map are not included in the nodes that this panel creates.",
     "description": "Description of the part of the side-panel dialog that maps the columns of the panel’s data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated."
   },
   "protocolBuilder.nodePanels.columnsGroupTitle": {
@@ -6012,8 +6012,8 @@
     "description": "Title of the dialog that creates a new text attribute for family members’ names."
   },
   "protocolBuilder.pedigree.nameHint": {
-    "defaultMessage": "Each person’s name, typed by the participant in the side panel. A name may be left blank: when the participant leaves this stage, anyone unnamed is given a label based on their relationship to the participant, such as “Maternal aunt” or “Sister (partner of Tom)”. The participant is not asked their own name and is shown as “You”, which is saved as their name unless they already have one. The attribute’s validation rules apply to names that the participant types.",
-    "description": "Guidance under the name attribute control. The side panel is where the participant describes each family member. The two labels in quotation marks are examples of the labels generated during the interview for an unnamed person, and are translated like the rest of the sentence; Tom is a person’s name. “You” is the label given to the participant in their family tree during the interview, and is saved as the participant’s name when they have none."
+    "defaultMessage": "Each person’s name, typed by the participant in the side panel. A name may be left blank: when the participant leaves this stage, anyone unnamed is given a label based on their relationship to the participant, such as “Maternal aunt”. If two people would be given the same label, each of their labels also names one of that person’s relatives, so that the two people can be told apart, as in “Sister (partner of Tom)”. The participant is not asked their own name and is shown as “You”, which is saved as their name unless they already have one. The attribute’s validation rules apply to names that the participant types.",
+    "description": "Guidance under the name attribute control. The side panel is where the participant describes each family member. The two labels in quotation marks are examples of the labels generated during the interview for an unnamed person, and are translated like the rest of the sentence. “Sister (partner of Tom)” is the participant’s sister whose partner is Tom; Tom is a person’s name. “You” is the label given to the participant in their family tree during the interview, and is saved as the participant’s name when they have none."
   },
   "protocolBuilder.pedigree.nameHintTextHint": {
     "defaultMessage": "Shown under the name box, for example to say that a nickname will do. It starts with wording Network Canvas supplies, which you can change.",
@@ -7896,7 +7896,7 @@
     "description": "Shown on a rule’s row in the rule list when the rule compares the answers to an encrypted attribute, for example \"is exactly\" or \"contains\". An encrypted attribute’s answers can only be read with the passphrase the participant chose, and rules are checked without it, so the only rules allowed on one are those that check whether it was answered at all."
   },
   "protocolBuilder.ruleDescription.problemFunctionNotOffered": {
-    "defaultMessage": "This rule compares the result of a function, which these rules cannot do. Delete the rule.",
+    "defaultMessage": "This rule compares the result of a function, but the rules in this rule set cannot compare the result of a function. Delete the rule.",
     "description": "Shown on a rule’s row in the rule list when the rule compares the result of a function (a calculation that Network Canvas provides, such as Node number) in a set of rules that cannot compare one, such as skip logic or a filter."
   },
   "protocolBuilder.ruleDescription.problemIncomplete": {
@@ -7992,15 +7992,15 @@
     "description": "The same subject as subjectEgoAttribute, for a broken rule that never said what it is about, so there is no entity to name. attribute is the codebook name of the ego variable the rule asks about. A comparison follows."
   },
   "protocolBuilder.ruleDescription.targetNotOfferedEdge": {
-    "defaultMessage": "This rule is about an edge, which these rules cannot ask about. Edit or delete the rule.",
+    "defaultMessage": "This rule is about an edge, but the rules in this rule set cannot ask about edges. Edit or delete the rule.",
     "description": "Shown on a rule’s row in the rule list when the rule asks about an edge — a relationship between two network members — and this kind of rule set is not allowed to."
   },
   "protocolBuilder.ruleDescription.targetNotOfferedEgo": {
-    "defaultMessage": "This rule is about the participant, which these rules cannot ask about. Edit or delete the rule.",
+    "defaultMessage": "This rule is about the participant, but the rules in this rule set cannot ask about the participant. Edit or delete the rule.",
     "description": "Shown on a rule’s row in the rule list when the rule asks about the interview participant themselves (the ego) and this kind of rule set is not allowed to."
   },
   "protocolBuilder.ruleDescription.targetNotOfferedNode": {
-    "defaultMessage": "This rule is about a node, which these rules cannot ask about. Edit or delete the rule.",
+    "defaultMessage": "This rule is about a node, but the rules in this rule set cannot ask about nodes. Edit or delete the rule.",
     "description": "Shown on a rule’s row in the rule list when the rule asks about a node — a member of the interview network — and this kind of rule set is not allowed to."
   },
   "protocolBuilder.ruleDescription.unnamedFunction": {
@@ -8168,7 +8168,7 @@
     "description": "Refusal shown on the comparison control when the rule compares the answers to an encrypted attribute, in a rule set whose rules are checked without the participant’s passphrase and so cannot read encrypted answers. The operators still allowed are \"exists\" and \"does not exist\"."
   },
   "protocolBuilder.ruleEditor.refuseFunctionNotOffered": {
-    "defaultMessage": "These rules cannot compare the result of a function. Choose another target, or delete the rule.",
+    "defaultMessage": "The rules in this rule set cannot compare the result of a function. Choose another option under “Entity”, or delete this rule.",
     "description": "Refusal shown on the target control of the rule editor when the rule compares the result of a function in a set of rules that cannot compare one, such as skip logic or a filter."
   },
   "protocolBuilder.ruleEditor.refuseIncomplete": {
@@ -8196,7 +8196,7 @@
     "description": "Refusal shown on the attribute control when the attribute the rule asks about has been deleted and the rule records no identifier to name."
   },
   "protocolBuilder.ruleEditor.refuseMissingEgo": {
-    "defaultMessage": "This protocol no longer defines any participant attributes, so this rule cannot be about the participant. Choose another target.",
+    "defaultMessage": "This protocol no longer defines any participant attributes, so this rule cannot be about the participant. Choose another option under “Entity”.",
     "description": "Refusal shown on the target control when the rule is about the ego — the interview participant themselves — and the protocol records nothing about them any more."
   },
   "protocolBuilder.ruleEditor.refuseMissingEntityType": {
@@ -8220,15 +8220,15 @@
     "description": "Refusal shown on the value control when the pattern the rule compares against will not compile as a regular expression."
   },
   "protocolBuilder.ruleEditor.refuseTargetEdge": {
-    "defaultMessage": "These rules cannot ask about an edge. Choose another target.",
+    "defaultMessage": "The rules in this rule set cannot ask about an edge. Choose another option under “Entity”.",
     "description": "Refusal shown on the target control when the rule is about an edge — a relationship between network members — and this kind of rule set is not allowed to ask about one."
   },
   "protocolBuilder.ruleEditor.refuseTargetEgo": {
-    "defaultMessage": "These rules cannot ask about the participant. Choose another target.",
+    "defaultMessage": "The rules in this rule set cannot ask about the participant. Choose another option under “Entity”.",
     "description": "Refusal shown on the target control when the rule is about the ego — the interview participant themselves — and this kind of rule set is not allowed to ask about them."
   },
   "protocolBuilder.ruleEditor.refuseTargetNode": {
-    "defaultMessage": "These rules cannot ask about a node. Choose another target.",
+    "defaultMessage": "The rules in this rule set cannot ask about a node. Choose another option under “Entity”.",
     "description": "Refusal shown on the target control when the rule is about a node — a member of the interview network — and this kind of rule set is not allowed to ask about one."
   },
   "protocolBuilder.ruleEditor.required": {
@@ -8428,7 +8428,7 @@
     "description": "Choice offered when a researcher starts a rule: the rule will be about an edge — a relationship between two network members — either that an edge of some type exists at all, or that one of its attributes has a particular value."
   },
   "protocolBuilder.ruleSet.targetEgo": {
-    "defaultMessage": "Participant - match one of the participant’s attributes.",
+    "defaultMessage": "Participant - compare one of the participant’s attributes.",
     "description": "Choice offered when a researcher starts a rule: the rule will be about the participant (the person being interviewed) and about one of the attributes recorded for them."
   },
   "protocolBuilder.ruleSet.targetNode": {
@@ -9204,7 +9204,7 @@
     "description": "Choice offered for how precise a date a field collects: a whole calendar date. The bracketed pattern is the literal format the protocol stores and is not translated."
   },
   "protocolBuilder.variableParameters.resolutionHint": {
-    "defaultMessage": "How precise a date this field collects. Changing it clears the earliest and latest dates set under Validation, because those are stored at the resolution chosen here.",
+    "defaultMessage": "Choose the precision of the dates that this field collects. Changing the date resolution clears the earliest and latest dates set under Validation, because those dates are stored at the resolution chosen here.",
     "description": "Guidance under the date-resolution control, warning that changing it throws the two bounds away. The earliest and latest dates are rules in the Validation section of the same attribute, which may be in another panel or popup."
   },
   "protocolBuilder.variableParameters.resolutionLabel": {

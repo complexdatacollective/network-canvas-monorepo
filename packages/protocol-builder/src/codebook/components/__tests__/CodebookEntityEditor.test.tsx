@@ -890,7 +890,7 @@ describe('a node type’s Label', () => {
     const section = labelSection();
     expect(labelSwitch()).not.toBeChecked();
     expect(section).toHaveAccessibleDescription(
-      /nodes of this type show the default label, which is the answer to a text attribute whose name contains “name” or “label”/,
+      /nodes of this type show the default label\. The default label is the answer to a text attribute whose name contains “name” or “label”/,
     );
     expect(within(section).queryByRole('textbox')).toBeNull();
     expect(
@@ -1040,7 +1040,7 @@ describe('a node type’s Label', () => {
 
     expect(
       await screen.findByText(
-        /^Label of .+ nodes: Each “If” needs at least one rule\. Select the logic to add a rule, or delete the logic\.$/,
+        /^Label of .+ nodes: Each “If” needs at least one rule\. Select the logic to open its settings, then add a rule or delete the logic\.$/,
       ),
     ).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
@@ -1167,7 +1167,7 @@ describe('the dynamic attributes of an entity type', () => {
       screen.getByRole('button', { name: 'Delete dynamic attribute Mood' }),
     );
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '“Mood” cannot be deleted, because it is shown by the Label.',
+      '“Mood” cannot be deleted, because it is shown by the Label of this node type.',
     );
 
     await user.click(
@@ -1259,7 +1259,7 @@ describe('the dynamic attributes of an entity type', () => {
     );
     expect(
       within(dialog).queryByText(
-        'Each “If” needs at least one rule. Select the logic to add a rule, or delete the logic.',
+        'Each “If” needs at least one rule. Select the logic to open its settings, then add a rule or delete the logic.',
       ),
     ).toBeNull();
 
@@ -1357,7 +1357,7 @@ describe('the dynamic attributes of an entity type', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Create' }));
     expect(
       await within(dialog).findByText(
-        'Every node type has a dynamic attribute named “Label”. Choose another name.',
+        'The name “Label” is reserved for the label that every node type has. Choose another name.',
       ),
     ).toBeInTheDocument();
   });

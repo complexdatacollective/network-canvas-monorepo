@@ -234,7 +234,7 @@ describe('the codebook read in Spanish', () => {
         ruleMapPrecheck({ minValue: null, maxValue: 2 }).issue ?? '',
         esIntl,
       ),
-    ).toBe('Introduce un valor para «Valor mínimo» o desactiva la regla.');
+    ).toBe('Introduce un valor para «Valor mínimo» o desmarca la regla.');
   });
 });
 
@@ -795,7 +795,7 @@ describe('the codebook editors swept for English', () => {
 
     expect(
       await screen.findByText(
-        'Introduce un valor para «Valor mínimo» o desactiva la regla.',
+        'Introduce un valor para «Valor mínimo» o desmarca la regla.',
       ),
     ).toBeVisible();
     expectNoLocaleLeaks(

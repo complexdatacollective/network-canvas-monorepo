@@ -35,7 +35,7 @@ const messages = defineMessages({
   description: {
     id: 'protocolBuilder.columnMapping.description',
     defaultMessage:
-      'Choose the attribute of {type} nodes that stores each column of the data file. Columns that you do not map are not included in the nodes that this stage creates.',
+      'Choose the attribute of {type} nodes that stores the values of each column of the data file. Columns that you do not map are not included in the nodes that this stage creates.',
     description:
       'Description of the section that maps the columns of a roster’s data file to attributes. type is the name of the stage’s node type, written by the researcher, such as “Person”; it is not translated.',
   },

@@ -505,7 +505,7 @@ const RULE_TYPES: readonly RuleTypeOption[] = [
     value: 'node',
   },
   {
-    label: 'Participant - match one of the participant’s attributes.',
+    label: 'Participant - compare one of the participant’s attributes.',
     value: 'ego',
   },
 ];
@@ -546,7 +546,7 @@ describe('the sites Architect refused creation at stay creation-free', () => {
 
     await user.click(
       screen.getByRole('radio', {
-        name: 'Participant - match one of the participant’s attributes.',
+        name: 'Participant - compare one of the participant’s attributes.',
       }),
     );
 

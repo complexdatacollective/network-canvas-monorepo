@@ -18,9 +18,9 @@ import type { FunctionParameterDraft, SlotChoice } from './functionPill.ts';
 const messages = defineMessages({
   kindGroup: {
     id: 'protocolBuilder.functions.parameterKind',
-    defaultMessage: 'Typed value',
+    defaultMessage: 'Value that you type',
     description:
-      'Heading of the first group in the list of values for a parameter of a function, whose entries choose how the parameter is typed: as text, as a regular expression or as a number.',
+      'Heading of the first group in the list of values for a parameter of a function. Its entries let the researcher type the value of the parameter: as text, as a regular expression or as a number.',
   },
   nodeTypes: {
     id: 'protocolBuilder.functions.nodeTypes',

@@ -1,7 +1,7 @@
 ---
 title: Clasificación ordinal
 navOrder: 12
-translatedFrom: bd5893b37ae4e305c92e6e451e67f90fe9055832
+translatedFrom: b2dada20421e65cec85c8b1e4da15b386c2546cc
 ---
 
 <InterfaceSummary type="OrdinalBin">
@@ -28,7 +28,7 @@ Una etapa «Clasificación ordinal» puede incluir varias [preguntas](/es/design
 
 ### Personalizar la redacción predeterminada {#customize-built-in-wording}
 
-Cuando **Exigir que se coloquen todos los nodos** está activado en la sección **Colocación de nodos** de la etapa, quienes participan no pueden continuar hasta que todos los nodos estén en un contenedor. El aviso que ven si lo intentan está en **Nodos sin colocar**, en la sección **Personalizar la redacción predeterminada** del editor de etapas. Network Canvas aporta una redacción inicial, en todos los idiomas para los que la tiene, y puedes cambiarla y traducirla como cualquier otra cadena traducible (consulta [Palabras que aporta Network Canvas](/es/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies)). El aviso puede mostrar el nombre del tipo de nodo de la etapa, que se inserta como una píldora con el botón **Atributo** de la barra de herramientas del campo, o escribiendo `{`.
+Cuando **Exigir que se coloquen todos los nodos** está activado en la sección **Colocación de nodos** de la etapa, quienes participan no pueden continuar hasta que todos los nodos estén en un contenedor. La redacción del aviso que ven si lo intentan está en **Nodos sin colocar**, en la sección **Personalizar la redacción predeterminada** del editor de etapas. Network Canvas aporta una redacción inicial, en todos los idiomas para los que la tiene, y puedes cambiarla y traducirla como cualquier otra cadena traducible (consulta [Palabras que aporta Network Canvas](/es/design-protocols/tutorials/translating-your-protocol#words-network-canvas-supplies)). El aviso puede mostrar el nombre del tipo de nodo de la etapa, que es su [atributo contextual](/es/design-protocols/key-concepts/piped-text#contextual-attributes) **Tipo de nodo**. Para insertarlo, elige el botón **Atributo** de la barra de herramientas del campo, o escribe `{`. La lista que se abre muestra primero los atributos contextuales del aviso, en **Atributos contextuales**.
 
 </AppOnly>
 

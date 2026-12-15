@@ -804,7 +804,7 @@ describe("a roster stage's data file", () => {
 
     expect(statusOf(await mappingRow('score'))).toBe('Not included');
     expect(
-      screen.getByText(/1 of 2 columns are mapped\./).closest('p')?.textContent,
+      screen.getByText(/1 of 2 columns is mapped\./).closest('p')?.textContent,
     ).toContain('One was mapped automatically');
     await harness.user.click(
       within(await mappingRow('score')).getByRole('combobox'),
@@ -1097,7 +1097,7 @@ describe("a roster stage's data file", () => {
     await waitFor(async () =>
       expect(statusOf(await mappingRow('age'))).toBe('Not included'),
     );
-    expect(screen.getByText(/1 of 2 columns are mapped\./)).toBeInTheDocument();
+    expect(screen.getByText(/1 of 2 columns is mapped\./)).toBeInTheDocument();
     const request = await harness.submit();
     expect(request?.stageDocument.columnMapping).toEqual([
       { column: 'name', variable: NAME },

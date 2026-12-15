@@ -117,7 +117,7 @@ export const parameterFieldMessages = defineMessages({
   resolutionHint: {
     id: 'protocolBuilder.variableParameters.resolutionHint',
     defaultMessage:
-      'How precise a date this field collects. Changing it clears the earliest and latest dates set under Validation, because those are stored at the resolution chosen here.',
+      'Choose the precision of the dates that this field collects. Changing the date resolution clears the earliest and latest dates set under Validation, because those dates are stored at the resolution chosen here.',
     description:
       'Guidance under the date-resolution control, warning that changing it throws the two bounds away. The earliest and latest dates are rules in the Validation section of the same attribute, which may be in another panel or popup.',
   },

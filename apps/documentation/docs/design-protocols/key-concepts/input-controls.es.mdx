@@ -1,7 +1,7 @@
 ---
 title: Controles de entrada
 navOrder: 7
-translatedFrom: 36898f56757b297f0bcc8c2bdae61f94c6c6453e
+translatedFrom: 4c1418f5a44584059347248271b3a918aeb970f8
 ---
 
 <Definition>
@@ -15,17 +15,41 @@ translatedFrom: 36898f56757b297f0bcc8c2bdae61f94c6c6453e
 
 Al crear [formularios](/es/design-protocols/key-concepts/forms) en Architect, debes seleccionar un control de entrada para cada campo. El control de entrada que elijas determina tanto lo que verá en pantalla cada participante como el tipo de datos que se recogerán.
 
+<AppOnly app="current">
+
+Para elegir el control de entrada de un campo, haz clic en el control de entrada del campo en el editor de formularios.
+
+</AppOnly>
+
 Los controles de entrada están pensados para que introducir los datos resulte intuitivo y para reducir la carga de quienes participan, al tiempo que garantizan la calidad de los datos. Elegir el control de entrada adecuado para tu variable es una parte importante del diseño del protocolo.
 
 ## Cómo funcionan los controles de entrada {#how-input-controls-work}
 
-Cada control de entrada está asociado a un tipo de variable concreto. Cuando creas una variable nueva y seleccionas un control de entrada para ella, el tipo de variable se establece automáticamente según el control que elijas.
+Cada control de entrada está asociado a un tipo de variable concreto.
+
+<AppOnly app="current">
+
+Cuando creas un atributo para un campo, eliges el tipo de respuesta que registra, y el atributo recibe el primer control de entrada de ese tipo. Si eliges el control de entrada del campo antes que su atributo, el atributo que crees recibe el tipo que recoge ese control. En los formularios de atributos de una etapa [«Compositor de redes»](/es/design-protocols/interface-documentation/network-composer), no se te pregunta el tipo: eliges el control de entrada de un atributo nuevo, y el atributo recibe el tipo que recoge ese control.
+
+<TipBox danger>
+
+Una vez establecido el tipo de un atributo, no se puede cambiar, salvo con el control **Tipo** que aparece junto a un atributo al que está asignada una columna de un archivo de datos (consulta [Asignar las columnas de un archivo de datos](/es/design-protocols/tutorials/working-with-rosters#mapping-the-columns-of-a-data-file)). Aun así, puedes elegir otro control de entrada para el atributo, siempre que el nuevo control de entrada recoja el mismo tipo. El control de entrada pertenece al atributo, así que el cambio se aplica a todos los formularios que usan el atributo. Los formularios de atributos de una etapa [«Compositor de redes»](/es/design-protocols/interface-documentation/network-composer) son la excepción: cada uno de sus campos tiene su propio control de entrada, que se elige en la etapa.
+
+</TipBox>
+
+</AppOnly>
+
+<AppOnly app="classic">
+
+Cuando creas un atributo nuevo y seleccionas un control de entrada para él, el tipo del atributo se establece automáticamente según el control que elijas.
 
 <TipBox danger>
 
 Una vez que el tipo de una variable se ha establecido al elegir su control de entrada, no se puede cambiar más adelante. Aun así, puedes ajustar el control de entrada concreto en distintos formularios, siempre que el nuevo control de entrada sea compatible con el tipo de variable.
 
 </TipBox>
+
+</AppOnly>
 
 Por ejemplo, si creas una variable con un control Entrada de texto (que crea una variable de texto, o de tipo cadena), más adelante puedes usar un control Área de texto para la misma variable, ya que ambos trabajan con datos de texto. Sin embargo, no puedes cambiarlo a una Entrada numérica, porque eso exigiría un tipo de variable distinto.
 

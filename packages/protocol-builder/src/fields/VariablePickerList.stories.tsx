@@ -152,7 +152,8 @@ function EntityGroupsHarness() {
       options: [{ value: 'node_label', label: 'Label' }],
       action: {
         label: 'Create dynamic attribute',
-        description: 'Adds it to the Person node type.',
+        description:
+          'The new dynamic attribute is added to the Person node type.',
         onAction: () => setCreated((count) => count + 1),
       },
     },
@@ -253,7 +254,7 @@ export const GroupedByEntity: Story = {
       name: /Create dynamic attribute/,
     });
     await expect(create).toHaveAccessibleDescription(
-      'Adds it to the Person node type.',
+      'The new dynamic attribute is added to the Person node type.',
     );
     await userEvent.click(create);
     await expect(canvas.getByTestId('created')).toHaveTextContent('1');

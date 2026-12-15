@@ -149,9 +149,9 @@ export const familyPedigreeMessages = defineMessages({
   nameHint: {
     id: 'protocolBuilder.pedigree.nameHint',
     defaultMessage:
-      'Each person’s name, typed by the participant in the side panel. A name may be left blank: when the participant leaves this stage, anyone unnamed is given a label based on their relationship to the participant, such as “Maternal aunt” or “Sister (partner of Tom)”. The participant is not asked their own name and is shown as “You”, which is saved as their name unless they already have one. The attribute’s validation rules apply to names that the participant types.',
+      'Each person’s name, typed by the participant in the side panel. A name may be left blank: when the participant leaves this stage, anyone unnamed is given a label based on their relationship to the participant, such as “Maternal aunt”. If two people would be given the same label, each of their labels also names one of that person’s relatives, so that the two people can be told apart, as in “Sister (partner of Tom)”. The participant is not asked their own name and is shown as “You”, which is saved as their name unless they already have one. The attribute’s validation rules apply to names that the participant types.',
     description:
-      'Guidance under the name attribute control. The side panel is where the participant describes each family member. The two labels in quotation marks are examples of the labels generated during the interview for an unnamed person, and are translated like the rest of the sentence; Tom is a person’s name. “You” is the label given to the participant in their family tree during the interview, and is saved as the participant’s name when they have none.',
+      'Guidance under the name attribute control. The side panel is where the participant describes each family member. The two labels in quotation marks are examples of the labels generated during the interview for an unnamed person, and are translated like the rest of the sentence. “Sister (partner of Tom)” is the participant’s sister whose partner is Tom; Tom is a person’s name. “You” is the label given to the participant in their family tree during the interview, and is saved as the participant’s name when they have none.',
   },
   namePromptLabel: {
     id: 'protocolBuilder.pedigree.namePromptLabel',

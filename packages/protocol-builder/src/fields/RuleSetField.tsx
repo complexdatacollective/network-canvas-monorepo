@@ -50,7 +50,8 @@ const RULE_TYPE_LABELS = defineMessages({
   },
   ego: {
     id: 'protocolBuilder.ruleSet.targetEgo',
-    defaultMessage: 'Participant - match one of the participant’s attributes.',
+    defaultMessage:
+      'Participant - compare one of the participant’s attributes.',
     description:
       'Choice offered when a researcher starts a rule: the rule will be about the participant (the person being interviewed) and about one of the attributes recorded for them.',
   },

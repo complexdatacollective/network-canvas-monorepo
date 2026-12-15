@@ -498,7 +498,7 @@ test.describe('a dynamic attribute', () => {
     await expect(dialog).toBeVisible();
     await expect(
       dialog.getByText(
-        'It is added to the participant, and you can use it in any stage.',
+        'The new dynamic attribute is added to the participant, and you can use it in any stage.',
       ),
     ).toBeVisible();
     await dialog.getByRole('textbox', { name: 'Name' }).fill('Mood word');

@@ -2,7 +2,7 @@
 title: Glosario
 navOrder: 4
 toc: true
-translatedFrom: a38d5877e511044c9e2102aff0275499495a9d78
+translatedFrom: 475367b1df69b8029fb3b42b0506a318c9df1f75
 ---
 
 Esta página ofrece definiciones breves y en lenguaje sencillo de los términos
@@ -24,6 +24,44 @@ datos](/es/analyze-data/working-with-data).
 ## Atributo {#attribute}
 
 El valor que toma una [variable](#variable) para una entidad concreta; por ejemplo, la edad registrada para un álter. En la versión en inglés de Architect, la definición que figura en el [libro de códigos](#codebook) se llama variable, y el valor almacenado en cada nodo, atributo. La versión en español de Architect llama «atributo» también a la definición, así que en sus pantallas «atributo» designa el campo que defines, y lo que se guarda en cada nodo es el valor de ese atributo. Consulta [Libro de códigos](/es/design-protocols/key-concepts/codebook).
+
+## Atributo contextual {#contextual-attribute}
+
+Un valor que se conoce allí donde se muestra la redacción que proporciona
+Network Canvas durante la entrevista; por ejemplo, el número mínimo de nodos
+que requiere una etapa, el nombre del tipo de nodo de la etapa o si una persona
+de una etapa «Genealogía familiar» es la persona participante. Solo esa
+redacción puede mostrar sus atributos contextuales, y algunas partes de esa
+redacción deben mostrarlos. Un atributo contextual booleano o categórico
+elige entre versiones de la redacción, pero el propio atributo nunca se muestra.
+Consulta
+[Atributos contextuales](/es/design-protocols/key-concepts/piped-text#contextual-attributes).
+
+## Atributo de la entrevista {#interview-attribute}
+
+Un dato sobre la propia entrevista que una cadena traducible puede mostrar: el
+ID de la entrevista, el nombre del protocolo o el idioma de la entrevista. No
+cambia durante la entrevista. Consulta [Qué se puede
+insertar](/es/design-protocols/key-concepts/piped-text#what-can-be-piped).
+
+## Atributo dinámico {#dynamic-attribute}
+
+Un valor de un tipo de nodo, de un tipo de vínculo o del [ego](#ego), definido
+en el [libro de códigos](#codebook), como un apodo o una expresión breve. Se
+calcula para cada nodo, vínculo o participante durante la entrevista a partir
+de atributos, [funciones](#function) y [lógica](#logic), y puede mostrarse en
+el texto de cualquier etapa. Cada tipo de nodo tiene un atributo dinámico
+llamado [Etiqueta](#label). Los atributos dinámicos no se almacenan con los
+datos, y las reglas no pueden evaluarlos. Consulta [Atributos
+dinámicos](/es/design-protocols/key-concepts/piped-text#dynamic-attributes).
+
+## Bloque de lógica {#logic-block}
+
+[Lógica](#logic) en una cadena traducible de varias líneas, como el texto de
+una etapa «Información» o de un formulario. Las versiones de esta lógica pueden
+contener párrafos, encabezados, listas, imágenes y, en un formulario, campos.
+Consulta
+[Bloques de lógica](/es/design-protocols/key-concepts/piped-text#logic-blocks).
 
 ## Ego {#ego}
 
@@ -57,6 +95,25 @@ Cada una de las pantallas que ve la persona participante durante una entrevista.
 entrevista se compone de una o varias etapas, y cada etapa es una instancia de
 una [interfaz](#interface) configurada para recopilar datos concretos.
 Consulta [Interfaces](/es/design-protocols/key-concepts/interfaces).
+
+## Etiqueta {#label}
+
+El [atributo dinámico](#dynamic-attribute) de un tipo de nodo que determina la
+etiqueta que se muestra en cada uno de sus [nodos](#node): en el propio nodo,
+en los listados y en cualquier texto que nombre al nodo. Cada tipo de nodo
+tiene uno, y no se puede eliminar ni cambiar de nombre. Si no lo cambias,
+muestra la respuesta a un atributo de texto cuyo nombre contenga «name»; si no la hay,
+la respuesta a un atributo de texto cuyo nombre contenga «label», y, si tampoco la hay,
+«Nodo» seguido del número del nodo, como «Nodo 3». Consulta [Etiquetado de
+nodos](/es/design-protocols/key-concepts/node-labelling).
+
+## Función {#function}
+
+Un cálculo que proporciona Network Canvas, que una cadena traducible puede
+mostrar y que las reglas pueden evaluar, como **Buscar atributo**, **Número del
+nodo**, **Primeras letras** o **Fecha de hoy**. Algunas funciones tienen
+parámetros, como el texto que la función **Buscar atributo** busca. Consulta
+[Funciones](/es/design-protocols/key-concepts/piped-text#functions).
 
 ## Generador de nombres {#name-generator}
 
@@ -105,6 +162,22 @@ lista»](/es/design-protocols/interface-documentation/name-generator-roster).
 Consulta [Trabajar con listas](/es/design-protocols/tutorials/working-with-rosters)
 para ver estrategias y formatos de archivo.
 
+## Lógica {#logic}
+
+Contenido de una cadena traducible que muestra una versión distinta según el
+caso, elegida mediante reglas o por una respuesta anterior. La persona
+participante solo ve la versión que corresponde. La lógica es [lógica en
+línea](#inline-logic) o un [bloque de lógica](#logic-block). Consulta
+[Lógica](/es/design-protocols/key-concepts/piped-text#logic).
+
+## Lógica en línea {#inline-logic}
+
+[Lógica](#logic) situada en una línea de texto o dentro de un párrafo. Cada una
+de sus versiones es una redacción, normalmente una frase completa, como
+«¿Vives o has fallecido?» para la persona participante y «¿Esta persona vive o
+ha fallecido?» para cualquier otra persona. Consulta [Lógica en
+línea](/es/design-protocols/key-concepts/piped-text#inline-logic).
+
 ## Nodo {#node}
 
 Una entidad individual de una red. Los nodos suelen representar a las personas
@@ -148,8 +221,8 @@ las relaciones dentro de su red personal. Consulta
 Texto cuyo valor cambia dinámicamente según los datos o el contexto de la
 entrevista (en inglés, _piped text_). Al diseñar la entrevista incluyes un
 marcador de posición, que se sustituye por el valor real cuando la persona
-participante ve el texto: una respuesta anterior, la etiqueta del
-[nodo](#node) sobre el que trata una pregunta o la fecha de hoy. El texto
+participante ve el texto: una respuesta anterior, la
+[Etiqueta](#label) del [nodo](#node) sobre el que trata una pregunta o la fecha de hoy. El texto
 dinámico permite que una [pregunta](#prompt) de la etapa o una pregunta de un formulario nombre al álter al que se refiere. Consulta [Texto
 dinámico](/es/design-protocols/key-concepts/piped-text).
 

@@ -289,7 +289,7 @@ describe('a stage whose shared wording comes in several groups', () => {
       name: 'Whole family button',
     });
     const pointer = await screen.findByRole('textbox', {
-      name: 'Select tool explanation',
+      name: 'Add and edit tool explanation',
     });
     await waitFor(() => expect(wholeFamily).not.toHaveAttribute('readonly'));
 

@@ -210,7 +210,7 @@ export const FindAttribute: Story = {
     await waitFor(() =>
       expect(
         popover.getByText(
-          'Attributes of Person nodes that Find attribute finds now',
+          'Attributes that the Find attribute function currently finds for Person nodes',
         ),
       ).toBeVisible(),
     );

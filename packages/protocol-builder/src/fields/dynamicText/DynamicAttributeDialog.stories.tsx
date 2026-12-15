@@ -91,7 +91,7 @@ export const CreateAndInsert: Story = {
     );
     await expect(
       dialog.getByText(
-        'It is added to the person node type, and you can use it in any stage.',
+        'The new dynamic attribute is added to the person node type, and you can use it in any stage.',
       ),
     ).toBeVisible();
     const name = dialog.getByRole('textbox', { name: 'Name' });
@@ -101,7 +101,7 @@ export const CreateAndInsert: Story = {
     await userEvent.click(submit);
     await expect(
       await dialog.findByText(
-        'Every node type has a dynamic attribute named “Label”. Choose another name.',
+        'The name “Label” is reserved for the label that every node type has. Choose another name.',
       ),
     ).toBeVisible();
 

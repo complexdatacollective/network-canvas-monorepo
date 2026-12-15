@@ -700,7 +700,7 @@ describe('the resize handle', () => {
       expect(handle()).toHaveAttribute(
         'aria-valuetext',
         to === null
-          ? 'Full size'
+          ? 'Full width'
           : { small: 'Small', medium: 'Medium', large: 'Large' }[to],
       );
     },

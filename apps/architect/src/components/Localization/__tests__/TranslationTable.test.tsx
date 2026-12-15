@@ -234,8 +234,8 @@ describe('TranslationTable', () => {
       'closeness › Option 1 label',
       // The words the interview itself shows, which Network Canvas supplies
       // in all three languages.
-      'Interview navigation › Exit button',
-      'Interview navigation › Exit explanation',
+      'Interview navigation › Exit interview button',
+      'Interview navigation › Exit interview explanation',
       'Interview navigation › Back button',
       'Interview navigation › Continue button',
       'Interview navigation › Exit failed message',

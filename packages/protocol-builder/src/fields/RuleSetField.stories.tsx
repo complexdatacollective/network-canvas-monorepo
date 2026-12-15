@@ -441,7 +441,7 @@ export const AFilterCannotAskAboutTheEgo: Story = {
     ).toBeInTheDocument();
     await expect(
       within(dialog).queryByRole('radio', {
-        name: 'Participant - match one of the participant’s attributes.',
+        name: 'Participant - compare one of the participant’s attributes.',
       }),
     ).toBeNull();
   },

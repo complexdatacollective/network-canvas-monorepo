@@ -108,7 +108,7 @@ const RESIZE_STEP_NAMES = {
   small: 'Small',
   medium: 'Medium',
   large: 'Large',
-  full: 'Full size',
+  full: 'Full width',
 } as const satisfies Record<AssetBlockSize | 'full', string>;
 
 export const nameOfStep = (step: ResizeStep): string =>

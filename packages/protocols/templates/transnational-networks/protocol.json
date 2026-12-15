@@ -1476,6 +1476,9 @@
         "en": "An error occurred.",
         "es": "Se ha producido un error.",
         "hu": "Hiba történt."
+      },
+      "defaultNodeLabel": {
+        "hu": "{hasName, select, true {{name}} other {{hasLabel, select, true {{label}} other {Csomópont {number}}}}}"
       }
     },
     "search": {

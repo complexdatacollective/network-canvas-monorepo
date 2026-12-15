@@ -57,7 +57,7 @@ const messages = defineMessages({
   findAttributeDescription: {
     id: 'protocolBuilder.functions.findAttributeDescription',
     defaultMessage:
-      'Shows the answer to the first of the node’s text attributes whose name contains the text to look for, or matches it as a regular expression, and that has an answer. An attribute whose whole name matches is tried first, then the others in the order in which the codebook lists them.',
+      'Shows the answer to the first of the node’s text attributes that has an answer and whose name contains the text to look for. When the text to look for is a regular expression, the attribute’s name must match the regular expression instead. Attributes whose whole name is the text to look for, or whose whole name matches the regular expression, are tried first. The other attributes are tried after them. Each group is tried in the order in which the codebook lists the attributes.',
     description:
       'Explains the function Find attribute above its parameters. A regular expression is a pattern of text written in a standard notation. The codebook is where the protocol defines its node types and their attributes.',
   },
@@ -77,7 +77,7 @@ const messages = defineMessages({
   },
   numberOfNodesDescription: {
     id: 'protocolBuilder.functions.numberOfNodesDescription',
-    defaultMessage: 'How many nodes of a type the network contains.',
+    defaultMessage: 'How many nodes of the chosen type the network contains.',
     description: 'Explains the function Number of nodes above its parameters.',
   },
   firstLettersDescription: {
@@ -88,8 +88,9 @@ const messages = defineMessages({
   initialsDescription: {
     id: 'protocolBuilder.functions.initialsDescription',
     defaultMessage:
-      'Shows the first letter of each word of the answer to an attribute.',
-    description: 'Explains the function Initials above its parameters.',
+      'Shows the first letter of each word of the answer to an attribute. Words are separated by spaces.',
+    description:
+      'Explains the function Initials above its parameters. A word is any part of the answer between spaces, so an answer written without spaces, as Chinese and Japanese names usually are, gives only its first character.',
   },
   todayDescription: {
     id: 'protocolBuilder.functions.todayDescription',
@@ -143,9 +144,9 @@ const messages = defineMessages({
   matchesNow: {
     id: 'protocolBuilder.functions.matchesNow',
     defaultMessage:
-      'Attributes of {nodeType} nodes that Find attribute finds now',
+      'Attributes that the Find attribute function currently finds for {nodeType} nodes',
     description:
-      'Heading above the attributes that the function Find attribute would look at today, in the order in which it looks at them. nodeType is the name of the node type, such as “Person”.',
+      'Heading above the attributes that the function Find attribute would look at today, in the order in which it looks at them. “Find attribute” is the name of the function. nodeType is the name of the node type, such as “Person”.',
   },
   noMatches: {
     id: 'protocolBuilder.functions.noMatches',
@@ -171,7 +172,7 @@ const messages = defineMessages({
     id: 'protocolBuilder.functions.exampleFullName',
     defaultMessage: 'Alice Smith',
     description:
-      'A first name and a family name used in an example of what the function Initials does, such as “Alice Smith becomes AS”. Use a common full name in your language.',
+      'A first name and a family name used in an example of what the function Initials does, such as “Alice Smith becomes AS”. Use a common full name in your language, with a space between the first name and the family name, because Initials takes the first letter of each part of an answer that is separated by spaces. In a language that is written without spaces between words, such as Chinese or Japanese, still put a space between the two names, or the example shows only one letter.',
   },
   example: {
     id: 'protocolBuilder.functions.example',
