@@ -307,6 +307,7 @@ type FormFieldEntry = {
   prompt: TextInput;
   hint?: TextInput;
   showValidationHints?: boolean;
+  inline?: boolean;
 };
 
 // Unlike the shared form fields' `prompt`, composer attribute fields caption
@@ -613,6 +614,8 @@ export type FormFieldInput = {
   prompt?: TextInput;
   hint?: TextInput;
   showValidationHints?: boolean;
+  /** The question beside the answer, rather than above it. */
+  inline?: boolean;
   component: ComponentType;
   parameters?: Record<string, unknown>;
   validation?: Record<string, unknown>;

@@ -241,6 +241,7 @@ describe('a field block', () => {
           fieldId: 'f1',
           variable: 'age',
           showValidationHints: false,
+          inline: false,
           component: '',
         },
         content: [
@@ -516,24 +517,28 @@ describe('a field block', () => {
         fieldId: 'f1',
         variable: 'age',
         showValidationHints: false,
+        inline: false,
         component: '',
       },
       {
         fieldId: 'new-1',
         variable: '',
         showValidationHints: false,
+        inline: false,
         component: '',
       },
       {
         fieldId: 'new-2',
         variable: '',
         showValidationHints: false,
+        inline: false,
         component: '',
       },
       {
         fieldId: 'f3',
         variable: 'height',
         showValidationHints: false,
+        inline: false,
         component: '',
       },
     ]);
@@ -570,6 +575,7 @@ describe('a field block', () => {
         fieldId: 'f1',
         variable: '',
         showValidationHints: false,
+        inline: false,
         component: 'Number',
       },
     };
@@ -599,6 +605,7 @@ describe('a field block', () => {
         fieldId: 'f1',
         variable: '',
         showValidationHints: false,
+        inline: false,
         component: 'Number',
       },
     ]);
@@ -619,6 +626,39 @@ describe('a field block', () => {
       (node) => node.type === 'fieldBlock',
     )?.attrs;
     expect(attrs?.component ?? '').toBe('');
+    expect(attrs?.inline).toBe(false);
+  });
+
+  it('keeps a field’s question beside its answer, in its HTML and through a copy and paste', async () => {
+    const inline = {
+      ...field('f1', 'age', 'How old?'),
+      attrs: {
+        fieldId: 'f1',
+        variable: 'age',
+        showValidationHints: false,
+        inline: true,
+        component: '',
+      },
+    };
+    const view = renderSections({ value: doc(inline) });
+    const editor = await view.editor();
+
+    expect(json(editor)).toEqual(doc(inline));
+    const html = copyAll(editor);
+    expect(html).toContain('data-inline="true"');
+    cleanup();
+
+    const other = renderSections({ value: doc(paragraph(text('Intro'))) });
+    const target = await other.editor();
+    act(() => {
+      target.commands.focus('end');
+    });
+    paste(target, html);
+
+    expect(
+      (json(target).content ?? []).find((node) => node.type === 'fieldBlock')
+        ?.attrs,
+    ).toMatchObject({ fieldId: 'f1', variable: 'age', inline: true });
   });
 
   it('does not take back a field put in at the caret once an input control is chosen for it', async () => {
@@ -831,7 +871,8 @@ describe('a field block', () => {
   });
 
   // A field's settings change its attributes through its view's `update`
-  // (its attribute, Show validation hints, the input control of a field
+  // (its attribute, Show validation hints, whether the question is beside
+  // the answer, the input control of a field
   // without an attribute), with the field selected while they are open.
   it('stays selected when its view changes its attributes', async () => {
     const view = renderSections({
@@ -849,6 +890,13 @@ describe('a field block', () => {
               onClick={() => update({ showValidationHints: true })}
             >
               Show validation hints
+            </button>
+            <button
+              type="button"
+              contentEditable={false}
+              onClick={() => update({ inline: true })}
+            >
+              Show the question beside the answer
             </button>
             <button
               type="button"
@@ -875,13 +923,18 @@ describe('a field block', () => {
     const frame = () => textbox.querySelector('[data-field-id="f1"]');
     await waitFor(() => expect(frame()).toHaveAttribute('data-selected'));
 
-    for (const name of ['Show validation hints', 'Choose height']) {
+    for (const name of [
+      'Show validation hints',
+      'Show the question beside the answer',
+      'Choose height',
+    ]) {
       fireEvent.click(screen.getByRole('button', { name }));
       expect(editor.state.selection).toBeInstanceOf(NodeSelection);
       expect(editor.state.selection.from).toBe(position);
     }
     expect(editor.state.doc.nodeAt(position)?.attrs).toMatchObject({
       showValidationHints: true,
+      inline: true,
       variable: 'height',
     });
     await waitFor(() => expect(frame()).toHaveAttribute('data-selected'));
@@ -1220,7 +1273,13 @@ describe('a field block with no text', () => {
   /** A field block as a field with no text holds it. */
   const atom = (fieldId: string, variable: string): JSONContent => ({
     type: 'fieldBlock',
-    attrs: { fieldId, variable, showValidationHints: false, component: '' },
+    attrs: {
+      fieldId,
+      variable,
+      showValidationHints: false,
+      inline: false,
+      component: '',
+    },
   });
 
   it('is one unit without a label or hint, and its view is given no text', async () => {

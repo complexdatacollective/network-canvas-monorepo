@@ -24,9 +24,11 @@ const text = (
   prompt?: string,
   hint?: string,
   showValidationHints = false,
+  inline = false,
 ): FieldText => ({
   variable,
   showValidationHints,
+  inline,
   ...(prompt !== undefined && { prompt }),
   ...(hint !== undefined && { hint }),
 });
@@ -62,9 +64,26 @@ describe('reading a form', () => {
       formFieldDraftsOf([
         'not a field',
         { variable: NAME },
-        { id: AGE_FIELD, variable: AGE, showValidationHints: false },
+        {
+          id: AGE_FIELD,
+          variable: AGE,
+          showValidationHints: false,
+          inline: false,
+        },
       ]),
     ).toEqual([{ id: AGE_FIELD, variable: AGE }]);
+  });
+
+  it('keeps whether a field’s question is beside its answer, in every language', () => {
+    const fields = formFieldDraftsOf([
+      { ...REGISTRY[1], inline: true },
+      { ...REGISTRY[0], inline: 'yes' },
+    ]);
+    expect(fields[0]).toEqual({ ...REGISTRY[1], inline: true });
+    expect(fields[1]).toEqual(REGISTRY[0]);
+    expect(fieldTextFor(fields, 'en')(AGE_FIELD)?.inline).toBe(true);
+    expect(fieldTextFor(fields, 'es')(AGE_FIELD)?.inline).toBe(true);
+    expect(fieldTextFor(fields, 'en')(NAME_FIELD)?.inline).toBe(false);
   });
 
   it('names the attributes one language places', () => {
@@ -130,6 +149,29 @@ describe('writing one language of a form', () => {
     expect(next[0]?.hint).toBeUndefined();
   });
 
+  it('writes whether a block’s question is beside its answer, and leaves it out when it is not', () => {
+    const inline = fieldsAfterEdit(
+      REGISTRY,
+      'es',
+      new Map([
+        [AGE_FIELD, text(AGE, '¿Cuántos años tiene?', undefined, false, true)],
+      ]),
+    );
+    expect(inline[1]).toEqual({
+      id: AGE_FIELD,
+      variable: AGE,
+      prompt: { en: 'How old are they?', es: '¿Cuántos años tiene?' },
+      inline: true,
+    });
+
+    const above = fieldsAfterEdit(
+      inline,
+      'en',
+      new Map([[AGE_FIELD, text(AGE, 'How old are they?')]]),
+    );
+    expect(above[1]).not.toHaveProperty('inline');
+  });
+
   it('keeps the field id of a block that reuses another language’s field', () => {
     // Spanish adds the age field that only English placed: the same id.
     const next = fieldsAfterEdit(
@@ -162,6 +204,7 @@ describe('the input control chosen for a field before its attribute', () => {
     expect(fieldTextFor(fields, 'en')(NEW_FIELD)).toEqual({
       variable: '',
       showValidationHints: false,
+      inline: false,
       component: 'Number',
     });
 

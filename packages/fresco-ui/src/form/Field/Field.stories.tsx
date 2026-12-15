@@ -31,7 +31,10 @@ type ComponentKey = keyof typeof componentMap;
  *   steps or settings panels.
  *
  * Both Field and UnconnectedField accept an `inline` prop that places the
- * label and control on the same horizontal row.
+ * label and control on the same horizontal row. With `inline`,
+ * `inlineControlWidth` says how the row is divided: the control as wide as it
+ * is drawn (`'content'`, for a switch), or half each (`'half'`, for a control
+ * that fills the width it is given, such as a text box).
  *
  * In addition to the props listed below, Field and UnconnectedField accept
  * any prop that is valid for the `component` passed to them. These are
@@ -93,6 +96,17 @@ const meta: Meta = {
       table: {
         type: { summary: 'boolean' },
         defaultValue: { summary: 'false' },
+        category: 'Field Props',
+      },
+    },
+    inlineControlWidth: {
+      control: 'inline-radio',
+      options: ['content', 'half'],
+      description:
+        'With `inline`, how the row is divided: the control as wide as it is drawn, or half each',
+      table: {
+        type: { summary: "'content' | 'half'" },
+        defaultValue: { summary: "'content'" },
         category: 'Field Props',
       },
     },
@@ -176,6 +190,7 @@ const meta: Meta = {
     component: 'InputField',
     name: 'demo-field',
     inline: false,
+    inlineControlWidth: 'content',
     label: 'Username',
     labelHidden: false,
     hint: 'Choose a unique username.',
@@ -192,6 +207,8 @@ export const Default: Story = {
   render: (args) => {
     const component = (args.component ?? 'InputField') as ComponentKey;
     const inline = args.inline as boolean;
+    const inlineControlWidth =
+      args.inlineControlWidth === 'half' ? 'half' : 'content';
     const label = (args.label ?? 'Username') as string;
     const labelHidden = args.labelHidden as boolean;
     const hint = (args.hint ?? '') as string;
@@ -228,6 +245,7 @@ export const Default: Story = {
           labelHidden={labelHidden}
           hint={hint}
           inline={inline}
+          inlineControlWidth={inlineControlWidth}
           component={Component}
           disabled={disabled}
           readOnly={readOnly}

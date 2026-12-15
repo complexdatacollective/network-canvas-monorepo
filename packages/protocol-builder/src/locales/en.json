@@ -1433,7 +1433,7 @@
   },
   "protocolBuilder.columnMapping.newAttribute": {
     "defaultMessage": "New attribute",
-    "description": "Badge on a row whose column is stored in an attribute that was created for it while this stage was being edited."
+    "description": "Badge on a row whose column is stored in an attribute that was created while this stage was being edited."
   },
   "protocolBuilder.columnMapping.noColumns": {
     "defaultMessage": "The data file has no columns to map.",
@@ -1473,7 +1473,7 @@
   },
   "protocolBuilder.columnMapping.typeLabel": {
     "defaultMessage": "Type",
-    "description": "Label of the control beside an attribute that was just created for a column of a data file, which chooses what kind of answer the attribute records."
+    "description": "Label of the control beside an attribute that a column of a data file is stored in and that nothing else in the protocol uses, which chooses what kind of answer the attribute records."
   },
   "protocolBuilder.columnMapping.unstorableValues": {
     "defaultMessage": "{type, select, number {Some values in this column are not numbers.} boolean {Some values in this column are not true or false.} datetime {Some values in this column are not dates written as YYYY-MM-DD, YYYY-MM or YYYY.} layout {Some values in this column are not positions with an x value and a y value.} options {Some values in this column are not options of this attribute.} other {Some values in this column cannot be stored in this attribute.}}",
@@ -2698,6 +2698,14 @@
   "protocolBuilder.formDocument.inThisDocument": {
     "defaultMessage": "This field is already in the form in this language.",
     "description": "Shown under a field that cannot be chosen, in the list of fields that can be added to the text of a form in the translation table, because the text in this language already contains it."
+  },
+  "protocolBuilder.formDocument.inlineHint": {
+    "defaultMessage": "Where there is not enough room, such as on a narrow screen, the question is shown above the answer.",
+    "description": "Description under the \"Show the question beside the answer\" switch in the settings of a field."
+  },
+  "protocolBuilder.formDocument.inlineLabel": {
+    "defaultMessage": "Show the question beside the answer",
+    "description": "Label of the switch in the settings of a field. When it is on, the participant sees the question on one side and the place where they answer on the other side, instead of the question above the answer."
   },
   "protocolBuilder.formDocument.labelPlaceholder": {
     "defaultMessage": "Type the question",

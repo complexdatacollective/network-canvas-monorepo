@@ -48,7 +48,11 @@ import {
   FormDocumentEnvironmentContext,
 } from './formDocumentEnvironment.ts';
 import { formDocumentMessages as messages } from './formDocumentMessages.ts';
-import { fieldTextFor, type FormFieldDraft } from './formDocumentValue.ts';
+import {
+  fieldTextFor,
+  type FormFieldDraft,
+  sharedFieldSettingsOf,
+} from './formDocumentValue.ts';
 
 // The drawing of a field in a cell of the translation table that shows the
 // text of a form, which this editor draws in a cell that edits it: a host
@@ -278,8 +282,14 @@ export function FormDocumentEditor({
               logicLabels.current ?? undefined,
             );
       if (replacement === undefined || commands.current === null) {
-        // The control chosen before the attribute is no longer the field's.
-        handle.update({ variable, fieldId, component: '' });
+        // The control chosen before the attribute is no longer the field's;
+        // the settings of the field, which every language shares, are.
+        handle.update({
+          variable,
+          fieldId,
+          component: '',
+          ...(text !== undefined && sharedFieldSettingsOf(text)),
+        });
         return;
       }
       handle.select();

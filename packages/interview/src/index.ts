@@ -30,6 +30,7 @@ export {
   default as ProtocolField,
   ProtocolFieldControl,
   type ProtocolFieldDefinition,
+  protocolFieldLayout,
 } from './forms/ProtocolField';
 export { InterfaceTextOverlay } from './localization/InterfaceTextOverlay';
 export {

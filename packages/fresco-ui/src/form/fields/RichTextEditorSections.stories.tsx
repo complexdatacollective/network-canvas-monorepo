@@ -289,7 +289,13 @@ const fieldBlock = (
   hint = '',
 ): JSONContent => ({
   type: 'fieldBlock',
-  attrs: { fieldId, variable, showValidationHints: false, component: '' },
+  attrs: {
+    fieldId,
+    variable,
+    showValidationHints: false,
+    inline: false,
+    component: '',
+  },
   content: [
     { type: 'fieldLabel', content: [{ type: 'text', text: label }] },
     hint === ''
@@ -2328,7 +2334,13 @@ export const SpacedAsTheInterview: Story = {
 /** A field with no question and no hint, so both show their placeholders. */
 const emptyField = (fieldId: string, variable: string): JSONContent => ({
   type: 'fieldBlock',
-  attrs: { fieldId, variable, showValidationHints: false, component: '' },
+  attrs: {
+    fieldId,
+    variable,
+    showValidationHints: false,
+    inline: false,
+    component: '',
+  },
   content: [{ type: 'fieldLabel' }, { type: 'fieldHint' }],
 });
 

@@ -1,3 +1,5 @@
+import type { ComponentProps } from 'react';
+
 import {
   InterviewI18nProvider,
   ProtocolFieldControl,
@@ -21,6 +23,7 @@ export function DrawnFieldControl({
   localization,
   locale,
   interfaceText,
+  parts,
 }: Readonly<{
   field: ProtocolFieldDefinition;
   /** The id of what names the control (the field's question). */
@@ -28,6 +31,8 @@ export function DrawnFieldControl({
   localization: ProtocolLocalization;
   locale: LocaleTag;
   interfaceText: InterfaceText | undefined;
+  /** What is drawn (`ProtocolFieldControl`): everything, unless given. */
+  parts?: ComponentProps<typeof ProtocolFieldControl>['parts'];
 }>) {
   return (
     <InterviewI18nProvider>
@@ -40,6 +45,7 @@ export function DrawnFieldControl({
           key={`${field.variable}:${field.component}`}
           field={field}
           labelledBy={labelledBy}
+          {...(parts !== undefined && { parts })}
         />
       </FieldControlLanguage>
     </InterviewI18nProvider>

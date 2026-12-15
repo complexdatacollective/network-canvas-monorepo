@@ -137,9 +137,12 @@ describe('the settings of a field whose attribute is used elsewhere', () => {
     const editor = await formEditor();
     const settings = await openFieldSettings(harness, editor, CONTACT_FIELD);
 
-    // Drawn in full: the last of them, the validation hints switch, is there.
+    // Drawn in full: the last of them, the switch that puts the question
+    // beside the answer, is there.
     expect(
-      settings.getByRole('switch', { name: 'Show validation hints' }),
+      settings.getByRole('switch', {
+        name: 'Show the question beside the answer',
+      }),
     ).toBeInTheDocument();
     expect(settings.queryByRole('alert')).toBeNull();
     expect(settings.queryByText(/belong to the attribute/)).toBeNull();
@@ -265,6 +268,41 @@ describe('the settings of a field', () => {
     ).toEqual(FIELDS[0]);
   });
 
+  it('show the field’s question beside its answer when the toggle is on, and above it when it is turned off', async () => {
+    const { harness, editor } = await openForm();
+    const settings = await openFieldSettings(harness, editor, AGE_FIELD);
+
+    const toggle = settings.getByRole('switch', {
+      name: 'Show the question beside the answer',
+    });
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toHaveAccessibleDescription(
+      'Where there is not enough room, such as on a narrow screen, the question is shown above the answer.',
+    );
+    await harness.user.click(toggle);
+    expect(toggle).toBeChecked();
+
+    const form = savedForm(await harness.submit());
+    expect(form?.fields.find((field) => field.id === AGE_FIELD)).toEqual({
+      ...FIELDS[1],
+      inline: true,
+    });
+    expect(
+      form?.fields.find((field) => field.id === RELATIONSHIP_FIELD),
+    ).toEqual(FIELDS[0]);
+
+    const again = (
+      await openFieldSettings(harness, editor, AGE_FIELD)
+    ).getByRole('switch', { name: 'Show the question beside the answer' });
+    expect(again).toBeChecked();
+    await harness.user.click(again);
+    expect(again).not.toBeChecked();
+    const turnedOff = savedForm(await harness.submit());
+    expect(turnedOff?.fields.find((field) => field.id === AGE_FIELD)).toEqual(
+      FIELDS[1],
+    );
+  });
+
   it('do not delete the field: the button beside their own does', async () => {
     const { harness, editor } = await openForm();
     const settings = await openFieldSettings(harness, editor, AGE_FIELD);
@@ -297,6 +335,105 @@ describe('the settings of a field', () => {
       ...FIELDS[1],
       variable: NAME,
     });
+  });
+});
+
+describe('a field whose question is beside its answer', () => {
+  const NAME = fixtureVariableId(
+    { entity: 'node', typeName: 'person' },
+    'name',
+  );
+  const NAME_FIELD = testId('field/name');
+
+  // The field is laid out as the interview lays it out (`BaseField`). jsdom
+  // lays nothing out, so the layout is read from the classes that place the
+  // question beside the answer where the field is wide enough.
+  const besideRow = (block: HTMLElement) =>
+    block.querySelector<HTMLElement>('[class*="@min-md:flex-row"]');
+
+  it('is drawn with its question beside its control, and its validation hints under the question', async () => {
+    const harness = renderStageEditor({
+      stage: {
+        ...FIXTURE,
+        fields: {
+          ...FIXTURE.fields,
+          form: {
+            content: {
+              'en-US': `Intro\n\n${fieldBlockMarkdown(NAME_FIELD)}`,
+            },
+            fields: [
+              {
+                id: NAME_FIELD,
+                variable: NAME,
+                prompt: { 'en-US': 'What is their name?' },
+                showValidationHints: true,
+              },
+            ],
+          },
+        },
+      },
+      sections: <FormDocumentSection subject="node" />,
+    });
+    await harness.opened();
+    // A rule whose hint is shown before the participant answers.
+    const section =
+      harness.protocolSections()[
+        sectionId({ kind: 'codebookNode', typeId: PERSON })
+      ];
+    const variables = isRecord(section?.variables) ? section.variables : {};
+    const held = variables[NAME];
+    harness.receiveCodebookUpdate({
+      node: {
+        [PERSON]: {
+          ...section,
+          variables: {
+            ...variables,
+            [NAME]: {
+              ...(isRecord(held) ? held : {}),
+              validation: { minLength: 4 },
+            },
+          },
+        },
+      },
+    });
+    const editor = await formEditor();
+    const block = blockFor(editor, NAME_FIELD);
+    const control = await waitFor(() => {
+      const found = block.querySelector<HTMLElement>('[data-field-control]');
+      expect(found?.querySelector('input')).toBeTruthy();
+      return found;
+    });
+
+    // Above the answer: the validation hints are drawn with the control.
+    expect(besideRow(block)).toBeNull();
+    expect(control?.textContent).toMatch(/at least 4 characters/);
+    expect(
+      block.querySelector('[data-protocol-field-validation-hints]'),
+    ).toBeNull();
+
+    const settings = await openFieldSettings(harness, editor, NAME_FIELD);
+    await harness.user.click(
+      settings.getByRole('switch', {
+        name: 'Show the question beside the answer',
+      }),
+    );
+
+    await waitFor(() => expect(besideRow(block)).not.toBeNull());
+    const row = besideRow(block);
+    const [questionColumn, controlColumn] = Array.from(row?.children ?? []);
+    expect(questionColumn).toHaveTextContent('What is their name?');
+    expect(
+      controlColumn?.querySelector('[data-field-control] input'),
+    ).toBeTruthy();
+    // Beside the answer: the validation hints are under the question, and
+    // no longer drawn with the control.
+    const hints = questionColumn?.querySelector(
+      '[data-protocol-field-validation-hints]',
+    );
+    expect(hints?.textContent).toMatch(/at least 4 characters/);
+    expect(controlColumn?.textContent ?? '').not.toMatch(
+      /at least 4 characters/,
+    );
   });
 });
 
@@ -711,9 +848,12 @@ describe('the settings of a field whose attribute has options', () => {
     const { harness, editor } = await openWith();
 
     const settings = await openFieldSettings(harness, editor, FLAGGED_FIELD);
-    // Drawn in full: the last of them, the validation hints switch, is there.
+    // Drawn in full: the last of them, the switch that puts the question
+    // beside the answer, is there.
     expect(
-      settings.getByRole('switch', { name: 'Show validation hints' }),
+      settings.getByRole('switch', {
+        name: 'Show the question beside the answer',
+      }),
     ).toBeInTheDocument();
     expect(settings.queryByRole('heading', { name: 'Options' })).toBeNull();
     expect(settings.queryByRole('textbox', { name: /Label/ })).toBeNull();

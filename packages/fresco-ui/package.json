@@ -126,6 +126,7 @@
     "./form/Field/FieldController": "./src/form/Field/FieldController.tsx",
     "./form/Field/UnconnectedField": "./src/form/Field/UnconnectedField.tsx",
     "./form/Field/fieldElements": "./src/form/Field/fieldElements.ts",
+    "./form/Field/fieldLayout": "./src/form/Field/fieldLayout.ts",
     "./form/Field/types": "./src/form/Field/types.ts",
     "./form/ContentLocale": "./src/form/ContentLocale.tsx",
     "./form/FieldErrors": "./src/form/FieldErrors.tsx",
@@ -676,6 +677,10 @@
       "./form/Field/fieldElements": {
         "types": "./dist/form/Field/fieldElements.d.ts",
         "default": "./dist/form/Field/fieldElements.js"
+      },
+      "./form/Field/fieldLayout": {
+        "types": "./dist/form/Field/fieldLayout.d.ts",
+        "default": "./dist/form/Field/fieldLayout.js"
       },
       "./form/Field/types": {
         "types": "./dist/form/Field/types.d.ts",

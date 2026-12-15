@@ -282,6 +282,42 @@ export class FormFixture {
   getFieldError(fieldName: string): Locator {
     return this.page.getByTestId(`${fieldName}-field-error`);
   }
+
+  /**
+   * Where a field's question is drawn: `'beside'` its answer, in a column of
+   * its own (a field whose `inline` is set, with room for two columns), or
+   * `'above'` it. Read from the boxes the browser lays out for the question
+   * and for the field's text box, so it is the layout itself that is
+   * checked, not the classes that ask for it. A text box beside its question
+   * must also be usable: at least a third of the field's width, and inside
+   * the field, not squeezed to the width of its padding or pushed past the
+   * field's edge.
+   */
+  async questionPlacement(field: Locator): Promise<'beside' | 'above'> {
+    const box = await field.boundingBox();
+    const question = await field.locator('label').first().boundingBox();
+    const answer = await field.locator('input, textarea').first().boundingBox();
+    if (box === null || question === null || answer === null) {
+      throw new Error('The field has no visible question or text box.');
+    }
+    if (answer.y >= question.y + question.height) return 'above';
+    const apart =
+      question.x + question.width <= answer.x ||
+      answer.x + answer.width <= question.x;
+    if (!apart) throw new Error('The question overlaps the text box.');
+    if (answer.width < box.width / 3) {
+      throw new Error(
+        `The text box is ${Math.round(answer.width)}px wide, in a field ${Math.round(box.width)}px wide.`,
+      );
+    }
+    if (
+      answer.x < box.x - 1 ||
+      answer.x + answer.width > box.x + box.width + 1
+    ) {
+      throw new Error('The text box extends past the edge of the field.');
+    }
+    return 'beside';
+  }
 }
 
 /**

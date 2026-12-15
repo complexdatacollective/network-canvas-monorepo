@@ -188,4 +188,74 @@ describe('ProtocolFieldControl', () => {
     fireEvent.change(input, { target: { value: 'Sam' } });
     expect(input).toHaveValue('Sam');
   });
+
+  // An inline field's validation hints are under its question, beside the
+  // control, so a caller that draws the question draws them apart.
+  it('draws the control and the validation hints apart when asked', () => {
+    const field = {
+      variable: testVariableId('nickname'),
+      label: { en: 'Nickname' },
+      type: 'text' as const,
+      component: 'Text' as const,
+      validation: { minLength: 4 },
+      showValidationHints: true,
+    };
+    const { rerender } = render(
+      <TestProtocolLocalization>
+        <ProtocolFieldControl field={field} parts="control" />
+      </TestProtocolLocalization>,
+    );
+    expect(screen.getByRole('textbox')).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByText(/at least 4 characters/)).toBeNull();
+
+    rerender(
+      <TestProtocolLocalization>
+        <ProtocolFieldControl field={field} parts="validationHints" />
+      </TestProtocolLocalization>,
+    );
+    expect(screen.getByText(/at least 4 characters/)).toBeVisible();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+});
+
+describe('an inline protocol field', () => {
+  const field = {
+    variable: testVariableId('nickname'),
+    label: { en: 'What should we call you?' },
+    type: 'text' as const,
+    component: 'Text' as const,
+  };
+  // jsdom lays nothing out, so the layout is read from the classes that
+  // place the question beside the answer where the field is wide enough.
+  const besideAnswer = () =>
+    screen
+      .getByRole('textbox', { name: /What should we call you\?/ })
+      .closest('[class*="@min-md:flex-row"]');
+
+  it('shows its question beside the answer', () => {
+    render(
+      <TestProtocolLocalization>
+        <Form onSubmit={() => ({ success: true as const })}>
+          <ProtocolField field={{ ...field, inline: true }} />
+        </Form>
+      </TestProtocolLocalization>,
+    );
+    expect(besideAnswer()).not.toBeNull();
+  });
+
+  it.each([false, undefined])(
+    'shows its question above the answer when inline is %s',
+    (inline) => {
+      render(
+        <TestProtocolLocalization>
+          <Form onSubmit={() => ({ success: true as const })}>
+            <ProtocolField
+              field={{ ...field, ...(inline !== undefined && { inline }) }}
+            />
+          </Form>
+        </TestProtocolLocalization>,
+      );
+      expect(besideAnswer()).toBeNull();
+    },
+  );
 });

@@ -47,4 +47,22 @@ describe('selectFieldMetadataFromVariables', () => {
     expect(meta?.component).toBe('Number');
     expect(meta?.label).toEqual({ en: 'How old are you?' });
   });
+
+  it('keeps whether the question is beside the answer, and leaves it out when the field has none', () => {
+    const variables = {
+      [AGE]: { name: 'age', type: 'number' as const, component: 'Number' },
+    };
+    const field = { variable: AGE, prompt: { en: 'How old are you?' } };
+    const [inline, stacked, unset] = selectFieldMetadataFromVariables(
+      variables as never,
+      [
+        { ...field, id: 'inline', inline: true },
+        { ...field, id: 'stacked', inline: false },
+        { ...field, id: 'unset' },
+      ] as never,
+    );
+    expect(inline?.inline).toBe(true);
+    expect(stacked?.inline).toBe(false);
+    expect(unset).not.toHaveProperty('inline');
+  });
 });

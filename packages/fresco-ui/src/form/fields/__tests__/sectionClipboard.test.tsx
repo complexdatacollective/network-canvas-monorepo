@@ -151,12 +151,14 @@ describe('copying between editors (one language’s document to another’s)', (
         fieldId: 'f1',
         variable: 'first_name',
         showValidationHints: false,
+        inline: false,
         component: '',
       },
       {
         fieldId: 'new-1',
         variable: '',
         showValidationHints: false,
+        inline: false,
         component: '',
       },
     ]);

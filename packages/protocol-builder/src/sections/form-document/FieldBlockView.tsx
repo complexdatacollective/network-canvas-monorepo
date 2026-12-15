@@ -9,6 +9,7 @@ import {
 } from 'react';
 
 import { useAppIntl } from '@codaco/app-i18n/react';
+import { fieldLayoutClasses } from '@codaco/fresco-ui/form/Field/fieldLayout';
 import {
   blockActionProps,
   blockActionsProps,
@@ -17,6 +18,7 @@ import {
 } from '@codaco/fresco-ui/form/fields/RichTextEditor';
 import { Skeleton } from '@codaco/fresco-ui/Skeleton';
 import { cx } from '@codaco/fresco-ui/utils/cva';
+import { protocolFieldLayout } from '@codaco/interview';
 import type { LocalizedString, Variable } from '@codaco/protocol-validation';
 
 import {
@@ -238,13 +240,73 @@ function FieldPill({
 }
 
 /**
+ * The field as the interview draws its control, or undefined while there is
+ * none to draw: an attribute with no input control stored is drawn with
+ * none, as the control that would stand in for one is not what the form
+ * collects.
+ */
+function useDrawnField(
+  attributes: RichTextFieldBlockViewProps['attributes'],
+  variable: Readonly<Variable> | undefined,
+) {
+  const environment = useFormDocumentEnvironment();
+  const { fieldId, variable: variableId, showValidationHints } = attributes;
+  const label = useMemo(
+    (): LocalizedString => ({ [environment.locale]: fieldId }),
+    [environment.locale, fieldId],
+  );
+  return useMemo(
+    () =>
+      variable === undefined || storedControlOf(variable) === undefined
+        ? undefined
+        : fieldDefinitionOf(variableId, variable, showValidationHints, label),
+    [label, showValidationHints, variable, variableId],
+  );
+}
+
+/**
+ * The validation hints of a field whose question is beside its answer
+ * (`inline`), drawn under the question, as the interview draws them. Draws
+ * nothing while the field shows none.
+ */
+function FieldValidationHintsPreview({
+  attributes,
+  variable,
+  labelId,
+}: Readonly<{
+  attributes: RichTextFieldBlockViewProps['attributes'];
+  variable: Readonly<Variable> | undefined;
+  labelId: string;
+}>) {
+  const environment = useFormDocumentEnvironment();
+  const definition = useDrawnField(attributes, variable);
+  if (definition === undefined || environment.localization === undefined) {
+    return null;
+  }
+  return (
+    <div inert contentEditable={false} className="select-none">
+      <DrawnFieldControl
+        field={definition}
+        labelledBy={labelId}
+        localization={environment.localization}
+        locale={environment.locale}
+        interfaceText={environment.interfaceText}
+        parts="validationHints"
+      />
+    </div>
+  );
+}
+
+/**
  * The control that the attribute is collected with, as a picture: it takes
  * no answer and no focus. Where the field's input control can be chosen
  * (`picker`), a button covers it that opens its input control popup; a
  * click elsewhere in the block reaches the block. A field without an
  * attribute draws a skeleton, named by its input control once one is chosen;
  * so does a field whose attribute has no input control stored, until one is
- * chosen.
+ * chosen. The validation hints are drawn above the control, unless the
+ * question is beside the answer (`inline`): they are then under the
+ * question (`FieldValidationHintsPreview`).
  */
 function FieldControlPreview({
   attributes,
@@ -261,25 +323,8 @@ function FieldControlPreview({
   > | null;
 }>) {
   const environment = useFormDocumentEnvironment();
-  const {
-    fieldId,
-    variable: variableId,
-    showValidationHints,
-    component,
-  } = attributes;
-  const label = useMemo(
-    (): LocalizedString => ({ [environment.locale]: fieldId }),
-    [environment.locale, fieldId],
-  );
-  // An attribute with no input control stored is drawn with none: the
-  // control that would stand in for one is not what the form collects.
-  const definition = useMemo(
-    () =>
-      variable === undefined || storedControlOf(variable) === undefined
-        ? undefined
-        : fieldDefinitionOf(variableId, variable, showValidationHints, label),
-    [label, showValidationHints, variable, variableId],
-  );
+  const { fieldId, variable: variableId, component, inline } = attributes;
+  const definition = useDrawnField(attributes, variable);
   const drawn = (
     <div inert className={cx('select-none', variableId === '' && 'opacity-60')}>
       {definition === undefined || environment.localization === undefined ? (
@@ -291,6 +336,7 @@ function FieldControlPreview({
           localization={environment.localization}
           locale={environment.locale}
           interfaceText={environment.interfaceText}
+          parts={inline ? 'control' : 'all'}
         />
       )}
     </div>
@@ -412,6 +458,7 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
   const stage = useFormStageEnvironment();
   const { fieldId } = attributes;
   const labelId = useId();
+  const layout = fieldLayoutClasses(protocolFieldLayout(attributes));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [controlMenu, setControlMenu] =
     useState<ControlMenuState>(CONTROL_MENU_CLOSED);
@@ -554,26 +601,53 @@ export function StageFieldBlockView(props: RichTextFieldBlockViewProps) {
           </div>
         )}
       </div>
-      {/* Spaced from the control as the interview spaces a field's label. */}
-      <div id={labelId} className="mb-2 min-w-0">
-        {content}
-      </div>
-      <FieldControlPreview
-        attributes={attributes}
-        variable={variable}
-        labelId={labelId}
-        picker={
-          choosesControl
-            ? {
-                setDraftControl: (component) => update({ component }),
-                selectKeepingFocus,
-                showsTab: showsActions,
-                menu: controlMenu,
-                onMenuChange: changeControlMenu,
+      {/*
+        Laid out by the rule the interview lays out the field by
+        (`protocolFieldLayout`, `fieldLayoutClasses`): the question above the
+        control or, when the question is beside the answer (`inline`), beside
+        it where the field is wide enough. The same elements in both, so that
+        the question's text is not drawn again when the setting changes.
+      */}
+      <div className={layout.container}>
+        <div className={layout.row}>
+          <div
+            className={cx(
+              'min-w-0',
+              layout.label,
+              !attributes.inline && 'mb-2',
+            )}
+          >
+            <div id={labelId} className="min-w-0">
+              {content}
+            </div>
+            {attributes.inline && (
+              <FieldValidationHintsPreview
+                attributes={attributes}
+                variable={variable}
+                labelId={labelId}
+              />
+            )}
+          </div>
+          <div className={layout.control}>
+            <FieldControlPreview
+              attributes={attributes}
+              variable={variable}
+              labelId={labelId}
+              picker={
+                choosesControl
+                  ? {
+                      setDraftControl: (component) => update({ component }),
+                      selectKeepingFocus,
+                      showsTab: showsActions,
+                      menu: controlMenu,
+                      onMenuChange: changeControlMenu,
+                    }
+                  : null
               }
-            : null
-        }
-      />
+            />
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

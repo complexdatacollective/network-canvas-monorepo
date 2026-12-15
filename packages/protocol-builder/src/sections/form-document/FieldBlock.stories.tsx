@@ -603,3 +603,112 @@ export const ActionsOfAField: Story = {
     await page.findByRole('dialog', { name: 'Field settings' });
   },
 };
+
+const DRAFT_FIELD = testId('story/field-block/draft');
+
+/** Whether `element` lays out its children side by side, as a flex row. */
+const isRow = (element: Element) => {
+  const style = getComputedStyle(element);
+  return style.display.includes('flex') && style.flexDirection === 'row';
+};
+
+/**
+ * The column of the field block that contains its question, and the column
+ * beside it, read from the layout: the question's ancestor whose parent lays
+ * out its children in a row. Undefined while the question is above the
+ * control.
+ */
+const columnsOf = (block: HTMLElement) => {
+  for (
+    let column = block.querySelector('[data-field-label]')?.parentElement;
+    column !== null && column !== undefined && column !== block;
+    column = column.parentElement
+  ) {
+    const parent = column.parentElement;
+    if (parent !== null && isRow(parent)) {
+      const control = column.nextElementSibling;
+      return control instanceof HTMLElement
+        ? { question: column, control }
+        : undefined;
+    }
+  }
+  return undefined;
+};
+
+/**
+ * Fields whose question is beside the answer (`inline`) are drawn as the
+ * interview draws them: the question in one half of the field, the control
+ * in the other, whether the field has an attribute or not. A field whose
+ * question is above the answer is drawn as before.
+ */
+export const QuestionBesideTheAnswer: Story = {
+  args: {
+    stage: {
+      ...LONG_FORM,
+      fields: {
+        ...LONG_FORM.fields,
+        form: {
+          content: {
+            'en-US': [
+              LONG_PARAGRAPH,
+              fieldBlockMarkdown(RELATIONSHIP_FIELD),
+              fieldBlockMarkdown(DRAFT_FIELD),
+              fieldBlockMarkdown(AGE_FIELD),
+            ].join('\n\n'),
+          },
+          fields: [
+            {
+              id: RELATIONSHIP_FIELD,
+              variable: RELATIONSHIP,
+              prompt: { 'en-US': 'How do you know this person?' },
+              inline: true,
+            },
+            {
+              id: DRAFT_FIELD,
+              variable: '',
+              prompt: { 'en-US': 'Where did you meet?' },
+              inline: true,
+            },
+            {
+              id: AGE_FIELD,
+              variable: AGE,
+              prompt: { 'en-US': 'How old is this person?' },
+            },
+          ],
+        },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await awaitPassiveEffects();
+    const editor = await formEditor(canvasElement);
+    const relationship = fieldBlock(editor, RELATIONSHIP_FIELD);
+    const textBox = await waitFor(() => {
+      const found = relationship.querySelector('input');
+      if (found === null) throw new Error('No text box');
+      return found;
+    });
+
+    for (const fieldId of [RELATIONSHIP_FIELD, DRAFT_FIELD]) {
+      const block = fieldBlock(editor, fieldId);
+      const columns = columnsOf(block);
+      await expect(columns, `${fieldId}: beside the control`).toBeDefined();
+      if (columns === undefined) continue;
+      const row = columns.control.parentElement?.getBoundingClientRect();
+      if (row === undefined) throw new Error('No row');
+      await expect(
+        columns.control.getBoundingClientRect().width,
+      ).toBeGreaterThanOrEqual(row.width / 3);
+      await expect(
+        columns.question.getBoundingClientRect().width,
+      ).toBeGreaterThanOrEqual(row.width / 3);
+    }
+    // The text box is drawn across its half of the field.
+    const row = columnsOf(relationship)?.control.parentElement;
+    if (row === null || row === undefined) throw new Error('No row');
+    await expect(textBox.getBoundingClientRect().width).toBeGreaterThanOrEqual(
+      row.getBoundingClientRect().width / 4,
+    );
+    await expect(columnsOf(fieldBlock(editor, AGE_FIELD))).toBeUndefined();
+  },
+};

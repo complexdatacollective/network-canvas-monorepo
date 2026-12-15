@@ -16,6 +16,7 @@ import { runtimeMessages } from '../i18n/runtimeMessages';
 import { useResolveLocalizedString } from '../localization/ProtocolLocalizationProvider';
 import ProtocolField, {
   type ProtocolFieldDefinition,
+  protocolFieldLayout,
   shownLabel,
 } from './ProtocolField';
 
@@ -62,6 +63,7 @@ function UnavailableAnswer({
     <UnconnectedField
       name={field.variable}
       label={shownLabel(resolve(field.label))}
+      {...protocolFieldLayout(field)}
       hint={<AppMessage message={runtimeMessages.answerUnavailableKept} />}
       component={InputField}
       value={intl.formatMessage(runtimeMessages.answerUnavailable)}

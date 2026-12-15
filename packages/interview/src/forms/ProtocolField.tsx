@@ -72,6 +72,11 @@ export type ProtocolFieldDefinition = {
   component: ComponentType;
   hint?: LocalizedString;
   showValidationHints?: boolean;
+  /**
+   * The question beside the answer, in two columns, where the form is wide
+   * enough (`inline` on fresco-ui's `Field`); above it otherwise.
+   */
+  inline?: boolean;
   options?: readonly ProtocolFieldOption[];
   parameters?: Record<string, unknown>;
   validation?: Record<string, unknown>;
@@ -252,6 +257,20 @@ type ProtocolFieldProps = {
 };
 
 /**
+ * How a protocol field lays out its question and answer (fresco-ui `Field`'s
+ * `inline` and `inlineControlWidth`): the question above the answer or, for a
+ * field whose `inline` is on, beside it where the form is wide enough, with
+ * half the width each. Half, because most input controls (a text box, a list
+ * of options, a scale) fill the width they are given, and would otherwise be
+ * drawn with almost none. The form editor lays out its field blocks by this
+ * too, so that a block looks as the field will.
+ */
+export const protocolFieldLayout = (
+  field: Readonly<{ inline?: boolean }>,
+): Readonly<{ inline?: true; inlineControlWidth?: 'half' }> =>
+  field.inline === true ? { inline: true, inlineControlWidth: 'half' } : {};
+
+/**
  * Render one protocol-authored field with the same component resolution,
  * parameters, and validation adapter used by the interview form interfaces.
  *
@@ -277,6 +296,7 @@ export default function ProtocolField({
       name={name}
       nameMode="opaque"
       label={label ?? shownLabel(resolve(field.label))}
+      {...protocolFieldLayout(field)}
       {...(hint !== undefined
         ? { hint }
         : field.hint !== undefined && { hint: shownHint(resolve(field.hint)) })}
@@ -304,6 +324,15 @@ type ProtocolFieldControlProps = Readonly<{
    * their target with, for their validation hints.
    */
   validationContext?: ValidationContext;
+  /**
+   * What is drawn: the validation hints and then the control (`'all'`, the
+   * default), only the control, or only the validation hints. The
+   * interview's field draws the validation hints under the question, so a
+   * caller that draws the question beside the control (an `inline` field)
+   * draws the validation hints under the question and the control on its
+   * own.
+   */
+  parts?: 'all' | 'control' | 'validationHints';
 }>;
 
 /**
@@ -323,6 +352,7 @@ export function ProtocolFieldControl({
   disabled,
   readOnly,
   validationContext,
+  parts = 'all',
 }: ProtocolFieldControlProps) {
   const id = useId();
   const intl = useAppIntl();
@@ -347,12 +377,22 @@ export function ProtocolFieldControl({
     [showValidationHints, field, validationContext, intl, valueLocale],
   );
 
+  if (parts === 'validationHints') {
+    return validationSummary === undefined ? null : (
+      <div data-protocol-field-validation-hints="">
+        <Hint id={hintId} validationSummary={validationSummary} />
+      </div>
+    );
+  }
+  const describedBy =
+    parts === 'all' && validationSummary !== undefined ? hintId : undefined;
+
   // Laid out as the interview's field lays out its hint and control
   // (`BaseField`): in plain blocks, so that a control takes its own size. A
   // flex column would stretch a Toggle's switch across the whole width.
   return (
     <div data-protocol-field-control="">
-      {validationSummary !== undefined && (
+      {describedBy !== undefined && (
         <div className="mb-2">
           <Hint id={hintId} validationSummary={validationSummary} />
         </div>
@@ -368,9 +408,7 @@ export function ProtocolFieldControl({
           readOnly,
           'aria-required': required,
           ...(labelledBy !== undefined && { 'aria-labelledby': labelledBy }),
-          ...(validationSummary !== undefined && {
-            'aria-describedby': hintId,
-          }),
+          ...(describedBy !== undefined && { 'aria-describedby': describedBy }),
         })}
       </div>
     </div>

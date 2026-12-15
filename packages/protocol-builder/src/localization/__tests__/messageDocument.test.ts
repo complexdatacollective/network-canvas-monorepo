@@ -277,10 +277,11 @@ describe('a form document', () => {
     [FIELD_1]: {
       variable: 'v1',
       showValidationHints: true,
+      inline: true,
       prompt: 'How old is **{node_label}**?',
       hint: 'In years',
     },
-    [FIELD_2]: { variable: 'v2', showValidationHints: false },
+    [FIELD_2]: { variable: 'v2', showValidationHints: false, inline: false },
   };
   const fieldText = (fieldId: string) => fields[fieldId];
   const message = [
@@ -293,7 +294,12 @@ describe('a form document', () => {
     const document = messageToDocument(message, DOCUMENT, { fieldText });
     expect(document.content?.[1]).toEqual({
       type: 'fieldBlock',
-      attrs: { fieldId: FIELD_1, variable: 'v1', showValidationHints: true },
+      attrs: {
+        fieldId: FIELD_1,
+        variable: 'v1',
+        showValidationHints: true,
+        inline: true,
+      },
       content: [
         {
           type: 'fieldLabel',
@@ -326,6 +332,7 @@ describe('a form document', () => {
       {
         variable: 'v1',
         showValidationHints: true,
+        inline: false,
         prompt: `{${CONDITION_A}, select, true {Are you living?} other {Is this person living?}}`,
       },
       {
@@ -354,6 +361,7 @@ describe('a form document', () => {
       [FIELD_1]: {
         variable: 'v1',
         showValidationHints: false,
+        inline: false,
         prompt: `{${CONDITION_A}, select, true {Are you living?} other {Is this person living?}}`,
         hint: `Answer {${CONDITION_B}, select, false {for them} other {for yourself}}`,
       },
@@ -376,6 +384,7 @@ describe('a form document', () => {
       fieldId: FIELD_2,
       variable: '',
       showValidationHints: false,
+      inline: false,
     });
   });
 });
@@ -592,6 +601,7 @@ describe('inline logic in researcher text', () => {
     const field: FieldText = {
       variable: 'v',
       showValidationHints: false,
+      inline: false,
       prompt: question,
     };
     const written = documentToMessage(

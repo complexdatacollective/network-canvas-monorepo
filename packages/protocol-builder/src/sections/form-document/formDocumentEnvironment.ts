@@ -46,7 +46,13 @@ import type { FormFieldDraft } from './formDocumentValue.ts';
 export type FieldBlockHandle = Readonly<{
   update: (
     changes: Partial<
-      Readonly<{ fieldId: string; variable: string; component: string }>
+      Readonly<{
+        fieldId: string;
+        variable: string;
+        component: string;
+        showValidationHints: boolean;
+        inline: boolean;
+      }>
     >,
   ) => void;
   /**

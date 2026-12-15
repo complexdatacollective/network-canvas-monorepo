@@ -1418,6 +1418,7 @@ export const egoFormScenarios: InterfaceScenarios = {
       covers: [
         'showValidationHints-summary',
         'form.fields[].showValidationHints',
+        'form.fields[].inline',
       ],
       build: () => {
         const synth = new SyntheticInterview();
@@ -1434,9 +1435,12 @@ export const egoFormScenarios: InterfaceScenarios = {
           component: 'Text',
           prompt: 'Name?',
           showValidationHints: true,
+          // The question beside the answer, with the requirements under it.
+          inline: true,
         });
 
-        // Sibling field with showValidationHints unset → no summary region.
+        // Sibling field with showValidationHints unset → no summary region,
+        // and with inline unset → the question above the answer.
         const ageVar = synth.addEgoVariable({
           type: 'number',
           component: 'Number',
@@ -1462,6 +1466,19 @@ export const egoFormScenarios: InterfaceScenarios = {
         await expect(
           stage.form.fieldByText('Age?').locator('[id$="-hint"]'),
         ).toHaveCount(0);
+
+        // `inline`: the name's question is beside its answer, with the
+        // requirements in the same column as the question.
+        const nameField = stage.form.fieldByText('Name?');
+        expect(await stage.form.questionPlacement(nameField)).toBe('beside');
+        const hintBox = await nameHint.boundingBox();
+        const inputBox = await nameField.locator('input').boundingBox();
+        expect(hintBox).not.toBeNull();
+        expect(inputBox).not.toBeNull();
+        expect(hintBox!.x + hintBox!.width).toBeLessThanOrEqual(inputBox!.x);
+        expect(
+          await stage.form.questionPlacement(stage.form.fieldByText('Age?')),
+        ).toBe('above');
       },
     },
 

@@ -51,7 +51,13 @@ export const field = (
   hint = '',
 ): JSONContent => ({
   type: 'fieldBlock',
-  attrs: { fieldId, variable, showValidationHints: false, component: '' },
+  attrs: {
+    fieldId,
+    variable,
+    showValidationHints: false,
+    inline: false,
+    component: '',
+  },
   content: [
     label === ''
       ? { type: 'fieldLabel' }

@@ -67,6 +67,11 @@ export type RichTextFieldBlockAttributes = Readonly<{
   variable: string;
   showValidationHints: boolean;
   /**
+   * Whether the field's question is beside its answer, where there is room
+   * (`inline` on fresco-ui's `Field`), rather than above it.
+   */
+  inline: boolean;
+  /**
    * The input control chosen for a field that has no attribute yet; `''`
    * while none is chosen, and once the field has an attribute.
    */
@@ -214,6 +219,7 @@ const fieldBlockAttributesOf = (
   fieldId: typeof attrs.fieldId === 'string' ? attrs.fieldId : '',
   variable: typeof attrs.variable === 'string' ? attrs.variable : '',
   showValidationHints: attrs.showValidationHints === true,
+  inline: attrs.inline === true,
   component: typeof attrs.component === 'string' ? attrs.component : '',
 });
 
@@ -226,7 +232,7 @@ const newFieldBlock = (
   text: RichTextFieldBlockText,
 ): RichTextFieldBlockContent => ({
   type: FIELD_BLOCK_NODE,
-  attrs: { ...attrs, showValidationHints: false, component: '' },
+  attrs: { ...attrs, showValidationHints: false, inline: false, component: '' },
   ...(text === 'editable' && {
     content: [{ type: FIELD_LABEL_NODE }, { type: FIELD_HINT_NODE }],
   }),
@@ -902,6 +908,14 @@ export const createFieldBlockNodes = (
             'data-show-validation-hints': String(
               attributes.showValidationHints === true,
             ),
+          }),
+        },
+        inline: {
+          default: false,
+          parseHTML: (element) =>
+            element.getAttribute('data-inline') === 'true',
+          renderHTML: (attributes) => ({
+            'data-inline': String(attributes.inline === true),
           }),
         },
         component: {

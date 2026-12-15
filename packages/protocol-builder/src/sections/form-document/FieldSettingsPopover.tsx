@@ -22,7 +22,11 @@ import {
   useFormStageEnvironment,
 } from './formDocumentEnvironment.ts';
 import { formDocumentMessages as messages } from './formDocumentMessages.ts';
-import { fieldCollecting, variablesPlacedBy } from './formDocumentValue.ts';
+import {
+  fieldCollecting,
+  sharedFieldSettingsOf,
+  variablesPlacedBy,
+} from './formDocumentValue.ts';
 import { InlineAttributeDraft } from './InlineAttributeDraft.tsx';
 import {
   NewAttributeTypeStep,
@@ -33,6 +37,7 @@ type FieldAttributes = Readonly<{
   fieldId: string;
   variable: string;
   showValidationHints: boolean;
+  inline: boolean;
 }>;
 
 type UpdateField = (changes: Partial<FieldAttributes>) => void;
@@ -53,8 +58,9 @@ type FieldSettingsPopoverProps = Readonly<{
  * The settings button of a field (in the row at the top of its box) and the
  * field's settings, attached to the button: the attribute that the field
  * collects; the attribute's options, for a categorical or an ordinal
- * attribute, edited in place; the attribute's validation; and whether the
- * field shows its validation hints. A change to the options or the
+ * attribute, edited in place; the attribute's validation; whether the
+ * field shows its validation hints; and whether its question is beside its
+ * answer or above it. A change to the options or the
  * validation is a change to the attribute, kept with the stage until the
  * stage is saved. The input control and its own settings are chosen on the
  * field's control (`FieldControlPicker`), which also shows the field as the
@@ -163,7 +169,12 @@ function FieldSettings({
   const environment = useFormDocumentEnvironment();
   const stage = useFormStageEnvironment();
   const nameScope = useSubjectVariableScope(stage.subject);
-  const { fieldId, variable: variableId, showValidationHints } = attributes;
+  const {
+    fieldId,
+    variable: variableId,
+    showValidationHints,
+    inline,
+  } = attributes;
 
   const roleMap = useMemo(
     () => roleMapFor(stage.protocolContext, stage.rules.answeredFor),
@@ -225,13 +236,17 @@ function FieldSettings({
             return;
           }
           // The form's field for that attribute in another language is this
-          // field from now on.
+          // field from now on, with the settings that every language shares.
           const existing = fieldCollecting(environment.fields, next);
           const nextFieldId = existing === undefined ? fieldId : existing.id;
           update(
-            nextFieldId === fieldId
+            existing === undefined || nextFieldId === fieldId
               ? { variable: next }
-              : { variable: next, fieldId: nextFieldId },
+              : {
+                  variable: next,
+                  fieldId: nextFieldId,
+                  ...sharedFieldSettingsOf(existing),
+                },
           );
           // An attribute stored with no input control takes its type's
           // first, so that the field never shows a control that is not
@@ -277,6 +292,15 @@ function FieldSettings({
         inline
         value={showValidationHints}
         onChange={(next) => update({ showValidationHints: next === true })}
+      />
+      <UnconnectedField
+        name={`${fieldId}-inline`}
+        component={ToggleField}
+        label={intl.formatMessage(messages.inlineLabel)}
+        hint={intl.formatMessage(messages.inlineHint)}
+        inline
+        value={inline}
+        onChange={(next) => update({ inline: next === true })}
       />
     </div>
   );

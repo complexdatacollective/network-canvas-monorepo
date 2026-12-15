@@ -175,6 +175,7 @@ type AddFormFieldOpts = {
   prompt?: TextInput;
   hint?: TextInput;
   showValidationHints?: boolean;
+  inline?: boolean;
   parameters?: Record<string, unknown>;
   validation?: Record<string, unknown>;
 };
@@ -1231,6 +1232,7 @@ export class SyntheticInterview {
               prompt: opts.prompt,
               hint: opts.hint,
               showValidationHints: opts.showValidationHints,
+              inline: opts.inline,
               parameters: opts.parameters,
               validation: opts.validation,
             },
@@ -1336,6 +1338,7 @@ export class SyntheticInterview {
               prompt: opts.prompt,
               hint: opts.hint,
               showValidationHints: opts.showValidationHints,
+              inline: opts.inline,
               parameters: opts.parameters,
               validation: opts.validation,
             },
@@ -1356,6 +1359,7 @@ export class SyntheticInterview {
               prompt: opts.prompt,
               hint: opts.hint,
               showValidationHints: opts.showValidationHints,
+              inline: opts.inline,
               parameters: opts.parameters,
               validation: opts.validation,
             },
@@ -1403,6 +1407,7 @@ export class SyntheticInterview {
                 prompt: opts.prompt,
                 hint: opts.hint,
                 showValidationHints: opts.showValidationHints,
+                inline: opts.inline,
                 parameters: opts.parameters,
                 validation: opts.validation,
               },
@@ -1531,6 +1536,7 @@ export class SyntheticInterview {
       ...(input.showValidationHints !== undefined
         ? { showValidationHints: input.showValidationHints }
         : {}),
+      ...(input.inline !== undefined ? { inline: input.inline } : {}),
     };
   }
 
@@ -1559,6 +1565,7 @@ export class SyntheticInterview {
       ...(input.showValidationHints !== undefined
         ? { showValidationHints: input.showValidationHints }
         : {}),
+      ...(input.inline !== undefined ? { inline: input.inline } : {}),
     };
   }
 
@@ -1637,6 +1644,7 @@ export class SyntheticInterview {
       ...(input.showValidationHints !== undefined
         ? { showValidationHints: input.showValidationHints }
         : {}),
+      ...(input.inline !== undefined ? { inline: input.inline } : {}),
     };
   }
 

@@ -50,7 +50,8 @@ export type MessageDocumentFormat = Readonly<{
 
 /**
  * A field of a form as its block shows it: the attribute it collects, whether
- * it shows validation hints, and its question and hint in the language being
+ * it shows validation hints, whether its question is beside its answer
+ * (`inline`), and its question and hint in the language being
  * edited, each one line of markdown as a message (`prompt`, `hint`). Read
  * from the form's `fields` when a document opens, and collected from its
  * blocks when it is written (`documentToMessage`).
@@ -58,6 +59,7 @@ export type MessageDocumentFormat = Readonly<{
 export type FieldText = Readonly<{
   variable: string;
   showValidationHints: boolean;
+  inline: boolean;
   /**
    * The input control chosen for a field that has no attribute yet; absent
    * when none is chosen.
@@ -925,6 +927,7 @@ const fieldBlockOf = (fieldId: string, reading: Reading): RichTextContent => {
     fieldId,
     variable: field?.variable ?? '',
     showValidationHints: field?.showValidationHints ?? false,
+    inline: field?.inline ?? false,
     ...(field?.component !== undefined &&
       field.component !== '' && { component: field.component }),
   };
@@ -1196,6 +1199,7 @@ const fieldTextOf = (block: RichTextContent): [string, FieldText] => {
     {
       variable: typeof attrs.variable === 'string' ? attrs.variable : '',
       showValidationHints: attrs.showValidationHints === true,
+      inline: attrs.inline === true,
       ...(typeof attrs.component === 'string' &&
         attrs.component !== '' && { component: attrs.component }),
       ...(prompt !== undefined && { prompt }),

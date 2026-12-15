@@ -32,6 +32,9 @@ export const FormFieldSchema = z.strictObject({
     },
   ).optional(),
   showValidationHints: z.boolean().optional(),
+  // The question beside the answer, in two columns, where the form is wide
+  // enough; the question above the answer where it is not. Absent: above.
+  inline: z.boolean().optional(),
 });
 
 export type FormField = z.infer<typeof FormFieldSchema>;

@@ -1963,7 +1963,7 @@ describe('e2e-matrix builder extensions', () => {
     expect(stage.panels[0]?.filter).toEqual(emittedFilter);
   });
 
-  it('passes hint/showValidationHints/parameters through form fields', () => {
+  it('passes hint/showValidationHints/inline/parameters through form fields', () => {
     const synth = new SyntheticInterview();
     const person = synth.addNodeType({ name: 'Person' });
     const af = synth.addStage('AlterForm', {
@@ -1973,13 +1973,49 @@ describe('e2e-matrix builder extensions', () => {
       component: 'Text',
       hint: 'A helpful hint',
       showValidationHints: true,
+      inline: true,
       parameters: { minLabel: 'Low' },
     });
+    af.addFormField({ component: 'Number' });
     const stage = synth.getProtocol().stages[0] as {
       form: { fields: Record<string, unknown>[] };
     };
     expect(stage.form.fields[0]?.hint).toEqual({ 'en-US': 'A helpful hint' });
     expect(stage.form.fields[0]?.showValidationHints).toBe(true);
+    expect(stage.form.fields[0]?.inline).toBe(true);
+    expect(stage.form.fields[1]).not.toHaveProperty('inline');
+  });
+
+  it('passes inline through the fields of every other form', () => {
+    const synth = new SyntheticInterview();
+    const person = synth.addNodeType({ name: 'Person' });
+    const knows = synth.addEdgeType({ name: 'Knows' });
+    synth
+      .addStage('EgoForm', {})
+      .addFormField({ component: 'Text', inline: true });
+    synth
+      .addStage('NameGenerator', {
+        subject: { entity: 'node', type: person.id },
+      })
+      .addFormField({ component: 'Text', inline: true });
+    synth
+      .addStage('AlterEdgeForm', {
+        subject: { entity: 'edge', type: knows.id },
+      })
+      .addFormField({ component: 'Text', inline: false });
+    const stages = synth.getProtocol().stages as {
+      type: string;
+      form?: { fields: Record<string, unknown>[] };
+    }[];
+    expect(
+      stages
+        .filter((stage) => stage.form !== undefined)
+        .map((stage) => [stage.type, stage.form?.fields[0]?.inline]),
+    ).toEqual([
+      ['EgoForm', true],
+      ['NameGenerator', true],
+      ['AlterEdgeForm', false],
+    ]);
   });
 
   it('never emits form.title on AlterForm/AlterEdgeForm', () => {

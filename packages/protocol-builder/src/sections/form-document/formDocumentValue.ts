@@ -10,7 +10,7 @@ import type { FieldText } from '../../localization/messageDocument.ts';
 
 /**
  * One of a form's fields (`form.fields`) as the form editor reads and writes
- * it, a lenient reading of protocol-validation's `FormField`: the attribute it collects, whether it shows validation hints, and its
+ * it, a lenient reading of protocol-validation's `FormField`: the attribute it collects, whether it shows validation hints, whether its question is beside its answer, and its
  * question and hint in each language whose document places it.
  */
 export type FormFieldDraft = Readonly<{
@@ -19,6 +19,7 @@ export type FormFieldDraft = Readonly<{
   prompt?: LocalizedString;
   hint?: LocalizedString;
   showValidationHints?: true;
+  inline?: true;
   /**
    * The input control chosen for the field before its attribute: present
    * only while `variable` is `''`. Never saved: the stage leaves it out
@@ -57,6 +58,7 @@ export const formFieldDraftsOf = (value: unknown): FormFieldDraft[] =>
             ...(entry.showValidationHints === true && {
               showValidationHints: true,
             }),
+            ...(entry.inline === true && { inline: true }),
             ...(variable === '' &&
               typeof entry.component === 'string' &&
               entry.component !== '' && { component: entry.component }),
@@ -64,6 +66,19 @@ export const formFieldDraftsOf = (value: unknown): FormFieldDraft[] =>
         ];
       })
     : [];
+
+/**
+ * The settings of a field that every language shares, as a field block keeps
+ * them: whether it shows validation hints, and whether its question is beside
+ * its answer. A block that becomes a field of the form takes them, so that
+ * the block does not write its own over them.
+ */
+export const sharedFieldSettingsOf = (
+  field: Readonly<{ showValidationHints?: boolean; inline?: boolean }>,
+): Readonly<{ showValidationHints: boolean; inline: boolean }> => ({
+  showValidationHints: field.showValidationHints === true,
+  inline: field.inline === true,
+});
 
 /**
  * What a field block shows when the document of `locale` opens: the field's
@@ -78,7 +93,7 @@ export const fieldTextFor =
     const hint = entry.hint?.[locale];
     return {
       variable: entry.variable,
-      showValidationHints: entry.showValidationHints === true,
+      ...sharedFieldSettingsOf(entry),
       ...(entry.variable === '' &&
         entry.component !== undefined && { component: entry.component }),
       ...(prompt !== undefined && prompt !== '' && { prompt }),
@@ -116,8 +131,9 @@ const withText = (
  * them).
  *
  * Every block writes its field: the attribute (or, while it has none, the
- * input control chosen for it), whether it shows validation hints (shared by
- * every language, as the field is), and its question and hint in `locale`. Every other field is kept as it is, with its question
+ * input control chosen for it), whether it shows validation hints and
+ * whether its question is beside its answer (shared by every language, as the
+ * field is), and its question and hint in `locale`. Every other field is kept as it is, with its question
  * and hint in every language, so that a field which comes back (Undo, a
  * paste, the attribute chosen again) comes back whole; a save leaves out
  * what the form no longer uses (`withoutUnusedTextDefinitions` in
@@ -135,6 +151,7 @@ export const fieldsAfterEdit = (
   const written = (entry: FormFieldDraft, text: FieldText): FormFieldDraft => {
     const {
       showValidationHints: _hints,
+      inline: _inline,
       component: _component,
       ...rest
     } = withText(
@@ -155,6 +172,7 @@ export const fieldsAfterEdit = (
     return {
       ...rest,
       ...(text.showValidationHints && { showValidationHints: true }),
+      ...(text.inline && { inline: true }),
       ...(component !== undefined && { component }),
     };
   };

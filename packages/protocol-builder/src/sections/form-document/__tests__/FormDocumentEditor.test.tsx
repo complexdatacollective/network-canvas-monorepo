@@ -206,11 +206,13 @@ describe('a form copied between a stage editor and the translation table', () =>
     expect(fieldTexts?.get('age-field')).toEqual({
       variable: AGE,
       showValidationHints: false,
+      inline: false,
       prompt: '¿Cuántos años tienes?',
     });
     expect(fieldTexts?.get('town-field')).toEqual({
       variable: TOWN,
       showValidationHints: false,
+      inline: false,
       prompt: '¿Dónde vives?',
     });
   });

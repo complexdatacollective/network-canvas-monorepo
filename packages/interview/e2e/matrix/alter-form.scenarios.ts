@@ -205,6 +205,7 @@ export const alterFormScenarios: InterfaceScenarios = {
         'variable.validation.required',
         'form.fields[].hint',
         'form.fields[].showValidationHints',
+        'form.fields[].inline',
       ],
       seedNetwork: true,
       build: () => {
@@ -238,6 +239,7 @@ export const alterFormScenarios: InterfaceScenarios = {
           prompt: 'Nickname',
           hint: 'What friends call them',
           showValidationHints: true,
+          inline: true,
         });
         synth.addManualNode(alterForm.id, person.id, 'p1', {});
         synth.addInformationStage({ title: 'Next stage' });
@@ -252,6 +254,14 @@ export const alterFormScenarios: InterfaceScenarios = {
         await expect(
           page.getByText('Enter at least 5 characters.'),
         ).toBeVisible();
+        // `inline` puts one field's question beside its answer; the other
+        // field's question stays above its answer.
+        expect(
+          await stage.form.questionPlacement(stage.form.field(NICKNAME)),
+        ).toBe('beside');
+        expect(
+          await stage.form.questionPlacement(stage.form.field(FULL_NAME)),
+        ).toBe('above');
 
         // Submitting with the required field empty is blocked and stays put.
         const labelBefore = await slides.getCurrentItemLabel();

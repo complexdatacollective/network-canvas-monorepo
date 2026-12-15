@@ -8,6 +8,10 @@ import { sectionId } from '@codaco/studio-sync/taxonomy';
 
 import { useGoToProblem } from '../../../localization/ProtocolLocalization.tsx';
 import {
+  attributeField,
+  chooseAttributeById,
+} from '../../../testing/attributePicker.ts';
+import {
   fixtureTypeId,
   fixtureVariableId,
   loadFixtureStage,
@@ -26,6 +30,7 @@ import {
   editIn,
   formEditor,
   newFieldPicker,
+  openFieldSettings,
   selectField,
 } from './formDocumentTesting.ts';
 
@@ -242,14 +247,17 @@ describe('a field that leaves the form and comes back', () => {
    * The Spanish form with one field that has no attribute yet, for which the
    * Number Input control was chosen, and the question `prompt` or none.
    */
-  const openWithDraftControl = async (prompt: string | null) => {
+  const openWithDraftControl = async (
+    prompt: string | null,
+    fields: readonly Readonly<Record<string, unknown>>[] = ENGLISH_ONLY.fields,
+  ) => {
     const opened = await openForm({
       content: {
         'en-US': ENGLISH_ONLY.content['en-US'],
         'es': fieldBlockMarkdown(UNFINISHED_FIELD),
       },
       fields: [
-        ...ENGLISH_ONLY.fields,
+        ...fields,
         {
           id: UNFINISHED_FIELD,
           variable: '',
@@ -298,6 +306,71 @@ describe('a field that leaves the form and comes back', () => {
     expect(
       blockFor(spanish, AGE_FIELD).querySelector('[data-field-label]'),
     ).toHaveTextContent('Where did you meet?');
+  });
+
+  // Whether a field shows validation hints, and whether its question is
+  // beside its answer, are the field's in every language: a block that
+  // becomes the field takes them, rather than writing its own over them.
+  const SHARED_SETTINGS = { showValidationHints: true, inline: true } as const;
+  const WITH_AGE_SETTINGS = ENGLISH_ONLY.fields.map((field) =>
+    field.id === AGE_FIELD ? { ...field, ...SHARED_SETTINGS } : field,
+  );
+
+  it.each([
+    ['no question', null],
+    ['a question', 'Where did you meet?'],
+  ])(
+    'keeps the settings of the field it becomes when its attribute is chosen, with %s',
+    async (_, prompt) => {
+      const { harness, spanish } = await openWithDraftControl(
+        prompt,
+        WITH_AGE_SETTINGS,
+      );
+
+      await waitFor(() =>
+        expect(blockAttributesOf(spanish, AGE_FIELD)).toMatchObject({
+          variable: AGE,
+          ...SHARED_SETTINGS,
+        }),
+      );
+      const form = savedFormOf(await harness.submit());
+      expect(
+        form?.fields.find((field) => field.id === AGE_FIELD),
+      ).toMatchObject(SHARED_SETTINGS);
+    },
+  );
+
+  it('keeps the settings of the field it becomes when its attribute is chosen in its settings', async () => {
+    const { harness } = await openForm({
+      content: {
+        'en-US': ENGLISH_ONLY.content['en-US'],
+        'es': fieldBlockMarkdown(RELATIONSHIP_FIELD),
+      },
+      fields: WITH_AGE_SETTINGS,
+    });
+    await editIn(harness, /español/);
+    const spanish = await formEditor();
+
+    await openFieldSettings(harness, spanish, RELATIONSHIP_FIELD);
+    await chooseAttributeById(
+      harness.user,
+      attributeField(
+        'Attribute',
+        await screen.findByRole('dialog', { name: 'Field settings' }),
+      ),
+      AGE,
+    );
+
+    await waitFor(() =>
+      expect(blockAttributesOf(spanish, AGE_FIELD)).toMatchObject({
+        variable: AGE,
+        ...SHARED_SETTINGS,
+      }),
+    );
+    const form = savedFormOf(await harness.submit());
+    expect(form?.fields.find((field) => field.id === AGE_FIELD)).toMatchObject(
+      SHARED_SETTINGS,
+    );
   });
 
   it('is left out of the saved form once no language shows it, with its translations', async () => {

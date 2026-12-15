@@ -7,6 +7,7 @@ import type { PresentationalText } from '../../PresentationalText';
 import type { FieldNameMode } from '../FieldNamespace';
 import type { CustomFieldValidation, ValidationContext } from '../store/types';
 import type { ValidationPropKey } from '../validation/functions';
+import type { InlineControlWidth } from './fieldLayout';
 
 /**
  * Parameter type for variable comparison validations
@@ -292,6 +293,14 @@ type FieldOwnProps<C extends ValidFieldComponent> = {
    * @default false
    */
   inline?: boolean;
+  /**
+   * How an `inline` field divides its width between its label and its
+   * control while they are side by side: as wide as the control is drawn
+   * (`'content'`), or half each (`'half'`), for a control that fills the
+   * width it is given.
+   * @default 'content'
+   */
+  inlineControlWidth?: InlineControlWidth;
   /** Value the field starts with before user interaction. */
   initialValue?: ExtractValue<C> | undefined;
   /**

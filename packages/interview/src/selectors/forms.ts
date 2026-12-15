@@ -77,6 +77,7 @@ type FieldMetadata = Variable extends infer V
         label: LocalizedString;
         hint?: LocalizedString;
         showValidationHints?: boolean;
+        inline?: boolean;
       }
     : never
   : never;
@@ -116,6 +117,9 @@ const createFieldMetadata = (
 
   return fields.map((field) => {
     const { id, variable, hint, showValidationHints } = field;
+    // A Network Composer field has no `inline`: its question is always above
+    // its answer.
+    const inline = 'inline' in field ? field.inline : undefined;
     const codebookEntry = getCodebookEntry(variables, variable);
     if (!codebookEntry) {
       throw new Error(`Missing codebook entry for variable: ${variable}`);
@@ -171,6 +175,7 @@ const createFieldMetadata = (
       label,
       hint,
       showValidationHints,
+      ...(inline !== undefined && { inline }),
     };
   });
 };

@@ -154,7 +154,11 @@ export const nameGeneratorScenarios: InterfaceScenarios = {
 
     {
       id: 'node-edit-and-unique-validation',
-      covers: ['form.fields[].variable', 'codebook: variable.validation'],
+      covers: [
+        'form.fields[].variable',
+        'codebook: variable.validation',
+        'form.fields[].inline',
+      ],
       build: () => {
         const synth = new SyntheticInterview();
         const person = synth.addNodeType({ name: 'Person' });
@@ -173,13 +177,17 @@ export const nameGeneratorScenarios: InterfaceScenarios = {
           variable: PERSON_NAME,
           component: 'Text',
           prompt: 'Their name',
+          inline: true,
         });
         stage.addPrompt({ text: 'Who do you know?' });
         return synth;
       },
       run: async ({ page, stage, protocol, interview }) => {
-        // First add: 'Bob'.
+        // First add: 'Bob'. `inline`: the question is beside the answer.
         await stage.nameGenerator.openAddForm();
+        expect(
+          await stage.form.questionPlacement(stage.form.field(PERSON_NAME)),
+        ).toBe('beside');
         await stage.form.fillText(PERSON_NAME, 'Bob');
         await stage.nameGenerator.submitForm();
 

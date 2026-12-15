@@ -131,6 +131,19 @@ export const formDocumentMessages = defineMessages({
     description:
       'Description under the "Show validation hints" switch in the settings of a field. The rules are the attribute’s validation, such as a required answer or a minimum number of options.',
   },
+  inlineLabel: {
+    id: 'protocolBuilder.formDocument.inlineLabel',
+    defaultMessage: 'Show the question beside the answer',
+    description:
+      'Label of the switch in the settings of a field. When it is on, the participant sees the question on one side and the place where they answer on the other side, instead of the question above the answer.',
+  },
+  inlineHint: {
+    id: 'protocolBuilder.formDocument.inlineHint',
+    defaultMessage:
+      'Where there is not enough room, such as on a narrow screen, the question is shown above the answer.',
+    description:
+      'Description under the "Show the question beside the answer" switch in the settings of a field.',
+  },
   noFields: {
     id: 'protocolBuilder.formDocument.noFields',
     defaultMessage: 'Add at least one field to this form.',
