@@ -2,7 +2,7 @@
   - toolbar "Network composer tools":
     - group "Editing tools":
       - button "Select" [pressed]
-      - button "Add node"
+      - button "Person"
       - button "Draw edge"
       - button "Groups"
     - separator

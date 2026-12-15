@@ -682,12 +682,13 @@
                 "value": 5
               }
             ]
-          },
-          "353f0d07-aa7a-5ccb-a899-7e079cfa5ba8": {
-            "name": "layout",
-            "type": "layout"
           }
         }
+      }
+    },
+    "layouts": {
+      "353f0d07-aa7a-5ccb-a899-7e079cfa5ba8": {
+        "name": "layout"
       }
     }
   },
@@ -844,7 +845,7 @@
       ],
       "subject": {
         "entity": "node",
-        "type": "55ab482e-6ed4-5905-bc48-37acdcc7871c"
+        "types": ["55ab482e-6ed4-5905-bc48-37acdcc7871c"]
       },
       "form": {
         "title": {
@@ -898,7 +899,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "55ab482e-6ed4-5905-bc48-37acdcc7871c"
+        "types": ["55ab482e-6ed4-5905-bc48-37acdcc7871c"]
       },
       "prompts": [
         {
@@ -928,7 +929,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "55ab482e-6ed4-5905-bc48-37acdcc7871c"
+        "types": ["55ab482e-6ed4-5905-bc48-37acdcc7871c"]
       },
       "form": {
         "fields": [
@@ -974,7 +975,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "55ab482e-6ed4-5905-bc48-37acdcc7871c"
+        "types": ["55ab482e-6ed4-5905-bc48-37acdcc7871c"]
       },
       "prompts": [
         {
@@ -984,6 +985,30 @@
           },
           "variable": "9b5bd23d-7323-5177-98d4-7de6202d57e4",
           "color": "ord-color-seq-1"
+        }
+      ]
+    },
+    {
+      "id": "509c932a-7993-40fb-a60a-3b9116112a09",
+      "type": "Sociogram",
+      "label": {
+        "en": "Place your supporters"
+      },
+      "subject": {
+        "entity": "node",
+        "types": ["55ab482e-6ed4-5905-bc48-37acdcc7871c"]
+      },
+      "layout": "353f0d07-aa7a-5ccb-a899-7e079cfa5ba8",
+      "background": {
+        "concentricCircles": 3,
+        "skewedTowardCenter": true
+      },
+      "prompts": [
+        {
+          "id": "a0a18e74-99cb-4491-b0ef-9ae5654ed1c8",
+          "text": {
+            "en": "Drag each person onto the circles. Place the people you **rely on most** closest to the centre."
+          }
         }
       ]
     },
@@ -998,7 +1023,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "55ab482e-6ed4-5905-bc48-37acdcc7871c"
+        "types": ["55ab482e-6ed4-5905-bc48-37acdcc7871c"]
       },
       "behaviours": {
         "automaticLayout": true,
@@ -1011,9 +1036,9 @@
           "label": {
             "en": "Support map by source (formal vs informal)"
           },
-          "layoutVariable": "353f0d07-aa7a-5ccb-a899-7e079cfa5ba8",
           "groupVariable": "eab06e13-a9d9-5d1e-b9ca-7fcb3e3e6465",
-          "highlight": []
+          "highlight": [],
+          "layout": "353f0d07-aa7a-5ccb-a899-7e079cfa5ba8"
         }
       ],
       "background": {

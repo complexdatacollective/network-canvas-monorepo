@@ -2,7 +2,7 @@
 title: Exportation des données
 navOrder: 1
 date: 5th October 2026
-translatedFrom: 06b40abf220561c6ac520cafc59038a02ad4b7f1
+translatedFrom: 546f1cbef56277cf946e3d12ac859a15b3137cca
 ---
 
 <Definition>
@@ -110,6 +110,12 @@ edgeID,from,to,networkCanvasEgoUUID,networkCanvasUUID,networkCanvasSourceUUID,ne
 - Chaque type de lien a son propre fichier. Le type de lien figure dans le nom du fichier, pas dans une colonne
 - Si l’entretien ne comporte aucun lien, l’exportation écrit tout de même un fichier de liens, `caseID_sessionUUID_edgeList.csv`, qui ne contient que la ligne d’en-tête
 
+#### Liens d’un type orienté {#edges-of-a-directed-type}
+
+Dans un protocole de schéma 9, un type de lien peut être [orienté](/fr/design-protocols/key-concepts/codebook#directed-edge-types). La liste des attributs des liens ne comporte pas de colonne supplémentaire pour cela. Pour un lien d’un type orienté, `from` et `networkCanvasSourceUUID` identifient sa source, et `to` et `networkCanvasTargetUUID` identifient sa cible. Pour un lien d’un type non orienté, l’ordre de ses deux extrémités n’a aucune signification. Consultez le livre de codes pour savoir quels types de liens sont orientés. Deux liens de sens opposés entre les deux mêmes alters occupent deux lignes.
+
+Les [connexions autorisées](/fr/design-protocols/key-concepts/codebook#allowed-connections) d’un type de lien ne sont pas exportées.
+
 #### Pourquoi certaines valeurs commencent par une apostrophe {#why-some-values-start-with-an-apostrophe}
 
 Les tableurs traitent une cellule qui commence par `=`, `+`, `-` ou `@` comme une formule, et peuvent l’exécuter à l’ouverture du fichier. Pour protéger toute personne qui ouvre vos données dans un tableur, l’exportation CSV ajoute une apostrophe (`'`) au début de toute valeur de texte, comme une réponse ou un identifiant de cas, qui commence par `=`, `+`, `-`, `@`, une tabulation ou un retour chariot. Par exemple, la réponse `-5 degrees` est écrite `'-5 degrees`. Les en-têtes de colonnes reçoivent la même apostrophe : une variable nommée `=total` a donc l’en-tête `'=total`. Les nombres et les valeurs `true`/`false` ne reçoivent jamais d’apostrophe, pas plus qu’aucune valeur des fichiers GraphML.
@@ -170,6 +176,16 @@ Cela supprime aussi une apostrophe que la personne participante aurait elle-mêm
   </graph>
 </graphml>
 ```
+
+#### Liens d’un type orienté dans GraphML {#edges-of-a-directed-type-in-graphml}
+
+Un fichier GraphML déclare son graphe comme non orienté, avec `edgedefault="undirected"`. Dans un protocole de schéma 9, chaque lien d’un type [orienté](/fr/design-protocols/key-concepts/codebook#directed-edge-types) porte en plus l’attribut `directed="true"`, et ses attributs `source` et `target` désignent sa source et sa cible :
+
+```xml
+<edge source="alter_1" target="alter_2" directed="true">
+```
+
+La norme GraphML autorise un graphe qui contient à la fois des liens orientés et des liens non orientés, mais de nombreux logiciels ne le lisent pas correctement. La fonction `read_graphml` de NetworkX refuse un fichier qui contient un lien avec `directed="true"` dans un graphe déclaré non orienté, et igraph, dans R, lit un tel fichier comme non orienté et perd l’orientation des liens. Si votre protocole comporte un type de lien orienté, utilisez pour l’analyse les listes CSV des attributs des liens, qui enregistrent la source et la cible de chaque lien (voir [Liens d’un type orienté](#edges-of-a-directed-type)).
 
 #### Extensions GraphML de Network Canvas {#network-canvas-graphml-extensions}
 
@@ -326,6 +342,8 @@ Même fusionnés, les réseaux personnels restent distincts : les données sont
 Cette option ajoute des coordonnées en pixels propres à un écran à côté des positions normalisées des nœuds enregistrées par les interfaces « Sociogramme ».
 
 Network Canvas stocke les positions des nœuds issues des variables de disposition des étapes « Sociogramme » sous forme de coordonnées x/y normalisées (valeurs comprises entre 0 et 1), l’origine étant en haut à gauche. Cette normalisation permet d’afficher les dispositions sur des écrans de tailles différentes tout en conservant les positions relatives.
+
+Dans un protocole de schéma 9, les positions des nœuds sont enregistrées dans des [dispositions](/fr/design-protocols/key-concepts/codebook#layouts) et non dans des variables de disposition. Une disposition est exportée de la même manière qu’une variable de disposition, avec des colonnes qui portent le nom de la disposition : tout ce qui suit au sujet des variables de disposition s’applique donc aussi aux dispositions.
 
 Une variable de disposition est exportée sous forme de deux colonnes CSV portant le nom de la variable, avec les suffixes `_x` et `_y` : une variable de disposition nommée `layout` produit des colonnes `layout_x` et `layout_y` contenant les valeurs normalisées. Lorsque cette option est activée, l’exportation conserve ces colonnes normalisées et **ajoute** deux autres colonnes, `layout_screenSpaceX` et `layout_screenSpaceY`, contenant des valeurs en pixels (arrondies à deux décimales) calculées à partir d’une taille d’écran. Dans Interviewer, elle utilise la largeur et la hauteur de la disposition d’écran que vous définissez dans **Paramètres → Exportation des données** (1 920 × 1 080 pixels par défaut). Dans Interviewer Classic, elle utilise les dimensions d’écran configurées dans ses réglages d’exportation, qui reprennent par défaut la résolution de l’appareil lui-même, et que vous pouvez réinitialiser à cette résolution. Dans Fresco, elle utilise une taille fixe de 1 920 × 1 080 pixels. Lorsque l’option est désactivée (par défaut), seules les colonnes normalisées de 0 à 1 sont exportées. Notez que la valeur Y d’écran est calculée comme (1 − y) × hauteur de l’écran : elle se mesure donc depuis le bas de l’écran, conformément à la convention de coordonnées de la plupart des logiciels de visualisation, tandis que la colonne normalisée `_y` se mesure depuis le haut.
 
@@ -567,6 +585,19 @@ for ego_uuid, ego_alters in alters.groupby("networkCanvasEgoUUID"):
     graphs[ego_uuid] = G
 ```
 
+Pour le fichier de liens d’un type orienté, créez le graphe avec `nx.DiGraph()`
+au lieu de `nx.Graph()`. Les liens vont alors de `networkCanvasSourceUUID` à
+`networkCanvasTargetUUID`, et deux liens de sens opposés entre les deux mêmes
+alters restent distincts. Le fichier de liens d’un type non orienté peut rester
+dans `nx.Graph()`.
+
+Pour réunir les liens de plusieurs types orientés dans un même graphe, utilisez
+`nx.MultiDiGraph()`, afin que chaque type puisse avoir son propre lien entre les
+deux mêmes alters. N’ajoutez pas tels quels les liens d’un type non orienté à ce
+graphe : le graphe donnerait à chacun d’eux une orientation que l’entretien
+n’a pas enregistrée. Placez-les dans un graphe à part, comme `nx.MultiGraph()`, ou
+ajoutez chacun d’eux deux fois, une fois dans chaque sens.
+
 Comme chaque session exporte son propre ensemble de fichiers, les fichiers d’une
 seule session contiennent exactement un réseau personnel ; le regroupement
 ci-dessus devient utile une fois que vous concaténez les fichiers correspondants
@@ -574,7 +605,10 @@ de chaque session (par exemple avec `pd.concat`) en data frames couvrant toute
 l’étude.
 
 Vous pouvez aussi lire le fichier GraphML, qui contient le réseau personnel
-complet d’une session dans un seul graphe. Les attributs d’ego sont stockés au
+complet d’une session dans un seul graphe. Si votre protocole comporte un
+[type de lien orienté](#edges-of-a-directed-type-in-graphml), NetworkX ne peut
+pas lire le fichier GraphML : construisez alors le graphe à partir des fichiers
+CSV comme indiqué ci-dessus. Les attributs d’ego sont stockés au
 niveau du graphe (déclarés avec `for="graph"`) : networkx les expose donc dans
 le dictionnaire d’attributs du graphe lui-même :
 

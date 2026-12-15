@@ -1,10 +1,11 @@
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { useAppIntl } from '@codaco/app-i18n/react';
 import { narrativePresetMessages } from '@codaco/protocol-builder/editors/narrative/narrativePresetMessages';
-import type { LocalizedString } from '@codaco/protocol-validation';
+import type { LocalizedString, Stage } from '@codaco/protocol-validation';
 import { summaryMessages } from '~/lib/ProtocolSummary/summaryMessages';
 
 import EntityBadge from '../EntityBadge';
+import LayoutName from '../LayoutName';
 import MiniTable from '../MiniTable';
 import type { FilterType } from '../Rules';
 import {
@@ -24,19 +25,56 @@ const messages = defineMessages({
   },
 });
 
+type NarrativePreset = Extract<Stage, { type: 'Narrative' }>['presets'][number];
+
+type HighlightEntry = {
+  id: string;
+  label: LocalizedString;
+  attributes: { id: string; type: string; variable: string }[];
+};
+
 type PresetsProps = {
   presets?: Array<{
     id: string;
     label: LocalizedString;
-    layoutVariable?: string;
+    layout?: NarrativePreset['layout'];
     groupVariable?: string;
     edges?: { display?: { type: string; label: LocalizedString }[] };
-    highlight?: { variable: string; label: LocalizedString }[];
+    highlight?: HighlightEntry[];
     filter?: FilterType;
   }> | null;
+  /** The node types the stage shows. */
+  nodeTypes?: readonly string[];
 };
 
-const Presets = ({ presets = null }: PresetsProps) => {
+// The node type is printed beside an attribute only when the stage shows
+// more than one, since a single type is already the stage's own.
+const HighlightEntries = ({
+  entries,
+  severalTypes,
+}: Readonly<{ entries: HighlightEntry[]; severalTypes: boolean }>) => {
+  return (
+    <ul className="flex flex-col gap-2">
+      {entries.map((entry) => (
+        <li key={entry.id} className="flex flex-col items-start gap-1">
+          <SummaryText value={entry.label} />
+          <ul className="flex flex-wrap items-center gap-2">
+            {entry.attributes.map((attribute) => (
+              <li key={attribute.id} className="flex items-center gap-1">
+                {severalTypes && (
+                  <EntityBadge entity="node" type={attribute.type} tiny link />
+                )}
+                <Variable id={attribute.variable} />
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+const Presets = ({ presets = null, nodeTypes = [] }: PresetsProps) => {
   const intl = useAppIntl();
   const multilingual = useMultilingualSummary();
   if (!presets) {
@@ -60,13 +98,14 @@ const Presets = ({ presets = null }: PresetsProps) => {
                         ],
                       ]
                     : []),
-                  [
-                    intl.formatMessage(summaryMessages.layoutAttribute),
-                    <Variable
-                      key={`layout-${preset.layoutVariable}`}
-                      id={preset.layoutVariable ?? ''}
-                    />,
-                  ],
+                  ...(preset.layout === undefined
+                    ? []
+                    : [
+                        [
+                          intl.formatMessage(summaryMessages.layout),
+                          <LayoutName key="layout" id={preset.layout} />,
+                        ],
+                      ]),
                   // A narrative stage has no filter of its own: each preset
                   // narrows the network for itself, so the rules are listed
                   // with the preset they belong to.
@@ -113,27 +152,11 @@ const Presets = ({ presets = null }: PresetsProps) => {
                   ],
                   [
                     intl.formatMessage(summaryMessages.highlightAttributes),
-                    <ul key="highlight" className="flex flex-col gap-1">
-                      {(preset.highlight ?? []).map(({ variable, label }) =>
-                        multilingual ? (
-                          <li
-                            key={variable}
-                            className="flex flex-col items-start gap-1"
-                          >
-                            <Variable id={variable} />
-                            <SummaryText value={label} />
-                          </li>
-                        ) : (
-                          <li
-                            key={variable}
-                            className="flex flex-wrap items-center gap-2"
-                          >
-                            <SummaryText value={label} />
-                            <Variable id={variable} />
-                          </li>
-                        ),
-                      )}
-                    </ul>,
+                    <HighlightEntries
+                      key="highlight"
+                      entries={preset.highlight ?? []}
+                      severalTypes={nodeTypes.length > 1}
+                    />,
                   ],
                 ]}
               />

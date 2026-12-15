@@ -17,6 +17,31 @@ export type CodebookRefusal =
   /** Something the host cannot rewrite still names what was to be deleted. */
   | Readonly<{ kind: 'referencesRemain'; references: number }>
   | Readonly<{ kind: 'invalidShape' }>
+  /** A Family Pedigree draws the edge type, which must stay undirected. */
+  | Readonly<{ kind: 'edgeTypeBoundToPedigree' }>
+  /**
+   * The edge type's allowed connections would leave these stages, named as
+   * the researcher reads them, with no pair of nodes to connect.
+   */
+  | Readonly<{
+      kind: 'endpointRulesLeaveStageWithoutWork';
+      stages: readonly string[];
+    }>
+  /**
+   * An edge type created from a picker would be one that the picker does not
+   * let the researcher choose. `reason` is the picker's own explanation.
+   */
+  | Readonly<{ kind: 'createdTypeUnavailable'; reason: string }>
+  /**
+   * The edge type's allowed connections or direction would leave a prompt on
+   * each of these One-to-Many Dyad Census stages with a focal node type that
+   * the edge type cannot connect to any of the prompt's listed node types, or
+   * a listed node type that it cannot connect to any of its focal node types.
+   */
+  | Readonly<{
+      kind: 'endpointRulesLeaveOneToManyTypesUnworkable';
+      stages: readonly string[];
+    }>
   /**
    * The host would not take the files imported while the editor was open.
    * `resourceId` names the file it stopped at, when the host said which.

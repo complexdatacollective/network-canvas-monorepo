@@ -39,6 +39,7 @@ import {
 } from '../useStandingStageNameProposal.ts';
 
 const PERSON = testTypeId('person');
+const PLACE = testTypeId('place');
 const FRIENDSHIP = testTypeId('friendship');
 const DIABETES = testVariableId('diabetes');
 const ASTHMA = testVariableId('asthma');
@@ -76,6 +77,7 @@ const protocolSections = (extra: SectionMap = {}): SectionMap => ({
   [sectionId({ kind: 'stage', stageId: testId('stage-other') })]:
     informationStage(testId('stage-other'), 'An existing stage'),
   [sectionId({ kind: 'codebookNode', typeId: PERSON })]: personNode('Person'),
+  [sectionId({ kind: 'codebookNode', typeId: PLACE })]: personNode('Place'),
   [sectionId({ kind: 'codebookEdge', typeId: FRIENDSHIP })]: {
     name: 'Friendship',
     variables: {},
@@ -301,7 +303,7 @@ describe('useStageName', () => {
 
     await waitFor(() => expect(input).toHaveValue('Form Name Generator'));
 
-    setValue('subject', { entity: 'node', type: PERSON });
+    setValue('subject', { entity: 'node', types: [PERSON] });
     await waitFor(() =>
       expect(input).toHaveValue('Person Form Name Generator'),
     );
@@ -326,6 +328,24 @@ describe('useStageName', () => {
     });
 
     await waitFor(() => expect(input).toHaveValue('Friendship Sociogram'));
+  });
+
+  it('names a Network Composer for the node type of its one node entry', async () => {
+    const entry = (id: string, type: string) => ({
+      id: testId(id),
+      subject: { entity: 'node', type },
+      label: { en: id },
+    });
+    const { input, setValue } = renderEditor({
+      type: 'NetworkComposer',
+      fields: { nodes: [entry('people', PERSON)] },
+    });
+
+    await waitFor(() => expect(input).toHaveValue('Person Network Composer'));
+
+    // A stage that adds several node types is named for none of them.
+    setValue('nodes', [entry('people', PERSON), entry('places', PLACE)]);
+    await waitFor(() => expect(input).toHaveValue('Network Composer'));
   });
 
   it('qualifies an Information stage from the asset manifest', async () => {
@@ -450,7 +470,7 @@ describe('useStageName', () => {
 
   it('re-proposes when the codebook changes underneath the editor', async () => {
     const { input, renameNodeType, setValue } = renderEditor();
-    setValue('subject', { entity: 'node', type: PERSON });
+    setValue('subject', { entity: 'node', types: [PERSON] });
     await waitFor(() =>
       expect(input).toHaveValue('Person Form Name Generator'),
     );
@@ -473,7 +493,7 @@ describe('useStageName', () => {
     // Two different reasons the proposal would be recomputed: the draft
     // changing, and the codebook changing under the editor. Neither is licence
     // to replace what the researcher typed.
-    setValue('subject', { entity: 'node', type: PERSON });
+    setValue('subject', { entity: 'node', types: [PERSON] });
     renameNodeType(PERSON, personNode('Participant'));
 
     await settle();
@@ -500,7 +520,7 @@ describe('useStageName', () => {
       existing: true,
     });
 
-    setValue('subject', { entity: 'node', type: PERSON });
+    setValue('subject', { entity: 'node', types: [PERSON] });
     await settle();
     expect(input).toHaveValue('Hand named');
   });
@@ -514,7 +534,7 @@ describe('useStageName', () => {
   it('names an existing stage when a host accepts the proposal', async () => {
     const { name, liveDraft } = renderEditor({
       type: 'Sociogram',
-      fields: { subject: { entity: 'node', type: PERSON } },
+      fields: { subject: { entity: 'node', types: [PERSON] } },
       existing: true,
       headless: true,
     });
@@ -621,7 +641,7 @@ describe('a name written in more than one language', () => {
       type: 'Sociogram',
       fields: {
         label: { es: 'Sociograma' },
-        subject: { entity: 'node', type: PERSON },
+        subject: { entity: 'node', types: [PERSON] },
       },
       existing: true,
       headless: true,
@@ -678,7 +698,7 @@ describe('a name in the protocol’s default language', () => {
     );
     expect(input.closest('[lang]')).toHaveAttribute('lang', 'es');
 
-    setValue('subject', { entity: 'node', type: PERSON });
+    setValue('subject', { entity: 'node', types: [PERSON] });
     await waitFor(() =>
       expect(input).toHaveValue(
         'Generador de nombres (con formularios): Person',
@@ -815,7 +835,7 @@ describe('a name in the protocol’s default language', () => {
       await settle();
       fireEvent.change(input, { target: { value: 'Marafiki' } });
 
-      setValue('subject', { entity: 'node', type: PERSON });
+      setValue('subject', { entity: 'node', types: [PERSON] });
       await settle();
 
       expect(input).toHaveValue('Marafiki');
@@ -949,7 +969,7 @@ describe('a proposed name nobody has touched', () => {
   it('never stands on a stage the interview already contains', async () => {
     const { name, liveDraft, standing } = renderEditor({
       type: 'Sociogram',
-      fields: { subject: { entity: 'node', type: PERSON } },
+      fields: { subject: { entity: 'node', types: [PERSON] } },
       existing: true,
       headless: true,
     });
@@ -991,7 +1011,7 @@ describe('useStageName parity with Architect', () => {
     {
       name: 'a name generator with a node subject',
       type: 'NameGenerator',
-      fields: { subject: { entity: 'node', type: PERSON } },
+      fields: { subject: { entity: 'node', types: [PERSON] } },
       expected: 'Person Form Name Generator',
     },
     {

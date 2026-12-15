@@ -466,10 +466,6 @@
             "validation": {
               "minSelected": 1
             }
-          },
-          "a08b8051-1e97-5445-89a0-be9d247dbc0a": {
-            "name": "layout",
-            "type": "layout"
           }
         }
       }
@@ -478,6 +474,11 @@
       "14ae2a64-0021-538d-bfef-d756ba74cfbd": {
         "name": "Knows",
         "color": "edge-color-seq-1"
+      }
+    },
+    "layouts": {
+      "a08b8051-1e97-5445-89a0-be9d247dbc0a": {
+        "name": "layout"
       }
     }
   },
@@ -568,7 +569,7 @@
       "interviewScript": "Each prompt asks about a different shared activity. The same person can take part in several of these activities; when they do, add them once and then select them from the panel of people already mentioned for the other prompts, rather than typing their name again.",
       "subject": {
         "entity": "node",
-        "type": "d2196845-950a-5f79-a394-618fcb5028bf"
+        "types": ["d2196845-950a-5f79-a394-618fcb5028bf"]
       },
       "form": {
         "title": {
@@ -638,7 +639,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "d2196845-950a-5f79-a394-618fcb5028bf"
+        "types": ["d2196845-950a-5f79-a394-618fcb5028bf"]
       },
       "form": {
         "fields": [
@@ -698,7 +699,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "d2196845-950a-5f79-a394-618fcb5028bf"
+        "types": ["d2196845-950a-5f79-a394-618fcb5028bf"]
       },
       "prompts": [
         {
@@ -708,6 +709,40 @@
           },
           "variable": "0b46974e-4687-511f-9f48-22914b72ab7c",
           "color": "ord-color-seq-1"
+        }
+      ]
+    },
+    {
+      "id": "050e5e31-05a3-4043-8d85-9279a57c67ac",
+      "type": "Sociogram",
+      "label": {
+        "en": "Who spends time together"
+      },
+      "subject": {
+        "entity": "node",
+        "types": ["d2196845-950a-5f79-a394-618fcb5028bf"]
+      },
+      "layout": "a08b8051-1e97-5445-89a0-be9d247dbc0a",
+      "background": {
+        "concentricCircles": 3,
+        "skewedTowardCenter": true
+      },
+      "prompts": [
+        {
+          "id": "c4f27325-fce0-4393-ac02-c2cb53889ddb",
+          "text": {
+            "en": "Drag each person onto the circles. Place people who **spend time together** close to each other."
+          }
+        },
+        {
+          "id": "4ccc09f2-3cc2-4948-b697-628de67b176c",
+          "text": {
+            "en": "Draw a line between any two people who **know each other**."
+          },
+          "edges": {
+            "create": "14ae2a64-0021-538d-bfef-d756ba74cfbd",
+            "display": ["14ae2a64-0021-538d-bfef-d756ba74cfbd"]
+          }
         }
       ]
     },
@@ -722,7 +757,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "d2196845-950a-5f79-a394-618fcb5028bf"
+        "types": ["d2196845-950a-5f79-a394-618fcb5028bf"]
       },
       "behaviours": {
         "automaticLayout": true,
@@ -735,27 +770,27 @@
           "label": {
             "en": "Smoking"
           },
-          "layoutVariable": "a08b8051-1e97-5445-89a0-be9d247dbc0a",
           "groupVariable": "2d97da18-ea10-5c8c-8135-5c6bea8dd5dc",
-          "highlight": []
+          "highlight": [],
+          "layout": "a08b8051-1e97-5445-89a0-be9d247dbc0a"
         },
         {
           "id": "d3da7416-5989-5979-ad4e-cdcac3c46663",
           "label": {
             "en": "Physical activity"
           },
-          "layoutVariable": "a08b8051-1e97-5445-89a0-be9d247dbc0a",
           "groupVariable": "a585234d-14b0-5b6c-bd92-02bf65c6f043",
-          "highlight": []
+          "highlight": [],
+          "layout": "a08b8051-1e97-5445-89a0-be9d247dbc0a"
         },
         {
           "id": "59da2f24-3470-5c3a-8cfc-4c21783cb0af",
           "label": {
             "en": "Drinking"
           },
-          "layoutVariable": "a08b8051-1e97-5445-89a0-be9d247dbc0a",
           "groupVariable": "859fa610-6c3e-5d45-95a1-97b800483da2",
-          "highlight": []
+          "highlight": [],
+          "layout": "a08b8051-1e97-5445-89a0-be9d247dbc0a"
         }
       ],
       "background": {

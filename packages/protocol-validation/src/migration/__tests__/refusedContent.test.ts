@@ -58,4 +58,33 @@ describe('findRefusedContent', () => {
   it('claims nothing when there are no issues', () => {
     expect(findRefusedContent(protocol, [])).toBeUndefined();
   });
+
+  it('does not claim a layout that the codebook defines', () => {
+    const withLayout = {
+      ...protocol,
+      codebook: { layouts: { position: { name: 'Position' } } },
+      stages: [
+        { ...protocol.stages[0], type: 'Sociogram', layout: 'position' },
+      ],
+    };
+
+    expect(
+      findRefusedContent(withLayout, [
+        { code: 'custom', path: ['stages', 0, 'layout'], message: 'x' },
+      ]),
+    ).toBeUndefined();
+  });
+
+  it('does not claim the layout of a stage that takes it from nowhere in the protocol', () => {
+    const nameGenerator = {
+      ...protocol,
+      stages: [{ ...protocol.stages[0], type: 'NameGenerator' }],
+    };
+
+    expect(
+      findRefusedContent(nameGenerator, [
+        { code: 'custom', path: ['stages', 0, 'layout'], message: 'x' },
+      ]),
+    ).toBeUndefined();
+  });
 });

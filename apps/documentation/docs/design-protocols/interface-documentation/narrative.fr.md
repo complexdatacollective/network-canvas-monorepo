@@ -1,7 +1,7 @@
 ---
 title: Narration
 navOrder: 10
-translatedFrom: 62963754489791bcc47e42f176f62c3a47080149
+translatedFrom: 2d0a36b6bb100fadf30a49ce74f6c7ddc679e9bd
 ---
 
 <InterfaceSummary type="Narrative">
@@ -20,14 +20,20 @@ Comme elle ne recueille rien, l’interface « Narration » est conçue pour l
 
 Tout ce que vous configurez dans une étape « Narration » se trouve dans un ou plusieurs **préréglages** (des configurations d’affichage du réseau). Un préréglage est une vue enregistrée du réseau qui combine jusqu’à quatre éléments :
 
-| Élément                       | Ce qu’il fait                                                                                                                                                                                                                                                                     |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Disposition** (obligatoire) | Un attribut de disposition qui positionne les nœuds. Seuls les alters qui ont déjà une valeur pour cet attribut apparaissent : choisissez-en donc un qu’une étape précédente a rempli, par exemple l’attribut de disposition rempli par une consigne d’une étape « Sociogramme ». |
-| **Groupes** (facultatif)      | Un attribut catégoriel dessiné sous forme d’enveloppes convexes colorées et semi-transparentes, derrière les nœuds qui partagent chaque valeur. Un nœud qui a plusieurs valeurs apparaît à l’intérieur de plusieurs enveloppes qui se chevauchent.                                |
-| **Liens** (facultatif)        | Un ou plusieurs types de liens à tracer entre les nœuds.                                                                                                                                                                                                                          |
-| **Attributs** (facultatif)    | Un ou plusieurs attributs booléens. Les nœuds dont la valeur est vraie sont mis en évidence tant que le préréglage est actif.                                                                                                                                                     |
+| Élément                            | Ce qu’il fait                                                                                                                                                                                                                                                                                      |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Disposition** (obligatoire)      | La disposition dont les positions placent les nœuds. Seuls les alters qui ont déjà une position dans cette disposition apparaissent : choisissez-en donc une qu’une étape précédente a remplie, comme la disposition d’une étape « Sociogramme ».                                                  |
+| **Groupes** (facultatif)           | Un attribut catégoriel dessiné sous forme d’enveloppes convexes colorées et semi-transparentes, derrière les nœuds qui partagent chaque valeur. Un nœud qui a plusieurs valeurs apparaît à l’intérieur de plusieurs enveloppes qui se chevauchent.                                                 |
+| **Liens** (facultatif)             | Un ou plusieurs types de liens à tracer entre les nœuds.                                                                                                                                                                                                                                           |
+| **Mises en évidence** (facultatif) | Une ou plusieurs mises en évidence. Chaque mise en évidence utilise un attribut booléen ou, dans un protocole de schéma 9, un attribut booléen pour chaque type de nœud auquel elle s’applique. Tant qu’une mise en évidence est activée, les nœuds dont la valeur est vraie sont mis en évidence. |
 
-Chaque préréglage a un libellé qui l’identifie dans l’interface. Pendant l’entretien, un sélecteur flottant de préréglages permet à l’équipe de recherche ou à la personne participante de passer d’un préréglage à l’autre et d’afficher ou de masquer les groupes, les liens et les attributs mis en évidence. Lorsqu’un préréglage comporte plusieurs attributs de mise en évidence, on choisit celui à afficher à un moment donné dans une liste qui montre le libellé que vous avez donné à chaque attribut. Les types de liens qu’un préréglage trace sont eux aussi listés sous les libellés que vous leur avez donnés. Rien de ce qui est fait ici n’est enregistré dans les données d’entretien : l’interface « Narration » ne fait que lire.
+<AppOnly app="current">
+
+Dans un protocole de schéma 9, la disposition d’un préréglage est une [disposition](/fr/design-protocols/key-concepts/codebook#layouts) du livre de codes et non une variable de disposition, et ses mises en évidence sont des entrées auxquelles vous donnez vous-même un libellé. La [configuration ci-dessous](#configuring-presets-in-architect) décrit les deux.
+
+</AppOnly>
+
+Chaque préréglage a un libellé qui l’identifie dans l’interface. Pendant l’entretien, un sélecteur flottant de préréglages permet à l’équipe de recherche ou à la personne participante de passer d’un préréglage à l’autre et d’afficher ou de masquer les groupes, les liens et les mises en évidence. Lorsqu’un préréglage comporte plusieurs mises en évidence, l’équipe de recherche ou la personne participante choisit laquelle afficher, une seule à la fois, dans une liste qui montre le libellé que vous avez donné à chaque mise en évidence. Les types de liens qu’un préréglage trace sont eux aussi listés sous les libellés que vous leur avez donnés. Rien de ce qui est fait ici n’est enregistré dans les données d’entretien : l’interface « Narration » ne fait que lire.
 
 <AppOnly app="current">
 
@@ -39,6 +45,24 @@ Un préréglage peut aussi avoir un **filtre** : des règles qui choisissent la
 
 ## Configurer les préréglages dans Architect {#configuring-presets-in-architect}
 
+<AppOnly app="current">
+
+Dans un protocole de schéma 9, une étape « Narration » peut afficher des nœuds de plusieurs types, comme des personnes et les lieux où elles se rencontrent. Un nœud n’apparaît dans un préréglage que s’il a une position dans la disposition du préréglage.
+
+Une étape « Narration » doit comporter au moins un préréglage. Pour chaque préréglage, vous définissez :
+
+- **Libellé du préréglage** : un nom court, visible par les personnes participantes, affiché dans le sélecteur de préréglages.
+- **Disposition** : la disposition du livre de codes utilisée pour positionner les nœuds dans ce préréglage. Choisissez une disposition dans laquelle une étape « Sociogramme » ou « Compositeur de réseau » précédente a placé des nœuds.
+- **Attribut de regroupement** (facultatif) : un attribut catégoriel utilisé pour dessiner des enveloppes convexes autour des nœuds qui partagent chaque valeur. Cette option n’est proposée que lorsque l’étape a un seul type de nœud.
+- **Liens affichés** (facultatif) : un ou plusieurs types de liens à tracer. Chaque type de lien choisi doit aussi avoir un libellé, que les personnes participantes voient dans le sélecteur de préréglages. Ce libellé est au départ le nom du type de lien, et vous pouvez le traduire comme n’importe quelle autre chaîne localisée. Un lien orienté est tracé avec une pointe de flèche du côté de sa cible, et lorsque des liens vont dans les deux sens entre deux nœuds, une seule ligne est tracée, avec une pointe de flèche à chaque extrémité.
+- **Mises en évidence** (facultatif) : une ou plusieurs mises en évidence, ajoutées avec **Ajouter une mise en évidence**. Chaque mise en évidence a un **Libellé de la mise en évidence**, que les personnes participantes voient dans le sélecteur de préréglages, et un attribut booléen pour chaque type de nœud auquel elle s’applique. Activer la mise en évidence met en évidence les nœuds de chacun de ces types dont l’attribut est vrai. Vous pouvez traduire le libellé comme n’importe quelle autre chaîne localisée (voir [Traduire votre protocole](/fr/design-protocols/tutorials/translating-your-protocol#labels-in-a-narrative-stages-legend)).
+
+Repositionner un nœud pendant l’entretien ne modifie pas sa position dans la disposition.
+
+</AppOnly>
+
+<AppOnly app="classic">
+
 Une étape « Narration » doit comporter au moins un préréglage. Pour chaque préréglage, vous définissez :
 
 - **Libellé du préréglage** : un nom court, visible par les personnes participantes, affiché dans le sélecteur de préréglages.
@@ -46,6 +70,8 @@ Une étape « Narration » doit comporter au moins un préréglage. Pour chaqu
 - **Attribut de regroupement** (facultatif) : un attribut catégoriel utilisé pour dessiner des enveloppes convexes autour des nœuds qui partagent chaque valeur.
 - **Liens affichés** (facultatif) : un ou plusieurs types de liens à tracer. Chaque type de lien choisi doit aussi avoir un libellé, que les personnes participantes voient dans le sélecteur de préréglages. Ce libellé est au départ le nom du type de lien, et vous pouvez le traduire comme n’importe quelle autre chaîne traduisible.
 - **Mise en évidence des nœuds** (facultatif) : un ou plusieurs attributs booléens ; les nœuds dont la valeur est vraie sont mis en évidence tant que le préréglage est actif. Chaque attribut choisi doit aussi avoir un libellé, que les personnes participantes voient dans le sélecteur de préréglages. Ce libellé est au départ le nom de l’attribut, et vous pouvez le traduire comme n’importe quelle autre chaîne traduisible (voir [Traduire votre protocole](/fr/design-protocols/tutorials/translating-your-protocol#labels-in-a-narrative-stages-legend)).
+
+</AppOnly>
 
 Les options de groupes, de liens et de mise en évidence se choisissent parmi les attributs déjà présents dans votre livre de codes (la définition des types de nœuds, de liens et de leurs attributs, comme le dictionnaire des codes d’une enquête) : définissez donc les attributs dont un préréglage a besoin avant de le construire.
 
@@ -55,7 +81,7 @@ Les options de groupes, de liens et de mise en évidence se choisissent parmi le
 
 Activez **Filtre du préréglage** dans un préréglage pour limiter ce préréglage à une partie du réseau. Vous construisez le filtre à partir de règles, de la même façon qu’un [filtre de réseau](/fr/design-protocols/key-concepts/network-filtering) dans n’importe quelle autre étape : chaque règle teste un attribut d’un nœud, ou la présence d’un lien d’un type donné sur un nœud, et vous choisissez si un nœud doit satisfaire toutes les règles ou au moins l’une d’elles. Un préréglage filtré ne trace que les nœuds qui satisfont les règles, et seulement les liens entre eux.
 
-Un préréglage sans filtre affiche toutes les personnes qui ont une position dans son attribut de disposition. L’étape « Narration » n’a pas de filtre propre : pour afficher la même partie du réseau tout au long de l’étape, donnez le même filtre à chaque préréglage.
+Un préréglage sans filtre affiche toutes les personnes qui ont une position dans sa disposition. L’étape « Narration » n’a pas de filtre propre : pour afficher la même partie du réseau tout au long de l’étape, donnez le même filtre à chaque préréglage.
 
 Changer de préréglage pendant l’entretien change aussi de filtre. Les nœuds que le nouveau préréglage exclut quittent le canevas, et ceux qu’il laisse passer apparaissent.
 
@@ -77,7 +103,7 @@ Comme une étape « Sociogramme », une étape « Narration » peut s’affi
 
 Trois comportements, définis pour l’étape, modifient la façon dont les personnes participantes peuvent interagir avec le canevas :
 
-- **Disposition automatique** applique une disposition par forces qui affine légèrement les positions enregistrées des nœuds et rapproche les nœuds groupés dans leurs enveloppes. Lorsqu’elle est désactivée, les positions issues de l’attribut de disposition sont affichées telles qu’elles ont été disposées.
+- **Disposition automatique** applique une disposition par forces qui affine légèrement les positions enregistrées des nœuds et rapproche les nœuds groupés dans leurs enveloppes. Lorsqu’elle est désactivée, les positions issues de la disposition du préréglage sont affichées telles qu’elles ont été disposées.
 - **Autoriser le repositionnement** permet à la personne participante de faire glisser les nœuds sur le canevas.
 - **Dessin libre** active les outils d’annotation, pour que la personne participante ou l’équipe de recherche puisse dessiner à main levée sur le réseau avec une souris, un doigt ou un stylet.
 
@@ -103,11 +129,25 @@ Donnez à chaque préréglage un seul sujet, qui correspond à une question, et 
 
 </GoodPractice>
 
+<AppOnly app="classic">
+
 <GoodPractice>
 
-Comme l’interface « Narration » ne montre que les alters qui ont une valeur pour l’attribut de disposition du préréglage, réutilisez l’attribut de disposition que vos personnes participantes ont rempli dans une étape [« Sociogramme »](/fr/design-protocols/interface-documentation/sociogram) précédente. Cela reproduit la disposition qu’elles ont elles-mêmes donnée à leur réseau, au lieu de partir d’un canevas vide.
+Comme l’interface « Narration » ne montre que les alters qui ont une valeur pour l’attribut de disposition du préréglage, réutilisez l’attribut de disposition que vos personnes participantes ont rempli dans une étape [« Sociogramme »](/fr/design-protocols/interface-documentation/sociogram) précédente. Cela reproduit l’agencement qu’elles ont elles-mêmes donné à leur réseau, au lieu de partir d’un canevas vide.
 
 </GoodPractice>
+
+</AppOnly>
+
+<AppOnly app="current">
+
+<GoodPractice>
+
+Comme l’interface « Narration » ne montre que les nœuds qui ont une position dans la disposition du préréglage, choisissez la disposition dans laquelle les personnes participantes ont placé des nœuds dans une étape [« Sociogramme »](/fr/design-protocols/interface-documentation/sociogram) précédente. Cela reproduit l’agencement qu’elles ont elles-mêmes donné à leur réseau, au lieu de partir d’un canevas vide.
+
+</GoodPractice>
+
+</AppOnly>
 
 <AppOnly app="current">
 

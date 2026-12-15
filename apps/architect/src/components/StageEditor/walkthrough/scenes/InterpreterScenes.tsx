@@ -39,6 +39,11 @@ const TEXT = {
   fourAlters: '4 alters: 6 pairs',
   sixAlters: '6 alters: 15 pairs',
   secondPrompt: 'Prompt 2 starts from the first pair',
+  censusAsks: 'Does the first person ask the second for advice?',
+  eachDirection: 'Each direction is a separate question',
+  adviceAbout: 'What is the advice about?',
+  typedAdvice: 'Work',
+  otherDirection: 'The other direction comes next',
 } as const;
 
 /* ------------------------------------------------------------- pieces */
@@ -148,9 +153,14 @@ function YesNo({
   );
 }
 
+const ARROW = { length: 18, halfWidth: 12 } as const;
+
 /**
  * Two nodes with the track between them that fills with the edge colour,
- * left to right, as the interview's dyad pair and joined pair draw it.
+ * left to right, as the interview's dyad pair and joined pair draw it. A
+ * directed pair also has an arrowhead at the second node, drawn at full
+ * strength whether or not the edge exists, since it shows the direction
+ * asked.
  */
 export function JoinedNodes({
   centre,
@@ -161,6 +171,7 @@ export function JoinedNodes({
   gap = 220,
   r = 38,
   track = false,
+  arrowhead = false,
 }: {
   centre: Point;
   from: string | undefined;
@@ -171,6 +182,7 @@ export function JoinedNodes({
   gap?: number;
   r?: number;
   track?: boolean;
+  arrowhead?: boolean;
 }) {
   const [cxp, cy] = centre;
   const left = cxp - gap / 2;
@@ -194,6 +206,18 @@ export function JoinedNodes({
           y={cy - 5}
           width={barWidth * Math.min(1, fill)}
           height={10}
+          className={edge}
+        />
+      ) : null}
+      {arrowhead ? (
+        <polygon
+          points={[
+            [right - r, cy],
+            [right - r - ARROW.length, cy - ARROW.halfWidth],
+            [right - r - ARROW.length, cy + ARROW.halfWidth],
+          ]
+            .map(([x, y]) => `${x},${y}`)
+            .join(' ')}
           className={edge}
         />
       ) : null}
@@ -467,6 +491,96 @@ export const EdgeFormIntroScene = defineScene(5.8, ({ t }) => {
 });
 
 /**
+ * Shows a per alter edge form whose edge type is directed: the edge from Sam
+ * to Ana is drawn with an arrowhead at Ana, and after Next the edge back from
+ * Ana to Sam follows straight away, with Sam and Ana moving across into each
+ * other's place and the edge drawn again towards Sam.
+ */
+export const EdgeFormDirectedScene = defineScene(5.6, ({ t }) => {
+  const typed = TEXT.typedAdvice.slice(
+    0,
+    Math.round(TEXT.typedAdvice.length * segment(t, 0.8, 0.5)),
+  );
+  const after = t >= 2.3;
+  const leaving = smooth(segment(t, 2.3, 0.3));
+  const swap = smooth(segment(t, 2.6, 0.7));
+  const drawn = smooth(segment(t, 3.3, 0.4));
+  const gap = 220;
+  const leftX = STAGE_CENTER_X - gap / 2;
+  const rightX = STAGE_CENTER_X + gap / 2;
+  const fill = after ? (t < 3.3 ? 1 - leaving : drawn) : 1;
+  return {
+    rail: {
+      progress: lerp(0.6, 0.66, smooth(segment(t, 2.3, 0.7))),
+      press: pressAt(t, [2.1]),
+    },
+    body: (
+      <>
+        <g opacity={fill}>
+          <JoinedNodes
+            centre={[STAGE_CENTER_X, PAIR_Y]}
+            from={undefined}
+            to={undefined}
+            fill={fill}
+            gap={gap}
+            arrowhead
+          />
+        </g>
+        <PersonNode
+          x={lerp(leftX, rightX, swap)}
+          y={PAIR_Y}
+          r={38}
+          label={NAMES.sam}
+          k={1}
+        />
+        <PersonNode
+          x={lerp(rightX, leftX, swap)}
+          y={PAIR_Y}
+          r={38}
+          label={NAMES.ana}
+          k={1}
+        />
+        <Card
+          x={EDGE_CARD.x}
+          y={EDGE_CARD.y}
+          width={EDGE_CARD.width}
+          height={EDGE_CARD.height}
+        />
+        <Label
+          x={EDGE_CARD.x + 28}
+          y={EDGE_CARD.y + 38}
+          text={TEXT.adviceAbout}
+        />
+        <TextBox
+          x={EDGE_CARD.x + 28}
+          y={EDGE_CARD.y + 52}
+          width={EDGE_CARD.width - 56}
+          text={after ? '' : typed}
+          caret={t >= 0.8 && t < 1.8}
+        />
+        <Chip
+          x={STAGE_CENTER_X}
+          y={EDGE_CARD.y - 24}
+          text={TEXT.otherDirection}
+          size={13}
+          k={backOut(segment(t, 3.6, 0.4))}
+        />
+      </>
+    ),
+    overlay: (
+      <Click
+        t={t}
+        stops={[
+          { to: [EDGE_CARD.x + 120, EDGE_CARD.y + 72], at: 0.7 },
+          { to: NEXT_BUTTON, at: 2.1 },
+        ]}
+        leave={2.6}
+      />
+    ),
+  };
+});
+
+/**
  * Shows how a per alter edge form chooses what to ask about: the form is shown
  * once for each of the three edges in the network, and a pair with no edge gets
  * no form.
@@ -612,6 +726,8 @@ export type DyadPair = Readonly<{
   /** The pair already has the edge when it arrives. */
   existing?: boolean;
   edge?: string;
+  /** The pair asks about an edge from `from` to `to`, drawn with an arrowhead. */
+  arrowhead?: boolean;
 }>;
 
 /** A run of pairs, each answered and replaced by the next. */
@@ -653,6 +769,7 @@ export function DyadPairs({
               to={pair.to}
               fill={fill}
               edge={pair.edge}
+              arrowhead={pair.arrowhead}
             />
           </g>
         );
@@ -769,6 +886,61 @@ export const DyadCensusPromptsScene = defineScene(5.6, ({ t }) => {
           { to: YES_AT, at: 3.6 },
         ]}
         leave={4.1}
+      />
+    ),
+  };
+});
+
+/**
+ * Shows a dyad census whose edge type is directed: the pair is asked about
+ * from Sam to Ana, where the participant answers Yes and the line fills in
+ * up to the arrowhead, and then from Ana to Sam, where the participant
+ * answers No.
+ */
+export const DyadCensusDirectedScene = defineScene(6.0, ({ t }) => {
+  const pairs: readonly DyadPair[] = [
+    {
+      from: NAMES.sam,
+      to: NAMES.ana,
+      enter: 0,
+      leave: 2.1,
+      answer: 'yes',
+      answerAt: 1.3,
+      arrowhead: true,
+    },
+    {
+      from: NAMES.ana,
+      to: NAMES.sam,
+      enter: 2.2,
+      leave: 99,
+      answer: 'no',
+      answerAt: 4.2,
+      arrowhead: true,
+    },
+  ];
+  return {
+    rail: { progress: t < 2.2 ? 0.7 : 0.72 },
+    body: (
+      <>
+        <DyadPairs t={t} pairs={pairs} />
+        <DyadCard question={TEXT.censusAsks} chosen={chosenAt(t, pairs)} />
+        <Chip
+          x={STAGE_CENTER_X}
+          y={DYAD_CARD.y - 24}
+          text={TEXT.eachDirection}
+          size={13}
+          k={backOut(segment(t, 2.6, 0.4))}
+        />
+      </>
+    ),
+    overlay: (
+      <Click
+        t={t}
+        stops={[
+          { to: YES_AT, at: 1.3 },
+          { to: NO_AT, at: 4.2 },
+        ]}
+        leave={4.8}
       />
     ),
   };

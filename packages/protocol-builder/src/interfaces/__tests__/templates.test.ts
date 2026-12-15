@@ -48,7 +48,7 @@ describe('getInterfaceTemplate', () => {
    * `automaticLayout: false` as equivalent to the key being absent precisely
    * because the template seeds `true`.
    */
-  it('seeds the layout and consideration behaviours their interfaces are designed around', () => {
+  it('seeds the layout behaviours their interfaces are designed around', () => {
     expect(getInterfaceTemplate('Narrative')).toEqual({
       behaviours: { allowRepositioning: true, automaticLayout: true },
       background: { concentricCircles: 4, skewedTowardCenter: false },
@@ -56,9 +56,6 @@ describe('getInterfaceTemplate', () => {
     expect(getInterfaceTemplate('NetworkComposer')).toEqual({
       behaviours: { automaticLayout: true },
       background: { concentricCircles: 4, skewedTowardCenter: false },
-    });
-    expect(getInterfaceTemplate('OneToManyDyadCensus')).toEqual({
-      behaviours: { removeAfterConsideration: true },
     });
   });
 
@@ -132,7 +129,7 @@ const STILL_NEEDED: Readonly<Record<string, readonly string[]>> = {
   AlterForm: ['form', 'subject'],
   Anonymisation: ['explanationText'],
   CategoricalBin: ['prompts', 'subject'],
-  DyadCensus: ['prompts', 'subject'],
+  DyadCensus: ['prompts'],
   EgoForm: ['form', 'introductionPanel'],
   FamilyPedigree: [
     'edgeConfiguration',
@@ -153,11 +150,11 @@ const STILL_NEEDED: Readonly<Record<string, readonly string[]>> = {
   NameGeneratorRoster: ['dataSource', 'prompts', 'subject'],
   Narrative: ['presets', 'subject'],
   NarrativePedigree: ['diseases'],
-  NetworkComposer: ['layoutVariable', 'quickAdd', 'subject'],
-  OneToManyDyadCensus: ['prompts', 'subject'],
+  NetworkComposer: ['layout', 'nodes'],
+  OneToManyDyadCensus: ['prompts'],
   OrdinalBin: ['prompts', 'subject'],
-  Sociogram: ['prompts', 'subject'],
-  TieStrengthCensus: ['prompts', 'subject'],
+  Sociogram: ['layout', 'prompts', 'subject'],
+  TieStrengthCensus: ['prompts'],
 };
 
 /** An English protocol, which every supplied wording is written in. */

@@ -20,6 +20,7 @@ import {
 import type { RootState } from '~/ducks/store';
 import { getAllVariablesByUUID, getType } from '~/selectors/codebook';
 import { getIsUsed } from '~/selectors/codebook/isUsed';
+import { getLayoutEntries } from '~/selectors/codebook/layouts';
 import {
   getEntityTypeUsageHitsById,
   getVariableUsageHits,
@@ -50,6 +51,12 @@ const extraMessages = defineMessages({
     defaultMessage: 'Used in shape settings for "{name}"',
     description:
       "Entry in the Used In cell of a codebook node type or variable: it is used in the shape settings of a node type. name is that node type's name.",
+  },
+  endpointRule: {
+    id: 'architect.codebook.usage.endpointRule',
+    defaultMessage: 'Used in the allowed connections of "{name}"',
+    description:
+      "Entry in the Used In cell of a codebook node type: an edge type lists this node type in its allowed connections (the pairs of node types that edges of that type may connect). name is that edge type's name. Read by the researcher.",
   },
   elsewhere: {
     id: 'architect.codebook.usage.elsewhere',
@@ -152,6 +159,7 @@ export const getUsageAsStageMeta = (
 ): UsageMeta[] => {
   const codebookVariableNames = new Set<string>();
   const shapeMappingTypeNames = new Set<string>();
+  const ruleEdgeTypeNames = new Set<string>();
   const stagesByIndex = new Map<number, StageMeta>();
   let hasUndescribableHit = false;
 
@@ -190,6 +198,19 @@ export const getUsageAsStageMeta = (
         continue;
       }
 
+      // An edge type names a node type only in its allowed connections.
+      if (path[1] === 'edge') {
+        const edgeTypeId = path[2];
+        const edgeTypeName =
+          typeof edgeTypeId === 'string'
+            ? typeMetaByIndex[edgeTypeId]
+            : undefined;
+        ruleEdgeTypeNames.add(
+          edgeTypeName ?? intl.formatMessage(extraMessages.unknown),
+        );
+        continue;
+      }
+
       if (withinDefinition[0] === 'shape') {
         const typeId = path[2];
         const typeName =
@@ -216,11 +237,18 @@ export const getUsageAsStageMeta = (
     (name) => ({ label: intl.formatMessage(extraMessages.shape, { name }) }),
   );
 
+  const endpointRulesWithMeta: UsageMeta[] = [...ruleEdgeTypeNames].map(
+    (name) => ({
+      label: intl.formatMessage(extraMessages.endpointRule, { name }),
+    }),
+  );
+
   const fallbackWithMeta: UsageMeta[] =
     hasUndescribableHit &&
     stageVariablesWithMeta.length === 0 &&
     codebookVariablesWithMeta.length === 0 &&
-    shapeMappingsWithMeta.length === 0
+    shapeMappingsWithMeta.length === 0 &&
+    endpointRulesWithMeta.length === 0
       ? [{ label: intl.formatMessage(extraMessages.elsewhere) }]
       : [];
 
@@ -228,6 +256,7 @@ export const getUsageAsStageMeta = (
     ...stageVariablesWithMeta,
     ...codebookVariablesWithMeta,
     ...shapeMappingsWithMeta,
+    ...endpointRulesWithMeta,
     ...fallbackWithMeta,
   ];
 };
@@ -291,6 +320,65 @@ export const makeGetEntityWithUsage = <
           usage,
         };
       };
+    },
+  );
+
+export type LayoutWithUsage = {
+  id: string;
+  name: string;
+  setBy: UsageMeta[];
+  readBy: UsageMeta[];
+  namedByRules: UsageMeta[];
+  nodeTypes: { id: string; name: string }[];
+  inUse: boolean;
+};
+
+/**
+ * Creates a selector for the codebook's layouts, each with the stages that
+ * set it, read it or name it in a rule, described as "Used In" rows are.
+ */
+export const makeGetLayoutsWithUsage = (intl: IntlShape = defaultIntl) =>
+  createSelector(
+    [
+      getLayoutEntries,
+      getProtocol,
+      getStageMetaByIndex,
+      getVariableMetaByIndex,
+      getTypeMetaByIndex,
+    ],
+    (
+      layouts,
+      protocol,
+      stageMetaByIndex,
+      variableMetaByIndex,
+      typeMetaByIndex,
+    ): LayoutWithUsage[] => {
+      const stageIndex = new Map<string, number>(
+        (protocol?.stages ?? []).map((stage, index) => [stage.id, index]),
+      );
+      const describe = (stageIds: string[]) =>
+        getUsageAsStageMeta(
+          stageMetaByIndex,
+          variableMetaByIndex,
+          stageIds.flatMap((stageId) => {
+            const index = stageIndex.get(stageId);
+            return index === undefined ? [] : [{ path: ['stages', index] }];
+          }),
+          typeMetaByIndex,
+          intl,
+        );
+      return layouts.map((layout) => ({
+        id: layout.id,
+        name: layout.name,
+        setBy: describe(layout.setBy),
+        readBy: describe(layout.readBy),
+        namedByRules: describe(layout.namedByRules),
+        nodeTypes: layout.nodeTypes.map((id) => ({
+          id,
+          name: typeMetaByIndex[id] ?? id,
+        })),
+        inUse: layout.inUse,
+      }));
     },
   );
 

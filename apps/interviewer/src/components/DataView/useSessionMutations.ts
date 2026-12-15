@@ -503,7 +503,7 @@ export function useSessionMutations({
   const handleMarkUnfinished = useCallback(
     async (
       session: Pick<StoredSessionLite, 'id' | 'caseId' | 'protocolHash'>,
-      stages: CurrentProtocol['stages'],
+      protocol: Pick<CurrentProtocol, 'stages' | 'codebook'>,
     ) => {
       // Guarded against the export flow so a session mutation can't race an
       // export that is preparing or has an unsaved archive in flight.
@@ -539,8 +539,8 @@ export function useSessionMutations({
       if (confirmed !== true) return;
       setMarkingUnfinishedId(session.id);
       try {
-        // `stages` are those of the session's protocol as listed.
-        await markSessionUnfinished(session.id, stages);
+        // `protocol` is the session's protocol as listed.
+        await markSessionUnfinished(session.id, protocol);
         toast.add({
           title: createElement(AppMessage, {
             message: messages.interviewMarkedUnfinished,

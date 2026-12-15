@@ -10,6 +10,7 @@ import { type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 import { asEntityAttributeReference } from '@codaco/protocol-validation';
 import {
@@ -50,6 +51,7 @@ beforeAll(() => {
 
 const NODE_TYPE = testTypeId('person');
 const EDGE_TYPE = testTypeId('knows');
+const WORKS_AT_TYPE = testTypeId('works-at');
 const QUICK_ADD_VAR = testVariableId('var-quick-add');
 const LAYOUT_VAR = testVariableId('var-layout');
 
@@ -57,9 +59,15 @@ const stage = {
   id: testId('nc1'),
   type: 'NetworkComposer' as const,
   label: { en: 'Network Composer' },
-  subject: { entity: 'node' as const, type: NODE_TYPE },
-  layoutVariable: asEntityAttributeReference(LAYOUT_VAR),
-  quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+  layout: LAYOUT_VAR,
+  nodes: [
+    {
+      id: testId('node-entry'),
+      subject: { entity: 'node' as const, type: NODE_TYPE },
+      label: { en: 'Person' },
+      quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+    },
+  ],
   edges: [
     {
       id: testId('edge-config'),
@@ -81,10 +89,6 @@ const codebook = {
       shape: { default: 'circle' as const },
       variables: {
         [QUICK_ADD_VAR]: { name: 'name', type: 'text' },
-        [LAYOUT_VAR]: {
-          name: 'position',
-          type: 'layout',
-        },
       },
     },
   },
@@ -95,7 +99,36 @@ const codebook = {
       variables: {},
     },
   },
+  layouts: { [LAYOUT_VAR]: { name: 'position' } },
   ego: { variables: {} },
+};
+
+const ORG_TYPE = testTypeId('organisation');
+const ORG_NAME_VAR = testVariableId('var-org-name');
+
+// A directed edge type that may only point from a person to an organisation,
+// beside the directed "knows" type, which joins any two people.
+const directedCodebook = {
+  ...codebook,
+  node: {
+    ...codebook.node,
+    [ORG_TYPE]: {
+      name: 'Organisation',
+      color: 'node-color-seq-2',
+      shape: { default: 'square' as const },
+      variables: { [ORG_NAME_VAR]: { name: 'name', type: 'text' } },
+    },
+  },
+  edge: {
+    [EDGE_TYPE]: { ...codebook.edge[EDGE_TYPE], directed: true as const },
+    [WORKS_AT_TYPE]: {
+      name: 'works_at',
+      color: 'edge-color-seq-2',
+      variables: {},
+      directed: true as const,
+      endpointRules: [{ sourceType: NODE_TYPE, targetType: ORG_TYPE }],
+    },
+  },
 };
 
 const NODE_A_ID = 'node-a';
@@ -122,7 +155,11 @@ function makePreloadedNodes() {
   ];
 }
 
-function makeStore(stageToRender: typeof stage = stage) {
+function makeStore(
+  stageToRender: typeof stage = stage,
+  storeCodebook: typeof codebook | typeof directedCodebook = codebook,
+  nodes: ReturnType<typeof makePreloadedNodes> = makePreloadedNodes(),
+) {
   return configureStore({
     reducer: { session, protocol, ui },
     preloadedState: {
@@ -130,7 +167,7 @@ function makeStore(stageToRender: typeof stage = stage) {
         id: 's',
         promptIndex: 0,
         network: {
-          nodes: makePreloadedNodes(),
+          nodes,
           edges: [],
           ego: { [entityAttributesProperty]: {} },
         },
@@ -140,7 +177,7 @@ function makeStore(stageToRender: typeof stage = stage) {
         hash: 'h',
         schemaVersion: 9,
         localization: { defaultLocale: 'en', locales: ['en'] },
-        codebook,
+        codebook: storeCodebook,
         stages: [stageToRender],
       } as never,
     },
@@ -148,8 +185,12 @@ function makeStore(stageToRender: typeof stage = stage) {
   });
 }
 
-function renderInterface(stageToRender: typeof stage = stage) {
-  const store = makeStore(stageToRender);
+function renderInterface(
+  stageToRender: typeof stage = stage,
+  storeCodebook: typeof codebook | typeof directedCodebook = codebook,
+  nodes?: ReturnType<typeof makePreloadedNodes>,
+) {
+  const store = makeStore(stageToRender, storeCodebook, nodes);
   const registerBeforeNext: RegisterBeforeNext = vi.fn();
 
   const props: StageProps<'NetworkComposer'> = {
@@ -175,9 +216,11 @@ function renderInterface(stageToRender: typeof stage = stage) {
                 onStepChange={() => undefined}
               >
                 <StageMetadataContext.Provider value={registerBeforeNext}>
-                  <TestProtocolLocalization>
-                    {children}
-                  </TestProtocolLocalization>
+                  <DialogProvider>
+                    <TestProtocolLocalization>
+                      {children}
+                    </TestProtocolLocalization>
+                  </DialogProvider>
                 </StageMetadataContext.Provider>
               </CurrentStepProvider>
             </ContractProvider>
@@ -323,5 +366,101 @@ describe('NetworkComposer edge-type tool', () => {
       const edges = store.getState().session.network.edges;
       expect(edges.filter((e) => e.type === EDGE_TYPE)).toHaveLength(0);
     });
+  });
+});
+
+const twoTypeStage: typeof stage = {
+  ...stage,
+  nodes: [
+    ...stage.nodes,
+    {
+      id: testId('org-entry'),
+      subject: { entity: 'node' as const, type: ORG_TYPE },
+      label: { en: 'Organisation' },
+      quickAdd: asEntityAttributeReference(ORG_NAME_VAR),
+    },
+  ],
+  edges: [
+    ...stage.edges,
+    {
+      id: testId('works-at-config'),
+      subject: { entity: 'edge' as const, type: WORKS_AT_TYPE },
+      label: { en: 'Works at' },
+    },
+  ],
+};
+
+const withOrganisation = () => [
+  ...makePreloadedNodes(),
+  {
+    [entityPrimaryKeyProperty]: 'org-acme',
+    type: ORG_TYPE,
+    [entityAttributesProperty]: {
+      [ORG_NAME_VAR]: 'Acme',
+      [LAYOUT_VAR]: { x: 0.5, y: 0.2 },
+    },
+  },
+];
+
+describe('NetworkComposer directed edges', () => {
+  it('reverse order adds the opposite edge', async () => {
+    const { store } = renderInterface(stage, directedCodebook);
+    await activateKnowsEdgeTool();
+    const nodeA = await screen.findByRole('button', { name: /alice/i });
+    const nodeB = await screen.findByRole('button', { name: /bob/i });
+
+    act(() => tapNode(nodeA));
+    await act(async () => tapNode(nodeB));
+    act(() => tapNode(nodeB));
+    await act(async () => tapNode(nodeA));
+
+    await waitFor(() =>
+      expect(
+        store
+          .getState()
+          .session.network.edges.map(({ from, to }) => ({ from, to })),
+      ).toEqual([
+        { from: NODE_A_ID, to: NODE_B_ID },
+        { from: NODE_B_ID, to: NODE_A_ID },
+      ]),
+    );
+  });
+
+  it('nodes ruled out by endpoint rules are disabled', async () => {
+    const { store } = renderInterface(
+      twoTypeStage,
+      directedCodebook,
+      withOrganisation(),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /draw edge/i }));
+    fireEvent.click(
+      await screen.findByRole('menuitemradio', { name: /works at/i }),
+    );
+
+    const alice = await screen.findByRole('button', { name: /alice/i });
+    const bob = await screen.findByRole('button', { name: /bob/i });
+    const acme = await screen.findByRole('button', { name: /acme/i });
+
+    // Before a source is chosen: an organisation cannot start the edge.
+    expect(alice).toBeEnabled();
+    expect(bob).toBeEnabled();
+    expect(acme).toBeDisabled();
+
+    act(() => tapNode(alice));
+    // After the first tap: another person cannot be the target.
+    await waitFor(() => expect(bob).toBeDisabled());
+    expect(acme).toBeEnabled();
+    expect(alice).toBeEnabled();
+
+    await act(async () => tapNode(acme));
+    await waitFor(() =>
+      expect(
+        store.getState().session.network.edges.map(({ from, to, type }) => ({
+          from,
+          to,
+          type,
+        })),
+      ).toEqual([{ from: NODE_A_ID, to: 'org-acme', type: WORKS_AT_TYPE }]),
+    );
   });
 });

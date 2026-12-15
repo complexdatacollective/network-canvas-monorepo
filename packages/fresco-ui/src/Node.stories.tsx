@@ -1597,7 +1597,11 @@ export const CustomShapes: Story = {
   },
 };
 
-function CustomShapeStateGrid() {
+function CustomShapeStateGrid({
+  onClick,
+}: {
+  onClick?: ComponentProps<typeof Node>['onClick'];
+}) {
   const states = [
     { caption: 'Default', props: {} },
     { caption: 'Selected', props: { selected: true } },
@@ -1624,6 +1628,7 @@ function CustomShapeStateGrid() {
                   label={state.caption}
                   shape={shape}
                   color={sequenceColor(index)}
+                  onClick={onClick}
                   {...state.props}
                 />
                 <span className="text-xs text-current/70">{state.caption}</span>
@@ -1640,7 +1645,31 @@ function CustomShapeStateGrid() {
  * Every visual state on custom artwork: the rings follow a rounded rectangle.
  */
 export const CustomShapeStates: Story = {
-  render: () => <CustomShapeStateGrid />,
+  args: { onClick: fn() },
+  render: ({ onClick }) => <CustomShapeStateGrid onClick={onClick} />,
+  // A disabled node on custom artwork is dimmed and takes no tap or key.
+  play: async ({ args, canvasElement }) => {
+    const disabledNodes = within(canvasElement).getAllByRole('button', {
+      name: 'Disabled',
+    });
+    await expect(disabledNodes).toHaveLength(3);
+    for (const node of disabledNodes) {
+      await expect(
+        node.querySelector('svg[data-node-shape-artwork]'),
+      ).not.toBeNull();
+      await expect(node).toBeDisabled();
+      await expect(getComputedStyle(node).filter).toContain('saturate(0.5)');
+      await userEvent.click(node, { pointerEventsCheck: 0 });
+      node.focus();
+      await userEvent.keyboard('{Enter}');
+    }
+    await expect(args.onClick).not.toHaveBeenCalled();
+    const [defaultNode] = within(canvasElement).getAllByRole('button', {
+      name: 'Default',
+    });
+    await userEvent.click(defaultNode!);
+    await expect(args.onClick).toHaveBeenCalledTimes(1);
+  },
   parameters: {
     layout: 'padded',
     chromatic: { pauseAnimationAtEnd: true },
@@ -1650,6 +1679,65 @@ export const CustomShapeStates: Story = {
           'Selected, linking and highlighted rings, the loading spinner and disabled desaturation on custom artwork. The rings are drawn on the rounded rectangle around the artwork, not on its outline.',
       },
     },
+  },
+};
+
+// Artwork drawn in greys alone, as line art would be: it has no colour for a
+// desaturating filter to take away.
+const greyscaleHouseSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 4 L96 42 L96 90 Q96 96 90 96 L10 96 Q4 96 4 90 L4 42 Z" fill="#444444" stroke="#111111" stroke-width="4"/><rect id="label-area" x="14" y="44" width="72" height="44" fill="#ffffff"/></svg>`;
+
+const disabledShapeSamples: ReadonlyArray<{
+  caption: string;
+  shape: NodeShapeProp;
+}> = [
+  { caption: 'Circle', shape: 'circle' },
+  { caption: 'Square', shape: 'square' },
+  { caption: 'Themed artwork', shape: { svg: themedHouseSvg } },
+  { caption: 'Greyscale artwork', shape: { svg: greyscaleHouseSvg } },
+];
+
+/**
+ * A disabled node is desaturated and shows the not-allowed cursor whatever its
+ * shape, including artwork with no colour of its own.
+ */
+export const DisabledAcrossShapes: Story = {
+  render: () => (
+    <div className="flex flex-wrap items-center gap-10 p-8">
+      {disabledShapeSamples.map(({ caption, shape }) => (
+        <Node
+          key={caption}
+          label={caption}
+          shape={shape}
+          disabled
+          color="node-color-seq-2"
+        />
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const nodes = within(canvasElement).getAllByRole('button');
+    await expect(nodes).toHaveLength(4);
+    const [circle, ...others] = nodes;
+    const reference = getComputedStyle(circle!);
+    for (const node of nodes) {
+      const style = getComputedStyle(node);
+      await expect(node).toBeDisabled();
+      await expect(style.filter).toBe('saturate(0.5)');
+      await expect(style.opacity).toBe('1');
+      await expect(style.cursor).toBe('not-allowed');
+      await expect(style.pointerEvents).toBe('auto');
+      await expect(style.filter).toBe(reference.filter);
+    }
+    // The artwork is drawn inside the node, so the filter reaches it.
+    for (const node of others.slice(1)) {
+      await expect(
+        node.querySelector('svg[data-node-shape-artwork]'),
+      ).not.toBeNull();
+    }
+  },
+  parameters: {
+    layout: 'padded',
+    chromatic: { pauseAnimationAtEnd: true },
   },
 };
 

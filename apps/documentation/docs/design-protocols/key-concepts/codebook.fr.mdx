@@ -1,7 +1,7 @@
 ---
 title: Livre de codes
 navOrder: 5
-translatedFrom: 402264a3f52d8498ea35c74cb0c85ba1f5d582cd
+translatedFrom: b55b0c2737bf8251b8c1c55ba3b060db5fae593d
 ---
 
 <Definition>
@@ -84,6 +84,28 @@ La forme par défaut est aussi utilisée quand l’attribut sélectionné n’a 
 
 ![L’association de formes de is_person attribue Cercle à Vrai et laisse Faux sans forme associée, pour qu’il utilise la forme par défaut](/assets/img/architect/node-shape-variable-mapping.jpg)
 
+<AppOnly app="current">
+
+### Types de liens orientés {#directed-edge-types}
+
+Dans un protocole de schéma 9, un type de lien peut être **Orienté**. Ce réglage se trouve dans la section **Orientation et connexions** de l’éditeur de type de lien. Un lien d’un type orienté va d’un nœud, sa source, vers un autre, sa cible, comme « donne des conseils à ». Deux liens du même type orienté peuvent relier les deux mêmes nœuds dans des sens opposés, et chacun est un lien distinct, avec ses propres attributs. Un lien d’un type non orienté, comme « est ami ou amie de », n’a pas d’orientation, et deux nœuds ne peuvent être reliés que par un seul lien de ce type. Les types de liens sont non orientés, sauf si vous les rendez orientés, et tous les types de liens d’un protocole mis à niveau depuis une version antérieure du schéma sont non orientés.
+
+Les étapes qui créent des liens posent une question distincte pour chaque sens d’un type orienté, et les canevas dessinent un lien orienté avec une pointe de flèche du côté de sa cible. Consultez les pages [« Sociogramme »](/fr/design-protocols/interface-documentation/sociogram), [« Recensement des dyades »](/fr/design-protocols/interface-documentation/dyad-census) et [« Recensement des dyades (un à plusieurs) »](/fr/design-protocols/interface-documentation/one-to-many-dyad-census) pour en savoir plus.
+
+Si une étape utilise le type de lien, Architect vous demande de confirmer la modification, avec **Rendre orienté** ou **Rendre non orienté**, et liste les étapes concernées. Lorsque vous rendez un type de lien non orienté, les connexions autorisées qui nomment les deux mêmes types de nœuds dans l’ordre inverse sont fusionnées en une seule, et le réglage **Liens créés par cette consigne** est retiré des consignes de chaque étape [« Recensement des dyades (un à plusieurs) »](/fr/design-protocols/interface-documentation/one-to-many-dyad-census) qui crée des liens de ce type. Une consigne qui était réglée sur **Des nœuds de la liste vers le nœud focal** crée alors des liens sans orientation. Une étape [« Arbre généalogique »](/fr/design-protocols/interface-documentation/family-pedigree) nécessite un type de lien non orienté : Architect ne vous laisse donc pas rendre orienté un type de lien tant qu’une étape « Arbre généalogique » l’utilise.
+
+Avant de recueillir des données, décidez si chaque type de lien est orienté ou non, et ne modifiez plus ce choix ensuite. Les entretiens recueillis avant la modification conservent leurs liens tels qu’ils ont été enregistrés.
+
+### Connexions autorisées {#allowed-connections}
+
+Dans un protocole de schéma 9, un type de lien peut lister, sous **Connexions autorisées**, les paires de types de nœuds que ses liens peuvent relier. Ajoutez une paire avec **Ajouter une connexion**. Pour un type de lien orienté, chaque paire nomme le type de nœud de la source, sous **De**, et le type de nœud de la cible, sous **Vers**. Pour un type de lien non orienté, chaque paire s’écrit **Entre** un type de nœud **et** un autre, et l’ordre n’a pas d’importance. Une paire peut nommer deux fois le même type de nœud, ce qui autorise les liens entre deux nœuds de ce type.
+
+Un type de lien sans connexions autorisées, affiché comme **Deux types de nœuds quelconques**, peut relier des nœuds de n’importe quels types. Aucun type de lien d’un protocole mis à niveau depuis une version antérieure du schéma n’a de connexions autorisées.
+
+Les étapes qui créent des liens utilisent les connexions autorisées pour décider quels nœuds peuvent être reliés, et Architect refuse une étape qui crée des liens d’un type n’autorisant aucune paire de types de nœuds de l’étape. De même, Architect n’enregistre pas des connexions autorisées qui laisseraient une étape créant des liens de ce type sans aucune paire de nœuds qu’elle pourrait relier. Un type de nœud qu’un type de lien liste dans ses connexions autorisées ne peut pas être supprimé. Architect affiche « Ce type de nœud est utilisé dans les connexions autorisées du type de lien » et le nom du type de lien. Retirez d’abord le type de nœud de ces connexions.
+
+</AppOnly>
+
 ## Attributs {#variables}
 
 Chaque attribut indique son nom, son type, sa [commande de saisie](/fr/design-protocols/key-concepts/input-controls) (le type de champ avec lequel un attribut est recueilli : zone de texte, curseur, cases à cocher…) et les endroits où il est utilisé. Comme pour les types d’entités, vous pouvez vous rendre à n’importe quelle étape où un attribut est utilisé en cliquant sur le nom de cette étape sous « Utilisé dans ».
@@ -97,6 +119,27 @@ Dans Architect, les modifications que vous apportez au livre de codes depuis l�
 Si un attribut a été défini mais n’est plus utilisé, il apparaît dans le livre de codes comme attribut inutilisé, avec la mention **non utilisé**. Seuls les attributs inutilisés peuvent être supprimés du livre de codes. De même, un type d’entité ne peut être supprimé que s’il n’est utilisé nulle part dans le protocole.
 
 ![Les attributs portant la mention « non utilisé » et les types d’entités inutilisés peuvent être supprimés dans la vue du livre de codes.](/assets/img/key-concepts/codebook/unused-variables.png)
+
+<AppOnly app="current">
+
+## Dispositions {#layouts}
+
+Dans un protocole de schéma 9, les positions des nœuds sont enregistrées dans des **dispositions**. Une disposition est un ensemble nommé de positions de nœuds. Une étape « Sociogramme » ou « Compositeur de réseau » place des nœuds dans la disposition qu’elle nomme, et, par la suite, toute étape « Sociogramme » ou « Compositeur de réseau » ou tout préréglage d’une étape « Narration » qui nomme la même disposition affiche les nœuds à l’endroit où ils ont été placés. Un nœud peut avoir des positions dans plusieurs dispositions. Vous créez une disposition en saisissant un nouveau nom dans le sélecteur de disposition d’une étape « Sociogramme » ou « Compositeur de réseau ». Le nom de chaque disposition doit être différent de celui de toute autre disposition et de tout attribut de nœud. Dans les données exportées, le nom de chaque disposition sert à nommer des colonnes, par exemple `<name>_x` et `<name>_y` : Architect refuse donc aussi un nom de disposition qui donnerait à l’une de ces colonnes le même nom qu’une colonne d’une autre disposition ou d’un attribut de nœud.
+
+La section **Dispositions** du livre de codes liste chaque disposition avec :
+
+- **Créée dans** : les étapes « Sociogramme » et « Compositeur de réseau » qui y placent des nœuds ;
+- **Affichée dans** : les étapes qui affichent ses positions, comme les préréglages d’une étape « Narration » ;
+- **Appliquée à** : les types de nœuds qui y ont des positions ;
+- **Étapes dont une règle la mentionne** : les étapes qui ont un filtre, une logique de saut ou une condition faisant référence à la disposition. De telles règles proviennent de protocoles mis à niveau depuis une version antérieure du schéma. Consultez [Filtrage du réseau](/fr/design-protocols/key-concepts/network-filtering#filters-on-stages-with-several-node-types).
+
+Une disposition qu’aucune étape ni aucune règle n’utilise porte la mention **non utilisée**, et peut être supprimée avec **Supprimer la disposition**. Chaque type de nœud liste aussi les dispositions qui ont des positions pour ce type.
+
+Si une étape affiche les positions d’une disposition et que, pour certains de ses types de nœuds, aucune étape ne place de nœuds dans cette disposition, Architect affiche l’avertissement « Aucune étape ne place certains nœuds dans une disposition » dans la chronologie. Ces nœuds ne sont affichés que si une liste prédéfinie leur donne des positions dans la disposition.
+
+Lorsqu’un protocole est mis à niveau vers le schéma 9, chaque variable de disposition devient une disposition portant le même nom, et les variables de disposition de plusieurs types de nœuds qui partagent un même identifiant deviennent une seule disposition. Si ce nom entre en conflit avec le nom d’une autre disposition ou d’un attribut de nœud, ou avec l’une de leurs colonnes d’exportation, le nom du type de nœud y est ajouté, suivi d’un numéro si ce nom est lui aussi déjà pris. Les colonnes d’exportation d’une telle disposition changent de nom en conséquence. Dans les données exportées, chaque disposition apparaît sous forme de deux colonnes qui portent son nom, avec les suffixes `_x` et `_y` (voir [Disposition](/fr/analyze-data/data-dictionary#layout)).
+
+</AppOnly>
 
 ## Ressources de réseau {#network-assets}
 

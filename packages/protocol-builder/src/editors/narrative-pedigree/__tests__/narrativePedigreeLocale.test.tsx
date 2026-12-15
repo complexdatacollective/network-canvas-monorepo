@@ -41,7 +41,7 @@ describe('the narrative pedigree sections, read in Spanish', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Define las enfermedades que se visualizarán en la genealogía. Cada enfermedad se asocia a un atributo booleano de nodo de la etapa «Genealogía familiar» de origen.',
+        'Define las enfermedades que se visualizarán en la genealogía. A cada enfermedad se le asigna un atributo booleano de nodo de la etapa «Genealogía familiar» de origen.',
       ),
     ).toBeInTheDocument();
     // The outline reads its headings out of the same catalog, so a section

@@ -13,6 +13,7 @@ import {
   type VariableValue,
 } from '@codaco/shared-consts';
 
+import { testId } from '../../../__tests__/testId.ts';
 import { generateNetwork } from '../../../generateNetwork.ts';
 import { resolveGenerationConfig } from '../../config.ts';
 import { buildEntityConstraints } from '../buildConstraints.ts';
@@ -32,7 +33,7 @@ function nameGenerator(overrides: Record<string, unknown> = {}): Stage {
     id: 'stage-1',
     type: 'NameGenerator',
     label: en('Name generator'),
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     prompts: [{ id: 'p1', text: en('Name people') }],
     ...overrides,
   } as Stage;
@@ -43,7 +44,7 @@ function nodeAlterForm(nodeType: string, ...variables: string[]): Stage {
     id: 'stage-alter-form',
     type: 'AlterForm',
     label: 'About this person',
-    subject: { entity: 'node', type: nodeType },
+    subject: { entity: 'node', types: [nodeType] },
     form: {
       fields: variables.map((variable) => ({
         variable,
@@ -82,9 +83,15 @@ function networkComposer(overrides: Record<string, unknown> = {}): Stage {
     id: 'stage-composer',
     type: 'NetworkComposer',
     label: 'Compose',
-    subject: { entity: 'node', type: 'person' },
-    quickAdd: 'name',
-    layoutVariable: 'layout',
+    nodes: [
+      {
+        id: 'n1',
+        subject: { entity: 'node', type: 'person' },
+        label: { en: 'Person' },
+        quickAdd: 'name',
+      },
+    ],
+    layout: 'layout',
     background: { circles: true },
     edges: [
       {
@@ -208,9 +215,13 @@ describe('worstCaseEntityCounts', () => {
         id: 'stage-2',
         type: 'DyadCensus',
         label: 'Census',
-        subject: { entity: 'node', type: 'person' },
         prompts: [
-          { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+          {
+            id: 'p1',
+            text: 'Do they know each other?',
+            createEdge: 'knows',
+            nodeTypes: ['person'],
+          },
         ],
       } as unknown as Stage,
     ];
@@ -283,9 +294,13 @@ describe('worstCaseEntityCounts', () => {
       id: 'stage-census',
       type: 'DyadCensus',
       label: 'Census',
-      subject: { entity: 'node', type: 'person' },
       prompts: [
-        { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+        {
+          id: 'p1',
+          text: 'Do they know each other?',
+          createEdge: 'knows',
+          nodeTypes: ['person'],
+        },
       ],
     } as unknown as Stage;
 
@@ -311,10 +326,19 @@ describe('worstCaseEntityCounts', () => {
       id: 'stage-census',
       type: 'DyadCensus',
       label: 'Census',
-      subject: { entity: 'node', type: 'person' },
       prompts: [
-        { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
-        { id: 'p2', text: 'Are they close?', createEdge: 'knows' },
+        {
+          id: 'p1',
+          text: 'Do they know each other?',
+          createEdge: 'knows',
+          nodeTypes: ['person'],
+        },
+        {
+          id: 'p2',
+          text: 'Are they close?',
+          createEdge: 'knows',
+          nodeTypes: ['person'],
+        },
       ],
     } as unknown as Stage;
 
@@ -322,9 +346,13 @@ describe('worstCaseEntityCounts', () => {
       id: 'stage-sociogram',
       type: 'Sociogram',
       label: 'Link them',
-      subject: { entity: 'node', type: 'person' },
+      subject: { entity: 'node', types: ['person'] },
       prompts: [
-        { id: 'p1', text: 'Who knows who?', edges: { create: 'knows' } },
+        {
+          id: 'p1',
+          text: 'Who knows who?',
+          edges: { create: 'knows' },
+        },
       ],
     } as unknown as Stage;
 
@@ -340,6 +368,165 @@ describe('worstCaseEntityCounts', () => {
     expect(counts.edge.get('knows') ?? 0).toBe(6);
   });
 
+  describe('a Sociogram over several node types', () => {
+    const sociogram = (types: string[]): Stage => ({
+      id: testId('stage-sociogram'),
+      type: 'Sociogram',
+      label: en('Link them'),
+      subject: { entity: 'node', types },
+      layout: 'layout',
+      background: { concentricCircles: 3 },
+      prompts: [
+        {
+          id: testId('prompt-sociogram'),
+          text: en('Who knows who?'),
+          edges: { create: 'knows' },
+        },
+      ],
+    });
+    const stages = (types: string[]) => [
+      nameGenerator({ behaviours: { minNodes: 3, maxNodes: 3 } }),
+      nameGenerator({
+        id: 'stage-2',
+        subject: { entity: 'node', types: ['place'] },
+        behaviours: { minNodes: 2, maxNodes: 2 },
+      }),
+      sociogram(types),
+    ];
+    const countFor = (
+      types: string[],
+      knows: {
+        directed?: true;
+        endpointRules?: { sourceType: string; targetType: string }[];
+      },
+    ) =>
+      worstCaseEntityCounts(
+        stages(types),
+        config,
+        undefined,
+        undefined,
+        undefined,
+        false,
+        { node: { person: {}, place: {} }, edge: { knows } },
+      ).edge.get('knows') ?? 0;
+
+    it('a reciprocal pair counts as two edges', () => {
+      // Three people: C(3, 2) = 3 unordered pairs, 3 × 2 = 6 ordered ones.
+      expect(countFor(['person'], {})).toBe(3);
+      expect(countFor(['person'], { directed: true })).toBe(6);
+    });
+
+    it('pairs nodes across the types the stage shows, as the rules allow', () => {
+      // Five nodes: C(5, 2) = 10 pairs with no rules.
+      expect(countFor(['person', 'place'], {})).toBe(10);
+      // Only person to place: 3 × 2.
+      expect(
+        countFor(['person', 'place'], {
+          directed: true,
+          endpointRules: [{ sourceType: 'person', targetType: 'place' }],
+        }),
+      ).toBe(6);
+      // Undirected, person with place either way round, and place with place.
+      expect(
+        countFor(['person', 'place'], {
+          endpointRules: [
+            { sourceType: 'place', targetType: 'person' },
+            { sourceType: 'place', targetType: 'place' },
+          ],
+        }),
+      ).toBe(7);
+    });
+  });
+
+  describe('a census over several node types', () => {
+    type CensusType =
+      | 'DyadCensus'
+      | 'TieStrengthCensus'
+      | 'OneToManyDyadCensus';
+    const CENSUS_TYPES: CensusType[] = [
+      'DyadCensus',
+      'TieStrengthCensus',
+      'OneToManyDyadCensus',
+    ];
+    const prompt = {
+      id: testId('prompt-census'),
+      text: en('Do they know each other?'),
+      createEdge: 'knows',
+    };
+    const censuses: Record<CensusType, Stage> = {
+      DyadCensus: {
+        id: testId('stage-census'),
+        type: 'DyadCensus',
+        label: en('Census'),
+        prompts: [{ ...prompt, nodeTypes: ['person', 'place'] }],
+      },
+      TieStrengthCensus: {
+        id: testId('stage-census'),
+        type: 'TieStrengthCensus',
+        label: en('Census'),
+        prompts: [
+          {
+            ...prompt,
+            nodeTypes: ['person', 'place'],
+            edgeVariable: asEntityAttributeReference('strength'),
+            negativeLabel: en('Not at all'),
+          },
+        ],
+      },
+      OneToManyDyadCensus: {
+        id: testId('stage-census'),
+        type: 'OneToManyDyadCensus',
+        label: en('Census'),
+        prompts: [
+          {
+            ...prompt,
+            focalTypes: ['person', 'place'],
+            listedTypes: ['person', 'place'],
+          },
+        ],
+      },
+    };
+    const countFor = (
+      type: CensusType,
+      knows: {
+        directed?: true;
+        endpointRules?: { sourceType: string; targetType: string }[];
+      },
+    ) =>
+      worstCaseEntityCounts(
+        [
+          nameGenerator({ behaviours: { minNodes: 3, maxNodes: 3 } }),
+          nameGenerator({
+            id: 'stage-2',
+            subject: { entity: 'node', types: ['place'] },
+            behaviours: { minNodes: 2, maxNodes: 2 },
+          }),
+          censuses[type],
+        ],
+        config,
+        undefined,
+        undefined,
+        undefined,
+        false,
+        { node: { person: {}, place: {} }, edge: { knows } },
+      ).edge.get('knows') ?? 0;
+
+    it.each(CENSUS_TYPES)(
+      'a %s pairs nodes across the types the stage shows, as the rules allow',
+      (type) => {
+        // Three people and two places: C(5, 2) = 10 pairs with no rules.
+        expect(countFor(type, {})).toBe(10);
+        // Only person to place: 3 × 2.
+        expect(
+          countFor(type, {
+            directed: true,
+            endpointRules: [{ sourceType: 'person', targetType: 'place' }],
+          }),
+        ).toBe(6);
+      },
+    );
+  });
+
   it('sums the pair sets of two node types creating one edge type', () => {
     // A pair is two nodes of one type, so a census over `person` and a census
     // over `place` reach disjoint pairs even though both create `knows`.
@@ -347,9 +534,13 @@ describe('worstCaseEntityCounts', () => {
       id: 'stage-people',
       type: 'DyadCensus',
       label: 'People',
-      subject: { entity: 'node', type: 'person' },
       prompts: [
-        { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+        {
+          id: 'p1',
+          text: 'Do they know each other?',
+          createEdge: 'knows',
+          nodeTypes: ['person'],
+        },
       ],
     } as unknown as Stage;
 
@@ -357,9 +548,13 @@ describe('worstCaseEntityCounts', () => {
       id: 'stage-places',
       type: 'DyadCensus',
       label: 'Places',
-      subject: { entity: 'node', type: 'place' },
       prompts: [
-        { id: 'p1', text: 'Are these connected?', createEdge: 'knows' },
+        {
+          id: 'p1',
+          text: 'Are these connected?',
+          createEdge: 'knows',
+          nodeTypes: ['place'],
+        },
       ],
     } as unknown as Stage;
 
@@ -368,7 +563,7 @@ describe('worstCaseEntityCounts', () => {
         nameGenerator({ behaviours: { minNodes: 4, maxNodes: 4 } }),
         nameGenerator({
           id: 'stage-places-ng',
-          subject: { entity: 'node', type: 'place' },
+          subject: { entity: 'node', types: ['place'] },
           behaviours: { minNodes: 3, maxNodes: 3 },
         }),
         people,
@@ -412,11 +607,96 @@ describe('worstCaseEntityCounts', () => {
     expect(counts.edge.get('knows') ?? 0).toBe(3);
   });
 
-  it('counts nothing for a composer whose subject names no node type', () => {
-    // `handleNetworkComposer` returns before building anything, so neither its
-    // people nor its edges exist.
+  it('counts the nodes and cross-entry edges of a two-entry composer', () => {
+    const fourNodes = resolveGenerationConfig({
+      today: '2026-07-27',
+      nodeCount: { min: 4, max: 4 },
+    });
+    const codebook = {
+      edge: {
+        knows: {
+          endpointRules: [{ sourceType: 'person', targetType: 'place' }],
+        },
+      },
+    };
     const counts = worstCaseEntityCounts(
-      [networkComposer({ subject: { entity: 'edge', type: 'knows' } })],
+      [
+        networkComposer({
+          nodes: [
+            {
+              id: 'n1',
+              subject: { entity: 'node', type: 'person' },
+              label: { en: 'Person' },
+              quickAdd: 'name',
+            },
+            {
+              id: 'n2',
+              subject: { entity: 'node', type: 'place' },
+              label: { en: 'Place' },
+              quickAdd: 'placeName',
+            },
+          ],
+        }),
+      ],
+      fourNodes,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      codebook,
+    );
+    // Either entry may have every one of the stage's four nodes.
+    expect(nodeCountFor(counts.node, 'person', ['name'])).toBe(4);
+    expect(nodeCountFor(counts.node, 'place', ['placeName'])).toBe(4);
+    // The four nodes are of the two types together: C(4, 2) = 6.
+    expect(counts.edge.get('knows') ?? 0).toBe(6);
+  });
+
+  it('counts each ordered pair of a composer for a directed edge type', () => {
+    const threeNodes = resolveGenerationConfig({
+      today: '2026-07-27',
+      nodeCount: { min: 3, max: 3 },
+    });
+    const counts = worstCaseEntityCounts(
+      [networkComposer()],
+      threeNodes,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      { edge: { knows: { directed: true } } },
+    );
+    // 3 × 2 ordered pairs, each its own edge.
+    expect(counts.edge.get('knows') ?? 0).toBe(6);
+  });
+
+  it('counts no composer edge of a type whose endpoint rules allow no pair of its entries', () => {
+    const counts = worstCaseEntityCounts(
+      [networkComposer()],
+      config,
+      undefined,
+      undefined,
+      undefined,
+      false,
+      {
+        edge: {
+          knows: {
+            endpointRules: [{ sourceType: 'place', targetType: 'place' }],
+          },
+        },
+      },
+    );
+    expect(counts.edge.get('knows') ?? 0).toBe(0);
+  });
+
+  it('counts nothing for a draft composer whose node entry names no node type', () => {
+    // `handleNetworkComposer` creates no nodes, so no edges can join them.
+    const counts = worstCaseEntityCounts(
+      [
+        networkComposer({
+          nodes: [{ id: 'n1', label: { en: 'Person' }, quickAdd: 'name' }],
+        }),
+      ],
       config,
     );
     expect(counts.edge.size).toBe(0);
@@ -433,7 +713,6 @@ describe('worstCaseEntityCounts', () => {
       id: 'stage-census',
       type: 'DyadCensus',
       label: 'Census',
-      subject: { entity: 'node', type: 'person' },
       filter: {
         rules: [
           {
@@ -449,7 +728,12 @@ describe('worstCaseEntityCounts', () => {
         ],
       },
       prompts: [
-        { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+        {
+          id: 'p1',
+          text: 'Do they know each other?',
+          createEdge: 'knows',
+          nodeTypes: ['person'],
+        },
       ],
     } as unknown as Stage;
 
@@ -485,7 +769,7 @@ function rosterStage(overrides: Record<string, unknown> = {}): Stage {
       en: 'You have completed this task. Click the next arrow to continue.',
     },
     label: 'Roster',
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     dataSource: 'roster-asset',
     prompts: [{ id: 'p1', text: 'Pick people' }],
     behaviours: { maxNodes: 3 },
@@ -608,9 +892,13 @@ describe('worstCaseEntityCounts with roster rows', () => {
         id: 'stage-census',
         type: 'DyadCensus',
         label: 'Census',
-        subject: { entity: 'node', type: 'person' },
         prompts: [
-          { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+          {
+            id: 'p1',
+            text: 'Do they know each other?',
+            createEdge: 'knows',
+            nodeTypes: ['person'],
+          },
         ],
       } as unknown as Stage,
     ];
@@ -717,9 +1005,13 @@ describe('worstCaseEntityCounts with roster rows carrying values', () => {
         id: 'stage-census',
         type: 'DyadCensus',
         label: 'Census',
-        subject: { entity: 'node', type: 'person' },
         prompts: [
-          { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+          {
+            id: 'p1',
+            text: 'Do they know each other?',
+            createEdge: 'knows',
+            nodeTypes: ['person'],
+          },
         ],
       } as unknown as Stage,
     ];
@@ -758,9 +1050,13 @@ describe('worstCaseEntityCounts with roster rows carrying values', () => {
         id: 'stage-census',
         type: 'DyadCensus',
         label: 'Census',
-        subject: { entity: 'node', type: 'person' },
         prompts: [
-          { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+          {
+            id: 'p1',
+            text: 'Do they know each other?',
+            createEdge: 'knows',
+            nodeTypes: ['person'],
+          },
         ],
       } as unknown as Stage,
     ];
@@ -891,9 +1187,13 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
     id: 'stage-census',
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', type: 'person' },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 
@@ -1151,7 +1451,7 @@ describe('worstCaseEntityCounts with roster rows the rules reject', () => {
           }),
           rosterStage({
             id: 'roster-org',
-            subject: { entity: 'node', type: 'organization' },
+            subject: { entity: 'node', types: ['organization'] },
             behaviours: { minNodes: 3, maxNodes: 3 },
           }),
         ],
@@ -1574,9 +1874,13 @@ describe('generateNetwork with a unique variable on a composer edge type', () =>
       id: 'stage-census',
       type: 'DyadCensus',
       label: 'Census',
-      subject: { entity: 'node', type: 'person' },
       prompts: [
-        { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+        {
+          id: 'p1',
+          text: 'Do they know each other?',
+          createEdge: 'knows',
+          nodeTypes: ['person'],
+        },
       ],
     } as unknown as Stage;
 
@@ -1613,7 +1917,6 @@ describe('generateNetwork with a filtered pair-edge stage', () => {
     id: 'stage-census',
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', type: 'person' },
     filter: {
       rules: [
         {
@@ -1629,7 +1932,12 @@ describe('generateNetwork with a filtered pair-edge stage', () => {
       ],
     },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 
@@ -1736,9 +2044,13 @@ describe('generateNetwork with stage order deciding what a stage can reach', () 
     id: 'stage-census',
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', type: 'person' },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 
@@ -1845,9 +2157,13 @@ describe('generateNetwork with a census configured to create no edges', () => {
     id: 'stage-census',
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', type: 'person' },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 
@@ -1906,7 +2222,7 @@ describe('generateNetwork with a census configured to create no edges', () => {
 
 /**
  * The interview reuses the pair's edge when two prompts name one edge type —
- * `edgeExists({ from, to, type })` on the shared graph — and the generator now
+ * `findEdge` on the shared graph — and the generator now
  * does the same: `createEdgesForPairs` looks the pair up on `draft.edges`
  * before drawing, so a second prompt over the same people leaves the first
  * prompt's edge alone. These pin that, and the count in `worstCaseEntityCounts`
@@ -1944,10 +2260,19 @@ describe('generateNetwork with two prompts sharing one edge type', () => {
     id: 'stage-census',
     type: 'DyadCensus',
     label: 'Census',
-    subject: { entity: 'node', type: 'person' },
     prompts: [
-      { id: 'p1', text: 'Do they know each other?', createEdge: 'knows' },
-      { id: 'p2', text: 'Are they close?', createEdge: 'knows' },
+      {
+        id: 'p1',
+        text: 'Do they know each other?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
+      {
+        id: 'p2',
+        text: 'Are they close?',
+        createEdge: 'knows',
+        nodeTypes: ['person'],
+      },
     ],
   } as unknown as Stage;
 
@@ -2056,7 +2381,7 @@ describe('worstCaseEntityCounts with roster rows shared across node types', () =
   function orgRoster(overrides: Record<string, unknown> = {}): Stage {
     return rosterStage({
       id: 'roster-org',
-      subject: { entity: 'node', type: 'organization' },
+      subject: { entity: 'node', types: ['organization'] },
       behaviours: { minNodes: 3, maxNodes: 3 },
       ...overrides,
     });

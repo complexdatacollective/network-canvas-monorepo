@@ -116,10 +116,6 @@
               "unique": true
             }
           },
-          "1739f1b3-c5d3-5800-9848-e6e0b46c1594": {
-            "name": "layout",
-            "type": "layout"
-          },
           "b8e882ca-7a84-52fb-8a8c-02bfbac1603a": {
             "name": "year_of_study",
             "type": "number",
@@ -234,10 +230,6 @@
               "unique": true
             }
           },
-          "2581e04d-98ef-5367-b445-8c9c3861969a": {
-            "name": "layout",
-            "type": "layout"
-          },
           "6dc523b4-cace-57c9-a730-59fa2809d08a": {
             "name": "visit_freq",
             "type": "ordinal",
@@ -345,10 +337,6 @@
               "unique": true
             }
           },
-          "9e9d85e4-5330-54d0-9c39-2075d6376e4c": {
-            "name": "layout",
-            "type": "layout"
-          },
           "76142aa3-ea78-5163-a3f9-8afe583980c4": {
             "name": "mentor_role",
             "type": "text",
@@ -383,6 +371,17 @@
             ]
           }
         }
+      }
+    },
+    "layouts": {
+      "410f4475-b54e-512d-ae0c-59ea76467d78": {
+        "name": "layout_classmate"
+      },
+      "6573dc70-945e-5f82-bc43-9d0a3cd2e651": {
+        "name": "layout_place"
+      },
+      "ba069401-16a8-58c8-b20a-9055ec5d0762": {
+        "name": "layout_mentor"
       }
     },
     "edge": {
@@ -577,7 +576,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "92934d85-2611-552e-aec2-b8ef7eb81c99"
+        "types": ["92934d85-2611-552e-aec2-b8ef7eb81c99"]
       },
       "prompts": [
         {
@@ -664,7 +663,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "1aa2837e-5f05-55ca-b098-4d22754cbcca"
+        "types": ["1aa2837e-5f05-55ca-b098-4d22754cbcca"]
       },
       "prompts": [
         {
@@ -717,7 +716,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "92934d85-2611-552e-aec2-b8ef7eb81c99"
+        "types": ["92934d85-2611-552e-aec2-b8ef7eb81c99"]
       },
       "prompts": [
         {
@@ -754,10 +753,6 @@
       "label": {
         "en": "Friend strength"
       },
-      "subject": {
-        "entity": "node",
-        "type": "92934d85-2611-552e-aec2-b8ef7eb81c99"
-      },
       "prompts": [
         {
           "id": "b20776cf-3cba-5794-97e9-a6abaf1663bc",
@@ -765,6 +760,7 @@
             "en": "How close are these two?"
           },
           "createEdge": "0019a3dd-a3f9-5329-8011-285e565a09eb",
+          "nodeTypes": ["92934d85-2611-552e-aec2-b8ef7eb81c99"],
           "edgeVariable": "70925838-5d91-5bbb-af9f-2606d9011ebd",
           "negativeLabel": {
             "en": "They aren't friends"
@@ -788,22 +784,18 @@
       "label": {
         "en": "Study ties"
       },
-      "subject": {
-        "entity": "node",
-        "type": "92934d85-2611-552e-aec2-b8ef7eb81c99"
-      },
       "prompts": [
         {
           "id": "396477c8-ff4f-54ef-a834-5eb9da6f831e",
           "text": {
             "en": "Tap everyone who **studies with** this person."
           },
-          "createEdge": "bb033990-963c-5e4b-9630-51db1773684c"
+          "createEdge": "bb033990-963c-5e4b-9630-51db1773684c",
+          "focalTypes": ["92934d85-2611-552e-aec2-b8ef7eb81c99"],
+          "listedTypes": ["92934d85-2611-552e-aec2-b8ef7eb81c99"],
+          "removeAfterConsideration": true
         }
-      ],
-      "behaviours": {
-        "removeAfterConsideration": true
-      }
+      ]
     },
     {
       "id": "101ed902-71a8-5f3b-8302-067bf5dcabc2",
@@ -851,17 +843,14 @@
           ]
         }
       },
-      "subject": {
-        "entity": "node",
-        "type": "92934d85-2611-552e-aec2-b8ef7eb81c99"
-      },
       "prompts": [
         {
           "id": "a24a2634-44a6-5d01-a732-af86dd48261a",
           "text": {
             "en": "Do these two **have conflict**?"
           },
-          "createEdge": "91236723-3c54-5b7f-ba77-ef8601696816"
+          "createEdge": "91236723-3c54-5b7f-ba77-ef8601696816",
+          "nodeTypes": ["92934d85-2611-552e-aec2-b8ef7eb81c99"]
         }
       ],
       "filter": {
@@ -989,7 +978,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "1aa2837e-5f05-55ca-b098-4d22754cbcca"
+        "types": ["1aa2837e-5f05-55ca-b098-4d22754cbcca"]
       },
       "prompts": [
         {
@@ -1025,7 +1014,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "1aa2837e-5f05-55ca-b098-4d22754cbcca"
+        "types": ["1aa2837e-5f05-55ca-b098-4d22754cbcca"]
       },
       "prompts": [
         {
@@ -1062,7 +1051,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "92934d85-2611-552e-aec2-b8ef7eb81c99"
+        "types": ["92934d85-2611-552e-aec2-b8ef7eb81c99"]
       },
       "prompts": [
         {
@@ -1092,7 +1081,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "92934d85-2611-552e-aec2-b8ef7eb81c99"
+        "types": ["92934d85-2611-552e-aec2-b8ef7eb81c99"]
       },
       "mapOptions": {
         "tokenAssetId": "mapbox-testing-token",
@@ -1133,7 +1122,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "92934d85-2611-552e-aec2-b8ef7eb81c99"
+        "types": ["92934d85-2611-552e-aec2-b8ef7eb81c99"]
       },
       "form": {
         "fields": [
@@ -1237,8 +1226,9 @@
       },
       "subject": {
         "entity": "node",
-        "type": "1aa2837e-5f05-55ca-b098-4d22754cbcca"
+        "types": ["1aa2837e-5f05-55ca-b098-4d22754cbcca"]
       },
+      "layout": "6573dc70-945e-5f82-bc43-9d0a3cd2e651",
       "background": {
         "concentricCircles": 4,
         "skewedTowardCenter": true
@@ -1252,13 +1242,13 @@
           "text": {
             "en": "Tap your **favourite** places."
           },
-          "layout": {
-            "layoutVariable": "2581e04d-98ef-5367-b445-8c9c3861969a"
-          },
-          "highlight": {
-            "allowHighlighting": true,
-            "variable": "c11ec10f-0d64-5e41-a7c9-6123ee3985e5"
-          }
+          "highlight": [
+            {
+              "id": "b9a18a11-f512-563d-a51f-569b0003df41",
+              "type": "1aa2837e-5f05-55ca-b098-4d22754cbcca",
+              "variable": "c11ec10f-0d64-5e41-a7c9-6123ee3985e5"
+            }
+          ]
         }
       ]
     },
@@ -1285,7 +1275,7 @@
       },
       "subject": {
         "entity": "node",
-        "type": "1aa2837e-5f05-55ca-b098-4d22754cbcca"
+        "types": ["1aa2837e-5f05-55ca-b098-4d22754cbcca"]
       },
       "presets": [
         {
@@ -1293,15 +1283,21 @@
           "label": {
             "en": "What you do"
           },
-          "layoutVariable": "2581e04d-98ef-5367-b445-8c9c3861969a",
+          "layout": "6573dc70-945e-5f82-bc43-9d0a3cd2e651",
           "groupVariable": "51a087dc-e9b9-575e-aaee-71279df9ea79",
           "highlight": [
             {
               "id": "5554a839-c274-587c-b63a-181cab118803",
-              "variable": "c11ec10f-0d64-5e41-a7c9-6123ee3985e5",
               "label": {
                 "en": "favourite"
-              }
+              },
+              "attributes": [
+                {
+                  "id": "0016ec86-0730-55d8-8bc4-ab12c326ba0a",
+                  "type": "1aa2837e-5f05-55ca-b098-4d22754cbcca",
+                  "variable": "c11ec10f-0d64-5e41-a7c9-6123ee3985e5"
+                }
+              ]
             }
           ]
         }
@@ -1334,8 +1330,9 @@
       },
       "subject": {
         "entity": "node",
-        "type": "92934d85-2611-552e-aec2-b8ef7eb81c99"
+        "types": ["92934d85-2611-552e-aec2-b8ef7eb81c99"]
       },
+      "layout": "410f4475-b54e-512d-ae0c-59ea76467d78",
       "background": {
         "concentricCircles": 4,
         "skewedTowardCenter": true
@@ -1348,9 +1345,6 @@
           "id": "b79070b5-05bb-59c3-b39c-9e20232f2884",
           "text": {
             "en": "Arrange your classmates."
-          },
-          "layout": {
-            "layoutVariable": "1739f1b3-c5d3-5800-9848-e6e0b46c1594"
           },
           "edges": {
             "display": [
@@ -1392,24 +1386,32 @@
         "en": "Mentor canvas"
       },
       "interviewScript": "Ask the participant to add the mentors they have had and talk about each one.",
-      "subject": {
-        "entity": "node",
-        "type": "16f7d809-2892-561f-b66c-e7d2de3c3775"
-      },
-      "quickAdd": "f8b60e21-e002-5daf-84a0-4d4f4b82f9fc",
-      "layoutVariable": "9e9d85e4-5330-54d0-9c39-2075d6376e4c",
-      "nodeForm": {
-        "fields": [
-          {
-            "id": "e86a948e-2860-5f9f-adc0-8ae0657c9abc",
-            "variable": "76142aa3-ea78-5163-a3f9-8afe583980c4",
-            "component": "Text",
-            "label": {
-              "en": "What is their role?"
-            }
+      "layout": "ba069401-16a8-58c8-b20a-9055ec5d0762",
+      "nodes": [
+        {
+          "id": "57f312dc-cf0b-5a89-bedc-f49b800d8d1d",
+          "subject": {
+            "entity": "node",
+            "type": "16f7d809-2892-561f-b66c-e7d2de3c3775"
+          },
+          "label": {
+            "en": "Mentor"
+          },
+          "quickAdd": "f8b60e21-e002-5daf-84a0-4d4f4b82f9fc",
+          "form": {
+            "fields": [
+              {
+                "id": "6917b7d7-7d5c-5e4a-99f3-d810083a44dd",
+                "variable": "76142aa3-ea78-5163-a3f9-8afe583980c4",
+                "component": "Text",
+                "label": {
+                  "en": "What is their role?"
+                }
+              }
+            ]
           }
-        ]
-      },
+        }
+      ],
       "convexHullVariable": "8964ff3e-c5ec-5ca8-8169-db4aa422b873",
       "background": {
         "concentricCircles": 4,

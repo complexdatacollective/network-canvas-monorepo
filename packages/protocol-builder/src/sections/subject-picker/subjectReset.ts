@@ -1,4 +1,7 @@
+import { isEqual } from 'es-toolkit';
+
 import type { FieldValue } from '@codaco/fresco-ui/form/Field/types';
+import { NODE_TYPE_SORT_KEY } from '@codaco/protocol-validation';
 
 /**
  * Everything a stage keeps when its subject changes.
@@ -134,4 +137,201 @@ export function subjectDependentPaths(key: string, held: unknown): string[] {
   return Object.keys(held)
     .filter((part) => !parts.includes(part))
     .map((part) => `${key}.${part}`);
+}
+
+/** Whether `row` is about a type in `types`, by its own `type`. */
+const isAboutOneOf = (row: unknown, types: readonly string[]): boolean =>
+  isRecord(row) && typeof row.type === 'string' && types.includes(row.type);
+
+/**
+ * One highlight entry or sort rule once the node types in `removed` are no
+ * longer shown and the stage shows `after`. An entry or rule about a removed
+ * type goes. A rule that sorts by node type loses each removed type from its
+ * order, and goes when its order is left empty or when the stage is left
+ * showing one type.
+ */
+const fitRow = (
+  row: unknown,
+  removed: readonly string[],
+  after: readonly string[] | undefined,
+): unknown[] => {
+  if (isAboutOneOf(row, removed)) return [];
+  if (
+    !isRecord(row) ||
+    row.property !== NODE_TYPE_SORT_KEY ||
+    !Array.isArray(row.order)
+  ) {
+    return [row];
+  }
+  const order = row.order.filter(
+    (type) => typeof type !== 'string' || !removed.includes(type),
+  );
+  if (order.length === 0 || (after !== undefined && after.length <= 1)) {
+    return [];
+  }
+  return order.length === row.order.length ? [row] : [{ ...row, order }];
+};
+
+/**
+ * Sort rules once the node types in `removed` are no longer among the types
+ * that they sort and the types left are `after` (see `fitRow`), or
+ * `undefined` when nothing changes.
+ */
+export const fitSortRulesToNodeTypes = (
+  rows: unknown,
+  removed: readonly string[],
+  after: readonly string[],
+): Record<string, FieldValue>[] | undefined => {
+  if (!Array.isArray(rows)) return undefined;
+  const kept = rows
+    .flatMap((row) => fitRow(row, removed, after))
+    .filter(isRecord);
+  return isEqual(kept, rows) ? undefined : kept;
+};
+
+/**
+ * A stage's prompts once the node types in `removed` are no longer shown and
+ * the stage shows `after`: the highlight entries and sort rules about a
+ * removed type removed, and each removed type taken out of a rule that sorts
+ * by node type (see `fitRow`). A type that is added is not put into such a
+ * rule, because a type that the rule does not list sorts after the types that
+ * it lists. A list left empty goes, because absence is how the schema spells
+ * "none".
+ *
+ * `undefined` when nothing in the prompts changes, so a caller writes nothing.
+ */
+export function fitPromptsToNodeTypes(
+  prompts: unknown,
+  removed: readonly string[],
+  after?: readonly string[],
+): Record<string, FieldValue>[] | undefined {
+  if (!Array.isArray(prompts)) return undefined;
+  const records = prompts.filter(isRecord);
+  // A list holding anything but prompts is not one this can rewrite safely.
+  if (records.length !== prompts.length) return undefined;
+  let changed = false;
+  const fitted = records.map((prompt) => {
+    const next: Record<string, FieldValue> = { ...prompt };
+    for (const key of [
+      'highlight',
+      'sortOrder',
+      'bucketSortOrder',
+      'binSortOrder',
+    ]) {
+      const rows = prompt[key];
+      if (!Array.isArray(rows)) continue;
+      const kept = rows.flatMap((row) => fitRow(row, removed, after));
+      if (isEqual(kept, rows)) continue;
+      changed = true;
+      if (kept.length === 0) delete next[key];
+      else next[key] = kept;
+    }
+    return next;
+  });
+  return changed ? fitted : undefined;
+}
+
+/**
+ * A Narrative stage's presets once the node types in `removed` are no longer
+ * shown and the stage shows `after`: each highlight entry loses its attributes
+ * about a removed type, an entry left with none goes, and a highlight list
+ * left empty goes. A grouping attribute goes once the stage shows several
+ * types, because groups are drawn from one type's attribute. An added type
+ * needs nothing stored: the preset editor offers each entry an empty picker
+ * for every type the stage shows.
+ *
+ * `undefined` when nothing in the presets changes, so a caller writes nothing.
+ */
+export function fitPresetsToNodeTypes(
+  presets: unknown,
+  removed: readonly string[],
+  after: readonly string[],
+): Record<string, FieldValue>[] | undefined {
+  if (!Array.isArray(presets)) return undefined;
+  const records = presets.filter(isRecord);
+  if (records.length !== presets.length) return undefined;
+  let changed = false;
+  const fitted = records.map((preset) => {
+    const next: Record<string, FieldValue> = { ...preset };
+    if (after.length > 1 && 'groupVariable' in preset) {
+      changed = true;
+      delete next.groupVariable;
+    }
+    const entries = preset.highlight;
+    if (!Array.isArray(entries)) return next;
+    const kept = entries.flatMap((entry) => {
+      if (!isRecord(entry) || !Array.isArray(entry.attributes)) return [entry];
+      const attributes = entry.attributes.filter(
+        (attribute) => !isAboutOneOf(attribute, removed),
+      );
+      if (attributes.length === entry.attributes.length) return [entry];
+      changed = true;
+      return attributes.length === 0 ? [] : [{ ...entry, attributes }];
+    });
+    if (kept.length === 0) delete next.highlight;
+    else next.highlight = kept;
+    return next;
+  });
+  return changed ? fitted : undefined;
+}
+
+/** Whether the presets say anything about `type` that removing it would lose. */
+export const presetsDescribeNodeType = (
+  presets: unknown,
+  type: string,
+): boolean =>
+  Array.isArray(presets) &&
+  presets.some(
+    (preset) =>
+      isRecord(preset) &&
+      Array.isArray(preset.highlight) &&
+      preset.highlight.some(
+        (entry) =>
+          isRecord(entry) &&
+          Array.isArray(entry.attributes) &&
+          entry.attributes.some((attribute) => isAboutOneOf(attribute, [type])),
+      ),
+  );
+
+/** Whether the prompts say anything about `type` that removing it would lose. */
+export const promptsDescribeNodeType = (
+  prompts: unknown,
+  type: string,
+): boolean => fitPromptsToNodeTypes(prompts, [type]) !== undefined;
+
+/**
+ * The prompts, by position from 1, that removing `type` would leave unable to
+ * do their task: a prompt that highlights only that type, and a Sociogram
+ * prompt that connects nodes whose edge type cannot join any pair of the
+ * `remaining` types. Pruning cannot repair either, so the removal is refused
+ * until the researcher changes those prompts.
+ */
+export function promptsNeedingNodeType(
+  prompts: unknown,
+  type: string,
+  remaining: readonly string[],
+  edgeTypeAllowsAnyPair: (
+    edgeType: string,
+    types: readonly string[],
+  ) => boolean,
+): Readonly<{ highlight: number[]; connect: number[] }> {
+  const highlight: number[] = [];
+  const connect: number[] = [];
+  if (!Array.isArray(prompts)) return { highlight, connect };
+  prompts.forEach((prompt: unknown, index) => {
+    if (!isRecord(prompt)) return;
+    const rows = prompt.highlight;
+    if (
+      Array.isArray(rows) &&
+      rows.length > 0 &&
+      rows.every((row) => isAboutOneOf(row, [type]))
+    ) {
+      highlight.push(index + 1);
+    }
+    const edges = prompt.edges;
+    const create = isRecord(edges) ? edges.create : undefined;
+    if (typeof create !== 'string' || remaining.length === 0) return;
+    if (!edgeTypeAllowsAnyPair(create, remaining)) connect.push(index + 1);
+  });
+  return { highlight, connect };
 }

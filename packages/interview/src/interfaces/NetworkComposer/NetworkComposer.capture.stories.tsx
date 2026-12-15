@@ -15,24 +15,28 @@ const build = () => {
   const si = new SyntheticInterview(1);
   const nt = si.addNodeType({ name: 'Person' });
   const quickAddVar = nt.addVariable({ type: 'text', name: 'name' });
-  const layoutVar = nt.addVariable({
-    type: 'layout',
-    name: 'Composer Layout',
-  });
-  const friendship = si.addEdgeType({ name: 'Friendship' });
+  const layoutVar = si.addLayout({ name: 'Composer_Layout' });
+  // A directed edge type, with one pair that asks each other, so the
+  // screenshots show arrowheads and a reciprocal line.
+  const advice = si.addEdgeType({ name: 'Asks for advice', directed: true });
 
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
   const stage = si.addStage('NetworkComposer', {
-    quickAdd: quickAddVar.id,
-    layoutVariable: layoutVar.id,
+    nodes: [
+      {
+        quickAdd: quickAddVar.id,
+        form: { fields: [{ component: 'Number', label: 'Age' }] },
+      },
+    ],
+    layout: layoutVar.id,
     initialNodes: { count: 6 },
-    nodeForm: { fields: [{ component: 'Number', label: 'Age' }] },
     // Capture the interface with the force-directed layout running.
     behaviours: { automaticLayout: true },
   });
-  stage.addEdgeType({ type: friendship.id });
+  stage.addEdgeType({ type: advice.id });
   si.addEdges([
     [0, 1],
+    [1, 0],
     [0, 2],
     [1, 3],
     [2, 4],

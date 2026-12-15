@@ -18,6 +18,7 @@
     "./empty-protocol": "./src/emptyProtocol.ts",
     "./retired-assets": "./src/retiredAssets.ts",
     "./sections/apply": "./src/sections/apply.ts",
+    "./sections/edge-type-direction": "./src/sections/edgeTypeDirection.ts",
     "./sections/protocol-document": "./src/sections/protocolDocument.ts",
     "./sections/references": "./src/sections/references.ts",
     "./sections/taxonomy": "./src/sections/taxonomy.ts",

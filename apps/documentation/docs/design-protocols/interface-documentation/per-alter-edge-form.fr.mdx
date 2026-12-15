@@ -1,7 +1,7 @@
 ---
 title: Formulaire par lien entre alters
 navOrder: 15
-translatedFrom: a14d09bcb12b361a592804c21e3498f498191c58
+translatedFrom: 3b4aa93271bb52e30d3f7ee9ea5cbd71ec6687ea
 ---
 
 <InterfaceSummary type="AlterEdgeForm">
@@ -24,6 +24,16 @@ type indiqué.
 Chaque lien reçoit des valeurs d’attributs au moyen d’un [formulaire](../key-concepts/forms) configurable.
 
 ![Les champs du formulaire peuvent être réordonnés par glisser-déposer, et supprimés avec le bouton de suppression placé à côté de chaque champ](/assets/img/interface-documentation/per-edge-form/architect-form.png)
+
+<AppOnly app="current">
+
+### Liens entre nœuds de types différents {#edges-between-nodes-of-different-types}
+
+Dans un protocole de schéma 9, les deux nœuds situés aux extrémités d’un lien peuvent être de types différents, et chacun est dessiné dans le style de son propre type. Pour un type de lien [orienté](/fr/design-protocols/key-concepts/codebook#directed-edge-types), la source est dessinée en premier et la cible en second, avec une pointe de flèche du côté de la cible. Lorsque des liens vont dans les deux sens entre deux nœuds, leurs deux formulaires sont affichés l’un après l’autre.
+
+Les rôles de [texte dynamique](/fr/design-protocols/key-concepts/piped-text) des deux extrémités d’un lien désignent la source et la cible d’un lien orienté. Pour un lien non orienté, ils désignent les deux extrémités dans l’ordre dans lequel le lien a été créé.
+
+</AppOnly>
 
 ### Bonnes pratiques {#best-practices}
 

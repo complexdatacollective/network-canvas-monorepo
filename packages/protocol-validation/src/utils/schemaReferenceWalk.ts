@@ -5,7 +5,10 @@ import {
   type AssetReferenceDescriptor,
   getAssetReferenceDescriptor,
 } from '../schemas/9/asset-reference.ts';
-import type { StageSubject } from '../schemas/9/common/index.ts';
+import {
+  resolveSubjectValue,
+  type ResolvedSubject,
+} from '../schemas/9/common/subjects.ts';
 import {
   type DynamicValueRole,
   dynamicValueReferencesIn,
@@ -25,6 +28,7 @@ import {
   type EntityTypeReferenceDescriptor,
   getEntityTypeReferenceDescriptor,
 } from '../schemas/9/entity-type-reference.ts';
+import { isLayoutReference } from '../schemas/9/layout-reference.ts';
 import { getLocalizedStringDescriptor } from '../schemas/9/localized-string.ts';
 import {
   getProtocolObjectKind,
@@ -41,7 +45,7 @@ import type { VariableType } from '../schemas/9/variables/types.ts';
 export type EntityAttributeReferenceHit = {
   path: (string | number)[];
   variableId: string;
-  subject?: StageSubject;
+  subject?: ResolvedSubject;
   requireType?: readonly VariableType[];
   /** See `AttributeExistence`; absent means the attribute must exist. */
   existence?: AttributeExistence;
@@ -65,6 +69,11 @@ export type EntityTypeReferenceHit = {
   path: (string | number)[];
   typeId: string;
   entity: 'node' | 'edge';
+};
+
+export type LayoutReferenceHit = {
+  path: (string | number)[];
+  layoutId: string;
 };
 
 export type AssetReferenceHit = {
@@ -98,12 +107,13 @@ export type ProtocolObjectIdHit = {
 export type ReferenceHit =
   | ({ kind: 'attribute' } & EntityAttributeReferenceHit)
   | ({ kind: 'type' } & EntityTypeReferenceHit)
+  | ({ kind: 'layout' } & LayoutReferenceHit)
   | ({ kind: 'asset' } & AssetReferenceHit)
   | ({ kind: 'stage' } & StageReferenceHit)
   | ({ kind: 'objectId' } & ProtocolObjectIdHit);
 
 type WalkContext = {
-  stageSubject?: StageSubject;
+  stageSubject?: ResolvedSubject;
   parent?: Record<string, unknown>;
   // The `type` of the nearest enclosing filter rule, for resolving the rule's
   // options.type entity ('ego' rules reference no codebook type).
@@ -170,6 +180,7 @@ const hasReference = (schema: z.ZodType): boolean => {
   let result =
     getEntityAttributeReferenceDescriptor(node) !== undefined ||
     getEntityTypeReferenceDescriptor(node) !== undefined ||
+    isLayoutReference(node) ||
     getAssetReferenceDescriptor(node) !== undefined ||
     holdsAssetBlocks(node) ||
     dynamicValueSiteOf(node) !== undefined ||
@@ -264,16 +275,11 @@ const stageSubjectOf = (
   declared: StageSubjectResolution | undefined,
   value: Record<string, unknown>,
   ctx: WalkContext,
-): StageSubject | undefined => {
+): ResolvedSubject | undefined => {
   if (declared) {
     return resolveDeclaredStageSubject(declared, value, ctx.stages);
   }
-  const subject = value.subject;
-  if (isRecord(subject) && typeof subject.entity === 'string') {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a stage's own `subject` field is typed StageSubject by its schema; only its `entity` is checked here before it is passed on
-    return subject as StageSubject;
-  }
-  return undefined;
+  return resolveSubjectValue(value.subject);
 };
 
 // A filter rule is { type: 'node' | 'edge' | 'ego', id, options }; its type
@@ -290,7 +296,7 @@ const resolveSubject = (
   resolution: SubjectResolution,
   path: (string | number)[],
   ctx: WalkContext,
-): StageSubject | undefined => {
+): ResolvedSubject | undefined => {
   if (resolution === 'ego') return { entity: 'ego' };
   if (resolution === 'stageSubject') return ctx.stageSubject;
   if (resolution === 'filterRule') return undefined;
@@ -321,8 +327,8 @@ const resolveSubject = (
  */
 const dynamicValueSubject = (
   role: DynamicValueRole,
-  stageSubject: StageSubject | undefined,
-): StageSubject | undefined => {
+  stageSubject: ResolvedSubject | undefined,
+): ResolvedSubject | undefined => {
   if (role === 'ego') return { entity: 'ego' };
   const entity = role === 'edge' ? 'edge' : 'node';
   return stageSubject?.entity === entity ? stageSubject : undefined;
@@ -333,6 +339,7 @@ type StringPlan = {
   node: z.ZodString;
   attribute: EntityAttributeReferenceDescriptor | undefined;
   type: EntityTypeReferenceDescriptor | undefined;
+  layout: boolean;
   asset: AssetReferenceDescriptor | undefined;
   stageSite: string | undefined;
 };
@@ -427,6 +434,7 @@ const buildPlan = (schema: z.ZodType): WalkPlan => {
       node,
       attribute: getEntityAttributeReferenceDescriptor(node),
       type: getEntityTypeReferenceDescriptor(node),
+      layout: isLayoutReference(node),
       asset: getAssetReferenceDescriptor(node),
       stageSite: getStageReferenceSite(node),
     };
@@ -488,12 +496,6 @@ const walkString = (
     // reference site without being one. Emitting a hit would put it in every
     // usage index as a variable id that no codebook can ever contain.
     if (attributeDescriptor.ignoreValues?.includes(value)) return [];
-    // A conditional writer (see `usageRequiresSibling`) is a write only in
-    // the configuration that turns the write on; in every other it is a
-    // read, and the hit must not carry a `usage` that would make the
-    // exclusive-slot and variable-role rules treat it as a second writer.
-    const gate = attributeDescriptor.usageRequiresSibling;
-    const writes = gate === undefined || ctx.parent?.[gate] === true;
     return [
       {
         kind: 'attribute',
@@ -502,7 +504,7 @@ const walkString = (
         subject: resolveSubject(attributeDescriptor.subject, path, ctx),
         requireType: attributeDescriptor.requireType,
         existence: attributeDescriptor.existence,
-        usage: writes ? attributeDescriptor.usage : undefined,
+        usage: attributeDescriptor.usage,
         exclusive: attributeDescriptor.exclusive,
         ownedOptions: attributeDescriptor.ownedOptions,
         stageManagedOptions: attributeDescriptor.stageManagedOptions,
@@ -520,6 +522,7 @@ const walkString = (
     if (entity === undefined) return [];
     return [{ kind: 'type', path, typeId: value, entity }];
   }
+  if (plan.layout) return [{ kind: 'layout', path, layoutId: value }];
   const assetDescriptor = plan.asset;
   if (assetDescriptor) {
     // The walker tolerates invalid partial documents, but only a value that
@@ -719,6 +722,10 @@ export const isAttributeHit = (
 export const isTypeHit = (
   hit: ReferenceHit,
 ): hit is { kind: 'type' } & EntityTypeReferenceHit => hit.kind === 'type';
+
+export const isLayoutHit = (
+  hit: ReferenceHit,
+): hit is { kind: 'layout' } & LayoutReferenceHit => hit.kind === 'layout';
 
 export const isAssetHit = (
   hit: ReferenceHit,

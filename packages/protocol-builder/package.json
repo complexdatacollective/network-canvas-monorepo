@@ -18,6 +18,7 @@
     "./codebook/variableValidation": "./src/codebook/variableValidation.ts",
     "./editors/defineStageEditor": "./src/editors/defineStageEditor.tsx",
     "./editors/family-pedigree/participantWordingSettings": "./src/editors/family-pedigree/sections/participantWordingSettings.ts",
+    "./editors/dyad-census/drawnCensusPairs": "./src/editors/dyad-census/sections/drawnCensusPairs.ts",
     "./editors/finish-session/finishSessionMessages": "./src/editors/finish-session/sections/finishSessionMessages.ts",
     "./editors/language-chooser/languageChooserWording": "./src/editors/language-chooser/sections/languageChooserWording.tsx",
     "./editors/narrative-pedigree/narrativePedigreeMessages": "./src/editors/narrative-pedigree/sections/narrativePedigreeMessages.ts",

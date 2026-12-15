@@ -11,6 +11,7 @@ import Section from '@codaco/fresco-ui/Section';
 
 import { useStageEditorForm } from '../../form/stageEditorContext.ts';
 import {
+  type ProtocolBuilderProtocolContext,
   variablesForSubject,
   type CodebookSubject,
 } from '../../protocol-context.ts';
@@ -40,6 +41,11 @@ export type CodebookVariableValidationSectionProps = Readonly<{
    * other one, and Architect names it so. See `CategoricalBinPromptsSection`.
    */
   description?: MessageDescriptor;
+  /**
+   * Said in place of the default title, where a stage shows several of these
+   * sections and each needs a name of its own.
+   */
+  title?: string;
   /** Whether the field above this section is itself unavailable. */
   disabled?: boolean;
   /**
@@ -85,6 +91,7 @@ export default function CodebookVariableValidationSection({
   subject,
   variableId,
   description,
+  title,
   disabled = false,
   stageRendering,
   unavailableRules,
@@ -113,7 +120,10 @@ export default function CodebookVariableValidationSection({
       subject={subject}
       variableId={variableId}
       variables={variables}
-      title={intl.formatMessage(validationSectionMessages.sectionTitle)}
+      layouts={protocolContext.codebook.layouts}
+      title={
+        title ?? intl.formatMessage(validationSectionMessages.sectionTitle)
+      }
       description={intl.formatMessage(
         description ?? validationSectionMessages.sectionDescription,
       )}
@@ -153,6 +163,7 @@ function VariableValidationSection({
   subject,
   variableId,
   variables,
+  layouts,
   title,
   description,
   disabled,
@@ -162,6 +173,7 @@ function VariableValidationSection({
   subject: CodebookSubject;
   variableId: string;
   variables: Readonly<Record<string, unknown>>;
+  layouts: ProtocolBuilderProtocolContext['codebook']['layouts'];
   title: string;
   description: string;
   disabled: boolean;
@@ -267,6 +279,7 @@ function VariableValidationSection({
         subject,
         authoritativeDocument: document,
         variableId,
+        layouts,
         // An empty map REMOVES the key rather than storing `{}`: absence is
         // how the protocol schema spells "no rules", and a stored empty
         // object would go on saying something about an attribute nothing

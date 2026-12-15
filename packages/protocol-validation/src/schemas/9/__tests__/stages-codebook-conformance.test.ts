@@ -25,158 +25,19 @@ import { sociogramStage } from '../stages/sociogram.ts';
  * schema enforces on its own.
  */
 
-describe('Sociogram edges.create + highlight.allowHighlighting (#673)', () => {
-  const baseStage = {
-    id: testId('soc1'),
-    label: localized('Sociogram'),
-    type: 'Sociogram' as const,
-    subject: { entity: 'node' as const, type: 'person' },
-    background: { concentricCircles: 4 },
-  };
-
-  it('accepts a prompt with only edges.create set', () => {
-    const result = sociogramStage.safeParse({
-      ...baseStage,
-      prompts: [
-        {
-          id: testId('p1'),
-          text: localized('Connect'),
-          layout: { layoutVariable: 'pos' },
-          edges: { create: 'friend' },
-        },
-      ],
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('accepts a prompt with only highlight.allowHighlighting set', () => {
-    const result = sociogramStage.safeParse({
-      ...baseStage,
-      prompts: [
-        {
-          id: testId('p1'),
-          text: localized('Highlight'),
-          layout: { layoutVariable: 'pos' },
-          highlight: { allowHighlighting: true, variable: 'isClose' },
-        },
-      ],
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('rejects a prompt with both edges.create and highlight.allowHighlighting set', () => {
-    const result = sociogramStage.safeParse({
-      ...baseStage,
-      prompts: [
-        {
-          id: testId('p1'),
-          text: localized('Both'),
-          layout: { layoutVariable: 'pos' },
-          edges: { create: 'friend' },
-          highlight: { allowHighlighting: true, variable: 'isClose' },
-        },
-      ],
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      const issue = result.error.issues.find((i) =>
-        i.message.toLowerCase().includes('highlight'),
-      );
-      expect(issue).toBeDefined();
-    }
-  });
-
-  it('accepts a prompt with edges.create and highlight present but allowHighlighting false', () => {
-    const result = sociogramStage.safeParse({
-      ...baseStage,
-      prompts: [
-        {
-          id: testId('p1'),
-          text: localized('Create only'),
-          layout: { layoutVariable: 'pos' },
-          edges: { create: 'friend' },
-          highlight: { allowHighlighting: false },
-        },
-      ],
-    });
-    expect(result.success).toBe(true);
-  });
-
-  it('rejects a prompt with allowHighlighting enabled but no highlight variable', () => {
-    const result = sociogramStage.safeParse({
-      ...baseStage,
-      prompts: [
-        {
-          id: testId('p1'),
-          text: localized('Highlight'),
-          layout: { layoutVariable: 'pos' },
-          highlight: { allowHighlighting: true },
-        },
-      ],
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      const issue = result.error.issues.find((i) =>
-        i.message.includes('highlight.variable is required'),
-      );
-      expect(issue).toBeDefined();
-    }
-  });
-
-  it('rejects a prompt with an empty edges object', () => {
-    const result = sociogramStage.safeParse({
-      ...baseStage,
-      prompts: [
-        {
-          id: testId('p1'),
-          text: localized('Edges'),
-          layout: { layoutVariable: 'pos' },
-          edges: {},
-        },
-      ],
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      const issue = result.error.issues.find((i) =>
-        i.message.includes('edges must set create'),
-      );
-      expect(issue).toBeDefined();
-    }
-  });
-
-  it('rejects a prompt whose edges only set an empty display array', () => {
-    const result = sociogramStage.safeParse({
-      ...baseStage,
-      prompts: [
-        {
-          id: testId('p1'),
-          text: localized('Edges'),
-          layout: { layoutVariable: 'pos' },
-          edges: { display: [] },
-        },
-      ],
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      const issue = result.error.issues.find((i) =>
-        i.message.includes('edges must set create'),
-      );
-      expect(issue).toBeDefined();
-    }
-  });
-
+describe('Sociogram background', () => {
   it('rejects a background with an empty-string image', () => {
     const result = sociogramStage.safeParse({
       id: testId('soc1'),
       label: localized('Sociogram'),
       type: 'Sociogram' as const,
-      subject: { entity: 'node' as const, type: 'person' },
+      subject: { entity: 'node' as const, types: ['person'] },
+      layout: 'pos',
       background: { image: '' },
       prompts: [
         {
           id: testId('p1'),
           text: localized('Position'),
-          layout: { layoutVariable: 'pos' },
         },
       ],
     });
@@ -192,7 +53,7 @@ describe('Geospatial targetFeatureProperty (#674)', () => {
     label: localized('Geospatial'),
     type: 'Geospatial' as const,
     outsideAreasLabel: localized('Outside Selectable Areas'),
-    subject: { entity: 'node' as const, type: 'person' },
+    subject: { entity: 'node' as const, types: ['person'] },
     prompts: [
       { id: testId('p1'), text: localized('Pick a place'), variable: 'home' },
     ],
@@ -355,7 +216,7 @@ describe('Narrative preset label non-empty', () => {
     id: testId('narr1'),
     label: localized('Narrative'),
     type: 'Narrative' as const,
-    subject: { entity: 'node' as const, type: 'person' },
+    subject: { entity: 'node' as const, types: ['person'] },
     background: { concentricCircles: 4 },
   };
 
@@ -366,7 +227,7 @@ describe('Narrative preset label non-empty', () => {
         {
           id: testId('preset1'),
           label: localized('Overview'),
-          layoutVariable: 'pos',
+          layout: 'pos',
         },
       ],
     });
@@ -376,9 +237,7 @@ describe('Narrative preset label non-empty', () => {
   it('rejects a preset with an empty label', () => {
     const result = narrativeStage.safeParse({
       ...baseStage,
-      presets: [
-        { id: testId('preset1'), label: localized(''), layoutVariable: 'pos' },
-      ],
+      presets: [{ id: testId('preset1'), label: localized(''), layout: 'pos' }],
     });
     expect(parseIssues(result)).toEqual([
       { path: 'presets.0.label.en', code: 'too_small' },
@@ -393,7 +252,7 @@ describe('Narrative preset label non-empty', () => {
         {
           id: testId('preset1'),
           label: localized('Overview'),
-          layoutVariable: 'pos',
+          layout: 'pos',
         },
       ],
     });
@@ -408,7 +267,7 @@ describe('Narrative preset label non-empty', () => {
         {
           id: testId('preset1'),
           label: localized('Overview'),
-          layoutVariable: 'pos',
+          layout: 'pos',
         },
       ],
     });
@@ -471,7 +330,7 @@ describe('NameGeneratorRoster dataSource and matchProperties non-empty', () => {
     type: 'NameGeneratorRoster' as const,
     allAddedNotice: localized('There is nothing left to add from this list.'),
     unnamedLabel: localized('Unnamed {count}'),
-    subject: { entity: 'node' as const, type: 'person' },
+    subject: { entity: 'node' as const, types: ['person'] },
     dataSource: 'roster-asset',
     panelTitle: localized('Available to add'),
     prompts: [{ id: testId('p1'), text: localized('Pick someone') }],

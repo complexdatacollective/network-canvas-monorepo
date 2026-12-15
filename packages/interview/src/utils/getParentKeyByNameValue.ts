@@ -1,15 +1,24 @@
-import type { EntityDefinition } from '@codaco/protocol-validation';
+import type {
+  Codebook,
+  EntityDefinition,
+  NodeDefinition,
+} from '@codaco/protocol-validation';
 
 import { asOptionName } from './optionName';
 
 type Variables = NonNullable<EntityDefinition['variables']>;
+type Layouts = NonNullable<Codebook['layouts']>;
+type RosterLayoutNames = NonNullable<NodeDefinition['rosterLayoutNames']>;
 
 /**
  * Names are compared in NFC. A researcher's variable name is stored in NFC, but
  * the header of a data file produced elsewhere (a spreadsheet exported on
  * macOS, say) may spell the same text decomposed.
  */
-const findVariableIdByName = (variables: Variables, name: string) => {
+const findVariableIdByName = (
+  variables: Readonly<Record<string, { name: string }>>,
+  name: string,
+) => {
   const target = name.normalize('NFC');
 
   return Object.entries(variables).find(
@@ -68,6 +77,33 @@ const findCategoricalKey = (variables: Variables, toFind: string) => {
   return null;
 };
 
+const findLayoutKey = (
+  layouts: Layouts | undefined,
+  rosterLayoutNames: RosterLayoutNames | undefined,
+  toFind: string,
+) => {
+  if (!layouts) {
+    return undefined;
+  }
+  const findLayoutIdByName = (name: string) => {
+    const target = name.normalize('NFC');
+    return (
+      Object.entries(rosterLayoutNames ?? {}).find(
+        ([rosterName]) => rosterName.normalize('NFC') === target,
+      )?.[1] ?? findVariableIdByName(layouts, name)
+    );
+  };
+  const bareId = findLayoutIdByName(toFind);
+  if (bareId !== undefined) {
+    return bareId;
+  }
+  if (!(toFind.endsWith('_x') || toFind.endsWith('_y'))) {
+    return undefined;
+  }
+  const layoutId = findLayoutIdByName(toFind.slice(0, -2));
+  return layoutId === undefined ? undefined : `${layoutId}${toFind.slice(-2)}`;
+};
+
 /**
  * Utility function that can be used to help with translating external data
  * variable labels to UUIDs, if a match is possible.
@@ -81,6 +117,14 @@ const findCategoricalKey = (variables: Variables, toFind: string) => {
  * codebook.node.uuid.name === toFind. Where this child object is found, its key within
  * the parent object is returned.
  *
+ * A `<layout name>` attribute, as a JSON roster writes a position, resolves
+ * to `<layout id>`, and a `<layout name>_x` or `<layout name>_y` column, as an
+ * export writes one, to `<layout id>_x` or `<layout id>_y`, against {layouts}
+ * only: a variable is never a layout. A layout name is looked up first in
+ * {rosterLayoutNames}, the roster names that the node type gives layouts,
+ * and then among the layouts' own names. A variable of the same name comes
+ * first.
+ *
  * Finally, if neither approach finds a UUID, {toFind} is returned.
  *
  * Names and option values are matched in NFC, and the keys of {variables} are
@@ -90,10 +134,14 @@ const findCategoricalKey = (variables: Variables, toFind: string) => {
 const getParentKeyByNameValue = (
   variables: Variables | undefined,
   toFind: string,
+  layouts?: Layouts,
+  rosterLayoutNames?: RosterLayoutNames,
 ) => {
+  const layoutKey = findLayoutKey(layouts, rosterLayoutNames, toFind);
+
   // No entity definition for this type
   if (!variables || Object.keys(variables).length === 0) {
-    return toFind;
+    return layoutKey ?? toFind;
   }
 
   // Immediate match
@@ -106,15 +154,8 @@ const getParentKeyByNameValue = (
     return idByName;
   }
 
-  // possible location
-  if (toFind.endsWith('_x') || toFind.endsWith('_y')) {
-    const locationId = findVariableIdByName(
-      variables,
-      toFind.slice(0, toFind.length - 2),
-    );
-    if (locationId !== undefined) {
-      return `${locationId}${toFind.slice(toFind.length - 2)}`;
-    }
+  if (layoutKey !== undefined) {
+    return layoutKey;
   }
 
   // possible categorical

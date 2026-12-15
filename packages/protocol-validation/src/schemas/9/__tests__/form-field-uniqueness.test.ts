@@ -40,7 +40,7 @@ const pedigreeStage = (form?: ReturnType<typeof field>[]) => ({
   label: localized('Family Pedigree'),
   type: 'FamilyPedigree' as const,
   wording: familyPedigreeWordingIn(),
-  subject: { entity: 'node' as const, type: 'person' },
+  subject: { entity: 'node' as const, types: ['person'] },
   prompt: localized('Build your family'),
   nodeConfiguration: {
     nameAttribute: 'name',
@@ -194,7 +194,7 @@ describe('form field variable uniqueness', () => {
             id: testId('af1'),
             type: 'AlterForm',
             label: localized('Alter form'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             form: { fields: [field('name', 'Name?'), field('age', 'Age?')] },
           },
         ],
@@ -234,7 +234,7 @@ describe('form field variable uniqueness', () => {
             id: testId('af1'),
             type: 'AlterForm',
             label: localized('Alter form'),
-            subject: { entity: 'node', type: 'person' },
+            subject: { entity: 'node', types: ['person'] },
             form: { fields: [field('name', 'Name?'), field('name', 'Again?')] },
           },
         ],
@@ -271,7 +271,7 @@ describe('form field id uniqueness', () => {
     id: testId(id),
     type: 'AlterForm',
     label: localized('Alter form'),
-    subject: { entity: 'node', type: 'person' },
+    subject: { entity: 'node', types: ['person'] },
     form: { fields },
   });
 
@@ -300,11 +300,17 @@ describe('form field id uniqueness', () => {
           id: testId('nc1'),
           label: localized('Build the network'),
           type: 'NetworkComposer',
-          subject: { entity: 'node', type: 'person' },
-          quickAdd: 'name',
-          layoutVariable: 'layoutPosition',
+          nodes: [
+            {
+              id: testId('personEntry'),
+              subject: { entity: 'node' as const, type: 'person' },
+              label: localized('Person'),
+              quickAdd: 'name',
+              form: { fields: [composerField('same', 'age', 'Number')] },
+            },
+          ],
+          layout: 'layoutPosition',
           background: { concentricCircles: 4 },
-          nodeForm: { fields: [composerField('same', 'age', 'Number')] },
           edges: [
             {
               id: testId('nc1-knows'),
@@ -319,7 +325,7 @@ describe('form field id uniqueness', () => {
       ],
     });
     expect(paths).toEqual([
-      'stages.2.nodeForm.fields.0.id',
+      'stages.2.nodes.0.form.fields.0.id',
       'stages.2.edges.0.form.fields.0.id',
     ]);
   });

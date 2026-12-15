@@ -1,7 +1,7 @@
 ---
 title: Mettre en œuvre le CEGRM
 navOrder: 3
-translatedFrom: 3fd2656fbc0788c9414fff68546bc02f0de1b42f
+translatedFrom: 7a648661cd87f64d8dbb659d3953237d485397b9
 ---
 
 <SummaryCard duration="60 minutes">
@@ -72,7 +72,7 @@ Network Canvas représente un CEGRM sous la forme d’un entretien en 16 étapes
 
 ![La séquence du CEGRM, qui passe de l’arbre généalogique familial aux personnes extérieures à la famille.](/assets/img/cegrm-tutorial/interview-sequence.jpg 'Les étapes « Family pedigree », « Beyond the family » et « People in your life » dans la chronologie du protocole')
 
-Modifier l’ordre peut modifier le sens des données. L’étape consacrée aux relations avec les personnes non apparentées suppose que l’arbre généalogique familial a déjà été dessiné. L’étape « Narration » suppose qu’une étape « Sociogramme » a établi une disposition stable. Après avoir réordonné le protocole, vérifiez chaque filtre d’étape, chaque attribut de disposition et chaque instruction destinée aux personnes qui mènent les entretiens. La chronologie enregistre ces dépendances en plus de l’ordre de présentation.
+Modifier l’ordre peut modifier le sens des données. L’étape consacrée aux relations avec les personnes non apparentées suppose que l’arbre généalogique familial a déjà été dessiné. L’étape « Narration » suppose qu’une étape « Sociogramme » a établi une disposition stable. Après avoir réordonné le protocole, vérifiez chaque filtre d’étape, chaque disposition et chaque instruction destinée aux personnes qui mènent les entretiens. La chronologie enregistre ces dépendances en plus de l’ordre de présentation.
 
 ## Utiliser un seul type de nœud de personne pour tout le monde social {#use-one-person-node-type-for-the-whole-social-world}
 
@@ -149,9 +149,9 @@ Les quatre consignes suivantes mettent en œuvre les domaines d’échange color
 
 Chaque consigne de soutien met des personnes en évidence et écrit un attribut de nœud booléen : `exch_information`, `exch_tangible`, `exch_emotional` ou `exch_spiritual`. Cela reproduit le geste d’origine qui consistait à placer un symbole coloré à côté d’une personne. En termes analytiques, cela enregistre une relation de soutien entre l’ego (la personne participante, au centre de son réseau) et une autre personne, telle que la personne participante la déclare, et non un échange orienté entre chaque paire de personnes de la carte.
 
-Cette mise en œuvre reprend les désignations de l’ego vers une personne prévues par le modèle fourni. Les questions de recherche portant sur le fait de **donner ou de recevoir**, la réciprocité ou le soutien entre deux membres du réseau nécessitent des types de lien orientés ou des attributs de lien. Un attribut de nœud booléen ne code pas de direction, quel que soit l’emploi du mot « exchange » (« échange ») dans la consigne.
+Cette mise en œuvre reprend les désignations de l’ego vers une personne prévues par le modèle fourni. Les questions de recherche portant sur le fait de **donner ou de recevoir**, la réciprocité ou le soutien entre deux membres du réseau nécessitent des [types de liens orientés](/fr/design-protocols/key-concepts/codebook#directed-edge-types) ou des attributs de lien. Un attribut de nœud booléen ne code pas de direction, quel que soit l’emploi du mot « exchange » (« échange ») dans la consigne.
 
-L’étape « Sociogramme » dispose les personnes automatiquement pendant la consigne sur `knows` et enregistre leurs positions dans l’attribut `layout`. Les quatre consignes de soutien réutilisent ces positions. Cette stabilité rend la comparaison visuelle possible : un changement de couleur ou de mise en évidence a un sens parce que la carte elle-même n’a pas été réorganisée.
+L’étape « Sociogramme » dispose les personnes automatiquement pendant la consigne sur `knows` et enregistre leurs positions dans la [disposition](/fr/design-protocols/key-concepts/codebook#layouts) de l’étape, nommée `layout`. Les quatre consignes de soutien utilisent la même disposition : elles affichent donc ces positions. Cette stabilité rend la comparaison visuelle possible : un changement de couleur ou de mise en évidence a un sens parce que la carte elle-même n’a pas été réorganisée.
 
 ## Conserver les rôles de communication familiale {#preserve-the-family-communication-roles}
 

@@ -117,10 +117,6 @@
                 "value": 3
               }
             ]
-          },
-          "934ccc36-1a68-5e1d-87dd-b78dd0dcaab9": {
-            "name": "family_layout",
-            "type": "layout"
           }
         }
       }
@@ -130,6 +126,11 @@
         "name": "Knows",
         "color": "edge-color-seq-1",
         "variables": {}
+      }
+    },
+    "layouts": {
+      "934ccc36-1a68-5e1d-87dd-b78dd0dcaab9": {
+        "name": "family_layout"
       }
     }
   },
@@ -162,7 +163,7 @@
       "type": "NameGenerator",
       "subject": {
         "entity": "node",
-        "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e"
+        "types": ["0c277a33-2b8f-5150-809e-c90a5ae1b63e"]
       },
       "form": {
         "fields": [
@@ -230,7 +231,7 @@
       "type": "AlterForm",
       "subject": {
         "entity": "node",
-        "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e"
+        "types": ["0c277a33-2b8f-5150-809e-c90a5ae1b63e"]
       },
       "form": {
         "fields": [
@@ -265,7 +266,7 @@
       "type": "OrdinalBin",
       "subject": {
         "entity": "node",
-        "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e"
+        "types": ["0c277a33-2b8f-5150-809e-c90a5ae1b63e"]
       },
       "prompts": [
         {
@@ -286,7 +287,7 @@
       "type": "Sociogram",
       "subject": {
         "entity": "node",
-        "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e"
+        "types": ["0c277a33-2b8f-5150-809e-c90a5ae1b63e"]
       },
       "background": {
         "concentricCircles": 3,
@@ -297,18 +298,12 @@
           "id": "32653099-a030-57fe-a801-0b9ae86b6659",
           "text": {
             "en-US": "Place people on the map in a way that makes sense to you. You can put people closer to the centre if they feel closer to you."
-          },
-          "layout": {
-            "layoutVariable": "934ccc36-1a68-5e1d-87dd-b78dd0dcaab9"
           }
         },
         {
           "id": "aeba8608-4b99-58a0-813a-7e5602fc4605",
           "text": {
             "en-US": "Which people know one another? Connect them if you want to."
-          },
-          "layout": {
-            "layoutVariable": "934ccc36-1a68-5e1d-87dd-b78dd0dcaab9"
           },
           "edges": {
             "create": "d55899cd-98bd-581e-a6d8-4251a45dd221",
@@ -320,66 +315,67 @@
           "text": {
             "en-US": "Who on this map feels like family to you right now?"
           },
-          "layout": {
-            "layoutVariable": "934ccc36-1a68-5e1d-87dd-b78dd0dcaab9"
-          },
-          "highlight": {
-            "allowHighlighting": true,
-            "variable": "b095f131-10a8-5eb2-8e30-b94b29a98769"
-          },
           "edges": {
             "display": ["d55899cd-98bd-581e-a6d8-4251a45dd221"]
-          }
+          },
+          "highlight": [
+            {
+              "id": "0947d742-e479-4a39-b057-0ad860d5df4c",
+              "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e",
+              "variable": "b095f131-10a8-5eb2-8e30-b94b29a98769"
+            }
+          ]
         },
         {
           "id": "03d59d06-0e65-5148-9461-095845ea04a5",
           "text": {
             "en-US": "Who can you turn to when you need to talk about something personal?"
           },
-          "layout": {
-            "layoutVariable": "934ccc36-1a68-5e1d-87dd-b78dd0dcaab9"
-          },
-          "highlight": {
-            "allowHighlighting": true,
-            "variable": "c3fedc1a-67c7-5751-a7e7-26ad69c4eb1a"
-          },
           "edges": {
             "display": ["d55899cd-98bd-581e-a6d8-4251a45dd221"]
-          }
+          },
+          "highlight": [
+            {
+              "id": "78a143e7-bd75-4db4-b5c9-dfe5a075d82b",
+              "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e",
+              "variable": "c3fedc1a-67c7-5751-a7e7-26ad69c4eb1a"
+            }
+          ]
         },
         {
           "id": "dce616da-e2e4-590d-9f7c-9c13544be15b",
           "text": {
             "en-US": "Who helps with everyday needs, such as a place to stay, transport or practical advice?"
           },
-          "layout": {
-            "layoutVariable": "934ccc36-1a68-5e1d-87dd-b78dd0dcaab9"
-          },
-          "highlight": {
-            "allowHighlighting": true,
-            "variable": "e30f5f02-6af0-54bf-8703-4fef629130a0"
-          },
           "edges": {
             "display": ["d55899cd-98bd-581e-a6d8-4251a45dd221"]
-          }
+          },
+          "highlight": [
+            {
+              "id": "9a1955a9-d7c1-4d5e-9616-7cac05a7d66c",
+              "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e",
+              "variable": "e30f5f02-6af0-54bf-8703-4fef629130a0"
+            }
+          ]
         },
         {
           "id": "55256163-12f5-5d1e-996c-66ad69687b57",
           "text": {
             "en-US": "Who helps you feel recognised and accepted as you are?"
           },
-          "layout": {
-            "layoutVariable": "934ccc36-1a68-5e1d-87dd-b78dd0dcaab9"
-          },
-          "highlight": {
-            "allowHighlighting": true,
-            "variable": "9495f2bf-b7d1-5a80-9e9c-6ea413cb96bc"
-          },
           "edges": {
             "display": ["d55899cd-98bd-581e-a6d8-4251a45dd221"]
-          }
+          },
+          "highlight": [
+            {
+              "id": "9dbd1655-a4f1-4c25-ba5c-ff7aeb00adf4",
+              "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e",
+              "variable": "9495f2bf-b7d1-5a80-9e9c-6ea413cb96bc"
+            }
+          ]
         }
-      ]
+      ],
+      "layout": "934ccc36-1a68-5e1d-87dd-b78dd0dcaab9"
     },
     {
       "id": "bbfc9a04-52b9-5a1f-b5a0-44a872a5dcc1",
@@ -398,7 +394,7 @@
       "type": "Narrative",
       "subject": {
         "entity": "node",
-        "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e"
+        "types": ["0c277a33-2b8f-5150-809e-c90a5ae1b63e"]
       },
       "background": {
         "concentricCircles": 3,
@@ -415,7 +411,6 @@
           "label": {
             "en-US": "Everyone on your map"
           },
-          "layoutVariable": "934ccc36-1a68-5e1d-87dd-b78dd0dcaab9",
           "edges": {
             "display": [
               {
@@ -426,43 +421,67 @@
                 }
               }
             ]
-          }
+          },
+          "layout": "934ccc36-1a68-5e1d-87dd-b78dd0dcaab9"
         },
         {
           "id": "d639c187-adb4-5281-85c4-d0757ecfcb5d",
           "label": {
             "en-US": "Belonging and support"
           },
-          "layoutVariable": "934ccc36-1a68-5e1d-87dd-b78dd0dcaab9",
           "groupVariable": "514a898b-76ad-5f5f-8f28-fe033ef4c9ef",
           "highlight": [
             {
               "id": "e84120c2-7bfc-586f-9ccc-c133b28273b5",
-              "variable": "b095f131-10a8-5eb2-8e30-b94b29a98769",
               "label": {
                 "en-US": "feels_family"
-              }
+              },
+              "attributes": [
+                {
+                  "id": "2accb9b8-ed4e-4ac0-a030-d95051dd715a",
+                  "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e",
+                  "variable": "b095f131-10a8-5eb2-8e30-b94b29a98769"
+                }
+              ]
             },
             {
               "id": "ed134544-eb0f-57bf-ab2f-d5851f9ac49f",
-              "variable": "c3fedc1a-67c7-5751-a7e7-26ad69c4eb1a",
               "label": {
                 "en-US": "emotional_support"
-              }
+              },
+              "attributes": [
+                {
+                  "id": "d7f2871a-e6d9-4792-ac95-f338002462dd",
+                  "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e",
+                  "variable": "c3fedc1a-67c7-5751-a7e7-26ad69c4eb1a"
+                }
+              ]
             },
             {
               "id": "7ae27ed3-9ad5-5780-9d55-929ca8bfd590",
-              "variable": "e30f5f02-6af0-54bf-8703-4fef629130a0",
               "label": {
                 "en-US": "practical_support"
-              }
+              },
+              "attributes": [
+                {
+                  "id": "b8348b78-ffb1-4b1c-96ac-ad358647bbdf",
+                  "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e",
+                  "variable": "e30f5f02-6af0-54bf-8703-4fef629130a0"
+                }
+              ]
             },
             {
               "id": "4f9ca6b5-14e8-51f9-8444-8cbf7c1353a4",
-              "variable": "9495f2bf-b7d1-5a80-9e9c-6ea413cb96bc",
               "label": {
                 "en-US": "identity_affirming"
-              }
+              },
+              "attributes": [
+                {
+                  "id": "f5332bfa-99e4-4336-8fbb-4220d5b15c02",
+                  "type": "0c277a33-2b8f-5150-809e-c90a5ae1b63e",
+                  "variable": "9495f2bf-b7d1-5a80-9e9c-6ea413cb96bc"
+                }
+              ]
             }
           ],
           "edges": {
@@ -475,7 +494,8 @@
                 }
               }
             ]
-          }
+          },
+          "layout": "934ccc36-1a68-5e1d-87dd-b78dd0dcaab9"
         }
       ],
       "interviewScript": "Ask: What makes someone family? Does this map capture your family as you experience it? Who is difficult to place, or missing? Can someone feel like family without offering support? How has this changed? What wording or symbols would you change? Never treat chosen family as an inferior substitute or assume conflict with birth family. Draw only to help discussion; drawings are not exported. Record the qualitative account using the approved procedure."

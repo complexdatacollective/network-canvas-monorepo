@@ -14,17 +14,22 @@ import { useLocalizedText } from '../../../localization/ProtocolLocalization.tsx
 import {
   fixtureStageId,
   fixtureTypeId,
+  fixtureVariableId,
+  loadFixtureStage,
 } from '../../../testing/protocolFixture.ts';
 import { renderStageEditor } from '../../../testing/renderStageEditor.tsx';
 import { testId } from '../../../testing/testId.ts';
 import BuilderSection from '../../BuilderSection.tsx';
 import PromptsSection from '../../PromptsSection.tsx';
 import SubjectSection from '../SubjectSection.tsx';
-import { changeSubjectTo } from './changeSubject.ts';
+import { changeSubjectTo, replaceOnlyNodeTypeWith } from './changeSubject.ts';
 
 const PERSON = fixtureTypeId('node', 'person');
 const FAMILY_MEMBER = fixtureTypeId('node', 'family member');
-const KNOWS = fixtureTypeId('edge', 'knows');
+const FAMILY_GENDER = fixtureVariableId(
+  { entity: 'node', typeName: 'family member' },
+  'genderIdentity',
+);
 
 /** Copy in the fixture protocol's only language, as schema 9 holds it. */
 const en = (text: string) => ({ 'en-US': text });
@@ -32,12 +37,12 @@ const en = (text: string) => ({ 'en-US': text });
 /**
  * A family's own section for one nested behaviour.
  *
- * Registers the LEAF (`behaviours.removeAfterConsideration`) rather than the
+ * Registers the LEAF (`behaviours.automaticLayout`) rather than the
  * container, which is what every real behaviours section does — the schema
  * holds several unrelated switches in one object, and a control per switch is
  * the only way to render them.
  */
-function RemoveAfterConsiderationSection() {
+function AutomaticLayoutSection() {
   return (
     <BuilderSection
       sectionKey="placing-nodes"
@@ -45,23 +50,24 @@ function RemoveAfterConsiderationSection() {
       description="How this task behaves."
     >
       <Field<typeof ToggleField>
-        name="behaviours.removeAfterConsideration"
+        name="behaviours.automaticLayout"
         component={ToggleField}
-        label="Remove alters after they have been considered"
+        label="Lay out the nodes automatically"
       />
     </BuilderSection>
   );
 }
 
 /**
- * A census prompt, which is a question and the edge answering it records.
+ * A Categorical Bin prompt, which is a question and the variable its answers
+ * are written to.
  *
- * The edge is written by a control of its own with a starting value, because
- * a census prompt that names no edge is one the schema refuses — and what
- * these tests are about is the stage being saveable again once the researcher
- * has replaced the prompts the subject change threw away.
+ * The variable is written by a control of its own with a starting value,
+ * because a prompt that names no variable is one the schema refuses — and
+ * what these tests are about is the stage being saveable again once the
+ * researcher has replaced the prompts the subject change threw away.
  */
-function CensusPromptEditor() {
+function BinPromptEditor() {
   return (
     <>
       <Field
@@ -71,16 +77,16 @@ function CensusPromptEditor() {
         required="Enter the question this prompt asks."
       />
       <Field
-        name="createEdge"
-        label="Edge type"
+        name="variable"
+        label="Variable"
         component={InputField}
-        initialValue="knows"
+        initialValue={FAMILY_GENDER}
       />
     </>
   );
 }
 
-function CensusPromptPreview({ item }: RowPreviewProps) {
+function BinPromptPreview({ item }: RowPreviewProps) {
   const localize = useLocalizedText();
   return <span>{localize(item.text).text || 'Empty prompt'}</span>;
 }
@@ -89,8 +95,8 @@ const subjectAndPrompts = (
   <>
     <SubjectSection entity="node" />
     <PromptsSection
-      PromptEditor={CensusPromptEditor}
-      PromptPreview={CensusPromptPreview}
+      PromptEditor={BinPromptEditor}
+      PromptPreview={BinPromptPreview}
     />
   </>
 );
@@ -116,20 +122,14 @@ const writeAPrompt = async (
  * so a reset back to the template is visible, which the fixture's own stage
  * (already holding the default) could never be.
  */
-const censusHoldingNonDefault = {
-  id: fixtureStageId('one-to-many-dyad-census-1'),
-  type: 'OneToManyDyadCensus' as const,
+const narrativeHoldingNonDefault = {
+  id: fixtureStageId('narrative-1'),
+  type: 'Narrative' as const,
   fields: {
-    label: en('One to Many Dyad Census'),
-    subject: { entity: 'node', type: PERSON },
-    behaviours: { removeAfterConsideration: false },
-    prompts: [
-      {
-        id: testId('one-to-many-dyad-census-prompt-1'),
-        text: en('Tap on all the people who this person knows'),
-        createEdge: KNOWS,
-      },
-    ],
+    label: en('Narrative'),
+    subject: { entity: 'node', types: [PERSON] },
+    behaviours: { allowRepositioning: true, automaticLayout: false },
+    presets: [],
   },
 };
 
@@ -138,26 +138,26 @@ describe('resetting a stage whose interface has nested defaults', () => {
    * A section registers the LEAVES of a container it configures, and the store
    * keys fields by exact name. Writing the container alone parks a value at
    * `behaviours` that never reaches the control registered at
-   * `behaviours.removeAfterConsideration`, so the switch would go on showing
+   * `behaviours.automaticLayout`, so the switch would go on showing
    * the previous type's setting while the stage claimed otherwise.
    */
   it('writes each nested default under the name its own control registered', async () => {
     const harness = renderStageEditor({
-      stage: censusHoldingNonDefault,
+      stage: narrativeHoldingNonDefault,
       sections: (
         <>
           <SubjectSection entity="node" />
-          <RemoveAfterConsiderationSection />
+          <AutomaticLayoutSection />
         </>
       ),
     });
 
     const toggle = await screen.findByRole('switch', {
-      name: 'Remove alters after they have been considered',
+      name: 'Lay out the nodes automatically',
     });
     expect(toggle).not.toBeChecked();
 
-    await changeSubjectTo(harness.user, 'family member');
+    await replaceOnlyNodeTypeWith(harness.user, 'person', 'family member');
 
     await waitFor(() => expect(toggle).toBeChecked());
   });
@@ -180,20 +180,12 @@ const A_PERSON_FILTER: SectionDoc = {
   ],
 };
 
-const censusWithAFilter = {
-  id: fixtureStageId('dyad-census-1'),
-  type: 'DyadCensus' as const,
+const binWithAFilter = {
+  id: fixtureStageId('categorical-bin-1'),
+  type: 'CategoricalBin' as const,
   fields: {
-    label: en('Dyad Census'),
-    subject: { entity: 'node', type: PERSON },
+    ...loadFixtureStage('categorical-bin-1').fields,
     filter: A_PERSON_FILTER,
-    prompts: [
-      {
-        id: testId('dyad-census-prompt-1'),
-        text: en('Do these two people know each other?'),
-        createEdge: KNOWS,
-      },
-    ],
   },
 };
 
@@ -201,16 +193,18 @@ describe('resetting a key the researcher has never looked at', () => {
   /**
    * A stage editor with no section for one of its interface's keys still
    * carries that key, and it still describes the old type. Reading only the
-   * form's own values would leave it in the saved stage — a census pointed at
+   * form's own values would leave it in the saved stage — a bin pointed at
    * a new type, still filtered by a rule about the old one through a control
    * nothing on screen mentions.
    */
   it('throws away a key nothing on screen renders', async () => {
     const harness = renderStageEditor({
-      stage: censusWithAFilter,
+      stage: binWithAFilter,
       sections: subjectAndPrompts,
     });
-    await screen.findByText('Do these two people know each other?');
+    await screen.findByText(
+      'What type of contact do you have most with this person?',
+    );
     // Nothing mounted here renders `filter`, so it is in the stage document
     // and nowhere else.
     expect(harness.ownedKeys()).not.toContain('filter');
@@ -219,11 +213,11 @@ describe('resetting a key the researcher has never looked at', () => {
 
     // The reset took the prompts with it, so the stage needs one again before
     // the schema will let it be saved at all.
-    await writeAPrompt(harness.user, 'Are these two people related?');
+    await writeAPrompt(harness.user, 'What gender is this family member?');
     const written = await harness.submit();
 
     expect(written?.stageDocument).toMatchObject({
-      subject: { entity: 'node', type: FAMILY_MEMBER },
+      subject: { entity: 'node', types: [FAMILY_MEMBER] },
     });
     expect(written?.stageDocument).not.toHaveProperty('filter');
   });
@@ -295,8 +289,8 @@ describe('resetting a key the form is holding parked', () => {
   it('throws away a value whose control has since unmounted', async () => {
     const harness = renderStageEditor({
       stage: {
-        ...censusWithAFilter,
-        fields: withoutFilter(censusWithAFilter.fields),
+        ...binWithAFilter,
+        fields: withoutFilter(binWithAFilter.fields),
       },
       sections: (
         <>
@@ -323,11 +317,11 @@ describe('resetting a key the form is holding parked', () => {
     // 3. The researcher changes what the stage collects.
     await changeSubjectTo(harness.user, 'family member');
 
-    await writeAPrompt(harness.user, 'Are these two people related?');
+    await writeAPrompt(harness.user, 'What gender is this family member?');
     const written = await harness.submit();
 
     expect(written?.stageDocument).toMatchObject({
-      subject: { entity: 'node', type: FAMILY_MEMBER },
+      subject: { entity: 'node', types: [FAMILY_MEMBER] },
     });
     expect(written?.stageDocument).not.toHaveProperty('filter');
   });

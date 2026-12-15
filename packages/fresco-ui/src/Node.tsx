@@ -74,6 +74,12 @@ export const isNodeColorSequence = (
   value: unknown,
 ): value is NodeColorSequence => NodeColors.some((color) => color === value);
 
+/**
+ * How a node that cannot be used looks. Shared so that a disabled node, a
+ * dimmed canvas node and an unavailable person draw the same way.
+ */
+export const NODE_UNAVAILABLE_CLASS = 'saturate-50';
+
 const nodeVariants = cva({
   base: [
     // The default focus offset hugs the shape too closely for a filled circle;
@@ -108,7 +114,7 @@ const nodeVariants = cva({
       'custom': '', // Custom color - set via style prop
     },
     disabled: {
-      true: 'pointer-events-none saturate-50',
+      true: NODE_UNAVAILABLE_CLASS,
       false: '',
     },
   },
@@ -430,6 +436,10 @@ export default function Node(props: UINodeProps) {
     onKeyDown: externalKeyDown,
     onKeyUp: externalKeyUp,
     onBlur: externalBlur,
+    onPointerEnter,
+    onPointerOver,
+    onPointerMove,
+    onPointerOut,
     onClick,
     onLongPress,
     labelRevealDisabled = false,
@@ -672,15 +682,26 @@ export default function Node(props: UINodeProps) {
 
   // The press animation, and whatever pointer handlers the host composes. The
   // pointer sequence itself is classified by the recognizer, in both forms.
-  const pointerHandlers = {
-    onPointerDown: composeEventHandlers(
-      nodeProps.onPointerDown,
-      externalPointerDown,
-    ),
-    onPointerUp: composeEventHandlers(nodeProps.onPointerUp, externalPointerUp),
-    onPointerCancel: nodeProps.onPointerCancel,
-    onPointerLeave: nodeProps.onPointerLeave,
-  };
+  // A disabled node still receives pointer events, so that its cursor can say
+  // it is unavailable; it hands none of them on, so a drag source, tooltip or
+  // other host handler stays inert.
+  const pointerHandlers = disabled
+    ? {}
+    : {
+        onPointerDown: composeEventHandlers(
+          nodeProps.onPointerDown,
+          externalPointerDown,
+        ),
+        onPointerUp: composeEventHandlers(
+          nodeProps.onPointerUp,
+          externalPointerUp,
+        ),
+        onPointerCancel: nodeProps.onPointerCancel,
+        onPointerLeave: nodeProps.onPointerLeave,
+      };
+  const hoverHandlers = disabled
+    ? {}
+    : { onPointerEnter, onPointerOver, onPointerMove, onPointerOut };
 
   const layers = (
     <>
@@ -799,6 +820,7 @@ export default function Node(props: UINodeProps) {
       style={rootStyle}
       {...stateAttributes}
       {...pointerHandlers}
+      {...hoverHandlers}
       onKeyDown={composeEventHandlers(externalKeyDown, nodeProps.onKeyDown)}
       onKeyUp={composeEventHandlers(externalKeyUp, nodeProps.onKeyUp)}
       onBlur={composeEventHandlers(nodeProps.onBlur, externalBlur)}

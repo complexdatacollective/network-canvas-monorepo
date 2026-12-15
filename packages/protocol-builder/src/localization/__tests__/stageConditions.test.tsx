@@ -15,6 +15,7 @@ import { renderStageEditor } from '../../testing/renderStageEditor.tsx';
 import { testId } from '../../testing/testId.ts';
 import type { ConditionDraft } from '../conditionText.ts';
 
+const PERSON = fixtureTypeId('node', 'person');
 const KNOWS = fixtureTypeId('edge', 'knows');
 
 const RULES: ConditionDraft = {
@@ -82,6 +83,7 @@ const openCensus = (
             id: testId('dyad-census-prompt-1'),
             text: { 'en-US': prompt },
             createEdge: KNOWS,
+            nodeTypes: [PERSON],
           },
         ],
       },

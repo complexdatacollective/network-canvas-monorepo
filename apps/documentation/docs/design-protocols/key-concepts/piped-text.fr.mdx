@@ -2,7 +2,7 @@
 title: Texte dynamique
 navOrder: 14
 toc: true
-translatedFrom: 45c0b1e631f5da010b72f2e527d62429d45a7fe4
+translatedFrom: 4d119e522ec8ca049862f055eb4c24575ff5ffb9
 ---
 
 <Definition>
@@ -267,6 +267,8 @@ La date du jour et les attributs de la personne participante peuvent être affic
 Lorsque les attributs d’un formulaire sont disponibles, un champ peut afficher n’importe quel attribut du nœud ou du lien sur lequel porte le formulaire, y compris les attributs recueillis lors d’étapes précédentes et l’attribut que recueille le champ lui-même. Lorsque l’attribut n’a pas encore de valeur, le champ affiche la version **Si inconnu** de la valeur. Dans un formulaire, le libellé d’un nœud se met à jour à mesure que la personne participante saisit ses réponses, de la même manière que le libellé affiché sur le nœud.
 
 Dans un formulaire de lien, les libellés des deux nœuds que relie le lien sont proposés sous la forme **Premier nœud : libellé** et **Second nœud : libellé**. Leurs autres attributs ne sont pas proposés, car les nœuds situés à chaque extrémité d’un lien peuvent être de n’importe quel type.
+
+Dans une étape « Recensement des dyades », « Recensement de la force des liens » ou « Recensement des dyades (un à plusieurs) » qui affiche plusieurs types de nœuds, seuls les libellés des nœuds sur lesquels porte la question sont proposés, et non leurs autres attributs, car chaque nœud peut être de n’importe lequel de ces types. De même, une condition (voir [Logique](#logic)) portant sur ces nœuds peut contenir des règles sur les liens et sur la personne participante, mais aucune règle sur les nœuds eux-mêmes. Il en va de même pour les champs des nœuds d’une étape « Compositeur de réseau » lorsque l’étape peut ajouter plusieurs types de nœuds. Cette limite est suivie dans le [ticket n° 2727](https://github.com/complexdatacollective/network-canvas-monorepo/issues/2727).
 
 Certaines chaînes traduisibles n’acceptent jamais de valeurs dynamiques :
 

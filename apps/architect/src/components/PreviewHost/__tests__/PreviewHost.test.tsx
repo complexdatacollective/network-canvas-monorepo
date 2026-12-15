@@ -178,7 +178,7 @@ function makeUnsatisfiableProtocol() {
           en: 'You have completed this task. Click the next arrow to continue.',
         },
         label: { en: 'NG' },
-        subject: { entity: 'node', type: 'node-1' },
+        subject: { entity: 'node', types: ['node-1'] },
         prompts: [{ id: 'p1', text: { en: 'Add people' } }],
         behaviours: { minNodes: 1, maxNodes: 1 },
       },
@@ -280,7 +280,7 @@ function makeConsentRouteProtocol(): CurrentProtocol {
           en: 'You have completed this task. Click the next arrow to continue.',
         },
         label: { en: 'People' },
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
         prompts: [
           { id: createProtocolObjectId(), text: { en: 'Name people' } },
         ],
@@ -300,15 +300,13 @@ function makeConsentRouteProtocol(): CurrentProtocol {
         id: createProtocolObjectId(),
         type: 'Sociogram',
         label: { en: 'Exchanges of support' },
-        subject: { entity: 'node', type: 'person' },
+        subject: { entity: 'node', types: ['person'] },
+        layout: 'layout',
         background: { concentricCircles: 3 },
         prompts: [
           {
             id: createProtocolObjectId(),
             text: { en: 'Place people' },
-            layout: {
-              layoutVariable: asEntityAttributeReference('layout'),
-            },
           },
         ],
       },
@@ -327,13 +325,10 @@ function makeConsentRouteProtocol(): CurrentProtocol {
           shape: { default: 'circle' },
           variables: {
             name: { name: 'Name', type: 'text' },
-            layout: {
-              name: 'Layout',
-              type: 'layout',
-            },
           },
         },
       },
+      layouts: { layout: { name: 'Layout' } },
       edge: {},
       ego: {
         variables: {
@@ -528,7 +523,7 @@ describe('PreviewHost', () => {
             en: 'You have completed this task. Click the next arrow to continue.',
           },
           label: { en: 'NG' },
-          subject: { entity: 'node', type: 'node-1' },
+          subject: { entity: 'node', types: ['node-1'] },
           prompts: [{ id: 'p1', text: { en: 'Add people' } }],
           behaviours: { minNodes: 4, maxNodes: 8 },
         },
@@ -536,7 +531,7 @@ describe('PreviewHost', () => {
           id: 's2',
           type: 'OrdinalBin',
           label: { en: 'OB' },
-          subject: { entity: 'node', type: 'node-1' },
+          subject: { entity: 'node', types: ['node-1'] },
           prompts: [
             { id: 'p2', text: { en: 'How close?' }, variable: 'var-ord' },
           ],
@@ -627,7 +622,7 @@ describe('PreviewHost', () => {
       expect(call.payload.protocol.stages[4]?.id).toBe(FOLLOWING_STAGE_ID);
       expect(
         getLastAvailableAuthoredStageIndex(
-          call.payload.protocol.stages,
+          call.payload.protocol,
           call.payload.session.network,
         ),
       ).toBe(4);
@@ -665,7 +660,7 @@ describe('PreviewHost', () => {
       expect(call.payload.protocol.stages[1]).toHaveProperty('skipLogic');
       expect(
         getLastAvailableAuthoredStageIndex(
-          call.payload.protocol.stages,
+          call.payload.protocol,
           call.payload.session.network,
         ),
       ).toBe(0);

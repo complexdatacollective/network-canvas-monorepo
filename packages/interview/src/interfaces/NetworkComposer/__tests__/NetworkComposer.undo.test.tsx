@@ -10,6 +10,7 @@ import { type ReactNode } from 'react';
 import { Provider } from 'react-redux';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
+import DialogProvider from '@codaco/fresco-ui/dialogs/DialogProvider';
 import { DndStoreProvider } from '@codaco/fresco-ui/dnd/dnd';
 import { asEntityAttributeReference } from '@codaco/protocol-validation';
 import {
@@ -55,9 +56,15 @@ const stage = {
   id: testId('nc1'),
   type: 'NetworkComposer' as const,
   label: { en: 'Network Composer' },
-  subject: { entity: 'node' as const, type: NODE_TYPE },
-  layoutVariable: asEntityAttributeReference(LAYOUT_VAR),
-  quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+  layout: LAYOUT_VAR,
+  nodes: [
+    {
+      id: testId('node-entry'),
+      subject: { entity: 'node' as const, type: NODE_TYPE },
+      label: { en: 'Person' },
+      quickAdd: asEntityAttributeReference(QUICK_ADD_VAR),
+    },
+  ],
   edges: [
     {
       id: testId('edge-config'),
@@ -79,10 +86,6 @@ const codebook = {
       shape: { default: 'circle' as const },
       variables: {
         [QUICK_ADD_VAR]: { name: 'name', type: 'text' },
-        [LAYOUT_VAR]: {
-          name: 'position',
-          type: 'layout',
-        },
       },
     },
   },
@@ -93,6 +96,7 @@ const codebook = {
       variables: {},
     },
   },
+  layouts: { [LAYOUT_VAR]: { name: 'position' } },
   ego: { variables: {} },
 };
 
@@ -149,9 +153,11 @@ function renderInterface(preloadedNodes: unknown[] = []) {
                 onStepChange={() => undefined}
               >
                 <StageMetadataContext.Provider value={registerBeforeNext}>
-                  <TestProtocolLocalization>
-                    {children}
-                  </TestProtocolLocalization>
+                  <DialogProvider>
+                    <TestProtocolLocalization>
+                      {children}
+                    </TestProtocolLocalization>
+                  </DialogProvider>
                 </StageMetadataContext.Provider>
               </CurrentStepProvider>
             </ContractProvider>
@@ -168,7 +174,7 @@ function renderInterface(preloadedNodes: unknown[] = []) {
 
 async function createNodeNamed(name: string) {
   act(() => {
-    fireEvent.click(screen.getByRole('button', { name: /add node/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Person' }));
   });
   const input = await screen.findByRole('textbox', { name: /name/i });
   await act(async () => {
@@ -394,9 +400,11 @@ describe('NetworkComposer keyboard delete (single-select edge)', () => {
                   onStepChange={() => undefined}
                 >
                   <StageMetadataContext.Provider value={registerBeforeNext}>
-                    <TestProtocolLocalization>
-                      {children}
-                    </TestProtocolLocalization>
+                    <DialogProvider>
+                      <TestProtocolLocalization>
+                        {children}
+                      </TestProtocolLocalization>
+                    </DialogProvider>
                   </StageMetadataContext.Provider>
                 </CurrentStepProvider>
               </ContractProvider>

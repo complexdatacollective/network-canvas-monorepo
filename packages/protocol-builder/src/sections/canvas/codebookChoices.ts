@@ -38,13 +38,9 @@ export type EdgeTypeChoice = Readonly<{ value: string; label: string }>;
  * type list it was asked for, and an array literal written at a call site is a
  * new one on every render.
  */
-export const LAYOUT_TYPE = 'layout';
 export const BOOLEAN_TYPE = 'boolean';
 export const CATEGORICAL_TYPE = 'categorical';
 export const TEXT_TYPE = 'text';
-export const LAYOUT_TYPES: readonly VariableType[] = Object.freeze([
-  LAYOUT_TYPE,
-]);
 export const BOOLEAN_TYPES: readonly VariableType[] = Object.freeze([
   BOOLEAN_TYPE,
 ]);
@@ -107,12 +103,8 @@ export type VariableChoiceQuery = Readonly<{
    * through, so a stage that arrives already breaking one of those rules stays
    * editable. An attribute held that is of the wrong TYPE is still marked,
    * because nothing can be recorded in it here.
-   *
-   * A LIST where the control holds one — a tick list of highlight attributes
-   * keeps every attribute it has ticked, for the same reason a select keeps
-   * the one it has chosen.
    */
-  currentValue?: string | readonly string[];
+  currentValue?: string;
 }>;
 
 /**
@@ -124,15 +116,14 @@ export type VariableChoiceQuery = Readonly<{
  * attribute a collaborator adds, renames or deletes while the editor is open
  * changes the list without the section using this doing anything.
  *
- * An attribute of another type than `types` is marked for its type. A picker
- * that needs one type says "Only Layout attributes can be used here."; the
- * one picker that takes several, a form field's, says which types a form
+ * An attribute of another type than `types` is marked for its type. The one
+ * picker that takes several types, a form field's, says which types a form
  * cannot collect.
  *
  * An attribute a form field collects is marked for a picker that WRITES it
  * without validation, and the other way round. A sociogram prompt names
  * attributes the interview writes around the codebook's validation rules — a
- * position the participant drags a node to, a mark a tap toggles — and two
+ * mark a tap toggles — and two
  * writers would disagree about whether the value was checked; a narrative
  * preset writes nothing at all, so `writerClass` says which of the three this
  * picker is.
@@ -229,6 +220,7 @@ export function useSubjectVariableScope(
         : variableNameScope(
             subject.entity,
             variablesForSubject(protocolContext, subject),
+            protocolContext.codebook.layouts,
           ),
     [protocolContext, subject],
   );

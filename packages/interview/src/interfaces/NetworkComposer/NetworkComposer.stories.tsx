@@ -21,10 +21,7 @@ function createComposerInterview(seed: number) {
   const si = new SyntheticInterview(seed);
   const nt = si.addNodeType({ name: 'Person' });
   const quickAddVar = nt.addVariable({ type: 'text', name: 'name' });
-  const layoutVar = nt.addVariable({
-    type: 'layout',
-    name: 'Composer Layout',
-  });
+  const layoutVar = si.addLayout({ name: 'Composer_Layout' });
   const friendship = si.addEdgeType({ name: 'Friendship' });
   return { si, nt, quickAddVar, layoutVar, friendship };
 }
@@ -64,10 +61,14 @@ const buildDefault = () => {
   const { si, quickAddVar, layoutVar, friendship } = createComposerInterview(1);
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
   const stage = si.addStage('NetworkComposer', {
-    quickAdd: quickAddVar.id,
-    layoutVariable: layoutVar.id,
+    nodes: [
+      {
+        quickAdd: quickAddVar.id,
+        form: { fields: [{ component: 'Number', label: 'Age' }] },
+      },
+    ],
+    layout: layoutVar.id,
     initialNodes: { count: 6 },
-    nodeForm: { fields: [{ component: 'Number', label: 'Age' }] },
   });
   stage.addEdgeType({ type: friendship.id });
   si.addEdges([
@@ -98,8 +99,8 @@ const buildEmptyNetwork = () => {
   const { si, quickAddVar, layoutVar, friendship } = createComposerInterview(2);
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
   const stage = si.addStage('NetworkComposer', {
-    quickAdd: quickAddVar.id,
-    layoutVariable: layoutVar.id,
+    nodes: [{ quickAdd: quickAddVar.id }],
+    layout: layoutVar.id,
   });
   stage.addEdgeType({ type: friendship.id });
   si.addInformationStage({ title: 'Complete', text: 'After the main stage.' });
@@ -115,8 +116,8 @@ const buildMultipleEdgeTypes = () => {
   const advice = si.addEdgeType({ name: 'Advice' });
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
   const stage = si.addStage('NetworkComposer', {
-    quickAdd: quickAddVar.id,
-    layoutVariable: layoutVar.id,
+    nodes: [{ quickAdd: quickAddVar.id }],
+    layout: layoutVar.id,
     initialNodes: { count: 6 },
   });
   stage.addEdgeType({ type: friendship.id });
@@ -153,8 +154,8 @@ const buildAutomaticLayout = () => {
   const { si, quickAddVar, layoutVar, friendship } = createComposerInterview(4);
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
   const stage = si.addStage('NetworkComposer', {
-    quickAdd: quickAddVar.id,
-    layoutVariable: layoutVar.id,
+    nodes: [{ quickAdd: quickAddVar.id }],
+    layout: layoutVar.id,
     initialNodes: { count: 6 },
     behaviours: { automaticLayout: true },
   });
@@ -183,27 +184,31 @@ const buildManyAttributes = () => {
   // A long, varied node form so selecting a node overflows the drawer and the
   // attribute list scrolls.
   const stage = si.addStage('NetworkComposer', {
-    quickAdd: quickAddVar.id,
-    layoutVariable: layoutVar.id,
+    nodes: [
+      {
+        quickAdd: quickAddVar.id,
+        form: {
+          fields: [
+            { component: 'Text', label: 'Full name' },
+            { component: 'Text', label: 'Nickname' },
+            { component: 'Number', label: 'Age' },
+            { component: 'Text', label: 'Occupation' },
+            { component: 'Text', label: 'Where they live' },
+            { component: 'RadioGroup', label: 'How close are you?' },
+            { component: 'Boolean', label: 'Do you live together?' },
+            { component: 'Toggle', label: 'Seen in the last month?' },
+            { component: 'LikertScale', label: 'How often do you talk?' },
+            { component: 'CheckboxGroup', label: 'How do you keep in touch?' },
+            { component: 'Number', label: 'Years known' },
+            { component: 'TextArea', label: 'How did you meet?' },
+            { component: 'Text', label: 'Phone number' },
+            { component: 'TextArea', label: 'Anything else to note?' },
+          ],
+        },
+      },
+    ],
+    layout: layoutVar.id,
     initialNodes: { count: 3 },
-    nodeForm: {
-      fields: [
-        { component: 'Text', label: 'Full name' },
-        { component: 'Text', label: 'Nickname' },
-        { component: 'Number', label: 'Age' },
-        { component: 'Text', label: 'Occupation' },
-        { component: 'Text', label: 'Where they live' },
-        { component: 'RadioGroup', label: 'How close are you?' },
-        { component: 'Boolean', label: 'Do you live together?' },
-        { component: 'Toggle', label: 'Seen in the last month?' },
-        { component: 'LikertScale', label: 'How often do you talk?' },
-        { component: 'CheckboxGroup', label: 'How do you keep in touch?' },
-        { component: 'Number', label: 'Years known' },
-        { component: 'TextArea', label: 'How did you meet?' },
-        { component: 'Text', label: 'Phone number' },
-        { component: 'TextArea', label: 'Anything else to note?' },
-      ],
-    },
   });
   stage.addEdgeType({ type: friendship.id });
   si.addEdges([[0, 1]], friendship.id);
@@ -223,7 +228,7 @@ const buildConvexHulls = () => {
   const si = new SyntheticInterview(8);
   const nt = si.addNodeType({ name: 'Person' });
   const quickAddVar = nt.addVariable({ type: 'text', name: 'name' });
-  const layoutVar = nt.addVariable({ type: 'layout', name: 'Composer Layout' });
+  const layoutVar = si.addLayout({ name: 'Composer_Layout' });
   const community = nt.addVariable({
     type: 'categorical',
     name: 'Community',
@@ -242,8 +247,8 @@ const buildConvexHulls = () => {
   const friendship = si.addEdgeType({ name: 'Friendship' });
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
   const stage = si.addStage('NetworkComposer', {
-    quickAdd: quickAddVar.id,
-    layoutVariable: layoutVar.id,
+    nodes: [{ quickAdd: quickAddVar.id }],
+    layout: layoutVar.id,
     initialNodes: { count: 8 },
     convexHullVariable: community.id,
   });
@@ -268,8 +273,8 @@ const buildBackgroundImage = () => {
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
   const bgAssetId = 'bg-map-1';
   const stage = si.addStage('NetworkComposer', {
-    quickAdd: quickAddVar.id,
-    layoutVariable: layoutVar.id,
+    nodes: [{ quickAdd: quickAddVar.id }],
+    layout: layoutVar.id,
     initialNodes: { count: 6 },
     background: { image: bgAssetId },
   });
@@ -298,17 +303,21 @@ const validatedAgeInterview = (
     createComposerInterview(12);
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
   const stage = si.addStage('NetworkComposer', {
-    quickAdd: quickAddVar.id,
-    layoutVariable: layoutVar.id,
-    nodeForm: {
-      fields: [
-        {
-          component: 'Number',
-          label: 'Age',
-          validation: { minValue: 1, maxValue: 120 },
+    nodes: [
+      {
+        quickAdd: quickAddVar.id,
+        form: {
+          fields: [
+            {
+              component: 'Number',
+              label: 'Age',
+              validation: { minValue: 1, maxValue: 120 },
+            },
+          ],
         },
-      ],
-    },
+      },
+    ],
+    layout: layoutVar.id,
   });
   stage.addEdgeType({ type: friendship.id });
   for (const { id, name, position } of people) {
@@ -501,12 +510,12 @@ const buildEncryptedNames = () => {
     name: 'name',
     encrypted: true,
   });
-  const layoutVar = nt.addVariable({ type: 'layout', name: 'Composer Layout' });
+  const layoutVar = si.addLayout({ name: 'Composer_Layout' });
   const friendship = si.addEdgeType({ name: 'Friendship' });
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
   const stage = si.addStage('NetworkComposer', {
-    quickAdd: quickAddVar.id,
-    layoutVariable: layoutVar.id,
+    nodes: [{ quickAdd: quickAddVar.id }],
+    layout: layoutVar.id,
   });
   stage.addEdgeType({ type: friendship.id });
   si.addInformationStage({ title: 'Complete', text: 'After the main stage.' });
@@ -522,7 +531,7 @@ export const EncryptedNames: Story = {
   render: () => <NetworkComposerStoryWrapper buildFn={buildEncryptedNames} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const addNode = await canvas.findByRole('button', { name: /add node/i });
+    const addNode = await canvas.findByRole('button', { name: 'Person' });
 
     await userEvent.click(addNode);
     // The interview's passphrase banner, and its key button's hidden
@@ -555,9 +564,13 @@ const buildUndoInDrawer = () => {
   const { si, quickAddVar, layoutVar } = createComposerInterview(12);
   si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
   si.addStage('NetworkComposer', {
-    quickAdd: quickAddVar.id,
-    layoutVariable: layoutVar.id,
-    nodeForm: { fields: [{ component: 'Number', label: 'Age' }] },
+    nodes: [
+      {
+        quickAdd: quickAddVar.id,
+        form: { fields: [{ component: 'Number', label: 'Age' }] },
+      },
+    ],
+    layout: layoutVar.id,
   });
   si.addInformationStage({ title: 'Complete', text: 'After the main stage.' });
   return si;
@@ -585,7 +598,7 @@ export const UndoInDrawer: Story = {
     const overtaken = /undo or redo changed an answer/i;
 
     await userEvent.click(
-      await canvas.findByRole('button', { name: /add node/i }),
+      await canvas.findByRole('button', { name: 'Person' }),
     );
     await userEvent.type(
       await screen.findByRole('textbox', { name: /name/i }),
@@ -624,5 +637,233 @@ export const UndoInDrawer: Story = {
       expect(screen.queryByLabelText(/age/i)).not.toBeInTheDocument(),
     );
     await expect(await openAlex()).toHaveValue(32);
+  },
+};
+
+const buildSeveralNodeTypes = () => {
+  const si = new SyntheticInterview(11);
+  const person = si.addNodeType({ name: 'Person' });
+  const personName = person.addVariable({ type: 'text', name: 'name' });
+  const place = si.addNodeType({ name: 'Place', shape: { default: 'square' } });
+  const placeName = place.addVariable({ type: 'text', name: 'name' });
+  const layoutVar = si.addLayout({ name: 'Composer_Layout' });
+  const visits = si.addEdgeType({ name: 'Visits' });
+  si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
+  const stage = si.addStage('NetworkComposer', {
+    nodes: [
+      { type: person.id, label: 'Add a person', quickAdd: personName.id },
+      { type: place.id, label: 'Add a place', quickAdd: placeName.id },
+    ],
+    layout: layoutVar.id,
+  });
+  stage.addEdgeType({ type: visits.id });
+  si.addInformationStage({ title: 'Complete', text: 'After the main stage.' });
+  return si;
+};
+
+/**
+ * Two node entries, a person and a place. Each has its own add button,
+ * labelled by the entry and showing a node of its type, and adds a node of
+ * its own type.
+ */
+export const SeveralNodeTypes: Story = {
+  render: () => <NetworkComposerStoryWrapper buildFn={buildSeveralNodeTypes} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // The two buttons can be told apart without their tooltips: each draws
+    // a node of its own type's colour and shape.
+    const personButton = await canvas.findByRole('button', {
+      name: 'Add a person',
+    });
+    const placeButton = canvas.getByRole('button', { name: 'Add a place' });
+    await expect(personButton.innerHTML).not.toBe(placeButton.innerHTML);
+    const addName = async (entryLabel: string, name: string) => {
+      await userEvent.click(
+        await canvas.findByRole('button', { name: entryLabel }),
+      );
+      const input = await screen.findByRole('textbox', { name: /name/i });
+      await userEvent.type(input, `${name}{Enter}`);
+      await userEvent.keyboard('{Escape}');
+    };
+
+    await addName('Add a person', 'Alice');
+    await addName('Add a place', 'Harbour');
+
+    await expect(
+      await canvas.findByRole('button', { name: /alice/i }),
+    ).toBeInTheDocument();
+    await expect(
+      await canvas.findByRole('button', { name: /harbour/i }),
+    ).toBeInTheDocument();
+  },
+};
+
+const buildDirectedEdges = () => {
+  const si = new SyntheticInterview(12);
+  const person = si.addNodeType({ name: 'Person' });
+  const personName = person.addVariable({ type: 'text', name: 'name' });
+  const place = si.addNodeType({ name: 'Place', shape: { default: 'square' } });
+  const placeName = place.addVariable({ type: 'text', name: 'name' });
+  const layoutVar = si.addLayout({ name: 'Composer_Layout' });
+  const asksForAdvice = si.addEdgeType({
+    name: 'Asks for advice',
+    directed: true,
+    endpointRules: [{ sourceType: person.id, targetType: person.id }],
+  });
+  const visits = si.addEdgeType({
+    name: 'Visits',
+    directed: true,
+    endpointRules: [{ sourceType: person.id, targetType: place.id }],
+  });
+  si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
+  const stage = si.addStage('NetworkComposer', {
+    nodes: [
+      { type: person.id, label: 'Add a person', quickAdd: personName.id },
+      { type: place.id, label: 'Add a place', quickAdd: placeName.id },
+    ],
+    layout: layoutVar.id,
+    initialNodes: { count: { [person.id]: 3, [place.id]: 1 } },
+  });
+  stage.addEdgeType({ type: asksForAdvice.id });
+  stage.addEdgeType({ type: visits.id });
+  si.addInformationStage({ title: 'Complete', text: 'After the main stage.' });
+  return si;
+};
+
+const composerNodes = async (canvasElement: HTMLElement) => {
+  const canvas = await within(canvasElement).findByRole('application');
+  return within(canvas).findAllByRole('button');
+};
+
+const chooseEdgeType = async (canvasElement: HTMLElement, label: string) => {
+  await userEvent.click(
+    await within(canvasElement).findByRole('button', { name: /draw edge/i }),
+  );
+  await userEvent.click(
+    await screen.findByRole('menuitemradio', { name: label }),
+  );
+};
+
+/**
+ * Directed edge types with endpoint rules. Under "Visits", which only goes
+ * from a person to a place, the place cannot start an edge and, once a
+ * person is chosen, nor can another person end it. Under "Asks for advice",
+ * tapping two people in one order and then the other draws both edges as one
+ * line with an arrowhead at each end.
+ */
+export const DirectedEdges: Story = {
+  render: () => <NetworkComposerStoryWrapper buildFn={buildDirectedEdges} />,
+  play: async ({ canvasElement }) => {
+    await chooseEdgeType(canvasElement, 'Visits');
+    const nodes = await composerNodes(canvasElement);
+    const [first, second, , placeNode] = nodes;
+    if (!first || !second || !placeNode) throw new Error('Nodes missing');
+    await waitFor(() => expect(placeNode).toBeDisabled());
+    await expect(first).toBeEnabled();
+    await userEvent.click(first);
+    await waitFor(() => expect(second).toBeDisabled());
+    await expect(placeNode).toBeEnabled();
+    await userEvent.click(placeNode);
+    await waitFor(() =>
+      expect(canvasElement.querySelectorAll('line[data-edge-id]')).toHaveLength(
+        1,
+      ),
+    );
+
+    await chooseEdgeType(canvasElement, 'Asks for advice');
+    await waitFor(() => expect(placeNode).toBeDisabled());
+    await userEvent.click(first);
+    await userEvent.click(second);
+    await userEvent.click(second);
+    await userEvent.click(first);
+    await waitFor(() =>
+      expect(
+        canvasElement.querySelectorAll('line[data-edge-ids]'),
+      ).toHaveLength(1),
+    );
+  },
+};
+
+const buildReciprocalInspector = () => {
+  const si = new SyntheticInterview(13);
+  const person = si.addNodeType({ name: 'Person' });
+  const personName = person.addVariable({ type: 'text', name: 'name' });
+  const layoutVar = si.addLayout({ name: 'Composer_Layout' });
+  const asksForAdvice = si.addEdgeType({
+    name: 'Asks for advice',
+    directed: true,
+  });
+  si.addInformationStage({ title: 'Welcome', text: 'Before the main stage.' });
+  const stage = si.addStage('NetworkComposer', {
+    nodes: [
+      { type: person.id, label: 'Add a person', quickAdd: personName.id },
+    ],
+    layout: layoutVar.id,
+    initialNodes: { count: 3 },
+  });
+  stage.addEdgeType({
+    type: asksForAdvice.id,
+    form: { fields: [{ component: 'Number', label: 'Times a month' }] },
+  });
+  si.addEdges(
+    [
+      [0, 1],
+      [1, 0],
+      [1, 2],
+    ],
+    asksForAdvice.id,
+  );
+  si.addInformationStage({ title: 'Complete', text: 'After the main stage.' });
+  return si;
+};
+
+/**
+ * Selecting a line that shows two edges, one in each direction, opens both in
+ * the drawer, each in its own section with its own form and Delete. A line
+ * with one directed edge offers to turn it round.
+ */
+export const ReciprocalInspector: Story = {
+  render: () => (
+    <NetworkComposerStoryWrapper buildFn={buildReciprocalInspector} />
+  ),
+  play: async ({ canvasElement }) => {
+    const line = (selector: string) =>
+      waitFor(() => {
+        const found = canvasElement.querySelector<SVGLineElement>(selector);
+        if (found === null) throw new Error(`No ${selector}`);
+        return found;
+      });
+
+    fireEvent.click(await line('line[data-edge-ids]'));
+    const sections = await screen.findAllByRole('region', { name: / to / });
+    await expect(sections).toHaveLength(2);
+    for (const section of sections) {
+      await expect(
+        within(section).getByLabelText(/times a month/i),
+      ).toBeInTheDocument();
+      await expect(
+        within(section).getByRole('button', { name: /delete/i }),
+      ).toBeInTheDocument();
+    }
+    await expect(
+      screen.queryByRole('button', { name: 'Reverse direction' }),
+    ).not.toBeInTheDocument();
+
+    const single = await line('line[data-edge-id]:not([data-edge-ids])');
+    const before = single.getAttribute('data-edge-id');
+    fireEvent.click(single);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Reverse direction' }),
+    );
+    // Turning an edge round replaces it with the edge in the other direction.
+    await waitFor(async () => {
+      const after = await line('line[data-edge-id]:not([data-edge-ids])');
+      await expect(after.getAttribute('data-edge-id')).not.toBe(before);
+    });
+    // Turning the only edge of the second line round makes it the opposite
+    // of nothing yet, so it can be turned back.
+    await expect(
+      await screen.findByRole('button', { name: 'Reverse direction' }),
+    ).toBeInTheDocument();
   },
 };

@@ -1,12 +1,12 @@
 ---
 title: Interface géospatiale
 navOrder: 20
-translatedFrom: c3ffadcef1542e2d852bdc2df8d9b9f4a272436d
+translatedFrom: 6a3d13d6919fc25ebae99ad205907edd63b94091
 ---
 
 <InterfaceSummary type="Geospatial">
 
-<InterfaceMeta type="Interpréteur de noms" creates="Des données d’attributs géospatiaux, à partir des zones que la personne participante sélectionne sur une carte" usesprompts="true" requires="Internet, compte Mapbox">
+<InterfaceMeta type="Interpréteur de noms" creates="Des données d’attributs géospatiaux sur un seul type de nœud, à partir des zones que la personne participante sélectionne sur une carte" usesprompts="true" requires="Internet, compte Mapbox">
 
 </InterfaceMeta>
 
@@ -14,6 +14,12 @@ translatedFrom: c3ffadcef1542e2d852bdc2df8d9b9f4a272436d
 
 L’interface géospatiale est une interface de type interpréteur de noms (une question posée sur chaque alter déjà cité) qui recueille des données géospatiales sur les alters (les personnes citées pendant l’entretien) qui composent le réseau d’une personne participante.
 Dans une étape géospatiale, les personnes participantes peuvent sélectionner sur une carte l’une des zones délimitées définies par un fichier GeoJSON.
+
+<AppOnly app="current">
+
+Dans un protocole de schéma 9, une étape géospatiale utilise un seul type de nœud. Seules les étapes « Sociogramme », « Narration » et « Compositeur de réseau », ainsi que les consignes des étapes de recensement, peuvent utiliser plusieurs types de nœuds.
+
+</AppOnly>
 
 <TipBox danger>
 

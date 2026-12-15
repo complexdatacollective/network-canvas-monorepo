@@ -39,8 +39,13 @@ export class NetworkComposerFixture {
     return this.page.getByRole('button', { name: 'Select', exact: true });
   }
 
-  get addNodeToolButton(): Locator {
-    return this.page.getByRole('button', { name: 'Add node', exact: true });
+  /**
+   * The add-node button of the node entry labelled `entryLabel`. A stage
+   * built without its own labels labels each entry with its node type's
+   * name.
+   */
+  addNodeToolButton(entryLabel = 'Person'): Locator {
+    return this.page.getByRole('button', { name: entryLabel, exact: true });
   }
 
   get drawEdgeToolButton(): Locator {
@@ -89,10 +94,10 @@ export class NetworkComposerFixture {
    * the name field isn't already visible — the popover stays open after Enter
    * so repeated calls add several nodes in a row (AddNodeInput.tsx).
    */
-  async addNode(name: string): Promise<void> {
+  async addNode(name: string, entryLabel = 'Person'): Promise<void> {
     const input = this.addNodeInput;
     if (!(await input.isVisible())) {
-      await this.addNodeToolButton.click();
+      await this.addNodeToolButton(entryLabel).click();
       await input.waitFor({ state: 'visible' });
     }
     await input.fill(name);

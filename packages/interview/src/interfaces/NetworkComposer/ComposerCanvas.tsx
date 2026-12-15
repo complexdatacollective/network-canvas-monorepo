@@ -72,7 +72,10 @@ type ComposerCanvasProps = {
     modifiers: NodeTapModifiers,
     source: ActivationSource,
   ) => void;
-  onEdgeTap: (edgeId: string) => void;
+  /** The edges of the tapped line: one, or both of a reciprocal pair. */
+  onEdgeTap: (edgeIds: readonly string[]) => void;
+  /** A disabled node is dimmed and can be neither moved nor activated. */
+  isNodeDisabled?: (node: NcNode) => boolean;
   onNodeDragEnd: (nodeId: string, position: Position) => void;
 };
 
@@ -108,6 +111,7 @@ export default function ComposerCanvas({
   onBackgroundTap,
   onNodeTap,
   onEdgeTap,
+  isNodeDisabled,
   onNodeDragEnd,
 }: ComposerCanvasProps) {
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -266,7 +270,12 @@ export default function ComposerCanvas({
         {background}
       </div>
       {hulls}
-      <EdgeLayer edges={edges} store={canvasStore} onEdgeSelect={onEdgeTap} />
+      <EdgeLayer
+        edges={edges}
+        nodes={nodes}
+        store={canvasStore}
+        onEdgeSelect={onEdgeTap}
+      />
       {nodes.map((node) => {
         const nodeId = node[entityPrimaryKeyProperty];
         return (
@@ -297,6 +306,8 @@ export default function ComposerCanvas({
             })}
             linking={pendingEdgeSource === nodeId}
             allowRepositioning={allowRepositioning}
+            disabled={isNodeDisabled?.(node) ?? false}
+
             simulation={simulation}
           />
         );

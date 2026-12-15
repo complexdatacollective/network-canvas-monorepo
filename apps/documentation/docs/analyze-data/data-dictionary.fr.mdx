@@ -3,7 +3,7 @@ title: Dictionnaire des données exportées
 navOrder: 2
 toc: true
 date: 5th October 2026
-translatedFrom: cbe2a2b8eb269f4f8cbc83f6e92e15db2a295653
+translatedFrom: 7360b8fa04c00ef37f1e63dd82d3767f8cfaf46b
 ---
 
 <Definition>
@@ -168,6 +168,13 @@ sont activées).
 
 Un nœud qui n’a jamais été positionné produit des cellules vides dans le
 fichier CSV et aucune valeur dans le fichier GraphML.
+
+Dans un protocole de schéma 9, les positions sont enregistrées dans des
+[dispositions](/fr/design-protocols/key-concepts/codebook#layouts) et non dans
+des variables de disposition. Chaque disposition est exportée de la même
+manière qu’une variable de disposition, avec des colonnes qui portent le nom de
+la disposition. Un nœud reçoit des valeurs uniquement pour les dispositions
+dans lesquelles il a été placé.
 
 ### Lieu {#location}
 

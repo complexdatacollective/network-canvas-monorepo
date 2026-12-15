@@ -8,6 +8,7 @@ import type {
 import { collectEntityAttributeReferences } from '@codaco/protocol-validation';
 
 import type { VariableEntry } from '../../types.ts';
+import { getComposerNodeEntries } from '../subject.ts';
 import { buildVariableConstraints } from './buildConstraints.ts';
 import type { DateWindow } from './dateWindow.ts';
 import type { ConstraintConflict } from './error.ts';
@@ -106,7 +107,8 @@ function readNumber(
  * Every attribute field a protocol's NetworkComposer stages render, with the
  * entity scope each one writes onto.
  *
- * A composer's node form resolves its variables against the stage subject and
+ * A composer's node entry's form resolves its variables against the entry's
+ * subject and
  * each edge entry's form against that entry's own edge subject — the same split
  * the schema's `entityAttributeReference` tags describe, and the same one the
  * runtime's drawer applies when it picks which form to show for a selection.
@@ -117,9 +119,10 @@ function composerFields(stages: Stage[]): ComposerField[] {
   for (const stage of stages) {
     if (stage.type !== 'NetworkComposer') continue;
 
-    const nodeType = stage.subject.type;
-    for (const field of stage.nodeForm?.fields ?? []) {
-      fields.push({ entity: 'node', type: nodeType, ...field });
+    for (const node of getComposerNodeEntries(stage)) {
+      for (const field of node.form?.fields ?? []) {
+        fields.push({ entity: 'node', type: node.subject.type, ...field });
+      }
     }
 
     for (const edge of stage.edges ?? []) {

@@ -22,6 +22,7 @@ import {
 import { findMarkedObjects } from '../utils/protocolObjectIds.ts';
 import {
   isAttributeHit,
+  isLayoutHit,
   isTypeHit,
   walkSchemaReferences,
 } from '../utils/schemaReferenceWalk.ts';
@@ -55,10 +56,10 @@ const asTestCodebookId =
 /**
  * A protocol fixture written with readable codebook keys, with each node or
  * edge type key that is not a UUID replaced by `testTypeId` of it, each
- * variable key that is not a UUID by `testVariableId` of it, and every
- * reference to them with them. A variable key used by two entities becomes
- * one id on both, so a fixture testing the rule against reused keys still
- * breaks it. A reference naming nothing in the codebook, and a `__proto__`
+ * variable or layout key that is not a UUID by `testVariableId` of it (a
+ * layout id is a variable id), and every reference to them with them. A key
+ * used by two entities, or by an entity and a layout, becomes one id on both,
+ * so a fixture testing the rule against reused keys still breaks it. A reference naming nothing in the codebook, and a `__proto__`
  * key (which a fixture uses to test the rule against it), are left as they
  * are. `withTestIds` does this too.
  */
@@ -69,6 +70,7 @@ export const withTestCodebookIds = <T>(protocol: T): T => {
   renameCodebookIds(copy, {
     typeId: asTestCodebookId(isEntityTypeId, testTypeId),
     variableId: asTestCodebookId(isVariableId, testVariableId),
+    layoutId: asTestCodebookId(isVariableId, testVariableId),
   });
   withTestOptionIds(copy);
   return copy;
@@ -204,7 +206,7 @@ const keyNamed = (
 };
 
 /**
- * For each node type, edge type and variable of `migrated` (a migration's
+ * For each node type, edge type, variable and layout of `migrated` (a migration's
  * result), the key the same entry had in `original` (the document it was
  * migrated from), found by its name, and for a variable by the entity it
  * belongs to. An entry the migration added has none, and is given its name.
@@ -241,11 +243,32 @@ export const originalCodebookKeys = (
       keys.set(key, keyNamed(originalVariables, name) ?? name ?? key);
     }
   }
+  // A layout was a node variable of type `layout` before schema 9, so its key
+  // is found among the layouts of `original` or among its node variables.
+  const layoutsOf = (codebook: unknown) =>
+    isRecord(codebook) && isRecord(codebook.layouts) ? codebook.layouts : {};
+  // Layout variables that share a key on several node types become one
+  // layout named after the first.
+  const originalLayouts: Record<string, unknown> = {};
+  for (const definition of Object.values(typesOf(originalCodebook, 'node'))) {
+    if (!isRecord(definition) || !isRecord(definition.variables)) continue;
+    for (const [key, variable] of Object.entries(definition.variables)) {
+      if (isRecord(variable) && variable.type === 'layout') {
+        originalLayouts[key] ??= variable;
+      }
+    }
+  }
+  Object.assign(originalLayouts, layoutsOf(originalCodebook));
+  const layouts = layoutsOf(migratedCodebook);
+  for (const key of Object.keys(layouts)) {
+    const name = nameIn(layouts, key);
+    keys.set(key, keyNamed(originalLayouts, name) ?? name ?? key);
+  }
   return keys;
 };
 
 /**
- * `migrated` with each node type, edge type and variable stored under the
+ * `migrated` with each node type, edge type, variable and layout stored under the
  * key it had in `original`, and every reference to each naming that key, so
  * that a test can describe a migration's result in the readable keys its
  * fixture was written with.
@@ -267,7 +290,9 @@ export const withOriginalCodebookKeys = <T>(
       ? hit.typeId
       : isAttributeHit(hit) && !hit.dataSourceColumn
         ? hit.variableId
-        : undefined;
+        : isLayoutHit(hit)
+          ? hit.layoutId
+          : undefined;
     if (held === undefined || isVariableId(held) || !readable.has(held)) {
       continue;
     }
@@ -278,6 +303,7 @@ export const withOriginalCodebookKeys = <T>(
   renameCodebookIds(copy, {
     typeId: (key) => keys.get(key) ?? key,
     variableId: (key) => keys.get(key) ?? key,
+    layoutId: (key) => keys.get(key) ?? key,
   });
   return copy;
 };

@@ -2,7 +2,7 @@
 title: Variables
 navOrder: 4
 date: 5th October 2026
-translatedFrom: 563e4d49d5572834653dfb99e1e208ab0f0de8b8
+translatedFrom: 793fb039c1c49e449ae895f83b2b7742af6fe2a3
 ---
 
 <Definition>
@@ -57,7 +57,17 @@ Les variables de date recueillent des dates précises. La commande de saisie dis
 
 ### Disposition (coordonnées) {#layout-coordinates}
 
+<AppOnly app="classic">
+
 Les variables de disposition stockent la position x/y des nœuds dans les interfaces « Sociogramme ». Il n’existe pas de commande de saisie pour les variables de disposition, car elles sont enregistrées automatiquement à partir des interactions dans le sociogramme. Exemples : la position d’un nœud dans le sociogramme et les coordonnées de disposition spatiale. Dans les données exportées, les variables de disposition apparaissent sous forme de valeurs de coordonnées X et Y (normalisées entre 0 et 1 ou en pixels, selon les options d’exportation).
+
+</AppOnly>
+
+<AppOnly app="current">
+
+Un protocole de schéma 9 n’a pas de type de variable « disposition ». Les positions des nœuds sont enregistrées dans des [dispositions](/fr/design-protocols/key-concepts/codebook#layouts), que le livre de codes liste séparément des variables. Chaque étape « Sociogramme » ou « Compositeur de réseau », et chaque préréglage d’une étape « Narration », nomme la disposition utilisée. Lorsqu’un protocole est mis à niveau vers le schéma 9, chaque variable de disposition devient une disposition portant le même nom, sauf si ce nom entre en conflit avec le nom d’une autre disposition ou d’une variable de nœud, ou avec l’une de leurs colonnes d’exportation. Le nom du type de nœud y est alors ajouté, suivi d’un numéro si ce nom est lui aussi déjà pris, et les colonnes d’exportation de la disposition changent de nom en conséquence. Dans les données exportées, chaque disposition apparaît sous forme de deux colonnes dans les fichiers des alters, qui portent le nom de la disposition avec les suffixes `_x` et `_y`.
+
+</AppOnly>
 
 ### Lieu {#location}
 
@@ -72,7 +82,7 @@ Vous créez des variables lorsque vous configurez des [interfaces](/fr/design-pr
 1. **Générateurs de noms :** créent des variables pour les attributs des alters (nom, caractéristiques sociodémographiques, autres caractéristiques)
 2. **Formulaires :** créent des variables pour n’importe quel type d’entité (attributs de l’ego, des alters ou des liens)
 3. **« Classement par catégories » et « Classement ordinal » :** créent des variables catégorielles ou ordinales
-4. **« Sociogramme » :** crée automatiquement des variables de disposition pour les positions des nœuds
+4. <AppOnly app="classic">**« Sociogramme » :** crée automatiquement des variables de disposition pour les positions des nœuds</AppOnly><AppOnly app="current">**« Sociogramme » et « Compositeur de réseau » :** créent une [disposition](/fr/design-protocols/key-concepts/codebook#layouts) pour les positions des nœuds, qui n’est pas une variable</AppOnly>
 
 ### Portée des variables {#variable-scope}
 
@@ -129,10 +139,23 @@ Dans Architect, les options de réponse d’un attribut catégoriel ou ordinal s
 
 Certaines variables sont créées automatiquement :
 
-**Variables de disposition :** créées lorsque vous ajoutez une interface « Sociogramme »
+<AppOnly app="classic">
+
+**Variables de disposition :** créées lorsque vous ajoutez une interface « Sociogramme »
 
 - Stockent les coordonnées x/y des positions des nœuds
 - Nommées par l’étape « Sociogramme »
+
+</AppOnly>
+
+<AppOnly app="current">
+
+**Dispositions :** créées lorsque vous saisissez un nouveau nom de disposition dans une étape « Sociogramme » ou « Compositeur de réseau »
+
+- Stockent les coordonnées x/y des positions des nœuds
+- Listées dans le livre de codes séparément des variables (voir [Dispositions](/fr/design-protocols/key-concepts/codebook#layouts))
+
+</AppOnly>
 
 **Variables de lieu :** créées lorsque vous configurez une interface géospatiale
 
@@ -183,23 +206,23 @@ Architect Classic n’autorise dans les noms de variables que les lettres A à Z
 
 <AppOnly app="current">
 
-La plupart des variables sont exportées sous la forme d’une seule colonne portant le nom de la variable, mais deux types sont exportés sous la forme de plusieurs colonnes :
+La plupart des variables sont exportées sous la forme d’une seule colonne portant le nom de la variable, mais les variables catégorielles et les dispositions sont exportées sous la forme de plusieurs colonnes :
 
 - Une variable **catégorielle** reçoit une colonne par option, nommée `variable_option`. Une variable `support` avec les options `emotional` et `financial` reçoit les colonnes `support_emotional` et `support_financial`.
-- Une variable de **disposition** reçoit une colonne par coordonnée : `_x` et `_y` dans les fichiers CSV, `_X` et `_Y` dans les fichiers GraphML, et `_screenSpaceX` et `_screenSpaceY` lorsque les coordonnées de disposition à l’écran sont exportées.
+- Une **disposition** reçoit une colonne par coordonnée : `_x` et `_y` dans les fichiers CSV, `_X` et `_Y` dans les fichiers GraphML, et `_screenSpaceX` et `_screenSpaceY` lorsque les coordonnées de disposition à l’écran sont exportées.
 
 Deux noms différents peuvent donc tout de même produire la même colonne. Architect le vérifie chaque fois que vous nommez une variable, ajoutez une option ou modifiez la valeur d’une option, et il indique quelle colonne entrerait en conflit. Comme pour les noms en double, la casse n’est pas prise en compte. La vérification porte sur les formats CSV et GraphML, y compris les colonnes de disposition à l’écran, car vous choisissez les noms bien avant de choisir les options d’exportation.
 
 Architect refuse un nom ou une option dans chacune des situations suivantes :
 
-| Ce qui entre en conflit                                               | Exemple                                                                                                                                                                                                                                                                                                                                           |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Le nom d’une variable et l’option d’une autre variable                | Une variable catégorielle `support` a l’option `emotional` : elle écrit donc la colonne `support_emotional`. Aucune autre variable ne peut s’appeler `support_emotional`.                                                                                                                                                                         |
-| Une option et le nom d’une autre variable                             | L’inverse : si une variable nommée `support_emotional` existe déjà, vous ne pouvez pas ajouter l’option `emotional` à `support`.                                                                                                                                                                                                                  |
-| Deux options de variables différentes                                 | `contact` avec l’option `in_person` et `contact_in` avec l’option `person` écriraient toutes deux `contact_in_person`.                                                                                                                                                                                                                            |
-| Le nom d’une variable et une coordonnée d’une variable de disposition | Une variable de disposition `position` écrit `position_x` et `position_y` : aucune autre variable ne peut donc s’appeler `position_x` (ni `Position_X`).                                                                                                                                                                                          |
-| Le nom d’une variable et une colonne intégrée                         | Chaque fichier d’exportation comporte des colonnes que Network Canvas écrit lui-même, comme `nodeID`. Une variable de nœud ne peut pas s’appeler `nodeID`.                                                                                                                                                                                        |
-| Deux colonnes qu’une exportation écrit de la même façon               | Les fichiers GraphML remplacent les espaces et la plupart des signes de ponctuation par `_` : `close friend` et `close_friend` seraient donc toutes deux écrites `close_friend`. Les fichiers CSV placent une apostrophe devant un nom qui commence par `=`, `+`, `-` ou `@` : `=total` et `'=total` seraient donc toutes deux écrites `'=total`. |
+| Ce qui entre en conflit                                   | Exemple                                                                                                                                                                                                                                                                                                                                           |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Le nom d’une variable et l’option d’une autre variable    | Une variable catégorielle `support` a l’option `emotional` : elle écrit donc la colonne `support_emotional`. Aucune autre variable ne peut s’appeler `support_emotional`.                                                                                                                                                                         |
+| Une option et le nom d’une autre variable                 | L’inverse : si une variable nommée `support_emotional` existe déjà, vous ne pouvez pas ajouter l’option `emotional` à `support`.                                                                                                                                                                                                                  |
+| Deux options de variables différentes                     | `contact` avec l’option `in_person` et `contact_in` avec l’option `person` écriraient toutes deux `contact_in_person`.                                                                                                                                                                                                                            |
+| Le nom d’une variable et une coordonnée d’une disposition | Une disposition `position` écrit `position_x` et `position_y` : aucune variable de nœud ne peut donc s’appeler `position_x` (ni `Position_X`).                                                                                                                                                                                                    |
+| Le nom d’une variable et une colonne intégrée             | Chaque fichier d’exportation comporte des colonnes que Network Canvas écrit lui-même, comme `nodeID`. Une variable de nœud ne peut pas s’appeler `nodeID`.                                                                                                                                                                                        |
+| Deux colonnes qu’une exportation écrit de la même façon   | Les fichiers GraphML remplacent les espaces et la plupart des signes de ponctuation par `_` : `close friend` et `close_friend` seraient donc toutes deux écrites `close_friend`. Les fichiers CSV placent une apostrophe devant un nom qui commence par `=`, `+`, `-` ou `@` : `=total` et `'=total` seraient donc toutes deux écrites `'=total`. |
 
 Voici les noms de colonnes intégrées que les variables ne peuvent pas utiliser, quelle que soit la casse. Les colonnes d’options et les colonnes de disposition ne peuvent pas non plus les utiliser.
 
@@ -341,7 +364,7 @@ Les noms des variables de votre protocole deviennent des noms de colonnes dans l
 
 - Variable `close_friend` → colonne `close_friend`
 - Variables catégorielles → une colonne par option, nommée `variable_option`, avec des valeurs `true`/`false`
-- Variables de disposition → colonnes portant le nom de la variable avec les suffixes `_x` et `_y` (par exemple `my_layout_x` et `my_layout_y`)
+- Variables de disposition, ou dispositions dans un protocole de schéma 9 → colonnes portant le nom de la variable ou de la disposition avec les suffixes `_x` et `_y` (par exemple `my_layout_x` et `my_layout_y`)
 
 Les fichiers CSV utilisent chaque nom exactement tel qu’il apparaît dans le livre de codes, y compris les espaces, la ponctuation ou les lettres d’autres langues. Les noms d’attributs GraphML ne peuvent contenir ni espaces ni la plupart des signes de ponctuation : une variable nommée `contact frequency (per week)` devient donc `contact_frequency__per_week_` dans un fichier GraphML, et le nom d’origine est conservé à côté. Consultez [Noms des attributs GraphML](/fr/analyze-data/data-export#graphml-attribute-names).
 

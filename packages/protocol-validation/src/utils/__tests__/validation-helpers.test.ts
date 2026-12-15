@@ -8,7 +8,6 @@ import {
   filterRuleAttributeExists,
   filterRuleEntityExists,
   findDuplicateName,
-  findDuplicateValue,
   getAllEntityNames,
   getFilterRuleVariableType,
   getVariableNames,
@@ -294,17 +293,6 @@ describe('Validation Helpers', () => {
     });
   });
 
-  describe('findDuplicateValue', () => {
-    it('returns the first exactly-repeated value', () => {
-      expect(findDuplicateValue(['a', 'b', 'a'])).toBe('a');
-    });
-
-    // Identifiers are compared exactly: two spellings are two different keys.
-    it('does not fold case', () => {
-      expect(findDuplicateValue(['Type', 'type'])).toBeNull();
-    });
-  });
-
   describe('getAllEntityNames', () => {
     it('returns all entity names from codebook', () => {
       const result = getAllEntityNames(codebook);
@@ -423,6 +411,37 @@ describe('Validation Helpers', () => {
   });
 
   describe('filterRuleAttributeExists', () => {
+    it('returns true for a node rule naming a layout, on any node type', () => {
+      for (const type of ['person', 'colleague']) {
+        const rule = {
+          id: 'rule1',
+          type: 'node' as const,
+          options: {
+            type,
+            attribute: 'layoutPosition',
+            operator: 'EXISTS' as const,
+          },
+        };
+        expect({
+          type,
+          exists: filterRuleAttributeExists(rule, codebook),
+        }).toEqual({ type, exists: true });
+      }
+    });
+
+    it('returns false for an edge rule naming a layout', () => {
+      const rule = {
+        id: 'rule1',
+        type: 'edge' as const,
+        options: {
+          type: 'knows',
+          attribute: 'layoutPosition',
+          operator: 'EXISTS' as const,
+        },
+      };
+      expect(filterRuleAttributeExists(rule, codebook)).toBe(false);
+    });
+
     it('returns true when no attribute is specified', () => {
       const rule = {
         id: 'rule1',
