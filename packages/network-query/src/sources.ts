@@ -29,11 +29,19 @@ export type ConditionSubjects = Readonly<{
 
 /**
  * An attribute as its host stores it: a value, or a value that is stored
- * encrypted, with its plaintext where the host has decrypted it.
+ * encrypted, with its plaintext where the host has decrypted it. Where it has
+ * not, `decrypt` asks the host to decrypt it (or to report that it can never
+ * be read). Reading an attribute never asks: logic chooses by whether an
+ * encrypted attribute has an answer, which needs no plaintext, so only text
+ * that shows the answer asks for it (`encryptionOf`).
  */
 export type AttributeReading =
   | Readonly<{ kind: 'value'; value: unknown }>
-  | Readonly<{ kind: 'encrypted'; plaintext?: string | undefined }>;
+  | Readonly<{
+      kind: 'encrypted';
+      plaintext?: string | undefined;
+      decrypt?: () => void;
+    }>;
 
 /**
  * What logic can read at one place in an interview, or about one synthetic
@@ -122,11 +130,22 @@ export type LogicSources = ConditionSubjects &
   }>;
 
 /**
- * Where a reading comes from an encrypted attribute: the ids of the
- * attributes whose plaintext it still needs. Empty once each is decrypted,
- * when the reading's value is read from the plaintext.
+ * An encrypted attribute whose plaintext a reading still needs: its id, and
+ * how its host asks for it to be decrypted (`AttributeReading`'s `decrypt`).
  */
-export type EncryptedReading = Readonly<{ waitingFor: readonly string[] }>;
+export type LockedAttribute = Readonly<{
+  variableId: string;
+  decrypt?: () => void;
+}>;
+
+/**
+ * Where a reading comes from an encrypted attribute: the attributes whose
+ * plaintext it still needs. Empty once each is decrypted, when the reading's
+ * value is read from the plaintext.
+ */
+export type EncryptedReading = Readonly<{
+  waitingFor: readonly LockedAttribute[];
+}>;
 
 /**
  * A value as it is read: missing, or present, with the raw value and what it
@@ -182,12 +201,17 @@ export const readAttributeOf = (
       : readOwnProperty(variables, variableId);
   const described = variable === undefined ? {} : { variable };
   if (stored.kind === 'encrypted') {
-    const { plaintext } = stored;
+    const { plaintext, decrypt } = stored;
     return {
       missing: false,
       value: plaintext,
       ...described,
-      encrypted: { waitingFor: plaintext === undefined ? [variableId] : [] },
+      encrypted: {
+        waitingFor:
+          plaintext === undefined
+            ? [{ variableId, ...(decrypt !== undefined && { decrypt }) }]
+            : [],
+      },
     };
   }
   return isUnanswered(stored.value)

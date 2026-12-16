@@ -31,6 +31,7 @@ import {
   type DynamicValueReading,
   type EncryptedReading,
   isLocked,
+  type LockedAttribute,
   type LogicSources,
   MISSING,
 } from './sources.ts';
@@ -644,13 +645,23 @@ const functionForText = (
 
 /**
  * Where resolved parts show encrypted answers, the encrypted attributes whose
- * plaintext they still need, each once; undefined where they show none.
+ * plaintext they still need, each once (one that its host asks to decrypt
+ * once per `decrypt`); undefined where they show none.
+ *
+ * These are the only answers whose plaintext text needs. A select or a
+ * condition chooses by whether an encrypted answer is there, which its
+ * ciphertext shows: validation refuses every other comparison of one (an
+ * encrypted attribute is text, which has no cases; a rule may only ask
+ * whether it has an answer; a function, dynamic attribute or Label gives
+ * no cases). An answer read only to choose, or only in a version that is
+ * not shown, is in no part, so a host that decrypts what this gives never
+ * asks for a passphrase that the words shown do not need.
  */
 export const encryptionOf = (
   parts: readonly DynamicTextPart[],
 ): EncryptedReading | undefined => {
   let showsEncrypted = false;
-  const waitingFor = new Set<string>();
+  const waitingFor = new Map<unknown, LockedAttribute>();
   const visit = (each: readonly DynamicTextPart[]) => {
     for (const part of each) {
       if (typeof part === 'string') continue;
@@ -658,12 +669,14 @@ export const encryptionOf = (
         visit(part.parts);
       } else if (part.encrypted !== undefined) {
         showsEncrypted = true;
-        for (const id of part.encrypted.waitingFor) waitingFor.add(id);
+        for (const locked of part.encrypted.waitingFor) {
+          waitingFor.set(locked.decrypt ?? locked.variableId, locked);
+        }
       }
     }
   };
   visit(parts);
-  return showsEncrypted ? { waitingFor: [...waitingFor] } : undefined;
+  return showsEncrypted ? { waitingFor: [...waitingFor.values()] } : undefined;
 };
 
 const listFormats = new Map<string, Intl.ListFormat>();

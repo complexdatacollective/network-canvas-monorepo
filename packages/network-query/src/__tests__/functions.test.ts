@@ -111,7 +111,7 @@ describe('Find attribute', () => {
     expect(reading).toMatchObject({
       missing: false,
       value: undefined,
-      encrypted: { waitingFor: [NAME] },
+      encrypted: { waitingFor: [{ variableId: NAME }] },
     });
   });
 });
@@ -197,7 +197,10 @@ describe('First letters and Initials', () => {
           { functions, readAttribute: () => ({ kind: 'encrypted' }) },
         ),
       ),
-    ).toMatchObject({ missing: false, encrypted: { waitingFor: [NAME] } });
+    ).toMatchObject({
+      missing: false,
+      encrypted: { waitingFor: [{ variableId: NAME }] },
+    });
     expect(
       evaluateFunction(
         initials,

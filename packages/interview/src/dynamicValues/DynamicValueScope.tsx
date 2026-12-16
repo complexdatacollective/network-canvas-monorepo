@@ -81,15 +81,17 @@ export const useStageShowsDynamicValues = (): boolean =>
 const NO_ATTRIBUTES: Readonly<Record<string, unknown>> = {};
 
 /**
- * How text reads an attribute of an entity on screen that may be stored
- * encrypted: the plaintext of one that the interview's key has decrypted,
- * and an encrypted answer without plaintext otherwise, which text shows as
- * the lock. Reading never decrypts anything: it tells `onLocked` of each
- * stored answer that it read without plaintext, which the interview then
- * decrypts (`DecryptLockedAnswers`), as what shows a node decrypts what its
- * label shows (`useNodeLabel`). A node type's dynamic attributes may show
- * its encrypted answers wherever the node is on screen, so this is how they
- * are decrypted there.
+ * How text and logic read an attribute of an entity on screen that may be
+ * stored encrypted: the plaintext of one that the interview's key has
+ * decrypted, and an encrypted answer without plaintext otherwise, which text
+ * shows as the lock. Reading never decrypts anything, nor asks to: an
+ * encrypted answer without plaintext comes with `decrypt`, which tells
+ * `onLocked` of it, and only text that shows the answer calls it
+ * (`resolveDynamicText`). The interview then decrypts it
+ * (`DecryptLockedAnswers`), as what shows a node decrypts what its label
+ * shows (`useNodeLabel`). A node type's dynamic attributes may show its
+ * encrypted answers wherever the node is on screen, so this is how they are
+ * decrypted there.
  */
 const storedAttributeReader =
   (
@@ -128,15 +130,13 @@ const storedAttributeReader =
       variables,
     );
     if (stored === undefined) return { kind: 'value', value };
-    if (stored.status === 'unreadable') {
-      onLocked(stored);
-      return { kind: 'encrypted' };
-    }
+    const decrypt = () => onLocked(stored);
+    if (stored.status === 'unreadable') return { kind: 'encrypted', decrypt };
     const outcome = scope ? readCachedOutcome(scope, stored.value) : undefined;
-    if (outcome === undefined) onLocked(stored);
     return {
       kind: 'encrypted',
       plaintext: outcome?.readable === true ? outcome.plaintext : undefined,
+      ...(outcome === undefined && { decrypt }),
     };
   };
 
@@ -285,7 +285,7 @@ function useStageSources(stage: Stage | undefined): Readonly<{
   );
 
   // Text reads an encrypted answer only once it is decrypted, so it is read
-  // again when an outcome is recorded; what it reads without plaintext is
+  // again when an outcome is recorded; what it shows without plaintext is
   // decrypted (`DecryptLockedAnswers`). The nodes are read when an encrypted
   // answer is, rather than followed, since that is rare.
   const scope = useDecryptionScope();
@@ -331,7 +331,7 @@ function useStageSources(stage: Stage | undefined): Readonly<{
 /**
  * Everything text inside a stage reads about its dynamic values: the values
  * themselves, whether the stage shows any, the date the stage reads as today
- * (`useStageDate`), and where it tells of the encrypted answers that it read
+ * (`useStageDate`), and where it tells of the encrypted answers that it shows
  * without plaintext (`DecryptLockedAnswers`).
  */
 export type DynamicValueScope = Readonly<{

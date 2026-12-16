@@ -141,9 +141,12 @@ export const evaluateNodeLabel = ({
       .replace(/\s+/g, ' ')
       .trim(),
     showsEncrypted: encrypted !== undefined,
-    waitingFor: (encrypted?.waitingFor ?? []).map((variableId) => ({
-      variableId,
-    })),
+    // The Label reads one node, so its attributes are told apart by id.
+    waitingFor: [
+      ...new Set(
+        (encrypted?.waitingFor ?? []).map(({ variableId }) => variableId),
+      ),
+    ].map((variableId) => ({ variableId })),
   };
 };
 

@@ -12,6 +12,7 @@ import {
 
 import {
   type DynamicTextPart,
+  encryptionOf,
   resolveTextParts,
   type TextSources,
 } from '../entityText.ts';
@@ -406,7 +407,11 @@ describe('resolveTextParts', () => {
     // Encrypted, it is an answer even before it is decrypted.
     expect(locked.parts).toEqual([
       'Hello, ',
-      { name: N.name, text: 'Encrypted', encrypted: { waitingFor: [NAME] } },
+      {
+        name: N.name,
+        text: 'Encrypted',
+        encrypted: { waitingFor: [{ variableId: NAME }] },
+      },
       '!',
     ]);
     const open = resolve(GREETING, { [NAME]: [1, 2, 3] }, 'en', {
@@ -696,6 +701,52 @@ describe('resolveTextParts, with the codebook’s dynamic attributes', () => {
       id: LOOP_ID,
     });
     expect(shown(`[{${loop}}]`)).toBe('[again]');
+  });
+
+  it('asks to decrypt only the encrypted answers that the words shown need, each node’s own', () => {
+    const decrypt = { dyadSource: vi.fn(), dyadTarget: vi.fn() };
+    const readAttribute = (role: string) =>
+      role === 'dyadSource' || role === 'dyadTarget'
+        ? { kind: 'encrypted' as const, decrypt: decrypt[role] }
+        : { kind: 'value' as const, value: undefined };
+    const encrypted = onScreen({
+      attributes: {
+        dyadSource: { [NICKNAME]: [1, 2] },
+        dyadTarget: { [NICKNAME]: [3, 4] },
+      },
+      readAttribute,
+    });
+    const asked = (message: string) => {
+      const parts = resolveTextParts(message, 'en', encrypted, formattersIn());
+      // Resolving reads every answer the message names, and asks for none.
+      expect(decrypt.dyadSource).not.toHaveBeenCalled();
+      expect(decrypt.dyadTarget).not.toHaveBeenCalled();
+      return (encryptionOf(parts)?.waitingFor ?? []).map(
+        (locked) => locked.decrypt,
+      );
+    };
+
+    // Both nodes show their nickname, which has the same id in each.
+    expect(
+      asked(
+        `{${ownDynamic('dyadSource', PEEK_ID)}} {${ownDynamic('dyadTarget', PEEK_ID)}}`,
+      ),
+    ).toEqual([decrypt.dyadSource, decrypt.dyadTarget]);
+    // The Label shows the initials of the nickname.
+    expect(asked(`{${labelName('dyadTarget')}}`)).toEqual([decrypt.dyadTarget]);
+    // Choosing by whether there is an answer, or by whether the Label shows
+    // anything, needs no plaintext.
+    expect(
+      asked(
+        `{${attributeName(NICKNAME, 'dyadSource')}, select, missing {none} other {one}} {${labelName('dyadTarget')}, select, missing {gone} other {here}}`,
+      ),
+    ).toEqual([]);
+    // Nor does an answer in a version that is not shown.
+    expect(
+      asked(
+        `{${attributeName(NICKNAME, 'dyadSource')}, select, missing {{${labelName('dyadTarget')}}} other {one}}`,
+      ),
+    ).toEqual([]);
   });
 
   it('labels a node of a type without a Label by the default Label', () => {

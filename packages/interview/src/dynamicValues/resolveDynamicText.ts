@@ -8,6 +8,7 @@ import {
   type AttributeReading,
   type DynamicTextPart,
   type DynamicValueFormatters as TextFormatters,
+  encryptionOf,
   resolveTextParts,
   type TextSources,
 } from '@codaco/network-query';
@@ -45,8 +46,10 @@ export type { DynamicTextPart } from '@codaco/network-query';
  *
  * `readStoredAttribute` is how the interview reads an attribute that may be
  * stored encrypted, for the entities on screen in these sources: it gives
- * the plaintext of one that is decrypted already. `withDynamicValueEntities`
- * binds it to the entities as `readAttribute`.
+ * the plaintext of one that is decrypted already, and how to ask for one
+ * that is not (`AttributeReading`'s `decrypt`), which only text that shows
+ * the answer does (`resolveDynamicText`). `withDynamicValueEntities` binds
+ * it to the entities as `readAttribute`.
  */
 export type DynamicValueSources = TextSources &
   Readonly<{
@@ -158,6 +161,11 @@ export const plainSentenceOf = (
  * place read, with each value it shows formatted (see `resolveTextParts`).
  * Undefined when the message shows no values, or does not parse: such a
  * message is formatted as any other.
+ *
+ * Each encrypted answer that the version shows without its plaintext is
+ * asked to be decrypted (`encryptionOf`), and no other: one that its logic
+ * only chooses by, or that only a version not shown reads, needs no
+ * passphrase.
  */
 export const resolveDynamicText = (
   message: string,
@@ -170,6 +178,7 @@ export const resolveDynamicText = (
   const parts = resolveTextParts(message, locale, sources, formatters, {
     onUnknownNames: warnOfUnknownNames,
   });
+  for (const { decrypt } of encryptionOf(parts)?.waitingFor ?? []) decrypt?.();
   return { parts, text: sentenceOf(parts, textDirectionOf(locale)) };
 };
 

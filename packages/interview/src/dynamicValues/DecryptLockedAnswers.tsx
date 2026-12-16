@@ -24,13 +24,15 @@ const lockedKey = (stored: StoredEncryptedAttribute): string =>
     : JSON.stringify(stored.value);
 
 /**
- * Decrypts the encrypted answers that the text inside read without
+ * Decrypts the encrypted answers that the text inside shows without
  * plaintext: it asks for the passphrase while none is in force, and reports
- * an answer that can never be read, as `useNodeLabel` does for a Label. A
- * node type's dynamic attributes may show its encrypted answers wherever the
- * node is on screen, and nothing else there may decrypt them. Answers are
- * told of while text is read, during a render, and handled after it, so
- * reading stays free of effects. Recording an outcome replaces the
+ * an answer that can never be read, as `useNodeLabel` does for a Label. An
+ * answer that text or logic only reads to choose by whether there is one,
+ * or that is only in a version of the text that is not shown, is never told
+ * of (see `encryptionOf`). A node type's dynamic attributes may show its
+ * encrypted answers wherever the node is on screen, and nothing else there
+ * may decrypt them. Answers are told of while text is resolved, during a
+ * render, and handled after it, so resolving stays free of effects. Recording an outcome replaces the
  * decryption scope, so the text is read again with the plaintext.
  */
 export function DecryptLockedAnswers({ children }: { children: ReactNode }) {
