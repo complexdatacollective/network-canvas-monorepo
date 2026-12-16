@@ -410,3 +410,104 @@ describe('QuickAddField after a name was added', () => {
     );
   });
 });
+
+describe('QuickAddField when the name being added takes the last place', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  // The stage counts the add while it is under way, so the field is disabled
+  // from the moment the name is submitted until the add settles. The stage's
+  // own update can reach the field before or after the form reports that the
+  // submission is over; in a browser it arrives after it.
+  function LastPlace({
+    finished,
+    outcome,
+    stageUpdates,
+  }: {
+    finished: Promise<void>;
+    outcome: FormSubmissionResult;
+    stageUpdates: 'before' | 'after';
+  }) {
+    const [full, setFull] = useState(false);
+    return (
+      <QuickAddField
+        name="name"
+        placeholder="Type a name"
+        disabled={full}
+        onAdd={async () => {
+          setFull(true);
+          await finished;
+          if (!outcome.success) {
+            if (stageUpdates === 'before') setFull(false);
+            else setTimeout(() => setFull(false), 20);
+          }
+          return outcome;
+        }}
+      />
+    );
+  }
+
+  it.each(['before', 'after'] as const)(
+    'keeps the field open, with the name and focus, if the add is refused (stage updated %s the submission ends)',
+    async (stageUpdates) => {
+      const deferred = createDeferred();
+      render(
+        <LastPlace
+          finished={deferred.promise}
+          outcome={refused}
+          stageUpdates={stageUpdates}
+        />,
+      );
+
+      const input = await openField();
+      await userEvent.type(input, 'Alice');
+      submit(input);
+      await waitFor(() => expect(input).toBeDisabled());
+      // Browsers take focus from a control that becomes disabled, which
+      // jsdom does not.
+      const elsewhere = document.body.appendChild(
+        document.createElement('button'),
+      );
+      act(() => elsewhere.focus());
+      elsewhere.remove();
+      expect(document.activeElement).toBe(document.body);
+
+      deferred.resolve();
+
+      await waitFor(() =>
+        expect(screen.getByTestId('quick-add-input')).not.toBeDisabled(),
+      );
+      expectOpen();
+      expect(screen.getByTestId('quick-add-input')).toHaveValue('Alice');
+      expect(screen.getByTestId('quick-add-input')).toHaveFocus();
+      expect(await screen.findByText(refusalReason)).toBeInTheDocument();
+    },
+  );
+
+  it('closes once the add succeeds', async () => {
+    const deferred = createDeferred();
+    render(
+      <LastPlace
+        finished={deferred.promise}
+        outcome={added}
+        stageUpdates="before"
+      />,
+    );
+
+    const input = await openField();
+    await userEvent.type(input, 'Alice');
+    submit(input);
+    await waitFor(() => expect(input).toBeDisabled());
+    expectOpen();
+
+    deferred.resolve();
+
+    await waitFor(() =>
+      expect(screen.getByTestId('quick-add-toggle')).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      ),
+    );
+  });
+});

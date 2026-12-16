@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useStore } from 'react-redux';
 
 import { useAppIntl, AppMessage } from '@codaco/app-i18n/react';
 import { Collection } from '@codaco/fresco-ui/collection/components/Collection';
@@ -57,7 +58,7 @@ import {
   resolveNodeShape,
 } from '../../selectors/session';
 import { addNode, deleteNode } from '../../store/modules/session';
-import { useAppDispatch } from '../../store/store';
+import { type RootState, useAppDispatch } from '../../store/store';
 import { useInterviewToast } from '../../toast/useInterviewToast';
 import getParentKeyByNameValue from '../../utils/getParentKeyByNameValue';
 import { isAttributeEncrypted } from '../Anonymisation/isAttributeEncrypted';
@@ -110,7 +111,8 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   const interfaceRef = useRef(null);
 
   const dispatch = useAppDispatch();
-  const { currentStep } = useCurrentStep();
+  const store = useStore<RootState>();
+  const { currentStep, displayedStep } = useCurrentStep();
 
   const newNodeAttributes = useStageSelector(getPromptAdditionalAttributes);
   const codebookForNodeType = useStageSelector(
@@ -231,7 +233,7 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
   // works is in force.
   const encryptionLocked = useEncryption && (!passphrase || passphraseInvalid);
 
-  const { maxNodesReached } = useNodeLimits({
+  useNodeLimits({
     stageNodeCount,
     minNodes,
     maxNodes,
@@ -256,6 +258,16 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
 
     const { id, data } = meta;
     if (addingRef.current.has(id)) return;
+    // People whose add is under way count toward the stage's maximum. The
+    // count is read from the store rather than the render, so it includes
+    // adds that finished since this handler was rendered.
+    if (
+      getStageNodeCount(store.getState(), displayedStep) +
+        addingRef.current.size >=
+      maxNodes
+    ) {
+      return;
+    }
     addingRef.current.add(id);
     setAdding(new Set(addingRef.current));
 
@@ -309,12 +321,14 @@ const NameGeneratorRoster = (props: NameGeneratorRosterProps) => {
       return true;
     }
 
-    if (maxNodesReached) {
+    // Adds under way count toward the maximum, so no one else can be dragged
+    // in while they finish.
+    if (stageNodeCount + adding.size >= maxNodes) {
       return true;
     }
 
     return false;
-  }, [maxNodesReached, itemsStatus, encryptionLocked]);
+  }, [stageNodeCount, adding, maxNodes, itemsStatus, encryptionLocked]);
 
   // --- Exclude added items, and those being added, from source panel ---
   const filteredItems = useMemo(() => {
