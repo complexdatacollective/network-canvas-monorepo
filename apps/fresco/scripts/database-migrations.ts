@@ -7,6 +7,7 @@ export type MigrationDatabase = {
   resolveBaseline: () => void;
   schemaDiffers: () => boolean;
   appliedMigrations: () => Promise<string[]>;
+  failedMigrations: () => Promise<string[]>;
   localMigrations: () => string[];
   deploy: () => void;
   log: (message: string) => void;
@@ -18,6 +19,30 @@ export function findPendingMigrations(
 ): string[] {
   const appliedNames = new Set(applied);
   return local.filter((name) => !appliedNames.has(name)).toSorted();
+}
+
+export class FailedMigrationError extends Error {
+  readonly migrations: readonly string[];
+
+  constructor(migrations: readonly string[], options?: ErrorOptions) {
+    super(describeFailedMigrations(migrations), options);
+    this.name = 'FailedMigrationError';
+    this.migrations = migrations;
+  }
+}
+
+function describeFailedMigrations(migrations: readonly string[]): string {
+  const commands = migrations.map(
+    (name) => `  npx prisma migrate resolve --rolled-back ${name}`,
+  );
+  return [
+    `A database migration failed and has not been resolved: ${migrations.join(', ')}.`,
+    'Prisma applies no further migrations until it is, so Fresco cannot start.',
+    "Prisma's own error may only say the transaction was aborted. The PostgreSQL server log names the statement that failed and why.",
+    'Fix that, then mark the migration rolled back so it runs again:',
+    ...commands,
+    'If you finished it by hand instead, use --applied in place of --rolled-back.',
+  ].join('\n');
 }
 
 export async function applyMigrations(db: MigrationDatabase): Promise<void> {
@@ -35,6 +60,15 @@ export async function applyMigrations(db: MigrationDatabase): Promise<void> {
       `Workaround needed! Running: prisma migrate resolve --applied ${BASELINE_MIGRATION}`,
     );
     db.resolveBaseline();
+  }
+
+  // A failed migration makes `prisma migrate deploy` refuse with P3009, which
+  // names no remedy. Stop first with one that does.
+  if (historyExists) {
+    const failed = await db.failedMigrations();
+    if (failed.length > 0) {
+      throw new FailedMigrationError(failed);
+    }
   }
 
   const schemaDiffers = db.schemaDiffers();
@@ -60,6 +94,14 @@ export async function applyMigrations(db: MigrationDatabase): Promise<void> {
   ].filter((reason) => reason !== null);
 
   db.log(`Running: prisma migrate deploy (${reasons.join('; ')})`);
-  db.deploy();
+  try {
+    db.deploy();
+  } catch (error) {
+    const failed = await db.failedMigrations().catch(() => []);
+    if (failed.length > 0) {
+      throw new FailedMigrationError(failed, { cause: error });
+    }
+    throw error;
+  }
   db.log('Migrations applied successfully.');
 }
