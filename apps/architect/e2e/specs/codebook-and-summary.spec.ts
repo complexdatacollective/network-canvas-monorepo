@@ -429,6 +429,73 @@ test('names each stage once in the printable summary Used In column', async ({
   expect(repeated).toEqual([]);
 });
 
+// The printed summary is set in the theme's fonts, as it is on screen. A
+// font-family given to the whole summary for print alone reached only the
+// text that no typography component wraps (a plain value such as the
+// interview wording "Cancel", table cells, the contents), so those words
+// printed in a system font while every paragraph and heading beside them
+// kept the theme's.
+test('prints every word of the summary in the font it shows on screen', async ({
+  architectPage,
+  seed,
+}) => {
+  const { protocol, assets } = loadAllInterfacesFixture();
+  await seed(protocol, { name: 'All Interfaces', assets });
+  await architectPage.goto('/protocol/summary');
+  await expect(architectPage.getByText('Loading protocol...')).toHaveCount(0);
+  const cancel = architectPage
+    .locator('#interface-text')
+    .getByRole('cell', { name: 'Cancel', exact: true });
+  await expect(cancel).toBeVisible();
+  // The Resource Library's network-asset table is the summary's only text
+  // that renders later: Asset.tsx draws it once the roster file has been read
+  // and parsed for its variables. Wait for it so that both readings below
+  // come from the same document.
+  await expect(
+    architectPage.locator('#asset-roster_data').getByText('Attributes'),
+  ).toBeVisible();
+
+  // The font of each element of the printed document that has words of its
+  // own, in document order, so the two media compare element by element.
+  const fontsOfWords = () =>
+    architectPage.locator(SECTION).evaluateAll((sections) =>
+      sections.flatMap((section) => {
+        const fonts: { text: string; font: string }[] = [];
+        const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const text = node.textContent?.trim();
+          const element = node.parentElement;
+          if (!text || !element) continue;
+          fonts.push({ text, font: getComputedStyle(element).fontFamily });
+        }
+        return fonts;
+      }),
+    );
+  await architectPage.emulateMedia({ media: 'screen' });
+  const onScreen = await fontsOfWords();
+  const screenBodyFont = await architectPage.evaluate(
+    () => getComputedStyle(document.body).fontFamily,
+  );
+  await architectPage.emulateMedia({ media: 'print' });
+  const printed = await fontsOfWords();
+
+  // Guard the guard: the comparison below must cover the whole document.
+  expect(onScreen.length).toBeGreaterThan(1000);
+  expect(printed.map(({ text }) => text)).toEqual(
+    onScreen.map(({ text }) => text),
+  );
+
+  const changed = printed.flatMap(({ text, font }, index) =>
+    font === onScreen[index]?.font
+      ? []
+      : [`${text.slice(0, 40)}: ${onScreen[index]?.font} → ${font}`],
+  );
+  expect(changed).toEqual([]);
+
+  // A plain value of the interview wording prints in the summary's body font.
+  await expect(cancel).toHaveCSS('font-family', screenBodyFont);
+});
+
 // One printed summary serves every reader of a translated protocol, so it
 // holds each text in every protocol language rather than offering a choice.
 test('prints each protocol text in every protocol language', async ({
