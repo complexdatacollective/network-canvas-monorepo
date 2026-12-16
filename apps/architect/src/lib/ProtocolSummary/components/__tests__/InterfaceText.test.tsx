@@ -87,7 +87,7 @@ describe('Protocol Summary interview wording', () => {
       <InterfaceText />,
     );
 
-    const row = rowFor('Screen error message');
+    const row = rowFor('Screen could not be displayed message');
     expect(row).not.toHaveTextContent('**');
     expect(within(row).getByText('Please').tagName).toBe('STRONG');
     expect(within(row).getByText('contact us')).toBeVisible();

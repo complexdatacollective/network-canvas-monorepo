@@ -151,16 +151,16 @@ const messages = defineMessages({
   noMatches: {
     id: 'protocolBuilder.functions.noMatches',
     defaultMessage:
-      '{search, select, pattern {No Text attribute of {nodeType} nodes has a name that matches this regular expression.} other {No Text attribute of {nodeType} nodes has a name that contains this text.}}',
+      '{search, select, pattern {No Text attribute of {nodeType} nodes has a name that matches the regular expression in “Text to look for”.} other {No Text attribute of {nodeType} nodes has a name that contains the text in “Text to look for”.}}',
     description:
-      'Shown under the parameter of the function Find attribute when none of the Text attributes of the node type has a name that contains the text, or matches the regular expression, that it looks for. search is “pattern” when it looks for a regular expression, and “text” when it looks for text. nodeType is the name of the node type, such as “Person”. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation.',
+      'Shown under the parameter of the function Find attribute when none of the Text attributes of the node type has a name that contains the text, or matches the regular expression, that the researcher typed in that parameter. “Text to look for” is the label of that parameter, and must match its own translation. search is “pattern” when the function looks for a regular expression, and “text” when it looks for text. nodeType is the name of the node type, such as “Person”. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation.',
   },
   valueSearch: {
     id: 'protocolBuilder.functions.valueSearch',
     defaultMessage:
-      'Looks for the answer to {value} among the names of the Text attributes of {nodeType} nodes. The answer is known only during the interview, so any of these attributes could be found.',
+      'Looks for a Text attribute whose name contains the answer to {value}, among the attributes of {nodeType} nodes. That answer is known only during the interview, so the attributes that the function finds cannot be listed here.',
     description:
-      'Shown under the parameter of the function Find attribute, in place of the list of attributes that it finds, when the text that it looks for is the answer to another value. value is the name of that value, such as “nickname”; nodeType is the name of the node type, such as “Person”. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation.',
+      'Shown under the parameter of the function Find attribute, in place of the list of attributes that it finds, when the text that it looks for in the names of the attributes is the answer to another value. The function finds an attribute whose name contains that answer. value is the name of that value, such as “nickname”; nodeType is the name of the node type, such as “Person”. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation.',
   },
   exampleName: {
     id: 'protocolBuilder.functions.exampleName',

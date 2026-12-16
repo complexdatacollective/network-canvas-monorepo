@@ -273,12 +273,12 @@ describe('TranslationTable', () => {
       'Interviewer controls › Exit review explanation',
       'Interviewer controls › Show screen question',
       'Interviewer controls › Hidden screen explanation',
-      'Interviewer controls › Outside path explanation',
+      'Interviewer controls › Screen outside the interview path explanation',
       'Interviewer controls › Show screen button',
       'Buttons › Cancel button',
       'Buttons › Copy button',
       'Buttons › Copied message',
-      'Messages › Screen error message',
+      'Messages › Screen could not be displayed message',
       'Messages › Error message',
       'Messages › Default node label',
       'Search › Search field',
@@ -1108,7 +1108,7 @@ describe('TranslationTable', () => {
       ).toBeInTheDocument();
 
       const name =
-        /^Interview wording Messages › Screen error message English$/;
+        /^Interview wording Messages › Screen could not be displayed message English$/;
       await user.click(screen.getByRole('button', { name }));
       const editor = await screen.findByRole('textbox', { name });
       const errorCell = editor.closest('td');

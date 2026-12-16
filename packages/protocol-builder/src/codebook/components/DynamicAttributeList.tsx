@@ -41,7 +41,7 @@ export const defaultLabelMessages = defineMessages({
   defaultExplanation: {
     id: 'protocolBuilder.labelSection.defaultExplanation',
     defaultMessage:
-      'This is the default label. It shows the answer to a Text attribute whose name contains “name”. If no such attribute has an answer, it shows the answer to a Text attribute whose name contains “label”. If neither has an answer, it shows the word “Node” followed by the node’s number, such as “Node 3”. In the languages supplied by Network Canvas, this word is already translated.',
+      'This is the default label. It shows the answer to a Text attribute whose name contains “name”. If no such attribute has an answer, it shows the answer to a Text attribute whose name contains “label”. If neither has an answer, it shows the word “Node” followed by the node’s number, such as “Node 3”. In the languages for which Network Canvas supplies wording, the translation of this word is shown in place of “Node”.',
     description:
       'Explains the default label in the label section of the node type editor and in the printable protocol summary. “name” and “label” are the words that the default label looks for in the names of the node’s attributes, and are not translated. “Text” is the name that Architect gives to the type of attribute that stores text, and must match its own translation. “Node 3” is an example of what it shows for a node with no such answer; translate “Node” as Network Canvas’s default label does in your language.',
   },
