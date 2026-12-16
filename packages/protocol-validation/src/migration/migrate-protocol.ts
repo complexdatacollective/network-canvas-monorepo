@@ -213,11 +213,13 @@ export function getMigrationInfo(
     dependencies: protocolMigrations.getDependencies(from, to),
     /**
      * What a host supplies when it has it: the migration needs each only for
-     * some protocols. `dataFileColumns`
-     * (`collectDataFileColumns(protocol, assets)`) gives the 8→9 step the
-     * columns of each data file that a stage creates nodes from. Without the
-     * columns of a file that a stage reads, the step refuses the protocol
-     * (`MigrationResourceError`).
+     * some protocols. `suppliedAssetIds` and `dataFileColumns`
+     * (`collectMigrationResources(protocol, assets)`) give the 8→9 step the
+     * ids of the resources whose files the host has, and the columns of each
+     * data file that a stage creates nodes from. The step refuses a protocol
+     * (`MigrationResourceError`) whose resources list a file that the host
+     * does not have, or with a stage that reads a data file whose columns are
+     * not given.
      */
     optionalDependencies: protocolMigrations.getOptionalDependencies(from, to),
   };

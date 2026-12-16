@@ -28,10 +28,20 @@ const recordIn = (record: Record<string, unknown>, key: string) => {
   return value;
 };
 
-/** Why the migration of `document` is refused, or an error when it is not. */
-const refusalOf = (document: unknown) => {
+/**
+ * Why the migration of `document` is refused, or an error when it is not, by
+ * a host that has every file of `document` but those `notSupplied`, and that
+ * read every data file.
+ */
+const refusalOf = (document: unknown, notSupplied: readonly string[] = []) => {
+  const resources = readableDataFiles(document);
   try {
-    migrateProtocol(document, 9, readableDataFiles(document));
+    migrateProtocol(document, 9, {
+      ...resources,
+      suppliedAssetIds: resources.suppliedAssetIds.filter(
+        (id) => !notSupplied.includes(id),
+      ),
+    });
   } catch (error) {
     if (error instanceof MigrationResourceError) return error.problem;
     throw error;
@@ -127,5 +137,86 @@ describe('a stage that uses a file that the protocol does not include, in the 8 
       file: 'gone',
       place: { kind: 'stage', stage: 'Welcome' },
     });
+  });
+});
+
+// A file that the protocol's resources list but that the host does not have,
+// such as a file missing from the .netcanvas archive, is refused in the same
+// way as a file that the resources do not list, so that a migrated protocol
+// never opens with a file missing.
+describe('a file that the host does not have, in the 8 to 9 migration', () => {
+  it.each([
+    ['the image of an Information page', 'img', 'img.png', 'Welcome'],
+    ['the map file of a Geospatial stage', 'map', 'map.geojson', 'Map'],
+  ])(
+    'refuses a protocol without %s, naming the stage and the file',
+    (_case, assetId, file, stage) => {
+      expect(refusalOf(schema8(), [assetId])).toEqual({
+        kind: 'missing',
+        file,
+        place: { kind: 'stage', stage },
+      });
+    },
+  );
+
+  it('names the side panel whose data file the host does not have, even when its columns are given', () => {
+    expect(refusalOf(schema8(), ['roster'])).toEqual({
+      kind: 'missing',
+      file: 'roster.csv',
+      place: { kind: 'panel', stage: 'Name people', panel: 'From the roster' },
+    });
+  });
+
+  it('names a file that only the resources list, when no stage uses it', () => {
+    const document = schema8();
+    recordIn(document, 'assetManifest').spare = {
+      id: 'spare',
+      type: 'video',
+      name: 'Spare clip',
+      source: 'spare.mp4',
+    };
+    expect(refusalOf(document, ['spare'])).toEqual({
+      kind: 'missing',
+      file: 'Spare clip',
+      place: { kind: 'resources' },
+    });
+  });
+
+  it('migrates a protocol that lists a file that no stage uses, when the host has it', () => {
+    const document = schema8();
+    recordIn(document, 'assetManifest').spare = {
+      id: 'spare',
+      type: 'video',
+      name: 'Spare clip',
+      source: 'spare.mp4',
+    };
+    expect(() =>
+      migrateProtocol(document, 9, readableDataFiles(document)),
+    ).not.toThrow();
+  });
+
+  // An API key is a value in the protocol's resources, not a file.
+  it('migrates a protocol whose API key the host does not give', () => {
+    const document = schema8();
+    const resources = readableDataFiles(document);
+    expect(() =>
+      migrateProtocol(document, 9, {
+        ...resources,
+        suppliedAssetIds: resources.suppliedAssetIds.filter(
+          (id) => id !== 'token',
+        ),
+      }),
+    ).not.toThrow();
+  });
+
+  it('refuses a protocol with files when the host does not say which files it has', () => {
+    const document = schema8();
+    const { dataFileColumns } = readableDataFiles(document);
+    expect(() => migrateProtocol(document, 9, { dataFileColumns })).toThrow(
+      expect.objectContaining({
+        name: 'MigrationResourceError',
+        problem: expect.objectContaining({ kind: 'missing' }),
+      }),
+    );
   });
 });

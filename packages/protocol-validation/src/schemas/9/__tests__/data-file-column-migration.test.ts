@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { readableDataFiles } from '../../../__tests__/dataFiles.ts';
 import { withOriginalCodebookKeys } from '../../../__tests__/testIds.ts';
 import { MigrationResourceError } from '../../../migration/errors.ts';
 import { migrateProtocol } from '../../../migration/migrate-protocol.ts';
@@ -54,18 +55,22 @@ const stageOfType = (protocol: unknown, type: string) => {
 // ("Nickname"). The roster's card, sort and search settings name `name`.
 const schema8 = () => asSchema8Protocol(completeProtocol());
 
+/** The ids of every resource of `document`, as a host that has every file. */
+const everyFile = (document: unknown) =>
+  readableDataFiles(document).suppliedAssetIds;
+
 /**
- * The fixture migrated to schema 9 with `dataFileColumns`, with each node
- * type and attribute under the key the fixture gave it, and each attribute
- * that the migration created under its name.
+ * The fixture migrated to schema 9 with `dataFileColumns`, by a host that has
+ * every file of the fixture, with each node type and attribute under the key
+ * the fixture gave it, and each attribute that the migration created under
+ * its name.
  */
 const migrate = (document: unknown, dataFileColumns?: unknown) =>
   withOriginalCodebookKeys(
-    migrateProtocol(
-      document,
-      9,
-      dataFileColumns === undefined ? {} : { dataFileColumns },
-    ),
+    migrateProtocol(document, 9, {
+      suppliedAssetIds: everyFile(document),
+      ...(dataFileColumns === undefined ? {} : { dataFileColumns }),
+    }),
     document,
   );
 
@@ -147,8 +152,15 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
       (stage.columnMapping as { column: string; variable: string }[]).find(
         ({ column }) => column === 'email',
       )?.variable;
-    const first = migrateProtocol(document, 9, { dataFileColumns });
-    const second = migrateProtocol(document, 9, { dataFileColumns });
+    const suppliedAssetIds = everyFile(document);
+    const first = migrateProtocol(document, 9, {
+      dataFileColumns,
+      suppliedAssetIds,
+    });
+    const second = migrateProtocol(document, 9, {
+      dataFileColumns,
+      suppliedAssetIds,
+    });
 
     const email = emailOf(roster(first));
     expect(email).toEqual(expect.toSatisfy(isVariableId));
@@ -157,7 +169,9 @@ describe('the columns of data files, in the 8 to 9 migration', () => {
   });
 
   it('follows the codebook ids that the migration gives, and the result validates', () => {
-    const migrated = migrateProtocol(schema8(), 9, {
+    const document = schema8();
+    const migrated = migrateProtocol(document, 9, {
+      suppliedAssetIds: everyFile(document),
       dataFileColumns: { roster: textColumns('name', 'Nickname', 'email') },
     });
     const stage = roster(migrated);

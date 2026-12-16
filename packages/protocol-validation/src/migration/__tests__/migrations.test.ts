@@ -90,14 +90,14 @@ describe('Protocol Migrations', () => {
       expect(info.path).toEqual([]);
     });
 
-    it('lists the columns of data files as an optional dependency of the 8 to 9 step, beside the required ones', () => {
+    it('lists the columns of data files and the files that the host has as optional dependencies of the 8 to 9 step, beside the required ones', () => {
       expect(getMigrationInfo(8, 9)).toMatchObject({
         dependencies: [],
-        optionalDependencies: ['dataFileColumns'],
+        optionalDependencies: ['dataFileColumns', 'suppliedAssetIds'],
       });
       expect(getMigrationInfo(7, 9)).toMatchObject({
         dependencies: ['name'],
-        optionalDependencies: ['dataFileColumns'],
+        optionalDependencies: ['dataFileColumns', 'suppliedAssetIds'],
       });
       expect(getMigrationInfo(7, 8).optionalDependencies).toEqual([]);
     });

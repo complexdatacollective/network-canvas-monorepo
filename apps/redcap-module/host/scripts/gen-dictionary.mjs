@@ -49,7 +49,7 @@ let doc = ex.protocol;
 if (PV.detectSchemaVersion(doc) !== PV.CURRENT_SCHEMA_VERSION) {
   doc = PV.migrateProtocol(doc, PV.CURRENT_SCHEMA_VERSION, {
     name,
-    dataFileColumns: await PV.collectDataFileColumns(doc, ex.assets),
+    ...(await PV.collectMigrationResources(doc, ex.assets)),
   });
 }
 const v = await PV.validateProtocol(doc);

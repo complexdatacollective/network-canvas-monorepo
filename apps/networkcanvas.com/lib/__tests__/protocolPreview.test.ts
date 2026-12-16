@@ -283,6 +283,61 @@ describe('installPreviewProtocol', () => {
     ]);
   });
 
+  // The migration refuses a schema 8 protocol whose resources list a file
+  // that the archive does not contain, so the preview never runs one without
+  // its file.
+  it.each([
+    ['every file', ['photo.png', 'clip.mp4'], true],
+    ['the file that a stage uses', ['clip.mp4'], false],
+    ['a file that no stage uses', ['photo.png'], false],
+  ])(
+    'installs a schema 8 protocol only when the archive has %s',
+    async (_case, files, installs) => {
+      const zip = new JSZip();
+      zip.file(
+        'protocol.json',
+        JSON.stringify({
+          schemaVersion: 8,
+          name: 'Welcome study',
+          codebook: {},
+          assetManifest: {
+            photo: {
+              id: 'photo',
+              type: 'image',
+              name: 'Photo',
+              source: 'photo.png',
+            },
+            clip: {
+              id: 'clip',
+              type: 'video',
+              name: 'Clip',
+              source: 'clip.mp4',
+            },
+          },
+          stages: [
+            {
+              id: 'welcome',
+              type: 'Information',
+              label: 'Welcome',
+              title: 'Welcome',
+              items: [{ id: 'item', type: 'asset', content: 'photo' }],
+            },
+          ],
+        }),
+      );
+      for (const file of files) zip.file(`assets/${file}`, 'content');
+
+      const result = await installPreviewProtocol(
+        await zip.generateAsync({ type: 'uint8array' }),
+        'welcome.netcanvas',
+      );
+
+      expect(result.ok ? 'installed' : result.reason).toBe(
+        installs ? 'installed' : 'invalid',
+      );
+    },
+  );
+
   it('reports a protocol from a newer version as an unsupported version', async () => {
     const zip = new JSZip();
     zip.file(

@@ -7,7 +7,7 @@ import { migrateProtocol } from '../migration/migrate-protocol.ts';
 import { ConditionRuleSchema } from '../schemas/9/conditions.ts';
 import { filterRuleSchema } from '../schemas/9/filters/filter.ts';
 import { CURRENT_SCHEMA_VERSION } from '../schemas/index.ts';
-import { collectDataFileColumns } from '../utils/dataFileColumns.ts';
+import { collectMigrationResources } from '../utils/dataFileColumns.ts';
 import { extractProtocol } from '../utils/extractProtocol.ts';
 
 /**
@@ -160,8 +160,9 @@ describe('filter rules in committed protocols', () => {
           ? protocol
           : migrateProtocol(protocol, CURRENT_SCHEMA_VERSION, {
               name: path.basename(file, '.netcanvas'),
-              // As a host gives the migration the columns of each data file.
-              dataFileColumns: await collectDataFileColumns(protocol, assets),
+              // As a host tells the migration which files the archive
+              // contains, and the columns of each data file.
+              ...(await collectMigrationResources(protocol, assets)),
             });
 
       const rules: FoundRule[] = [];

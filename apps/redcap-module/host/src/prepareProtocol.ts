@@ -1,11 +1,12 @@
 import { COMPATIBLE_PROTOCOL_SCHEMA_VERSION } from '@codaco/interview/protocol-schema-version';
 import {
-  collectDataFileColumns,
+  collectMigrationResources,
   detectSchemaVersion,
   type ExtractedAsset,
   extractProtocolFromZip,
   loadNetcanvasArchive,
   migrateProtocol,
+  type MigrationResources,
   validateProtocol,
 } from '@codaco/protocol-validation';
 
@@ -14,23 +15,22 @@ import type { StableNames } from './redcap/storageDesign';
 
 /**
  * Migrates a protocol document to the schema the runtime supports and
- * validates it. The migration to schema 9 maps the columns of each data file
- * that a stage reads, which `dataFiles` gives only when the protocol must be
- * migrated, and refuses a protocol whose data file it is not given.
+ * validates it. The migration to schema 9 is told which of the protocol's
+ * files the host has, and maps the columns of each data file that a stage
+ * reads, which `resources` reads only when the protocol must be migrated
+ * (`collectMigrationResources`). It refuses a protocol whose resources list a
+ * file that the host does not have, or whose data file it is not given.
  */
 async function forInterview(
   document: unknown,
   name: string,
-  dataFiles: () => Promise<readonly ExtractedAsset[]>,
+  resources: () => Promise<MigrationResources>,
 ) {
   let migrated = document;
   if (detectSchemaVersion(migrated) !== COMPATIBLE_PROTOCOL_SCHEMA_VERSION) {
     migrated = migrateProtocol(migrated, COMPATIBLE_PROTOCOL_SCHEMA_VERSION, {
       name,
-      dataFileColumns: await collectDataFileColumns(
-        migrated,
-        await dataFiles(),
-      ),
+      ...(await resources()),
     });
   }
   const validation = await validateProtocol(migrated);
@@ -61,7 +61,7 @@ export async function prepareProtocol(bytes: Uint8Array, name: string) {
     : undefined;
   const extracted = await extractProtocolFromZip(archive);
   const protocol = await forInterview(extracted.protocol, name, () =>
-    Promise.resolve(extracted.assets),
+    collectMigrationResources(extracted.protocol, extracted.assets),
   );
   return { protocol, assets: extracted.assets, names, assetUrls: undefined };
 }
@@ -89,12 +89,18 @@ export type ProtocolPayload = {
  * The module's protocol payload as the interview runs it: protocol.json parsed
  * exactly as the .netcanvas pipeline parses it (so the protocol's hash is the
  * same as before), migrated and validated. Resources stay on the server; only
- * the data files that a migration reads are fetched (`fetchDataFiles`).
+ * the data files that a migration reads are fetched (`fetchDataFiles`). The
+ * resources that have an address are the files that REDCap has.
  */
 export async function preparePayload(payload: ProtocolPayload) {
   const document: unknown = JSON.parse(payload.protocol);
-  const protocol = await forInterview(document, payload.name, () =>
-    fetchDataFiles(document, payload.assets ?? {}),
+  const links = payload.assets ?? {};
+  const protocol = await forInterview(document, payload.name, async () =>
+    collectMigrationResources(
+      document,
+      await fetchDataFiles(document, links),
+      Object.keys(links),
+    ),
   );
   return {
     protocol,

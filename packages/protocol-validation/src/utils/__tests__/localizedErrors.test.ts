@@ -108,6 +108,11 @@ describe('localized protocol failure guidance', () => {
       'A side panel on the stage “Names” uses the file “roster.csv”, which is not included in this protocol.',
     ],
     [
+      'a missing file that only the resources list',
+      { kind: 'missing', file: 'Clip', place: { kind: 'resources' } },
+      "The file “Clip” is listed among the protocol's resources, but it is not included in this protocol. The protocol cannot be migrated to the current version without this file. In the version of Architect that was used to make the protocol, add the file again or remove it from the protocol's resources,",
+    ],
+    [
       'a file that cannot be read',
       {
         kind: 'unreadable',

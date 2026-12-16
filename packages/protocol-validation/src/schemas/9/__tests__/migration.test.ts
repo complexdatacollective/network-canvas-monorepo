@@ -558,7 +558,10 @@ describe('Migrating rules on encrypted attributes from schema 8 to 9', () => {
       });
 
       expect(
-        migrationV8toV9.migrate(ProtocolSchemaV8.parse(document), {}),
+        migrationV8toV9.migrate(
+          ProtocolSchemaV8.parse(document),
+          readableDataFiles(document),
+        ),
       ).toMatchObject({
         stages: [
           {
@@ -1110,7 +1113,10 @@ const formDocumentOf = (stage: unknown): unknown => {
 // The stages the migration step itself gives, before validation.
 const stagesMigratedFrom = (document: unknown): unknown[] => {
   const { stages } = withOriginalCodebookKeys(
-    migrationV8toV9.migrate(ProtocolSchemaV8.parse(document), {}),
+    migrationV8toV9.migrate(
+      ProtocolSchemaV8.parse(document),
+      readableDataFiles(document),
+    ),
     document,
   );
   return Array.isArray(stages) ? stages : [];

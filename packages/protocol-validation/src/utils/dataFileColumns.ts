@@ -408,6 +408,45 @@ export const collectDataFileColumns = async (
 };
 
 /**
+ * What a host knows about the files of a protocol that it is about to migrate:
+ * the ids of the protocol's resources whose files it has
+ * (`suppliedAssetIds`), and the columns of each data file that a stage
+ * creates nodes from (`dataFileColumns`). These are dependencies of the 8→9
+ * migration, which refuses a protocol whose resources list a file that the
+ * host does not have (`MigrationResourceError`). Spread into the
+ * dependencies that `migrateProtocol` is given.
+ */
+export type MigrationResources = Readonly<{
+  suppliedAssetIds: readonly string[];
+  dataFileColumns: Record<
+    string,
+    readonly DataFileColumn[] | DataFileReadFailure
+  >;
+}>;
+
+/**
+ * What the 8→9 migration is told about the files of `protocol`
+ * (`MigrationResources`), from the files that the host has.
+ *
+ * `files` are the protocol's files as `extractProtocol` gives them (`assets`),
+ * by manifest id. A host that has a file but does not read it, such as a host
+ * that keeps the files of a protocol on a server and downloads only its data
+ * files, gives the ids of all the files that it has as `supplied`; a file in
+ * `files` is supplied in either case. The columns of each data file are read
+ * from `files` (`collectDataFileColumns`).
+ */
+export const collectMigrationResources = async (
+  protocol: unknown,
+  files: readonly DataFileAsset[],
+  supplied: Iterable<string> = [],
+): Promise<MigrationResources> => ({
+  suppliedAssetIds: Array.from(
+    new Set([...files.map(({ id }) => id), ...supplied]),
+  ),
+  dataFileColumns: await collectDataFileColumns(protocol, files),
+});
+
+/**
  * Which attribute each column of a data file matches, by column: a column
  * spelled exactly as an attribute's id matches that attribute; otherwise a
  * column whose heading is an attribute's name, compared in NFC, matches it.

@@ -62,6 +62,8 @@ You will notice that existing resources that are unused show a red **unused** pi
 
 A `.netcanvas` file stores its resources inside it. If a protocol file refers to a resource that isn't actually included in it, Architect still opens the protocol, and shows a **Some resources are missing** message naming each missing file. Every stage, prompt and variable in the protocol is kept exactly as it was.
 
+This applies only to a protocol that uses the current schema. A protocol made with an older version of Architect must be migrated before it opens, and it cannot be migrated while a file is missing. Architect names the missing file instead, so that you can add it again in the version of Architect that was used to make the protocol (see [Schema version 9](/en/get-started/protocol-schema-information#schema-version-9)).
+
 To fix the protocol, open the **Resources** page, where each missing resource is marked **File missing**, and add the file again. Until every missing file has been restored:
 
 - **The protocol can't be downloaded.** Architect refuses rather than producing a file without the resources, and the message lists the files that you need to add again. Nothing is lost — the protocol stays in your library as it was.

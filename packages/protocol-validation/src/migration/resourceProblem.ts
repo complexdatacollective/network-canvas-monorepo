@@ -1,5 +1,5 @@
 import type {
-  MigrationResourcePlace,
+  MigrationMissingFilePlace,
   MigrationResourceProblem,
 } from './errors.ts';
 
@@ -17,9 +17,12 @@ export const resourceProblemKind = (problem: MigrationResourceProblem) => {
 const quotedList = (texts: readonly string[]) =>
   texts.map((text) => `“${text}”`).join(', ');
 
-const placeValues = (place: MigrationResourcePlace) => {
+const placeValues = (place: MigrationMissingFilePlace) => {
   if (place.kind === 'stage') {
     return { place: 'stage', stage: place.stage, panel: '' };
+  }
+  if (place.kind === 'resources') {
+    return { place: 'resources', stage: '', panel: '' };
   }
   return {
     place: place.panel === '' ? 'panel' : 'titledPanel',
@@ -76,6 +79,9 @@ export const describeResourceProblemInEnglish = (
   const values = resourceProblemValues(problem);
   const text = (key: string) => String(values[key] ?? '');
   if (problem.kind === 'missing' || problem.kind === 'unreadable') {
+    if (values.place === 'resources') {
+      return `The file “${text('file')}” is listed among the protocol's resources, but it is not included in this protocol. The protocol cannot be migrated to the current version without this file. In the version of Architect that was used to make the protocol, add the file again or remove it from the protocol's resources, then open the protocol again. Nothing has been changed on this device.`;
+    }
     const where =
       values.place === 'stage'
         ? `The stage “${text('stage')}”`

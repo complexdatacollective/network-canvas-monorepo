@@ -123,14 +123,24 @@ describe('describeMigrationFailure', () => {
    * A schema 8 protocol, refused as Architect's open path refuses it: by
    * `migrateProtocol`'s own error, described for the researcher.
    */
-  const refusalOf = (change: (document: Record<string, unknown>) => void) => {
+  const refusalOf = (
+    change: (document: Record<string, unknown>) => void,
+    notInArchive: readonly string[] = [],
+  ) => {
     const document = structuredClone(schema8Protocol) as Record<
       string,
       unknown
     >;
     change(document);
     try {
-      migrateProtocol(document, 9, { name: 'Refused' });
+      // As Architect migrates an archive that contains every file that the
+      // protocol's resources list but those `notInArchive`.
+      migrateProtocol(document, 9, {
+        name: 'Refused',
+        suppliedAssetIds: Object.keys(
+          (document.assetManifest as Record<string, unknown> | undefined) ?? {},
+        ).filter((id) => !notInArchive.includes(id)),
+      });
     } catch (error) {
       if (!(error instanceof Error)) throw error;
       return describeMigrationFailure(error, document);
@@ -219,6 +229,32 @@ describe('describeMigrationFailure', () => {
       "The stage “Classmates” uses the file “roster.csv”, which is not included in this protocol. The protocol cannot be migrated to the current version without this file. In the version of Architect that was used to make the protocol, add the file to the protocol's resources or choose another file, then open the protocol again. Nothing has been changed on this device.",
     );
     expect(detail).toContain('roster.csv');
+  });
+
+  // Architect tells the migration which files the archive contains; a file
+  // that the protocol's resources list but that no stage uses is refused as
+  // well, and the researcher adds it again or removes it where the protocol
+  // was made.
+  it('names a file that only the resources list, and how to add or remove it', () => {
+    const { title, message, detail } = refusalOf(
+      (document) => {
+        document.assetManifest = {
+          ...(document.assetManifest as Record<string, unknown>),
+          unused: {
+            id: 'unused',
+            type: 'image',
+            name: 'Spare photo',
+            source: 'spare.png',
+          },
+        };
+      },
+      ['unused'],
+    );
+    expect(messageText(title)).toBe('A file is missing');
+    expect(messageText(message)).toBe(
+      "The file “Spare photo” is listed among the protocol's resources, but it is not included in this protocol. The protocol cannot be migrated to the current version without this file. In the version of Architect that was used to make the protocol, add the file again or remove it from the protocol's resources, then open the protocol again. Nothing has been changed on this device.",
+    );
+    expect(detail).toContain('Spare photo');
   });
 
   it.each([

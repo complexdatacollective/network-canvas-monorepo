@@ -44,18 +44,24 @@ The third argument names the migration's dependencies. `getMigrationInfo(from, t
 lists them: a migration is refused without each of its `dependencies`, and
 needs each of its `optionalDependencies` only for some protocols.
 
-The migration from schema 8 to schema 9 has one optional dependency,
-`dataFileColumns`: the columns of each data file that a stage creates nodes
-from, by asset id. The migration cannot read files, so a host that has the
-protocol's files reads the columns first with `collectDataFileColumns`, which
-also says which of those files are missing or cannot be read:
+The migration from schema 8 to schema 9 has two optional dependencies, which
+describe the protocol's files: `suppliedAssetIds`, the ids of the resources
+whose files the host has, and `dataFileColumns`, the columns of each data file
+that a stage creates nodes from, by asset id. The migration cannot read files,
+so a host that has the protocol's files collects both with
+`collectMigrationResources`, which also says which data files are missing or
+cannot be read:
 
 ```js
 const { protocol, assets } = await extractProtocol(netcanvasFile);
 const migratedProtocol = migrateProtocol(protocol, undefined, {
-  dataFileColumns: await collectDataFileColumns(protocol, assets),
+  ...(await collectMigrationResources(protocol, assets)),
 });
 ```
+
+A host that keeps the protocol's files elsewhere and reads only its data files
+passes the ids of all the files that it has as the third argument of
+`collectMigrationResources`.
 
 Each Name Generator Roster stage, and each side panel that adds nodes from a
 data file, then maps every column of its file to an attribute of the stage's
@@ -65,11 +71,13 @@ number, a Date if every value is a date written as YYYY-MM-DD or every value
 is a month written as YYYY-MM, and Text otherwise. Empty values are not
 counted. A heading is compared with the names that the attributes had in
 schema 8. The migration refuses a protocol, with a `MigrationResourceError`
-that names the file and the stage or columns, when a stage or side panel
-uses a file that the protocol does not include, such as an image or a data
-file, when a data file that it reads cannot be read, when two columns of one
-data file give the same position, or the same coordinate of a position, in
-one layout variable, or when the data files of a node type refer to two
+that names the file and the stage or columns, when the protocol does not
+include a file that it names, such as an image or a data file (a stage or
+side panel uses a file that is not among the protocol's resources, or the
+resources list a file that is not among `suppliedAssetIds`), when a data
+file that it reads cannot be read, when two columns of one data file give the
+same position, or the same coordinate of a position, in one layout variable,
+or when the data files of a node type refer to two
 different layout variables by the same name, because that name is the ID of
 one layout variable and the name of the other.
 
@@ -102,8 +110,8 @@ const validationResult = validateNames(variableNamesArray);
 `protocol-validation <file>` checks a `.netcanvas` file or a `protocol.json`
 file, and exits with 1 when it is not valid. A protocol from an earlier schema
 version is valid when it can be migrated to a valid current protocol. For a
-`protocol.json` file, the data files of the migration (see `dataFileColumns`
-above) are read from an `assets` folder next to it, or else from the folder
+`protocol.json` file, the protocol's files (see `collectMigrationResources`
+above) are looked for in an `assets` folder next to it, or else in the folder
 that contains it. Build the package (`pnpm --filter @codaco/protocol-validation build`)
 before running the command from this repository.
 

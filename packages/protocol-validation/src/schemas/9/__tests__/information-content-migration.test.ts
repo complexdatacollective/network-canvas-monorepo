@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { readableDataFiles } from '../../../__tests__/dataFiles.ts';
 import { assetBlocksInMarkdown } from '../../../localization/assetBlock.ts';
 import { dynamicMessageParts } from '../../../localization/dynamicValueMessages.ts';
 import { markdownTree } from '../../../localization/markdownTree.ts';
@@ -872,7 +873,11 @@ describe('through the whole 8 to 9 migration', () => {
   };
 
   const infoStage = (document: unknown): Fields | undefined => {
-    const stage = migrateProtocol(document, 9).stages.find(
+    const stage = migrateProtocol(
+      document,
+      9,
+      readableDataFiles(document),
+    ).stages.find(
       (migrated) =>
         migrated.type === 'Information' && migrated.label.en === 'Intro',
     );
@@ -943,9 +948,12 @@ describe('through the whole 8 to 9 migration', () => {
       title: 'T',
       items: [asset('a', 'gone'), text('t', 'Kept')],
     });
-    expect(() => migrateProtocol(document, 9)).toThrow(MigrationResourceError);
+    const resources = readableDataFiles(document);
+    expect(() => migrateProtocol(document, 9, resources)).toThrow(
+      MigrationResourceError,
+    );
     try {
-      migrateProtocol(document, 9);
+      migrateProtocol(document, 9, resources);
     } catch (error) {
       expect(error).toMatchObject({
         problem: {

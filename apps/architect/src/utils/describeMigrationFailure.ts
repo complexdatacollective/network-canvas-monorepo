@@ -56,7 +56,7 @@ const utilityMessages = defineMessages({
     id: 'architect.utility.utils.describeMigrationFailure.fileIsMissing',
     defaultMessage: 'A file is missing',
     description:
-      'Title of the dialog shown when Architect cannot migrate a protocol made with an older version because a stage or side panel uses a file that is not included in the protocol, such as a data file, an image or a video.',
+      'Title of the dialog shown when Architect cannot migrate a protocol made with an older version because the protocol does not include a file that it names, such as a data file, an image or a video: a stage or side panel uses the file, or the protocol’s resources list it.',
   },
   dataFileCannotBeRead: {
     id: 'architect.utility.utils.describeMigrationFailure.dataFileCannotBeRead',
@@ -215,8 +215,9 @@ const describeRefusedContent = (
 
 /**
  * A refusal because of one of the protocol's resources
- * (`MigrationResourceError`): a file that a stage or side panel uses is not
- * included in the protocol, cannot be read, or has columns that give
+ * (`MigrationResourceError`): a file that a stage or side panel uses, or that
+ * the protocol's resources list, is not included in the protocol, a data file
+ * cannot be read, or a data file has columns that give
  * positions that the current version cannot read in the same way. The
  * researcher changes the file in the version of Architect that made the
  * protocol.

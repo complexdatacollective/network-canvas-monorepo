@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   asEntityAttributeReference,
-  collectDataFileColumns,
+  collectMigrationResources,
   type Codebook,
   type Filter,
   type FormField,
@@ -763,7 +763,7 @@ describe('a data file of a schema 8 protocol, read after the migration', () => {
       ['people', { file, data }],
       ...(earlier === undefined ? [] : [['earlier', earlier] as const]),
     ]);
-    const dataFileColumns = await collectDataFileColumns(
+    const resources = await collectMigrationResources(
       document,
       [...files].map(([id, asset]) => ({
         id,
@@ -771,10 +771,10 @@ describe('a data file of a schema 8 protocol, read after the migration', () => {
         data: asset.data,
       })),
     );
-    expect(Object.keys(dataFileColumns).toSorted()).toEqual(
+    expect(Object.keys(resources.dataFileColumns).toSorted()).toEqual(
       [...files.keys()].toSorted(),
     );
-    const migrated = migrateProtocol(document, 9, { dataFileColumns });
+    const migrated = migrateProtocol(document, 9, resources);
 
     stubFetch(
       Object.fromEntries(
@@ -1089,11 +1089,13 @@ describe('a data file of a schema 8 protocol, read after the migration', () => {
         },
       ],
     };
-    const dataFileColumns = await collectDataFileColumns(document, [
+    const resources = await collectMigrationResources(document, [
       { id: 'people', name: 'people.json', data: '{nodes' },
     ]);
-    expect(dataFileColumns).toEqual({ people: { failure: 'unreadable' } });
-    expect(() => migrateProtocol(document, 9, { dataFileColumns })).toThrow(
+    expect(resources.dataFileColumns).toEqual({
+      people: { failure: 'unreadable' },
+    });
+    expect(() => migrateProtocol(document, 9, resources)).toThrow(
       expect.objectContaining({
         name: 'MigrationResourceError',
         problem: {

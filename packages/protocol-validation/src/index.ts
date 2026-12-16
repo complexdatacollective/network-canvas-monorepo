@@ -673,11 +673,12 @@ export {
   dataFilePosition,
 } from './utils/dataFileAnswers.ts';
 export {
-  collectDataFileColumns,
+  collectMigrationResources,
   dataFileAssetIds,
   DataFileColumnsError,
   dataFileKindOf,
   matchColumnsToVariables,
+  type MigrationResources,
   readDataFileColumns,
 } from './utils/dataFileColumns.ts';
 export {

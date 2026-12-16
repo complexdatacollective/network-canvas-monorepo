@@ -80,6 +80,8 @@ const migrated = () => {
       })),
     },
     9,
+    // As a host that has every file that the protocol's resources list.
+    { suppliedAssetIds: Object.keys(INFORMATION_PAGE_ASSETS) },
   );
   const synth = new SyntheticInterview();
   synth.setLocalization({ defaultLocale: 'en', locales: ['en'] });

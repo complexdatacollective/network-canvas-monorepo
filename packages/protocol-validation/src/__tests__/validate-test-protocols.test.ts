@@ -8,7 +8,7 @@ import {
   migrateProtocol,
   validateProtocol,
 } from '../index.ts';
-import { collectDataFileColumns } from '../utils/dataFileColumns.ts';
+import { collectMigrationResources } from '../utils/dataFileColumns.ts';
 import { extractProtocol } from '../utils/extractProtocol.ts';
 import { downloadAndDecryptProtocols } from './utils.ts';
 
@@ -89,11 +89,12 @@ describe.skipIf(!hasGitHubToken)('Test protocols', () => {
       }
 
       const protocolName = filename.replace(/\.netcanvas$/, '');
-      // What a host passes when it upgrades an archive: the protocol's name,
-      // and the columns of each data file that a stage creates nodes from.
+      // What a host passes when it migrates an archive: the protocol's name,
+      // the files that the archive contains, and the columns of each data
+      // file that a stage creates nodes from.
       const dependencies = {
         name: protocolName,
-        dataFileColumns: await collectDataFileColumns(protocol, assets),
+        ...(await collectMigrationResources(protocol, assets)),
       };
 
       if (protocolVersion === CURRENT_SCHEMA_VERSION) {

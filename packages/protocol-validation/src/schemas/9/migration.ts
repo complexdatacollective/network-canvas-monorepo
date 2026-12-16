@@ -1522,7 +1522,10 @@ const addDefaultNodeLabels = (codebook: unknown) => {
 
 const migrateDocument = (
   input: ProtocolDocument<8>,
-  { dataFileColumns }: { dataFileColumns?: DataFileColumns },
+  {
+    dataFileColumns,
+    suppliedAssetIds,
+  }: { dataFileColumns?: DataFileColumns; suppliedAssetIds?: unknown },
 ) => {
   const { experiments, ...doc } = input;
   const migrated = structuredClone(doc);
@@ -1639,24 +1642,36 @@ const migrateDocument = (
   assignCodebookIds(assembled);
   // After every step that writes or moves a reference to a file, such as the
   // blocks of an Information page.
-  refuseMissingResources(assembled, localization.defaultLocale);
+  refuseMissingResources(
+    assembled,
+    localization.defaultLocale,
+    suppliedAssetIds,
+  );
 
   // None of the wording Network Canvas supplies is written in: the
   // interview shows it for a protocol that does not hold it.
   return withoutUnshownWording(assembled);
 };
 
-// The placeholder that declares the optional dependency: no file's columns.
+// The placeholders that declare the optional dependencies: no file's
+// columns, and no files.
 const NO_DATA_FILE_COLUMNS: DataFileColumns = {};
+const NO_SUPPLIED_ASSETS: readonly string[] = [];
 
 const migrationV8toV9 = createMigration({
   from: 8,
   to: 9,
   dependencies: {},
-  // The columns of each data file that a stage creates nodes from, by asset
-  // id (`collectDataFileColumns`). A protocol with a stage that reads a data
-  // file whose columns are not given is refused (`MigrationResourceError`).
-  optionalDependencies: { dataFileColumns: NO_DATA_FILE_COLUMNS },
+  // What the host knows about the protocol's files
+  // (`collectMigrationResources`): the columns of each data file that a stage
+  // creates nodes from, by asset id, and the ids of the resources whose files
+  // the host has. A protocol with a stage that reads a data file whose columns
+  // are not given, or whose resources list a file that the host does not
+  // have, is refused (`MigrationResourceError`).
+  optionalDependencies: {
+    dataFileColumns: NO_DATA_FILE_COLUMNS,
+    suppliedAssetIds: NO_SUPPLIED_ASSETS,
+  },
   notes: `- Introduction panels have been removed from every interface. The introduction panel of an Ego Form is now the heading and text at the top of its form. On other stages, instructions for participants are now shown on an Information stage: the content of the introduction panel of a Per Alter Form, Per Alter Edge Form, Dyad Census or Tie-Strength Census stage is moved to a new Information stage just before it. The new stage is skipped whenever the original stage is skipped, and skip logic that jumped to the original stage now jumps to the new one.
 - The page heading, text and media of an Information stage are now one piece of text, which you edit as a single document. The page heading is now a heading at the top of the text, and each image, each audio recording and each video is a block within the text, in the place where it was shown before. Each block is on a line of its own and is centered on that line, so an audio player that was shown where a line of text starts is now centered. A page heading that contained only spaces is left out; if the page then has nothing to show, it shows the name of the stage as its heading. A protocol with a page that shows a file that is no longer among the protocol's resources cannot be migrated: in the version of Architect that was used to make the protocol, add the file again or remove it from the page. A description that you had written for one of the separate pieces of text that the page used to contain is not kept. Participants never saw these descriptions.
 - The form of an Ego Form, Per Alter Form, Per Alter Edge Form, Name Generator or Family Pedigree stage is now one piece of text, which you edit as a single document. Each question is a field within the text, in the order in which the form showed it. The forms of a Network Composer stage are unchanged.

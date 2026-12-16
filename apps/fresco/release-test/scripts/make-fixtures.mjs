@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { createDeflateRaw, crc32 } from 'node:zlib';
 
 import {
-  collectDataFileColumns,
+  collectMigrationResources,
   deterministicProtocolObjectId,
   migrateProtocol,
 } from '../../../../packages/protocol-validation/src/index.ts';
@@ -74,16 +74,16 @@ const written = {};
 
 // The healthy protocol the interview lane conducts, upgraded from its schema 8
 // source to schema 9: that lane conducts the current interview. The upgrade
-// maps each column of a data file to an attribute, so it is given the files
-// the archive carries.
+// is told which files the archive carries, and maps each column of a data
+// file to an attribute.
 const current = migrateProtocol(protocol, undefined, {
-  dataFileColumns: await collectDataFileColumns(protocol, [
+  ...(await collectMigrationResources(protocol, [
     {
       id: 'release-test-video',
       name: protocol.assetManifest['release-test-video'].name,
       data: new Blob([videoBytes]),
     },
-  ]),
+  ])),
 });
 // The schema 8 Sociogram both places people and links them on one prompt,
 // and the upgrade keeps that one prompt. The interview lane places people on a

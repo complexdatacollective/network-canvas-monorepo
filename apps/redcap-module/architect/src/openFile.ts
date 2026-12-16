@@ -1,7 +1,7 @@
 // A .netcanvas file as Architect's working copy (used at start-up and by
 // "Import a protocol file").
 import {
-  collectDataFileColumns,
+  collectMigrationResources,
   CURRENT_SCHEMA_VERSION,
   type CurrentProtocol,
   detectSchemaVersion,
@@ -33,11 +33,13 @@ export async function fromNetcanvas(bytes: Uint8Array, name: string) {
   const extracted = await extractProtocolFromZip(archive);
   let document: unknown = extracted.protocol;
   if (detectSchemaVersion(document) !== APP_SCHEMA_VERSION) {
-    // The migration to schema 9 maps the columns of each data file that a
-    // stage reads, and refuses a protocol whose data file it is not given.
+    // The migration to schema 9 is told which files the archive contains,
+    // and maps the columns of each data file that a stage reads. It refuses
+    // a protocol whose resources list a file that the archive does not
+    // contain, or whose data file it is not given.
     document = migrateProtocol(document, APP_SCHEMA_VERSION, {
       name,
-      dataFileColumns: await collectDataFileColumns(document, extracted.assets),
+      ...(await collectMigrationResources(document, extracted.assets)),
     });
   }
   const validation = await validateProtocol(document);
@@ -71,14 +73,17 @@ export async function fromProtocolJson(
 ) {
   let document: unknown = JSON.parse(json);
   if (detectSchemaVersion(document) !== APP_SCHEMA_VERSION) {
-    // The migration to schema 9 maps the columns of each data file that a
-    // stage reads, and refuses a protocol whose data file it is not given.
+    // The migration to schema 9 is told which files REDCap has (each
+    // resource that has an address), and maps the columns of each data file
+    // that a stage reads. It refuses a protocol whose resources list a file
+    // that REDCap does not have, or whose data file it is not given.
     document = migrateProtocol(document, APP_SCHEMA_VERSION, {
       name,
-      dataFileColumns: await collectDataFileColumns(
+      ...(await collectMigrationResources(
         document,
         await fetchDataFiles(document, resources),
-      ),
+        Object.keys(resources),
+      )),
     });
   }
   const validation = await validateProtocol(document);

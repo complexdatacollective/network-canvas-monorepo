@@ -183,7 +183,7 @@ const makeProtocol = (): CurrentProtocol => ({
 // A schema 8 protocol with a roster stage whose data file is `people.csv`,
 // and whose search names its `name` column.
 const ROSTER_CSV = 'name,age\nAda,36\nGrace,45\n';
-// The columns of `ROSTER_CSV`, as `collectDataFileColumns` reads them.
+// The columns of `ROSTER_CSV`, as `collectMigrationResources` reads them.
 const ROSTER_COLUMNS = {
   roster: [
     {
@@ -232,6 +232,27 @@ const schema8Roster = () => ({
       dataSource: 'roster',
       searchOptions: { fuzziness: 0.5, matchProperties: ['name'] },
       prompts: [{ id: 'prompt-1', text: 'Who do you know?' }],
+    },
+  ],
+});
+
+// A schema 8 protocol whose Information stage shows the image `photo`, and
+// whose resources also list the video `clip`, which no stage uses.
+const schema8WithMedia = () => ({
+  schemaVersion: 8,
+  name: 'Older study',
+  codebook: {},
+  assetManifest: {
+    photo: { id: 'photo', type: 'image', name: 'Photo', source: 'photo.png' },
+    clip: { id: 'clip', type: 'video', name: 'Clip', source: 'clip.mp4' },
+  },
+  stages: [
+    {
+      id: 'stage-1',
+      type: 'Information',
+      label: 'Welcome',
+      title: 'Welcome',
+      items: [{ id: 'item-1', type: 'asset', content: 'photo' }],
     },
   ],
 });
@@ -672,6 +693,7 @@ describe('userActions', () => {
         APP_SCHEMA_VERSION,
         {
           name: 'Older study',
+          suppliedAssetIds: ['roster'],
           dataFileColumns: ROSTER_COLUMNS,
         },
       );
@@ -692,6 +714,7 @@ describe('userActions', () => {
         APP_SCHEMA_VERSION,
         {
           name: 'Older study',
+          suppliedAssetIds: [],
           dataFileColumns: { roster: { failure: 'missing' } },
         },
       );
@@ -713,6 +736,79 @@ describe('userActions', () => {
         reason: 'file',
         error_kind: 'resourceMissing',
       });
+    });
+  });
+
+  // A protocol that must be migrated never opens with a file missing, so it
+  // never reaches the step that asks the researcher to find a missing file:
+  // the migration refuses it, naming the file, as it refuses a file that the
+  // protocol's resources do not list.
+  describe('upgrading a schema 8 protocol whose archive is missing a file', () => {
+    const open = async (files: readonly string[]) => {
+      const JSZip = (await import('jszip')).default;
+      const zip = new JSZip();
+      zip.file('protocol.json', JSON.stringify(schema8WithMedia()));
+      for (const file of files) zip.file(`assets/${file}`, 'content');
+      migrateProtocol.mockImplementation(realMigrateProtocol);
+      validateProtocol.mockImplementation(
+        async (candidate: CurrentProtocol) => ({
+          success: true,
+          data: candidate,
+        }),
+      );
+      return openLocalNetcanvas({
+        file: new File(
+          [await zip.generateAsync({ type: 'arraybuffer' })],
+          'Older study.netcanvas',
+        ),
+        migrationApproved: true,
+      })(dispatch, () => ({}) as never, undefined);
+    };
+
+    it('opens the protocol when the archive contains every file', async () => {
+      const result = await open(['photo.png', 'clip.mp4']);
+
+      expect(result.payload).toEqual({ status: 'opened' });
+      expect(setActiveProtocol).toHaveBeenCalled();
+    });
+
+    it('refuses the protocol when a stage uses the missing file, naming the stage and the file, and opens nothing', async () => {
+      const result = await open(['clip.mp4']);
+
+      expect(messageFields(result.payload)).toMatchObject({
+        status: 'error',
+        title: 'A file is missing',
+        message: expect.stringMatching(
+          /^The stage “Welcome” uses the file “Photo”, which is not included in this protocol\./,
+        ),
+      });
+      expect(result.payload).not.toHaveProperty('unresolvedAssetNames');
+      expect(putStoredProtocol).not.toHaveBeenCalled();
+      expect(setActiveProtocol).not.toHaveBeenCalled();
+      expect(reportError).not.toHaveBeenCalled();
+      expect(
+        capture.mock.calls.find(
+          ([event]) => event === 'protocol_import_failed',
+        )?.[1],
+      ).toEqual({
+        source: 'local',
+        reason: 'file',
+        error_kind: 'resourceMissing',
+      });
+    });
+
+    it('refuses the protocol when no stage uses the missing file, naming the file', async () => {
+      const result = await open(['photo.png']);
+
+      expect(messageFields(result.payload)).toMatchObject({
+        status: 'error',
+        title: 'A file is missing',
+        message: expect.stringMatching(
+          /^The file “Clip” is listed among the protocol's resources, but it is not included in this protocol\./,
+        ),
+      });
+      expect(putStoredProtocol).not.toHaveBeenCalled();
+      expect(setActiveProtocol).not.toHaveBeenCalled();
     });
   });
 
@@ -1145,11 +1241,12 @@ describe('userActions', () => {
 
       expect(result.payload).toEqual({ status: 'opened' });
       expect(readLegacyProtocolSnapshot).toHaveBeenCalledWith('legacy-1');
-      // No stage creates nodes from a data file, so no file has columns.
+      // The library contains the file `a1`, and no stage creates nodes from
+      // a data file, so no file has columns.
       expect(migrateProtocol).toHaveBeenCalledWith(
         legacyProtocol,
         APP_SCHEMA_VERSION,
-        { name: 'Older study', dataFileColumns: {} },
+        { name: 'Older study', suppliedAssetIds: ['a1'], dataFileColumns: {} },
       );
       expect(validateProtocol).toHaveBeenCalledWith(upgraded, { draft: true });
       expect(writeUpgradedLegacyCopy).toHaveBeenCalledWith({
@@ -1172,42 +1269,44 @@ describe('userActions', () => {
       expect(setImportInProgress).toHaveBeenLastCalledWith(false);
     });
 
-    it('names the resources Architect 8’s library lists but does not hold', async () => {
+    it('refuses a protocol that Architect 8’s library contains without one of its files, and writes nothing', async () => {
       // Architect 8 opens an archive missing a file and keeps the manifest
-      // entry, so its library can hold that gap. The copy is made anyway, as a
-      // file import opens such an archive, and the open says what is missing.
-      const upgraded: CurrentProtocol = {
-        ...makeProtocol(),
-        assetManifest: {
-          a1: { id: 'a1', type: 'image', name: 'map.png', source: 'a1.png' },
-          a2: {
-            id: 'a2',
-            type: 'video',
-            name: 'intro.mp4',
-            source: 'a2.mp4',
+      // entry, so its library can contain that gap. The migration refuses
+      // the protocol, so the copy never opens with a file missing.
+      readLegacyProtocolSnapshot.mockResolvedValue({
+        row: { ...snapshot.row, protocol: schema8WithMedia() },
+        assets: [
+          {
+            id: 'legacy-1::clip',
+            assetId: 'clip',
+            protocolId: 'legacy-1',
+            name: 'Clip',
+            data: new Blob(['content']),
           },
-          k1: { id: 'k1', type: 'apikey', name: 'Mapbox', value: 'token' },
-        },
-      };
-      readLegacyProtocolSnapshot.mockResolvedValue(snapshot);
-      migrateProtocol.mockReturnValue(upgraded);
-      validateProtocol.mockResolvedValue({ success: true, data: upgraded });
-      writeUpgradedLegacyCopy.mockResolvedValue({
-        protocolId: 'new-copy',
-        created: true,
+        ],
       });
+      migrateProtocol.mockImplementation(realMigrateProtocol);
+      validateProtocol.mockImplementation(
+        async (candidate: CurrentProtocol) => ({
+          success: true,
+          data: candidate,
+        }),
+      );
 
       const result = await runThunk(
         upgradeLegacyProtocol({ legacyId: 'legacy-1' }),
       );
 
-      expect(result.payload).toEqual({
-        status: 'opened',
-        unresolvedAssetNames: ['intro.mp4'],
+      expect(messageFields(result.payload)).toMatchObject({
+        status: 'error',
+        title: 'A file is missing',
+        message: expect.stringMatching(
+          /^The stage “Welcome” uses the file “Photo”, which is not included in this protocol\./,
+        ),
       });
-      expect(writeUpgradedLegacyCopy).toHaveBeenCalledOnce();
-      expect(setActiveProtocolId).toHaveBeenCalledWith('new-copy');
-      expect(navigate).toHaveBeenCalledWith('/protocol');
+      expect(writeUpgradedLegacyCopy).not.toHaveBeenCalled();
+      expect(setActiveProtocol).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
     });
 
     it('opens the copy another tab made meanwhile instead of a second one', async () => {
@@ -1295,6 +1394,7 @@ describe('userActions', () => {
 
       expect(migrateProtocol).toHaveBeenCalledWith(roster, APP_SCHEMA_VERSION, {
         name: 'Older study',
+        suppliedAssetIds: ['roster'],
         dataFileColumns: ROSTER_COLUMNS,
       });
       expect(mappedColumns(migrateProtocol.mock.results[0]?.value)).toEqual([

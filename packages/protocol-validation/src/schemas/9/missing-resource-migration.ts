@@ -54,19 +54,41 @@ const placeOf = (
 };
 
 /**
- * Refuses the migration (`MigrationResourceError`) when a stage of the
- * migrated `protocol` uses a file that the protocol does not include: a
- * protocol that refers to a file that it does not have is not valid, so the
- * migration neither leaves the reference out nor lets the protocol fail its
- * check without saying which file is missing. The first such reference, in
- * the order of the stages, is named.
+ * The name by which a researcher knows the resource `entry`: its name, or
+ * else its file name, or else its id.
+ */
+const fileNameOf = (entry: Record<string, unknown>, assetId: string) => {
+  if (typeof entry.name === 'string' && entry.name !== '') return entry.name;
+  if (typeof entry.source === 'string' && entry.source !== '') {
+    return entry.source;
+  }
+  return assetId;
+};
+
+/**
+ * Refuses the migration (`MigrationResourceError`) when the migrated
+ * `protocol` names a file that it does not include: a stage uses a file that
+ * is not among the protocol's resources, or the protocol's resources list a
+ * file that the host does not have (`suppliedAssetIds`), such as a file that
+ * is missing from the `.netcanvas` archive. A protocol that refers to a file
+ * that it does not have is not valid, so the migration neither leaves the
+ * reference out nor lets the protocol fail its check without saying which
+ * file is missing, and a protocol that it migrates has every file that it
+ * names.
  *
- * Every place where a schema 9 protocol names a file is found from the
- * schema's `assetReference` tags (`walkSchemaReferences`), including the
- * files that an Information page shows as blocks. A schema 8 protocol named
- * files only on its stages, so only the stages are checked. A data file that
- * a stage reads was refused earlier, when its columns were mapped
- * (`mapDataFileColumns`).
+ * The first such file that a stage or side panel uses, in the order of the
+ * stages, is named, with the stage or side panel. A file that no stage uses
+ * is named as one of the protocol's resources (`resources`). Every place
+ * where a schema 9 protocol names a file is found from the schema's
+ * `assetReference` tags (`walkSchemaReferences`), including the files that an
+ * Information page shows as blocks. A schema 8 protocol named files only on
+ * its stages, so only the stages are checked.
+ *
+ * `suppliedAssetIds` are the ids of the resources whose files the host has
+ * (`collectMigrationResources`), read defensively, as a host passes the
+ * dependency untyped: a host that gives none has no files. An API key is a
+ * value in the protocol's resources, not a file, so the host need not supply
+ * it.
  *
  * `defaultLocale` is the protocol's default language, in which a stage's name
  * and a side panel's title are read.
@@ -74,19 +96,41 @@ const placeOf = (
 export const refuseMissingResources = (
   protocol: Record<string, unknown>,
   defaultLocale: string,
+  suppliedAssetIds: unknown,
 ) => {
   const manifest = isRecord(protocol.assetManifest)
     ? protocol.assetManifest
     : undefined;
+  const supplied = new Set(
+    Array.isArray(suppliedAssetIds)
+      ? suppliedAssetIds.filter((id) => typeof id === 'string')
+      : [],
+  );
+  // The name of the file `assetId` when the protocol does not include it,
+  // or `undefined` when it does.
+  const missingFile = (assetId: string): string | undefined => {
+    const entry: unknown = assetInManifest(manifest, assetId);
+    if (!isRecord(entry)) return assetId;
+    if (entry.type === 'apikey' || supplied.has(assetId)) return undefined;
+    return fileNameOf(entry, assetId);
+  };
+
   for (const hit of walkSchemaReferences(ProtocolSchemaV9, protocol)) {
     if (!isAssetHit(hit)) continue;
-    if (assetInManifest(manifest, hit.assetId) !== undefined) continue;
+    const file = missingFile(hit.assetId);
+    if (file === undefined) continue;
     const place = placeOf(protocol, hit.path, defaultLocale);
     if (place === undefined) continue;
+    throw new MigrationResourceError({ kind: 'missing', file, place });
+  }
+
+  for (const assetId of Object.keys(manifest ?? {})) {
+    const file = missingFile(assetId);
+    if (file === undefined) continue;
     throw new MigrationResourceError({
       kind: 'missing',
-      file: hit.assetId,
-      place,
+      file,
+      place: { kind: 'resources' },
     });
   }
 };

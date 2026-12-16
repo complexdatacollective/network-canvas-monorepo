@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
-  collectDataFileColumns,
+  collectMigrationResources,
   type Codebook,
   migrateProtocol,
 } from '@codaco/protocol-validation';
@@ -90,10 +90,13 @@ describe('the default Label of a roster row, after the 8 to 9 migration', () => 
     'shows the undeclared last_name column of %s',
     async (_kind, file, data) => {
       const document = schema8Roster(file);
-      const dataFileColumns = await collectDataFileColumns(document, [
-        { id: 'people', name: file, data },
-      ]);
-      const migrated = migrateProtocol(document, 9, { dataFileColumns });
+      const migrated = migrateProtocol(
+        document,
+        9,
+        await collectMigrationResources(document, [
+          { id: 'people', name: file, data },
+        ]),
+      );
 
       const lastName = Object.entries(
         migrated.codebook.node?.[PERSON]?.variables ?? {},

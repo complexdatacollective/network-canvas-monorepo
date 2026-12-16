@@ -4,7 +4,7 @@ import { navigate } from 'wouter/use-browser-location';
 import { defineMessages } from '@codaco/app-i18n/messages';
 import { createEmptyProtocol } from '@codaco/protocol-builder-core/empty-protocol';
 import {
-  collectDataFileColumns,
+  collectMigrationResources,
   type CurrentProtocol,
   type ExtractedAsset,
   extractProtocolFromZip,
@@ -12,6 +12,7 @@ import {
   getMigrationInfo,
   MigrationContentRefusedError,
   type MigrationNote,
+  type MigrationResources,
   migrateProtocol,
   NetcanvasInflationLimitError,
   type ProtocolValidationError,
@@ -25,7 +26,7 @@ import { createAppAsyncThunk } from '~/ducks/createAppAsyncThunk';
 import { timelineActions } from '~/ducks/middleware/timeline';
 import { getArchitectIntl } from '~/i18n/imperative';
 import type { ProtocolSourceRef } from '~/templates';
-import type { LegacyProtocolChoice, StoredAsset } from '~/utils/assetDB';
+import type { LegacyProtocolChoice } from '~/utils/assetDB';
 import {
   saveProtocolAssets,
   saveProtocolAssetsToMemory,
@@ -412,10 +413,12 @@ export const openLocalNetcanvas = createAppAsyncThunk(
       >['protocol'];
       let assets: Awaited<ReturnType<typeof extractProtocolFromZip>>['assets'];
       // A manifest entry whose file is absent from the archive. Architect
-      // opens the protocol without it rather than refusing the whole file:
-      // everything else is intact, and the researcher can supply the file
-      // again from Resources. Export refuses until they do, so an incomplete
-      // protocol cannot travel any further.
+      // opens a current protocol without it rather than refusing the whole
+      // file: everything else is intact, and the researcher can supply the
+      // file again from Resources. Export refuses until they do, so an
+      // incomplete protocol cannot travel any further. A protocol that must
+      // be migrated first never opens without a file: the migration refuses
+      // it (`migrationResourcesForUpgrade`).
       let missingAssets: Awaited<
         ReturnType<typeof extractProtocolFromZip>
       >['missingAssets'];
@@ -446,7 +449,7 @@ export const openLocalNetcanvas = createAppAsyncThunk(
       const migrationResult = handleProtocolMigration({
         protocol: fileProtocol,
         name: protocolName,
-        dataFileColumns: await dataFileColumnsForUpgrade(
+        resources: await migrationResourcesForUpgrade(
           fileProtocol,
           migrationApproved,
           assets,
@@ -553,38 +556,36 @@ type ProtocolMigrationResult =
       >;
     };
 
-/** The columns of each data file, with their types, by asset id. */
-type DataFileColumns = Awaited<ReturnType<typeof collectDataFileColumns>>;
-
 /**
- * The columns of each data file that a stage of `protocol` creates nodes
- * from, by asset id, for a migration that is about to run: the 8→9 migration
- * maps each column to an attribute. Read only when the protocol is to be
- * migrated now, because reading a data file takes time. A file that is
- * missing or cannot be read is reported as such, and the migration refuses
- * the protocol (`MigrationResourceError`, which `describeMigrationFailure`
- * describes).
+ * What the 8→9 migration is told about the protocol's files, for a migration
+ * that is about to run: which files the archive contains, and the columns of
+ * each data file that a stage creates nodes from, which the migration maps to
+ * attributes. Read only when the protocol is to be migrated now, because
+ * reading a data file takes time. The migration refuses a protocol whose
+ * resources list a file that the archive does not contain, or whose data file
+ * cannot be read (`MigrationResourceError`, which `describeMigrationFailure`
+ * describes), so a migrated protocol never opens with a missing file.
  */
-const dataFileColumnsForUpgrade = async (
+const migrationResourcesForUpgrade = async (
   protocol: CurrentProtocol,
   approved: boolean,
   assets: readonly ExtractedAsset[],
-): Promise<DataFileColumns | undefined> =>
+): Promise<MigrationResources | undefined> =>
   approved &&
   checkSchemaVersion(protocol) === schemaVersionStates.UPGRADE_PROTOCOL
-    ? await collectDataFileColumns(protocol, assets)
+    ? await collectMigrationResources(protocol, assets)
     : undefined;
 
 const handleProtocolMigration = ({
   protocol,
   name,
-  dataFileColumns,
+  resources,
   approved,
   source,
 }: {
   protocol: CurrentProtocol;
   name: string;
-  dataFileColumns: DataFileColumns | undefined;
+  resources: MigrationResources | undefined;
   approved: boolean;
   source: ImportSource;
 }): ProtocolMigrationResult => {
@@ -617,7 +618,7 @@ const handleProtocolMigration = ({
       try {
         const migratedProtocol = migrateProtocol(protocol, APP_SCHEMA_VERSION, {
           name,
-          ...(dataFileColumns === undefined ? {} : { dataFileColumns }),
+          ...resources,
         });
         return {
           status: 'ready',
@@ -1056,22 +1057,6 @@ export const planLegacyProtocolOpen = async (
   }
 };
 
-// The resources a protocol's manifest lists that are not among `assets`, by
-// the name the researcher gave them. Architect 8 opens an archive missing a
-// file the way this app does, so its library can hold a protocol with a gap
-// in it; the copy is made anyway, as a file import would open it, and says
-// what is missing. API keys are values in the manifest, not stored files.
-const unresolvedAssetNames = (
-  protocol: CurrentProtocol,
-  assets: ReadonlyArray<StoredAsset>,
-): string[] => {
-  const stored = new Set(assets.map((asset) => asset.assetId));
-  return Object.entries(protocol.assetManifest ?? {}).flatMap(
-    ([assetId, entry]) =>
-      entry.type === 'apikey' || stored.has(assetId) ? [] : [entry.name],
-  );
-};
-
 // Upgrade a protocol from Architect 8's library into a NEW protocol in this
 // one, then open it.
 //
@@ -1103,9 +1088,12 @@ export const upgradeLegacyProtocol = createAppAsyncThunk(
       const upgradedIdBefore = (await getLegacyProtocolChoice(legacyId))
         ?.upgradedId;
 
-      // The 8→9 migration maps each column of a data file to an attribute,
-      // so it is given the columns of the files the library holds.
-      const dataFileColumns = await collectDataFileColumns(
+      // The 8→9 migration is told which files the library contains, and maps
+      // each column of a data file to an attribute. Architect 8 opens an
+      // archive that is missing a file, so its library can contain a
+      // protocol without one; the migration refuses that protocol, naming
+      // the file, so the copy never opens with a file missing.
+      const resources = await collectMigrationResources(
         snapshot.row.protocol,
         snapshot.assets.map(({ assetId, name, data }) => ({
           id: assetId,
@@ -1117,7 +1105,7 @@ export const upgradeLegacyProtocol = createAppAsyncThunk(
       try {
         protocol = migrateProtocol(snapshot.row.protocol, APP_SCHEMA_VERSION, {
           name: snapshot.row.name,
-          dataFileColumns,
+          ...resources,
         });
       } catch (caught) {
         // As for a file: see `handleProtocolMigration`.
@@ -1152,10 +1140,7 @@ export const upgradeLegacyProtocol = createAppAsyncThunk(
       dispatch(setActiveProtocolId(copy.protocolId));
       dispatch(setActiveProtocol(protocol));
       navigate('/protocol');
-      const missing = unresolvedAssetNames(protocol, snapshot.assets);
-      return missing.length > 0
-        ? { status: 'opened', unresolvedAssetNames: missing }
-        : openedResult;
+      return openedResult;
     } catch (error) {
       trackImportFailure('legacy-library', error);
       const { message, detail, localizedMessage } = describeImportFailure(

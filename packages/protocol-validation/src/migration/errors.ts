@@ -104,11 +104,24 @@ export type MigrationResourcePlace =
   | Readonly<{ kind: 'panel'; stage: string; panel: string }>;
 
 /**
+ * Where the file that a `missing` problem is about is named: by a stage or
+ * one of its side panels (`MigrationResourcePlace`), or only in the protocol's
+ * resources (`resources`), when no stage uses it.
+ */
+export type MigrationMissingFilePlace =
+  | MigrationResourcePlace
+  | Readonly<{ kind: 'resources' }>;
+
+/**
  * Why the 8→9 migration refuses a protocol because of one of its resources.
  *
- * - `missing`: a stage or side panel uses a file that is not among the
- *   protocol's files: a data file, or an image, an audio recording, a video
- *   or a map file.
+ * - `missing`: the protocol does not include a file that it names: a data
+ *   file, or an image, an audio recording, a video or a map file. Either a
+ *   stage or side panel uses a file that is not among the protocol's
+ *   resources, or the protocol's resources list a file that the host does not
+ *   have, such as a file that is not in the `.netcanvas` archive. `place` is
+ *   the first stage or side panel that uses it, or `resources` when none
+ *   does.
  * - `unreadable`: it reads a data file that cannot be read as a CSV file or a
  *   JSON network.
  * - `layoutNameClash`: headings of the protocol's data files give positions in
@@ -124,7 +137,11 @@ export type MigrationResourcePlace =
  * `file` is the name of the file among the protocol's resources.
  */
 export type MigrationResourceProblem =
-  | Readonly<{ kind: 'missing'; file: string; place: MigrationResourcePlace }>
+  | Readonly<{
+      kind: 'missing';
+      file: string;
+      place: MigrationMissingFilePlace;
+    }>
   | Readonly<{
       kind: 'unreadable';
       file: string;
@@ -162,7 +179,9 @@ const placeOf = (place: MigrationResourcePlace) =>
 
 const describeResourceProblem = (problem: MigrationResourceProblem): string => {
   if (problem.kind === 'missing') {
-    return `The file ${JSON.stringify(problem.file)}, which ${placeOf(problem.place)} uses, is not included in the protocol.`;
+    return problem.place.kind === 'resources'
+      ? `The file ${JSON.stringify(problem.file)} is listed among the protocol's resources, but it is not included in the protocol.`
+      : `The file ${JSON.stringify(problem.file)}, which ${placeOf(problem.place)} uses, is not included in the protocol.`;
   }
   if (problem.kind === 'unreadable') {
     return `The data file ${JSON.stringify(problem.file)}, which ${placeOf(problem.place)} uses, cannot be read as a CSV file or a JSON network file.`;

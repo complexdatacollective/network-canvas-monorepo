@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { readableDataFiles } from '../../../__tests__/dataFiles.ts';
 import {
   HIDDEN_FIELD_BLOCK,
   withFieldIdsHidden,
@@ -226,14 +227,21 @@ const schema8Protocol = (
  */
 const migrateStep = (document: Fields): Fields =>
   withOriginalCodebookKeys(
-    migrationV8toV9.migrate(ProtocolSchemaV8.parse(document), {}),
+    migrationV8toV9.migrate(
+      ProtocolSchemaV8.parse(document),
+      readableDataFiles(document),
+    ),
     document,
   );
 
 /** Runs the whole chain, which validates the result against schema 9. */
 const migrateValid = (document: Fields): Fields =>
   withOriginalCodebookKeys(
-    migrateProtocol(document, 9) as unknown as Fields,
+    migrateProtocol(
+      document,
+      9,
+      readableDataFiles(document),
+    ) as unknown as Fields,
     document,
   );
 
