@@ -30,6 +30,7 @@ import { messages } from './assetBlockMessages.ts';
 import { createAssetBlockView } from './AssetBlockView.tsx';
 import {
   KEEP_OUT_CLEARANCE,
+  PLAYER_CLICK_HEIGHT,
   PLAYER_CONTROLS_HEIGHT,
   SETTINGS_MARGIN,
   SETTINGS_OFFSET,
@@ -925,6 +926,100 @@ export const VideoSettings: Story = {
   },
 };
 
+// How far above the bottom of a video a press reaches Chromium's row of
+// buttons (play, volume, full screen), which stands over its timeline.
+const CHROMIUM_CONTROLS_REACH = 73;
+
+/** Resolves once `element` has been drawn in the same place for two frames. */
+const settledIn = async (element: Element) => {
+  const frame = () =>
+    new Promise<DOMRect>((resolve) => {
+      requestAnimationFrame(() => resolve(element.getBoundingClientRect()));
+    });
+  let last = await frame();
+  for (;;) {
+    const next = await frame();
+    if (
+      next.top === last.top &&
+      next.bottom === last.bottom &&
+      next.left === last.left &&
+      next.right === last.right
+    ) {
+      return next;
+    }
+    last = next;
+  }
+};
+
+/**
+ * A video's settings in a short page, wherever the page is scrolled to and
+ * in each of two heights of window: they never come to the bar of controls
+ * along the bottom of the video, up to where a press reaches Chromium's
+ * buttons, even where they are cut short and scroll within.
+ */
+export const VideoSettingsClearOfItsControls: Story = {
+  tags: WHOLE_EDITOR,
+  render: () => (
+    <div
+      data-testid="frame"
+      className="w-[900px] overflow-y-auto [--protocol-builder-covered-bottom:80px] [--protocol-builder-covered-top:60px]"
+      style={{ height: 560 }}
+    >
+      <PageHost block="![A walkthrough](asset:video-1?size=medium&autoplay=false)" />
+      <div className="h-[800px]" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const frame = within(canvasElement).getByTestId('frame');
+    const { block, settings } = await selectBlock(
+      canvasElement,
+      'Video settings',
+    );
+    const video = block.querySelector('video');
+    const popup = settings
+      .getByRole('textbox', { name: 'Description' })
+      .closest('[role="dialog"]');
+    if (video === null || popup === null) throw new Error('Nothing to check');
+    let checked = 0;
+    let cutShort = 0;
+    for (const height of [560, 420]) {
+      frame.style.height = `${height}px`;
+      for (let scrolled = 0; scrolled <= 900; scrolled += 30) {
+        frame.scrollTop = scrolled;
+        const shown = await settledIn(popup);
+        const file = video.getBoundingClientRect();
+        const view = frame.getBoundingClientRect();
+        const controls = {
+          top: Math.max(file.top, file.bottom - CHROMIUM_CONTROLS_REACH),
+          bottom: file.bottom,
+        };
+        // Only where the bar is in sight, and the settings are drawn.
+        if (
+          controls.bottom <= view.top ||
+          controls.top >= view.bottom ||
+          shown.height === 0
+        ) {
+          continue;
+        }
+        checked += 1;
+        if (popup.hasAttribute('data-scrolls')) cutShort += 1;
+        const across = shown.left < file.right && shown.right > file.left;
+        const gap = Math.max(
+          controls.top - shown.bottom,
+          shown.top - controls.bottom,
+        );
+        await expect(
+          !across || gap >= SETTINGS_OFFSET - 0.5,
+          `${height}px window, scrolled ${scrolled}px: the settings come ${gap}px from the bar of controls`,
+        ).toBe(true);
+      }
+    }
+    // The settings were checked, and were cut short somewhere among them.
+    await expect(checked).toBeGreaterThan(10);
+    await expect(cutShort).toBeGreaterThan(0);
+  },
+};
+
 /**
  * A picture in English text, edited in an Arabic interface. The size the
  * corner is dragged to is named in the interface's words, over the text, so
@@ -1327,11 +1422,16 @@ export const ClickOnAVideosPicture: Story = {
     await expect(bottom - top).toBeGreaterThan(PLAYER_CONTROLS_HEIGHT + 20);
     // The picture: the click does not reach the player.
     await expect(clickAt(editable, top + 10)).toBe(false);
-    await expect(clickAt(editable, bottom - PLAYER_CONTROLS_HEIGHT - 2)).toBe(
+    await expect(clickAt(editable, bottom - PLAYER_CLICK_HEIGHT - 2)).toBe(
       false,
     );
-    // The bar of controls: it does.
-    await expect(clickAt(editable, bottom - PLAYER_CONTROLS_HEIGHT + 2)).toBe(
+    // Over the timeline, among Chromium's buttons, 65 pixels above the
+    // bottom: Firefox's shorter bar leaves the picture there, which a click
+    // would start or stop, and Chromium's buttons act on a click whether it
+    // reaches the player or not.
+    await expect(clickAt(editable, bottom - 65)).toBe(false);
+    // The bottom of the bar of controls: the click reaches the player.
+    await expect(clickAt(editable, bottom - PLAYER_CLICK_HEIGHT + 2)).toBe(
       true,
     );
     await expect(clickAt(editable, bottom - 4)).toBe(true);

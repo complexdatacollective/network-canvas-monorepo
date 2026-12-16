@@ -488,6 +488,102 @@ test('reaches the last of a video’s settings in a short window, and deletes th
   expect(pageText(stage)).toBe('# Welcome\n\nBye.');
 });
 
+// How far above the bottom of a video a press reaches Chromium's row of
+// buttons (play, volume, full screen), which stands over its timeline.
+const CHROMIUM_CONTROLS_REACH = 73;
+
+// A video's settings never come within 10px (the distance they stand from
+// their button) of the bar of controls along the bottom of the video, up to
+// where a press reaches Chromium's buttons: wherever the video is in the
+// window, and in windows short enough that the settings are cut short and
+// scroll within (`settingsPlacement`).
+for (const [width, height] of [
+  [1280, 560],
+  [1440, 560],
+] as const) {
+  test(`keeps a video’s settings off its bar of controls at ${width}×${height}, wherever the video is`, async ({
+    architectPage,
+    openInformationPage,
+  }) => {
+    await architectPage.setViewportSize({ width, height });
+    const lines = (from: number) =>
+      Array.from({ length: 20 }, (_, index) => `Line ${from + index}.`).join(
+        '\n\n',
+      );
+    await openInformationPage(
+      informationProtocol(
+        `# Welcome\n\n${lines(1)}\n\n![A clip](asset:clip-asset?size=medium)\n\n${lines(21)}`,
+        { moreFiles: true },
+      ),
+      DRAWN_FILES,
+    );
+    const blocks = new AssetBlocks(architectPage);
+    const block = blocks.blocks();
+    await expect(block).toHaveCount(1);
+    await placeBlockAt(block, 200);
+    const settings = await blocks.openSettings(block, 'Video');
+    const video = block.locator('video');
+
+    let checked = 0;
+    let cutShort = 0;
+    for (let top = 40; top <= height - 40; top += 40) {
+      await placeBlockAt(block, top);
+      // Where the settings and the video are once the settings have been
+      // drawn in the same place for two frames.
+      const drawn = await settings.evaluate(
+        (popup, player) =>
+          new Promise<{
+            shown: { top: number; bottom: number; left: number; right: number };
+            file: { top: number; bottom: number; left: number; right: number };
+            scrolls: boolean;
+          }>((resolve) => {
+            let last = '';
+            const frame = () => {
+              const box = popup.getBoundingClientRect();
+              const at = `${box.top},${box.bottom},${box.left},${box.right}`;
+              if (at === last) {
+                resolve({
+                  shown: box.toJSON(),
+                  file: player.getBoundingClientRect().toJSON(),
+                  scrolls: popup.getAttribute('data-scrolls') === 'true',
+                });
+                return;
+              }
+              last = at;
+              requestAnimationFrame(frame);
+            };
+            requestAnimationFrame(frame);
+          }),
+        await video.elementHandle(),
+      );
+      const { shown, file } = drawn;
+      const controlsTop = Math.max(
+        file.top,
+        file.bottom - CHROMIUM_CONTROLS_REACH,
+      );
+      // Only where the bar is in the window, and the settings are drawn.
+      if (
+        file.bottom <= 0 ||
+        controlsTop >= height ||
+        shown.bottom <= shown.top
+      ) {
+        continue;
+      }
+      checked += 1;
+      if (drawn.scrolls) cutShort += 1;
+      const across = shown.left < file.right && shown.right > file.left;
+      const gap = Math.max(controlsTop - shown.bottom, shown.top - file.bottom);
+      expect(
+        !across || gap >= 9.5,
+        `video at ${top}px: the settings come ${gap}px from its bar of controls`,
+      ).toBe(true);
+    }
+    // The settings were checked, and were cut short somewhere among them.
+    expect(checked).toBeGreaterThan(3);
+    expect(cutShort).toBeGreaterThan(0);
+  });
+}
+
 // The bar at the top of the window and the action toolbar at its bottom stand
 // over the page, and each publishes how far into the page it reaches
 // (`--architect-nav-bar-reach`, `--architect-action-toolbar-reach`). In a

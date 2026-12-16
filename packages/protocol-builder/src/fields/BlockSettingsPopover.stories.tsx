@@ -402,3 +402,99 @@ export const KeptAtTheirOwnWidth: Story = {
     );
   },
 };
+
+/**
+ * A video in a page that scrolls inside a narrow frame, with its settings
+ * button in the tab inside its top corner: next to the button, the settings
+ * would come to the video's bar of controls, there is no room over the
+ * button, and the frame is too narrow for them beside it. Its settings have a
+ * section that the researcher can open.
+ */
+function VideoBlockWithSection({ select }: Readonly<{ select: () => void }>) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div
+      data-testid="frame"
+      dir="ltr"
+      className="overflow-y-auto"
+      style={{ width: 600, height: 700 }}
+    >
+      <div style={{ height: 40 }} />
+      <div data-asset-block="" className="relative ms-4 w-[400px]">
+        {/* oxlint-disable-next-line jsx-a11y/media-has-caption -- a stand-in with no file */}
+        <video
+          controls
+          aria-label="Walkthrough"
+          className="block h-[300px] w-[400px]"
+        />
+        <div
+          className="pointer-events-none absolute inset-0"
+          {...blockBoxProps(true)}
+        >
+          <BlockTab selected placement="inside">
+            <BlockSettingsPopover
+              name="Video settings"
+              open={open}
+              onOpenChange={setOpen}
+              select={select}
+            >
+              <div className="flex w-[30rem] flex-col">
+                <label className="flex flex-col gap-1">
+                  Description
+                  <input className="text-own-direction rounded border px-2" />
+                </label>
+                <div style={{ height: 140 }} />
+                <Section title="Playback" toggleable defaultOpen={false}>
+                  <div style={{ height: 400 }} />
+                </Section>
+              </div>
+            </BlockSettingsPopover>
+          </BlockTab>
+        </div>
+      </div>
+      <div className="h-[800px]" />
+    </div>
+  );
+}
+
+/**
+ * Where they fit only past the video, they stand under it, clear of its bar
+ * of controls, with their arrow pointing up at the button. Opening a section
+ * in them makes them taller than the room under the video: they stay there,
+ * and scroll within, rather than moving next to the button, where they would
+ * come to the bar of controls.
+ */
+export const UnderTheVideoAsTheyGrow: Story = {
+  render: (args) => <VideoBlockWithSection {...args} />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      within(canvasElement).getByRole('button', { name: 'Video settings' }),
+    );
+    const settings = await page.findByRole('dialog', {
+      name: 'Video settings',
+    });
+    const video = within(canvasElement)
+      .getByLabelText('Walkthrough')
+      .getBoundingClientRect();
+    const opened = await waitFor(() => {
+      expect(settings).toHaveAttribute('data-side', 'bottom');
+      expect(settings).not.toHaveAttribute('data-scrolls');
+      const box = settings.getBoundingClientRect();
+      expect(box.height).toBeGreaterThan(0);
+      expect(box.top).toBeGreaterThanOrEqual(video.bottom);
+      return box;
+    });
+
+    await userEvent.click(within(settings).getByRole('switch'));
+
+    await waitFor(() =>
+      expect(settings).toHaveAttribute('data-scrolls', 'true'),
+    );
+    await waitFor(() => {
+      const box = settings.getBoundingClientRect();
+      expect(settings).toHaveAttribute('data-side', 'bottom');
+      expect(box.top).toBeCloseTo(opened.top, 0);
+    });
+  },
+};

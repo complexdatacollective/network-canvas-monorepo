@@ -216,8 +216,10 @@ export function BlockSettingsPopover({
     panel,
     scroller,
     probeRef: coveredRef,
+    // The players of every block, the block's own among them, which the
+    // settings may stand past (`KeptOut`), and the parts of the block.
     keepOut: (button) => [
-      ...playerControlsIn(button.ownerDocument),
+      ...playerControlsIn(button.ownerDocument, button),
       ...(keepOut?.(button) ?? []),
     ],
     direction,

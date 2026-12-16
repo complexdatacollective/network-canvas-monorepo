@@ -26,7 +26,7 @@ import {
   type AssetBlockFileField,
 } from './AssetBlockSettings.tsx';
 import { hasRatio, useDrawnFile } from './drawnFile.ts';
-import { type Box, PLAYER_CONTROLS_HEIGHT } from './settingsPlacement.ts';
+import { type Box, PLAYER_CLICK_HEIGHT } from './settingsPlacement.ts';
 
 /** A file a block names, as the page it is edited on knows it. */
 export type KnownAsset = Readonly<{
@@ -234,7 +234,7 @@ export const createAssetBlockView = ({
             return;
           }
           const { bottom } = target.getBoundingClientRect();
-          if (event.clientY < bottom - PLAYER_CONTROLS_HEIGHT) {
+          if (event.clientY < bottom - PLAYER_CLICK_HEIGHT) {
             event.preventDefault();
           }
         }}
